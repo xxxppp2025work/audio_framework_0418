@@ -85,6 +85,7 @@ int32_t RemoteOffloadAudioRenderSink::Init(const IAudioSinkAttr &attr)
     int32_t ret = CreateRender();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
 
+    InitLatencyMeasurement();
     renderInited_.store(true);
     sinkInited_.store(true);
     return SUCCESS;
@@ -95,19 +96,20 @@ void RemoteOffloadAudioRenderSink::DeInit(void)
     AUDIO_INFO_LOG("in");
     Trace trace("RemoteOffloadAudioRenderSink::DeInit");
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    std::lock_guard<std::mutex> switchDeviceLock(switchDeviceMutex_);
     sinkInited_.store(false);
     renderInited_.store(false);
     started_.store(false);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN(deviceManager != nullptr);
+    CHECK_AND_RETURN(IsValidState());
     deviceManager->DestroyRender(deviceNetworkId_, hdiRenderId_);
     deviceManager->UnRegistRenderSinkCallback(deviceNetworkId_, hdiRenderId_);
     audioRender_.ForceSetRefPtr(nullptr);
     hdiCallback_ = {};
     muteCount_ = 0;
     switchDeviceMute_ = false;
+    validState_.store(true);
     DumpFileUtil::CloseDumpFile(&dumpFile_);
 }
 
@@ -121,17 +123,15 @@ int32_t RemoteOffloadAudioRenderSink::Start(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AUDIO_INFO_LOG("in");
     Trace trace("RemoteOffloadAudioRenderSink::Start");
-    if (!renderInited_.load()) {
+    if (!renderInited_.load() || !IsValidState()) {
         int32_t ret = CreateRender();
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
         renderInited_.store(true);
     }
-    InitLatencyMeasurement();
 
     if (started_.load()) {
         if (isFlushing_.load()) {
-            isNeedRestart_ = true;
-            AUDIO_ERR_LOG("start fail, will restart after flush");
+            AUDIO_ERR_LOG("start fail, during flush");
             return ERR_OPERATION_FAILED;
         }
         return SUCCESS;
@@ -139,6 +139,7 @@ int32_t RemoteOffloadAudioRenderSink::Start(void)
     AudioXCollie audioXCollie("RemoteOffloadAudioRenderSink::Start", TIMEOUT_SECONDS_10,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = audioRender_->Start();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail, ret: %{public}d", ret);
     UpdateSinkState(true);
@@ -156,17 +157,17 @@ int32_t RemoteOffloadAudioRenderSink::Stop(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AUDIO_INFO_LOG("in");
     Trace trace("RemoteOffloadAudioRenderSink::Stop");
-    DeInitLatencyMeasurement();
 
     if (!started_.load()) {
         UnLockOffloadRunningLock();
         return SUCCESS;
     }
-    int32_t ret = Flush();
+    int32_t ret = FlushInner();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "flush fail");
     AudioXCollie audioXCollie("RemoteOffloadAudioRenderSink::Stop", TIMEOUT_SECONDS_10,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     ret = audioRender_->Stop();
     UpdateSinkState(false);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "stop fail");
@@ -187,6 +188,7 @@ int32_t RemoteOffloadAudioRenderSink::Resume(void)
     }
 
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = audioRender_->Resume();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "resume fail, ret: %{public}d", ret);
     paused_.store(false);
@@ -205,42 +207,36 @@ int32_t RemoteOffloadAudioRenderSink::Pause(void)
     }
 
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = audioRender_->Pause();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "pause fail, ret: %{public}d", ret);
     paused_.store(true);
     return SUCCESS;
 }
 
-int32_t RemoteOffloadAudioRenderSink::Flush(void)
+int32_t RemoteOffloadAudioRenderSink::FlushInner(void)
 {
-    Trace trace("RemoteOffloadAudioRenderSink::Flush");
+    Trace trace("RemoteOffloadAudioRenderSink::FlushInner");
     CHECK_AND_RETURN_RET_LOG(!isFlushing_.load(), ERR_OPERATION_FAILED, "duplicate flush");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
+    AUDIO_INFO_LOG("in");
 
+    CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     isFlushing_.store(true);
-    std::thread([&] {
-        auto future = async(std::launch::async, [&] {
-            std::lock_guard<std::mutex> lock(sinkMutex_);
-            CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
-            return audioRender_->Flush();
-        });
-        if (future.wait_for(std::chrono::milliseconds(250)) == std::future_status::timeout) { // 250: max wait 250ms
-            AUDIO_ERR_LOG("flush fail, timeout of 250ms");
-        } else {
-            int32_t ret = future.get();
-            if (ret != SUCCESS) {
-                AUDIO_ERR_LOG("flush fail, ret: %{public}d", ret);
-            }
-        }
-        isFlushing_.store(false);
-        FlushResetPosition();
-        if (isNeedRestart_) {
-            isNeedRestart_ = false;
-            Start();
-        }
-    }).detach();
+    FlushResetPosition();
     renderPos_ = 0;
+    int32_t ret = audioRender_->Flush();
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "flush fail, ret: %{public}d", ret);
+    isFlushing_.store(false);
     return SUCCESS;
+}
+
+int32_t RemoteOffloadAudioRenderSink::Flush(void)
+{
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    Trace trace("RemoteOffloadAudioRenderSink::Flush");
+    return FlushInner();
 }
 
 int32_t RemoteOffloadAudioRenderSink::Reset(void)
@@ -249,10 +245,8 @@ int32_t RemoteOffloadAudioRenderSink::Reset(void)
     Trace trace("RemoteOffloadAudioRenderSink::Reset");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
 
-    isNeedRestart_ = true;
-    int32_t ret = Flush();
+    int32_t ret = FlushInner();
     if (ret != SUCCESS) {
-        isNeedRestart_ = false;
         AUDIO_ERR_LOG("reset fail");
         return ERR_OPERATION_FAILED;
     }
@@ -263,7 +257,7 @@ int32_t RemoteOffloadAudioRenderSink::RenderFrame(char &data, uint64_t len, uint
 {
     int64_t stamp = ClockTime::GetCurNano();
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
-    CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
+    CHECK_AND_RETURN_RET_LOG(started_.load() && IsValidState(), ERR_OPERATION_FAILED, "not start, invalid state");
     CHECK_AND_RETURN_RET_LOG(!isFlushing_.load(), ERR_OPERATION_FAILED, "during flushing");
 
     Trace trace("RemoteOffloadAudioRenderSink::RenderFrame");
@@ -299,35 +293,25 @@ int32_t RemoteOffloadAudioRenderSink::RenderFrame(char &data, uint64_t len, uint
     return SUCCESS;
 }
 
-int64_t RemoteOffloadAudioRenderSink::GetVolumeDataCount(void)
+int32_t RemoteOffloadAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
-    return volumeDataCount_;
-}
-
-int32_t RemoteOffloadAudioRenderSink::SuspendRenderSink(void)
-{
-    return SUCCESS;
-}
-
-int32_t RemoteOffloadAudioRenderSink::RestoreRenderSink(void)
-{
+    volumeData = volumeDataCount_;
     return SUCCESS;
 }
 
 void RemoteOffloadAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
     const std::string &value)
 {
-}
-
-std::string RemoteOffloadAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
+    CHECK_AND_RETURN(IsValidState());
+    int32_t ret = audioRender_->SetExtraParams(value.c_str());
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set parameter fail, error code: %{public}d", ret);
 }
 
 int32_t RemoteOffloadAudioRenderSink::SetVolume(float left, float right)
 {
     std::lock_guard<std::mutex> sinkLock(sinkMutex_);
-    std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     Trace trace("RemoteOffloadAudioRenderSink::SetVolume");
 
     leftVolume_ = left;
@@ -338,6 +322,12 @@ int32_t RemoteOffloadAudioRenderSink::SetVolume(float left, float right)
         return SUCCESS;
     }
     return SetVolumeInner(left, right);
+}
+
+int32_t RemoteOffloadAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::SetVolumeWithRamp in");
+    return SUCCESS;
 }
 
 int32_t RemoteOffloadAudioRenderSink::GetVolume(float &left, float &right)
@@ -353,12 +343,14 @@ int32_t RemoteOffloadAudioRenderSink::GetHdiLatency(uint32_t &latency)
     Trace trace("RemoteOffloadAudioRenderSink::GetLatency");
 
     if (hdiLatencyUS_ == 0) {
-        int32_t result = GetLatencyInner();
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "GetLatencyInner failed");
+        int32_t ret = GetLatencyInner();
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     }
 
     latency = hdiLatencyUS_;
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::GetHdiLatency hdiLatencyUS_ %{public}" PRIu64, hdiLatencyUS_);
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_HDI_LATENCY],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "hdiLatencyUS: %{public}" PRIu64, hdiLatencyUS_);
     return SUCCESS;
 }
 
@@ -366,6 +358,7 @@ int32_t RemoteOffloadAudioRenderSink::GetLatencyInner()
 {
     Trace trace("RemoteOffloadAudioRenderSink::GetLatencyInner");
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     uint32_t hdiLatencyMS;
     int32_t ret = audioRender_->GetLatency(hdiLatencyMS);
@@ -383,13 +376,11 @@ int32_t RemoteOffloadAudioRenderSink::GetLatency(uint32_t &latency)
     int32_t ret = SUCCESS;
 
     ret = lastHdiOriginFramesUS_ > 0 ? EstimateRenderPosition() : GetRenderPositionInner();
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::GetOriginLatency lastHdiOriginFramesUS_: %{public}" PRIu64,
-        lastHdiOriginFramesUS_);
 
     // then get origin latency, because when calc sample count, record latency Deque
     if (hdiLatencyUS_ == 0) {
-        int32_t result = GetLatencyInner();
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "GetLatencyInner failed");
+        ret = GetLatencyInner();
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     }
 
     uint32_t realLatencyUS = 0;
@@ -405,13 +396,15 @@ int32_t RemoteOffloadAudioRenderSink::GetLatency(uint32_t &latency)
             break;
         }
     }
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::GetLatency originLatencyUS: %{public}u", originLatencyUS);
 
     uint64_t positionUS = lastHdiOriginFramesUS_ > originLatencyUS ? lastHdiOriginFramesUS_ - originLatencyUS : 0;
     uint64_t renderFrameUS = renderPos_ * SECOND_TO_MICROSECOND /
         (attr_.sampleRate * static_cast<uint32_t>(GetFormatByteSize(attr_.format)) * attr_.channel);
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::GetOriginLatency renderFrameUS: %{public}" PRIu64, renderFrameUS);
     latency = renderFrameUS > positionUS ? (renderFrameUS - positionUS) / MICROSECOND_PER_MILLISECOND : 0;
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_LATENCY], LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "latency: %{public}u, positionUS: %{public}" PRIu64 ", renderFrameUS: "
+        "%{public}" PRIu64 ", lastHdiOriginFramesUS: %{public}" PRIu64 ", originLatencyUS: %{public}u, hdiLatencyUS: "
+        "%{public}" PRIu64, latency, positionUS, renderFrameUS, lastHdiOriginFramesUS_, originLatencyUS, hdiLatencyUS_);
     return ret;
 }
 
@@ -429,11 +422,13 @@ int32_t RemoteOffloadAudioRenderSink::GetHdiPresentationPosition(uint64_t &frame
     // If the sample data is not zero, it means that after obtaining the sample count,
     // the latest sample data can be inferred.
     int32_t ret = lastHdiFramesUS_ > 0 ? EstimateRenderPosition() : GetRenderPositionInner();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED,
-        "RemoteOffloadAudioRenderSink::GetHdiPresentationPosition fail, ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "fail, ret: %{public}d", ret);
     frames = lastHdiFramesUS_;
     timeSec = lastHdiTimeSec_;
     timeNanoSec = lastHdiTimeNanoSec_;
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_HDI_PRESENTATION_POSITION],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "frames: %{public}" PRIu64, frames);
     return SUCCESS;
 }
 
@@ -443,11 +438,13 @@ int32_t RemoteOffloadAudioRenderSink::ForceRefreshPresentationPosition(uint64_t 
     std::lock_guard<std::mutex> lock(sinkMutex_);
 
     int32_t ret = GetRenderPositionInner();
-    AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::ForceRefreshPresentationPosition ret: %{public}d", ret);
     frames = lastHdiOriginFramesUS_;
     hdiFrames = lastHdiFramesUS_;
-    timeSec = lastHdiTimeSec_;
-    timeNanoSec = lastHdiTimeNanoSec_;
+
+    int64_t now = ClockTime::GetCurNano();
+    timeSec = now / AUDIO_NS_PER_SECOND;
+    timeNanoSec = now % AUDIO_NS_PER_SECOND;
+    AUDIO_INFO_LOG("frames: %{public}" PRIu64 ", hdiFrames: %{public}" PRIu64, frames, hdiFrames);
     return ret;
 }
 
@@ -476,25 +473,30 @@ int32_t RemoteOffloadAudioRenderSink::EstimateRenderPosition()
     uint64_t renderFrameUS = renderPos_ * SECOND_TO_MICROSECOND /
         (attr_.sampleRate * static_cast<uint32_t>(GetFormatByteSize(attr_.format)) * attr_.channel);
     if (renderFrameUS <= lastHdiOriginFramesUS_) {
-        AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::EstimateRenderPosition renderFrameUS: %{public}" PRIu64
-            ", lastHdiFramesUS_: %{public}" PRIu64 " no need to estimate", renderFrameUS, lastHdiOriginFramesUS_);
+        AUDIO_INFO_LOG("no need to estimate, renderFrameUS: %{public}" PRIu64
+            ", lastHdiOriginFramesUS: %{public}" PRIu64 ", lastHdiFramesUS: %{public}" PRIu64,
+            renderFrameUS, lastHdiOriginFramesUS_, lastHdiFramesUS_);
         return SUCCESS;
     }
-    
+
     uint64_t originFrameUS = lastHdiOriginFramesUS_ + durationUS * speed_;
     if (originFrameUS > renderFrameUS) {
-        AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::EstimateRenderPosition renderFrameUS: %{public}" PRIu64
-            ", originFrameUS: %{public}" PRIu64 " set to renderFrameUS", renderFrameUS, originFrameUS);
         auto excess = (renderFrameUS - lastHdiOriginFramesUS_) / speed_;
         lastHdiOriginFramesUS_ = renderFrameUS;
         lastHdiFramesUS_ += excess;
-
+        AUDIO_INFO_LOG("set to renderFrame, renderFrameUS: %{public}" PRIu64 ", originFrameUS: %{public}" PRIu64
+            ", lastHdiOriginFramesUS: %{public}" PRIu64 ", lastHdiFramesUS: %{public}" PRIu64, renderFrameUS,
+            originFrameUS, lastHdiOriginFramesUS_, lastHdiFramesUS_);
         AddHdiLatency(excess);
         return SUCCESS;
     }
 
     lastHdiFramesUS_ += durationUS;
     lastHdiOriginFramesUS_ += durationUS * speed_;
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[ESTIMATE_RENDER_POSITION],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "lastHdiFramesUS: %{public}" PRIu64 ", lastHdiOriginFramesUS: %{public}" PRIu64,
+        lastHdiFramesUS_, lastHdiOriginFramesUS_);
 
     AddHdiLatency(durationUS);
     return SUCCESS;
@@ -504,6 +506,7 @@ int32_t RemoteOffloadAudioRenderSink::GetRenderPositionInner()
 {
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     CHECK_AND_RETURN_RET_LOG(!isFlushing_.load(), ERR_OPERATION_FAILED, "during flushing");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     uint64_t tmpFrames;
     struct AudioTimeStamp stamp = {};
@@ -519,8 +522,9 @@ int32_t RemoteOffloadAudioRenderSink::GetRenderPositionInner()
     uint64_t frames = tmpFrames * SECOND_TO_MICROSECOND / attr_.sampleRate;
     int64_t timeSec = stamp.tvSec;
     int64_t timeNanoSec = stamp.tvNSec;
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::GetRenderPositionInner framesUS: [%{public}" PRIu64
-        "],[tmpFrames: %{public}" PRIu64 "]", frames, tmpFrames);
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_RENDER_POSITION_INNER],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "frames: %{public}" PRIu64 ", tmpFrames: %{public}" PRIu64, frames, tmpFrames);
 
     CheckHdiTime(timeSec, timeNanoSec);
     CalcHdiPosition(frames, timeSec, timeNanoSec);
@@ -546,8 +550,6 @@ void RemoteOffloadAudioRenderSink::CheckHdiTime(int64_t &timeSec, int64_t &timeN
 
 void RemoteOffloadAudioRenderSink::FlushResetPosition()
 {
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-
     // If the previous sampling time is null, it indicates that a reset has already been performed; return directly.
     if (lastHdiOriginFramesUS_ == 0) {
         return;
@@ -556,11 +558,11 @@ void RemoteOffloadAudioRenderSink::FlushResetPosition()
     // Calculate the latest sampling time during flush operations
     // += previous sampling time + (current system time - previous system sampling time) * rate / 1000
     // after scaling to one times speed
-    lastHdiOriginFlushFramesUS_ += lastHdiOriginFramesUS_ +
-        (ClockTime::GetCurNano() - lastSystemTimeNS_) * speed_ / NANOSECOND_TO_MICROSECOND;
+    int64_t now = ClockTime::GetCurNano();
+    uint64_t durationNS = now > lastSystemTimeNS_ ? static_cast<uint64_t>(now - lastSystemTimeNS_) : 0;
+    lastHdiOriginFlushFramesUS_ += lastHdiOriginFramesUS_ + durationNS * speed_ / NANOSECOND_TO_MICROSECOND;
     // before scaling to one times speed
-    lastHdiFlushFramesUS_ += lastHdiFramesUS_ +
-        (ClockTime::GetCurNano() - lastSystemTimeNS_) / NANOSECOND_TO_MICROSECOND;
+    lastHdiFlushFramesUS_ += lastHdiFramesUS_ + durationNS / NANOSECOND_TO_MICROSECOND;
     AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::FlushResetPosition lastHdiOriginFlushFramesUS_: [%{public}" PRIu64
         "], lastHdiFlushFramesUS_: [%{public}" PRIu64 "]", lastHdiOriginFlushFramesUS_, lastHdiFlushFramesUS_);
 
@@ -589,11 +591,15 @@ void RemoteOffloadAudioRenderSink::CalcHdiPosition(uint64_t frames, int64_t time
     lastHdiTimeNS_ = timeNanoSec + timeSec * AUDIO_NS_PER_SECOND;
     lastHdiTimeSec_ = timeSec;
     lastHdiTimeNanoSec_ = timeNanoSec;
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[CALC_HDI_POSITION],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "frames: %{public}" PRIu64 ", lastHdiOriginFramesUS: %{public}" PRIu64
+        ", lastHdiFramesUS: %{public}" PRIu64, frames, lastHdiOriginFramesUS_, lastHdiFramesUS_);
 }
 
 void RemoteOffloadAudioRenderSink::RemoveHdiLatency(uint64_t duration)
 {
-    AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::RemoveHdiLatency duration: %{public}" PRId64, duration);
+    AUDIO_INFO_LOG("duration: %{public}" PRIu64, duration);
     if (realLatencyTotalUS_ <= duration) {
         realLatencyTotalUS_ = 0;
         realLatencyDeque_.clear();
@@ -611,14 +617,12 @@ void RemoteOffloadAudioRenderSink::RemoveHdiLatency(uint64_t duration)
             duration = 0;
         }
     }
-    AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::RemoveHdiLatency realLatencyTotalUS_: %{public}" PRId64,
-        realLatencyTotalUS_);
+    AUDIO_INFO_LOG("realLatencyTotalUS: %{public}" PRIu64, realLatencyTotalUS_);
 }
 
 void RemoteOffloadAudioRenderSink::AddHdiLatency(uint64_t duration)
 {
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::AddHdiLatency duration: %{public}" PRId64
-        ", speed: %{public}f", duration, speed_);
+    AUDIO_DEBUG_LOG("duration: %{public}" PRIu64 ", speed: %{public}f", duration, speed_);
     realLatencyTotalUS_ += duration;
     realLatencyDeque_.push_front({duration, speed_});
 
@@ -635,8 +639,9 @@ void RemoteOffloadAudioRenderSink::AddHdiLatency(uint64_t duration)
             realLatencyTotalUS_ -= excess;
         }
     }
-    AUDIO_DEBUG_LOG("RemoteOffloadAudioRenderSink::AddHdiLatency realLatencyTotalUS_: %{public}" PRId64,
-        realLatencyTotalUS_);
+    bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[ADD_HDI_LATENCY],
+        LOG_TIME_INTERVAL_NS);
+    AUDIO_LIMIT_INFO_LOG(checkResult, "realLatencyTotalUS: %{public}" PRIu64, realLatencyTotalUS_);
 }
 
 float RemoteOffloadAudioRenderSink::GetMaxAmplitude(void)
@@ -659,7 +664,6 @@ void RemoteOffloadAudioRenderSink::SetAudioBalanceValue(float audioBalance)
 int32_t RemoteOffloadAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
 {
     std::lock_guard<std::mutex> sinkLock(sinkMutex_);
-    std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     AUDIO_INFO_LOG("set offload mute %{public}d", mute);
 
     if (mute) {
@@ -690,6 +694,7 @@ void RemoteOffloadAudioRenderSink::SetSpeed(float speed)
     CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
 
     AUDIO_INFO_LOG("speed: %{public}f", speed);
+    CHECK_AND_RETURN(IsValidState());
     int32_t ret = audioRender_->SetRenderSpeed(speed);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "set speed fail, ret: %{public}d", ret);
 
@@ -697,51 +702,8 @@ void RemoteOffloadAudioRenderSink::SetSpeed(float speed)
     // 1. For easier calculation, avoiding the need to consider multiple segments with different speeds
     // 2. When setting the speed, the underlying system will wake up, eliminating concerns about power consumption
     ret = GetRenderPositionInner();
-    AUDIO_INFO_LOG("RemoteOffloadAudioRenderSink::SetSpeed ret: %{public}d", ret);
 
     speed_ = speed;
-}
-
-int32_t RemoteOffloadAudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t RemoteOffloadAudioRenderSink::GetAudioScene(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t RemoteOffloadAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void RemoteOffloadAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
-void RemoteOffloadAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
-{
-    AUDIO_INFO_LOG("not support");
-}
-
-int32_t RemoteOffloadAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t RemoteOffloadAudioRenderSink::SetPriPaPower(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
 }
 
 int32_t RemoteOffloadAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size)
@@ -753,12 +715,25 @@ int32_t RemoteOffloadAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MI
     return SUCCESS;
 }
 
+// does not involve multithreading operation
 int32_t RemoteOffloadAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 {
+    Trace trace("RemoteOffloadAudioRenderSink:UpdateAppsUid");
 #ifdef FEATURE_POWER_MANAGER
     CHECK_AND_RETURN_RET_LOG(runningLock_, ERR_INVALID_HANDLE, "running lock is nullptr");
     runningLock_->UpdateAppsUid(appsUid.cbegin(), appsUid.cend());
 #endif
+    std::unordered_set<int32_t> lastAppsUid = appsUid_;
+    std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
+    appsUid_ = std::move(appsUidSet);
+    if (appsUid_ != lastAppsUid) {
+        CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "audioRender_ is null");
+        CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
+        std::string appInfoStr = GenerateAppsUidStr(appsUid_);
+        int32_t ret = audioRender_->SetExtraParams(appInfoStr.c_str());
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_HANDLE, "SetExtraParams error");
+        AUDIO_INFO_LOG("set parameter: %{public}s", appInfoStr.c_str());
+    }
     return SUCCESS;
 }
 
@@ -767,6 +742,7 @@ int32_t RemoteOffloadAudioRenderSink::Drain(AudioDrainType type)
     Trace trace("RemoteOffloadAudioRenderSink::Drain");
     std::lock_guard<std::mutex> lock(sinkMutex_);
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     auto drainType = static_cast<AudioDrainNotifyType>(type);
     int32_t ret = audioRender_->DrainBuffer(drainType);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "drain fail");
@@ -784,6 +760,7 @@ void RemoteOffloadAudioRenderSink::RegistOffloadHdiCallback(std::function<void(c
     };
     std::lock_guard<std::mutex> lock(sinkMutex_);
     CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
+    CHECK_AND_RETURN(IsValidState());
     int32_t ret = audioRender_->RegCallback(hdiCallback_.callback_, (int8_t)0);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("fail, error code: %{public}d", ret);
@@ -801,6 +778,7 @@ int32_t RemoteOffloadAudioRenderSink::SetBufferSize(uint32_t sizeMs)
     uint32_t size = (uint64_t) sizeMs * attr_.sampleRate * 4 * STEREO_CHANNEL_COUNT / SECOND_TO_MILLISECOND;
     AUDIO_INFO_LOG("size: %{public}u, sizeMs: %{public}u", size, sizeMs);
     AudioMmapBufferDescriptor desc;
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = audioRender_->ReqMmapBuffer(size, desc);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "set buffer size fail");
     return SUCCESS;
@@ -848,6 +826,16 @@ int32_t RemoteOffloadAudioRenderSink::UnLockOffloadRunningLock(void)
     return SUCCESS;
 }
 
+void RemoteOffloadAudioRenderSink::SetInvalidState(void)
+{
+    AUDIO_INFO_LOG("update validState:false, adapterName: %{public}s", GetEncryptStr(deviceNetworkId_).c_str());
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    validState_.store(false);
+    sinkInited_.store(false);
+    renderInited_.store(false);
+    started_.store(false);
+}
+
 void RemoteOffloadAudioRenderSink::DumpInfo(std::string &dumpString)
 {
     dumpString += "type: RemoteOffloadSink\tstarted: " + std::string(started_.load() ? "true" : "false") + "\n";
@@ -862,11 +850,6 @@ void RemoteOffloadAudioRenderSink::OnAudioParamChange(const std::string &adapter
     }
 
     callback_.OnRenderSinkParamChange(adapterName, key, condition, value);
-}
-
-void RemoteOffloadAudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
 }
 
 uint32_t RemoteOffloadAudioRenderSink::PcmFormatToBit(AudioSampleFormat format)
@@ -957,7 +940,14 @@ int32_t RemoteOffloadAudioRenderSink::CreateRender(void)
     void *render = deviceManager->CreateRender(deviceNetworkId_, &param, &deviceDesc, hdiRenderId_);
     audioRender_.ForceSetRefPtr(static_cast<IAudioRender *>(render));
     CHECK_AND_RETURN_RET(audioRender_ != nullptr, ERR_NOT_STARTED);
-    deviceManager->RegistRenderSinkCallback(deviceNetworkId_, hdiRenderId_, this);
+    std::stringstream val;
+    val << "offloadParams=" << attr_.sampleRate << "," << std::to_string(attr_.format) << ","
+        << attr_.channel << "," << attr_.channelLayout;
+    SetAudioParameter(AudioParamKey::NONE, "", val.str());
+    deviceManager->RegistRenderSinkCallback(deviceNetworkId_, hdiRenderId_, shared_from_this());
+    int32_t ret = audioRender_->SetExtraParams(GenerateAppsUidStr(appsUid_).c_str());
+    AUDIO_INFO_LOG("set app info params, ret: %{public}d", ret);
+    validState_.store(true);
     return SUCCESS;
 }
 
@@ -973,11 +963,6 @@ void RemoteOffloadAudioRenderSink::InitLatencyMeasurement(void)
     signalDetectAgent_->sampleFormat_ = attr_.format;
     signalDetectAgent_->formatByteSize_ = GetFormatByteSize(attr_.format);
     signalDetected_ = false;
-}
-
-void RemoteOffloadAudioRenderSink::DeInitLatencyMeasurement(void)
-{
-    signalDetectAgent_ = nullptr;
 }
 
 void RemoteOffloadAudioRenderSink::CheckLatencySignal(uint8_t *data, size_t len)
@@ -1021,7 +1006,6 @@ void RemoteOffloadAudioRenderSink::CheckUpdateState(char *data, uint64_t len)
             renderFrameNum_ = 0;
             if (last10FrameStartTime_ > lastGetMaxAmplitudeTime_) {
                 startUpdate_ = false;
-                maxAmplitude_ = 0;
             }
         }
     }
@@ -1036,6 +1020,7 @@ int32_t RemoteOffloadAudioRenderSink::SetVolumeInner(float left, float right)
     CHECK_AND_RETURN_RET_LOG(!isFlushing_.load(), ERR_OPERATION_FAILED, "during flushing");
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE,
         "render is nullptr, because set volume on device which offload is not available");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     float volume;
     if ((left == 0) && (right != 0)) {
@@ -1059,6 +1044,12 @@ void RemoteOffloadAudioRenderSink::UpdateSinkState(bool started)
 {
     callback_.OnRenderSinkStateChange(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_REMOTE_OFFLOAD),
         started);
+}
+
+bool RemoteOffloadAudioRenderSink::IsValidState()
+{
+    JUDGE_AND_WARNING_LOG(!validState_.load(), "disconnected, render invalid");
+    return validState_.load();
 }
 
 } // namespace AudioStandard

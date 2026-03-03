@@ -12,6 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "HpaePluginNode"
+#endif
+
 #include "hpae_plugin_node.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
@@ -24,31 +28,36 @@ HpaePluginNode::HpaePluginNode(HpaeNodeInfo& nodeInfo)
     outputStream_(this), enableProcess_(true), silenceData_(pcmBufferInfo_)
       
 {
+    AUDIO_INFO_LOG("NodeId:%{public}u,rate:%{public}u,channle:%{public}u", nodeInfo.nodeId,
+        nodeInfo.samplingRate, nodeInfo.channels);
     silenceData_.Reset();
     silenceData_.SetBufferValid(false);
     silenceData_.SetBufferSilence(true);
     silenceData_.SetSplitStreamType(nodeInfo.GetSplitStreamType());
     silenceData_.SetAudioStreamType(nodeInfo.streamType);
+    silenceData_.SetAudioStreamUsage(nodeInfo.effectInfo.streamUsage);
 }
 
 void HpaePluginNode::DoProcess()
 {
     HpaePcmBuffer *tempOut = nullptr;
     std::vector<HpaePcmBuffer *>& preOutputs = inputStream_.ReadPreOutputData();
-    // if buffer is not valid, write silence data(invalid) to output
-    if (enableProcess_ && !preOutputs.empty()) {
-        tempOut = SignalProcess(preOutputs);
-        outputStream_.WriteDataToOutput(tempOut);
-    } else if (!preOutputs.empty()) {
+    if (!preOutputs.empty()) {
+        if (enableProcess_) {
+            tempOut = SignalProcess(preOutputs);
+            outputStream_.WriteDataToOutput(tempOut);
+            return;
+        }
         outputStream_.WriteDataToOutput(preOutputs[0]);
-    } else if (!enableProcess_ && preOutputs.empty()) {
+    }
+    if (!enableProcess_) {
         // use to drain data when disconnecting, now use for mixerNode of processCluster
         tempOut = SignalProcess(preOutputs);
         outputStream_.WriteDataToOutput(tempOut);
-    } else {
-        Trace trace("[sceneType:" + std::to_string(GetSceneType()) + "]" + GetNodeName() + "::DoProcess is_silence");
-        outputStream_.WriteDataToOutput(&silenceData_);
+        return;
     }
+    Trace trace("[sceneType:" + std::to_string(GetSceneType()) + "]" + GetNodeName() + "::DoProcess is_silence");
+    outputStream_.WriteDataToOutput(&silenceData_);
 }
 
 bool HpaePluginNode::Reset()
@@ -95,15 +104,25 @@ OutputPort<HpaePcmBuffer*>* HpaePluginNode::GetOutputPort()
     return &outputStream_;
 }
 
+std::shared_ptr<HpaeNode> HpaePluginNode::GetSharedInstance(HpaeNodeInfo &nodeInfo)
+{
+    return shared_from_this();
+}
+
+OutputPort<HpaePcmBuffer *> *HpaePluginNode::GetOutputPort(HpaeNodeInfo &nodeInfo, bool isDisConnect)
+{
+    return &outputStream_;
+}
+
 void HpaePluginNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer*>>& preNode)
 {
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
         if (isSourceNode_) {
-            callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeId(), GetNodeInfo());
+            callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeId(), GetNodeId());
         } else {
-            callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+            callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeId());
         }
     }
 #endif
@@ -113,12 +132,12 @@ void HpaePluginNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer*>
 {
     inputStream_.DisConnect(preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
+    CHECK_AND_RETURN_LOG(preNode->GetOutputPort() != nullptr, "port is nullptr");
     if (auto callback = GetNodeStatusCallback().lock()) {
         if (isSourceNode_) {
-            callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+            callback->OnNotifyDfxNodeInfo(false, preNode->GetOutputPort()->GetNodeId(), GetNodeId());
         } else {
-            auto preNodeReal = preNode->GetSharedInstance();
-            callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+            callback->OnNotifyDfxNodeInfo(false, GetNodeId(), preNode->GetOutputPort()->GetNodeId());
         }
     }
 #endif

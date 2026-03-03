@@ -41,6 +41,14 @@ public:
     void OnPreferredInputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) {}
 };
 
+class AudioManagerAvailableDeviceChangeCallbackImpl : public AudioManagerAvailableDeviceChangeCallback {
+public:
+    AudioManagerAvailableDeviceChangeCallbackImpl() {}
+    ~AudioManagerAvailableDeviceChangeCallbackImpl() {}
+    void OnAvailableDeviceChange(const AudioDeviceUsage usage,
+        const DeviceChangeAction &deviceChangeAction) override {}
+};
+
 /**
 * @tc.name  : Test AudioPolicyManager.
 * @tc.number: AudioPolicyManagerUnitTest_001.
@@ -145,13 +153,21 @@ HWTEST(AudioPolicyManager, AudioPolicyManagerUnitTest_006, TestSize.Level1)
 HWTEST(AudioPolicyManager, AudioPolicyManagerUnitTest_007, TestSize.Level1)
 {
     auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
-    std::shared_ptr<AudioRendererStateChangeCallback> callback;
-    auto audioPolicyClient_ = std::make_shared<AudioPolicyClientStubImpl>();
-    audioPolicyClient_->AddRendererStateChangeCallback(callback);
     audioPolicyManager_->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
-    audioPolicyManager_->isAudioRendererEventListenerRegistered = true;
-    audioPolicyManager_->UnregisterAudioRendererEventListener(callback);
-    EXPECT_NE(audioPolicyManager_, nullptr);
+    audioPolicyManager_->isAudioPolicyClientRegisted_.store(true);
+
+    auto callback1 = std::make_shared<ConcreteAudioRendererStateChange>();
+    auto callback2 = std::make_shared<ConcreteAudioRendererStateChange>();
+
+    audioPolicyManager_->RegisterAudioRendererEventListener(callback1);
+    audioPolicyManager_->RegisterAudioRendererEventListener(callback2);
+    EXPECT_EQ(audioPolicyManager_->audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize(), 2);
+
+    audioPolicyManager_->UnregisterAudioRendererEventListener(callback1);
+    EXPECT_EQ(audioPolicyManager_->audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize(), 1);
+
+    audioPolicyManager_->UnregisterAudioRendererEventListener(callback2);
+    EXPECT_EQ(audioPolicyManager_->audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize(), 0);
 }
 
 /**
@@ -165,19 +181,16 @@ HWTEST(AudioPolicyManager, AudioPolicyManagerUnitTest_008, TestSize.Level1)
     std::shared_ptr<AudioRendererStateChangeCallback> callback =
         std::make_shared<ConcreteAudioRendererStateChange>();
     audioPolicyManager_->audioPolicyClientStubCB_ = nullptr;
-    audioPolicyManager_->isAudioRendererEventListenerRegistered = true;
     audioPolicyManager_->UnregisterAudioRendererEventListener(callback);
     EXPECT_NE(audioPolicyManager_, nullptr);
 
     audioPolicyManager_->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
-    audioPolicyManager_->isAudioRendererEventListenerRegistered = false;
     audioPolicyManager_->UnregisterAudioRendererEventListener(callback);
     EXPECT_NE(audioPolicyManager_, nullptr);
 
     auto audioPolicyClient_ = std::make_shared<AudioPolicyClientStubImpl>();
     audioPolicyClient_->AddRendererStateChangeCallback(callback);
     audioPolicyManager_->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
-    audioPolicyManager_->isAudioRendererEventListenerRegistered = true;
     audioPolicyManager_->UnregisterAudioRendererEventListener(callback);
     EXPECT_NE(audioPolicyManager_, nullptr);
 }
@@ -195,7 +208,6 @@ HWTEST(AudioPolicyManager, AudioPolicyManagerUnitTest_009, TestSize.Level1)
     auto cb = std::make_shared<ConcreteAudioCapturerStateChangeCallback>();
     audioPolicyClient_->AddCapturerStateChangeCallback(cb);
     audioPolicyManager_->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
-    audioPolicyManager_->isAudioCapturerEventListenerRegistered = false;
     audioPolicyManager_->UnregisterAudioCapturerEventListener(clientId);
     EXPECT_NE(audioPolicyManager_, nullptr);
 }
@@ -408,22 +420,6 @@ HWTEST(AudioPolicyManager, GetInputDevice_001, TestSize.Level1)
     sptr<AudioCapturerFilter> audioRendererFilter = new AudioCapturerFilter();
     audioPolicyManager_->GetInputDevice(audioRendererFilter);
     EXPECT_NE(audioPolicyManager_, nullptr);
-}
-
-/**
-* @tc.name  : Test GetFastStreamInfo.
-* @tc.number: GetFastStreamInfo.
-* @tc.desc  : Test GetFastStreamInfo.
-*/
-HWTEST(AudioPolicyManager, GetFastStreamInfo_001, TestSize.Level2)
-{
-    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
-
-    AudioStreamInfo streamInfo = audioPolicyManager_->GetFastStreamInfo(0);
-
-    EXPECT_EQ(streamInfo.samplingRate, SAMPLE_RATE_48000);
-    EXPECT_EQ(streamInfo.encoding, ENCODING_PCM);
-    EXPECT_EQ(streamInfo.channels, STEREO);
 }
 
 /**
@@ -730,6 +726,28 @@ HWTEST(AudioPolicyManager, CreateCapturerClient_002, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioPolicyManager.
+* @tc.number: SetSystemVolumeDegree_001.
+* @tc.desc  : Test SetSystemVolumeDegree.
+*/
+HWTEST(AudioPolicyManager, SetSystemVolumeDegree_001, TestSize.Level1)
+{
+    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager_ != nullptr);
+
+    AudioVolumeType volumeType = AudioVolumeType::STREAM_MUSIC;
+    int32_t volumeDegree = 4;
+    auto result = audioPolicyManager_->SetSystemVolumeDegree(volumeType, volumeDegree, 0, 0);
+    EXPECT_EQ(result, SUCCESS);
+
+    result = audioPolicyManager_->GetSystemVolumeDegree(volumeType, 0);
+    EXPECT_EQ(result, volumeDegree);
+
+    result = audioPolicyManager_->GetMinVolumeDegree(volumeType);
+    EXPECT_EQ(result, 0);
+}
+
+/**
+* @tc.name  : Test AudioPolicyManager.
 * @tc.number: GetDirectPlaybackSupport_001.
 * @tc.desc  : Test GetDirectPlaybackSupport. Returns DIRECT_PLAYBACK_NOT_SUPPORTED when xml not supported.
 */
@@ -820,6 +838,85 @@ HWTEST(AudioPolicyManager, SelectOutputDevice_001, TestSize.Level1)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors02(21);
     ret = audioPolicyManager_->SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors02);
     EXPECT_EQ(ret, -1);
+}
+
+/**
+* @tc.name  : Test AudioPolicyManager.
+* @tc.number: RegisterCollaborationEnabledForCurrentDeviceEventListener_001.
+* @tc.desc  : Test RegisterCollaborationEnabledForCurrentDeviceEventListener.
+*/
+HWTEST(AudioPolicyManager, RegisterCollaborationEnabledForCurrentDeviceEventListener_001, TestSize.Level1)
+{
+    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager_ != nullptr);
+
+    auto testCallback = std::make_shared<AudioCollaborationEnabledChangeForCurrentDeviceCallback>();
+    audioPolicyManager_->isAudioPolicyClientRegisted_ = false;
+    audioPolicyManager_->RegisterCollaborationEnabledForCurrentDeviceEventListener(testCallback);
+
+    audioPolicyManager_->isAudioPolicyClientRegisted_ = true;
+    int32_t ret = audioPolicyManager_->RegisterCollaborationEnabledForCurrentDeviceEventListener(testCallback);
+    EXPECT_EQ(audioPolicyManager_->audioPolicyClientStubCB_->
+        GetCollaborationEnabledChangeForCurrentDeviceCallbackSize() > 0, true);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyManager.
+* @tc.number: UnregisterCollaborationEnabledForCurrentDeviceEventListener_001.
+* @tc.desc  : Test UnregisterCollaborationEnabledForCurrentDeviceEventListener.
+*/
+HWTEST(AudioPolicyManager, UnregisterCollaborationEnabledForCurrentDeviceEventListener_001, TestSize.Level1)
+{
+    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager_ != nullptr);
+
+    int32_t ret = audioPolicyManager_->UnregisterCollaborationEnabledForCurrentDeviceEventListener();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyManager.
+* @tc.number: UnregisterCollaborationEnabledForCurrentDeviceEventListener_002.
+* @tc.desc  : Test UnregisterCollaborationEnabledForCurrentDeviceEventListener.
+*/
+HWTEST(AudioPolicyManager, UnregisterCollaborationEnabledForCurrentDeviceEventListener_002, TestSize.Level1)
+{
+    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager_ != nullptr);
+
+    audioPolicyManager_->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
+    int32_t ret = audioPolicyManager_->UnregisterCollaborationEnabledForCurrentDeviceEventListener();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyManager.
+* @tc.number: UnsetAvailableDeviceChangeCallback_001.
+* @tc.desc  : Test UnsetAvailableDeviceChangeCallback.
+*/
+HWTEST(AudioPolicyManager, UnsetAvailableDeviceChangeCallback_001, TestSize.Level1)
+{
+    auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager_ != nullptr);
+
+    audioPolicyManager_->availableDeviceChangeCbsMap_.clear();
+    const int32_t clientId = 0;
+    AudioDeviceUsage usage = AudioDeviceUsage::MEDIA_OUTPUT_DEVICES;
+    std::shared_ptr<AudioManagerAvailableDeviceChangeCallback> callback =
+        std::make_shared<AudioManagerAvailableDeviceChangeCallbackImpl>();
+
+    audioPolicyManager_->SetAvailableDeviceChangeCallback(clientId, usage, callback);
+    audioPolicyManager_->UnsetAvailableDeviceChangeCallback(clientId, usage);
+    EXPECT_TRUE(audioPolicyManager_->availableDeviceChangeCbsMap_.empty());
+
+    audioPolicyManager_->SetAvailableDeviceChangeCallback(clientId, usage, callback);
+    audioPolicyManager_->UnsetAvailableDeviceChangeCallback(clientId, AudioDeviceUsage::D_ALL_DEVICES);
+    EXPECT_TRUE(audioPolicyManager_->availableDeviceChangeCbsMap_.empty());
+
+    audioPolicyManager_->SetAvailableDeviceChangeCallback(clientId+1, usage, callback);
+    audioPolicyManager_->UnsetAvailableDeviceChangeCallback(clientId, AudioDeviceUsage::D_ALL_DEVICES);
+    EXPECT_FALSE(audioPolicyManager_->availableDeviceChangeCbsMap_.empty());
 }
 } // namespace AudioStandard
 } // namespace OHOS

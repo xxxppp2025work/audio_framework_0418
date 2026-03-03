@@ -1308,7 +1308,7 @@ static void ProcessAudioVolume(pa_sink_input *sinkIn, size_t length, pa_memchunk
 
     if (pa_memblock_is_silence(pchunk->memblock)) {
         AUTO_CTRACE("hdi_sink::ProcessAudioVolume: is_silence");
-        AUDIO_PRERELEASE_LOGI("pa_memblock_is_silence");
+        AUDIO_PRERELEASE_LOGD("pa_memblock_is_silence");
     } else {
         AudioRawFormat rawFormat;
         rawFormat.format = (uint32_t)ConvertPaToHdiAdapterFormat(si->sample_spec.format);
@@ -1921,7 +1921,8 @@ static void CheckAndDealSpeakerPaZeroVolume(struct Userdata *u, time_t currentTi
     }
     if (u->primary.speakerPaAllStreamVolumeZero && PA_SINK_IS_RUNNING(u->sink->thread_info.state) &&
         difftime(currentTime, u->primary.speakerPaAllStreamStartVolZeroTime) > WAIT_CLOSE_PA_OR_EFFECT_TIME &&
-        u->primary.sinkAdapter->SinkAdapterGetAudioScene(u->primary.sinkAdapter) == 0) {
+        (u->primary.sinkAdapter->SinkAdapterGetAudioScene(u->primary.sinkAdapter) == 0 ||
+        u->primary.sinkAdapter->SinkAdapterGetAudioScene(u->primary.sinkAdapter) == -1)) {
         HandleClosePa(u);
     } else {
         HandleOpenPa(u);
@@ -3246,7 +3247,7 @@ static void ResetMultiChannelHdiState(struct Userdata *u)
             u->multiChannel.isHDISinkStarted = false;
             u->multiChannel.sinkAdapter->SinkAdapterDeInit(u->multiChannel.sinkAdapter);
             u->multiChannel.isHDISinkInited = false;
-            u->multiChannel.sample_attrs.adapterName = u->defaultAdapterEnable ? "dp" : "primary";
+            u->multiChannel.sample_attrs.adapterName = "primary";
             u->multiChannel.sample_attrs.channel = (uint32_t)u->multiChannel.sinkChannel;
             u->multiChannel.sample_attrs.channelLayout = u->multiChannel.sinkChannelLayout;
             u->multiChannel.sinkAdapter->SinkAdapterInit(u->multiChannel.sinkAdapter, &u->multiChannel.sample_attrs);
@@ -3258,7 +3259,7 @@ static void ResetMultiChannelHdiState(struct Userdata *u)
             }
         }
     } else {
-        u->multiChannel.sample_attrs.adapterName = u->defaultAdapterEnable ? "dp" : "primary";
+        u->multiChannel.sample_attrs.adapterName = "primary";
         u->multiChannel.sample_attrs.channel = (uint32_t)u->multiChannel.sinkChannel;
         u->multiChannel.sample_attrs.channelLayout = u->multiChannel.sinkChannelLayout;
         u->multiChannel.sinkAdapter->SinkAdapterInit(u->multiChannel.sinkAdapter, &u->multiChannel.sample_attrs);
@@ -3290,8 +3291,6 @@ static void PaInputStateChangeCbMultiChannel(struct Userdata *u, pa_sink_input *
     const bool corking = i->thread_info.state == PA_SINK_INPUT_RUNNING && state == PA_SINK_INPUT_CORKED;
     const bool starting = i->thread_info.state == PA_SINK_INPUT_CORKED && state == PA_SINK_INPUT_RUNNING;
     const bool stopping = state == PA_SINK_INPUT_UNLINKED;
-
-    EffectChainManagerQueryHdiSupportedChannelLayout(&u->multiChannel.sinkChannel, &u->multiChannel.sinkChannelLayout);
 
     if (corking) {
         SetFadeoutState(i->index, NO_FADE);
@@ -3334,7 +3333,7 @@ static void RendererSinkSetPriPaPower(pa_sink_input *i, pa_sink_input_state_t st
         struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
         float volume = GetCurVolume(sessionID, streamType, deviceClass, &volumes);
         bool isZeroVolume = IsZeroVolume(volume);
-        AUDIO_INFO_LOG(
+        HILOG_COMM_INFO(
             "session %{public}u, stream %{public}s, zerovol %{public}d", sessionID, streamType, isZeroVolume);
         if (!isZeroVolume) {
             u->primary.sinkAdapter->SinkAdapterSetPriPaPower(u->primary.sinkAdapter);
@@ -3459,7 +3458,6 @@ static void SinkRenderMultiChannelProcess(pa_sink *si, size_t length, pa_memchun
     pa_assert_se(u = si->userdata);
 
     UpdateStreamVolumeMap(u);
-    EffectChainManagerQueryHdiSupportedChannelLayout(&u->multiChannel.sinkChannel, &u->multiChannel.sinkChannelLayout);
 
     chunkIn->memblock = pa_memblock_new(si->core->mempool, length * IN_CHANNEL_NUM_MAX / DEFAULT_IN_CHANNEL_NUM);
     size_t tmpLength = length * u->multiChannel.sinkChannel / DEFAULT_IN_CHANNEL_NUM;
@@ -4150,7 +4148,6 @@ static int32_t SinkSetStateInIoThreadCbStartMultiChannel(struct Userdata *u, pa_
 
     u->multiChannel.timestamp = pa_rtclock_now();
 
-    EffectChainManagerQueryHdiSupportedChannelLayout(&u->multiChannel.sinkChannel, &u->multiChannel.sinkChannelLayout);
     ResetMultiChannelHdiState(u);
     return 0;
 }
@@ -4309,7 +4306,7 @@ static int32_t PrepareDevice(struct Userdata *u, const char *filePath)
     int32_t ret;
 
     sample_attrs.format = ConvertPaToHdiAdapterFormat(u->ss.format);
-    sample_attrs.adapterName = u->defaultAdapterEnable ? "dp" : u->adapterName;
+    sample_attrs.adapterName = u->adapterName;
     sample_attrs.openMicSpeaker = u->open_mic_speaker;
     sample_attrs.sampleRate = (uint32_t) u->ss.rate;
     sample_attrs.channel = u->ss.channels;
@@ -4352,7 +4349,7 @@ static int32_t PrepareDeviceOffload(struct Userdata *u)
     sample_attrs.format = format;
     AUDIO_INFO_LOG("PrepareDeviceOffload audiorenderer format: %d ,adapterName %s",
         sample_attrs.format, u->offload.sinkAdapter->deviceClass);
-    sample_attrs.adapterName = u->defaultAdapterEnable ? "dp" : adapterName;
+    sample_attrs.adapterName = adapterName;
     sample_attrs.openMicSpeaker = u->open_mic_speaker;
     sample_attrs.sampleRate = u->ss.rate;
     sample_attrs.channel = u->ss.channels;
@@ -4381,7 +4378,7 @@ static int32_t PrepareDeviceMultiChannel(struct Userdata *u, struct SinkAdapter 
     u->multiChannel.sample_attrs.sampleRate = u->ss.rate;
     AUDIO_INFO_LOG("PrepareDeviceMultiChannel format: %d ,adapterName %s",
         u->multiChannel.sample_attrs.format, sinkAdapter->deviceClass);
-    u->multiChannel.sample_attrs.adapterName = u->defaultAdapterEnable ? "dp" : u->adapterName;
+    u->multiChannel.sample_attrs.adapterName = u->adapterName;
     u->multiChannel.sample_attrs.openMicSpeaker = u->open_mic_speaker;
     u->multiChannel.sample_attrs.sampleRate = u->ss.rate;
     u->multiChannel.sample_attrs.channel = DEFAULT_MULTICHANNEL_NUM;
@@ -4534,7 +4531,7 @@ static int32_t PaHdiSinkNewInitThread(pa_module *m, pa_modargs *ma, struct Userd
     }
 
     if (!strcmp(u->sink->name, "Speaker") || !strcmp(u->sink->name, MCH_SINK_NAME) ||
-        !strcmp(u->sink->name, OFFLOAD_SINK_NAME)) {
+        !strcmp(u->sink->name, OFFLOAD_SINK_NAME) || IsSinkNameDp(u->sink->name)) {
         pa_module_hook_connect(m, &m->core->hooks[PA_CORE_HOOK_SINK_INPUT_PUT], PA_HOOK_EARLY,
             (pa_hook_cb_t)SinkInputPutCb, u);
     }
@@ -4639,11 +4636,6 @@ static int32_t PaHdiSinkNewInitUserDataAndSink(pa_module *m, pa_modargs *ma, con
 {
     if (pa_modargs_get_value_boolean(ma, "offload_enable", &u->offload_enable) < 0) {
         AUDIO_ERR_LOG("Failed to parse offload_enable argument.");
-        return -1;
-    }
-
-    if (pa_modargs_get_value_boolean(ma, "default_adapter_enable", &u->defaultAdapterEnable) < 0) {
-        AUDIO_ERR_LOG("Failed to parse defaultAdapterEnable argument.");
         return -1;
     }
 

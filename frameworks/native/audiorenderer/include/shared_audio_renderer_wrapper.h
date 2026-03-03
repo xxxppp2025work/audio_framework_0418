@@ -64,6 +64,11 @@ public:
         return sharedAudioRenderer_->Start(cmdType);
     }
 
+    int32_t StartWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
+    {
+        return sharedAudioRenderer_->StartWithError(cmdType);
+    }
+
     int32_t Write(uint8_t *buffer, size_t bufferSize) override
     {
         return sharedAudioRenderer_->Write(buffer, bufferSize);
@@ -94,14 +99,29 @@ public:
         return sharedAudioRenderer_->GetLatency(latency);
     }
 
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const override
+    {
+        return sharedAudioRenderer_->GetLatencyWithFlag(latency, flag);
+    }
+
     bool Drain() const override
     {
         return sharedAudioRenderer_->Drain();
     }
 
+    int32_t DrainWithError() const override
+    {
+        return sharedAudioRenderer_->DrainWithError();
+    }
+
     bool Flush() const override
     {
         return sharedAudioRenderer_->Flush();
+    }
+
+    int32_t FlushWithError() const override
+    {
+        return sharedAudioRenderer_->FlushWithError();
     }
 
     bool PauseTransitent(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
@@ -114,14 +134,29 @@ public:
         return sharedAudioRenderer_->Pause(cmdType);
     }
 
+    int32_t PauseWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
+    {
+        return sharedAudioRenderer_->PauseWithError(cmdType);
+    }
+
     bool Stop() override
     {
         return sharedAudioRenderer_->Stop();
     }
 
+    int32_t StopWithError() override
+    {
+        return sharedAudioRenderer_->StopWithError();
+    }
+
     bool Release() override
     {
         return sharedAudioRenderer_->Release();
+    }
+
+    int32_t ReleaseWithError() override
+    {
+        return sharedAudioRenderer_->ReleaseWithError();
     }
 
     int32_t GetBufferSize(size_t &bufferSize) const override
@@ -462,6 +497,16 @@ public:
         return sharedAudioRenderer_->StartDataCallback();
     }
 
+    int32_t StopDataCallback() override
+    {
+        return sharedAudioRenderer_->StopDataCallback();
+    }
+
+    void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override
+    {
+        return sharedAudioRenderer_->SetInterruptEventCallbackType(callbackType);
+    }
+    
     void SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override
     {
         sharedAudioRenderer_->SetAudioHapticsSyncId(audioHapticsSyncId);
@@ -472,14 +517,24 @@ public:
         sharedAudioRenderer_->ResetFirstFrameState();
     }
 
-    int32_t StopDataCallback() override
+    int32_t SetTarget(RenderTarget target) override
     {
-        return sharedAudioRenderer_->StopDataCallback();
+        return sharedAudioRenderer_->SetTarget(target);
     }
 
-    void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override
+    RenderTarget GetTarget() const override
     {
-        return sharedAudioRenderer_->SetInterruptEventCallbackType(callbackType);
+        return sharedAudioRenderer_->GetTarget();
+    }
+
+    int32_t GetKeepRunning(bool &keepRunning) const override
+    {
+        return sharedAudioRenderer_->GetKeepRunning(keepRunning);
+    }
+
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override
+    {
+        return sharedAudioRenderer_->SetLoopTimes(bufferLoopTimes);
     }
 
     explicit SharedAudioRendererWrapper(std::shared_ptr<AudioRenderer> renderer) : sharedAudioRenderer_(renderer)
@@ -492,6 +547,38 @@ public:
     SharedAudioRendererWrapper &operator=(const SharedAudioRendererWrapper &) = delete;
     SharedAudioRendererWrapper(SharedAudioRendererWrapper &&) = delete;
     SharedAudioRendererWrapper &operator=(SharedAudioRendererWrapper &&) = delete;
+
+private:
+    int32_t StartImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
+    {
+        return SUCCESS;
+    }
+    
+    int32_t DrainImpl() const override
+    {
+        return SUCCESS;
+    }
+
+    int32_t FlushImpl() const override
+    {
+        return SUCCESS;
+    }
+
+    int32_t PauseImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t StopImpl() override
+    {
+        return SUCCESS;
+    }
+
+    int32_t ReleaseImpl() override
+    {
+        return SUCCESS;
+    }
+
 private:
     std::shared_ptr<AudioRenderer> sharedAudioRenderer_ = nullptr;
 };

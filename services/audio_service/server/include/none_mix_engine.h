@@ -14,6 +14,7 @@
  */
 #ifndef NONE_MIX_ENGINE_H
 #define NONE_MIX_ENGINE_H
+#include <functional>
 #include <mutex>
 #include <atomic>
 #include "audio_playback_engine.h"
@@ -28,7 +29,7 @@ public:
     int32_t Init(const AudioDeviceDescriptor &type, bool isVoip) override;
     int32_t Start() override;
     int32_t Stop() override;
-    int32_t Pause() override;
+    int32_t Pause(bool isStandby = false) override;
     int32_t Flush() override;
 
     int32_t AddRenderer(const std::shared_ptr<IRendererStream> &stream) override;
@@ -51,25 +52,28 @@ private:
     void DoFadeinOut(bool isFadeOut, char* buffer, size_t bufferSize);
     void DoRenderFrame(std::vector<char> &audioBufferConverted, int32_t index, int32_t appUid);
 
+    int32_t GetDirectFormatByteSize(AudioSampleFormat format);
+
     AudioSamplingRate GetDirectSampleRate(AudioSamplingRate sampleRate);
     AudioSamplingRate GetDirectVoipSampleRate(AudioSamplingRate sampleRate);
-    AudioSampleFormat GetDirectDeviceFormat(AudioSampleFormat format);
+    AudioSampleFormat GetDirectDeviceFormate(AudioSampleFormat format);
     AudioSampleFormat GetDirectVoipDeviceFormat(AudioSampleFormat format);
-    int32_t GetDirectFormatByteSize(AudioSampleFormat format);
 
     void GetTargetSinkStreamInfo(const AudioStreamInfo &clientStreamInfo, uint32_t &targetSampleRate,
         uint32_t &targetChannel, AudioSampleFormat &targetFormat, bool &isVoip);
+    void RegisterSinkLatencyFetcher(uint32_t renderId);
+    void RegisterSinkLatencyFetcherToStreamIfNeeded();
 
 private:
     bool isVoip_;
     bool isStart_;
     bool isInit_;
     AudioDeviceDescriptor device_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
-    std::atomic<uint32_t> failedCount_;
     uint64_t writeCount_;
     uint64_t fwkSyncTime_;
     uint64_t latency_;
     std::shared_ptr<IRendererStream> stream_;
+    std::function<int32_t (uint32_t &)> sinkLatencyFetcher_;
 
     std::mutex startMutex;
 

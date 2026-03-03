@@ -14,10 +14,7 @@
  */
 #ifndef ST_AUDIO_COLLABORATIVE_MANAGER_H
 #define ST_AUDIO_COLLABORATIVE_MANAGER_H
-#include <cstdint>
-#include <memory>
-#include "parcel.h"
-#include "audio_device_descriptor.h"
+#include "audio_stream_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -35,7 +32,7 @@ public:
     bool IsCollaborativePlaybackSupported();
 
     /**
-     * @brief Set the spatialization enabled or disabled by the specified device.
+     * @brief Set the collboration enabled or disabled by the specified device.
      *
      * @return Returns success or not
      * @since 20
@@ -46,10 +43,29 @@ public:
     /**
      * @brief Check whether the collaborative is supported for some device
      *
-     * @return Returns <b>true</b> if the spatialization is supported; returns <b>false</b> otherwise.
+     * @return Returns <b>true</b> if the collboration is supported; returns <b>false</b> otherwise.
      * @since 20
      */
     bool IsCollaborativePlaybackEnabledForDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+
+    /**
+     * @brief Register the collboration enabled change for current device callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t RegisterCollaborationEnabledForCurrentDeviceEventListener(
+        const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback);
+
+    /**
+     * @brief Unregister the collboration enabled change for current device callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t UnregisterCollaborationEnabledForCurrentDeviceEventListener();
 private:
     AudioCollaborativeManager();
     virtual ~AudioCollaborativeManager();

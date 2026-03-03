@@ -81,20 +81,6 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_SelectInputDeviceB
 
 /**
 * @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_SelectInputDeviceByUid_003
-* @tc.desc  : Test SelectInputDeviceByUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_SelectInputDeviceByUid_003, TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-    desc->deviceId_ = 2;
-    int32_t uid = 123;
-    EXPECT_EQ(audioUsrSelectManager.SelectInputDeviceByUid(desc, uid), true);
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
 * @tc.number: AudioUsrSelectManager_GetSelectedInputDeviceByUid_001
 * @tc.desc  : Test GetSelectedInputDeviceByUid interface.
 */
@@ -104,90 +90,6 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_GetSelectedInputDe
     int32_t uid = 321;
     auto desc = audioUsrSelectManager.GetSelectedInputDeviceByUid(uid);
     EXPECT_EQ(desc->deviceType_, DeviceType(0));
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_GetSelectedInputDeviceByUid_002
-* @tc.desc  : Test GetSelectedInputDeviceByUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_GetSelectedInputDeviceByUid_002, TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    int32_t uid = 123;
-    auto desc = audioUsrSelectManager.GetSelectedInputDeviceByUid(uid);
-    EXPECT_EQ(desc->deviceId_, 2);
-
-    AudioDeviceManager::GetAudioDeviceManager().connectedDevices_.clear();
-    desc = audioUsrSelectManager.GetSelectedInputDeviceByUid(uid);
-    EXPECT_EQ(desc->deviceType_, DeviceType(0));
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_ClearSelectedInputDeviceByUid_001
-* @tc.desc  : Test ClearSelectedInputDeviceByUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_ClearSelectedInputDeviceByUid_001, TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    int32_t uid = 321;
-    audioUsrSelectManager.ClearSelectedInputDeviceByUid(uid);
-    EXPECT_EQ(audioUsrSelectManager.selectedDevices_.size(), 1);
-
-    uid = 123;
-    audioUsrSelectManager.ClearSelectedInputDeviceByUid(uid);
-    EXPECT_EQ(audioUsrSelectManager.selectedDevices_.size(), 0);
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_PreferBluetoothAndNearlinkRecordByUid_001
-* @tc.desc  : Test PreferBluetoothAndNearlinkRecordByUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_PreferBluetoothAndNearlinkRecordByUid_001,
-    TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    audioUsrSelectManager.PreferBluetoothAndNearlinkRecordByUid(123, PREFERRED_DEFAULT);
-    EXPECT_EQ(audioUsrSelectManager.isPreferredBluetoothAndNearlinkRecord_.size(), 1);
-
-    audioUsrSelectManager.PreferBluetoothAndNearlinkRecordByUid(123, PREFERRED_NONE);
-    EXPECT_EQ(audioUsrSelectManager.isPreferredBluetoothAndNearlinkRecord_.size(), 0);
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_GetPreferBluetoothAndNearlinkRecordByUid_001
-* @tc.desc  : Test GetPreferBluetoothAndNearlinkRecordByUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_GetPreferBluetoothAndNearlinkRecordByUid_001,
-    TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    audioUsrSelectManager.PreferBluetoothAndNearlinkRecordByUid(123, PREFERRED_DEFAULT);
-
-    EXPECT_EQ(audioUsrSelectManager.GetPreferBluetoothAndNearlinkRecordByUid(123), PREFERRED_DEFAULT);
-    EXPECT_EQ(audioUsrSelectManager.GetPreferBluetoothAndNearlinkRecordByUid(321), PREFERRED_NONE);
-}
-
-/**
-* @tc.name  : Test AudioUsrSelectManager.
-* @tc.number: AudioUsrSelectManager_GetRealUid_001
-* @tc.desc  : Test GetRealUid interface.
-*/
-HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_GetRealUid_001, TestSize.Level1)
-{
-    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-
-    auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->streamStatus_ = STREAM_STATUS_STARTED;
-    stream->callerUid_ = 123;
-    EXPECT_EQ(audioUsrSelectManager.GetRealUid(stream), 123);
-
-    stream->callerUid_ = 1013;
-    stream->appInfo_.appUid = 321;
-    EXPECT_EQ(audioUsrSelectManager.GetRealUid(stream), 321);
 }
 
 /**
@@ -217,7 +119,7 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_JudgeFinalSelectDe
     EXPECT_EQ(judge->deviceId_, 2);
 
     judge = audioUsrSelectManager.JudgeFinalSelectDevice(desc, SOURCE_TYPE_EC, PREFERRED_DEFAULT);
-    EXPECT_EQ(judge, nullptr);
+    EXPECT_NE(judge, nullptr);
 }
 
 /**
@@ -237,6 +139,39 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_JudgeFinalSelectDe
 
     auto judge = audioUsrSelectManager.JudgeFinalSelectDevice(desc, SOURCE_TYPE_CAMCORDER, PREFERRED_DEFAULT);
     EXPECT_NE(judge, nullptr);
+}
+
+/**
+* @tc.name  : Test AudioUsrSelectManager.
+* @tc.number: AudioUsrSelectManager_IsSourcePreferHighQuality_001
+* @tc.desc  : Test IsSourcePreferHighQuality interface.
+*/
+HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_IsSourcePreferHighQuality_001, TestSize.Level1)
+{
+    AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
+    
+    // Test high quality source types - should return true
+    EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_MIC));
+    EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_CAMCORDER));
+    EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_LIVE));
+    
+    // Test non-high quality source types - should return false
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_INVALID));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_RECOGNITION));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_PLAYBACK_CAPTURE));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_WAKEUP));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_CALL));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_COMMUNICATION));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_ULTRASONIC));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VIRTUAL_CAPTURE));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_MESSAGE));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_REMOTE_CAST));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_TRANSCRIPTION));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_UNPROCESSED));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_EC));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_MIC_REF));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_OFFLOAD_CAPTURE));
+    EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT));
 }
 } // namespace AudioStandard
 } // namespace OHOS

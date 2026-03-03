@@ -53,6 +53,7 @@ public:
         MoveSessionType moveType = MOVE_ALL) override;
     int32_t SuspendStreamManager(bool isSuspend) override;
     int32_t SetMute(bool isMute) override;
+    int32_t StopManager() override;
     void Process() override;
     void HandleMsg() override;
     int32_t Init(bool isReload = false) override;
@@ -85,7 +86,7 @@ public:
 
     int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
     void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
-    void OnFadeDone(uint32_t sessionId, IOperation operation) override;
+    void OnFadeDone(uint32_t sessionId) override;
     void OnRequestLatency(uint32_t sessionId, uint64_t &latency) override;
     void OnNotifyQueue() override;
     std::string GetThreadName() override;
@@ -97,30 +98,35 @@ public:
     void OnDisConnectProcessCluster(HpaeProcessorType sceneType) override;
     int32_t UpdateCollaborativeState(bool isCollaborationEnabled) override;
     int32_t ConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
+    int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
     int32_t DisConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
+    void SetCollDelayCount() override;
+    void TriggerAppsUidUpdate(uint32_t sessionId) override;
 
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
     int32_t StartRenderSink();
     bool IsMchDevice();
+    bool IsRemoteDevice();
     int32_t CreateInputSession(const HpaeStreamInfo &streamInfo);
     int32_t DeleteInputSession(uint32_t sessionId);
-    int32_t DeleteInputSessionForMove(uint32_t sessionId);
     bool isSplitProcessorType(HpaeProcessorType sceneType);
     int32_t ConnectInputSession(uint32_t sessionId);
     int32_t DisConnectInputSession(uint32_t sessionId);
-    int32_t DeleteConnectInputProcessor(const std::shared_ptr<HpaeSinkInputNode> &sinkInputNode);
     void SetSessionState(uint32_t sessionId, HpaeSessionState renderState);
     void AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node, bool isConnect = true);
-    void CreateEffectAndConnect(HpaeNodeInfo &nodeInfo, bool isConnect = true);
+    void CreateProcessClusterAndConnect(HpaeNodeInfo &nodeInfo, bool isConnect = true);
     void MoveAllStreamToNewSink(const std::string &sinkName, const std::vector<uint32_t>& moveIds,
         MoveSessionType moveType);
     void UpdateProcessClusterConnection(uint32_t sessionId, int32_t effectMode);
     void ConnectProcessCluster(uint32_t sessionId, HpaeProcessorType sceneType);
+    void ConnectInputCluster(uint32_t sessionId, HpaeProcessorType sceneType);
+    void ConnectOutputCluster(uint32_t sessionId, HpaeProcessorType sceneType);
     void DisConnectInputCluster(uint32_t sessionId, HpaeProcessorType sceneType);
-    void DisConnectProcessCluster(const HpaeNodeInfo &nodeInfo, HpaeProcessorType sceneType, uint32_t sessionId);
+    void DisConnectOutputCluster(HpaeProcessorType sceneType, const bool isNeedInitEffectBuffer = false);
     void CreateProcessCluster(HpaeNodeInfo &nodeInfo);
     void CreateProcessClusterInner(HpaeNodeInfo &nodeInfo, int32_t processClusterDecision);
+    void DereferenceInputCluster(uint32_t sessionId);
     bool SetSessionFade(uint32_t sessionId, IOperation operation);
     void CreateDefaultProcessCluster(HpaeNodeInfo &nodeInfo);
     void CreateOutputClusterNodeInfo(HpaeNodeInfo &nodeInfo);
@@ -137,12 +143,27 @@ private:
     void DisableCollaboration();
     int32_t HandleSyncId(uint32_t sessionId, int32_t syncId);
     int32_t DeleteProcessCluster(uint32_t sessionId);
-    int32_t DeleteProcessClusterInner(HpaeProcessorType sceneType);
+    int32_t DeleteProcessClusterInner(uint32_t sessionId, HpaeProcessorType sceneType);
     void RefreshProcessClusterByDeviceInner(const std::shared_ptr<HpaeSinkInputNode> &node);
     void TriggerStreamState(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &node);
-    void UpdateStreamType(const std::shared_ptr<HpaeNode> sourceNode, std::shared_ptr<HpaeNode> dstNode);
+    /**
+     * @brief Refresh the usage and type of the cluster corresponding to the given scene type.
+     * @param sceneType scene type of the target cluster.
+     * @return errCode
+     */
+    int32_t UpdateClusterStreamInfo(HpaeProcessorType sceneType);
+    bool IsClusterDisConnected(HpaeProcessorType sceneType);
+    bool QueryOneStreamUnderrun();
+    void DeleteNodesByTraversal(uint32_t sessionId);
+    void StopOuputNode();
+    void NotifyStreamChangeToSink(StreamChangeType change, uint32_t sessionId,
+        RendererState state, uint32_t appUid = INVALID_UID);
+    void DisConnectCoBufferFromDeleteProcessCluster(HpaeProcessorType sceneType);
+    void ConnectCoBufferFromConnectOutputCluster(HpaeProcessorType sceneType);
+    void DisConnectCoBufferFromOnDisConnectProcessCluster(HpaeProcessorType sceneType);
 
 private:
+
     std::unordered_map<uint32_t, HpaeRenderSessionInfo> sessionNodeMap_;
     std::unordered_map<HpaeProcessorType, std::shared_ptr<HpaeProcessCluster>> sceneClusterMap_;
     std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkInputNode>> sinkInputNodeMap_;
@@ -159,6 +180,12 @@ private:
     std::shared_ptr<HpaeCoBufferNode> hpaeCoBufferNode_;
     bool isCollaborationEnabled_ = false;
     int64_t noneStreamTime_ = 0; // if no stream, 3s time out to stop rendersink
+    std::unordered_map<uint32_t, bool> isNeedInitEffectBufferFlagMap_;
+
+    int64_t lastOnUnderrunTime_ = 0;
+    int64_t lastSessionStateChangeTime_ = 0;
+    bool coBufferNodeIsConnected_ = false;
+    bool coBufferNodeIsConnectedBt_ = false;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

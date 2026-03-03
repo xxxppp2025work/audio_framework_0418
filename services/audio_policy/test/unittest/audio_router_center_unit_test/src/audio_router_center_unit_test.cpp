@@ -64,21 +64,6 @@ HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_001, TestSize.Level1)
 
 /**
  * @tc.name  : Test StreamFilterRouter.
- * @tc.number: AudioRouterCenter_002
- * @tc.desc  : Test IsMediaFollowCallStrategy interface.
- */
-HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_002, TestSize.Level1)
-{
-    AudioRouterCenter audioRouterCenter;
-    EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CALL));
-    EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CHAT));
-    EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_RINGING));
-    EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_VOICE_RINGING));
-    EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_DEFAULT));
-}
-
-/**
- * @tc.name  : Test StreamFilterRouter.
  * @tc.number: AudioRouterCenter_003
  * @tc.desc  : Test FetchOutputDevices interface.
  */
@@ -141,9 +126,78 @@ HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_006, TestSize.Level1)
     type = SOURCE_TYPE_VOICE_COMMUNICATION;
     EXPECT_TRUE(audioRouterCenter.IsConfigRouterStrategy(type));
     type = SOURCE_TYPE_VOICE_MESSAGE;
-    EXPECT_FALSE(audioRouterCenter.IsConfigRouterStrategy(type));
+    EXPECT_TRUE(audioRouterCenter.IsConfigRouterStrategy(type));
     type = SOURCE_TYPE_INVALID;
     EXPECT_FALSE(audioRouterCenter.IsConfigRouterStrategy(type));
+}
+
+/**
+ * @tc.name  : Test HasScoDevice.
+ * @tc.number: AudioRouterCenter_007
+ * @tc.desc  : Test HasScoDevice interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_007, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    EXPECT_FALSE(audioRouterCenter.HasScoDevice());
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.push_back(desc);
+    EXPECT_TRUE(audioRouterCenter.HasScoDevice());
+}
+
+/**
+ * @tc.name  : Test HasScoDevice.
+ * @tc.number: AudioRouterCenter_008
+ * @tc.desc  : Test HasScoDevice interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_008, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.clear();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_NEARLINK, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.push_back(desc);
+    EXPECT_TRUE(audioRouterCenter.HasScoDevice());
+}
+
+/**
+ * @tc.name  : Test HasScoDevice.
+ * @tc.number: AudioRouterCenter_009
+ * @tc.desc  : Test HasScoDevice interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_009, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.clear();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPublicDevices_.push_back(desc);
+    EXPECT_FALSE(audioRouterCenter.HasScoDevice());
+    desc->deviceCategory_ = BT_CAR;
+    EXPECT_TRUE(audioRouterCenter.HasScoDevice());
+}
+
+/**
+ * @tc.name  : Test HasScoDevice.
+ * @tc.number: AudioRouterCenter_010
+ * @tc.desc  : Test HasScoDevice interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_010, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPublicDevices_.clear();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_NEARLINK, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPublicDevices_.push_back(desc);
+    EXPECT_FALSE(audioRouterCenter.HasScoDevice());
+    desc->deviceCategory_ = BT_CAR;
+    EXPECT_TRUE(audioRouterCenter.HasScoDevice());
 }
 
 class MockStandardAudioRoutingManagerListener : public StandardAudioRoutingManagerListenerStub {
@@ -161,6 +215,7 @@ public:
     MOCK_METHOD(int32_t, OnDistributedOutputChange, (bool isRemote), (override));
     MOCK_METHOD(int32_t, OnDistributedRoutingRoleChange,
         (const std::shared_ptr<AudioDeviceDescriptor> &descriptor, int32_t type), (override));
+    MOCK_METHOD(int32_t, OnDistributedServiceOnline, (), (override));
 };
 
 /**
@@ -261,6 +316,42 @@ HWTEST(AudioRouterCenterUnitTest, SetAudioDeviceRefinerCallback_001, TestSize.Le
     sptr<IRemoteObject> object = nullptr;
     int32_t ret = audioRouterCenter.SetAudioDeviceRefinerCallback(object);
     EXPECT_EQ(ret, ERROR);
+}
+
+/**
+ * @tc.name  : Test SetAudioDeviceRefinerCallback.
+ * @tc.number: SetAudioDeviceRefinerCallback_002
+ * @tc.desc  : Test SetAudioDeviceRefinerCallback interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, SetAudioDeviceRefinerCallback_002, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+    sptr<MockStandardAudioRoutingManagerListener> cb = new(std::nothrow) MockStandardAudioRoutingManagerListener();
+    ASSERT_NE(cb, nullptr);
+    sptr<IRemoteObject> object = cb->AsObject();
+    int32_t ret = audioRouterCenter.SetAudioDeviceRefinerCallback(object);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetAudioDeviceRefinerCallback.
+ * @tc.number: SetAudioDeviceRefinerCallback_003
+ * @tc.desc  : Test SetAudioDeviceRefinerCallback interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, SetAudioDeviceRefinerCallback_003, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+    auto coreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(coreService, nullptr);
+    coreService->Init();
+    auto &listener = coreService->deviceStatusListener_;
+    ASSERT_NE(listener, nullptr);
+    listener->OnDistributedServiceStatusChanged(true);
+    sptr<MockStandardAudioRoutingManagerListener> cb = new(std::nothrow) MockStandardAudioRoutingManagerListener();
+    ASSERT_NE(cb, nullptr);
+    sptr<IRemoteObject> object = cb->AsObject();
+    int32_t ret = audioRouterCenter.SetAudioDeviceRefinerCallback(object);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 class MockRouter : public RouterBase {

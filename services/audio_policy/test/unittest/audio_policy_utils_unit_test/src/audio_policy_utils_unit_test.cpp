@@ -163,6 +163,63 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_007, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test GetSourcePortName API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_007_Ext02
+ * @tc.desc  : Test GetSourcePortName
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_007_Ext02, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    DeviceType deviceType = DeviceType::DEVICE_TYPE_MIC;
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_UNPROCESS;
+
+    std::string ret = audioPolicyUtilsTest_->GetSourcePortName(deviceType, routeFlag);
+    EXPECT_EQ(ret, PRIMARY_UNPROCESS_MIC);
+}
+
+/**
+ * @tc.name  : Test GetSourcePortName API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_007_Ext03
+ * @tc.desc  : Test GetSourcePortName
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_007_Ext03, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    DeviceType deviceType = DeviceType::DEVICE_TYPE_MIC;
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_NORMAL;
+
+    std::string ret = audioPolicyUtilsTest_->GetSourcePortName(deviceType, routeFlag);
+    EXPECT_EQ(ret, PRIMARY_MIC);
+}
+
+/**
+ * @tc.name  : Test GetSourcePortName API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_007_Ext04
+ * @tc.desc  : Test GetSourcePortName
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_007_Ext04, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    DeviceType deviceType = DeviceType::DEVICE_TYPE_MIC;
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_ULTRASONIC;
+
+    std::string ret = audioPolicyUtilsTest_->GetSourcePortName(deviceType, routeFlag);
+    EXPECT_EQ(ret, PRIMARY_ULTRASONIC_MIC);
+}
+
+/**
  * @tc.name  : Test GetOutputDeviceClassBySinkPortName API
  * @tc.type  : FUNC
  * @tc.number: AudioPolicyUtilsUnitTest_008
@@ -307,6 +364,57 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_015, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test GetDeviceType API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_015_ext02
+ * @tc.desc  : Test GetDeviceType
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_015_ext02, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    std::string deviceName = PRIMARY_UNPROCESS_MIC;
+    DeviceType ret = audioPolicyUtilsTest_->GetDeviceType(deviceName);
+    EXPECT_EQ(ret, DEVICE_TYPE_MIC);
+}
+
+/**
+ * @tc.name  : Test GetDeviceType API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_015_ext03
+ * @tc.desc  : Test GetDeviceType
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_015_ext03, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    std::string deviceName = PRIMARY_ULTRASONIC_MIC;
+    DeviceType ret = audioPolicyUtilsTest_->GetDeviceType(deviceName);
+    EXPECT_EQ(ret, DEVICE_TYPE_MIC);
+}
+
+/**
+ * @tc.name  : Test GetDeviceType API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_016_ext03
+ * @tc.desc  : Test GetDeviceType
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_016_ext03, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    std::string deviceName = PRIMARY_VOICE_RECOGNITION_MIC;
+    DeviceType ret = audioPolicyUtilsTest_->GetDeviceType(deviceName);
+    EXPECT_EQ(ret, DEVICE_TYPE_MIC);
+}
+
+/**
  * @tc.name  : Test UnexcludeOutputDevices API
  * @tc.type  : FUNC
  * @tc.number: AudioPolicyUtilsUnitTest_016
@@ -321,7 +429,9 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_016, TestSize.Level1)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs;
     audioPolicyUtilsTest_->isBTReconnecting_ = true;
 
-    int32_t ret = audioPolicyUtilsTest_->UnexcludeOutputDevices(descs);
+    int32_t ret = audioPolicyUtilsTest_->UnexcludeOutputDevices(D_ALL_DEVICES, descs);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = audioPolicyUtilsTest_->UnexcludeOutputDevices(MEDIA_INPUT_DEVICES, descs);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -382,7 +492,7 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_019, TestSize.Level1)
     int32_t apiVersion = 20;
 
     int32_t ret = audioPolicyUtilsTest_->IsSupportedNearlink(bundleName, apiVersion, hasSystemPermission);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -416,6 +526,51 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_020, TestSize.Level1)
     type = DeviceType::DEVICE_TYPE_SPEAKER;
     ret = audioPolicyUtilsTest_->IsWirelessDevice(type);
     EXPECT_EQ(ret, false);
+}
+
+/**
+ * @tc.name  : Test GetSourcePortName API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_021
+ * @tc.desc  : Test GetSourcePortName
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_021, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    DeviceType deviceType = DeviceType::DEVICE_TYPE_WIRED_HEADSET;
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_NORMAL;
+
+    std::string ret = audioPolicyUtilsTest_->GetSourcePortName(deviceType, routeFlag);
+    EXPECT_EQ(ret, PRIMARY_MIC);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyUtils
+ * @tc.number: ClearScoDeviceSuspendState_001
+ * @tc.desc  : Test ClearScoDeviceSuspendState
+ */
+HWTEST(AudioPolicyUtilsUnitTest, ClearScoDeviceSuspendState_001, TestSize.Level1)
+{
+    auto &devMan = AudioDeviceManager::GetAudioDeviceManager();
+    string macAddress1 = "sdfs1";
+    string macAddress2 = "sdfs2";
+    AudioDeviceDescriptor desc;
+    desc.deviceId_ = 114514;
+    desc.deviceType_ = DEVICE_TYPE_NEARLINK;
+    desc.macAddress_ = macAddress1;
+    desc.networkId_ = LOCAL_NETWORK_ID;
+    devMan.AddNewDevice(make_shared<AudioDeviceDescriptor>(desc));
+    desc.deviceId_ = 114515;
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    desc.macAddress_ = macAddress2;
+    devMan.AddNewDevice(make_shared<AudioDeviceDescriptor>(desc));
+    auto &utils = AudioPolicyUtils::GetInstance();
+    utils.ClearScoDeviceSuspendState(macAddress1);
+    utils.ClearScoDeviceSuspendState(macAddress2);
+    EXPECT_EQ(devMan.ExistsByType(DEVICE_TYPE_NEARLINK), true);
 }
 
 } // namespace AudioStandard

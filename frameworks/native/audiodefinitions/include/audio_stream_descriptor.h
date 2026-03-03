@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2025 Huawei Device Co., Ltd.
+* Copyright (c) 2025-2026 Huawei Device Co., Ltd.
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
 * You may obtain a copy of the License at
@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include "parcel.h"
 #include "audio_device_descriptor.h"
 #include "audio_stream_enum.h"
@@ -39,6 +40,7 @@ public:
     AudioFlag audioFlag_ = AUDIO_FLAG_NONE;
     uint32_t routeFlag_ = AUDIO_FLAG_NONE;
     uint32_t oldRouteFlag_ = AUDIO_FLAG_NONE;
+    uint32_t futureRouteFlag_ = AUDIO_FLAG_NONE;
     int64_t createTimeStamp_ = 0;
     int64_t startTimeStamp_ = 0;
     AudioRendererInfo rendererInfo_ = {};
@@ -47,18 +49,23 @@ public:
     uint32_t sessionId_ = 0;
     int32_t callerUid_ = -1;
     int32_t callerPid_ = -1;
+    uint32_t rendererTarget_ = 0;
     AudioStreamStatus streamStatus_ = STREAM_STATUS_NEW;
     AudioStreamAction streamAction_ = AUDIO_STREAM_ACTION_DEFAULT;
+    AudioDeviceDescriptor preferredInputDevice = {};
     mutable std::vector<std::shared_ptr<AudioDeviceDescriptor>> oldDeviceDescs_ = {};
     mutable std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDescs_ = {};
     // for dup device
     mutable std::vector<std::shared_ptr<AudioDeviceDescriptor>> oldDupDeviceDescs_ = {};
     mutable std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDupDeviceDescs_ = {};
     std::string bundleName_ = "";
+    int32_t oldOriginalFlag_ = AUDIO_FLAG_NORMAL;
+    AudioStreamInfo ecStreamInfo_ = {};
 
     AudioStreamDescriptor() = default;
     AudioStreamDescriptor(AudioStreamInfo streamInfo, AudioRendererInfo rendererInfo, AppInfo appInfo);
     AudioStreamDescriptor(AudioStreamInfo streamInfo, AudioCapturerInfo rendererInfo, AppInfo appInfo);
+    AudioStreamDescriptor(const std::shared_ptr<AudioStreamDescriptor> streamDescriptor);
     virtual ~AudioStreamDescriptor() = default;
 
     // Need to delete later
@@ -120,7 +127,7 @@ public:
         streamAction_ = action;
     }
 
-    void SetBunduleName(std::string &bundleName);
+    void SetBundleName(const std::string &bundleName);
 
     std::string GetBundleName()
     {
@@ -146,6 +153,14 @@ public:
     {
         return (audioFlag_ == AUDIO_OUTPUT_FLAG_LOWPOWER) ||
             (audioFlag_ == AUDIO_OUTPUT_FLAG_MULTICHANNEL);
+    }
+
+    bool IsMediaScene() const
+    {
+        return (rendererInfo_.streamUsage == STREAM_USAGE_MUSIC) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_MOVIE) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_GAME) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_AUDIOBOOK);
     }
 
     // Route funcs above
@@ -178,6 +193,25 @@ public:
         }
     }
 
+    bool IsFutureRouteNormal() const
+    {
+        if (IsPlayback()) {
+            return (futureRouteFlag_ == AUDIO_OUTPUT_FLAG_NORMAL);
+        } else {
+            return (futureRouteFlag_ == AUDIO_INPUT_FLAG_NORMAL);
+        }
+    }
+
+    void SetFutureRoute(uint32_t route)
+    {
+        futureRouteFlag_ = route;
+    }
+
+    uint32_t GetFutureRoute() const
+    {
+        return futureRouteFlag_;
+    }
+
     bool IsRouteOffload() const
     {
         return (routeFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
@@ -188,6 +222,10 @@ public:
         return callerPid_ == pid && callerUid_ == uid;
     }
 
+    bool IsSamePid(int32_t pid) const
+    {
+        return callerPid_ == pid;
+    }
     bool IsNoRunningOffload() const
     {
         return IsRouteOffload() && !IsRunning();
@@ -200,6 +238,32 @@ public:
         return (oldRouteFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
     }
 
+    bool IsRenderStreamNeedRecreate() const
+    {
+        return ((routeFlag_ & AUDIO_OUTPUT_FLAG_DIRECT) || (routeFlag_ & AUDIO_OUTPUT_FLAG_FAST));
+    }
+
+    bool IsSelectFlagOffload() const
+    {
+        return (audioFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
+    }
+
+    bool IsSelectFlagHd() const
+    {
+        return (audioFlag_ & AUDIO_OUTPUT_FLAG_HD);
+    }
+
+    void SetOriginalFlagForcedNormal()
+    {
+        rendererInfo_.originalFlag = AUDIO_FLAG_FORCED_NORMAL;
+    }
+
+    void ResetOriginalFlag()
+    {
+        rendererInfo_.originalFlag = rendererInfo_.originalFlag == AUDIO_FLAG_FORCED_NORMAL ? oldOriginalFlag_:
+            rendererInfo_.originalFlag;
+    }
+
     // Device funcs above
     DeviceType GetMainNewDeviceType()
     {
@@ -208,6 +272,15 @@ public:
             return DEVICE_TYPE_NONE;
         }
         return newDeviceDescs_[0]->getType();
+    }
+
+    std::shared_ptr<AudioDeviceDescriptor> GetMainNewDeviceDesc()
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        if (newDeviceDescs_.size() < 1 || newDeviceDescs_[0] == nullptr) {
+            return nullptr;
+        }
+        return newDeviceDescs_[0];
     }
 
     bool IsA2dpOffloadStream()
@@ -262,6 +335,52 @@ public:
         return false;
     }
 
+    uint32_t GetUltraFastFlag()
+    {
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return ultraFastFlag_;
+    }
+
+    void ResetUltraFastFlag()
+    {
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        ultraFastFlag_ = ULTRA_NONE;
+    }
+
+    void SetUltraFastRequested(bool fastRequested)
+    {
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        if (fastRequested) {
+            ultraFastFlag_ |= ULTRA_REQUESTED;
+        } else {
+            ultraFastFlag_ &= ~ULTRA_REQUESTED;
+        }
+    }
+
+    bool IsUltraFastRequested()
+    {
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return (ultraFastFlag_ & ULTRA_REQUESTED);
+    }
+
+    void SetUltraFastImplemented(bool fastImplemented)
+    {
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        if (fastImplemented) {
+            ultraFastFlag_ |= ULTRA_IMPLEMENTED;
+        } else {
+            ultraFastFlag_ &= ~ULTRA_IMPLEMENTED;
+        }
+    }
+
+    bool IsUltraFastImplemented()
+    {
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return (ultraFastFlag_ & ULTRA_IMPLEMENTED);
+    }
+
+    int32_t GetRealUid() const;
+
 private:
     bool WriteDeviceDescVectorToParcel(
         Parcel &parcel, std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs) const;
@@ -273,6 +392,8 @@ private:
     void DumpDeviceAttrs(std::string &dumpString);
 
     std::mutex lock_;
+    std::shared_mutex ultraFastFlagLock_;
+    uint32_t ultraFastFlag_ = ULTRA_NONE;
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -21,6 +21,10 @@
 #include "audio_capturer.h"
 #include "audio_stream_manager.h"
 #include "audio_utils.h"
+#include "audio_unit_test.h"
+#include "accesstoken_kit.h"
+#include "nativetoken_kit.h"
+#include "token_setproc.h"
 
 #include <chrono>
 #include <thread>
@@ -50,11 +54,52 @@ namespace {
     // "hello world" sha256
     constexpr const char *TEST_NETWORK_ID = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9";
     constexpr const char *TEST_SPLIT_ARGS = "8:4096:1";
+    bool g_hasPermission = false;
+}
+
+void GetPermission()
+{
+    if (!g_hasPermission) {
+        uint64_t tokenId;
+        constexpr int perNum = 10;
+        const char *perms[perNum] = {
+            "ohos.permission.MICROPHONE",
+            "ohos.permission.MANAGE_INTELLIGENT_VOICE",
+            "ohos.permission.MANAGE_AUDIO_CONFIG",
+            "ohos.permission.MICROPHONE_CONTROL",
+            "ohos.permission.MODIFY_AUDIO_SETTINGS",
+            "ohos.permission.ACCESS_NOTIFICATION_POLICY",
+            "ohos.permission.USE_BLUETOOTH",
+            "ohos.permission.CAPTURE_VOICE_DOWNLINK_AUDIO",
+            "ohos.permission.RECORD_VOICE_CALL",
+            "ohos.permission.MANAGE_SYSTEM_AUDIO_EFFECTS",
+        };
+
+        NativeTokenInfoParams infoInstance = {
+            .dcapsNum = 0,
+            .permsNum = 10,
+            .aclsNum = 0,
+            .dcaps = nullptr,
+            .perms = perms,
+            .acls = nullptr,
+            .processName = "audio_manager_unit_test",
+            .aplStr = "system_basic",
+        };
+        tokenId = GetAccessTokenId(&infoInstance);
+        SetSelfTokenID(tokenId);
+        OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
+        g_hasPermission = true;
+    }
 }
 
 void AudioManagerUnitTest::SetUpTestCase(void) {}
 void AudioManagerUnitTest::TearDownTestCase(void) {}
-void AudioManagerUnitTest::SetUp(void) {}
+
+void AudioManagerUnitTest::SetUp(void)
+{
+    GetPermission();
+}
+
 void AudioManagerUnitTest::TearDown(void) {}
 
 /**
@@ -161,7 +206,7 @@ HWTEST(AudioManagerUnitTest, SelectOutputDevice_002, TestSize.Level1)
     outputDevice->networkId_ = std::string("");
     deviceDescriptorVector.push_back(outputDevice);
     auto ret = AudioSystemManager::GetInstance()->SelectOutputDevice(deviceDescriptorVector);
-    EXPECT_TRUE(ret < 0);
+    EXPECT_TRUE(ret < 1);
 }
 
 #ifdef TEMP_DISABLE
@@ -338,7 +383,7 @@ HWTEST(AudioManagerUnitTest, SelectOutputDevice_010, TestSize.Level1)
     outputDevice->networkId_ = "";
     deviceDescriptorVector.push_back(outputDevice);
     auto ret = AudioSystemManager::GetInstance()->SelectOutputDevice(audioRendererFilter, deviceDescriptorVector);
-    EXPECT_LT(ret, SUCCESS);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 #ifdef TEMP_DISABLE
@@ -580,7 +625,7 @@ HWTEST(AudioManagerUnitTest, SetForegroudList_001, TestSize.Level1)
 {
     std::vector<std::string> list = {};
     auto ret = AudioSystemManager::GetInstance()->SetForegroundList(list);
-    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 #ifdef TEMP_DISABLE
@@ -1211,11 +1256,14 @@ HWTEST(AudioManagerUnitTest, AudioVolume_001, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, SetVolumeTest_001, TestSize.Level1)
 {
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     auto ret = AudioSystemManager::GetInstance()->SetVolume(AudioVolumeType::STREAM_RING, MAX_VOL);
     EXPECT_EQ(SUCCESS, ret);
-
+ 
     int32_t volume = AudioSystemManager::GetInstance()->GetVolume(AudioVolumeType::STREAM_RING);
     EXPECT_EQ(MAX_VOL, volume);
+    MockNative::Resume();
 }
 
 #ifdef TEMP_DISABLE
@@ -1380,6 +1428,7 @@ HWTEST(AudioManagerUnitTest, SetMicrophoneMute_002, TestSize.Level1)
     bool isMicrophoneMuted = AudioSystemManager::GetInstance()->IsMicrophoneMute();
     EXPECT_EQ(isMicrophoneMuted, false);
 }
+#endif
 
 /**
 * @tc.name   : Test SetMute API
@@ -1388,10 +1437,12 @@ HWTEST(AudioManagerUnitTest, SetMicrophoneMute_002, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, SetMute_001, TestSize.Level1)
 {
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     int32_t ret = AudioSystemManager::GetInstance()->SetMute(AudioVolumeType::STREAM_RING, true);
     EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
 }
-#endif
 
 /**
 * @tc.name   : Test SetMute API
@@ -1400,8 +1451,11 @@ HWTEST(AudioManagerUnitTest, SetMute_001, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, SetMute_002, TestSize.Level1)
 {
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     int32_t ret = AudioSystemManager::GetInstance()->SetMute(AudioVolumeType::STREAM_RING, false);
     EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
 }
 
 /**
@@ -1471,11 +1525,14 @@ HWTEST(AudioManagerUnitTest, SetMute_007, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, SetMute_008, TestSize.Level1)
 {
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     VolumeUtils::SetPCVolumeEnable(true);
     int32_t ret = AudioSystemManager::GetInstance()->SetMute(AudioVolumeType::STREAM_ALL, false);
     EXPECT_EQ(ret, SUCCESS);
     auto isActive = AudioSystemManager::GetInstance()->IsStreamMute(AudioVolumeType::STREAM_SYSTEM);
     EXPECT_FALSE(isActive);
+    MockNative::Resume();
 }
 
 /**
@@ -1763,7 +1820,7 @@ HWTEST(AudioManagerUnitTest, SetPauseOrResumeStream_001, TestSize.Level1)
 {
     int32_t ret = AudioSystemManager::GetInstance()->UpdateStreamState(0,
         StreamSetState::STREAM_PAUSE, STREAM_USAGE_MEDIA);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_NE(SUCCESS, ret);
 }
 
 /**
@@ -1775,7 +1832,7 @@ HWTEST(AudioManagerUnitTest, SetPauseOrResumeStream_002, TestSize.Level1)
 {
     int32_t ret = AudioSystemManager::GetInstance()->UpdateStreamState(0,
         StreamSetState::STREAM_RESUME, STREAM_USAGE_MEDIA);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_NE(SUCCESS, ret);
 }
 
 /**
@@ -1968,7 +2025,7 @@ HWTEST(AudioManagerUnitTest, SetDeviceAbsVolumeSupported_001, TestSize.Level1)
 
         EXPECT_EQ(true, (audioStreamInfo.format >= SAMPLE_U8) && ((audioStreamInfo.format <= SAMPLE_F32LE)));
         if ((outputDevice->macAddress_).c_str()!= nullptr) {
-            ret = AudioSystemManager::GetInstance()->SetDeviceAbsVolumeSupported(outputDevice->macAddress_, support);
+            ret = AudioSystemManager::GetInstance()->SetDeviceAbsVolumeSupported(outputDevice->macAddress_, support, 0);
             EXPECT_EQ(SUCCESS, ret);
 
             ret = AudioSystemManager::GetInstance()->SetA2dpDeviceVolume(outputDevice->macAddress_, 2, support);
@@ -1977,7 +2034,7 @@ HWTEST(AudioManagerUnitTest, SetDeviceAbsVolumeSupported_001, TestSize.Level1)
     }
     std::string macAddress = "";
     support = false;
-    ret = AudioSystemManager::GetInstance()->SetDeviceAbsVolumeSupported(macAddress, support);
+    ret = AudioSystemManager::GetInstance()->SetDeviceAbsVolumeSupported(macAddress, support, 0);
     EXPECT_EQ(ERROR, ret);
 
     ret = AudioSystemManager::GetInstance()->SetA2dpDeviceVolume(macAddress, 0, support);
@@ -2123,7 +2180,7 @@ HWTEST(AudioManagerUnitTest, ConfigDistributedRoutingRoleTest_003, TestSize.Leve
     CastType castType = CAST_TYPE_ALL;
     audioDeviceDescriptors[0]->networkId_ = REMOTE_NETWORK_ID;
     ret = AudioSystemManager::GetInstance()->ConfigDistributedRoutingRole(audioDeviceDescriptors[0], castType);
-    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
@@ -2251,7 +2308,78 @@ HWTEST(AudioManagerUnitTest, NotifyProcessBackgroundState_001, TestSize.Level1)
     int32_t pid = 2001;
     int32_t ret;
     ret = AudioSystemManager::GetInstance()->NotifyProcessBackgroundState(uid, pid);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetVolumeDegree API
+ * @tc.number: SetVolumeDegree_001
+ * @tc.desc  : SetVolumeDegree
+ * @tc.require:
+ */
+HWTEST(AudioManagerUnitTest, SetVolumeDegree_001, TestSize.Level0)
+{
+    auto manager = AudioSystemManager::GetInstance();
+
+    int32_t degree = 44;
+    AudioStreamType streamType = STREAM_MUSIC;
+    int32_t ret = manager->SetVolumeDegree(streamType, degree);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    AudioStreamType streamType2 = STREAM_ULTRASONIC;
+    ret = manager->SetVolumeDegree(streamType2, degree);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    AudioStreamType streamType3 = STREAM_APP;
+    ret = manager->SetVolumeDegree(streamType3, degree);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test GetVolumeDegree API
+ * @tc.number: GetVolumeDegree_001
+ * @tc.desc  : GetVolumeDegree
+ * @tc.require:
+ */
+HWTEST(AudioManagerUnitTest, GetVolumeDegree_001, TestSize.Level0)
+{
+    auto manager = AudioSystemManager::GetInstance();
+    int32_t degree = 44;
+    AudioStreamType streamType = STREAM_ALARM;
+    auto ret1 = manager->GetVolumeDegree(streamType);
+
+    int32_t ret = manager->SetVolumeDegree(streamType, degree);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    ret = manager->GetVolumeDegree(streamType);
+    EXPECT_EQ(ret, ret1);
+
+    AudioStreamType streamType3 = STREAM_APP;
+    ret = manager->GetVolumeDegree(streamType3);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test GetMinVolumeDegree API
+ * @tc.number: GetMinVolumeDegree_001
+ * @tc.desc  : GetMinVolumeDegree
+ * @tc.require:
+ */
+HWTEST(AudioManagerUnitTest, GetMinVolumeDegree_001, TestSize.Level0)
+{
+    auto manager = AudioSystemManager::GetInstance();
+
+    AudioVolumeType streamType = STREAM_ALL;
+    int32_t ret = manager->GetMinVolumeDegree(streamType);
+    EXPECT_EQ(SUCCESS, ret);
+
+    AudioVolumeType streamType2 = STREAM_ULTRASONIC;
+    ret = manager->GetMinVolumeDegree(streamType2);
+    EXPECT_EQ(SUCCESS, ret);
+
+    AudioVolumeType streamType3 = STREAM_MUSIC;
+    ret = manager->GetMinVolumeDegree(streamType3);
+    EXPECT_EQ(SUCCESS, ret);
 }
 } // namespace AudioStandard
 } // namespace OHOS

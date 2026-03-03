@@ -27,11 +27,16 @@
 #include "media_monitor_manager.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
+#include "audio_stream_enum.h"
 
 namespace OHOS {
 namespace AudioStandard {
 OffloadAudioRenderSink::~OffloadAudioRenderSink()
 {
+    if (sinkInited_) {
+        DeInit();
+    }
+    CheckFlushThread();
     AUDIO_INFO_LOG("volumeDataCount: %{public}" PRId64, volumeDataCount_);
 }
 
@@ -43,13 +48,15 @@ int32_t OffloadAudioRenderSink::Init(const IAudioSinkAttr &attr)
     int32_t ret = CreateRender();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
 
+    InitLatencyMeasurement();
     sinkInited_ = true;
+    InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_LOWPOWER);
     return SUCCESS;
 }
 
 void OffloadAudioRenderSink::DeInit(void)
 {
-    AUDIO_INFO_LOG("in");
+    AUDIO_WARNING_LOG("in");
     Trace trace("OffloadAudioRenderSink::DeInit");
     std::lock_guard<std::mutex> lock(sinkMutex_);
     std::lock_guard<std::mutex> switchDeviceLock(switchDeviceMutex_);
@@ -63,6 +70,7 @@ void OffloadAudioRenderSink::DeInit(void)
     hdiCallback_ = {};
     muteCount_ = 0;
     switchDeviceMute_ = false;
+    DeinitPipeInfo();
     DumpFileUtil::CloseDumpFile(&dumpFile_);
 }
 
@@ -76,7 +84,6 @@ int32_t OffloadAudioRenderSink::Start(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AUDIO_INFO_LOG("in");
     Trace trace("OffloadAudioRenderSink::Start");
-    InitLatencyMeasurement();
 
     if (started_) {
         if (isFlushing_) {
@@ -92,6 +99,7 @@ int32_t OffloadAudioRenderSink::Start(void)
     int32_t ret = audioRender_->Start(audioRender_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail, ret: %{public}d", ret);
     UpdateSinkState(true);
+    ChangePipeStatus(PIPE_STATUS_RUNNING);
     dumpFileName_ = "offload_sink_" + GetTime() + "_" + std::to_string(attr_.sampleRate) + "_" +
         std::to_string(attr_.channel) + "_" + std::to_string(attr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
@@ -104,20 +112,20 @@ int32_t OffloadAudioRenderSink::Start(void)
 int32_t OffloadAudioRenderSink::Stop(void)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    AUDIO_INFO_LOG("in");
+    AUDIO_WARNING_LOG("in");
     Trace trace("OffloadAudioRenderSink::Stop");
-    DeInitLatencyMeasurement();
     if (!started_) {
         UnLockOffloadRunningLock();
         return SUCCESS;
     }
-    int32_t ret = Flush();
+    int32_t ret = FlushInner();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "flush fail");
     AudioXCollie audioXCollie("OffloadAudioRenderSink::Stop", TIMEOUT_SECONDS_10,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     ret = audioRender_->Stop(audioRender_);
     UpdateSinkState(false);
+    ChangePipeStatus(PIPE_STATUS_STANDBY);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "stop fail");
     started_ = false;
 
@@ -136,14 +144,15 @@ int32_t OffloadAudioRenderSink::Pause(void)
     return ERR_NOT_SUPPORTED;
 }
 
-int32_t OffloadAudioRenderSink::Flush(void)
+int32_t OffloadAudioRenderSink::FlushInner(void)
 {
-    Trace trace("OffloadAudioRenderSink::Flush");
+    Trace trace("OffloadAudioRenderSink::FlushInner");
     CHECK_AND_RETURN_RET_LOG(!isFlushing_, ERR_OPERATION_FAILED, "duplicate flush");
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
+    CheckFlushThread();
     isFlushing_ = true;
-    std::thread([&] {
+    flushThread_ = std::make_shared<std::thread>([&] {
         auto future = async(std::launch::async, [&] {
             std::lock_guard<std::mutex> lock(sinkMutex_);
             CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
@@ -162,9 +171,24 @@ int32_t OffloadAudioRenderSink::Flush(void)
             isNeedRestart_ = false;
             Start();
         }
-    }).detach();
+    });
     renderPos_ = 0;
     return SUCCESS;
+}
+
+void OffloadAudioRenderSink::CheckFlushThread()
+{
+    if (flushThread_ != nullptr && flushThread_->joinable()) {
+        flushThread_->join();
+    }
+    flushThread_.reset();
+}
+
+int32_t OffloadAudioRenderSink::Flush(void)
+{
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    Trace trace("OffloadAudioRenderSink::Flush");
+    return FlushInner();
 }
 
 int32_t OffloadAudioRenderSink::Reset(void)
@@ -173,7 +197,8 @@ int32_t OffloadAudioRenderSink::Reset(void)
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
     isNeedRestart_ = true;
-    int32_t ret = Flush();
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    int32_t ret = FlushInner();
     if (ret != SUCCESS) {
         isNeedRestart_ = false;
         AUDIO_ERR_LOG("reset fail");
@@ -209,7 +234,7 @@ int32_t OffloadAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &
         BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
         AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
             static_cast<AudioSampleFormat>(attr_.format), static_cast<AudioChannel>(attr_.channel));
-        VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_, OFFLOAD_DFX_SPLIT);
+        VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_);
         if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
             DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), writeLen);
             AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), writeLen);
@@ -225,29 +250,10 @@ int32_t OffloadAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &
     return SUCCESS;
 }
 
-int64_t OffloadAudioRenderSink::GetVolumeDataCount()
+int32_t OffloadAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
-    return volumeDataCount_;
-}
-
-int32_t OffloadAudioRenderSink::SuspendRenderSink(void)
-{
+    volumeData = volumeDataCount_;
     return SUCCESS;
-}
-
-int32_t OffloadAudioRenderSink::RestoreRenderSink(void)
-{
-    return SUCCESS;
-}
-
-void OffloadAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
-    const std::string &value)
-{
-}
-
-std::string OffloadAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
 }
 
 int32_t OffloadAudioRenderSink::SetVolume(float left, float right)
@@ -263,6 +269,23 @@ int32_t OffloadAudioRenderSink::SetVolume(float left, float right)
         return SUCCESS;
     }
     return SetVolumeInner(left, right);
+}
+
+int32_t OffloadAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("OffloadAudioRenderSink::SetVolumeWithRamp::set offload vol "\
+        "left: %{public}f, right: %{public}f, durationMs: %{public}u", left, right, durationMs);
+    std::lock_guard<std::mutex> lock(switchDeviceMutex_);
+    Trace trace("OffloadAudioRenderSink::SetVolume");
+
+    leftVolume_ = left;
+    rightVolume_ = right;
+
+    if (switchDeviceMute_) {
+        AUDIO_WARNING_LOG("mute for switch device, store volume, left: %{public}f, right: %{public}f", left, right);
+        return SUCCESS;
+    }
+    return SetVolumeInner(left, right, durationMs);
 }
 
 int32_t OffloadAudioRenderSink::GetVolume(float &left, float &right)
@@ -390,48 +413,6 @@ int32_t OffloadAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
     return SUCCESS;
 }
 
-int32_t OffloadAudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t OffloadAudioRenderSink::GetAudioScene(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t OffloadAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void OffloadAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
-void OffloadAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
-{
-    AUDIO_INFO_LOG("not support");
-}
-
-int32_t OffloadAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t OffloadAudioRenderSink::SetPriPaPower(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
 int32_t OffloadAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size)
 {
 #ifdef FEATURE_POWER_MANAGER
@@ -522,11 +503,6 @@ int32_t OffloadAudioRenderSink::UnLockOffloadRunningLock(void)
 void OffloadAudioRenderSink::DumpInfo(std::string &dumpString)
 {
     dumpString += "type: OffloadSink\tstarted: " + std::string(started_ ? "true" : "false") + "\n";
-}
-
-void OffloadAudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
 }
 
 uint32_t OffloadAudioRenderSink::PcmFormatToBit(AudioSampleFormat format)
@@ -687,11 +663,6 @@ void OffloadAudioRenderSink::InitLatencyMeasurement(void)
     signalDetected_ = false;
 }
 
-void OffloadAudioRenderSink::DeInitLatencyMeasurement(void)
-{
-    signalDetectAgent_ = nullptr;
-}
-
 void OffloadAudioRenderSink::CheckLatencySignal(uint8_t *data, size_t len)
 {
     CHECK_AND_RETURN(signalDetectAgent_ != nullptr);
@@ -785,17 +756,17 @@ void OffloadAudioRenderSink::CheckUpdateState(char *data, uint64_t len)
             renderFrameNum_ = 0;
             if (last10FrameStartTime_ > lastGetMaxAmplitudeTime_) {
                 startUpdate_ = false;
-                maxAmplitude_ = 0;
             }
         }
     }
 }
 
-int32_t OffloadAudioRenderSink::SetVolumeInner(float left, float right)
+int32_t OffloadAudioRenderSink::SetVolumeInner(float left, float right, uint32_t durationMs)
 {
     AudioXCollie audioXCollie("OffloadAudioRenderSink::SetVolumeInner", TIMEOUT_SECONDS_10, nullptr, nullptr,
         AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    AUDIO_INFO_LOG("set offload vol, left: %{public}f, right: %{public}f", left, right);
+    AUDIO_INFO_LOG("set offload vol, left: %{public}f, right: %{public}f, durationMs: %{public}u",
+        left, right, durationMs);
 
     CHECK_AND_RETURN_RET_LOG(!isFlushing_, ERR_OPERATION_FAILED, "during flushing");
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -810,12 +781,42 @@ int32_t OffloadAudioRenderSink::SetVolumeInner(float left, float right)
         volume = (left + right) / HALF_FACTOR;
     }
 
-    int32_t ret = audioRender_->SetVolume(audioRender_, volume);
+    int32_t ret = SUCCESS;
+    if (durationMs == 0) {
+        CHECK_AND_RETURN_RET_LOG(NeedToSetOffloadVolume(volume), ret, "No need to set volume. Return SUCCESS.");
+        ret = audioRender_->SetVolume(audioRender_, volume);
+    } else {
+        ret = audioRender_->SetVolumeWithRamp(audioRender_, volume, durationMs);
+    }
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("set volume fail");
     }
+    offloadVolume_ = volume;
+    durationMs_ = durationMs;
+    setVolumeTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch());
 
     return ret;
+}
+
+bool OffloadAudioRenderSink::NeedToSetOffloadVolume(const float newVolume)
+{
+    if (!FLOAT_COMPARE_EQ(newVolume, offloadVolume_)) {
+        AUDIO_INFO_LOG("newVolume: %{public}f, oldVolume: %{public}f. Not equal.", newVolume, offloadVolume_);
+        return true;
+    }
+    if (durationMs_ == 0) {
+        AUDIO_INFO_LOG("durationMs_ is zero.");
+        return true;
+    }
+    std::chrono::milliseconds currentTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch());
+    if (currentTime - setVolumeTime_ > std::chrono::milliseconds(durationMs_)) {
+        AUDIO_INFO_LOG("The volume fade time has ended.");
+        return true;
+    }
+    AUDIO_INFO_LOG("The volume fade time has not yet ended, and the volume has not changed.");
+    return false;
 }
 
 // must be called with sinkMutex_ held
@@ -835,6 +836,18 @@ void OffloadAudioRenderSink::SetSpeed(float speed)
     CHECK_AND_RETURN_LOG(deviceManager != nullptr, "deviceManager is nullptr");
     std::string parameters = "pcm_offload_play_speed=" + std::to_string(hdiSpeed) + ";";
     deviceManager->SetAudioParameter(attr_.adapterName, NONE, "pcm_offload_play_speed", parameters);
+}
+
+int32_t OffloadAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
+{
+    CHECK_AND_RETURN_RET_LOG(!outputDevices.empty() && outputDevices.size() == 1, ERR_INVALID_PARAM, "invalid device");
+    currentActiveDevice_ = outputDevices[0];
+    return SUCCESS;
+}
+
+bool OffloadAudioRenderSink::IsInA2dpOffload()
+{
+    return currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP;
 }
 } // namespace AudioStandard
 } // namespace OHOS

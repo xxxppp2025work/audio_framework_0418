@@ -17,16 +17,11 @@
 
 #include <bitset>
 #include <list>
-#include <string>
-#include <unordered_map>
-#include <unordered_set>
-#include <mutex>
 #include "singleton.h"
 #include "audio_group_handle.h"
-#include "audio_manager_base.h"
+#include "audio_device_descriptor.h"
 #include "audio_module_info.h"
 #include "audio_shared_memory.h"
-#include "audio_system_manager.h"
 #include "audio_ec_info.h"
 #include "datashare_helper.h"
 #include "audio_errors.h"
@@ -40,6 +35,7 @@
 #include "bluetooth_device_manager.h"
 #endif
 
+#include "async_action_handler.h"
 #include "audio_a2dp_device.h"
 #include "audio_active_device.h"
 #include "audio_scene_manager.h"
@@ -78,16 +74,21 @@ public:
     }
     bool Init(std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler);
     void DeInit(void);
+
+    void SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler);
+
     void InitKVStore();
     int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
     bool SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol);
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
     void SetSharedAbsVolumeScene(const bool support);
+    void SetSharedSleAbsVolumeScene(const bool support);
     int32_t GetSystemVolumeLevel(AudioStreamType streamType, int32_t zoneId = 0);
     int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
     int32_t GetSystemVolumeLevelNoMuteState(AudioStreamType streamType);
-    int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel, int32_t zoneId = 0);
+    int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t zoneId = 0, bool syncVolDegree = true);
     int32_t SetAppVolumeMuted(int32_t appUid, bool muted);
     int32_t IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute);
     int32_t SetAppRingMuted(int32_t appUid, bool muted);
@@ -96,7 +97,8 @@ public:
     int32_t SetAdjustVolumeForZone(int32_t zoneId);
     int32_t GetVolumeAdjustZoneId();
     int32_t DisableSafeMediaVolume();
-    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support);
+    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support, int32_t volume);
+    int32_t SetSleVoiceStatusFlag(const bool isSleVoiceStatus);
     int32_t SetStreamMute(AudioStreamType streamType, bool mute,
         const StreamUsage &streamUsage = STREAM_USAGE_UNKNOWN,
         const DeviceType &deviceType = DEVICE_TYPE_NONE,
@@ -113,7 +115,7 @@ public:
         bool connected, int32_t mappingId);
     void GetVolumeGroupInfo(std::vector<sptr<VolumeGroupInfo>>& volumeGroupInfos);
     int32_t SetVolumeForSwitchDevice(AudioDeviceDescriptor deviceDescriptor,
-        const std::string &newSinkName = PORT_NONE, bool enableSetVoiceCallVolume = true);
+        bool enableSetVoiceCallVolume = true, std::shared_ptr<AudioStreamDescriptor> targetStream = nullptr);
 
     bool IsRingerModeMute();
     void SetRingerModeMute(bool flag);
@@ -139,7 +141,15 @@ public:
     bool IsNeedForceControlVolumeType();
     AudioVolumeType GetForceControlVolumeType();
     void SendLoudVolumeMode(LoudVolumeHoldType funcHoldType, bool state, bool repeatTrigNotif = false);
-
+    int32_t SetSystemVolumeDegreeToDb(AudioStreamType streamType, int32_t volumeDegree, int32_t zoneId);
+    int32_t GetSystemVolumeDegree(AudioStreamType streamType, int32_t zoneId = 0);
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType) const;
+    int32_t UpdateSafeVolumeByStrMode();
+    void OnCheckActiveMusicTime(const std::string &reason);
+    void DealWithPauseAndStop(const std::string &reason);
+    std::string DoLoopCheck(const std::string &reason);
+    int32_t CheckActiveMusicTime(const std::string &reason = "Default");
+    void RefreshActiveDeviceVolume();
 private:
     AudioVolumeManager() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
@@ -154,13 +164,14 @@ private:
     int32_t DealWithSafeVolume(const int32_t volumeLevel, bool isBtDevice);
     void CreateCheckMusicActiveThread();
     bool IsBlueTooth(const DeviceType &deviceType);
-    int32_t CheckActiveMusicTime();
+    bool IsNearLink(const DeviceType &deviceType);
     void CheckBlueToothActiveMusicTime(int32_t safeVolume);
+    void CheckNearlinkActiveMusicTime(int32_t safeVolume);
     void CheckWiredActiveMusicTime(int32_t safeVolume);
     void RestoreSafeVolume(AudioStreamType streamType, int32_t safeVolume);
-    void SetSafeVolumeCallback(AudioStreamType streamType);
+    void SetSafeVolumeCallback(AudioStreamType streamType, bool updateUi = true);
     void SetDeviceSafeVolumeStatus();
-    void SetAbsVolumeSceneAsync(const std::string &macAddress, const bool support);
+    void SetAbsVolumeSceneAsync(const std::string &macAddress, const bool support, int32_t volume);
     int32_t SelectDealSafeVolume(AudioStreamType streamType, int32_t volumeLevel,
         DeviceType deviceType = DEVICE_TYPE_NONE);
     void PublishSafeVolumeNotification(int32_t notificationId);
@@ -172,22 +183,37 @@ private:
     void SetRestoreVolumeLevel(DeviceType deviceType, int32_t curDeviceVolume);
     void CheckLowerDeviceVolume(DeviceType deviceType);
     int32_t CheckRestoreDeviceVolume(DeviceType deviceType);
+    int32_t CheckRestoreDeviceVolumeNearlink(int32_t btRestoreVolume, int32_t wiredRestoreVolume,
+        int32_t sleRestoreVolume, int32_t safeVolume);
     int32_t DealWithEventVolume(const int32_t notificationId);
     void ChangeDeviceSafeStatus(SafeStatus safeStatus);
     bool CheckMixActiveMusicTime(int32_t safeVolume);
 
     int32_t HandleA2dpAbsVolume(AudioStreamType streamType, int32_t volumeLevel, DeviceType curDeviceType);
+    int32_t HandleA2dpAbsVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
+    int32_t HandleNearlinkDeviceAbsVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
     int32_t HandleNearlinkDeviceAbsVolume(AudioStreamType streamType, int32_t volumeLevel,
         DeviceType curDeviceType);
+    void CancelSafeVolumeNotificationWhenSwitchDevice();
+    void CheckReduceOtherActiveVolume(AudioStreamType streamType, int32_t volumeLevel);
 private:
+    int32_t SetSystemVolumeExternal(AudioStreamType streamType, int32_t volume, VolumeKeyType keyType);
+    int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType,
+        int32_t volumeLevel, int32_t zoneId, bool syncVolDegree, std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
+    int32_t SetSystemVolumeDegreeByLevel(AudioStreamType streamType, int32_t volumeLevel, int32_t zoneId = 0);
+    int32_t SetSystemVolumeDegreeToDbInner(AudioStreamType streamType, int32_t volumeDegree, int32_t zoneId = 0);
+
     std::shared_ptr<AudioSharedMemory> policyVolumeMap_ = nullptr;
     volatile Volume *volumeVector_ = nullptr;
     volatile bool *sharedAbsVolumeScene_ = nullptr;
+    volatile bool *sharedSleAbsVolumeScene_ = nullptr;
 
     int64_t activeSafeTimeBt_ = 0;
     int64_t activeSafeTime_ = 0;
+    int64_t activeSafeTimeSle_ = 0;
     std::time_t startSafeTimeBt_ = 0;
     std::time_t startSafeTime_ = 0;
+    std::time_t startSafeTimeSle_ = 0;
 
     std::mutex dialogMutex_;
     std::atomic<bool> isDialogSelectDestroy_ = false;
@@ -199,13 +225,16 @@ private:
     std::unique_ptr<std::thread> safeVolumeDialogThrd_ = nullptr;
     std::atomic<bool> isSafeVolumeDialogShowing_ = false;
     std::mutex safeVolumeMutex_;
+    std::mutex setSharedSleAbsVolumeSceneMutex_;
 
     bool userSelect_ = false;
     bool safeVolumeExit_ = false;
     SafeStatus safeStatusBt_ = SAFE_UNKNOWN;
     SafeStatus safeStatus_ = SAFE_UNKNOWN;
+    SafeStatus safeStatusSle_ = SAFE_UNKNOWN;
 
     bool isBtFirstBoot_ = true;
+    bool isSleFirstBoot_ = true;
 
     std::vector<sptr<VolumeGroupInfo>> volumeGroups_;
     std::vector<sptr<InterruptGroupInfo>> interruptGroups_;
@@ -219,8 +248,9 @@ private:
     std::mutex notifyMutex_;
     int32_t btRestoreVol_ = 0;
     int32_t wiredRestoreVol_ = 0;
-    bool restoreNIsShowing_ = false;
-    bool increaseNIsShowing_ = false;
+    int32_t sleRestoreVol_ = 0;
+    std::atomic<bool> restoreNIsShowing_ = false;
+    std::atomic<bool> increaseNIsShowing_ = false;
 
     std::mutex defaultDeviceLoadMutex_;
     std::atomic<bool> isPrimaryMicModuleInfoLoaded_ = false;
@@ -242,6 +272,7 @@ private:
     bool needForceControlVolumeType_ = false;
     AudioVolumeType forceControlVolumeType_ = STREAM_DEFAULT;
     std::shared_ptr<ForceControlVolumeTypeMonitor> forceControlVolumeTypeMonitor_;
+    std::shared_ptr<AsyncActionHandler> asyncHandler_ = nullptr;
 };
 
 class ForceControlVolumeTypeMonitor : public AudioPolicyStateMonitorCallback {

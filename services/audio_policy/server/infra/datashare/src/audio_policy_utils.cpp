@@ -28,6 +28,8 @@
 #include "audio_policy_manager_factory.h"
 #include "device_init_callback.h"
 #include "audio_recovery_device.h"
+#include "audio_bus_selector.h"
+#include "audio_bundle_manager.h"
 
 #include "audio_server_proxy.h"
 
@@ -50,6 +52,7 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_SPEAKER, TYPE_PRIMARY},
     {PRIMARY_MIC, TYPE_PRIMARY},
     {PRIMARY_AI_MIC, TYPE_PRIMARY},
+    {PRIMARY_ULTRASONIC_MIC, TYPE_PRIMARY},
     {PRIMARY_WAKEUP_MIC, TYPE_PRIMARY},
     {BLUETOOTH_SPEAKER, TYPE_A2DP},
     {BLUETOOTH_MIC, TYPE_A2DP},
@@ -59,7 +62,22 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {FILE_SINK, TYPE_FILE_IO},
     {FILE_SOURCE, TYPE_FILE_IO},
     {REMOTE_CLASS, TYPE_REMOTE_AUDIO},
+    {PRIMARY_UNPROCESS_MIC, TYPE_PRIMARY},
+    {PRIMARY_VOICE_RECOGNITION_MIC, TYPE_PRIMARY},
+    {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
 };
+
+static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
+{
+    switch (routeFlag) {
+        case AUDIO_INPUT_FLAG_AI:               return PRIMARY_AI_MIC;
+        case AUDIO_INPUT_FLAG_UNPROCESS:        return PRIMARY_UNPROCESS_MIC;
+        case AUDIO_INPUT_FLAG_ULTRASONIC:       return PRIMARY_ULTRASONIC_MIC;
+        case AUDIO_INPUT_FLAG_VOICE_RECOGNITION:return PRIMARY_VOICE_RECOGNITION_MIC;
+        case AUDIO_INPUT_FLAG_RAW_AI:           return PRIMARY_RAW_AI_MIC;
+        default:                                return PRIMARY_MIC;
+    }
+}
 
 int32_t AudioPolicyUtils::startDeviceId = 1;
 
@@ -130,6 +148,7 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
         return ERR_INVALID_PARAM;
     }
     int32_t ret = SUCCESS;
+    bool mediaControllerFlag = IsSelectedByMediaController();
     switch (preferredType) {
         case AUDIO_MEDIA_RENDER:
             audioStateManager_.SetPreferredMediaRenderDevice(desc);
@@ -141,12 +160,21 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
             audioStateManager_.SetPreferredCallCaptureDevice(desc);
             break;
         case AUDIO_RECORD_CAPTURE:
+            {
+                RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
+                AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
+                    UpdateType::SYSTEM_SELECT, info, mediaControllerFlag);
+            }
+            CHECK_AND_BREAK_LOG(!mediaControllerFlag, "selected by media controller");
             audioStateManager_.SetPreferredRecordCaptureDevice(desc);
             break;
         case AUDIO_RING_RENDER:
         case AUDIO_TONE_RENDER:
             AUDIO_WARNING_LOG("preferredType:%{public}d, not supported", preferredType);
             ret = ERR_INVALID_PARAM;
+            break;
+        case AUDIO_RECOGNITION_CAPTURE:
+            audioStateManager_.SetPreferredRecognitionCaptureDevice(desc);
             break;
         default:
             AUDIO_ERR_LOG("invalid preferredType: %{public}d", preferredType);
@@ -157,8 +185,22 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
         ErasePreferredDeviceByType(preferredType);
     }
     if (ret != SUCCESS) {
-        HILOG_COMM_INFO("Set preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
+        HILOG_COMM_INFO("[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d",
+            preferredType, ret);
+        return ret;
     }
+    AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
+    return ret;
+}
+
+bool AudioPolicyUtils::IsSelectedByMediaController()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(callerUid);
+    CHECK_AND_RETURN_RET(audioClientInfoMgrCallback_ != nullptr, false);
+    bool ret = false;
+    audioClientInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
     return ret;
 }
 
@@ -185,9 +227,13 @@ void AudioPolicyUtils::ClearScoDeviceSuspendState(std::string macAddress)
 {
     AUDIO_DEBUG_LOG("Clear sco suspend state %{public}s", GetEncryptAddr(macAddress).c_str());
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs = audioDeviceManager_.GetDevicesByFilter(
-        DEVICE_TYPE_BLUETOOTH_SCO, DEVICE_ROLE_NONE, macAddress, "", SUSPEND_CONNECTED);
+        DEVICE_TYPE_NONE, DEVICE_ROLE_NONE, macAddress, "", SUSPEND_CONNECTED);
     for (const auto &desc : descs) {
-        desc->connectState_ = DEACTIVE_CONNECTED;
+        if (desc->deviceType_ == DEVICE_TYPE_NEARLINK || desc->deviceType_  == DEVICE_TYPE_NEARLINK_IN) {
+            desc->connectState_ = CONNECTED;
+        } else if (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+            desc->connectState_ = DEACTIVE_CONNECTED;
+        }
     }
 }
 
@@ -215,6 +261,41 @@ uint32_t AudioPolicyUtils::PcmFormatToBytes(AudioSampleFormat format)
         default:
             return 2; // 2 byte
     }
+}
+
+bool AudioPolicyUtils::IsVoiceStreamType(StreamUsage streamUsage)
+{
+    bool result = false;
+
+    switch (streamUsage) {
+        case StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_NOTIFICATION_RINGTONE:
+        case StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_VOICE_RINGTONE:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
+bool AudioPolicyUtils::IsVoiceSourceType(SourceType sourceType)
+{
+    bool result = false;
+
+    switch (sourceType) {
+        case SourceType::SOURCE_TYPE_VOICE_CALL:
+        case SourceType::SOURCE_TYPE_VOICE_COMMUNICATION:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
 }
 
 std::string AudioPolicyUtils::GetNewSinkPortName(DeviceType deviceType)
@@ -253,9 +334,9 @@ std::string AudioPolicyUtils::GetSinkPortName(DeviceType deviceType, AudioPipeTy
         case DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP:
             // BTH tells us that a2dpoffload is OK
             if (audioA2dpOffloadFlag_.GetA2dpOffloadFlag() == A2DP_OFFLOAD) {
-                if (pipeType == PIPE_TYPE_OFFLOAD) {
+                if (pipeType == PIPE_TYPE_OUT_OFFLOAD) {
                     portName = OFFLOAD_PRIMARY_SPEAKER;
-                } else if (pipeType == PIPE_TYPE_MULTICHANNEL) {
+                } else if (pipeType == PIPE_TYPE_OUT_MULTICHANNEL) {
                     portName = MCH_PRIMARY_SPEAKER;
                 } else {
                     portName = PRIMARY_SPEAKER;
@@ -271,9 +352,9 @@ std::string AudioPolicyUtils::GetSinkPortName(DeviceType deviceType, AudioPipeTy
         case DeviceType::DEVICE_TYPE_USB_HEADSET:
         case DeviceType::DEVICE_TYPE_BLUETOOTH_SCO:
         case DeviceType::DEVICE_TYPE_NEARLINK:
-            if (pipeType == PIPE_TYPE_OFFLOAD) {
+            if (pipeType == PIPE_TYPE_OUT_OFFLOAD) {
                 portName = OFFLOAD_PRIMARY_SPEAKER;
-            } else if (pipeType == PIPE_TYPE_MULTICHANNEL) {
+            } else if (pipeType == PIPE_TYPE_OUT_MULTICHANNEL) {
                 portName = MCH_PRIMARY_SPEAKER;
             } else {
                 portName = PRIMARY_SPEAKER;
@@ -281,7 +362,7 @@ std::string AudioPolicyUtils::GetSinkPortName(DeviceType deviceType, AudioPipeTy
             break;
         case DeviceType::DEVICE_TYPE_HDMI:
         case DeviceType::DEVICE_TYPE_LINE_DIGITAL:
-            portName = AudioPolicyConfigManager::GetInstance().GetDefaultAdapterEnable() ? DP_SINK : PRIMARY_SPEAKER;
+            portName = PRIMARY_SPEAKER;
             break;
         default:
             portName = GetNewSinkPortName(deviceType);
@@ -310,9 +391,13 @@ string AudioPolicyUtils::ConvertToHDIAudioFormat(AudioSampleFormat sampleFormat)
 std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int32_t sessionId)
 {
     if (desc.networkId_ == LOCAL_NETWORK_ID) {
+#ifdef MULTI_BUS_ENABLE
+        return AudioBusSelector::GetBusSelector().GetSinkNameByStreamId(sessionId);
+#else
         AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
         streamCollector_.GetPipeType(sessionId, pipeType);
         return GetSinkPortName(desc.deviceType_, pipeType);
+#endif
     } else {
         return GetRemoteModuleName(desc.networkId_, desc.deviceRole_);
     }
@@ -321,9 +406,13 @@ std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int
 std::string AudioPolicyUtils::GetSinkName(std::shared_ptr<AudioDeviceDescriptor> desc, int32_t sessionId)
 {
     if (desc->networkId_ == LOCAL_NETWORK_ID) {
+#ifdef MULTI_BUS_ENABLE
+        return AudioBusSelector::GetBusSelector().GetSinkNameByStreamId(sessionId);
+#else
         AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
         streamCollector_.GetPipeType(sessionId, pipeType);
         return GetSinkPortName(desc->deviceType_, pipeType);
+#endif
     } else {
         return GetRemoteModuleName(desc->networkId_, desc->deviceRole_);
     }
@@ -333,25 +422,27 @@ std::string AudioPolicyUtils::GetSourcePortName(DeviceType deviceType, uint32_t 
 {
     std::string portName = PORT_NONE;
     switch (deviceType) {
-        case InternalDeviceType::DEVICE_TYPE_MIC:
-        case InternalDeviceType::DEVICE_TYPE_NEARLINK_IN:
-            if (routeFlag == AUDIO_INPUT_FLAG_AI) {
-                portName = PRIMARY_AI_MIC;
-                AUDIO_INFO_LOG("use PRIMARY_AI_IC for devicetype: %{public}d", deviceType);
-            } else {
-                portName = PRIMARY_MIC;
-            }
+        case DeviceType::DEVICE_TYPE_MIC:
+        case DeviceType::DEVICE_TYPE_USB_HEADSET:
+        case DeviceType::DEVICE_TYPE_WIRED_HEADSET:
+        case DeviceType::DEVICE_TYPE_BLUETOOTH_SCO:
+        case DeviceType::DEVICE_TYPE_NEARLINK_IN:
+            portName = ResolvePrimaryMicPort(routeFlag);
+            AUDIO_INFO_LOG("use %{public}s for devicetype: %{public}d", portName.c_str(), deviceType);
+            break;
+        case DeviceType::DEVICE_TYPE_BT_SPP:
+            portName = VIRTUAL_AUDIO;
             break;
         case InternalDeviceType::DEVICE_TYPE_USB_ARM_HEADSET:
             portName = USB_MIC;
             break;
-        case InternalDeviceType::DEVICE_TYPE_WAKEUP:
+        case DeviceType::DEVICE_TYPE_WAKEUP:
             portName = PRIMARY_WAKEUP;
             break;
-        case InternalDeviceType::DEVICE_TYPE_FILE_SOURCE:
+        case DeviceType::DEVICE_TYPE_FILE_SOURCE:
             portName = FILE_SOURCE;
             break;
-        case InternalDeviceType::DEVICE_TYPE_BLUETOOTH_A2DP_IN:
+        case DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP_IN:
             portName = BLUETOOTH_MIC;
             break;
         case InternalDeviceType::DEVICE_TYPE_ACCESSORY:
@@ -378,7 +469,8 @@ std::string AudioPolicyUtils::GetOutputDeviceClassBySinkPortName(std::string sin
         {FILE_SINK, FILE_CLASS},
         {REMOTE_CAST_INNER_CAPTURER_SINK_NAME, REMOTE_CLASS},
         {MCH_PRIMARY_SPEAKER, MCH_CLASS},
-        {PORT_NONE, INVALID_CLASS}
+        {PORT_NONE, INVALID_CLASS},
+        {PRIMARY_UNPROCESS_MIC, PRIMARY_CLASS},
     };
     std::string deviceClass = INVALID_CLASS;
     if (sinkPortStrToClassStrMap_.count(sinkPortName) > 0) {
@@ -397,7 +489,9 @@ std::string AudioPolicyUtils::GetInputDeviceClassBySourcePortName(std::string so
         {BLUETOOTH_MIC, A2DP_CLASS},
         {PRIMARY_AI_MIC, PRIMARY_CLASS},
         {PORT_NONE, INVALID_CLASS},
-        
+        {PRIMARY_ULTRASONIC_MIC, PRIMARY_CLASS},
+        {PRIMARY_VOICE_RECOGNITION_MIC, PRIMARY_CLASS},
+        {PRIMARY_RAW_AI_MIC, PRIMARY_CLASS},
     };
     std::string deviceClass = INVALID_CLASS;
     if (sourcePortStrToClassStrMap_.count(sourcePortName) > 0) {
@@ -527,7 +621,8 @@ void AudioPolicyUtils::UpdateEffectDefaultSink(DeviceType deviceType)
         case DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP:
         case DeviceType::DEVICE_TYPE_BLUETOOTH_SCO:
         case DeviceType::DEVICE_TYPE_HDMI:
-        case DeviceType::DEVICE_TYPE_LINE_DIGITAL: {
+        case DeviceType::DEVICE_TYPE_LINE_DIGITAL:
+        case DeviceType::DEVICE_TYPE_NEARLINK: {
             std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType);
             AudioServerProxy::GetInstance().SetOutputDeviceSinkProxy(deviceType, sinkName);
             break;
@@ -650,7 +745,9 @@ DeviceType AudioPolicyUtils::GetDeviceType(const std::string &deviceName)
     DeviceType devType = DeviceType::DEVICE_TYPE_NONE;
     if (deviceName == "Speaker") {
         devType = DeviceType::DEVICE_TYPE_SPEAKER;
-    } else if (deviceName == "Built_in_mic" || deviceName == PRIMARY_AI_MIC) {
+    } else if (deviceName == "Built_in_mic" || deviceName == PRIMARY_AI_MIC || deviceName == PRIMARY_UNPROCESS_MIC
+        || deviceName == PRIMARY_ULTRASONIC_MIC ||
+        deviceName == PRIMARY_VOICE_RECOGNITION_MIC || deviceName == PRIMARY_RAW_AI_MIC) {
         devType = DeviceType::DEVICE_TYPE_MIC;
     } else if (deviceName == "Built_in_wakeup") {
         devType = DeviceType::DEVICE_TYPE_WAKEUP;
@@ -667,7 +764,7 @@ DeviceType AudioPolicyUtils::GetDeviceType(const std::string &deviceName)
 std::string AudioPolicyUtils::GetDevicesStr(const vector<shared_ptr<AudioDeviceDescriptor>> &descs)
 {
     std::string devices;
-    devices.append("device type:id:(category:constate:enable:exceptionflag) ");
+    devices.append("device type:id:(category:constate:enable:exceptionflag:deviceusage) ");
     for (auto iter : descs) {
         CHECK_AND_CONTINUE_LOG(iter != nullptr, "iter is nullptr");
         devices.append(std::to_string(static_cast<uint32_t>(iter->getType())));
@@ -680,6 +777,7 @@ std::string AudioPolicyUtils::GetDevicesStr(const vector<shared_ptr<AudioDeviceD
             devices.append(":" + std::to_string(static_cast<uint32_t>(iter->connectState_)));
             devices.append(":" + std::to_string(static_cast<uint32_t>(iter->isEnable_)));
             devices.append(":" + std::to_string(static_cast<uint32_t>(iter->exceptionFlag_)));
+            devices.append(":" + std::to_string(static_cast<uint32_t>(iter->deviceUsage_)));
         } else if (IsUsb(iter->getType())) {
             devices.append(":" + GetEncryptAddr(iter->macAddress_));
         }
@@ -712,15 +810,19 @@ PreferredType AudioPolicyUtils::GetPreferredTypeByStreamUsage(StreamUsage stream
     }
 }
 
-int32_t AudioPolicyUtils::UnexcludeOutputDevices(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
+int32_t AudioPolicyUtils::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
 {
     if (isBTReconnecting_) {
         return SUCCESS;
     }
 
-    AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(MEDIA_OUTPUT_DEVICES, descs);
-    AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(CALL_OUTPUT_DEVICES, descs);
-
+    if ((audioDevUsage & MEDIA_OUTPUT_DEVICES) != 0) {
+        AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(MEDIA_OUTPUT_DEVICES, descs);
+    }
+    if ((audioDevUsage & CALL_OUTPUT_DEVICES) != 0) {
+        AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(CALL_OUTPUT_DEVICES, descs);
+    }
     return SUCCESS;
 }
 
@@ -793,5 +895,11 @@ bool AudioPolicyUtils::IsWirelessDevice(DeviceType deviceType)
     }
 }
 
+int32_t AudioPolicyUtils::SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    audioClientInfoMgrCallback_ = callback;
+    return 0;
+}
 } // namespace AudioStandard
 } // namespace OHOS

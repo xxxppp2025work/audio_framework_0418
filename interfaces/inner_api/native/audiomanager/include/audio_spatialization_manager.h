@@ -16,17 +16,8 @@
 #ifndef ST_AUDIO_SPATIALIZATION_MANAGER_H
 #define ST_AUDIO_SPATIALIZATION_MANAGER_H
 
-#include <cstdlib>
-#include <list>
-#include <map>
-#include <mutex>
-#include <vector>
-#include <unordered_map>
-
-#include "parcel.h"
-#include "audio_effect.h"
-#include "audio_system_manager.h"
-
+#include "audio_spatialization_types.h"
+#include "audio_device_descriptor.h"
 namespace OHOS {
 namespace AudioStandard {
 class AudioSpatializationEnabledChangeCallback {
@@ -86,16 +77,27 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
 };
 
-class AudioSpatializationStateChangeCallback {
+class AudioAdaptiveSpatialRenderingEnabledChangeCallback {
 public:
-    virtual ~AudioSpatializationStateChangeCallback() = default;
+    virtual ~AudioAdaptiveSpatialRenderingEnabledChangeCallback() = default;
+
     /**
-     * @brief AudioSpatializationStateChangeCallback will be executed when spatialization state changes
+     * @brief AudioAdaptiveSpatialRenderingEnabledChangeCallback will be executed
+     * when adaptive spatial rendering enabled state changes
      *
-     * @param enabled the spatialization state.
-     * @since 11
+     * @param deviceDescriptor audio device description.
+     * @param enabled the adaptive spatial rendering enabled state.
+     * @since 23
      */
-    virtual void OnSpatializationStateChange(const AudioSpatializationState &spatializationState) = 0;
+    virtual void OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
+};
+
+class AudioSpatialAudioSourceTypeChangeCallback {
+public:
+    virtual ~AudioSpatialAudioSourceTypeChangeCallback() = default;
+
+    virtual void OnSpatialAudioSourceTypeChange(const SpatialAudioSourceType &mode) = 0;
 };
 
 class HeadTrackingDataRequestedChangeCallback {
@@ -225,6 +227,26 @@ public:
         const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback);
 
     /**
+     * @brief Register the adaptive spatial rendering enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    int32_t RegisterAdaptiveSpatialRenderingEnabledEventListener(
+        const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
+
+    /**
+     * @brief Register the spatial audio source type change callback listener
+     *
+     * @return Returns {@link SUCCESS} if audio source type changed; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    int32_t RegisterSpatialAudioSourceTypeEventListener(
+        const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &callback);
+
+    /**
      * @brief Unregister the spatialization enabled change callback listener
      *
      * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
@@ -250,6 +272,24 @@ public:
      * @since 11
      */
     int32_t UnregisterHeadTrackingEnabledEventListener();
+
+    /**
+     * @brief Unregister the adaptive spatial rendering enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+
+    /**
+     * @brief Unregister spatial audio source type change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    int32_t UnregisterSpatialAudioSourceTypeEventListener();
 
     /**
      * @brief Check whether the spatialization is supported
@@ -333,6 +373,32 @@ public:
      * @since 12
      */
     int32_t UnregisterHeadTrackingDataRequestedEventListener(const std::string &macAddress);
+
+    /**
+     * @brief Check whether the adaptive spatial rendering is enabled by the specified device.
+     *
+     * @return Returns <b>true</b> if the adaptive spatial rendering is successfully enabled;
+     * returns <b>false</b> otherwise.
+     * @since 23
+     */
+    bool IsAdaptiveSpatialRenderingEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+
+    /**
+     * @brief Set the adaptive spatial rendering enabled or disabled by the specified device.
+     *
+     * @return Returns success or not
+     * @since 23
+     */
+    int32_t SetAdaptiveSpatialRenderingEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+
+    /**
+     * @brief Get current spatial audio source type.
+     *
+     * @return Returns stereo, audio vivid or multichannel
+     * @since 23
+     */
+    int32_t GetCurrentSpatialAudioSourceType();
 private:
     AudioSpatializationManager();
     virtual ~AudioSpatializationManager();

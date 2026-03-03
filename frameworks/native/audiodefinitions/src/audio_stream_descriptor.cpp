@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,6 +22,7 @@
 namespace OHOS {
 namespace AudioStandard {
 static const int32_t MAX_STREAM_DESCRIPTORS_SIZE = 1000;
+static constexpr int32_t MEDIA_SERVICE_UID = 1013;
 
 static const char *StreamStatusToString(AudioStreamStatus status)
 {
@@ -59,6 +60,37 @@ AudioStreamDescriptor::AudioStreamDescriptor(
 {
 }
 
+AudioStreamDescriptor::AudioStreamDescriptor(const std::shared_ptr<AudioStreamDescriptor> streamDescriptor)
+{
+    CHECK_AND_RETURN_LOG(streamDescriptor != nullptr, "Error input parameter");
+    for (auto &deviceDesc : streamDescriptor->newDeviceDescs_) {
+        CHECK_AND_CONTINUE(deviceDesc != nullptr);
+        newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(*deviceDesc));
+    }
+    for (auto &deviceDesc : streamDescriptor->oldDeviceDescs_) {
+        CHECK_AND_CONTINUE(deviceDesc != nullptr);
+        oldDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(*deviceDesc));
+    }
+
+    streamInfo_ = streamDescriptor->streamInfo_;
+    audioMode_ = streamDescriptor->audioMode_;
+    audioFlag_ = streamDescriptor->audioFlag_;
+    routeFlag_ = streamDescriptor->routeFlag_;
+    oldRouteFlag_ = streamDescriptor->oldRouteFlag_;
+    createTimeStamp_ = streamDescriptor->createTimeStamp_;
+    startTimeStamp_ = streamDescriptor->startTimeStamp_;
+    rendererInfo_ = streamDescriptor->rendererInfo_;
+    capturerInfo_ = streamDescriptor->capturerInfo_;
+    appInfo_ = streamDescriptor->appInfo_;
+    sessionId_ = streamDescriptor->sessionId_;
+    callerUid_ = streamDescriptor->callerUid_;
+    callerPid_ = streamDescriptor->callerPid_;
+    streamStatus_ = streamDescriptor->streamStatus_;
+    streamAction_ = streamDescriptor->streamAction_;
+    bundleName_ = streamDescriptor->bundleName_;
+    ultraFastFlag_ = streamDescriptor->ultraFastFlag_;
+}
+
 void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
 {
     streamDesc.streamInfo_ = streamInfo_;
@@ -79,6 +111,7 @@ void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
     streamDesc.oldDeviceDescs_ = oldDeviceDescs_;
     streamDesc.newDeviceDescs_ = newDeviceDescs_;
     streamDesc.bundleName_ = bundleName_;
+    streamDesc.ultraFastFlag_ = ultraFastFlag_;
 }
 
 bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
@@ -100,8 +133,12 @@ bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
         parcel.WriteInt32(callerUid_) &&
         parcel.WriteInt32(callerPid_) &&
         parcel.WriteUint32(streamAction_) &&
+        preferredInputDevice.Marshalling(parcel) &&
         WriteDeviceDescVectorToParcel(parcel, oldDeviceDescs_) &&
-        WriteDeviceDescVectorToParcel(parcel, newDeviceDescs_);
+        WriteDeviceDescVectorToParcel(parcel, newDeviceDescs_) &&
+        parcel.WriteInt32(oldOriginalFlag_) &&
+        ecStreamInfo_.Marshalling(parcel) &&
+        parcel.WriteUint8(ultraFastFlag_);
 }
 
 AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
@@ -128,8 +165,12 @@ AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
     info->callerUid_ = parcel.ReadInt32();
     info->callerPid_ = parcel.ReadInt32();
     info->streamAction_ = static_cast<AudioStreamAction>(parcel.ReadUint32());
+    info->preferredInputDevice = std::shared_ptr<AudioDeviceDescriptor>(AudioDeviceDescriptor::Unmarshalling(parcel));
     info->UnmarshallingDeviceDescVector(parcel, info->oldDeviceDescs_);
     info->UnmarshallingDeviceDescVector(parcel, info->newDeviceDescs_);
+    info->oldOriginalFlag_ = parcel.ReadInt32();
+    info->ecStreamInfo_.UnmarshallingSelf(parcel);
+    info->ultraFastFlag_ = parcel.ReadUint8();
 
     return info;
 }
@@ -164,7 +205,7 @@ void AudioStreamDescriptor::UnmarshallingDeviceDescVector(
     }
 }
 
-void AudioStreamDescriptor::SetBunduleName(std::string &bundleName)
+void AudioStreamDescriptor::SetBundleName(const std::string &bundleName)
 {
     AUDIO_INFO_LOG("Bundle name: %{public}s", bundleName.c_str());
     bundleName_ = bundleName;
@@ -211,6 +252,9 @@ void AudioStreamDescriptor::DumpRendererStreamAttrs(std::string &dumpString)
     AppendFormat(dumpString, "    - OriginalFlag: %d RendererFlags: %d\n",
         rendererInfo_.originalFlag, rendererInfo_.rendererFlags);
     AppendFormat(dumpString, "    - OffloadAllowed: %d\n", rendererInfo_.isOffloadAllowed);
+    if (routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
+        AppendFormat(dumpString, "    - UltraFastFlag: %u\n", ultraFastFlag_);
+    }
 }
 
 void AudioStreamDescriptor::DumpCapturerStreamAttrs(std::string &dumpString)
@@ -287,5 +331,12 @@ void AudioStreamDescriptor::ResetToNormalRoute(bool updateRoute)
     routeFlag_ = (IsPlayback() ? AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL);
 }
 
+int32_t AudioStreamDescriptor::GetRealUid() const
+{
+    if (callerUid_ == MEDIA_SERVICE_UID) {
+        return appInfo_.appUid;
+    }
+    return callerUid_;
+}
 } // AudioStandard
 } // namespace OHOS

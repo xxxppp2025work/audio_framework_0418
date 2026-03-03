@@ -21,23 +21,20 @@ namespace OHOS {
 namespace AudioStandard {
 class AudioInjectorService {
 public:
-    static AudioInjectorService& GetInstance()
-    {
-        static AudioInjectorService instance;
-        return instance;
-    }
-    int32_t UpdateAudioInfo(AudioModuleInfo &info);
+    static AudioInjectorService& GetInstance();
     int32_t PeekAudioData(const uint32_t sinkPortIndex, uint8_t *buffer, const size_t bufferSize,
         AudioStreamInfo &streamInfo);
     void SetSinkPortIdx(uint32_t sinkPortIdx);
     uint32_t GetSinkPortIdx();
-    AudioModuleInfo &GetModuleInfo();
+    AudioModuleInfo GetModuleInfo();
+    void SetModuleInfo(AudioStreamInfo &streamInfo);
 private:
     AudioInjectorService();
+    ~AudioInjectorService() = default;
     AudioInjectorService(const AudioInjectorService&) = delete;
     AudioInjectorService& operator=(const AudioInjectorService&) = delete;
 private:
-    AudioModuleInfo moduleInfo_;
+    AudioModuleInfo moduleInfo_ = {};
     uint32_t sinkPortIndex_;
 };
 } //  namespace AudioStandard

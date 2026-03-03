@@ -34,12 +34,14 @@ namespace AudioStandard {
 class AudioCoreServiceUtils {
 public:
     static bool IsDualStreamWhenRingDual(AudioStreamType streamType);
-    static bool IsOverRunPlayback(AudioMode &mode, RendererState rendererState);
+    static bool IsOverRunPlayback(AudioMode &mode, RendererState rendererState, const StreamUsage &usage);
+    static bool IsRingScene(AudioScene scene);
     static bool IsRingDualToneOnPrimarySpeaker(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
         const int32_t sessionId);
     static bool NeedDualHalToneInStatus(AudioRingerMode mode, StreamUsage usage,
         bool isPcVolumeEnable, bool isMusicMute);
     static bool IsDualOnActive();
+    static void SortOutputStreamDescsForUsage(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
 };
 }
 }

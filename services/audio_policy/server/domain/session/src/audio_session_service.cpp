@@ -38,7 +38,7 @@ static const std::unordered_map<AudioStreamType, AudioSessionType> SESSION_TYPE_
     {STREAM_MOVIE, AudioSessionType::MEDIA},
     {STREAM_GAME, AudioSessionType::MEDIA},
     {STREAM_SPEECH, AudioSessionType::MEDIA},
-    {STREAM_NAVIGATION, AudioSessionType::MEDIA},
+    {STREAM_NAVIGATION, AudioSessionType::NAVIGATION},
     {STREAM_VOICE_MESSAGE, AudioSessionType::MEDIA},
     {STREAM_VOICE_CALL, AudioSessionType::CALL},
     {STREAM_VOICE_CALL_ASSISTANT, AudioSessionType::CALL},
@@ -50,6 +50,10 @@ static const std::unordered_map<AudioStreamType, AudioSessionType> SESSION_TYPE_
     {STREAM_NOTIFICATION, AudioSessionType::NOTIFICATION},
     {STREAM_DTMF, AudioSessionType::DTMF},
     {STREAM_VOICE_ASSISTANT, AudioSessionType::VOICE_ASSISTANT},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, AudioSessionType::SONIFICATION},
+    {STREAM_EMERGENCY, AudioSessionType::SONIFICATION},
+#endif
 };
 
 AudioSessionService::AudioSessionService()
@@ -213,6 +217,17 @@ StreamUsage AudioSessionService::GetAudioSessionStreamUsage(int32_t callerPid)
     return STREAM_USAGE_INVALID;
 }
 
+StreamUsage AudioSessionService::GetAudioSessionStreamUsageForDevice(const int32_t callerPid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    auto session = sessionMap_.find(callerPid);
+    if (session != sessionMap_.end()) {
+        return session->second->GetAudioSessionStreamUsageForDevice();
+    }
+
+    return STREAM_USAGE_INVALID;
+}
+
 bool AudioSessionService::IsAudioSessionFocusMode(int32_t callerPid)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
@@ -279,7 +294,9 @@ bool AudioSessionService::ShouldAudioSessionProcessHintType(InterruptHint hintTy
            hintType == INTERRUPT_HINT_PAUSE ||
            hintType == INTERRUPT_HINT_STOP ||
            hintType == INTERRUPT_HINT_DUCK ||
-           hintType == INTERRUPT_HINT_UNDUCK;
+           hintType == INTERRUPT_HINT_UNDUCK ||
+           hintType == INTERRUPT_HINT_MUTE_SUGGESTION ||
+           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION;
 }
 
 bool AudioSessionService::ShouldAudioStreamProcessHintType(InterruptHint hintType)
@@ -287,7 +304,9 @@ bool AudioSessionService::ShouldAudioStreamProcessHintType(InterruptHint hintTyp
     return hintType == INTERRUPT_HINT_PAUSE ||
            hintType == INTERRUPT_HINT_STOP ||
            hintType == INTERRUPT_HINT_DUCK ||
-           hintType == INTERRUPT_HINT_UNDUCK;
+           hintType == INTERRUPT_HINT_UNDUCK ||
+           hintType == INTERRUPT_HINT_MUTE_SUGGESTION ||
+           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION;
 }
 
 std::vector<AudioInterrupt> AudioSessionService::GetStreams(int32_t callerPid)
@@ -451,7 +470,8 @@ void AudioSessionService::AudioSessionInfoDump(std::string &dumpString)
     dumpString += "\n";
 }
 
-int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType)
+int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType,
+    bool forceFetch)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     AUDIO_INFO_LOG("SetSessionDefaultOutputDevice: callerPid %{public}d, deviceType %{public}d",
@@ -463,7 +483,7 @@ int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerP
         return ERROR;
     }
 
-    return audioSession->SetSessionDefaultOutputDevice(deviceType);
+    return audioSession->SetSessionDefaultOutputDevice(deviceType, forceFetch);
 }
 
 DeviceType AudioSessionService::GetSessionDefaultOutputDevice(const int32_t callerPid)
@@ -534,12 +554,11 @@ void AudioSessionService::NotifyAppStateChange(const int32_t pid, bool isBackSta
 int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
     int32_t callerPid,
     AudioStreamDeviceChangeReason changeReason,
-    const std::shared_ptr<AudioDeviceDescriptor> descriptor,
     CurrentOutputDeviceChangedEvent &deviceChangedEvent)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto session = sessionMap_.find(callerPid);
-    if (session == sessionMap_.end()) {
+    if ((session == sessionMap_.end()) || (session->second == nullptr)) {
         return ERROR;
     }
 
@@ -548,13 +567,13 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
         return ERROR;
     }
 
-    CHECK_AND_RETURN_RET((!session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
+    CHECK_AND_RETURN_RET((session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
         (changeReason == AudioStreamDeviceChangeReason::AUDIO_SESSION_ACTIVATE)), ERROR,
         "device of session %{public}d is not changed", callerPid);
 
     deviceChangedEvent.changeReason = changeReason;
-    deviceChangedEvent.recommendedAction = session->second->IsRecommendToStopAudio(changeReason, descriptor) ?
-        OutputDeviceChangeRecommendedAction::RECOMMEND_TO_STOP :
+    deviceChangedEvent.recommendedAction = session->second->IsRecommendToStopAudio(changeReason,
+        deviceChangedEvent.devices[0]) ? OutputDeviceChangeRecommendedAction::RECOMMEND_TO_STOP :
         OutputDeviceChangeRecommendedAction::RECOMMEND_TO_CONTINUE;
 
     return SUCCESS;
@@ -592,16 +611,54 @@ bool AudioSessionService::IsSystemApp(int32_t pid)
     return false;
 }
 
-bool AudioSessionService::IsSystemAppWithMixStrategy(int32_t pid)
+bool AudioSessionService::IsSystemAppWithMixStrategy(const AudioInterrupt &audioInterrupt)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
-    auto session = sessionMap_.find(pid);
+    auto session = sessionMap_.find(audioInterrupt.pid);
     if (session != sessionMap_.end()) {
         return session->second->IsActivated() && session->second->IsSystemApp() &&
-               session->second->GetSessionStrategy().concurrencyMode == AudioConcurrencyMode::MIX_WITH_OTHERS;
+               session->second->GetSessionStrategy().concurrencyMode == AudioConcurrencyMode::MIX_WITH_OTHERS &&
+               audioInterrupt.audioFocusType.sourceType != SOURCE_TYPE_INVALID &&
+               audioInterrupt.audioFocusType.sourceType != SOURCE_TYPE_VOICE_CALL &&
+               audioInterrupt.audioFocusType.sourceType != SOURCE_TYPE_VIRTUAL_CAPTURE &&
+               audioInterrupt.audioFocusType.sourceType != SOURCE_TYPE_VOICE_COMMUNICATION;
     }
 
     return false;
+}
+
+int32_t AudioSessionService::EnableMuteSuggestionWhenMixWithOthers(int32_t callerPid, bool enable)
+{
+    AUDIO_INFO_LOG("callerPid %{public}d, isMuteSuggestionEnabled %{public}d",
+        callerPid, enable);
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+
+    auto session = sessionMap_.find(callerPid);
+    CHECK_AND_RETURN_RET_LOG(session != sessionMap_.end() && session->second != nullptr, ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d has not been created", callerPid);
+
+    std::shared_ptr<AudioSession> audioSession = session->second;
+    CHECK_AND_RETURN_RET_LOG(audioSession->IsSceneParameterSet(), ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d not set audio session scene", callerPid);
+
+    CHECK_AND_RETURN_RET_LOG(!audioSession->IsActivated(), ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d mute suggestion must be set before activating the audio session",
+        callerPid);
+
+    audioSession->EnableMuteSuggestionWhenMixWithOthers(enable);
+    return SUCCESS;
+}
+
+bool AudioSessionService::IsMuteSuggestionWhenMixEnabled(int32_t callerPid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    auto session = sessionMap_.find(callerPid);
+    if (session == sessionMap_.end() || session->second == nullptr) {
+        AUDIO_WARNING_LOG("The audio session of pid %{public}d has not been created", callerPid);
+        return false;
+    }
+
+    return session->second->IsMuteSuggestionWhenMixEnabled();
 }
 
 } // namespace AudioStandard

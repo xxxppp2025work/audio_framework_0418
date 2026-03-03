@@ -21,6 +21,7 @@
 #include "audio_policy_service.h"
 #include "inner_event.h"
 #include "event_handler.h"
+#include "audio_policy_client_holder.h"
 
 #include <thread>
 #include <memory>
@@ -177,25 +178,6 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerCreateEvent_001, TestSize.L
 }
 
 /**
- * @tc.name  : Test SendCapturerCreateEvent API
- * @tc.type  : FUNC
- * @tc.number: SendCapturerCreateEvent_002
- * @tc.desc  : Test SendCapturerCreateEvent interface.
- */
-HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerCreateEvent_002, TestSize.Level1)
-{
-    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    AudioCapturerInfo capturerInfo;
-    AudioStreamInfo streamInfo;
-    uint64_t sessionId = 0;
-    bool isSync = true;
-    int32_t error = 0;
-    int32_t ret =
-        audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, sessionId, isSync, error);
-    EXPECT_NE(ret, ERR_INVALID_OPERATION);
-}
-
-/**
  * @tc.name  : Test SendCapturerRemovedEvent API
  * @tc.type  : FUNC
  * @tc.number: SendCapturerRemovedEvent_001
@@ -277,6 +259,105 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SendVolumeKeyEventCallback_002, TestSiz
     VolumeEvent volumeEvent;
     volumeEvent.volumeType = AudioStreamType::STREAM_DEFAULT;
     EXPECT_TRUE(audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent));
+}
+
+/**
+ * @tc.name  : Test SendWakeupCloseEvent API
+ * @tc.number: SendVolumeDegreeEventCallback_001
+ * @tc.desc  : Test SendVolumeDegreeEventCallback function when volume type is STREAM_VOICE_CALL_ASSISTANT.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, SendVolumeDegreeEventCallback_001, TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    VolumeEvent volumeEvent;
+    volumeEvent.volumeType = AudioStreamType::STREAM_VOICE_CALL_ASSISTANT;
+    EXPECT_FALSE(audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent));
+}
+
+/**
+ * @tc.name  : HandleVolumeDegreeEvent_Test_001
+ * @tc.number: HandleVolumeDegreeEvent_Test_001
+ * @tc.desc  : Test HandleVolumeKeyEvent function
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, HandleVolumeDegreeEvent_Test_001, TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    ASSERT_NE(audioPolicyServerHandler_, nullptr);
+
+    auto eventContextObj = std::make_shared<AudioPolicyServerHandler::EventContextObj>();
+    ASSERT_NE(eventContextObj, nullptr);
+    eventContextObj->volumeEvent.volumeType = STREAM_SYSTEM;
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(
+        AudioPolicyServerHandler::EventAudioServerCmd::VOLUME_DEGREE_EVENT, eventContextObj);
+
+    VolumeUtils::SetPCVolumeEnable(true);
+    auto volumeChangeCb = std::make_shared<AudioPolicyClientHolder>(nullptr);
+    ASSERT_NE(volumeChangeCb, nullptr);
+    volumeChangeCb->hasSystemPermission_ = false;
+    int32_t clientPid = IPCSkeleton::GetCallingPid();
+    audioPolicyServerHandler_->SetClientCallbacksEnable(
+        CallbackChange::CALLBACK_SET_VOLUME_DEGREE_CHANGE, true);
+    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, nullptr);
+    EXPECT_NO_THROW(audioPolicyServerHandler_->HandleVolumeDegreeEvent(event));
+    audioPolicyServerHandler_->RemoveAudioPolicyClientProxyMap(clientPid);
+
+    audioPolicyServerHandler_->SetClientCallbacksEnable(
+        CallbackChange::CALLBACK_SET_VOLUME_DEGREE_CHANGE, true);
+    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, volumeChangeCb);
+    EXPECT_NO_THROW(audioPolicyServerHandler_->HandleVolumeDegreeEvent(event));
+
+    volumeChangeCb->hasSystemPermission_ = true;
+    EXPECT_NO_THROW(audioPolicyServerHandler_->HandleVolumeDegreeEvent(event));
+    VolumeUtils::SetPCVolumeEnable(false);
+}
+
+/**
+ * @tc.name  : HandleCollaborationEnabledChangeForCurrentDeviceEvent_Test_001
+ * @tc.number: HandleCollaborationEnabledChangeForCurrentDeviceEvent_Test_001
+ * @tc.desc  : Test HandleCollaborationEnabledChangeForCurrentDeviceEvent function
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, HandleCollaborationEnabledChangeForCurrentDeviceEvent_Test_001,
+    TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    ASSERT_NE(audioPolicyServerHandler_, nullptr);
+
+    auto eventContextObj = std::make_shared<AudioPolicyServerHandler::EventContextObj>();
+    ASSERT_NE(eventContextObj, nullptr);
+    eventContextObj->collaborationEnabled = true;
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(
+        AudioPolicyServerHandler::EventAudioServerCmd::COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+        eventContextObj);
+
+    bool testEnabled = true;
+    audioPolicyServerHandler_->SendCollaborationEnabledChangeForCurrentDeviceEvent(testEnabled);
+    audioPolicyServerHandler_->HandleOtherServiceSecondEvent(AudioPolicyServerHandler::EventAudioServerCmd::
+        COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE, event);
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+    std::shared_ptr<AudioPolicyClientHolder> testHolder = nullptr;
+    audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_[1] = testHolder;
+    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size() > 0, true);
+
+    std::unordered_map<CallbackChange, bool> testCallBackChangeMap;
+    testCallBackChangeMap[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE] = true;
+    audioPolicyServerHandler_->clientCallbacksMap_[1] = testCallBackChangeMap;
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+
+    audioPolicyServerHandler_->clientCallbacksMap_.clear();
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+    testCallBackChangeMap.clear();
+    audioPolicyServerHandler_->clientCallbacksMap_[1] = testCallBackChangeMap;
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+    audioPolicyServerHandler_->clientCallbacksMap_.clear();
+    testCallBackChangeMap[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE] = false;
+    audioPolicyServerHandler_->clientCallbacksMap_[1] = testCallBackChangeMap;
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+    audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_[1] = nullptr;
+    audioPolicyServerHandler_->HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+
+    audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.clear();
+    audioPolicyServerHandler_->clientCallbacksMap_.clear();
+    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size() > 0, false);
 }
 
 /**
@@ -565,6 +646,24 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandlePreferredInputDeviceUpdated, Test
     std::shared_ptr<AudioPolicyClientHolder> cb;
     audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
     audioPolicyServerHandler_->HandlePreferredInputDeviceUpdated();
+    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+}
+
+/**
+ * @tc.name  : HandlePreferredDeviceSet_001
+ * @tc.number: HandlePreferredDeviceSet_001
+ * @tc.desc  : Test HandlePreferredDeviceSet function when eventContextObj is nullptr.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, HandlePreferredDeviceSet, TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+    int32_t clientPid = 1;
+    std::shared_ptr<AudioPolicyClientHolder> cb = nullptr;
+    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(
+        AudioPolicyServerHandler::EventAudioServerCmd::PREFERRED_DEVICE_SET, 0);
+    audioPolicyServerHandler_->HandlePreferredDeviceSetEvent(event);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
 }
 
@@ -888,6 +987,8 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleOtherServiceEvent_001, TestSize.L
     audioPolicyServerHandler_->HandleOtherServiceEvent(eventId, event);
     eventId = AudioPolicyServerHandler::EventAudioServerCmd::NN_STATE_CHANGE;
     audioPolicyServerHandler_->HandleOtherServiceEvent(eventId, event);
+    eventId = AudioPolicyServerHandler::EventAudioServerCmd::PREFERRED_DEVICE_SET;
+    audioPolicyServerHandler_->HandleOtherServiceSecondEvent(eventId, event);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
 }
 
@@ -1261,6 +1362,58 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleFormatUnsupportedErrorEvent_001, 
     AppExecFwk::InnerEvent::Pointer event =
         AppExecFwk::InnerEvent::Get(AudioPolicyServerHandler::EventAudioServerCmd::FORMAT_UNSUPPORTED_ERROR, 0);
     audioPolicyServerHandler_->HandleFormatUnsupportedErrorEvent(event);
+    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+}
+
+
+/**
+ * @tc.name  : HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
+ * @tc.number: HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
+ * @tc.desc  : Test HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent when eventContextObj is nullptr.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledChangeEvent_001, TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+    int32_t clientPid = 1;
+    std::shared_ptr<AudioPolicyClientHolder> cb = nullptr;
+    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
+    AppExecFwk::InnerEvent::Pointer event =
+        AppExecFwk::InnerEvent::Get(AudioPolicyServerHandler::EventAudioServerCmd::NN_STATE_CHANGE, 0);
+    int32_t ret =
+        audioPolicyServerHandler_->SetClientCallbacksEnable(CallbackChange::CALLBACK_SET_MICROPHONE_BLOCKED, false);
+    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+    audioPolicyServerHandler_->SetClientCallbacksEnable(
+        CallbackChange::CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
+    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+}
+
+/**
+ * @tc.name  : HandleDeviceConfigChangedEvent_Test_001
+ * @tc.number: HandleDeviceConfigChangedEvent_Test_001
+ * @tc.desc  : Test HandleDeviceConfigChangedEvent function.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, HandleOtherServiceEvent_Test_001, TestSize.Level2)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+    auto eventContextObj = std::make_shared<AudioPolicyServerHandler::EventContextObj>();
+    ASSERT_NE(eventContextObj, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_NEARLINK, DeviceRole::OUTPUT_DEVICE);
+    eventContextObj->descriptor = devDesc;
+    int32_t clientPid = 1;
+    std::shared_ptr<AudioPolicyClientHolder> cb = nullptr;
+    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(
+        AudioPolicyServerHandler::EventAudioServerCmd::DEVICE_CONFIG_CHANGED, eventContextObj);
+    int32_t ret =
+        audioPolicyServerHandler_->SetClientCallbacksEnable(CallbackChange::CALLBACK_SET_MICROPHONE_BLOCKED, false);
+    audioPolicyServerHandler_->SetClientCallbacksEnable(
+        CallbackChange::CALLBACK_HEAD_TRACKING_ENABLED_CHANGE, true);
+    uint32_t eventId = AudioPolicyServerHandler::EventAudioServerCmd::DEVICE_CONFIG_CHANGED;
+    audioPolicyServerHandler_->HandleOtherServiceSecondEvent(eventId, event);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
 }
 } // namespace AudioStandard

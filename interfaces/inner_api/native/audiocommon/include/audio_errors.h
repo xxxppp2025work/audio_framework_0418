@@ -38,6 +38,8 @@
 #define AUDIO_ERRORS_H
 
 #include <cstdint>
+#include <string>
+#include <unordered_map>
 
 namespace OHOS {
 namespace AudioStandard {
@@ -60,7 +62,7 @@ constexpr int32_t BASE_AUDIO_ERR_OFFSET = -ErrCodeOffset(SUBSYS_AUDIO, MODULE_AU
 const int32_t  SUCCESS = 0;
 
 /** Fail */
-const int32_t  ERROR = BASE_AUDIO_ERR_OFFSET;
+const int32_t  ERROR = BASE_AUDIO_ERR_OFFSET; // base is -62980096
 
 /** Status error */
 const int32_t  ERR_ILLEGAL_STATE = BASE_AUDIO_ERR_OFFSET - 1;
@@ -180,11 +182,59 @@ const int32_t ERR_PRO_STREAM_NOT_SUPPORTED = BASE_AUDIO_ERR_OFFSET - 39;
 /** failed to set volume because isVolumeControlDisabled is true */
 const int32_t ERR_SET_VOL_FAILED_BY_VOLUME_CONTROL_DISABLED = BASE_AUDIO_ERR_OFFSET - 40;
 
+/** unsupported audio format, such as unsupported sample, channelCount format etc. */
+const int32_t ERR_AUDIO_SUITE_UNSUPPORTED_FORMAT = BASE_AUDIO_ERR_OFFSET - 41;
+
+/** audio engine not exist. */
+const int32_t ERR_AUDIO_SUITE_ENGINE_NOT_EXIST = BASE_AUDIO_ERR_OFFSET - 42;
+
+/** audio pipeline not exist. */
+const int32_t ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST = BASE_AUDIO_ERR_OFFSET - 43;
+
+/** audio node not exist. */
+const int32_t ERR_AUDIO_SUITE_NODE_NOT_EXIST = BASE_AUDIO_ERR_OFFSET - 44;
+
+/** the connect or disconnect betwen the nodes is unsupported. */
+const int32_t ERR_AUDIO_SUITE_UNSUPPORT_CONNECT = BASE_AUDIO_ERR_OFFSET - 45;
+
+/** The number of created pipelines or nodes exceeds the system specification. */
+const int32_t ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS = BASE_AUDIO_ERR_OFFSET - 46;
+
+/** latency fetcher returns a default value without caching */
+const int32_t ERR_LATENCY_DEFAULT_VALUE = BASE_AUDIO_ERR_OFFSET - 47;
+
+/** Audio suite function timed out during execution. */
+const int32_t ERR_AUDIO_SUITE_TIMEOUT = BASE_AUDIO_ERR_OFFSET - 47;
+
+/** no memory to allocate */
+const int32_t ERR_NO_MEMORY = BASE_AUDIO_ERR_OFFSET - 48;
+
+/** object init failed */
+const int32_t ERR_INIT_FAILED = BASE_AUDIO_ERR_OFFSET - 49;
+
+/** Ipc related error */
+const int32_t ERR_IPC = BASE_AUDIO_ERR_OFFSET - 100;
+
 /** Unknown error */
-const int32_t  ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
+const int32_t ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
 
 /** success but not continue */
 const int32_t SUCCESS_BUT_NOT_CONTINUE = BASE_AUDIO_ERR_OFFSET - 300;
+
+const std::unordered_map<int32_t, std::string> ErrCode2ErrMessage = {
+    {SUCCESS, "success"},
+    {ERROR, "system error"},
+    {ERR_ILLEGAL_STATE, "illegal state"},
+    {ERR_INVALID_PARAM, "invalid parameter"},
+    {ERR_PERMISSION_DENIED, "permission denied"},
+};
+
+inline std::string ErrMessage(int32_t ec)
+{
+    auto it = ErrCode2ErrMessage.find(ec);
+    return it != ErrCode2ErrMessage.end() ? it->second : "unknown error";
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif  // AUDIO_ERRORS_H

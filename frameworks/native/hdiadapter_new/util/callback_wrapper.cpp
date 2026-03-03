@@ -20,6 +20,7 @@
 #include "util/callback_wrapper.h"
 #include "audio_hdi_log.h"
 #include "audio_errors.h"
+#include "common/hdi_adapter_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -75,6 +76,7 @@ IAudioSinkCallback *SinkCallbackWrapper::GetRawCallback(uint32_t type)
 void SinkCallbackWrapper::OnRenderSinkParamChange(const std::string &networkId, const AudioParamKey key,
     const std::string &condition, const std::string &value)
 {
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
     for (auto &cb : cbs_) {
         if (cb.second == nullptr) {
             continue;
@@ -91,6 +93,7 @@ void SinkCallbackWrapper::OnRenderSinkParamChange(const std::string &networkId, 
 
 void SinkCallbackWrapper::OnRenderSinkStateChange(uint32_t uniqueId, bool started)
 {
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
     for (auto &cb : cbs_) {
         if (cb.second == nullptr) {
             continue;
@@ -102,6 +105,33 @@ void SinkCallbackWrapper::OnRenderSinkStateChange(uint32_t uniqueId, bool starte
             continue;
         }
         cb.second->OnRenderSinkStateChange(uniqueId, started);
+    }
+}
+
+void SinkCallbackWrapper::OnOutputPipeChange(AudioPipeChangeType changeType,
+    std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo)
+{
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
+    for (auto &cb : cbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnOutputPipeChange(changeType, changedPipeInfo);
+    }
+    for (auto &cb : rawCbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnOutputPipeChange(changeType, changedPipeInfo);
+    }
+}
+
+void SinkCallbackWrapper::OnHdiRouteStateChange(const std::string &networkId, bool enable)
+{
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
+    for (auto &cb : cbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnHdiRouteStateChange(networkId, enable);
+    }
+    for (auto &cb : rawCbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnHdiRouteStateChange(networkId, enable);
     }
 }
 
@@ -155,6 +185,7 @@ IAudioSourceCallback *SourceCallbackWrapper::GetRawCallback(uint32_t type)
 void SourceCallbackWrapper::OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
     const std::string &condition, const std::string &value)
 {
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
     for (auto &cb : cbs_) {
         if (cb.second == nullptr) {
             continue;
@@ -171,6 +202,7 @@ void SourceCallbackWrapper::OnCaptureSourceParamChange(const std::string &networ
 
 void SourceCallbackWrapper::OnCaptureState(bool isActive)
 {
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
     for (auto &cb : cbs_) {
         if (cb.second == nullptr) {
             continue;
@@ -187,6 +219,7 @@ void SourceCallbackWrapper::OnCaptureState(bool isActive)
 
 void SourceCallbackWrapper::OnWakeupClose(void)
 {
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
     for (auto &cb : cbs_) {
         if (cb.second == nullptr) {
             continue;
@@ -198,6 +231,20 @@ void SourceCallbackWrapper::OnWakeupClose(void)
             continue;
         }
         cb.second->OnWakeupClose();
+    }
+}
+
+void SourceCallbackWrapper::OnInputPipeChange(AudioPipeChangeType changeType,
+    std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo)
+{
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
+    for (auto &cb : cbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnInputPipeChange(changeType, changedPipeInfo);
+    }
+    for (auto &cb : rawCbs_) {
+        CHECK_AND_CONTINUE(cb.second != nullptr);
+        cb.second->OnInputPipeChange(changeType, changedPipeInfo);
     }
 }
 

@@ -32,7 +32,7 @@ LoudVolumeManager::LoudVolumeManager()
       audioActiveDevice_(AudioActiveDevice::GetInstance())
 
 {
-    loudVolumeModeEnable_ = system::GetBoolParameter("const.audio.loudvolume", false);
+    loudVolumeSupportMode_ = system::GetIntParameter("const.audio.loudvolume", 0);
     AUDIO_INFO_LOG("create LoudVolumeManager");
 };
 
@@ -50,11 +50,23 @@ bool LoudVolumeManager::IsSkipCloseLoudVolType(AudioStreamType streamType)
     return false;
 }
 
+std::map<AudioVolumeType, LoudVolumeHoldType>& LoudVolumeManager::GetLoudVolumeEnableMap()
+{
+    if (loudVolumeSupportMode_ == LOUD_VOLUME_SUPPORT_ONLY_MUSIC) {
+        return LOUD_VOL_STREAM_TYPE_ENABLE_ONLY_MUSIC;
+    } else if (loudVolumeSupportMode_ == LOUD_VOLUME_SUPPORT_ONLY_VOICE) {
+        return LOUD_VOL_STREAM_TYPE_ENABLE_ONLY_VOICE;
+    } else {
+        return LOUD_VOL_STREAM_TYPE_ENABLE;
+    }
+}
+
 bool LoudVolumeManager::FindLoudVolStreamTypeEnable(
     AudioStreamType streamType, LoudVolumeHoldType &funcHoldType)
 {
-    auto iter = LOUD_VOL_STREAM_TYPE_ENABLE.find(VolumeUtils::GetVolumeTypeFromStreamType(streamType));
-    if (iter != LOUD_VOL_STREAM_TYPE_ENABLE.end()) {
+    std::map<AudioVolumeType, LoudVolumeHoldType> map = GetLoudVolumeEnableMap();
+    auto iter = map.find(VolumeUtils::GetVolumeTypeFromStreamType(streamType));
+    if (iter != map.end()) {
         funcHoldType = iter->second;
         return true;
     }
@@ -91,6 +103,10 @@ bool LoudVolumeManager::GetLoudVolumeHoldMap(LoudVolumeHoldType funcHoldType, bo
 bool LoudVolumeManager::ReloadLoudVolumeModeSwitch(LoudVolumeHoldType funcHoldType, SetLoudVolMode setVolMode)
 {
     bool isHolding = false;
+    if (funcHoldType != LOUD_VOLUME_MODE_MUSIC && funcHoldType != LOUD_VOLUME_MODE_VOICE) {
+        AUDIO_ERR_LOG("funHoldType error : %{public}d", funcHoldType);
+        return false;
+    }
     bool isInLoudVolumeMode = GetLoudVolumeHoldMap(funcHoldType, isHolding);
     switch (setVolMode) {
         case LOUD_VOLUME_SWITCH_ON:
@@ -132,7 +148,7 @@ bool LoudVolumeManager::ReloadLoudVolumeModeSwitch(LoudVolumeHoldType funcHoldTy
 bool LoudVolumeManager::ReloadLoudVolumeMode(
     const AudioStreamType streamInFocus, SetLoudVolMode setVolMode)
 {
-    if (!loudVolumeModeEnable_) {
+    if (loudVolumeSupportMode_ == LOUD_VOLUME_NOT_SUPPORT) {
         return false;
     }
     LoudVolumeHoldType funcHoldType = LOUD_VOLUME_MODE_INVALID;
@@ -155,7 +171,8 @@ bool LoudVolumeManager::CheckLoudVolumeMode(const int32_t volLevel,
     const int32_t keyType, const AudioStreamType &streamInFocus)
 {
     LoudVolumeHoldType funcHoldType = LOUD_VOLUME_MODE_INVALID;
-    if (!loudVolumeModeEnable_ || !FindLoudVolStreamTypeEnable(streamInFocus, funcHoldType)) {
+    if (loudVolumeSupportMode_ == LOUD_VOLUME_NOT_SUPPORT ||
+        !FindLoudVolStreamTypeEnable(streamInFocus, funcHoldType)) {
         return false;
     }
     std::lock_guard<std::mutex> lock(loudVolTrigTimeMutex_);
@@ -181,9 +198,9 @@ bool LoudVolumeManager::CheckLoudVolumeMode(const int32_t volLevel,
             triggerTime = 0;
             bool ret = ReloadLoudVolumeMode(streamInFocus, LOUD_VOLUME_SWITCH_ON);
             CHECK_AND_RETURN_RET_LOG(ret != false, false, "set LoudVolume on error");
+            LoudVolumeMonitor();
             return true;
-        } else if (triggerTime == ENABLE_TRIGGER_TIMES && (mSec - upTriggerTimeMSec < MAX_LOUD_VOLUME_MSEC) &&
-            (mSec - upTriggerTimeMSec > MIN_LOUD_VOLUME_MSEC)) {
+        } else if (triggerTime == ENABLE_TRIGGER_TIMES && (mSec - upTriggerTimeMSec > MIN_LOUD_VOLUME_MSEC)) {
             triggerTime++;
         } else {
             triggerTime = ENABLE_TRIGGER_TIMES;
@@ -200,6 +217,15 @@ bool LoudVolumeManager::CheckLoudVolumeMode(const int32_t volLevel,
         triggerTime = 0;
     }
     return false;
+}
+
+void LoudVolumeManager::LoudVolumeMonitor()
+{
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::VOLUME_SETTING_STATISTICS,
+        Media::MediaMonitor::FREQUENCY_AGGREGATION_EVENT);
+    bean->Add("SCENE_TYPE", LOUD_VOLUME_SCENE);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 #endif
 }

@@ -20,7 +20,7 @@
 #include <iostream>
 #include <cstring>
 #include "ctime"
-#include "v5_0/iaudio_manager.h"
+#include "v6_0/iaudio_manager.h"
 #include "audio_utils.h"
 #include "audio_performance_monitor.h"
 #include "adapter/i_device_manager.h"
@@ -45,15 +45,13 @@ public:
     int32_t Flush(void) override;
     int32_t Reset(void) override;
     int32_t RenderFrame(char &data, uint64_t len, uint64_t &writeLen) override;
-    int64_t GetVolumeDataCount() override;
-
-    int32_t SuspendRenderSink(void) override;
-    int32_t RestoreRenderSink(void) override;
+    int32_t GetVolumeDataCount(int64_t &volumeData) override;
 
     void SetAudioParameter(const AudioParamKey key, const std::string &condition, const std::string &value) override;
     std::string GetAudioParameter(const AudioParamKey key, const std::string &condition) override;
 
     int32_t SetVolume(float left, float right) override;
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override;
     int32_t GetVolume(float &left, float &right) override;
 
     int32_t GetLatency(uint32_t &latency) override;
@@ -69,7 +67,6 @@ public:
     int32_t GetAudioScene(void) override;
 
     int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
-    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
     void ResetActiveDeviceForDisconnect(DeviceType device) override;
 
     int32_t SetPaPower(int32_t flag) override;
@@ -78,17 +75,14 @@ public:
     int32_t UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
 
-    void SetAddress(const std::string &address) override;
-
     void DumpInfo(std::string &dumpString) override;
-    // for a2dp_offload connection state
-    int32_t UpdatePrimaryConnectionState(uint32_t operation) override;
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
     void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) override;
     void HandleDeviceCallback(const bool state);
 
+    bool IsInA2dpOffload() override;
 private:
     static uint32_t PcmFormatToBit(AudioSampleFormat format);
     static AudioFormat ConvertToHdiFormat(AudioSampleFormat format);
@@ -98,6 +92,7 @@ private:
     static AudioCategory GetAudioCategory(AudioScene audioScene);
     AudioPortPin GetAudioPortPin(void) const noexcept;
     uint32_t GetUniqueId(void) const;
+    void CheckJank();
     void InitAudioSampleAttr(struct AudioSampleAttributes &param);
     void InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc);
     void InitSceneDesc(struct AudioSceneDescriptor &sceneDesc, AudioScene audioScene);
@@ -106,7 +101,6 @@ private:
     int32_t DoSetOutputRoute(std::vector<DeviceType> &outputDevices);
     int32_t InitRender(void);
     void InitLatencyMeasurement(void);
-    void DeInitLatencyMeasurement(void);
     void CheckLatencySignal(uint8_t *data, size_t len);
     void AdjustStereoToMono(char *data, uint64_t len);
     void AdjustAudioBalance(char *data, uint64_t len);
@@ -117,8 +111,10 @@ private:
     std::string GetRouting(void) const;
     void WriteSmartPAStatusSysEvent(int32_t status);
     void UpdateSinkState(bool started);
-    void WaitForDataLinkConnected();
     void UpdateNearlinkOutputRoute();
+    int32_t HandleSwitchDeviceMuteState(bool mute, bool &applyVolume);
+    int32_t SetSinkMuteForSwitchDeviceWithHdiVolume(bool mute);
+    int32_t SetSinkMuteForSwitchDeviceWithoutHdiVolume(bool mute);
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -139,13 +135,9 @@ private:
     static constexpr const char *RUNNING_LOCK_NAME_BASE = "AudioPrimaryBackgroundPlay";
     static constexpr int32_t RUNNING_LOCK_TIMEOUTMS_LASTING = -1;
 #endif
-    static constexpr uint32_t DATA_CONNECTION_TIMEOUT_IN_MS = 1000;
-    static constexpr uint32_t DATA_LINK_CONNECTING = 10; // DATA_LINK_CONNECTING in audio_a2dp_offload_manager.cpp
-    static constexpr uint32_t DATA_LINK_CONNECTED = 11; // DATA_LINK_CONNECTED in audio_a2dp_offload_manager.cpp
     uint32_t renderId_ = HDI_INVALID_ID;
     const std::string halName_ = "";
     IAudioSinkAttr attr_ = {};
-    SinkCallbackWrapper callback_ = {};
     bool sinkInited_ = false;
     bool renderInited_ = false;
     bool started_ = false;
@@ -154,7 +146,7 @@ private:
     float leftVolume_ = DEFAULT_VOLUME_LEVEL;
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;
     uint32_t openSpeaker_ = 0;
-    uint32_t hdiRenderId_ = 0;
+    uint32_t hdiRenderId_ = HDI_INVALID_ID;
     std::string adapterNameCase_ = "";
     struct IAudioRender *audioRender_ = nullptr;
     bool audioMonoState_ = false;
@@ -184,22 +176,21 @@ private:
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
     DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
-    AudioScene currentAudioScene_ = AUDIO_SCENE_DEFAULT;
+    AudioScene currentAudioScene_ = AUDIO_SCENE_INVALID;
+    bool currentScoExcludeFlag_ = false;
     int32_t currentDevicesSize_ = 0;
     bool forceSetRouteFlag_ = false;
-    int32_t paStatus_ = 1;
+    std::atomic<int32_t> paStatus_ = 1;
     std::string address_ = "";
     std::unordered_map<DeviceType, uint16_t> dmDeviceTypeMap_;
     AdapterType sinkType_ = ADAPTER_TYPE_PRIMARY;
-    std::mutex sinkMutex_;
+
     // for setdeviceconnect flag
     bool deviceConnectedFlag_ = false;
 
-    // for a2dp_offload datalink connection
-    std::mutex dataConnectionMutex_;
-    bool isDataLinkConnected_ = false;
-    std::condition_variable dataConnectionCV_;
     std::function<void(bool)> deviceCallback_ = nullptr;
+
+    const bool needSetHdiVolume_ = false;
 };
 
 } // namespace AudioStandard

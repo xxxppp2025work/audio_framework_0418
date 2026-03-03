@@ -16,15 +16,14 @@
 #define RENDERER_IN_CLIENT_PRIVATE_H
 
 #include <optional>
-
+#include <thread>
+#include <mutex>
 #include "bundle_mgr_interface.h"
 #include "bundle_mgr_proxy.h"
 
-#include "audio_manager_base.h"
 #include "audio_channel_blend.h"
 #include "audio_server_death_recipient.h"
 #include "audio_stream_tracker.h"
-#include "audio_system_manager.h"
 #include "audio_utils.h"
 #include "ipc_stream_listener_impl.h"
 #include "ipc_stream_listener_stub.h"
@@ -34,10 +33,10 @@
 #include "callback_handler.h"
 #include "audio_speed.h"
 #include "audio_spatial_channel_converter.h"
-#include "audio_policy_manager.h"
-#include "audio_spatialization_manager.h"
+#include "audio_spatialization_types.h"
 #include "audio_safe_block_queue.h"
 #include "istandard_audio_service.h"
+#include "remote_death_recipient.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -59,6 +58,10 @@ public:
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
 
     int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override;
+    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t SetInMainThreadState(bool isInMainThread) override;
+    void SetPlaybackCaptureStartStateCallback(
+        const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
     void SetRendererInfo(const AudioRendererInfo &rendererInfo) override;
     void GetRendererInfo(AudioRendererInfo &rendererInfo) override;
     void SetCapturerInfo(const AudioCapturerInfo &capturerInfo) override;
@@ -82,6 +85,7 @@ public:
     int32_t SetDuckVolume(float volume) override;
     float GetDuckVolume() override;
     int32_t SetMute(bool mute, StateChangeCmdType cmdType) override;
+    int32_t SetBackMute(bool backMute) override;
     bool GetMute() override;
     int32_t SetRenderRate(AudioRendererRate renderRate) override;
     AudioRendererRate GetRenderRate() override;
@@ -134,7 +138,7 @@ public:
     bool DrainAudioStream(bool stopFlag = false) override;
     int32_t Write(uint8_t *buffer, size_t bufferSize) override;
     int32_t Write(uint8_t *pcmBuffer, size_t pcmBufferSize, uint8_t *metaBuffer, size_t metaBufferSize) override;
-    void SetPreferredFrameSize(int32_t frameSize) override;
+    void SetPreferredFrameSize(int32_t frameSize, bool isRecreate = false) override;
 
     // Recording related APIs
     int32_t Read(uint8_t &buffer, size_t userSize, bool isBlockingRead) override;
@@ -143,6 +147,9 @@ public:
     uint32_t GetOverflowCount() override;
     void SetUnderflowCount(uint32_t underflowCount) override;
     void SetOverflowCount(uint32_t overflowCount) override;
+
+    int32_t RegisterRemoteDiedCallback(const std::shared_ptr<RemoteDiedCallback> &callback) override;
+    int32_t UnregisterRemoteDiedCallback() override;
 
     void SetRendererPositionCallback(int64_t markPosition, const std::shared_ptr<RendererPositionCallback> &callback)
         override;
@@ -221,8 +228,18 @@ public:
     void NotifyRouteUpdate(uint32_t routeFlag, const std::string &networkId) override;
     bool GetStopFlag() const override;
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
+    int32_t SetRenderTarget(RenderTarget renderTarget) override;
+    RenderTarget GetRenderTarget() override;
     bool IsRestoreNeeded() override;
+    void SetStaticBufferInfo(StaticBufferInfo staticBufferInfo) override;
+    int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
+    int32_t SetStaticTriggerRecreateCallback(std::function<void()> sendStaticRecreateFunc) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
+    const std::string GetBundleName() override;
+    void SetBundleName(std::string &name) override;
 
+    bool ResetStaticPlayPosition() override;
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);
     void UpdateTracker(const std::string &updateCase);
@@ -233,12 +250,21 @@ private:
 
     int32_t InitIpcStream();
 
+    void InitDFXOperaiton();
+
+    bool GetHWDecodingTime(Timestamp &timestamp, Timestamp::Timestampbase base);
+
+    int32_t GetRawBuffer(BufferDesc &bufDesc);
+
+    int32_t WriteRawBuffer(BufferDesc &bufferDesc);
+
     const AudioProcessConfig ConstructConfig();
 
     int32_t InitSharedBuffer();
 
     int32_t WriteCacheData(uint8_t *buffer, size_t bufferSize, bool speedCached, size_t oriBufferSize);
 
+    void SetCacheSize(uint32_t cacheSizeInFrame);
     void InitCallbackBuffer(uint64_t bufferDurationInUs);
     void CallClientHandle();
     bool WriteCallbackFunc();
@@ -247,6 +273,7 @@ private:
     bool ProcessSpeed(uint8_t *&buffer, size_t &bufferSize, bool &speedCached);
     int32_t WriteInner(uint8_t *buffer, size_t bufferSize);
     int32_t WriteInner(uint8_t *pcmBuffer, size_t pcmBufferSize, uint8_t *metaBuffer, size_t metaBufferSize);
+    void WriteAudioVividDirect(uint8_t *pcmBuffer, size_t pcmBufferSize, uint8_t *metaBuffer, size_t metaBufferSize);
     void WriteMuteDataSysEvent(uint8_t *buffer, size_t bufferSize);
     bool IsMutePlaying();
     void MonitorMutePlay(bool isPlayEnd);
@@ -254,7 +281,6 @@ private:
     bool IsInvalidBuffer(uint8_t *buffer, size_t bufferSize);
     void DfxWriteInterval();
     void HandleStatusChangeOperation(Operation operation);
-    void UpdateDataLinkState(bool isConnected, bool needNotify);
 
     int32_t RegisterSpatializationStateEventListener();
 
@@ -284,7 +310,7 @@ private:
 
     int32_t SetSpeedInner(float speed);
 
-    void WaitForBufferNeedWrite();
+    void WaitForBufferNeedOperate();
 
     void UpdatePauseReadIndex();
 
@@ -297,6 +323,22 @@ private:
     bool CheckBufferValid(const BufferDesc &bufDesc);
 
     void RecordDropPosition(size_t dataLength);
+
+    void GetRendererFirstFrameWritingCallback(IAudioStream::SwitchInfo& info);
+
+    bool CheckStaticAndOperate();
+
+    void CheckOperations();
+
+    void CheckFrozenStateInStaticMode();
+
+    int32_t CallStartWhenInStandby();
+
+    void NotifyStopWaiting();
+
+    void UpdateStopState();
+
+    void NotifyStreamSilentChange();
 private:
     AudioStreamType eStreamType_ = AudioStreamType::STREAM_DEFAULT;
     int32_t appUid_ = 0;
@@ -306,6 +348,8 @@ private:
     uint32_t appTokenId_ = 0;
     uint64_t fullTokenId_ = 0;
 
+    std::vector<uint8_t> outPackedBuf_;
+    size_t outPackedLen_ = 0;
     std::unique_ptr<AudioStreamTracker> audioStreamTracker_;
 
     AudioRendererInfo rendererInfo_ = {};
@@ -315,9 +359,11 @@ private:
     bool streamTrackerRegistered_ = false;
 
     std::atomic<bool> needSetThreadPriority_ = true;
-
+    RenderTarget renderTarget_ = NORMAL_PLAYBACK;
     AudioStreamParams curStreamParams_ = {0}; // in plan next: replace it with AudioRendererParams
     AudioStreamParams streamParams_ = {0};
+
+    bool isHWDecodingType_ = false;
 
     // for data process
     bool isBlendSet_ = false;
@@ -330,7 +376,7 @@ private:
 
     size_t cacheSizeInByte_ = 0;
     uint32_t spanSizeInFrame_ = 0;
-    uint64_t engineTotalSizeInFrame_ = 0;
+    std::atomic<uint32_t> cacheSizeInFrame_ = 0;
     size_t clientSpanSizeInByte_ = 0;
     size_t sizePerFrameInByte_ = 4; // 16bit 2ch as default
 
@@ -367,8 +413,6 @@ private:
     // for status operation wait and notify
     std::mutex callServerMutex_;
     std::condition_variable callServerCV_;
-    std::mutex dataConnectionMutex_;
-    std::condition_variable dataConnectionCV_;
 
     Operation notifiedOperation_ = MAX_OPERATION_CODE;
     int64_t notifiedResult_ = 0;
@@ -389,7 +433,16 @@ private:
     AudioProcessConfig clientConfig_;
     sptr<IpcStreamListenerImpl> listener_ = nullptr;
     sptr<IIpcStream> ipcStream_ = nullptr;
+    sptr<IRemoteObject> ipcProxy_ = nullptr;
+    std::mutex deathRecipientLock_;
+    sptr<RemoteDeathRecipient> deathRecipient_ = nullptr;
     std::shared_ptr<OHAudioBufferBase> clientBuffer_ = nullptr;
+
+    // for static audio renderer
+    std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
+    std::function<void()> sendStaticRecreateFunc_ = nullptr;
+    StaticBufferInfo staticBufferInfo_{};
+    std::mutex staticBufferMutex_;
 
     // buffer handle
     std::mutex writeMutex_; // used for prevent multi thread call write
@@ -433,6 +486,7 @@ private:
     bool offloadEnable_ = false;
     uint64_t offloadStartReadPos_ = 0;
     int64_t offloadStartHandleTime_ = 0;
+    bool backMute_ = false;
 
     // for getAudioTimeStampInfo
     std::vector<std::pair<uint64_t, uint64_t>> lastFramePosAndTimePair_ = {
@@ -451,8 +505,15 @@ private:
         float speed = 1.0;
     };
     std::atomic<WrittenFramesWithSpeed> writtenAtSpeedChange_; // afterSpeed
-    std::atomic<uint64_t> unprocessedFramesBytes_ = 0;
-    std::atomic<uint64_t> totalBytesWrittenAfterFlush_ = 0;
+    struct AudioWriteState {
+        uint64_t unprocessedFramesBytes_;
+        uint64_t totalBytesWrittenAfterFlush_;
+        uint64_t perPeriodFrame_;
+        AudioWriteState(uint64_t unprocessed = 0, uint64_t written = 0, uint64_t frame = 0)
+            : unprocessedFramesBytes_(unprocessed), totalBytesWrittenAfterFlush_(written), perPeriodFrame_(frame) {}
+    };
+    std::atomic<AudioWriteState> audioWriteState_;
+    std::atomic<uint64_t> lastPrintTimestamp_ = 0;
 
     std::string traceTag_;
     std::string spatializationEnabled_ = "Invalid";
@@ -464,11 +525,17 @@ private:
     bool isUpEvent_ = false;
     std::shared_ptr<AudioClientTracker> proxyObj_ = nullptr;
     int64_t preWriteEndTime_ = 0;
-    bool loudVolumeModeEnable_ = false;
+    int32_t loudVolumeSupportMode_ = 0;
 
     uint64_t lastFlushReadIndex_ = 0;
     uint64_t lastSpeedFlushReadIndex_ = 0;
-    bool isDataLinkConnected_ = false;
+
+    enum LoudVolumeSupportType {
+        LOUD_VOLUME_NOT_SUPPORT = 0,
+        LOUD_VOLUME_SUPPORT,
+        LOUD_VOLUME_SUPPORT_ONLY_MUSIC,
+        LOUD_VOLUME_SUPPORT_ONLY_VOICE,
+    };
 
     enum {
         STATE_CHANGE_EVENT = 0,
@@ -505,6 +572,10 @@ private:
     std::optional<pid_t> lastCallStartByUserTid_ = std::nullopt;
 
     std::function<uid_t()> uidGetter_ = [] { return getuid(); };
+
+    std::string bundleName = "";
+
+    std::atomic<bool> needNotifyStreamSilentChange_ = true;
 };
 
 class SpatializationStateChangeCallbackImpl : public AudioSpatializationStateChangeCallback {

@@ -57,6 +57,15 @@ void AudioPolicyClientHolder::OnDeviceChange(const DeviceChangeAction &deviceCha
     audioPolicyClient_->OnDeviceChange(deviceChangeAction);
 }
 
+void AudioPolicyClientHolder::OnDeviceInfoUpdate(const DeviceChangeAction &deviceChangeAction)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+    clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
+    deviceChangeAction.SetClientInfo(clientInfo);
+    audioPolicyClient_->OnDeviceInfoUpdate(deviceChangeAction);
+}
+
 void AudioPolicyClientHolder::OnMicrophoneBlocked(const MicrophoneBlockedInfo &microphoneBlockedInfo)
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
@@ -283,6 +292,68 @@ void AudioPolicyClientHolder::OnAudioSessionCurrentInputDeviceChanged(
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     audioPolicyClient_->OnAudioSessionCurrentInputDeviceChanged(deviceChangedEvent);
+}
+
+void AudioPolicyClientHolder::OnVolumeDegreeEvent(const VolumeEvent &volumeEvent)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    audioPolicyClient_->OnVolumeDegreeEvent(volumeEvent);
+}
+
+void AudioPolicyClientHolder::OnPreferredDeviceSet(PreferredType preferredType,
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t uid, const std::string &caller)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    audioPolicyClient_->OnPreferredDeviceSet(preferredType, deviceDesc, uid, caller);
+}
+
+void AudioPolicyClientHolder::OnCollaborationEnabledChangeForCurrentDevice(const bool &enabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    audioPolicyClient_->OnCollaborationEnabledChangeForCurrentDevice(enabled);
+}
+
+void AudioPolicyClientHolder::OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+        clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
+        deviceDescriptor->SetClientInfo(clientInfo);
+        audioPolicyClient_->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    } else {
+        audioPolicyClient_->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, false);
+    }
+}
+
+void AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled,
+    const bool &headTrackingEnabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+        clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
+        deviceDescriptor->SetClientInfo(clientInfo);
+        AUDIO_INFO_LOG("OnSpatializationEnabledChangeForBTDevice %{public}d %{public}d", enabled, headTrackingEnabled);
+        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, enabled, headTrackingEnabled);
+    } else {
+        AUDIO_INFO_LOG("OnSpatializationEnabledChangeForBTDevice 0 0");
+        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, false, false);
+    }
+}
+
+void AudioPolicyClientHolder::OnSpatialAudioSourceTypeChange(const SpatialAudioSourceType &mode)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatialAudioSourceTypeChange %{public}d", mode);
+        audioPolicyClient_->OnSpatialAudioSourceTypeChange(mode);
+    } else {
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatialAudioSourceTypeChange 0 0");
+        audioPolicyClient_->OnSpatialAudioSourceTypeChange(SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

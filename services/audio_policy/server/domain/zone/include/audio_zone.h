@@ -32,6 +32,7 @@ namespace AudioStandard {
 class AudioZoneBindKey {
 public:
     explicit AudioZoneBindKey(int32_t uid);
+    AudioZoneBindKey(int32_t uid, StreamUsage streamUsage);
     AudioZoneBindKey(int32_t uid, const std::string &deviceTag);
     AudioZoneBindKey(int32_t uid, const std::string &deviceTag, const std::string &streamTag);
     AudioZoneBindKey(int32_t uid, const std::string &deviceTag, const std::string &streamTag,
@@ -80,6 +81,7 @@ public:
     int32_t RemoveDeviceDescriptor(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices);
     int32_t EnableDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> device);
     int32_t DisableDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> device);
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceDescriptor(DeviceType type, std::string networkId);
     bool IsDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevices(StreamUsage streamUsage,
         int32_t clientUid, const RouterType &bypassType);
@@ -89,6 +91,9 @@ public:
     int32_t SetSystemVolumeLevel(const AudioVolumeType volumeType,
         const int32_t volumeLevel, const int32_t volumeFlag = 0);
     int32_t GetSystemVolumeLevel(AudioVolumeType volumeType);
+    int32_t SetSystemVolumeDegree(AudioVolumeType volumeType,
+        int32_t volumeDegree, int32_t volumeFlag = 0);
+    int32_t GetSystemVolumeDegree(AudioVolumeType volumeType);
     bool IsVolumeProxyEnable();
 
     int32_t EnableChangeReport(pid_t clientPid, bool enable);
@@ -98,6 +103,8 @@ public:
     pid_t GetClientPid();
 
     bool CheckDeviceInZone(AudioDeviceDescriptor device);
+
+    bool HasVolumeControllableDeviceInZone();
 
 private:
     int32_t zoneId_ = -1;
@@ -110,6 +117,7 @@ private:
     pid_t volumeProxyClientPid_ = 0;
     pid_t zoneClientPid_ = 0;
     bool isVolumeProxyEnabled_ = false;
+    AudioZoneContext context_;
 
     int32_t SetDeviceDescriptorState(const std::shared_ptr<AudioDeviceDescriptor> device, const bool enable);
     void SendZoneChangeEvent(AudioZoneChangeReason reason);

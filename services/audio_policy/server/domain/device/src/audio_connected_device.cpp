@@ -25,9 +25,13 @@
 #include "audio_inner_call.h"
 #include "media_monitor_manager.h"
 #include "audio_spatialization_service.h"
-
-
+#include "media_monitor_manager.h"
 #include "audio_policy_utils.h"
+#include "audio_zone_service.h"
+
+#ifdef FEATURE_DEVICE_MANAGER
+#include "device_manager.h"
+#endif
 
 namespace OHOS {
 namespace AudioStandard {
@@ -112,6 +116,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetConnectedDeviceB
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     auto isPresent = [&deviceType] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "Invalid device descriptor");
         if (deviceType == desc->deviceType_) {
             return true;
         }
@@ -129,6 +134,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetConnectedDeviceB
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     auto isPresent = [&networkId, &deviceType] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "Invalid device descriptor");
         if (deviceType == desc->deviceType_ && networkId == desc->networkId_) {
             return true;
         }
@@ -146,6 +152,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetConnectedDeviceB
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     auto isPresent = [&networkId, &deviceType, &macAddress] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "Invalid device descriptor");
         if (deviceType == desc->deviceType_ && networkId == desc->networkId_ && macAddress == desc->macAddress_) {
             return true;
         }
@@ -254,8 +261,7 @@ void AudioConnectedDevice::SetDisplayName(const std::string &deviceName, bool is
 void AudioConnectedDevice::UpdateDmDeviceMap(DmDevice &&dmDevice, bool isConnect)
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
-    AUDIO_INFO_LOG("Entry. deviceName_=%{public}s, dmDeviceType_=%{public}d",
-        dmDevice.deviceName_.c_str(), dmDevice.dmDeviceType_);
+    AUDIO_INFO_LOG("Entry. dmDeviceType_=%{public}d", dmDevice.dmDeviceType_);
     lock_guard<mutex> lg(dmDeviceMtx_);
     if (isConnect) {
         dmDeviceMap_[dmDevice.networkId_] = dmDevice;
@@ -266,10 +272,27 @@ void AudioConnectedDevice::UpdateDmDeviceMap(DmDevice &&dmDevice, bool isConnect
             (*it)->displayName_ = dmDevice.deviceName_;
             (*it)->deviceName_ = dmDevice.deviceName_;
             (*it)->dmDeviceType_ = dmDevice.dmDeviceType_;
+            if (dmDevice.dmDeviceType_ == DistributedHardware::DEVICE_TYPE_CAR) {
+                (*it)->model_ = "hicar";
+            }
         }
     } else {
         dmDeviceMap_.erase(dmDevice.networkId_);
     }
+    WriteDmDeviceChangedEvent(dmDevice, isConnect);
+}
+
+void AudioConnectedDevice::WriteDmDeviceChangedEvent(const DmDevice &dmDevice, bool isConnect)
+{
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::DM_DEVICE_INFO,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
+    bean->Add("IS_ADD", isConnect);
+    bean->Add("DEVICE_NAME", dmDevice.deviceName_);
+    bean->Add("NETWORK_ID", dmDevice.networkId_);
+    bean->Add("DM_DEVICE_TYPE", dmDevice.dmDeviceType_);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
 void AudioConnectedDevice::UpdateDeviceDesc4DmDevice(AudioDeviceDescriptor &deviceDesc)
@@ -281,6 +304,9 @@ void AudioConnectedDevice::UpdateDeviceDesc4DmDevice(AudioDeviceDescriptor &devi
             deviceDesc.dmDeviceType_ = it->second.dmDeviceType_;
             deviceDesc.deviceName_ = it->second.deviceName_;
             deviceDesc.displayName_ = it->second.deviceName_;
+            if (it->second.dmDeviceType_ == DistributedHardware::DEVICE_TYPE_CAR) {
+                deviceDesc.model_ = "hicar";
+            }
         }
     }
 }
@@ -447,7 +473,8 @@ static std::string GetSha256EncryptAddress(const std::string& address)
 {
     const int32_t HexWidth = 2;
     unsigned char hash[SHA256_DIGEST_LENGTH];
-    SHA256(reinterpret_cast<const unsigned char *>(address.c_str()), address.size(), hash);
+    AudioSecureHash::AudioSecureHashAlgo(reinterpret_cast<const unsigned char *>(address.c_str()),
+        address.size(), hash);
     std::stringstream ss;
     for (int32_t i = 0; i < SHA256_DIGEST_LENGTH; ++i) {
         ss << std::hex << std::setw(HexWidth) << std::setfill('0') << (int32_t)hash[i];
@@ -481,5 +508,27 @@ void AudioConnectedDevice::RegisterNameMonitorHelper()
     dataShareHelper->Release();
 }
 
+bool AudioConnectedDevice::IsEmpty()
+{
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    return connectedDevices_.empty();
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetDeviceByDeviceType(DeviceType type,
+    std::string networkId)
+{
+    CHECK_AND_RETURN_RET_LOG(type != DEVICE_TYPE_NONE, defaultOutputDevice_, "device type is none");
+    CHECK_AND_RETURN_RET_LOG(!IsEmpty(), defaultOutputDevice_, "no device connected");
+    std::shared_ptr<AudioDeviceDescriptor> device = GetConnectedDeviceByType(networkId, type);
+    CHECK_AND_RETURN_RET(device == nullptr, device);
+
+    device = AudioZoneService::GetInstance().GetDeviceDescriptor(type, networkId);
+    CHECK_AND_RETURN_RET(device == nullptr, device);
+
+    device = std::make_shared<AudioDeviceDescriptor>(type, OUTPUT_DEVICE);
+    device->networkId_ = networkId;
+    AUDIO_ERR_LOG("Get device failed, make new %{public}s", device->GetName().c_str());
+    return device;
+}
 }
 }

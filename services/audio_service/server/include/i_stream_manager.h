@@ -31,7 +31,9 @@ enum ManagerType : int32_t {
     DIRECT_PLAYBACK,
     VOIP_PLAYBACK,
     EAC3_PLAYBACK,
+    HWDECODING_PLAYBACK,
     RECORDER,
+    AUDIO_VIVID_3DA_DIRECT_PLAYBACK,
 };
 
 class IStreamManager {
@@ -52,7 +54,7 @@ public:
         return StartRender(streamIndex);
     }
     virtual int32_t StopRender(uint32_t streamIndex) = 0;
-    virtual int32_t PauseRender(uint32_t streamIndex) = 0;
+    virtual int32_t PauseRender(uint32_t streamIndex, bool isStandby = false) = 0;
     virtual int32_t TriggerStartIfNecessary() = 0;
     virtual int32_t GetStreamCount() const noexcept = 0;
     virtual int32_t CreateCapturer(AudioProcessConfig processConfig, std::shared_ptr<ICapturerStream> &stream) = 0;
@@ -60,6 +62,7 @@ public:
     virtual int32_t AddUnprocessStream(int32_t appUid) = 0;
     virtual uint64_t GetLatency() noexcept = 0;
     virtual void GetAllSinkInputs(std::vector<SinkInput> &sinkInputs) = 0;
+    virtual int32_t GetSessionIdAndRemove(uint32_t paIndex, uint32_t &sessionId) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

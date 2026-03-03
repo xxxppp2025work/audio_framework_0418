@@ -22,6 +22,10 @@
 #include "dfx_msg_manager.h"
 #include "hisysevent.h"
 #include "audio_common_log.h"
+#include "parameters.h"
+#include "media_monitor_manager.h"
+#include "parameter.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -78,7 +82,6 @@ void DfxMsgManager::SafeSendCallBackEvent(uint32_t eventCode, int64_t data, int6
 void DfxMsgManager::CheckReportDfxMsg()
 {
     Trace trace("DfxMsgManager::CheckReportDfxMsg");
-    AUDIO_INFO_LOG("entering CheckReportDfxMsg, reported msg size=%{public}d", reportedCnt_.load());
     SafeSendCallBackEvent(DFX_CHECK_REPORT_MSG, 0, DFX_CHECK_REPORT_MSG_TIME_MS);
 
     std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -96,6 +99,7 @@ void DfxMsgManager::CheckReportDfxMsg()
         reportedCnt_ = 0;
         lastReportTime_ = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
         cvReachLimit_.notify_all();
+        std::lock_guard<std::mutex> appInfoLock(appInfoMutex_);
         appInfo_.clear();
         indexesInfo_.clear();
     }
@@ -140,6 +144,9 @@ void DfxMsgManager::Init()
     lock.unlock();
 
     SafeSendCallBackEvent(DFX_CHECK_REPORT_MSG, 0, DFX_CHECK_REPORT_MSG_TIME_MS);
+
+    // Watch hiview ue enable parameter
+    WatchHiviewUeEnableParameter();
 }
 
 DfxMsgManager::~DfxMsgManager()
@@ -353,7 +360,6 @@ bool DfxMsgManager::Enqueue(const DfxMessage &msg)
 
     if (CheckoutSystemAppUtil::CheckoutSystemApp(msg.appUid)) {
         Trace trace("skip system app dfx msg.., appuid=" + std::to_string(msg.appUid));
-        AUDIO_WARNING_LOG("skip system app dfx msg.., appuid=%{public}d", msg.appUid);
         return false;
     }
 
@@ -567,6 +573,7 @@ void DfxMsgManager::WriteInterruptMsg(DfxMessage &msg, const std::unique_ptr<Dfx
     }
 
     uint8_t interruptBackgroundFlag = 0;
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
     if (appInfo_.count(msg.appUid) != 0) {
         auto &item = appInfo_[msg.appUid];
         auto iter = std::find_if(item.appStateVec.begin(), item.appStateVec.end(), [](const auto &item) {
@@ -623,6 +630,7 @@ void DfxMsgManager::WriteCapturerMsg(DfxMessage &msg, const std::unique_ptr<DfxR
 void DfxMsgManager::WriteRunningAppMsg(DfxMessage &msg, const std::unique_ptr<DfxReportResult> &result)
 {
     CHECK_AND_RETURN_LOG(result != nullptr, "result is null");
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
     if (appInfo_.count(msg.appUid) == 0) {
         AUDIO_ERR_LOG("unknown appUid=%{public}d", msg.appUid);
         return;
@@ -646,6 +654,7 @@ void DfxMsgManager::WriteRunningAppMsg(DfxMessage &msg, const std::unique_ptr<Df
 void DfxMsgManager::WritePlayAudioStatsEvent(const std::unique_ptr<DfxReportResult> &result)
 {
     CHECK_AND_RETURN_LOG(result != nullptr, "result is null");
+    CHECK_AND_RETURN(IsHiviewUeEnable());
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "PLAY_AUDIO_STATS",
         HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "APP_NAME", result->appName,
@@ -672,10 +681,10 @@ void DfxMsgManager::WritePlayAudioStatsEvent(const std::unique_ptr<DfxReportResu
 
 bool DfxMsgManager::CheckCanAddAppInfo(int32_t appUid)
 {
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
     bool ret = false;
     if (CheckoutSystemAppUtil::CheckoutSystemApp(appUid)) {
         Trace trace("skip system app dfx msg.., appuid=" + std::to_string(appUid));
-        AUDIO_WARNING_LOG("skip system app dfx msg.., appuid=%{public}d", appUid);
         return ret;
     }
 
@@ -685,6 +694,7 @@ bool DfxMsgManager::CheckCanAddAppInfo(int32_t appUid)
 
 void DfxMsgManager::SaveAppInfo(const DfxRunningAppInfo info)
 {
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
     if (appInfo_.count(info.appUid) == 0) {
         appInfo_.insert(std::make_pair(info.appUid, info));
     }
@@ -692,6 +702,7 @@ void DfxMsgManager::SaveAppInfo(const DfxRunningAppInfo info)
 
 void DfxMsgManager::UpdateAppState(int32_t appUid, DfxAppState appState, bool forceUpdate)
 {
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
     if (appInfo_.count(appUid) != 0) {
         auto &item = appInfo_[appUid];
         DfxAppState recentAppState = !item.appStateVec.empty() ?
@@ -718,6 +729,36 @@ bool DfxMsgManager::CheckIsInterrupted(InterruptStage stage)
         stage == INTERRUPT_STAGE_RESUMED ||
         stage == INTERRUPT_STAGE_DUCK_END);
     return ret;
+}
+
+// Static member initialization
+std::atomic_bool DfxMsgManager::hiviewUeEnable_{false};
+
+bool DfxMsgManager::IsHiviewUeEnable()
+{
+    return hiviewUeEnable_.load(std::memory_order_relaxed);
+}
+
+void DfxMsgManager::HiviewUeEnableChangeCallback(const char *key, const char *value, void *context)
+{
+    CHECK_AND_RETURN_LOG(value != nullptr, "HiviewUeEnableChangeCallback: value is null");
+    bool enable = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
+    hiviewUeEnable_.store(enable, std::memory_order_release);
+    AUDIO_INFO_LOG("HiviewUeEnable changed to %{public}d", enable);
+}
+
+void DfxMsgManager::WatchHiviewUeEnableParameter()
+{
+    // Initialize with current value
+    hiviewUeEnable_.store(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false),
+        std::memory_order_release);
+
+    // Register parameter change callback
+    int32_t ret = WatchParameter("persist.hiviewdfx.hiview.ue.enable",
+        HiviewUeEnableChangeCallback, this);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "WatchHiviewUeEnableParameter failed!");
+    AUDIO_INFO_LOG("WatchHiviewUeEnableParameter success, current value: %{public}d",
+        hiviewUeEnable_.load(std::memory_order_relaxed));
 }
 } // namespace AudioStandard
 } // namespace OHOS

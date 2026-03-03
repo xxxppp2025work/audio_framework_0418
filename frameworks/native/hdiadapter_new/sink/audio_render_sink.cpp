@@ -31,6 +31,7 @@
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
+#include "audio_stream_enum.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -39,7 +40,7 @@ const int64_t RENDER_FRAME_LIMIT = 50; // 50ms
 const int64_t RENDER_FRAME_REPORT_LIMIT = 100000000; // 100ms
 }
 AudioRenderSink::AudioRenderSink(const uint32_t renderId, const std::string &halName)
-    : renderId_(renderId), halName_(halName)
+    : renderId_(renderId), halName_(halName), needSetHdiVolume_(halName == HDI_ID_INFO_VOIP)
 {
     if (halName_ == HDI_ID_INFO_DIRECT || halName_ == HDI_ID_INFO_VOIP) {
         sinkType_ = ADAPTER_TYPE_DIRECT;
@@ -77,7 +78,11 @@ int32_t AudioRenderSink::Init(const IAudioSinkAttr &attr)
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
 
+    InitLatencyMeasurement();
     sinkInited_ = true;
+    InitPipeInfo(hdiRenderId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL,
+        { currentActiveDevice_ });
+
     return SUCCESS;
 }
 
@@ -87,13 +92,14 @@ void AudioRenderSink::DeInit(void)
     sinkInited_ = false;
     started_ = false;
 
-    AUDIO_INFO_LOG("destroy render, hdiRenderId: %{public}u", hdiRenderId_);
+    AUDIO_WARNING_LOG("destroy render, hdiRenderId: %{public}u", hdiRenderId_);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN(deviceManager != nullptr);
     renderInited_ = false;
     deviceManager->DestroyRender(adapterNameCase_, hdiRenderId_);
     audioRender_ = nullptr;
+    DeinitPipeInfo();
 }
 
 bool AudioRenderSink::IsInited(void)
@@ -121,12 +127,16 @@ int32_t AudioRenderSink::Start(void)
     }
     audioXCollie.CancelXCollieTimer();
 #endif
-    dumpFileName_ = halName_ + "_sink_" + GetTime() + "_" + std::to_string(attr_.sampleRate) + "_" +
+
+    std::string dumpFilePrefix = halName_;
+#ifdef MULTI_BUS_ENABLE
+    dumpFilePrefix = attr_.address;
+#endif
+    dumpFileName_ = dumpFilePrefix + "_sink_" + GetTime() + "_" + std::to_string(attr_.sampleRate) + "_" +
         std::to_string(attr_.channel) + "_" + std::to_string(attr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
     logUtilsTag_ = "AudioSink" + halName_;
 
-    InitLatencyMeasurement();
     if (started_) {
         return SUCCESS;
     }
@@ -136,18 +146,18 @@ int32_t AudioRenderSink::Start(void)
         HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret,
             "local start failed, halName_:" + halName_);
     }
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail");
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, HILOG_COMM_ERROR("[Start]start fail"));
     UpdateSinkState(true);
+    ChangePipeStatus(PIPE_STATUS_RUNNING);
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, INIT_LASTWRITTEN_TIME);
     started_ = true;
-    isDataLinkConnected_ = false;
     return SUCCESS;
 }
 
 int32_t AudioRenderSink::Stop(void)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s", halName_.c_str());
+    HILOG_COMM_WARN("[AudioRenderSink::Stop]halName: %{public}s", halName_.c_str());
     Trace trace("AudioRenderSink::Stop");
 #ifdef FEATURE_POWER_MANAGER
     if (runningLock_ != nullptr) {
@@ -158,7 +168,6 @@ int32_t AudioRenderSink::Stop(void)
     }
 #endif
 
-    DeInitLatencyMeasurement();
     if (!started_) {
         return SUCCESS;
     }
@@ -171,6 +180,7 @@ int32_t AudioRenderSink::Stop(void)
     }
     int32_t ret = audioRender_->Stop(audioRender_);
     UpdateSinkState(false);
+    ChangePipeStatus(PIPE_STATUS_STANDBY);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "stop fail");
     started_ = false;
 
@@ -213,7 +223,7 @@ int32_t AudioRenderSink::Pause(void)
 
 int32_t AudioRenderSink::Flush(void)
 {
-    AUDIO_INFO_LOG("halName: %{public}s", halName_.c_str());
+    HILOG_COMM_INFO("[Flush]halName: %{public}s", halName_.c_str());
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
@@ -267,10 +277,11 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
     int32_t ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data), static_cast<uint32_t>(len),
         &writeLen);
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
-    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, ClockTime::GetCurNano());
+    CheckJank();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "fail, ret: %{public}x", ret);
     if (stamp >= RENDER_FRAME_LIMIT) {
-        AUDIO_WARNING_LOG("len: [%{public}" PRIu64 "], cost: [%{public}" PRId64 "]ms", len, stamp);
+        HILOG_COMM_WARN("[AudioRenderSink::RenderFrame]len: [%{public}" PRIu64 "], cost: [%{public}" PRId64 "]ms",
+            len, stamp);
     }
 #ifdef FEATURE_POWER_MANAGER
     if (runningLock_) {
@@ -285,18 +296,16 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
     return SUCCESS;
 }
 
-int64_t AudioRenderSink::GetVolumeDataCount()
+void AudioRenderSink::CheckJank()
 {
-    return volumeDataCount_;
+    int64_t stamp = paStatus_ == 1 && volumeDataCount_ > 0 ? ClockTime::GetCurNano() : INIT_LASTWRITTEN_TIME;
+    Trace trace("AudioRenderSink::CheckJank:" + std::to_string(stamp));
+    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, stamp);
 }
 
-int32_t AudioRenderSink::SuspendRenderSink(void)
+int32_t AudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
-    return SUCCESS;
-}
-
-int32_t AudioRenderSink::RestoreRenderSink(void)
-{
+    volumeData = volumeDataCount_;
     return SUCCESS;
 }
 
@@ -313,16 +322,8 @@ void AudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::stri
 std::string AudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, halName: %{public}s", key, condition.c_str(),
-        halName_.c_str());
-    if (condition.starts_with("get_usb_info#C") && halName_ == HDI_ID_INFO_USB) {
-        // init adapter to get parameter before load sink module (need fix)
-        adapterNameCase_ = "usb";
-        HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-        std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-        CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, "", "deviceManager is nullptr");
-        return deviceManager->GetAudioParameter(adapterNameCase_, key, condition);
-    }
+    HILOG_COMM_INFO("[GetAudioParameter]key: %{public}d, condition: %{public}s, halName: %{public}s",
+        key, condition.c_str(), halName_.c_str());
     if (key == AudioParamKey::GET_DP_DEVICE_INFO && halName_ == HDI_ID_INFO_DP) {
         // init adapter and render to get parameter before load sink module (need fix)
         return GetDPDeviceInfo(condition);
@@ -353,6 +354,12 @@ int32_t AudioRenderSink::SetVolume(float left, float right)
     }
 
     return ret;
+}
+
+int32_t AudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("AudioRenderSink::SetVolumeWithRamp in");
+    return SUCCESS;
 }
 
 int32_t AudioRenderSink::GetVolume(float &left, float &right)
@@ -434,8 +441,34 @@ int32_t AudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
 {
     std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     AUDIO_INFO_LOG("set %{public}s mute %{public}d", halName_.c_str(), mute);
-    CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
 
+    return needSetHdiVolume_ ? SetSinkMuteForSwitchDeviceWithHdiVolume(mute)
+                             : SetSinkMuteForSwitchDeviceWithoutHdiVolume(mute);
+}
+
+int32_t AudioRenderSink::SetSinkMuteForSwitchDeviceWithHdiVolume(bool mute)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+    bool applyVolume = false;
+    int32_t ret = HandleSwitchDeviceMuteState(mute, applyVolume);
+    CHECK_AND_RETURN_RET(ret == SUCCESS && applyVolume, ret);
+    if (mute) {
+        audioRender_->SetVolume(audioRender_, 0.0f);
+        return SUCCESS;
+    }
+    SetVolume(leftVolume_, rightVolume_);
+    return SUCCESS;
+}
+
+int32_t AudioRenderSink::SetSinkMuteForSwitchDeviceWithoutHdiVolume(bool mute)
+{
+    bool applyVolume = false;
+    return HandleSwitchDeviceMuteState(mute, applyVolume);
+}
+
+int32_t AudioRenderSink::HandleSwitchDeviceMuteState(bool mute, bool &applyVolume)
+{
+    applyVolume = false;
     if (mute) {
         muteCount_++;
         if (switchDeviceMute_) {
@@ -443,22 +476,18 @@ int32_t AudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
             return SUCCESS;
         }
         switchDeviceMute_ = true;
-        if (halName_ == HDI_ID_INFO_VOIP) {
-            audioRender_->SetVolume(audioRender_, 0.0f);
-        }
-    } else {
-        muteCount_--;
-        if (muteCount_ > 0) {
-            AUDIO_WARNING_LOG("%{public}s not all unmuted", halName_.c_str());
-            return SUCCESS;
-        }
-        switchDeviceMute_ = false;
-        muteCount_ = 0;
-        if (halName_ == HDI_ID_INFO_VOIP) {
-            SetVolume(leftVolume_, rightVolume_);
-        }
+        applyVolume = true;
+        return SUCCESS;
     }
 
+    muteCount_--;
+    if (muteCount_ > 0) {
+        AUDIO_WARNING_LOG("%{public}s not all unmuted", halName_.c_str());
+        return SUCCESS;
+    }
+    switchDeviceMute_ = false;
+    muteCount_ = 0;
+    applyVolume = true;
     return SUCCESS;
 }
 
@@ -477,7 +506,8 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         return SUCCESS;
     }
 
-    if (audioScene != currentAudioScene_ && !scoExcludeFlag) {
+    if (!scoExcludeFlag && (audioScene != currentAudioScene_ || currentScoExcludeFlag_)) {
+        forceSetRouteFlag_ = currentScoExcludeFlag_;
         struct AudioSceneDescriptor sceneDesc;
         InitSceneDesc(sceneDesc, audioScene);
 
@@ -485,6 +515,7 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         int32_t ret = audioRender_->SelectScene(audioRender_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
     }
+    currentScoExcludeFlag_ = scoExcludeFlag;
     bool isRingingToDefaultScene = false;
     bool isChangeScene = false;
     if (audioScene != currentAudioScene_) {
@@ -521,6 +552,7 @@ void AudioRenderSink::UpdateNearlinkOutputRoute(void)
     AUDIO_INFO_LOG("update nearlink output route");
     std::vector<DeviceType> outputDevices;
     outputDevices.push_back(currentActiveDevice_);
+    currentDevicesSize_ = static_cast<int32_t>(outputDevices.size());
     DoSetOutputRoute(outputDevices);
 }
 
@@ -537,6 +569,10 @@ int32_t AudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevic
     if (currentActiveDevice_ == outputDevices[0] && outputDevices.size() ==
         static_cast<uint32_t>(currentDevicesSize_) && !forceSetRouteFlag_) {
         AUDIO_INFO_LOG("output device not change, device: %{public}d", outputDevices[0]);
+        return SUCCESS;
+    }
+    if (currentScoExcludeFlag_) {
+        AUDIO_INFO_LOG("currentScoExcludeFlag is true.");
         return SUCCESS;
     }
     forceSetRouteFlag_ = false;
@@ -563,13 +599,6 @@ void AudioRenderSink::HandleDeviceCallback(const bool state)
     }
 }
 
-void AudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
 void AudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
 {
     if (currentActiveDevice_ == device) {
@@ -583,7 +612,7 @@ int32_t AudioRenderSink::SetPaPower(int32_t flag)
     std::string param;
 
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
-    AUDIO_INFO_LOG("flag: %{public}d, paStatus: %{public}d", flag, paStatus_);
+    HILOG_COMM_INFO("flag: %{public}d, paStatus: %{public}d", flag, paStatus_.load());
     if (flag == 0 && paStatus_ == 1) {
         param = "zero_volume=true;routing=0";
         AUDIO_INFO_LOG("param: %{public}s", param.c_str());
@@ -645,11 +674,6 @@ int32_t AudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid)
     runningLock_->UpdateAppsUidToPowerMgr();
 #endif
     return SUCCESS;
-}
-
-void AudioRenderSink::SetAddress(const std::string &address)
-{
-    address_ = address;
 }
 
 void AudioRenderSink::DumpInfo(std::string &dumpString)
@@ -833,6 +857,7 @@ void AudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 
     param.sampleRate = attr_.sampleRate;
     param.channelCount = attr_.channel;
+    param.channelLayout = attr_.channelLayout;
     if (param.channelCount == MONO) {
         param.channelLayout = CH_LAYOUT_MONO;
     } else if (param.channelCount == STEREO) {
@@ -856,11 +881,8 @@ void AudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 
 void AudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
-    if (halName_ == HDI_ID_INFO_USB) {
-        deviceDesc.desc = const_cast<char *>(address_.c_str());
-    } else {
-        deviceDesc.desc = const_cast<char *>(attr_.address.c_str());
-    }
+    address_ = attr_.address.c_str();
+    deviceDesc.desc = const_cast<char *>(attr_.address.c_str());
     deviceDesc.pins = GetAudioPortPin();
     if (halName_ == HDI_ID_INFO_USB) {
         deviceDesc.pins = PIN_OUT_USB_HEADSET;
@@ -916,9 +938,9 @@ int32_t AudioRenderSink::CreateRender(void)
     InitAudioSampleAttr(param);
     InitDeviceDesc(deviceDesc);
 
-    AUDIO_INFO_LOG("create render, halName: %{public}s, rate: %{public}u, channel: %{public}u, format: %{public}u, "
-        "devicePin: %{public}u, desc: %{public}s", halName_.c_str(), param.sampleRate, param.channelCount, param.format,
-        deviceDesc.pins, deviceDesc.desc);
+    HILOG_COMM_INFO("[CreateRender]create render, halName: %{public}s, rate: %{public}u, "
+        "channel: %{public}u, format: %{public}u, devicePin: %{public}u, desc: %{public}s", halName_.c_str(),
+        param.sampleRate, param.channelCount, param.format, deviceDesc.pins, deviceDesc.desc);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
@@ -933,6 +955,7 @@ int32_t AudioRenderSink::CreateRender(void)
 
 int32_t AudioRenderSink::DoSetOutputRoute(std::vector<DeviceType> &outputDevices)
 {
+    ChangePipeDevice(outputDevices);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
@@ -992,11 +1015,6 @@ void AudioRenderSink::InitLatencyMeasurement(void)
     signalDetectAgent_->sampleFormat_ = attr_.format;
     signalDetectAgent_->formatByteSize_ = GetFormatByteSize(attr_.format);
     signalDetected_ = false;
-}
-
-void AudioRenderSink::DeInitLatencyMeasurement(void)
-{
-    signalDetectAgent_ = nullptr;
 }
 
 void AudioRenderSink::CheckLatencySignal(uint8_t *data, size_t len)
@@ -1092,7 +1110,6 @@ void AudioRenderSink::CheckUpdateState(char *data, uint64_t len)
             renderFrameNum_ = 0;
             if (last10FrameStartTime_ > lastGetMaxAmplitudeTime_) {
                 startUpdate_ = false;
-                maxAmplitude_ = 0;
             }
         }
     }
@@ -1197,6 +1214,8 @@ std::string AudioRenderSink::GetRouting(void) const
             return "16";
         case DEVICE_TYPE_BLUETOOTH_A2DP:
             return "128";
+        case DEVICE_TYPE_NEARLINK:
+            return "1107296256";
         default:
             break;
     }
@@ -1218,20 +1237,6 @@ void AudioRenderSink::UpdateSinkState(bool started)
     callback_.OnRenderSinkStateChange(GetUniqueId(), started);
 }
 
-int32_t AudioRenderSink::UpdatePrimaryConnectionState(uint32_t operation)
-{
-    if (operation == DATA_LINK_CONNECTING) {
-        AUDIO_INFO_LOG("Primary sink is connecting");
-        isDataLinkConnected_ = false;
-    }
-    if (operation == DATA_LINK_CONNECTED) {
-        AUDIO_INFO_LOG("Primary sink is connected");
-        isDataLinkConnected_ = true;
-        dataConnectionCV_.notify_all();
-    }
-    return SUCCESS;
-}
-
 void AudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
@@ -1251,23 +1256,9 @@ void AudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceTy
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "DoSetOutputRoute fails");
 }
 
-void AudioRenderSink::WaitForDataLinkConnected()
+bool AudioRenderSink::IsInA2dpOffload()
 {
-    std::unique_lock<std::mutex> dataConnectionWaitLock(dataConnectionMutex_);
-    if (!isDataLinkConnected_ && (halName_ == "primary") && (sinkType_ == ADAPTER_TYPE_PRIMARY)) {
-        AUDIO_INFO_LOG("data-connection blocking starts");
-        bool stopWaiting = dataConnectionCV_.wait_for(
-            dataConnectionWaitLock, std::chrono::milliseconds(DATA_CONNECTION_TIMEOUT_IN_MS), [this] {
-                return isDataLinkConnected_;
-            });
-        if (stopWaiting) {
-            AUDIO_INFO_LOG("data-connection blocking ends");
-        } else {
-            AUDIO_WARNING_LOG("data-connection time out, start RenderFrame anyway.");
-        }
-        isDataLinkConnected_ = true;
-    }
-    dataConnectionWaitLock.unlock();
+    return currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP;
 }
 
 } // namespace AudioStandard

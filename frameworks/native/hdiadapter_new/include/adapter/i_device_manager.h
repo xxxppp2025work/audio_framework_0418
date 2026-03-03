@@ -26,6 +26,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
+typedef IAudioSinkCallback IAudioAdapterCallback;
 class IDeviceManagerCallback {
 public:
     virtual void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key,
@@ -42,7 +43,7 @@ public:
 
     virtual void AllAdapterSetMicMute(bool isMute) = 0;
 
-    virtual void SetAudioParameter(const std::string &adapterName, const AudioParamKey key,
+    virtual int32_t SetAudioParameter(const std::string &adapterName, const AudioParamKey key,
         const std::string &condition, const std::string &value) = 0;
     virtual std::string GetAudioParameter(const std::string &adapterName, const AudioParamKey key,
         const std::string &condition) = 0;
@@ -51,15 +52,23 @@ public:
         int32_t streamId) = 0;
     virtual int32_t SetInputRoute(const std::string &adapterName, DeviceType device, int32_t streamId,
         int32_t inputType) = 0;
+    virtual void ReleaseOutputRoute(const std::string &adapterName) {}
     virtual void SetMicMute(const std::string &adapterName, bool isMute) = 0;
     virtual int32_t HandleEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
         const char *value, void *reserved) { return ERR_NOT_SUPPORTED; }
     virtual void RegistRenderSinkCallback(const std::string &adapterName, uint32_t hdiRenderId,
-        IDeviceManagerCallback *callback) {}
+        std::shared_ptr<IDeviceManagerCallback> callback) {}
     virtual void RegistCaptureSourceCallback(const std::string &adapterName, uint32_t hdiCaptureId,
-        IDeviceManagerCallback *callback) {}
+        std::shared_ptr<IDeviceManagerCallback> callback) {}
+
+    virtual void RegistAdapterManagerCallback(const std::string &adapterName,
+        IAudioSinkCallback *callback) {}
+
     virtual void UnRegistRenderSinkCallback(const std::string &adapterName, uint32_t hdiRenderId) {}
     virtual void UnRegistCaptureSourceCallback(const std::string &adapterName, uint32_t hdiCaptureId) {}
+    virtual void RegistCallback(uint32_t type, IAudioSinkCallback *callback) {}
+
+    virtual void UnRegistAdapterManagerCallback(const std::string &adapterName) {}
 
     virtual void *CreateRender(const std::string &adapterName, void *param, void *deviceDesc,
         uint32_t &hdiRenderId) = 0;
@@ -73,6 +82,14 @@ public:
     virtual void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) = 0;
 
     virtual void SetAudioScene(const AudioScene scene) = 0;
+
+    // only for auxiliarySink
+    virtual int32_t CreateCognitionStream(const std::string &adapterName, void *param,
+        int32_t &sinkId, void *buffer) { return ERR_NOT_SUPPORTED; }
+    virtual int32_t DestroyCognitionStream(const std::string &adapterName,
+        const int32_t &sinkId) { return ERR_NOT_SUPPORTED; }
+    virtual int32_t NotifyCognitionData(const std::string &adapterName, const int32_t &sinkId,
+        uint32_t size, uint32_t offset) { return ERR_NOT_SUPPORTED; }
 };
 
 } // namespace AudioStandard

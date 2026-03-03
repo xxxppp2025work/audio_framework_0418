@@ -48,6 +48,7 @@ public:
     bool IsRunning(void) override;
     bool IsMsgProcessing() override;
     bool DeactivateThread() override;
+    int32_t StopManager() override;
 
     int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
     int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo) override;
@@ -64,6 +65,11 @@ public:
     int32_t ReloadCaptureManager(const HpaeSourceInfo &sourceInfo, bool isReload = false) override;
     int32_t DumpSourceInfo() override;
     std::string GetDeviceHDFDumpInfo() override;
+
+    int32_t AddCaptureInjector(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &sinkOutputNode,
+        const SourceType &sourceType) override;
+    int32_t RemoveCaptureInjector(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &sinkOutputNode,
+        const SourceType &sourceType) override;
 
 private:
     void SetSessionState(HpaeCaptureMoveInfo &streamInfo, HpaeSessionState capturerState);

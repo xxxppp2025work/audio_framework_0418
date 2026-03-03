@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,17 +23,27 @@
 #include "iaudio_policy_interface.h"
 #include "audio_active_device.h"
 #include "audio_volume_manager.h"
+#include "media_monitor_manager.h"
+#include "media_monitor_info.h"
 
 
 namespace OHOS {
 namespace AudioStandard {
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
+
+enum LoudVolumeSupportType {
+    LOUD_VOLUME_NOT_SUPPORT = 0,
+    LOUD_VOLUME_SUPPORT,
+    LOUD_VOLUME_SUPPORT_ONLY_MUSIC,
+    LOUD_VOLUME_SUPPORT_ONLY_VOICE,
+};
+
 class LoudVolumeManager {
 public:
     explicit LoudVolumeManager();
     virtual ~LoudVolumeManager();
-    bool loudVolumeModeEnable_ = false;
+    int32_t loudVolumeSupportMode_ = 0;
     bool ReloadLoudVolumeMode(const AudioStreamType streamInFocus, SetLoudVolMode setVolMode);
     bool ReloadLoudVolumeModeSwitch(LoudVolumeHoldType funcHoldType, SetLoudVolMode setVolMode);
     void SetLoudVolumeHoldMap(LoudVolumeHoldType funcHoldType, bool state);
@@ -50,14 +60,23 @@ private:
     std::mutex loudVolTrigTimeMutex_;
     std::mutex setLoudVolHoldMutex_;
     std::unordered_map<LoudVolumeHoldType, bool> loudVolumeHoldMap_;
-    const std::map<AudioVolumeType, LoudVolumeHoldType> LOUD_VOL_STREAM_TYPE_ENABLE = {
+    std::map<AudioVolumeType, LoudVolumeHoldType> LOUD_VOL_STREAM_TYPE_ENABLE = {
         {STREAM_MUSIC, LOUD_VOLUME_MODE_MUSIC},
+        {STREAM_VOICE_CALL, LOUD_VOLUME_MODE_VOICE},
+        {STREAM_VOICE_CALL_ASSISTANT, LOUD_VOLUME_MODE_VOICE},
+    };
+    std::map<AudioVolumeType, LoudVolumeHoldType> LOUD_VOL_STREAM_TYPE_ENABLE_ONLY_MUSIC = {
+        {STREAM_MUSIC, LOUD_VOLUME_MODE_MUSIC},
+    };
+    std::map<AudioVolumeType, LoudVolumeHoldType> LOUD_VOL_STREAM_TYPE_ENABLE_ONLY_VOICE = {
         {STREAM_VOICE_CALL, LOUD_VOLUME_MODE_VOICE},
         {STREAM_VOICE_CALL_ASSISTANT, LOUD_VOLUME_MODE_VOICE},
     };
     const std::map<AudioVolumeType, AudioVolumeType> CONCURRENCY_KSIP_CLOSE_LOUD_VOL_TYPE = {
         {STREAM_RING, STREAM_RING},
     };
+    void LoudVolumeMonitor();
+    std::map<AudioVolumeType, LoudVolumeHoldType>& GetLoudVolumeEnableMap();
 };
 #endif
 }

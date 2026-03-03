@@ -24,7 +24,6 @@
 #include "i_renderer_stream.h"
 #include "hpae_signal_process_thread.h"
 #include "hpae_sink_input_node.h"
-#include "hpae_resample_node.h"
 #include "hpae_inner_cap_sink_node.h"
 #include "hpae_source_output_node.h"
 #include "hpae_source_process_cluster.h"
@@ -52,6 +51,7 @@ public:
     int32_t MoveAllStream(const std::string &sinkName, const std::vector<uint32_t>& sessionIds,
         MoveSessionType moveType = MOVE_ALL) override;
     int32_t SuspendStreamManager(bool isSuspend) override;
+    int32_t StopManager() override;
     int32_t SetMute(bool isMute) override;
     void Process() override;
     void HandleMsg() override;
@@ -80,7 +80,7 @@ public:
     HpaeSinkInfo GetSinkInfo() override;
 
     void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
-    void OnFadeDone(uint32_t sessionId, IOperation operation) override;
+    void OnFadeDone(uint32_t sessionId) override;
 
     int32_t AddNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node) override;
     int32_t AddAllNodesToSink(
@@ -96,6 +96,8 @@ public:
     std::string GetDeviceHDFDumpInfo() override;
     int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) override;
     void OnDisConnectProcessCluster(HpaeProcessorType sceneType) override;
+    bool SetSessionFade(uint32_t sessionId, IOperation operation);
+    void TriggerStreamState(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &inputNode);
 
 private:
     void TransStreamInfoToNodeInfoInner(const HpaeStreamInfo &streamInfo, HpaeNodeInfo &nodeInfo);
@@ -116,6 +118,7 @@ private:
     void MoveAllStreamToNewSinkInner(const std::string &sinkName, const std::vector<uint32_t> &moveIds,
         MoveSessionType moveType);
     int32_t InitSinkInner(bool isReload = false);
+    void StopOuputNode();
     uint32_t sinkInputNodeCounter_ = 0;
     int32_t sceneTypeToProcessClusterCount_ = 0;
     std::atomic<bool> isInit_ = false;

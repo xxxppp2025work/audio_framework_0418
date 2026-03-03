@@ -46,17 +46,20 @@ public:
         VolumeValues *volumes); // all volume
     float GetStreamVolume(uint32_t sessionId); // only stream volume factor
     float GetAppVolume(int32_t appUid, AudioVolumeMode mode);
+    uint32_t GetDurationMs(uint32_t sessionId);
     // history volume
     float GetHistoryVolume(uint32_t sessionId);
-    void SetHistoryVolume(uint32_t sessionId, float volume);
+    void SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs = 0);
 
     // stream volume
     void AddStreamVolume(StreamVolumeParams &streamVolumeParams);
     void RemoveStreamVolume(uint32_t sessionId);
     void SetStreamVolume(uint32_t sessionId, float volume);
-    void SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor);
+    void SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor, uint32_t durationMs = 0);
     void SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPowerFactor);
     void SetStreamVolumeMute(uint32_t sessionId, bool isMuted);
+    void SetNonInterruptMute(uint32_t sessionId, bool muteFlag);
+    void SetDualStreamVolumeMute(uint32_t sessionId, bool isDualMuted);
 
     // system volume
     void SetSystemVolume(SystemVolume &systemVolume);
@@ -84,7 +87,8 @@ public:
     void SetVgsVolumeSupported(bool isVgsSupported);
     std::vector<AdjustStreamVolumeInfo> GetStreamVolumeInfo(AdjustStreamVolume volumeType);
     void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string invocationTime, uint32_t code);
-    void SetCurrentActiveDevice(DeviceType currentActiveDevice);
+    void SetScoActive(bool isActive);
+    DeviceType GetCurrentActiveDevice();
     void SetDoNotDisturbStatusVolume(uint32_t sessionId, float volume);
     uint32_t GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t sessionId);
     void SetDoNotDisturbStatusWhiteListVolume(std::vector<std::map<std::string, std::string>>
@@ -98,6 +102,10 @@ private:
     AudioVolume();
     float GetAppVolumeInternal(int32_t appUid, AudioVolumeMode mode);
     bool IsVgsVolumeSupported() const;
+    uint32_t GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t sessionId);
+    void ConstructEnforcedToneVolumeValues(VolumeValues *volumes);
+    void GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
+        VolumeValues *volumes);
 private:
     std::unordered_map<uint32_t, StreamVolume> streamVolume_ {};
     std::unordered_map<std::string, SystemVolume> systemVolume_ {};
@@ -110,6 +118,7 @@ private:
     std::unordered_map<uint32_t, int32_t> offloadType_{};
     std::unordered_map<uint32_t, int32_t> offloadEnable_{};
     int32_t defaultAppVolume_ = 0;
+    DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
 
     std::shared_ptr<FixedSizeList<AdjustStreamVolumeInfo>> setStreamVolumeInfo_ =
         std::make_shared<FixedSizeList<AdjustStreamVolumeInfo>>(MAX_STREAM_CACHE_AMOUNT);
@@ -118,7 +127,7 @@ private:
     std::shared_ptr<FixedSizeList<AdjustStreamVolumeInfo>> setDuckVolumeInfo_ =
         std::make_shared<FixedSizeList<AdjustStreamVolumeInfo>>(MAX_STREAM_CACHE_AMOUNT);
 
-    DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
+    bool isScoActive_ = false;
     std::unordered_map<uint32_t, float> doNotDisturbStatusWhiteListVolume_ {};
     bool isDoNotDisturbStatus_ = false;
 };
@@ -143,6 +152,14 @@ public:
     float duckFactor_ = 1.0f;
     float lowPowerFactor_ = 1.0f;
     bool isMuted_ = false;
+    bool nonInterruptMute_ = false;
+    uint32_t durationMs_ = 0;
+
+    // Indicates whether the stream is muted by SetAppRingMuted API.
+    // This flag is only applicable to ring stream.
+    bool isAppRingMuted_ = false;
+    // dual mute flag, this flag is true only dual and stream is mute
+    bool isDualMuted_ = false;
 
     float appVolume_ = 1.0f;
     float totalVolume_ = 1.0f; // volume_ * duckFactor_ * lowPowerFactor_ * appVolume_

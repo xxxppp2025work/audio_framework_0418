@@ -38,7 +38,7 @@ public:
     virtual int32_t RegisterHpaeDumpCallback(const std::weak_ptr<AudioServiceHpaeDumpCallback> &callback) = 0;
     virtual void DumpSinkInfo(std::string deviceName) = 0;
     virtual void DumpSourceInfo(std::string deviceName) = 0;
-    virtual void DumpAllAvailableDevice(HpaeDeviceInfo &devicesInfo) = 0;
+    virtual void DumpAllAvailableDevice() = 0;
     virtual void DumpSinkInputsInfo() = 0;
     virtual void DumpSourceOutputsInfo() = 0;
     virtual uint32_t OpenAudioPort(const AudioModuleInfo &audioModuleInfo) = 0;
@@ -61,8 +61,10 @@ public:
     virtual bool IsRunning() = 0;
     virtual bool IsMsgProcessing() = 0;
     virtual int32_t SuspendAudioDevice(std::string &audioPortName, bool isSuspend) = 0;
+    virtual int32_t StopAudioPort(const std::string &audioPortName) = 0;
     virtual bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) = 0;
     virtual int32_t SetSourceOutputMute(int32_t uid, bool setMute) = 0;
+    virtual int32_t SetSourceOutputMuteByStreamId(int32_t sessionId, bool setMute) = 0;
     virtual int32_t GetAllSinks() = 0;
 
     virtual int32_t CreateStream(const HpaeStreamInfo &streamInfo) = 0;
@@ -116,6 +118,7 @@ public:
     virtual void InitHdiState() = 0;
     virtual void UpdateEffectBtOffloadSupported(const bool &isSupported) = 0;
     virtual void UpdateParamExtra(const std::string &mainkey, const std::string &subkey, const std::string &value) = 0;
+    virtual void HandleBypassSpatializationForStereo(bool bypass) = 0;
     // interfaces for capture effect
     virtual void InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
         const EffectChainManagerParam &managerParam,
@@ -143,6 +146,7 @@ public:
     virtual int32_t UpdateCollaborativeState(bool isCollaborationEnabled) = 0;
     virtual void AddStreamVolumeToEffect(const std::string stringSessionID, const float streamVolume) = 0;
     virtual void DeleteStreamVolumeToEffect(const std::string stringSessionID) = 0;
+    virtual bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) = 0;
 
     // interfaces for injector
     virtual void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo) = 0;
@@ -152,6 +156,11 @@ public:
         const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType) = 0;
     virtual int32_t PeekAudioData(
         const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo) = 0;
+
+    virtual void UpdateCollaborativeProductId(const std::string &productId) = 0;
+    virtual void LoadCollaborationConfig() = 0;
+    virtual int32_t SetAuxiliarySinkEnable(bool isEnabled) { return 0; };
+    virtual void TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

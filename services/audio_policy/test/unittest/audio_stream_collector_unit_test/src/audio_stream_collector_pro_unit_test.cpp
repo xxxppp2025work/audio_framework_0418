@@ -506,6 +506,50 @@ HWTEST_F(AudioStreamCollectorUnitTest, RegisteredRendererTrackerClientDied_001, 
 
 /**
 * @tc.name  : Test AudioStreamCollector.
+* @tc.number: RegisteredRendererTrackerClientDied_002
+* @tc.desc  : Test RegisteredRendererTrackerClientDied.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, RegisteredRendererTrackerClientDied_002, TestSize.Level4)
+{
+    AudioStreamCollector collector;
+    int32_t uid = 1001;
+    int32_t pid = 2001;
+    auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->sessionId = 1001;
+    rendererChangeInfo->clientUID = uid;
+    rendererChangeInfo->clientPid = pid;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+    collector.clientTracker_.insert(std::make_pair(1001, nullptr));
+    collector.audioPolicyServerHandler_.reset();
+    
+    EXPECT_NO_THROW(collector.RegisteredRendererTrackerClientDied(uid, pid));
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: RegisteredRendererTrackerClientDied_003
+* @tc.desc  : Test RegisteredRendererTrackerClientDied.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, RegisteredRendererTrackerClientDied_003, TestSize.Level4)
+{
+    AudioStreamCollector collector;
+    int32_t uid = 1001;
+    int32_t pid = 2001;
+    auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->sessionId = 1001;
+    rendererChangeInfo->clientUID = uid;
+    rendererChangeInfo->clientPid = pid;
+    rendererChangeInfo->rendererState = RENDERER_STOPPED;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+    collector.clientTracker_.insert(std::make_pair(1001, nullptr));
+    collector.audioPolicyServerHandler_.reset();
+    
+    EXPECT_NO_THROW(collector.RegisteredRendererTrackerClientDied(uid, pid));
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
 * @tc.number: RegisteredCapturerTrackerClientDied_001
 * @tc.desc  : Test RegisteredCapturerTrackerClientDied.
 */
@@ -1002,6 +1046,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_003, TestSize.
     rendererChangeInfo5->clientUID = 1001;
     rendererChangeInfo5->clientPid = 2001;
     rendererChangeInfo5->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
+    rendererChangeInfo2->sessionId = 11111;
     auto rendererChangeInfo6 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo6->clientUID = 1001;
     rendererChangeInfo6->clientPid = 2001;
@@ -1015,8 +1060,11 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_003, TestSize.
 
     int32_t uid = 1001;
     int32_t pid = 2001;
-    EXPECT_NO_THROW(collector.HandleStartStreamMuteState(uid, pid, true, true));
-    EXPECT_NO_THROW(collector.HandleStartStreamMuteState(uid, pid, true, false));
+    uint32_t sessionId = 11111;
+    bool silentControl = false;
+    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+    EXPECT_NO_THROW(collector.HandleStartStreamMuteState(startStreamInfo, true, true, silentControl));
+    EXPECT_NO_THROW(collector.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl));
 }
 
 /**
@@ -1059,15 +1107,17 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_004, TestSize.
 
     int32_t uid = 1001;
     int32_t pid = 2001;
+    bool silentControl = false;
+    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, MuteStreamImpl(_)).Times(1);
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(2);
     collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
-    collector.HandleStartStreamMuteState(uid, pid, true, false);
+    collector.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_TRUE(rendererChangeInfo1->backMute);
     rendererChangeInfo1->backMute = false;
 
-    collector.HandleStartStreamMuteState(uid, pid, false, false);
+    collector.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
     EXPECT_FALSE(rendererChangeInfo2->backMute);
 }
 
@@ -1084,7 +1134,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, ExistStreamForPipe_001, TestSize.Level1)
 
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->clientUID = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = AudioPipeType::PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = AudioPipeType::PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     bool result = collector.ExistStreamForPipe(pipeType);
     EXPECT_FALSE(result);
@@ -1173,11 +1223,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, PostReclaimMemoryTask_001, TestSize.Level
     collector.audioPolicyServerHandler_ = nullptr;
     collector.PostReclaimMemoryTask();
     collector.audioPolicyServerHandler_ = DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
+    collector.activatedReclaimMemory_ = false;
     collector.PostReclaimMemoryTask();
     std::string retString = system::GetParameter("persist.ace.testmode.enabled", "0");
     system::SetParameter("persist.ace.testmode.enabled", "1");
+    collector.activatedReclaimMemory_ = true;
     collector.PostReclaimMemoryTask();
-    collector.ReclaimMem();
+    collector.ReclaimMem("1");
     collector.isActivatedMemReclaiTask_ = true;
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);

@@ -23,6 +23,7 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
+typedef std::chrono::high_resolution_clock::time_point TimePoint;
 enum HpaeMsgCode {
     UPDATE_STATUS,
     INIT_DEVICE_RESULT,
@@ -79,6 +80,7 @@ public:
 };
 
 enum HpaeProcessorType {
+    HPAE_SCENE_UNCONNECTED = -1,
     HPAE_SCENE_DEFAULT = 0,
     HPAE_SCENE_MUSIC = 1,
     HPAE_SCENE_GAME = 2,
@@ -132,20 +134,39 @@ struct HpaeDfxNodeInfo {
     HpaeProcessorType sceneType;
     std::string deviceClass;
     std::string deviceNetId;
+    std::string deviceName;
     std::string nodeName;
     SourceType sourceType;
+};
+
+struct OffloadCallbackData {
+    bool isFlush_ = false;
+    uint64_t writePos_ = 0;
 };
 
 class INodeCallback {
 public:
     virtual void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation){};
-    virtual void OnFadeDone(uint32_t sessionId, IOperation operation){};
+    virtual void OnFadeDone(uint32_t sessionId){};
     virtual void OnRequestLatency(uint32_t sessionId, uint64_t &latency){};
     virtual void OnRewindAndFlush(uint64_t rewindTime, uint64_t hdiFramePosition = 0){};
     virtual void OnNotifyQueue(){};
     virtual void OnDisConnectProcessCluster(HpaeProcessorType sceneType){};
-    virtual void OnNotifyDfxNodeInfo(bool isConnect, uint32_t preNodeId, HpaeDfxNodeInfo &nodeInfo){};
+    virtual void OnNotifyDfxNodeAdmin(bool isAdd, const HpaeDfxNodeInfo &nodeInfo){};
+    virtual void OnNotifyDfxNodeInfo(bool isConnect, uint32_t parentId, uint32_t childId){};
     virtual void OnNotifyDfxNodeInfoChanged(uint32_t NodeId, const HpaeDfxNodeInfo &nodeInfo){};
+    virtual OffloadCallbackData GetOffloadCallbackData() noexcept
+    {
+        OffloadCallbackData data {false, 0};
+        return data;
+    }
+    virtual void SetCollDelayCount(){};
+};
+
+class IOffloadCallback {
+public:
+    virtual void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos);
+    virtual ~IOffloadCallback() = default;
 };
 
 struct HpaeNodeInfo : HpaeDfxNodeInfo {
@@ -154,10 +175,10 @@ struct HpaeNodeInfo : HpaeDfxNodeInfo {
     HpaeSourceBufferType sourceBufferType = HpaeSourceBufferType::HPAE_SOURCE_BUFFER_TYPE_DEFAULT;
     HpaeSourceInputNodeType sourceInputNodeType = HpaeSourceInputNodeType::HPAE_SOURCE_DEFAULT;
 
-    HpaeSplitStreamType GetSplitStreamType() const
+    SplitStreamType GetSplitStreamType() const
     {
         static const auto splitTypeMap = [] {
-            std::unordered_map<HpaeProcessorType, HpaeSplitStreamType> map;
+            std::unordered_map<HpaeProcessorType, SplitStreamType> map;
             map[HPAE_SCENE_SPLIT_NAVIGATION] = STREAM_TYPE_NAVIGATION;
             map[HPAE_SCENE_SPLIT_COMMUNICATION] = STREAM_TYPE_COMMUNICATION;
             map[HPAE_SCENE_SPLIT_MEDIA] = STREAM_TYPE_MEDIA;

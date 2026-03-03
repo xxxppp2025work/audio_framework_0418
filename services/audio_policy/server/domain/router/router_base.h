@@ -16,7 +16,6 @@
 #ifndef ST_ROUTER_BASE_H
 #define ST_ROUTER_BASE_H
 
-#include "audio_system_manager.h"
 #include "audio_device_manager.h"
 #include "audio_policy_manager_factory.h"
 #include "audio_policy_log.h"
@@ -66,7 +65,7 @@ public:
     }
 
     std::shared_ptr<AudioDeviceDescriptor> GetLatestNonExcludedConnectDevice(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN)
     {
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> filteredDescs;
         // remove abnormal device or excluded device
@@ -80,6 +79,7 @@ public:
                 continue;
             }
             CHECK_AND_CONTINUE(!ExistSameRemoteCarWithA2DP(desc));
+            CHECK_AND_CONTINUE(!CheckDpStreamUsage(desc, streamUsage));
             filteredDescs.push_back(desc);
         }
         if (filteredDescs.size() > 0) {
@@ -94,19 +94,22 @@ public:
     }
 
     std::shared_ptr<AudioDeviceDescriptor> GetPairDevice(std::shared_ptr<AudioDeviceDescriptor> &targetDevice,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList)
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList, AudioDeviceUsage audioDevUsage)
     {
         for (auto &device : deviceList) {
             if (device->deviceRole_ != targetDevice->deviceRole_ ||
                 device->deviceType_ != targetDevice->deviceType_ ||
                 device->networkId_ != targetDevice->networkId_ ||
-                device->macAddress_ != targetDevice->macAddress_) {
+                device->macAddress_ != targetDevice->macAddress_ ||
+                ((device->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP || device->deviceType_ == DEVICE_TYPE_NEARLINK) &&
+                AudioDeviceManager::GetAudioDeviceManager().GetScoState())) {
                 continue;
             }
             if (!device->exceptionFlag_ && device->isEnable_ &&
                 (device->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
                 device->connectState_ != SUSPEND_CONNECTED) &&
-                device->connectState_ != VIRTUAL_CONNECTED) {
+                device->connectState_ != VIRTUAL_CONNECTED &&
+                IsDeviceUsageSupported(audioDevUsage, device)) {
                 return std::move(device);
             }
             AUDIO_WARNING_LOG("unavailable device state, type[%{public}d] connectState[%{public}d] " \
@@ -138,6 +141,19 @@ public:
             return false;
         }
         return AudioDeviceManager::GetAudioDeviceManager().ExistSameRemoteDeviceByMacAddress(desc);
+    }
+
+    bool CheckDpStreamUsage(std::shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage)
+    {
+        // Wired cast scenarios, ALARM, NOTIFICATION and ENFORCED_TONE should be played on the local device according to
+        // the rules.
+        CHECK_AND_RETURN_RET(desc != nullptr && desc->getType() == DEVICE_TYPE_DP &&
+            audioPolicyManager_.IsDPCastingConnect(), false);
+        CHECK_AND_RETURN_RET(streamUsage == STREAM_USAGE_NOTIFICATION || streamUsage == STREAM_USAGE_ENFORCED_TONE ||
+            streamUsage == STREAM_USAGE_ALARM, false);
+
+        AUDIO_INFO_LOG("Wired cast scenarios, ALARM, NOTIFICATION and ENFORCED_TONE sound on the local device");
+        return true;
     }
 };
 } // namespace AudioStandard

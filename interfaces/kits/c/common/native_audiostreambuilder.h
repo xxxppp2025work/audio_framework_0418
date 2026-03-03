@@ -460,6 +460,42 @@ OH_AudioStream_Result OH_AudioStreamBuilder_SetRendererFastStatusChangeCallback(
 OH_AudioStream_Result OH_AudioStreamBuilder_SetCapturerFastStatusChangeCallback(OH_AudioStreamBuilder* builder,
     OH_AudioCapturer_OnFastStatusChange callback, void* userData);
 
+/**
+ * @brief Sets keep running flag for AudioRenderer stream.
+ * By default, audio driver will enter standby mode when there is no audio data for a while, but some applications
+ * want to disable auto standby to achieve lower audio starting latency.
+ * This function only supports system application to use while using {@link #AUDIOSTREAM_LATENCY_MODE_FAST}
+ * latency mode. If not supported, audio system will keep enabling auto standby.
+ * @param builder Builder provided by OH_AudioStreamBuilder_Create().
+ * @param keepRunning use {@code true} to enable keep running function. Default value is {@code false}.
+ * @return
+ *     {@link #AUDIOSTREAM_SUCCESS} if the execution is successful.
+ *     {@link #AUDIOSTREAM_ERROR_INVALID_PARAM} the param of builder is nullptr.
+ * @since 23
+*/
+OH_AudioStream_Result OH_AudioStreamBuilder_SetRendererKeepRunning(OH_AudioStreamBuilder* builder, bool keepRunning);
+
+/**
+ * Sets target mode when using playback capture. Mode will decide what kind of streams to capture.
+ * This function is only available for {@link #AUDIOSTREAM_TYPE_CAPTURER} type.
+ * After setting playback capture mode, the {@link #OH_AudioStream_SourceType} will be ignored, so
+ * caller do not need to use {@link #OH_AudioStreamBuilder_SetCapturerInfo} if you only want to capture
+ * playback streams.
+ * Note that playback capture is only available for specific system applications currently, others do
+ * not have authorization.
+ *
+ * @param builder Reference provided by OH_AudioStreamBuilder_Create().
+ * @param mode The playback capture mode to set. This can be a combination of the available
+ *     {@link #OH_AudioStream_PlaybackCaptureMode}.
+ * @return Function result code:
+ *     {@link #AUDIOSTREAM_SUCCESS} If the execution is successful.
+ *     {@link #AUDIOSTREAM_ERROR_INVALID_PARAM} 1.The param of builder is nullptr;
+ *                                             2.The param of mode is invalid.
+ * @since 23
+ */
+OH_AudioStream_Result OH_AudioStreamBuilder_SetPlaybackCaptureMode(OH_AudioStreamBuilder* builder,
+    uint32_t mode);
+
 #ifdef __cplusplus
 }
 #endif

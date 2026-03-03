@@ -856,7 +856,6 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_017, TestSize.Level1)
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
     EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
-    ptrNoneMixEngine->failedCount_.store(100);
 
     ptrNoneMixEngine->MixStreams();
 }
@@ -876,7 +875,6 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_018, TestSize.Level1)
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
     EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
-    ptrNoneMixEngine->failedCount_.store(10);
     ptrNoneMixEngine->startFadeout_.store(true);
 
     ptrNoneMixEngine->MixStreams();
@@ -897,7 +895,6 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_019, TestSize.Level1)
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
     EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
-    ptrNoneMixEngine->failedCount_.store(10);
     ptrNoneMixEngine->startFadeout_.store(false);
     ptrNoneMixEngine->startFadein_.store(true);
 
@@ -919,7 +916,6 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_020, TestSize.Level1)
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
     EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
-    ptrNoneMixEngine->failedCount_.store(10);
     ptrNoneMixEngine->startFadeout_.store(false);
     ptrNoneMixEngine->startFadein_.store(false);
 
@@ -1182,6 +1178,9 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_030, TestSize.Level1)
     ptrNoneMixEngine->SwitchSink(streamInfo, isVoip);
     int32_t ret = ptrNoneMixEngine->Start();
     EXPECT_EQ(ret, SUCCESS);
+    ptrNoneMixEngine->PauseAsync();
+    ret = ptrNoneMixEngine->Pause();
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -1211,6 +1210,9 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_031, TestSize.Level1)
     bool isVoip = true;
     ptrNoneMixEngine->SwitchSink(streamInfo, isVoip);
     int32_t ret = ptrNoneMixEngine->Start();
+    EXPECT_EQ(ret, SUCCESS);
+    ptrNoneMixEngine->PauseAsync();
+    ret = ptrNoneMixEngine->Stop();
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1434,6 +1436,24 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_041, TestSize.Level1)
     std::string name = "test";
     ptrNoneMixEngine->playbackThread_ = std::make_unique<AudioThreadTask>(name);
     auto ret = ptrNoneMixEngine->Pause();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test NoneMixEngine API
+ * @tc.type  : FUNC
+ * @tc.number: NoneMixEngine_Pause_041
+ * @tc.desc  : Test NoneMixEngine::Pause()
+ */
+HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_Pause_041, TestSize.Level1)
+{
+    auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
+    ASSERT_TRUE(ptrNoneMixEngine != nullptr);
+
+    ptrNoneMixEngine->isStart_ = true;
+    std::string name = "test";
+    ptrNoneMixEngine->playbackThread_ = std::make_unique<AudioThreadTask>(name);
+    auto ret = ptrNoneMixEngine->Pause(true);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1703,6 +1723,75 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_051, TestSize.Level1)
     formatRet = AudioSampleFormat::INVALID_WIDTH;
     ret = noneMixEngineRet.GetDirectVoipDeviceFormat(formatRet);
     EXPECT_EQ(SAMPLE_S16LE, ret);
+}
+
+/**
+ * @tc.name  : NoneMixEngine_AddRenderer_002
+ * @tc.desc  : repeat session
+ */
+HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_AddRenderer_002, TestSize.Level1)
+{
+    auto engine = std::make_shared<NoneMixEngine>();
+
+    AudioProcessConfig config;
+    auto streamA = std::make_shared<ProRendererStreamImpl>(config, true);
+    auto streamB = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    engine->stream_ = streamA;
+    engine->isInit_ = true;
+
+    int32_t ret = engine->AddRenderer(streamB);
+
+    if (streamA->GetStreamIndex() == streamB->GetStreamIndex()) {
+        EXPECT_EQ(ret, SUCCESS);
+    } else {
+        EXPECT_EQ(ret, ERROR_UNSUPPORTED);
+    }
+}
+
+/**
+ * @tc.name  : NoneMixEngine_MixStreams_001
+ * @tc.desc  : Peek fail
+ */
+HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_MixStreams_001, TestSize.Level1)
+{
+    auto engine = std::make_shared<NoneMixEngine>();
+    AudioProcessConfig config;
+    auto stream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    engine->stream_ = stream;
+    engine->writeCount_ = 0;
+    engine->startFadeout_ = true;
+    engine->MixStreams();
+
+    EXPECT_EQ(engine->writeCount_, 1);
+    EXPECT_FALSE(engine->startFadeout_.load());
+}
+
+/**
+ * @tc.name  : NoneMixEngine_MixStreams_002
+ * @tc.desc  : Peek success
+ */
+HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_MixStreams_002, TestSize.Level1)
+{
+    auto engine = std::make_shared<NoneMixEngine>();
+    AudioProcessConfig config;
+    auto stream = std::make_shared<ProRendererStreamImpl>(config, true);
+    engine->stream_ = stream;
+
+    BufferDesc desc;
+    desc.bufLength = 1024;
+    desc.buffer = new uint8_t[desc.bufLength]{0};
+    stream->EnqueueBuffer(desc);
+
+    engine->startFadein_ = true;
+    engine->uChannel_ = 2;
+    engine->uFormat_ = 2; // SAMPLE_S16LE 对应 sizeof(int16_t)
+
+    engine->MixStreams();
+    EXPECT_EQ(engine->writeCount_, 1);
+
+    delete[] desc.buffer;
 }
 } // namespace AudioStandard
 } // namespace OHOS

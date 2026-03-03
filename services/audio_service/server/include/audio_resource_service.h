@@ -85,7 +85,7 @@ public:
     };
 private:
     int32_t AudioWorkgroupCheck(int32_t pid);
-    AudioWorkgroup *GetAudioWorkgroupPtr(int32_t pid, int32_t workgroupId);
+    std::shared_ptr<AudioWorkgroup> GetAudioWorkgroup(int32_t pid, int32_t workgroupId);
     int32_t RegisterAudioWorkgroupMonitor(int32_t pid, int32_t groupId, const sptr<IRemoteObject> &object);
     int32_t GetThreadsNumPerProcess(int32_t pid);
     void DumpAudioWorkgroupMap();
@@ -94,6 +94,7 @@ private:
     std::unordered_map<int32_t, struct AudioWorkgroupPerProcess> audioWorkgroupMap_;
     std::unordered_map<std::shared_ptr<AudioWorkgroup>,
         std::pair<sptr<IRemoteObject>, sptr<AudioWorkgroupDeathRecipient>>> deathRecipientMap_;
+    std::set<int32_t> allowWorkgroupPidSet_;
 };
 
 } // namespace AudioStandard

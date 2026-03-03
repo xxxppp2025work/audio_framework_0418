@@ -34,8 +34,6 @@ const std::string DEVICE_CLASS_OFFLOAD = "offload";
 const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
 static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
 static constexpr uint32_t FRAME_LEN_100MS = 100;
-static constexpr uint32_t FRAME_LEN_20MS = 20;
-constexpr int32_t STANDBY_THRESHOLD = 9; // 9 standby is about 40ms
 
 HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
     : HpaeNode(nodeInfo),
@@ -61,14 +59,12 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
     } else {
         historyBuffer_ = nullptr;
     }
-    if ((nodeInfo.customSampleRate == 0 && nodeInfo.samplingRate == SAMPLE_RATE_11025) ||
-        nodeInfo.customSampleRate == SAMPLE_RATE_11025) {
-        pullDataFlag_ = true;
-    } else if (nodeInfo.customSampleRate != 0 && nodeInfo.customSampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES != 0) {
-        pullDataCount_ = 0;
-    }
+    UpdateDataFlag(nodeInfo);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeSinkInputNode");
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
+    }
 #endif
 }
 
@@ -77,6 +73,9 @@ HpaeSinkInputNode::~HpaeSinkInputNode()
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
 #endif
 }
 
@@ -153,11 +152,13 @@ void HpaeSinkInputNode::DoProcess()
         && !pullDataFlag_) {
         // for 11025 input sample rate, pull 40ms data at a time, so pull once each two DoProcess()
         pullDataFlag_ = true;
+        emptyAudioBuffer_.SetBufferValid(inputAudioBuffer_.IsValid());
         outputStream_.WriteDataToOutput(&emptyAudioBuffer_);
         return;
     } else if (GetNodeInfo().customSampleRate != 0 && pullDataCount_ > 0) {
         // for customSampleRate that is not multiples of 50, eg. 8010, 100ms data, so pull each five DoProcess()
         --pullDataCount_;
+        emptyAudioBuffer_.SetBufferValid(inputAudioBuffer_.IsValid());
         outputStream_.WriteDataToOutput(&emptyAudioBuffer_);
         return;
     }
@@ -167,7 +168,7 @@ void HpaeSinkInputNode::DoProcess()
     if (!ReadToAudioBuffer(ret)) {
         return;
     }
-
+    
     ConvertToFloat(
         GetBitWidth(), GetChannelCount() * GetFrameLen(), interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
     AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());
@@ -214,6 +215,7 @@ OutputPort<HpaePcmBuffer *> *HpaeSinkInputNode::GetOutputPort()
 bool HpaeSinkInputNode::RegisterWriteCallback(const std::weak_ptr<IStreamCallback> &callback)
 {
     writeCallback_ = callback;
+    OnStreamInfoChange(false);
     return true;
 }
 // reset historyBuffer
@@ -231,6 +233,7 @@ void HpaeSinkInputNode::Flush()
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
     }
+    UpdateDataFlag(GetNodeInfo());
 }
 
 bool HpaeSinkInputNode::Drain()
@@ -241,9 +244,9 @@ bool HpaeSinkInputNode::Drain()
 
 int32_t HpaeSinkInputNode::SetState(HpaeSessionState renderState)
 {
-    HILOG_COMM_INFO("Sink[%{public}s]->Session[%{public}u - %{public}d] state change:[%{public}s]-->[%{public}s]",
-        GetDeviceClass().c_str(), GetSessionId(), GetStreamType(), ConvertSessionState2Str(state_).c_str(),
-        ConvertSessionState2Str(renderState).c_str());
+    HILOG_COMM_INFO("[SetState]Sink[%{public}s]->Session[%{public}u - %{public}d] state change:"
+        "[%{public}s]-->[%{public}s]", GetDeviceClass().c_str(), GetSessionId(), GetStreamType(),
+        ConvertSessionState2Str(state_).c_str(), ConvertSessionState2Str(renderState).c_str());
     state_ = renderState;
     return SUCCESS;
 }
@@ -270,6 +273,13 @@ void HpaeSinkInputNode::RewindHistoryBuffer(uint64_t rewindTime, uint64_t hdiFra
     AUDIO_INFO_LOG("rewind %{public}zu frames", ConvertUsToFrameCount(rewindTime, GetNodeInfo()));
     historyBuffer_->RewindBuffer(ConvertUsToFrameCount(rewindTime, GetNodeInfo()));
     OnStreamInfoChange(false);
+}
+
+void HpaeSinkInputNode::NotifyOffloadHdiPos(const std::pair<uint64_t, TimePoint> &hdiPos)
+{
+    auto writeCallback = writeCallback_.lock();
+    CHECK_AND_RETURN_LOG(writeCallback, "writeCallback is null, Id: %{public}d fatal err", GetSessionId());
+    writeCallback->OnNotifyHdiData(hdiPos);
 }
 
 void HpaeSinkInputNode::SetOffloadEnabled(bool offloadEnable)
@@ -314,12 +324,14 @@ int32_t HpaeSinkInputNode::OnStreamInfoChange(bool isPullData)
     auto writeCallback = writeCallback_.lock();
     CHECK_AND_RETURN_RET_LOG(writeCallback, ERROR, "writeCallback is null, Id: %{public}d fatal err", GetSessionId());
     bool needData = !(historyBuffer_ && historyBuffer_->GetCurFrames()) && isPullData;
-    // offload enbale, underrun 9 times, request force write data; 9 times about 40ms
-    bool forceData = offloadEnable_ ? (standbyCounter_ > STANDBY_THRESHOLD ? true : false) : true;
+    // offload enable, never force data
+    bool forceData = offloadEnable_ ? false : true;
     uint64_t latency = 0;
+    OffloadCallbackData callbackData;
     auto nodeCallback = GetNodeStatusCallback().lock();
     if (nodeCallback) {
         nodeCallback->OnRequestLatency(GetSessionId(), latency);
+        callbackData = nodeCallback->GetOffloadCallbackData();
     }
     latency += GetLatency();
     streamInfo_ = {
@@ -332,10 +344,36 @@ int32_t HpaeSinkInputNode::OnStreamInfoChange(bool isPullData)
         .deviceClass = GetDeviceClass(),
         .deviceNetId = GetDeviceNetId(),
         .needData = needData,
-        .forceData = forceData
+        .forceData = forceData,
+        .writePos_ = callbackData.writePos_,
+        .isWriteFirst_ = callbackData.isFlush_
     };
     ClockTime::GetAllTimeStamp(streamInfo_.timestamp);
     return writeCallback->OnStreamData(streamInfo_);
+}
+
+bool HpaeSinkInputNode::QueryUnderrun()
+{
+    auto writeCallback = writeCallback_.lock();
+    CHECK_AND_RETURN_RET_LOG(writeCallback, false, "writeCallback is null, Id: %{public}d fatal err", GetSessionId());
+    return writeCallback->OnQueryUnderrun();
+}
+
+bool HpaeSinkInputNode::IsDrain()
+{
+    return isDrain_;
+}
+
+void HpaeSinkInputNode::UpdateDataFlag(HpaeNodeInfo &nodeInfo)
+{
+    if ((nodeInfo.customSampleRate == 0 && nodeInfo.samplingRate == SAMPLE_RATE_11025) ||
+        nodeInfo.customSampleRate == SAMPLE_RATE_11025) {
+        AUDIO_INFO_LOG("SessionId:%{public}u, update pullDataFlag for 11025Hz", GetSessionId());
+        pullDataFlag_ = true;
+    } else if (nodeInfo.customSampleRate != 0 && nodeInfo.customSampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES != 0) {
+        AUDIO_INFO_LOG("SessionId:%{public}u, update pullDataCount for 100ms frameLen", GetSessionId());
+        pullDataCount_ = 0;
+    }
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

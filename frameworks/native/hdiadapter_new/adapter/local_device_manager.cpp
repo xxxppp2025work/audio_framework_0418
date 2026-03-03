@@ -23,6 +23,8 @@
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "ipc_skeleton.h"
+#include "media_monitor_manager.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -112,22 +114,47 @@ void LocalDeviceManager::AllAdapterSetMicMute(bool isMute)
     }
 }
 
-void LocalDeviceManager::SetAudioParameter(const std::string &adapterName, const AudioParamKey key,
+static const std::unordered_set<std::string> MUTE_TYPE = {
+    "output_mute", "input_mute", "mute_tts", "mute_call", "ouput_mute_ex"};
+
+void LocalDeviceManager::ReportBundleNameEvent(const std::string &value)
+{
+    size_t equalPos = value.find('=');
+    if (equalPos != std::string::npos) {
+        std::string subStr = value.substr(0, equalPos);
+        if (MUTE_TYPE.count(subStr)) {
+            auto tokenId = IPCSkeleton::GetCallingFullTokenID();
+            std::string bundleName = AudioBundleManager::GetBundleNameByToken(tokenId);
+            AUDIO_INFO_LOG("bundleName: %{public}s", bundleName.c_str());
+            std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+                Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::MUTE_BUNDLE_NAME,
+                Media::MediaMonitor::EventType::BEHAVIOR_EVENT);
+            bean->Add("MUTETYPE", value);
+            bean->Add("BUNDLENAME", bundleName);
+            Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+        }
+    }
+}
+
+int32_t LocalDeviceManager::SetAudioParameter(const std::string &adapterName, const AudioParamKey key,
     const std::string &condition, const std::string &value)
 {
+    Trace trace("LocalDeviceManager::SetAudioParameter" + std::to_string(key));
     AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
 
+    ReportBundleNameEvent(value);
     std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName);
     // LCOV_EXCL_START
     if (wrapper == nullptr || wrapper->adapter_ == nullptr) {
         AUDIO_ERR_LOG("adapter %{public}s is nullptr", adapterName.c_str());
         SaveSetParameter(adapterName, key, condition, value);
-        return;
+        return ERR_NULL_POINTER;
     }
     // LCOV_EXCL_STOP
     AudioExtParamKey hdiKey = AudioExtParamKey(key);
     int32_t ret = wrapper->adapter_->SetExtraParams(wrapper->adapter_, hdiKey, condition.c_str(), value.c_str());
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set param fail, error code: %{public}d", ret);
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "set param fail, error code: %{public}d", ret);
+    return ret;
 }
 
 std::string LocalDeviceManager::GetAudioParameter(const std::string &adapterName, const AudioParamKey key,
@@ -143,17 +170,23 @@ std::string LocalDeviceManager::GetAudioParameter(const std::string &adapterName
     int32_t ret = wrapper->adapter_->GetExtraParams(wrapper->adapter_, hdiKey, condition.c_str(), value,
         DumpFileUtil::PARAM_VALUE_LENTH);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, "", "get param fail, error code: %{public}d", ret);
-    return value;
+    return std::string(value);
 }
 
 int32_t LocalDeviceManager::SetVoiceVolume(const std::string &adapterName, float volume)
 {
+    static const int32_t SET_VOICE_VOLUME_TIMEOUT = 10; // 10s is better
+    std::lock_guard<std::mutex> lock(voiceVolumeMtx_);
     AUDIO_INFO_LOG("set modem call, volume: %{public}f", volume);
 
     Trace trace("LocalDeviceManager::SetVoiceVolume");
     std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE,
         "adapter %{public}s is nullptr", adapterName.c_str());
+    AudioXCollie audioXCollie("LocalDeviceManager::SetVoiceVolume", SET_VOICE_VOLUME_TIMEOUT,
+        [](void *) {
+            AUDIO_ERR_LOG("SetVoiceVolume timeout");
+        }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     return wrapper->adapter_->SetVoiceVolume(wrapper->adapter_, volume);
 }
 
@@ -327,8 +360,7 @@ void *LocalDeviceManager::CreateCapture(const std::string &adapterName, void *pa
         UnloadAdapter(adapterName);
         return nullptr;
     }
-    AUDIO_INFO_LOG("create capture success, hdiCaptureId: %{public}u, desc: %{public}s", hdiCaptureId,
-        localDeviceDesc->desc);
+    AUDIO_INFO_LOG("create capture success, hdiCaptureId: %{public}u", hdiCaptureId);
 
     std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
     wrapper->hdiCaptureIds_.insert(hdiCaptureId);
@@ -473,8 +505,7 @@ int32_t LocalDeviceManager::SetOutputPortPin(DeviceType outputDevice, AudioRoute
 
 int32_t LocalDeviceManager::HandleNearlinkScene(DeviceType deviceType, AudioRouteNode &node)
 {
-    if (currentAudioScene_.load() != AUDIO_SCENE_DEFAULT ||
-        dmDeviceTypeMap_[DEVICE_TYPE_NEARLINK_IN] == DM_DEVICE_TYPE_NEARLINK_SCO) {
+    if (currentAudioScene_.load() != AUDIO_SCENE_DEFAULT) {
         node.ext.device.type = PIN_OUT_NEARLINK_SCO;
         node.ext.device.desc = (char *)"pin_out_nearlink_sco";
         return SUCCESS;
@@ -544,6 +575,76 @@ void LocalDeviceManager::SaveSetParameter(const std::string &adapterName, const 
     AUDIO_INFO_LOG("save param when adapter is nullptr, callerUid is %{public}u", callerUid);
     std::lock_guard<std::mutex> lock(reSetParamsMtx_);
     reSetParams_.push_back({ adapterName, key, condition, value });
+}
+
+int32_t LocalDeviceManager::CreateCognitionStream(const std::string &adapterName, void *param,
+    int32_t &sinkId, void *buffer)
+{
+    CHECK_AND_RETURN_RET_LOG(param != nullptr && buffer != nullptr, ERROR, "param or buffer is nullptr");
+    struct AudioSampleAttributes *localParam = static_cast<struct AudioSampleAttributes *>(param);
+    struct AudioMmapBufferDescriptor *localBuffer = static_cast<struct AudioMmapBufferDescriptor *>(buffer);
+
+    std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName, true);
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERROR,
+        "adapter %{public}s is nullptr", adapterName.c_str());
+    
+    Trace trace("LocalDeviceManager::CreateCognitionStream");
+
+    int32_t ret = wrapper->adapter_->CreateCognitionStream(wrapper->adapter_, localParam,
+        &sinkId, localBuffer);
+    if (ret != SUCCESS || sinkId == INVALID_ID) {
+        AUDIO_ERR_LOG("create CogStream:%{public}d fail, ret:%{public}d", sinkId, ret);
+        HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
+            " create CogStream:" + std::to_string(sinkId) + " fail, ret:" + std::to_string(ret)));
+        return ret;
+    }
+    AUDIO_INFO_LOG("create cogStream:%{public}d for auxiliarySink success, ret:%{public}d", sinkId, ret);
+    return ret;
+}
+
+int32_t LocalDeviceManager::DestroyCognitionStream(const std::string &adapterName, const int32_t &sinkId)
+{
+    CHECK_AND_RETURN_RET_LOG(sinkId != INVALID_ID, ERROR_INVALID_PARAM, "streamId is invalid");
+
+    std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName, true);
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERROR_INVALID_PARAM,
+        "adapter:%{public}s is nullptr", adapterName.c_str());
+    
+    Trace trace("LocalDeviceManager::DestroyCognitionStream[" + std::to_string(sinkId) + "]");
+
+    int32_t ret = wrapper->adapter_->DestroyCognitionStream(wrapper->adapter_, sinkId);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("destroy cogStream:%{public}d fail, ret:%{public}d", sinkId, ret);
+        HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
+            " destroy cogStream:" + std::to_string(sinkId) + " fail, ret:" + std::to_string(ret)));
+        return ret;
+    }
+    AUDIO_INFO_LOG("destroy cogStream:%{public}d for auxiliarySink success, ret:%{public}d", sinkId, ret);
+    return ret;
+}
+
+int32_t LocalDeviceManager::NotifyCognitionData(const std::string &adapterName, const int32_t &sinkId,
+    uint32_t size, uint32_t offset)
+{
+    CHECK_AND_RETURN_RET_LOG(sinkId != INVALID_ID, ERROR_INVALID_PARAM, "streamId is invalid");
+
+    std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName, true);
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERROR_INVALID_PARAM,
+        "adapter:%{public}s is nullptr", adapterName.c_str());
+    
+    Trace trace("LocalDeviceManager::NotifyCognitionData[" + std::to_string(sinkId) + "]_[" +
+        std::to_string(size) + "]_[" + std::to_string(offset) + "]");
+
+    int32_t ret = wrapper->adapter_->NotifyCognitionData(wrapper->adapter_, sinkId, size, offset);
+    if (ret != SUCCESS) {
+        AUDIO_DEBUG_LOG("notify cogStream:%{public}d data fail, ret:%{public}d", sinkId, ret);
+        HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
+            " notify cogStream:" + std::to_string(sinkId) + " data fail, ret:" + std::to_string(ret)));
+        return ret;
+    }
+    AUDIO_DEBUG_LOG("notify cogStream:%{public}d data for auxiliarySink success, size:%{public}u "
+        "offset:%{public}u ret:%{public}d", sinkId, size, offset, ret);
+    return ret;
 }
 
 void LocalDeviceManager::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)

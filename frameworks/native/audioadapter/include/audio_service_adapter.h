@@ -140,6 +140,16 @@ public:
     virtual int32_t SetSourceOutputMute(int32_t uid, bool setMute) = 0;
 
     /**
+     * @brief set mute for give output sessionId
+     *
+     * @param sessionId the output sessionId for which mute will be set, sessionId defined in{@link audio_info.h}
+     * @param mute boolean value, true: Set mute; false: Set unmute
+     * @return Returns {@link SUCCESS} if mute/unmute is set successfully; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     */
+    virtual int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute) = 0;
+
+    /**
      * @brief suspends the current active device
      *
      * @param audioPortName Name of the default audio sink to be suspended
@@ -148,6 +158,15 @@ public:
      */
     virtual int32_t SuspendAudioDevice(std::string &audioPortName, bool isSuspend) = 0;
 
+    /**
+     * @brief stop the current audio port
+     *
+     * @param audioPortName Name of the default audio sink/source to be stop
+     * @return Returns {@link SUCCESS} if stop is success; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     */
+    virtual int32_t StopAudioPort(const std::string &audioPortName) = 0;
+    
     /**
      * @brief mute the device or unmute
      *
@@ -242,6 +261,33 @@ public:
      * @return int32_t the result, only supports proaudio for now.
      */
     virtual int32_t SetSystemVolumeToEffect(AudioStreamType streamType, float volume) NOT_SUPPORT_RET
+
+    virtual void AddCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType) = 0;
+    virtual void RemoveCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType) = 0;
+    virtual void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo) = 0;
+    /**
+     * @brief Check is channelLayout support for multichannel render manager
+     *
+     * @return {@link true} if support, {@link false} otherwise
+     */
+    virtual bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) NOT_SUPPORT_RET
+
+    /**
+     * @brief update Collaborative ProductId
+     *
+     * @return {@link true} if support, {@link false} otherwise
+     */
+    virtual void UpdateCollaborativeProductId(const std::string &productId) = 0;
+
+    /**
+     * @brief Load Collaboration Config
+     *
+     * @return {@link true} if support, {@link false} otherwise
+     */
+    virtual void LoadCollaborationConfig() = 0;
+
     virtual ~AudioServiceAdapter();
 };
 } // namespace AudioStandard

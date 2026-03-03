@@ -182,7 +182,7 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, SetAbsVolumeSceneAsync_001, TestSize.Lev
     auto server = GetServerUtil::GetServerPtr();
     std::string macAddress = "";
     bool support = false;
-    server->audioPolicyService_.audioVolumeManager_.SetAbsVolumeSceneAsync(macAddress, support);
+    server->audioPolicyService_.audioVolumeManager_.SetAbsVolumeSceneAsync(macAddress, support, 0);
     EXPECT_EQ(server->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "");
 }
 
@@ -196,7 +196,7 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, SetDeviceAbsVolumeSupported_001, TestSiz
     auto server = GetServerUtil::GetServerPtr();
     std::string macAddress = "";
     bool support = false;
-    int32_t ret = server->audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support);
+    int32_t ret = server->audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support, 0);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -296,17 +296,19 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, DealWithSafeVolume_001, TestSize.Level1)
     auto server = GetServerUtil::GetServerPtr();
     int32_t volumeLevel = 8;
     bool isA2dpDevice = true;
+    server->audioPolicyService_.audioVolumeManager_.audioActiveDevice_.currentActiveDevice_.deviceType_ =
+        DEVICE_TYPE_BLUETOOTH_A2DP;
     int32_t volumeLevelRet
         = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
-    EXPECT_EQ(volumeLevelRet, 8);
+    EXPECT_EQ(volumeLevelRet, 15);
 
     isA2dpDevice = false;
     volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
-    EXPECT_EQ(volumeLevelRet, 8);
+    EXPECT_EQ(volumeLevelRet, 15);
 
     volumeLevel = 11;
     volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
-    EXPECT_EQ(volumeLevelRet, 8);
+    EXPECT_EQ(volumeLevelRet, 15);
 }
 
 /**
@@ -321,12 +323,12 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, HandleAbsBluetoothVolume_001, TestSize.L
     int32_t volumeLevel = 10;
     int32_t safeVolumeLevel
         = server->audioPolicyService_.audioVolumeManager_.HandleAbsBluetoothVolume(macAddress, volumeLevel);
-    EXPECT_EQ(safeVolumeLevel, 8);
+    EXPECT_EQ(safeVolumeLevel, 15);
 
     volumeLevel = 8;
     safeVolumeLevel
         = server->audioPolicyService_.audioVolumeManager_.HandleAbsBluetoothVolume(macAddress, volumeLevel);
-    EXPECT_EQ(safeVolumeLevel, 8);
+    EXPECT_EQ(safeVolumeLevel, 15);
 }
 
 /**
@@ -502,7 +504,7 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetVoipRendererFlag_002, TestSize.Level1
     sinkPortName = USB_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
     ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
-    EXPECT_EQ(ret, AUDIO_FLAG_VOIP_FAST);
+    EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     samplingRate = SAMPLE_RATE_48000;
     sinkPortName = PRIMARY_SPEAKER;
@@ -628,14 +630,9 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetTargetSourceTypeAndMatchingFlag_001, 
     SourceType targetSource;
     bool useMatchingPropInfo = true;
 
-    server->audioPolicyService_.audioEcManager_.GetTargetSourceTypeAndMatchingFlag(source, targetSource,
+    AudioCoreService::GetCoreService()->GetTargetSourceTypeAndMatchingFlag(source, targetSource,
         useMatchingPropInfo);
     EXPECT_EQ(targetSource, SourceType::SOURCE_TYPE_VOICE_CALL);
-
-    source = SourceType::SOURCE_TYPE_CAMCORDER;
-    server->audioPolicyService_.audioEcManager_.GetTargetSourceTypeAndMatchingFlag(source, targetSource,
-        useMatchingPropInfo);
-    EXPECT_EQ(targetSource, SourceType::SOURCE_TYPE_CAMCORDER);
 }
 
 /**
@@ -649,12 +646,12 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetEcType_001, TestSize.Level1)
     DeviceType inputDevice = DeviceType::DEVICE_TYPE_MIC;
     DeviceType outputDevice = DeviceType::DEVICE_TYPE_SPEAKER;
 
-    EcType ecType = server->audioPolicyService_.audioEcManager_.GetEcType(inputDevice, outputDevice);
+    EcType ecType = AudioCoreService::GetCoreService()->GetEcType(inputDevice, outputDevice);
     EXPECT_EQ(ecType, EcType::EC_TYPE_SAME_ADAPTER);
 
     inputDevice = DeviceType::DEVICE_TYPE_MIC;
     outputDevice = DeviceType::DEVICE_TYPE_MIC;
-    ecType = server->audioPolicyService_.audioEcManager_.GetEcType(inputDevice, outputDevice);
+    ecType = AudioCoreService::GetCoreService()->GetEcType(inputDevice, outputDevice);
     EXPECT_EQ(ecType, EcType::EC_TYPE_NONE);
 }
 
@@ -668,11 +665,11 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetHalNameForDevice_001, TestSize.Level1
     auto server = GetServerUtil::GetServerPtr();
     std::string role = ROLE_SINK;
     DeviceType deviceType = DeviceType::DEVICE_TYPE_SPEAKER;
-    std::string halNameForDevice = server->audioPolicyService_.audioEcManager_.GetHalNameForDevice(role, deviceType);
+    std::string halNameForDevice = AudioCoreService::GetCoreService()->GetHalNameForDevice(role, deviceType);
     EXPECT_EQ(halNameForDevice, "primary");
 
     role = ROLE_SOURCE;
-    halNameForDevice = server->audioPolicyService_.audioEcManager_.GetHalNameForDevice(role, deviceType);
+    halNameForDevice = AudioCoreService::GetCoreService()->GetHalNameForDevice(role, deviceType);
     EXPECT_EQ(halNameForDevice, "primary");
 }
 
@@ -689,40 +686,40 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetPipeNameByDeviceForEc_001, TestSize.L
     std::string pipeNameByDeviceForEc;
 
     deviceType = DeviceType::DEVICE_TYPE_SPEAKER;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_PRIMARY_OUTPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_WIRED_HEADSET;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_PRIMARY_OUTPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_MIC;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_PRIMARY_INPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_USB_ARM_HEADSET;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_USB_ARM_OUTPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_DP;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_DP_OUTPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_ACCESSORY;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_ACCESSORY_INPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_MAX;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_PRIMARY_OUTPUT_UNITTEST);
 
     role = ROLE_SOURCE;
     deviceType = DeviceType::DEVICE_TYPE_BLUETOOTH_SCO;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_PRIMARY_INPUT_UNITTEST);
 
     deviceType = DeviceType::DEVICE_TYPE_USB_ARM_HEADSET;
-    pipeNameByDeviceForEc = server->audioPolicyService_.audioEcManager_.GetPipeNameByDeviceForEc(role, deviceType);
+    pipeNameByDeviceForEc = AudioCoreService::GetCoreService()->GetPipeNameByDeviceForEc(role, deviceType);
     EXPECT_EQ(pipeNameByDeviceForEc, PIPE_USB_ARM_INPUT_UNITTEST);
 }
 
@@ -738,11 +735,11 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetPipeInfoByDeviceTypeForEc_001, TestSi
     DeviceType deviceType = DeviceType::DEVICE_TYPE_SPEAKER;
     std::shared_ptr<AdapterPipeInfo> pipeInfo;
 
-    int32_t ret = server->audioPolicyService_.audioEcManager_.GetPipeInfoByDeviceTypeForEc(role, deviceType, pipeInfo);
+    int32_t ret = AudioCoreService::GetCoreService()->GetPipeInfoByDeviceTypeForEc(role, deviceType, pipeInfo);
     EXPECT_EQ(ret, SUCCESS);
 
     role = ROLE_SINK;
-    ret = server->audioPolicyService_.audioEcManager_.GetPipeInfoByDeviceTypeForEc(role, deviceType, pipeInfo);
+    ret = AudioCoreService::GetCoreService()->GetPipeInfoByDeviceTypeForEc(role, deviceType, pipeInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -759,25 +756,25 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetEcSamplingRate_001, TestSize.Level1)
     std::string ecSamplingRate;
 
     halName = DP_CLASS;
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.rate = "888";
-    ecSamplingRate = server->audioPolicyService_.audioEcManager_.GetEcSamplingRate(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.rate = "888";
+    ecSamplingRate = AudioCoreService::GetCoreService()->GetEcSamplingRate(halName, outModuleInfo);
     EXPECT_EQ(ecSamplingRate, "888");
 
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.rate = "";
-    ecSamplingRate = server->audioPolicyService_.audioEcManager_.GetEcSamplingRate(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.rate = "";
+    ecSamplingRate = AudioCoreService::GetCoreService()->GetEcSamplingRate(halName, outModuleInfo);
     EXPECT_EQ(ecSamplingRate, "0");
 
     halName = USB_CLASS;
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.rate = "666";
-    ecSamplingRate = server->audioPolicyService_.audioEcManager_.GetEcSamplingRate(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.rate = "666";
+    ecSamplingRate = AudioCoreService::GetCoreService()->GetEcSamplingRate(halName, outModuleInfo);
     EXPECT_EQ(ecSamplingRate, "666");
 
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.rate = "";
-    ecSamplingRate = server->audioPolicyService_.audioEcManager_.GetEcSamplingRate(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.rate = "";
+    ecSamplingRate = AudioCoreService::GetCoreService()->GetEcSamplingRate(halName, outModuleInfo);
     EXPECT_EQ(ecSamplingRate, "0");
 
     halName = INVALID_CLASS;
-    ecSamplingRate = server->audioPolicyService_.audioEcManager_.GetEcSamplingRate(halName, outModuleInfo);
+    ecSamplingRate = AudioCoreService::GetCoreService()->GetEcSamplingRate(halName, outModuleInfo);
     EXPECT_EQ(ecSamplingRate, "48000");
 }
 
@@ -794,25 +791,25 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetEcFormat_001, TestSize.Level1)
     std::string ecFormat;
 
     halName = DP_CLASS;
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.format = "666";
-    ecFormat = server->audioPolicyService_.audioEcManager_.GetEcFormat(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.format = "666";
+    ecFormat = AudioCoreService::GetCoreService()->GetEcFormat(halName, outModuleInfo);
     EXPECT_EQ(ecFormat, "666");
 
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.format = "";
-    ecFormat = server->audioPolicyService_.audioEcManager_.GetEcFormat(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.format = "";
+    ecFormat = AudioCoreService::GetCoreService()->GetEcFormat(halName, outModuleInfo);
     EXPECT_EQ(ecFormat, "");
 
     halName = USB_CLASS;
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.format = "444";
-    ecFormat = server->audioPolicyService_.audioEcManager_.GetEcFormat(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.format = "444";
+    ecFormat = AudioCoreService::GetCoreService()->GetEcFormat(halName, outModuleInfo);
     EXPECT_EQ(ecFormat, "444");
 
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.format = "";
-    ecFormat = server->audioPolicyService_.audioEcManager_.GetEcFormat(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.format = "";
+    ecFormat = AudioCoreService::GetCoreService()->GetEcFormat(halName, outModuleInfo);
     EXPECT_EQ(ecFormat, "");
 
     halName = INVALID_CLASS;
-    ecFormat = server->audioPolicyService_.audioEcManager_.GetEcFormat(halName, outModuleInfo);
+    ecFormat = AudioCoreService::GetCoreService()->GetEcFormat(halName, outModuleInfo);
     EXPECT_EQ(ecFormat, "s16le");
 }
 
@@ -829,30 +826,30 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetEcChannels_001, TestSize.Level1)
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
 
     halName = DP_CLASS;
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.channels = "666";
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.channels = "666";
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "666");
 
-    server->audioPolicyService_.audioEcManager_.dpSinkModuleInfo_.channels = "";
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->dpSinkModuleInfo_.channels = "";
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "0");
 
     halName = USB_CLASS;
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.channels = "555";
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.channels = "555";
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "555");
 
-    server->audioPolicyService_.audioEcManager_.usbSinkModuleInfo_.channels = "";
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->usbSinkModuleInfo_.channels = "";
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "0");
 
     halName = INVALID_CLASS;
-    server->audioPolicyService_.audioEcManager_.audioEcInfo_.inputDevice.deviceType_ = DEVICE_TYPE_MIC;
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->audioEcInfo_.inputDevice.deviceType_ = DEVICE_TYPE_MIC;
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "2");
 
-    server->audioPolicyService_.audioEcManager_.audioEcInfo_.inputDevice.deviceType_ = DEVICE_TYPE_MAX;
-    ecChannels = server->audioPolicyService_.audioEcManager_.GetEcChannels(halName, outModuleInfo);
+    AudioCoreService::GetCoreService()->audioEcInfo_.inputDevice.deviceType_ = DEVICE_TYPE_MAX;
+    ecChannels = AudioCoreService::GetCoreService()->GetEcChannels(halName, outModuleInfo);
     EXPECT_EQ(ecChannels, "2");
 }
 
@@ -869,25 +866,25 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, UpdateAudioEcInfo_001, TestSize.Level1)
     inputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
     outputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
 
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = false;
-    server->audioPolicyService_.audioEcManager_.UpdateAudioEcInfo(inputDevice, outputDevice);
+    server->audioPolicyService_.ecEnableState_ = false;
+    AudioCoreService::GetCoreService()->UpdateAudioEcInfo(inputDevice, outputDevice);
 
-    inputDevice = server->audioPolicyService_.audioEcManager_.audioEcInfo_.inputDevice;
-    outputDevice = server->audioPolicyService_.audioEcManager_.audioEcInfo_.outputDevice;
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = true;
-    server->audioPolicyService_.audioEcManager_.UpdateAudioEcInfo(inputDevice, outputDevice);
+    inputDevice = AudioCoreService::GetCoreService()->audioEcInfo_.inputDevice;
+    outputDevice = AudioCoreService::GetCoreService()->audioEcInfo_.outputDevice;
+    server->audioPolicyService_.ecEnableState_ = true;
+    AudioCoreService::GetCoreService()->UpdateAudioEcInfo(inputDevice, outputDevice);
 
-    inputDevice = server->audioPolicyService_.audioEcManager_.audioEcInfo_.inputDevice;
+    inputDevice = AudioCoreService::GetCoreService()->audioEcInfo_.inputDevice;
     outputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
-    server->audioPolicyService_.audioEcManager_.UpdateAudioEcInfo(inputDevice, outputDevice);
+    AudioCoreService::GetCoreService()->UpdateAudioEcInfo(inputDevice, outputDevice);
 
     inputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
-    outputDevice = server->audioPolicyService_.audioEcManager_.audioEcInfo_.outputDevice;
-    server->audioPolicyService_.audioEcManager_.UpdateAudioEcInfo(inputDevice, outputDevice);
+    outputDevice = AudioCoreService::GetCoreService()->audioEcInfo_.outputDevice;
+    AudioCoreService::GetCoreService()->UpdateAudioEcInfo(inputDevice, outputDevice);
 
     inputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
     outputDevice.deviceType_ = DeviceType::DEVICE_TYPE_MAX;
-    server->audioPolicyService_.audioEcManager_.UpdateAudioEcInfo(inputDevice, outputDevice);
+    AudioCoreService::GetCoreService()->UpdateAudioEcInfo(inputDevice, outputDevice);
 }
 
 /**
@@ -903,11 +900,11 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, UpdateStreamCommonInfo_001, TestSize.Lev
     PipeStreamPropInfo targetInfo;
     SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
 
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = true;
-    server->audioPolicyService_.audioEcManager_.UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+    server->audioPolicyService_.ecEnableState_ = true;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
 
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = false;
-    server->audioPolicyService_.audioEcManager_.UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+    server->audioPolicyService_.ecEnableState_ = false;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
 }
 
 /**
@@ -921,7 +918,7 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, UpdateStreamMicRefInfo_001, TestSize.Lev
     AudioModuleInfo moduleInfo;
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_MESSAGE;
 
-    server->audioPolicyService_.audioEcManager_.UpdateStreamMicRefInfo(moduleInfo, sourceType);
+    AudioCoreService::GetCoreService()->UpdateStreamMicRefInfo(moduleInfo, sourceType);
     EXPECT_NE(moduleInfo.micRefChannels, "999");
 }
 
@@ -1171,6 +1168,44 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, RegisterDataObserverTest, TestSize.Level
 }
 
 /**
+ * @tc.name  : Test AudioPolicyServiceExtUnitTest.
+ * @tc.number: OnForcedDeviceSelected_01
+ * @tc.desc  : Test OnForcedDeviceSelected interfaces.
+ */
+HWTEST_F(AudioPolicyServiceExtUnitTest, OnForcedDeviceSelected_01, TestSize.Level1)
+{
+    AudioDeviceDescriptor devDesc;
+    devDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    devDesc.macAddress_ = "11:22";
+    devDesc.deviceRole_ = OUTPUT_DEVICE;
+    devDesc.deviceId_ = 1234;
+    AudioDeviceManager::GetAudioDeviceManager().AddNewDevice(make_shared<AudioDeviceDescriptor>(devDesc));
+    auto &service = AudioPolicyService::GetAudioPolicyService();
+    service.OnForcedDeviceSelected(devDesc.deviceType_, devDesc.macAddress_);
+    auto server = GetServerUtil::GetServerPtr();
+    EXPECT_NE(server, nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyServiceExtUnitTest.
+ * @tc.number: OnPrivacyDeviceSelected_01
+ * @tc.desc  : Test OnPrivacyDeviceSelected interfaces.
+ */
+HWTEST_F(AudioPolicyServiceExtUnitTest, OnPrivacyDeviceSelected_01, TestSize.Level1)
+{
+    AudioDeviceDescriptor devDesc;
+    devDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    devDesc.macAddress_ = "11:22";
+    devDesc.deviceRole_ = OUTPUT_DEVICE;
+    devDesc.deviceId_ = 5678;
+    AudioDeviceManager::GetAudioDeviceManager().AddNewDevice(make_shared<AudioDeviceDescriptor>(devDesc));
+    auto &service = AudioPolicyService::GetAudioPolicyService();
+    service.OnPrivacyDeviceSelected(devDesc.deviceType_, devDesc.macAddress_);
+    auto server = GetServerUtil::GetServerPtr();
+    EXPECT_NE(server, nullptr);
+}
+
+/**
 * @tc.name  : Test GetsinkPortName.
 * @tc.number: GetSinkPortName_004
 * @tc.desc  : Test RegisterDataObserver interfaces.
@@ -1184,6 +1219,139 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetSinkPortName_004, TestSize.Level1)
     deviceType = DEVICE_TYPE_HEARING_AID;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType);
     EXPECT_EQ(HEARING_AID_SPEAKER, retPortName);
+}
+
+/**
+* @tc.name  : Test SetSystemVolumeDegree
+* @tc.number: SetSystemVolumeDegree_001
+* @tc.desc  : Test AudioPolicyService interfaces.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, SetSystemVolumeDegree_001, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    int32_t streamType = static_cast<int32_t>(STREAM_MUSIC);
+    int32_t volumeDegree = 44;
+    int32_t ret = server->SetSystemVolumeDegree(streamType, volumeDegree, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    int32_t streamType2 = static_cast<int32_t>(STREAM_APP);
+    ret = server->SetSystemVolumeDegree(streamType2, volumeDegree, 0, 0);
+    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+
+    server->GetSystemVolumeDegree(STREAM_ALL, 0, ret);
+    EXPECT_EQ(ret, volumeDegree);
+
+    server->GetMinVolumeDegree(streamType, DEVICE_TYPE_NONE, ret);
+    EXPECT_EQ(ret, 0);
+
+    auto &manager = static_cast<AudioAdapterManager &>(server->audioPolicyManager_);
+    manager.isVolumeUnadjustable_ = true;
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree, 0, 0);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+    manager.isVolumeUnadjustable_ = false;
+
+    ret = server->SetSystemVolumeDegree(static_cast<int32_t>(STREAM_ALL), volumeDegree, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test SetSystemVolumeDegree
+* @tc.number: SetSystemVolumeDegree_002
+* @tc.desc  : Test AudioPolicyService differernt degree.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, SetSystemVolumeDegree_002, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    int32_t streamType = static_cast<int32_t>(STREAM_MUSIC);
+    int32_t volumeDegree1 = -1;
+    int32_t volumeDegree2 = 0;
+    int32_t volumeDegree3 = 1;
+    int32_t volumeDegree4 = 99;
+    int32_t volumeDegree5 = 100;
+    int32_t volumeDegree6 = 101;
+
+    int32_t volumelevel1 = 1;
+    int32_t volumelevel2 = 14;
+
+    int32_t ret = server->SetSystemVolumeDegree(streamType, volumeDegree1, 0, 0);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree6, 0, 0);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree2, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree5, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree3, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    server->GetSystemVolumeLevel(streamType, 0, ret);
+    EXPECT_EQ(ret, volumelevel1);
+
+    ret = server->SetSystemVolumeDegree(streamType, volumeDegree4, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    server->GetSystemVolumeLevel(streamType, 0, ret);
+    EXPECT_EQ(ret, volumelevel2);
+}
+
+/**
+* @tc.name  : Test SetSystemVolumeDegree
+* @tc.number: SetSystemVolumeDegree_003
+* @tc.desc  : Test AudioPolicyService differernt degree by set level.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, SetSystemVolumeDegree_003, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    int32_t streamType = static_cast<int32_t>(STREAM_MUSIC);
+    int32_t volumeLevel1 = 1;
+    int32_t volumeLevel2 = 15;
+
+    int32_t volumeDegree2 = 100;
+    int32_t ret = server->SetSystemVolumeLevel(streamType, volumeLevel1, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    server->GetSystemVolumeDegree(streamType, 0, ret);
+    EXPECT_NE(ret, 0);
+
+    ret = server->SetSystemVolumeLevel(streamType, volumeLevel2, 0, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    server->GetSystemVolumeDegree(streamType, 0, ret);
+    EXPECT_EQ(ret, volumeDegree2);
+}
+
+/**
+* @tc.name  : Test SetSystemVolumeDegree
+* @tc.number: SetSystemVolumeDegree_004
+* @tc.desc  : Test AudioPolicyService differernt degree by set level.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, SetSystemVolumeDegree_004, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    int32_t streamType1 = static_cast<int32_t>(STREAM_MUSIC);
+    int32_t volumeDegree1 = 0;
+    int32_t volumeDegree2 = 100;
+
+    int32_t success = 0;
+    for (int32_t i = volumeDegree1; i <= volumeDegree2; ++i) {
+        AUDIO_INFO_LOG("level1=%{public}d", i);
+        int32_t ret = server->SetSystemVolumeDegree(streamType1, i, 0, 0);
+        if (ret == SUCCESS) {
+            success++;
+        } else {
+            AUDIO_INFO_LOG("level1=%{public}d, failed", i);
+        }
+    }
+
+    EXPECT_EQ(volumeDegree2 - volumeDegree1 + 1, success);
 }
 
 } // namespace AudioStandard

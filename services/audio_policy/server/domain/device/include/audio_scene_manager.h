@@ -23,7 +23,6 @@
 #include <mutex>
 #include "singleton.h"
 #include "audio_group_handle.h"
-#include "audio_manager_base.h"
 #include "audio_module_info.h"
 #include "audio_volume_config.h"
 #include "audio_errors.h"
@@ -49,10 +48,14 @@ public:
     AudioScene GetLastAudioScene() const;
     bool IsSameAudioScene();
     bool IsStreamActive(AudioStreamType streamType) const;
+    bool IsStreamActiveByStreamUsage(StreamUsage streamUsage) const;
     bool CheckVoiceCallActive(int32_t sessionId) const;
 
     bool IsVoiceCallRelatedScene();
     bool IsInPhoneCallScene();
+    bool IsHangUpScene();
+    bool IsPhoneCallOrChatSceneTriggeredByUid(int32_t uid) const;
+    void SetPhoneCallOrChatSceneTriggerUid(int32_t uid);
 private:
     AudioSceneManager() : audioRouterCenter_(AudioRouterCenter::GetAudioRouterCenter()),
         streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
@@ -60,8 +63,10 @@ private:
         audioIOHandleMap_(AudioIOHandleMap::GetInstance()) {}
     ~AudioSceneManager() {}
 private:
+    mutable std::mutex sceneMutex_;  // Protect audioScene_ and lastAudioScene_
     AudioScene audioScene_ = AUDIO_SCENE_DEFAULT;
     AudioScene lastAudioScene_ = AUDIO_SCENE_DEFAULT;
+    int32_t phoneCallOrChatSceneTriggerUid_ = INVALID_UID;
 
     AudioRouterCenter& audioRouterCenter_;
     AudioStreamCollector& streamCollector_;

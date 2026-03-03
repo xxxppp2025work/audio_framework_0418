@@ -50,9 +50,11 @@ const float SYSTEM_VOLINFO = 0.75f;
 static const uint8_t *RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
+static size_t g_count = 0;
 const size_t THRESHOLD = 10;
 const int32_t NUM_2 = 2;
 const int32_t TEST_HANDLE_SIZE = 10;
+typedef void (*TestFuncs)();
 
 vector<EffectChain> DEFAULT_EFFECT_CHAINS = {{"EFFECTCHAIN_SPK_MUSIC", {}, ""}, {"EFFECTCHAIN_BT_MUSIC", {}, ""}};
 vector<shared_ptr<AudioEffectLibEntry>> DEFAULT_EFFECT_LIBRARY_LIST = {};
@@ -215,17 +217,6 @@ void EffectChainManagerReturnEffectChannelInfoFuzzTest()
     uint32_t processChannels = GetData<uint32_t>();
     uint64_t processChannelLayout = GetData<uint64_t>();
     EffectChainManagerReturnEffectChannelInfo(SCENETYPEMUSIC, &processChannels, &processChannelLayout);
-#endif
-}
-
-void EffectChainManagerReturnMultiChannelInfoFuzzTest()
-{
-#ifdef SUPPORT_OLD_ENGINE
-    EffectChainManagerInitCb(SCENETYPEMUSIC);
-
-    uint32_t processChannels = GetData<uint32_t>();
-    uint64_t processChannelLayout = GetData<uint64_t>();
-    EffectChainManagerReturnMultiChannelInfo(&processChannels, &processChannelLayout);
 #endif
 }
 
@@ -436,8 +427,8 @@ void AudioEffectChainGetOutputChannelInfoFuzzTest()
         audioEffectChain = std::make_shared<AudioEffectChain>(sceneType);
     #endif
     audioEffectChainManager->sceneTypeToEffectChainMap_.insert({sceneTypeAndDeviceKey, audioEffectChain});
-    uint32_t channels;
-    uint64_t channelLayout;
+    uint32_t channels = GetData<uint32_t>();
+    uint64_t channelLayout = GetData<uint64_t>();
     audioEffectChainManager->GetOutputChannelInfo(sceneType, channels, channelLayout);
 }
 
@@ -451,27 +442,6 @@ void AudioEffectChainStreamVolumeUpdateFuzzTest()
     const std::string sessionIDString = "12345";
     const float streamVolume = GetData<float>();
     audioEffectChainManager->StreamVolumeUpdate(sessionIDString, streamVolume);
-}
-
-void AudioEffectChainQueryHdiSupportedChannelInfoFuzzTest()
-{
-    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
-    if (audioEffectChainManager == nullptr) {
-        return;
-    }
-
-    uint32_t channels = GetData<uint32_t>();
-    uint64_t channelLayout = GetData<uint64_t>();
-    SessionEffectInfo sessionEffectInfo;
-    sessionEffectInfo.channelLayout = GetData<uint64_t>();
-    sessionEffectInfo.channels = GetData<uint32_t>();
-    std::set<std::string> sceneType = {"123"};
-    audioEffectChainManager->isInitialized_ = GetData<bool>();
-    audioEffectChainManager->sceneTypeToSessionIDMap_.insert({"test", sceneType});
-    audioEffectChainManager->sessionIDToEffectInfoMap_.insert({"123", sessionEffectInfo});
-
-    audioEffectChainManager->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    audioEffectChainManager->ResetInfo();
 }
 
 void AudioEffectChainUpdateEffectBtOffloadSupportedFuzzTest()
@@ -910,6 +880,7 @@ void AudioEffectChainCheckAndReleaseCommonEffectChainFuzzTest()
 
     std::string sceneType = "test";
     std::string  scene = "SCENE_DEFAULT";
+    std::string defaultSceneTypeAndDeviceKey = "SCENE_DEFAULT_&_DEVICE_TYPE_SPEAKER";
     audioEffectChainManager->isDefaultEffectChainExisted_ = GetData<bool>();
 
     std::string deviceTypeName = audioEffectChainManager->GetDeviceTypeName();
@@ -920,7 +891,7 @@ void AudioEffectChainCheckAndReleaseCommonEffectChainFuzzTest()
     audioEffectChainManager->sceneTypeToEffectChainMap_.insert({effectChain0, audioEffectChain});
     audioEffectChainManager->sceneTypeToEffectChainMap_.insert({effectChain1, audioEffectChain});
 
-    audioEffectChainManager->defaultEffectChainCount_ = GetData<int32_t>();
+    audioEffectChainManager->sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] = GetData<int32_t>();
     audioEffectChainManager->CheckAndReleaseCommonEffectChain(sceneType);
     audioEffectChainManager->ResetInfo();
 }
@@ -1115,13 +1086,6 @@ void ReleaseAudioEffectChainDynamicInnerFuzzTest()
     audioEffectChainManager->ReleaseAudioEffectChainDynamicInner(sceneType);
 }
 
-void EnhanceChainManagerGetAlgoConfigFuzzTest()
-{
-    struct DeviceAttrAdapter validAdapter;
-    EnhanceChainManagerCreateCb(0, &validAdapter);
-    EnhanceChainManagerSendInitCommand();
-}
-
 void QueryEffectChannelInfoInnerFuzzTest()
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
@@ -1205,16 +1169,50 @@ void EnhanceChainManagerUpdatePropertyAndSendToAlgoFuzzTest()
     audioEnhanceChainManagerImpl.UpdatePropertyAndSendToAlgo(deviceType);
 }
 
-typedef void (*TestFuncs[59])();
+void EffectChainManagerSetEffectSystemVolumeFuzzTest()
+{
+    int32_t systemVolumeType = GetData<int32_t>();
+    float systemVolume = GetData<float>();
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    if (audioEffectChainManager == nullptr) {
+        return;
+    }
+    audioEffectChainManager->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    audioEffectChainManager->SetEffectSystemVolume(systemVolumeType, systemVolume);
+}
 
-TestFuncs g_testFuncs = {
+void IsChannelLayoutSupportedForDspEffectFuzzTest()
+{
+    AudioChannelLayout channelLayout = CH_LAYOUT_STEREO;
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    if (audioEffectChainManager == nullptr) {
+        return;
+    }
+    audioEffectChainManager->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    audioEffectChainManager->IsChannelLayoutSupportedForDspEffect(channelLayout);
+}
+
+void UpdateEarphoneProductFuzzTest()
+{
+    AudioEarphoneProduct earphoneProduct = EARPHONE_PRODUCT_NONE;
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    if (audioEffectChainManager == nullptr) {
+        return;
+    }
+    audioEffectChainManager->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    audioEffectChainManager->UpdateEarphoneProduct(earphoneProduct);
+}
+
+TestFuncs g_testFuncs[] = {
     EffectChainManagerInitCbFuzzTest,
     EffectChainManagerCreateCbFuzzTest,
     EffectChainManagerCheckEffectOffloadFuzzTest,
     EffectChainManagerAddSessionInfoFuzzTest,
     EffectChainManagerDeleteSessionInfoFuzzTest,
     EffectChainManagerReturnEffectChannelInfoFuzzTest,
-    EffectChainManagerReturnMultiChannelInfoFuzzTest,
     EffectChainManagerSceneCheckFuzzTest,
     EffectChainManagerProcessFuzzTest,
     EffectChainManagerMultichannelUpdateFuzzTest,
@@ -1224,7 +1222,6 @@ TestFuncs g_testFuncs = {
     AudioEnhanceChainFuzzTest,
     AudioEffectChainGetOutputChannelInfoFuzzTest,
     AudioEffectChainStreamVolumeUpdateFuzzTest,
-    AudioEffectChainQueryHdiSupportedChannelInfoFuzzTest,
     AudioEffectChainUpdateEffectBtOffloadSupportedFuzzTest,
     AudioEffectChainLoadEffectPropertiesFuzzTest,
     AudioEffectChainSetAudioEffectPropertyFuzzTest,
@@ -1261,12 +1258,14 @@ TestFuncs g_testFuncs = {
     AudioEnhanceChainUpdateExtraSceneTypeFuzzTest,
     SetAbsVolumeStateToEffectFuzzTest,
     ReleaseAudioEffectChainDynamicInnerFuzzTest,
-    EnhanceChainManagerGetAlgoConfigFuzzTest,
     QueryEffectChannelInfoInnerFuzzTest,
     EffectChainManagerExistAudioEffectChainInnerFuzzTest1,
     EffectChainManagerExistAudioEffectChainInnerFuzzTest2,
     EffectChainManagerExistAudioEffectChainInnerFuzzTest3,
     EnhanceChainManagerUpdatePropertyAndSendToAlgoFuzzTest,
+    EffectChainManagerSetEffectSystemVolumeFuzzTest,
+    IsChannelLayoutSupportedForDspEffectFuzzTest,
+    UpdateEarphoneProductFuzzTest,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)
@@ -1280,13 +1279,14 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
     g_dataSize = size;
     g_pos = 0;
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t len = sizeof(g_testFuncs) / sizeof(TestFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[g_count % len]();
+        g_count++;
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
+    g_count = g_count == len ? 0 : g_count;
 
     return true;
 }

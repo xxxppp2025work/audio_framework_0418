@@ -26,6 +26,7 @@
 #include <v1_0/audio_types.h>
 #include "audio_info.h"
 #include "adapter/i_device_manager.h"
+#include "util/callback_wrapper.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -63,8 +64,8 @@ typedef struct RemoteAdapterWrapper {
     std::mutex renderMtx_;
     std::mutex captureMtx_;
     int32_t routeHandle_ = -1;
-    std::unordered_map<uint32_t, IDeviceManagerCallback *> renderCallbacks_;
-    std::unordered_map<uint32_t, IDeviceManagerCallback *> captureCallbacks_;
+    std::unordered_map<uint32_t, std::shared_ptr<IDeviceManagerCallback>> renderCallbacks_;
+    std::unordered_map<uint32_t, std::shared_ptr<IDeviceManagerCallback>> captureCallbacks_;
     std::mutex renderCallbackMtx_;
     std::mutex captureCallbackMtx_;
     sptr<RemoteIAudioCallback> hdiCallback_ = nullptr;
@@ -81,7 +82,7 @@ public:
 
     void AllAdapterSetMicMute(bool isMute) override;
 
-    void SetAudioParameter(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
+    int32_t SetAudioParameter(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
     std::string GetAudioParameter(const std::string &adapterName, const AudioParamKey key,
         const std::string &condition) override;
@@ -90,15 +91,20 @@ public:
         int32_t streamId) override;
     int32_t SetInputRoute(const std::string &adapterName, DeviceType device, int32_t streamId,
         int32_t inputType) override;
+    void ReleaseOutputRoute(const std::string &adapterName) override;
     void SetMicMute(const std::string &adapterName, bool isMute) override;
     int32_t HandleEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
         const char *value, void *reserved) override;
     void RegistRenderSinkCallback(const std::string &adapterName, uint32_t hdiRenderId,
-        IDeviceManagerCallback *callback) override;
+        std::shared_ptr<IDeviceManagerCallback> callback) override;
     void RegistCaptureSourceCallback(const std::string &adapterName, uint32_t hdiCaptureId,
-        IDeviceManagerCallback *callback) override;
+        std::shared_ptr<IDeviceManagerCallback> callback) override;
+    void RegistAdapterManagerCallback(const std::string &adapterName,
+        IAudioSinkCallback *callback) override;
     void UnRegistRenderSinkCallback(const std::string &adapterName, uint32_t hdiRenderId) override;
     void UnRegistCaptureSourceCallback(const std::string &adapterName, uint32_t hdiCaptureId) override;
+    void UnRegistAdapterManagerCallback(const std::string &adapterName) override;
+    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
 
     void *CreateRender(const std::string &adapterName, void *param, void *deviceDesc, uint32_t &hdiRenderId) override;
     void DestroyRender(const std::string &adapterName, uint32_t hdiRenderId) override;
@@ -114,16 +120,23 @@ public:
 private:
     void InitAudioManager(void);
     std::shared_ptr<RemoteAdapterWrapper> GetAdapter(const std::string &adapterName, bool tryCreate = false);
+    int32_t LoadAdapterInner(const std::string &adapterName);
     int32_t SwitchAdapterDesc(const std::vector<RemoteAudioAdapterDescriptor> &descs, const std::string &adapterName);
     uint32_t GetPortId(RemoteAudioPortDirection portFlag);
     int32_t HandleStateChangeEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
         const char *value);
+    uint32_t ParseRenderId(const char *condition);
     int32_t HandleRenderParamEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
         const char *value);
     int32_t HandleCaptureParamEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
         const char *value);
+    int32_t HandleRouteEnableEvent(const std::string &adapterName, const AudioParamKey key, const char *condition,
+        const char *value, const std::string &contentDesStr);
     int32_t SetOutputPortPin(DeviceType outputDevice, RemoteAudioRouteNode &sink);
     int32_t SetInputPortPin(DeviceType inputDevice, RemoteAudioRouteNode &source);
+    void DestroyAllChannels(const std::string &adapterName);
+    int32_t HandleAdapterParamChangeEvent(const std::string &adapterName, const AudioParamKey key,
+        const char *condition, const char *value);
 
 private:
     static constexpr uint32_t MAX_AUDIO_ADAPTER_NUM = 5;
@@ -132,11 +145,17 @@ private:
     static constexpr int32_t PARAMS_STATE_NUM = 2;
     static constexpr char DAUDIO_DEV_TYPE_SPK = '1';
     static constexpr char DAUDIO_DEV_TYPE_MIC = '2';
+    static constexpr char ROUTE_ENABLE = '1';
+    static constexpr char ROUTE_DISABLE = '0';
 
     sptr<RemoteIAudioManager> audioManager_ = nullptr;
     std::mutex managerMtx_;
     std::unordered_map<std::string, std::shared_ptr<RemoteAdapterWrapper> > adapters_;
     std::mutex adapterMtx_;
+    std::unordered_set<std::string> adaptersLoaded_;
+    std::unordered_map<std::string, IAudioAdapterCallback*> adapterParamCallbacks_;
+    std::mutex adapterParamCallbackMtx_;
+    SinkCallbackWrapper callback_ = {};
 };
 
 } // namespace AudioStandard

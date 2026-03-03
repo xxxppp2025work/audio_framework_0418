@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2025 Huawei Device Co., Ltd.
+* Copyright (c) 2025-2026 Huawei Device Co., Ltd.
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
 * You may obtain a copy of the License at
@@ -23,14 +23,16 @@
 #include "i_core_service_provider.h"
 #include "core_service_provider_stub.h"
 #include "audio_core_service.h"
+#include "../fuzz_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
-
+FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
+static size_t g_count = 0;
 const size_t THRESHOLD = 10;
 
 typedef void (*TestFuncs)();
@@ -67,15 +69,15 @@ uint32_t GetArrLength(T& arr)
 void CoreServiceProviderWrapperFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
 }
 
 void UpdateSessionOperationFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t sessionId = GetData<uint32_t>();
     uint32_t operation = GetData<uint32_t>();
     uint32_t opMsg = GetData<uint32_t>();
@@ -85,8 +87,8 @@ void UpdateSessionOperationFuzzTest()
 void ReloadCaptureSessionFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t sessionId = GetData<uint32_t>();
     uint32_t operation = GetData<uint32_t>();
     coreServiceProviderWrapper.ReloadCaptureSession(sessionId, operation);
@@ -95,8 +97,8 @@ void ReloadCaptureSessionFuzzTest()
 void SetDefaultOutputDeviceFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     int32_t defaultOutputDevice = GetData<int32_t>();
     uint32_t sessionID = GetData<uint32_t>();
     int32_t streamUsage = GetData<int32_t>();
@@ -104,43 +106,44 @@ void SetDefaultOutputDeviceFuzzTest()
     coreServiceProviderWrapper.SetDefaultOutputDevice(defaultOutputDevice, sessionID, streamUsage, isRunning);
 }
 
-void GetAdapterNameBySessionIdFuzzTest()
+void GetModuleNameBySessionIdFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t sessionID = GetData<uint32_t>();
     std::string name = "abc";
-    coreServiceProviderWrapper.GetAdapterNameBySessionId(sessionID, name);
+    coreServiceProviderWrapper.GetModuleNameBySessionId(sessionID, name);
 }
 
 void GetProcessDeviceInfoBySessionIdFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t sessionId = GetData<uint32_t>();
     AudioDeviceDescriptor deviceInfo;
     bool reload = GetData<bool>();
     AudioStreamInfo info;
-    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, reload);
+    bool isUltraFast = false;
+    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast, reload);
 }
 
 void GenerateSessionIdFuzzTest()
 {
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
-    auto coreServiceWorker = new AudioCoreService::EventEntry(audioCoreService);
-    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker));
+    auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
+    CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t sessionId = GetData<uint32_t>();
     coreServiceProviderWrapper.GenerateSessionId(sessionId);
 }
 
-TestFuncs g_testFuncs[] = {
+vector<TestFuncs> g_testFuncs = {
     CoreServiceProviderWrapperFuzzTest,
     UpdateSessionOperationFuzzTest,
     ReloadCaptureSessionFuzzTest,
     SetDefaultOutputDeviceFuzzTest,
-    GetAdapterNameBySessionIdFuzzTest,
+    GetModuleNameBySessionIdFuzzTest,
     GetProcessDeviceInfoBySessionIdFuzzTest,
     GenerateSessionIdFuzzTest,
 };
@@ -157,13 +160,14 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     g_dataSize = size;
     g_pos = 0;
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t len = sizeof(g_testFuncs) / sizeof(g_testFuncs[0]);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[g_count % len]();
+        g_count++;
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
+    g_count = g_count == len ? 0 : g_count;
 
     return;
 }
@@ -177,6 +181,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
 
-    OHOS::AudioStandard::FuzzTest(data, size);
+    OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
     return 0;
 }

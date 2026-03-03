@@ -73,6 +73,7 @@ HWTEST_F(AudioSourceClockUnitTest, AudioSourceClockUnitTest_001, TestSize.Level1
 {
     EXPECT_EQ(srcClock_->sizePerPos_, 4);   // 4:data size
 
+    srcClock_->logTimestamp_ = 0;
     srcClock_->Renew(MOCK_POSITION_INC);
     EXPECT_TRUE(capturerClock_->timestamp_ == 0);
 
@@ -93,7 +94,7 @@ HWTEST_F(AudioSourceClockUnitTest, Init_001, TestSize.Level1)
 {
     AudioSampleFormat format = AudioSampleFormat::SAMPLE_U8;
     srcClock_->Init(MOCK_SAMPLE_RATE, format, MOCK_CHANNEL);
-    EXPECT_EQ(srcClock_->sizePerPos_, 2);
+    EXPECT_EQ(srcClock_->sizePerPos_, BYTE_SIZE_SAMPLE_U8 * MOCK_CHANNEL);
 }
 
 /**
@@ -105,7 +106,7 @@ HWTEST_F(AudioSourceClockUnitTest, Init_002, TestSize.Level1)
 {
     AudioSampleFormat format = AudioSampleFormat::SAMPLE_S24LE;
     srcClock_->Init(MOCK_SAMPLE_RATE, format, MOCK_CHANNEL);
-    EXPECT_EQ(srcClock_->sizePerPos_, 6);
+    EXPECT_EQ(srcClock_->sizePerPos_, BYTE_SIZE_SAMPLE_S24 * MOCK_CHANNEL);
 }
 
 /**
@@ -117,7 +118,7 @@ HWTEST_F(AudioSourceClockUnitTest, Init_003, TestSize.Level1)
 {
     AudioSampleFormat format = AudioSampleFormat::SAMPLE_S32LE;
     srcClock_->Init(MOCK_SAMPLE_RATE, format, MOCK_CHANNEL);
-    EXPECT_EQ(srcClock_->sizePerPos_, 8);
+    EXPECT_EQ(srcClock_->sizePerPos_, BYTE_SIZE_SAMPLE_S32 * MOCK_CHANNEL);
 }
 
 /**
@@ -129,7 +130,8 @@ HWTEST_F(AudioSourceClockUnitTest, Init_004, TestSize.Level1)
 {
     AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
     srcClock_->Init(MOCK_SAMPLE_RATE, format, MOCK_CHANNEL);
-    EXPECT_EQ(srcClock_->sizePerPos_, 4);
+    EXPECT_EQ(srcClock_->sizePerPos_, BYTE_SIZE_SAMPLE_S16 * MOCK_CHANNEL);
 }
+
 } // namespace AudioStandard
 } // namespace OHOS

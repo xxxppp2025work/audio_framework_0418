@@ -32,6 +32,9 @@
 #include "audio_policy_log.h"
 #include "audio_pnp_server.h"
 #include "audio_policy_server_handler.h"
+#ifdef USB_ENABLE
+#include "audio_usb_manager.h"
+#endif
 
 namespace OHOS {
 namespace AudioStandard {
@@ -239,7 +242,7 @@ int32_t AudioSocketThread::AudioAnahsDetectDevice(struct AudioPnpUevent *audioPn
             audioEvent.eventType);
         return SUCCESS;
     }
-    audioSocketEvent_.anahsName = audioEvent.anahsName;
+    UpdatePnpDeviceState(&audioEvent);
     return SUCCESS;
 }
 
@@ -250,7 +253,7 @@ int32_t AudioSocketThread::AudioAnalogHeadsetDetectDevice(struct AudioPnpUevent 
         AUDIO_ERR_LOG("audioPnpUevent is null!");
         return HDF_ERR_INVALID_PARAM;
     }
- 
+
     if (SetAudioPnpServerEventValue(&audioEvent, audioPnpUevent) != SUCCESS) {
         return ERROR;
     }
@@ -295,7 +298,7 @@ int32_t AudioSocketThread::AudioNnDetectDevice(struct AudioPnpUevent *audioPnpUe
             AUDIO_ERR_LOG("NN state is invalid");
             return HDF_ERR_INVALID_PARAM;
     }
-    
+
     // callback of bluetooth
     auto handle = DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
     if (handle == nullptr) {
@@ -336,7 +339,7 @@ int32_t AudioSocketThread::AudioDpDetectDevice(struct AudioPnpUevent *audioPnpUe
         audioEvent.name = switchNameStr.substr(portBegin + std::strlen("device_port="),
             switchNameStr.length() - portBegin - std::strlen("device_port="));
     }
-    
+
     auto addressBegin = switchNameStr.find("hdmi_audio");
     auto addressEnd = switchNameStr.find_first_of("device_port", portBegin);
     if (addressEnd != switchNameStr.npos) {
@@ -381,6 +384,37 @@ int32_t AudioSocketThread::AudioMicBlockDevice(struct AudioPnpUevent *audioPnpUe
     return SUCCESS;
 }
 
+#ifdef USB_ENABLE
+int32_t AudioSocketThread::AudioDetectUsbSoundCard(const AudioPnpUevent &audioPnpUevent)
+{
+    if (!audioPnpUevent.devPath || !audioPnpUevent.subSystem || !audioPnpUevent.action) {
+        return HDF_ERR_INVALID_PARAM;
+    }
+    CHECK_AND_RETURN_RET(strcmp(audioPnpUevent.subSystem, "sound") == 0, HDF_ERR_INVALID_PARAM);
+    string devPath{audioPnpUevent.devPath};
+    const char *strs[] {"/usb", "/sound/card", "/pcmC"};
+    size_t pos = 0;
+    for (const char *str : strs) {
+        pos = devPath.find(str, pos);
+        CHECK_AND_RETURN_RET(pos != string::npos, HDF_ERR_INVALID_PARAM);
+        pos += strlen(str);
+    }
+    AUDIO_INFO_LOG("devPath=%{public}s, action=%{public}s", audioPnpUevent.devPath, audioPnpUevent.action);
+    auto cardNumStr = devPath.substr(pos, devPath.find('D', pos) - pos);
+    if (strcmp(audioPnpUevent.action, "add") == 0) {
+        AudioUsbManager::GetInstance().NotifySoundCardChange(cardNumStr, true);
+    } else if (strcmp(audioPnpUevent.action, "remove") == 0) {
+        AudioUsbManager::GetInstance().NotifySoundCardChange(cardNumStr, false);
+    } else {
+        AUDIO_ERR_LOG("Invalid Action[%{public}s]", audioPnpUevent.action);
+        return ERROR;
+    }
+    AudioEvent audioEvent;
+    UpdatePnpDeviceState(&audioEvent);
+    return SUCCESS;
+}
+#endif
+
 int32_t AudioSocketThread::AudioHDMIDetectDevice(struct AudioPnpUevent *audioPnpUevent)
 {
     AudioEvent audioEvent = {0};
@@ -393,7 +427,7 @@ int32_t AudioSocketThread::AudioHDMIDetectDevice(struct AudioPnpUevent *audioPnp
         AUDIO_DEBUG_LOG("AudioHDMIDetectDevice fail");
         return HDF_ERR_INVALID_PARAM;
     }
- 
+
     if (strcmp(audioPnpUevent->switchState, "1") == 0) {
         audioEvent.eventType = PNP_EVENT_DEVICE_ADD;
     } else if (strcmp(audioPnpUevent->switchState, "0") == 0) {
@@ -403,15 +437,15 @@ int32_t AudioSocketThread::AudioHDMIDetectDevice(struct AudioPnpUevent *audioPnp
         return ERROR;
     }
     audioEvent.deviceType = PNP_DEVICE_HDMI_DEVICE;
- 
+
     std::string switchNameStr = audioPnpUevent->switchName;
- 
+
     auto portBegin = switchNameStr.find("device_port=");
     if (portBegin != switchNameStr.npos) {
         audioEvent.name = switchNameStr.substr(portBegin + std::strlen("device_port="),
             switchNameStr.length() - portBegin - std::strlen("device_port="));
     }
-    
+
     auto addressBegin = switchNameStr.find("hdmi_mipi_audio");
     auto addressEnd = switchNameStr.find_first_of("device_port", portBegin);
     if (addressEnd != switchNameStr.npos) {
@@ -419,7 +453,7 @@ int32_t AudioSocketThread::AudioHDMIDetectDevice(struct AudioPnpUevent *audioPnp
             addressEnd - addressBegin - std::strlen("hdmi_mipi_audio")-1);
         audioEvent.address = portId;
     }
- 
+
     if (audioEvent.address.empty()) {
         audioEvent.address = '0';
     }
@@ -456,13 +490,13 @@ bool AudioSocketThread::AudioPnpUeventParse(const char *msg, const ssize_t strLe
         const char *arrStrTmp[UEVENT_ARR_SIZE] = {
             UEVENT_ACTION, UEVENT_DEV_NAME, UEVENT_NAME, UEVENT_STATE, UEVENT_DEVTYPE,
             UEVENT_SUBSYSTEM, UEVENT_SWITCH_NAME, UEVENT_SWITCH_STATE, UEVENT_HDI_NAME,
-            UEVENT_ANAHS
+            UEVENT_ANAHS, UEVENT_DEVPATH,
         };
         const char **arrVarTmp[UEVENT_ARR_SIZE] = {
             &audioPnpUevent.action, &audioPnpUevent.devName, &audioPnpUevent.name,
             &audioPnpUevent.state, &audioPnpUevent.devType, &audioPnpUevent.subSystem,
             &audioPnpUevent.switchName, &audioPnpUevent.switchState, &audioPnpUevent.hidName,
-            &audioPnpUevent.anahsName
+            &audioPnpUevent.anahsName, &audioPnpUevent.devPath,
         };
         for (int count = 0; count < UEVENT_ARR_SIZE; count++) {
             if (strncmp(msgTmp, arrStrTmp[count], strlen(arrStrTmp[count])) == 0) {
@@ -477,6 +511,9 @@ bool AudioSocketThread::AudioPnpUeventParse(const char *msg, const ssize_t strLe
     if ((AudioAnalogHeadsetDetectDevice(&audioPnpUevent) == SUCCESS) ||
         (AudioHDMIDetectDevice(&audioPnpUevent) == SUCCESS) ||
         (AudioDpDetectDevice(&audioPnpUevent) == SUCCESS) ||
+#ifdef USB_ENABLE
+        (AudioDetectUsbSoundCard(audioPnpUevent) == SUCCESS) ||
+#endif
         (AudioAnahsDetectDevice(&audioPnpUevent) == SUCCESS) ||
         (AudioNnDetectDevice(&audioPnpUevent) == SUCCESS) ||
         (AudioMicBlockDevice(&audioPnpUevent) == SUCCESS)) {
@@ -492,7 +529,7 @@ int32_t AudioSocketThread::DetectAnalogHeadsetState(AudioEvent *audioEvent)
         AUDIO_ERR_LOG("audioEvent is null!");
         return ERROR;
     }
-    int8_t state = 0;
+    char state = '0';
     FILE *fp = fopen(SWITCH_STATE_PATH, "r");
     if (fp == NULL) {
         AUDIO_ERR_LOG("audio open switch state node fail, %{public}d", errno);
@@ -506,7 +543,7 @@ int32_t AudioSocketThread::DetectAnalogHeadsetState(AudioEvent *audioEvent)
         return ERROR;
     }
 
-    AudioSocketThread::SetAudioPnpUevent(audioEvent, state);
+    SetAudioPnpUevent(audioEvent, state);
 
     fclose(fp);
     return SUCCESS;

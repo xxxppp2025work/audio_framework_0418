@@ -347,7 +347,7 @@ int32_t TonePlayerImpl::GetSamples(uint16_t *freqs, int8_t *buffer, uint32_t req
                 *data = ((sample & 0xFF00) >> BIT8);
                 data++;
             } else {
-                result = *data + (static_cast<uint16_t>(sample) & 0xFF);
+                result = *data + (sample & 0xFF);
                 *data = result & 0xFF;
                 data++;
                 *data += (result >> BIT8) + ((sample & 0xFF00) >> BIT8);
@@ -493,6 +493,9 @@ bool TonePlayerImpl::InitToneWaveInfo()
 bool TonePlayerImpl::InitAudioRenderer()
 {
     processSize_ = (rendererOptions_.streamInfo.samplingRate * C20MS) / C1000MS;
+    if (rendererOptions_.rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        rendererOptions_.rendererInfo.toneFlag = true;
+    }
     audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions_);
     CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, false,
         "Renderer create failed");

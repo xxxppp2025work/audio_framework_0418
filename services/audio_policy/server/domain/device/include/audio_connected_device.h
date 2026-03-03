@@ -24,7 +24,6 @@
 #include <shared_mutex>
 #include "singleton.h"
 #include "audio_group_handle.h"
-#include "audio_manager_base.h"
 #include "audio_module_info.h"
 #include "audio_volume_config.h"
 #include "audio_errors.h"
@@ -77,14 +76,20 @@ public:
     std::shared_ptr<AudioDeviceDescriptor> GetUsbDeviceDescriptor(const std::string &address, const DeviceRole role);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
     void RegisterNameMonitorHelper();
+    bool IsEmpty();
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceByDeviceType(DeviceType type,
+        std::string networkId = LOCAL_NETWORK_ID);
 private:
     AudioConnectedDevice() {}
     ~AudioConnectedDevice() {}
+    void WriteDmDeviceChangedEvent(const DmDevice &dmDevice, bool isConnect);
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> connectedDevices_;
     std::mutex dmDeviceMtx_;
     std::unordered_map<std::string, DmDevice> dmDeviceMap_;
     std::shared_mutex mutex_;
+    std::shared_ptr<AudioDeviceDescriptor> defaultOutputDevice_ =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
 };
 }
 }

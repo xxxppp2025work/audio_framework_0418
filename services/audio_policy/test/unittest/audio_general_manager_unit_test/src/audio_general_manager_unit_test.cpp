@@ -228,7 +228,7 @@ HWTEST(AudioGeneralManagerUnitTest, AudioGeneralManager_012, TestSize.Level1)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = {audioDeviceDescriptor};
 
     auto ret = audioGeneralManagerPtr->SelectOutputDevice(audioDeviceDescriptors);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -247,7 +247,7 @@ HWTEST(AudioGeneralManagerUnitTest, AudioGeneralManager_013, TestSize.Level1)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = {audioDeviceDescriptor};
 
     auto ret = audioGeneralManagerPtr->SelectOutputDevice(audioDeviceDescriptors);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -447,7 +447,7 @@ HWTEST(AudioGeneralManagerUnitTest, AudioGeneralManager_023, TestSize.Level1)
     EXPECT_NE(audioGeneralManagerPtr, nullptr);
 
     int32_t ret = audioGeneralManagerPtr->SelectOutputDevice(audioRendererFilter,  audioDeviceDescriptors);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -466,6 +466,35 @@ HWTEST(AudioGeneralManagerUnitTest, AudioGeneralManager_024, TestSize.Level4)
 
     int32_t ret = audioGeneralManager->SetDeviceVolumeBehavior(networkId, deviceType, volumeBehavior);
     EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioGeneralManager.
+* @tc.number: SelectPrivateDevice_01
+* @tc.desc  : AudioGeneralManager::SelectPrivateDevice()
+*/
+HWTEST(AudioGeneralManagerUnitTest, SelectPrivateDevice_01, TestSize.Level1)
+{
+    auto audioGeneralManager = AudioGeneralManager::GetInstance();
+    EXPECT_NE(audioGeneralManager, nullptr);
+    DeviceType devType{DEVICE_TYPE_BLUETOOTH_A2DP};
+    std::string macAddress{"11:22:33:44"};
+    int32_t ret = audioGeneralManager->SelectPrivateDevice(devType, macAddress);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioGeneralManager.
+* @tc.number: ForceSelectDevice_01
+* @tc.desc  : AudioGeneralManager::ForceSelectDevice()
+*/
+HWTEST(AudioGeneralManagerUnitTest, ForceSelectDevice_01, TestSize.Level1)
+{
+    auto audioGeneralManager = AudioGeneralManager::GetInstance();
+    EXPECT_NE(audioGeneralManager, nullptr);
+    sptr<AudioRendererFilter> filter = new AudioRendererFilter();
+    int32_t ret = audioGeneralManager->ForceSelectDevice(DEVICE_TYPE_BLUETOOTH_SCO, "00:11", filter);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**

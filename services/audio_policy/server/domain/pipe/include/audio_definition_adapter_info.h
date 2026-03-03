@@ -110,6 +110,7 @@ struct PaPropInfo {
     std::string moduleName_ = STR_INITED;
     std::string fixedLatency_ = STR_INITED;
     std::string renderInIdleState_ = STR_INITED;
+    std::string busAddress_ = STR_INITED;
 };
 
 class PipeStreamPropInfo;
@@ -146,8 +147,10 @@ public:
     AudioPreloadType preloadAttr_ = PRELOAD_TYPE_UNKNOWN;
     uint32_t supportFlags_ = AUDIO_FLAG_NONE;
     uint32_t suspendIdleTimeout_ = DEFAULT_SUSPEND_TIME_IN_MS;
-    int32_t audioUsage_ = AUDIO_USAGE_NORMAL;
     bool supportEncodingEac3_ = false;
+    bool supportMultSupMode_ = false;
+    bool allUsbDeviceDisable_ = false;
+    std::set<std::pair<int32_t, int32_t>> disableUsbDeviceSet_ {};
 
     std::weak_ptr<PolicyAdapterInfo> adapterInfo_;
     std::list<std::shared_ptr<PipeStreamPropInfo>> streamPropInfos_ {};
@@ -165,9 +168,11 @@ public:
     void SelfCheck();
 
     std::string name_ = STR_INITED;
+    bool preload_ = false;
     DeviceType type_ = DEVICE_TYPE_NONE;
     AudioPin pin_ = AUDIO_PIN_NONE;
     DeviceRole role_ = DEVICE_ROLE_NONE;
+    std::string address_ = STR_INITED;
 
     std::weak_ptr<PolicyAdapterInfo> adapterInfo_;
     std::list<std::string> supportPipes_ {};
@@ -221,13 +226,21 @@ public:
 
     std::string GetVersion();
     std::shared_ptr<AdapterDeviceInfo> GetAdapterDeviceInfo(DeviceType type_, DeviceRole role_,
-        const std::string &networkId_, uint32_t flags, int32_t a2dpOffloadFlag = 0);
+        const std::string &networkId_, uint32_t flags, int32_t a2dpOffloadFlag = 0, std::string macAddress = "");
 
     void UpdateDynamicStreamProps(const std::string adapterName, const std::string &pipeName,
         const std::list<std::shared_ptr<PipeStreamPropInfo>> &streamProps);
     void ClearDynamicStreamProps(const std::string adapterName, const std::string &pipeName);
-    uint32_t GetConfigStreamPropsSize(const std::string adapterName, const std::string &pipeName) const;
-    uint32_t GetDynamicStreamPropsSize(const std::string adapterName, const std::string &pipeName) const;
+    uint32_t GetConfigStreamPropsSize(const std::string adapterName, const std::string &pipeName);
+    uint32_t GetDynamicStreamPropsSize(const std::string adapterName, const std::string &pipeName);
+
+    std::shared_ptr<PolicyAdapterInfo> GetAdapterInfo(AudioAdapterType adapterType);
+    void GetAudioAdapterInfos(std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> &adapterInfoMap);
+    void RegisterAdapter(std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr);
+    void UnregisterAdapter(AudioAdapterType type);
+    void RegisterStreamProperty(
+        AudioAdapterType adapterType, std::string pipeName, std::list<std::shared_ptr<PipeStreamPropInfo>> streamProps);
+    AudioPin DecideAudioPin(DeviceType type, DeviceRole role);
 
     std::weak_ptr<AdapterPipeInfo> pipeInfo_;
     std::list<std::string> supportDevices_ {};
@@ -246,6 +259,7 @@ private:
         std::unordered_map<std::string, std::shared_ptr<AdapterDeviceInfo>> &tmpDeviceInfoMap_);
 
     std::string version_ = STR_INITED;
+    std::mutex statusMutex_;
 };
 
 struct AudioSourceStrategyType {

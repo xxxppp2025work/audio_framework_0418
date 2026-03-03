@@ -108,6 +108,23 @@ HWTEST(AudioUtilsUnitTest, Trace_001, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test EncodingTypeStr  API
+* @tc.type  : FUNC
+* @tc.number: EncodingTypeStr_001
+* @tc.desc  : Test EncodingTypeStr API
+*/
+HWTEST(AudioUtilsUnitTest, EncodingTypeStr_001, TestSize.Level1)
+{
+    AudioEncodingType type = ENCODING_PCM;
+    std::string result = EncodingTypeStr(type);
+    EXPECT_EQ(result, "PCM");
+
+    type = ENCODING_INVALID;
+    result = EncodingTypeStr(type);
+    EXPECT_EQ(result, "INVALID");
+}
+
+/**
 * @tc.name  : Test PermissionUtil API
 * @tc.type  : FUNC
 * @tc.number: PermissionUtil_001
@@ -1210,14 +1227,14 @@ HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_006, TestSize.Level0
 * @tc.name  : Test AudioInfoDumpUtils::GetSourceName  API
 * @tc.type  : FUNC
 * @tc.number: AudioInfoDumpUtils_GetSourceName_007
-* @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return SOURCE_TYPE_LIVE
-*             when sourceType is others
+* @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT
+*             when sourceType is SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT
 */
 HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_007, TestSize.Level0)
 {
-    SourceType sourceType = SOURCE_TYPE_MAX;
+    SourceType sourceType = SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT;
     const std::string sourceName = AudioInfoDumpUtils::GetSourceName(sourceType);
-    EXPECT_EQ(sourceName, "UNKNOWN");
+    EXPECT_EQ(sourceName, "SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT");
 }
 
 /**
@@ -2735,35 +2752,6 @@ HWTEST(AudioUtilsUnitTest, MockPcmData_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test MockPcmData  API
-* @tc.type  : FUNC
-* @tc.number: MockPcmData_002
-* @tc.desc  : Test MockPcmData API
-*/
-HWTEST(AudioUtilsUnitTest, MockPcmData_002, TestSize.Level1)
-{
-    uint8_t buffer[0] = {};
-    size_t bufferLen = 0;
-    int32_t sampleRate = 44100;
-    int32_t channelCount = 2;
-    int32_t sampleFormat = 16;
-    std::string appName = "com.example.test";
-    uint32_t sessionId = 0;
-
-    std::shared_ptr<AudioLatencyMeasurement> audioLatencyMeasurement =
-        std::make_shared<AudioLatencyMeasurement>(sampleRate, channelCount, sampleFormat, appName, sessionId);
-
-    audioLatencyMeasurement->mockedTime_ = 2000;
-    bool ret = audioLatencyMeasurement->MockPcmData(buffer, bufferLen);
-    EXPECT_EQ(ret, false);
-
-    audioLatencyMeasurement->mockedTime_ = 2000;
-    audioLatencyMeasurement->format_ = SAMPLE_S32LE;
-    ret = audioLatencyMeasurement->MockPcmData(buffer, bufferLen);
-    EXPECT_EQ(ret, true);
-}
-
-/**
 * @tc.name  : Test UpdateClientTime  API
 * @tc.type  : FUNC
 * @tc.number: UpdateClientTime_001
@@ -2836,7 +2824,7 @@ HWTEST(AudioUtilsUnitTest, ShowTimestamp_001, TestSize.Level1)
 HWTEST(AudioUtilsUnitTest, ShowTimestamp_002, TestSize.Level1)
 {
     bool isRenderer = false;
-    LatencyMonitor latencyMonitor = LatencyMonitor::GetInstance();
+    LatencyMonitor &latencyMonitor = LatencyMonitor::GetInstance();
     latencyMonitor.extraStrLen_ = 1;
     latencyMonitor.UpdateDspTime("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     latencyMonitor.ShowTimestamp(isRenderer);
@@ -2851,7 +2839,7 @@ HWTEST(AudioUtilsUnitTest, ShowTimestamp_002, TestSize.Level1)
 HWTEST(AudioUtilsUnitTest, ShowTimestamp_003, TestSize.Level1)
 {
     bool isRenderer = true;
-    LatencyMonitor latencyMonitor = LatencyMonitor::GetInstance();
+    LatencyMonitor &latencyMonitor = LatencyMonitor::GetInstance();
     latencyMonitor.extraStrLen_ = 1;
     latencyMonitor.ShowTimestamp(isRenderer);
 }
@@ -2865,7 +2853,7 @@ HWTEST(AudioUtilsUnitTest, ShowTimestamp_003, TestSize.Level1)
 HWTEST(AudioUtilsUnitTest, ShowTimestamp_004, TestSize.Level1)
 {
     bool isRenderer = true;
-    LatencyMonitor latencyMonitor = LatencyMonitor::GetInstance();
+    LatencyMonitor &latencyMonitor = LatencyMonitor::GetInstance();
     latencyMonitor.extraStrLen_ = 1;
     latencyMonitor.UpdateDspTime("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     latencyMonitor.ShowTimestamp(isRenderer);
@@ -3489,5 +3477,45 @@ HWTEST(AudioUtilsUnitTest, GetStreamUsagesByVolumeType_001, TestSize.Level1)
     auto ret = VolumeUtils::GetStreamUsagesByVolumeType(STREAM_MUSIC);
     EXPECT_GE(ret.size(), 0);
 }
+
+/**
+* @tc.name  : Test GenerateAppsUidStr  API
+* @tc.type  : FUNC
+* @tc.number: GenerateAppsUidStr_001
+* @tc.desc  : Test GenerateAppsUidStr API
+*/
+HWTEST(AudioUtilsUnitTest, GenerateAppsUidStr_001, TestSize.Level1)
+{
+    std::unordered_set<int32_t> appsUid = { 20000001, 20000002 };
+    std::string ret = "";
+    ret = GenerateAppsUidStr(appsUid);
+    EXPECT_NE(ret, "");
+}
+
+/**
+ * @tc.name  : Test ConvertAudioRenderRateToSpeed API with normal rate
+ * @tc.type  : FUNC
+ * @tc.number: ConvertAudioRenderRateToSpeed_001
+ * @tc.desc  : Test ConvertAudioRenderRateToSpeed API with RENDER_RATE_NORMAL
+ */
+HWTEST(AudioUtilsUnitTest, ConvertAudioRenderRateToSpeed_001, TestSize.Level1)
+{
+    AudioRendererRate renderRate = RENDER_RATE_NORMAL;
+    float ret = ConvertAudioRenderRateToSpeed(renderRate);
+    EXPECT_FLOAT_EQ(ret, 1.0f);
+
+    renderRate = RENDER_RATE_DOUBLE;
+    ret = ConvertAudioRenderRateToSpeed(renderRate);
+    EXPECT_FLOAT_EQ(ret, 2.0f);
+
+    renderRate = RENDER_RATE_HALF;
+    ret = ConvertAudioRenderRateToSpeed(renderRate);
+    EXPECT_FLOAT_EQ(ret, 0.5f);
+
+    renderRate = static_cast<AudioRendererRate>(999);
+    ret = ConvertAudioRenderRateToSpeed(renderRate);
+    EXPECT_FLOAT_EQ(ret, 1.0f);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

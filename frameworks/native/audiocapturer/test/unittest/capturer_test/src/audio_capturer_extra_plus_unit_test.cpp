@@ -118,7 +118,7 @@ public:
     bool StartAudioStream(StateChangeCmdType cmdType,
         AudioStreamDeviceChangeReasonExt reason) override { return true; }
     IAudioStream::StreamClass GetStreamClass() override { return IAudioStream::FAST_STREAM; }
-    void GetAudioPipeType(AudioPipeType &pipeType) override { pipeType = PIPE_TYPE_LOWLATENCY_IN; }
+    void GetAudioPipeType(AudioPipeType &pipeType) override { pipeType = PIPE_TYPE_IN_LOWLATENCY; }
     RestoreStatus SetRestoreStatus(RestoreStatus restoreStatus) override { return restoreStatus; }
 };
 
@@ -135,7 +135,7 @@ public:
     bool StartAudioStream(StateChangeCmdType cmdType,
         AudioStreamDeviceChangeReasonExt reason) override { return true; }
     IAudioStream::StreamClass GetStreamClass() override { return IAudioStream::FAST_STREAM; }
-    void GetAudioPipeType(AudioPipeType &pipeType) override { pipeType = PIPE_TYPE_CALL_IN; }
+    void GetAudioPipeType(AudioPipeType &pipeType) override { pipeType = PIPE_TYPE_IN_VOIP; }
     RestoreStatus SetRestoreStatus(RestoreStatus restoreStatus) override { return restoreStatus; }
 };
 
@@ -273,7 +273,7 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_MISCELLANEOUS_003, TestSize.Level1)
     capturer->WriteOverflowEvent();
 
     capturer->audioPolicyServiceDiedCallback_ = std::make_shared<CapturerPolicyServiceDiedCallbackTestStub>();
-    auto status = capturer->RemoveCapturerPolicyServiceDiedCallback();
+    auto status = capturer->RemoveCapturerPolicyServiceDiedCallback(capturer->audioStream_);
     EXPECT_EQ(status, 0);
 
     IAudioStream::SwitchInfo info;
@@ -294,7 +294,7 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_MISCELLANEOUS_003, TestSize.Level1)
     RestoreInfo restoreInfo;
     capturer->audioInterruptCallback_ = std::make_unique<AudioCapturerInterruptCallbackImpl>(nullptr);
     auto switchResult = capturer->SwitchToTargetStream(IAudioStream::StreamClass::VOIP_STREAM, restoreInfo);
-    EXPECT_EQ(switchResult, false);
+    EXPECT_EQ(switchResult, true);
 }
 
 /**

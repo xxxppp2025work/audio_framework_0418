@@ -37,7 +37,7 @@ public:
     int32_t StartRender(uint32_t streamIndex) override;
     int32_t StartRenderWithSyncId(uint32_t streamIndex, const int32_t &syncId) override;
     int32_t StopRender(uint32_t streamIndex) override;
-    int32_t PauseRender(uint32_t streamIndex) override;
+    int32_t PauseRender(uint32_t streamIndex, bool isStandby = false) override;
     int32_t GetStreamCount() const noexcept override;
     int32_t TriggerStartIfNecessary() override;
     int32_t CreateCapturer(AudioProcessConfig processConfig, std::shared_ptr<ICapturerStream> &stream) override;
@@ -45,6 +45,7 @@ public:
     int32_t AddUnprocessStream(int32_t appUid) override;
     uint64_t GetLatency() noexcept override;
     void GetAllSinkInputs(std::vector<SinkInput> &sinkInputs) override;
+    int32_t GetSessionIdAndRemove(uint32_t paIndex, uint32_t &sessionId) override;
 private:
     int32_t GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t sessionId, std::string &deviceName);
     // audio channel index

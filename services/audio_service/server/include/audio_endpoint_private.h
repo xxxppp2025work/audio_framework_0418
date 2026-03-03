@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -60,8 +60,7 @@ public:
     AudioEndpointInner(EndpointType type, uint64_t id, AudioMode audioMode);
     ~AudioEndpointInner();
 
-    bool Config(const AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo,
-                AudioStreamType streamType) override;
+    bool Config(const AudioEndpointConfig &endpointConfig) override;
     bool StartDevice(EndpointStatus preferredState = INVALID,
         int64_t delayStopTime_ = INVALID_DELAY_STOP_HDI_TIME_NO_RUNNING_NS);
     void HandleStartDeviceFailed();
@@ -71,6 +70,8 @@ public:
     int32_t OnStart(IAudioProcessStream *processStream) override;
     // when audio process pause.
     int32_t OnPause(IAudioProcessStream *processStream) override;
+    // when audio process mute change.
+    int32_t OnStreamMute(IAudioProcessStream *processStream, bool mute) override;
 
     /**
      * Call LinkProcessStream when first create process or link other process with this endpoint.
@@ -82,9 +83,6 @@ public:
      *   case5: endpointStatus_ = RUNNING; RUNNING-->RUNNING
     */
     int32_t LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking = true) override;
-    void AddEndpointStreamVolume(IAudioProcessStream *processStream);
-    void LinkProcessStreamExt(IAudioProcessStream *processStream,
-    const std::shared_ptr<OHAudioBufferBase>& processBuffer);
 
     int32_t UnlinkProcessStream(IAudioProcessStream *processStream) override;
 
@@ -125,9 +123,14 @@ public:
     void BindCore();
     
     void CheckWakeUpTime(int64_t &wakeUpTime);
+    void UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus);
 
     int32_t AddCaptureInjector(const uint32_t &sinkPortIndex, const SourceType &sourceType) override;
     int32_t RemoveCaptureInjector(const uint32_t &sinkPortIndex, const SourceType &sourceType) override;
+    void StopByRestore(const RestoreInfo &restoreInfo) override;
+    
+    // This func is a virtual sync func, we can continully calculate frame rate and time even sink stoped
+    void UpdateVirtualDeviceHandleInfo();
 private:
     AudioProcessConfig GetInnerCapConfig();
     void StartThread(const IAudioSinkAttr &attr);
@@ -135,16 +138,15 @@ private:
     void MixToDupStream(const std::vector<AudioStreamData> &srcDataList, int32_t innerCapId);
     bool ConfigInputPoint(const AudioDeviceDescriptor &deviceInfo);
     int32_t PrepareDeviceBuffer(const AudioDeviceDescriptor &deviceInfo);
+    void InitTransBuffer();
     int32_t GetAdapterBufferInfo(const AudioDeviceDescriptor &deviceInfo);
     void ReSyncPosition();
     void RecordReSyncPosition();
     void InitAudiobuffer(bool resetReadWritePos);
     void ProcessData(const std::vector<AudioStreamData> &srcDataList, const AudioStreamData &dstData);
-    void ProcessSingleData(const AudioStreamData &srcData, const AudioStreamData &dstData, bool applyVol);
     void ResetZeroVolumeState();
     void HandleZeroVolumeStartEvent();
     void HandleZeroVolumeStopEvent();
-    void HandleRendererDataParams(const AudioStreamData &srcData, const AudioStreamData &dstData, bool applyVol = true);
     void ZeroVolumeCheck(const int32_t vol);
     int64_t GetPredictNextReadTime(uint64_t posInFrame);
     int64_t GetPredictNextWriteTime(uint64_t posInFrame);
@@ -166,7 +168,8 @@ private:
     bool CheckAllBufferReady(int64_t checkTime, uint64_t curWritePos);
     void WaitAllProcessReady(uint64_t curWritePos);
     void CheckSyncInfo(uint64_t curWritePos);
-    void CheckJank(uint64_t curWritePos);
+    void RecordCheckSyncInfo(uint64_t curReadPos);
+    void CheckJank(uint64_t curWPos);
     bool ProcessToEndpointDataHandle(uint64_t curWritePos, std::function<void()> &moveClientIndex);
     void ProcessToDupStream(const std::vector<AudioStreamData> &audioDataList, AudioStreamData &dstStreamData,
         int32_t innerCapId);
@@ -183,25 +186,25 @@ private:
     void GetAllReadyProcessDataSub(size_t i,
         std::vector<AudioStreamData> &audioDataList, uint64_t curRead, std::function<void()> &moveClientIndex);
     std::string GetStatusStr(EndpointStatus status);
+    void ResetRingBuffer(RingBufferWrapper &ringBuffer, bool mute);
 
     bool IsNearlinkAbsVolSupportStream(DeviceType deviceType, AudioVolumeType volumeType);
-
     void WriteToProcessBuffers(const BufferDesc &readBuf);
-
     int32_t ReadFromEndpoint(uint64_t curReadPos);
     bool KeepWorkloopRunning();
 
     void EndpointWorkLoopFuc();
     void RecordEndpointWorkLoopFuc();
+    void ProcessPriorityResult(bool setPriorityResult);
 
     // Call GetMmapHandlePosition in ipc may block more than a cycle, call it in another thread.
     void AsyncGetPosTime();
     bool DelayStopDevice();
 
     std::shared_ptr<IAudioRenderSink> GetFastSink(const AudioDeviceDescriptor &deviceInfo, EndpointType type);
-    std::shared_ptr<IAudioCaptureSource> GetFastSource(const std::string &networkId, EndpointType type,
-        IAudioSourceAttr &attr);
-    void InitSinkAttr(IAudioSinkAttr &attr, const AudioDeviceDescriptor &deviceInfo);
+    std::shared_ptr<IAudioCaptureSource> GetFastSource(const std::string &networkId, EndpointType type);
+    IAudioSinkAttr InitSinkAttr(const AudioEndpointConfig &endpointConfig);
+    IAudioSourceAttr InitSourceAttr(const AudioDeviceDescriptor &deviceInfo);
 
     void InitLatencyMeasurement();
     void DeinitLatencyMeasurement();
@@ -218,20 +221,14 @@ private:
     void WriteMuteDataSysEvent(uint8_t *buffer, size_t bufferSize, int32_t index);
     bool IsInvalidBuffer(uint8_t *buffer, size_t bufferSize, AudioSampleFormat format);
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
-    void HandleMuteWriteData(BufferDesc &bufferDesc, int32_t index);
     int32_t CreateDupBufferInner(int32_t innerCapId);
     int32_t WriteDupBufferInner(const BufferDesc &bufferDesc, int32_t innerCapId);
-    bool PrepareRingBuffer(size_t i, uint64_t curRead, RingBufferWrapper& ringBuffer);
     void SetupMoveCallback(size_t i, uint64_t curRead, const RingBufferWrapper& ringBuffer,
         std::function<void()>& moveClientIndex);
     void AddProcessStreamToList(IAudioProcessStream *processStream,
         const std::shared_ptr<OHAudioBufferBase> &processBuffer);
     void CheckAudioHapticsSync(uint64_t curWritePos);
     bool IsBufferDataInsufficient(int32_t readableDataFrame, uint32_t spanSizeInFrame);
-    bool NeedUseTempBuffer(const RingBufferWrapper &ringBuffer, size_t spanSizeInByte);
-    void PrepareStreamDataBuffer(size_t i, size_t spanSizeInByte,
-        RingBufferWrapper &ringBuffer, AudioStreamData &streamData);
-
     int32_t WriteDupBufferInnerForWriteModeInner(const BufferDesc &bufferDesc, int32_t innerCapId);
     int32_t WriteDupBufferInnerForCallbackModeInner(const BufferDesc &bufferDesc, int32_t innerCapId);
 
@@ -249,6 +246,13 @@ private:
     int32_t LimitMixData(float *inBuff, float *outBuff, const size_t bufLength,
                          const AudioStreamInfo &streamInfo);
     void InjectToCaptureDataProc(const BufferDesc &readBuf);
+    void AddEndpointStreamVolume(IAudioProcessStream *processStream);
+    void LinkProcessStreamExt(IAudioProcessStream *processStream,
+        const std::shared_ptr<OHAudioBufferBase>& processBuffer);
+    void NotifyStreamChange(StreamChangeType change,
+        IAudioProcessStream *processStream, RendererState state, bool mute = false);
+    AudioEndpointInner::VolumeResult ConstructEnforcedToneVolume();
+
 private:
     static constexpr int64_t ONE_MILLISECOND_DURATION = 1000000; // 1ms
     static constexpr int64_t TWO_MILLISECOND_DURATION = 2000000; // 2ms
@@ -271,13 +275,15 @@ private:
         FAST_SINK_TYPE_NORMAL,
         FAST_SINK_TYPE_REMOTE,
         FAST_SINK_TYPE_VOIP,
-        FAST_SINK_TYPE_BLUETOOTH
+        FAST_SINK_TYPE_BLUETOOTH,
+        FAST_SINK_TYPE_ARM_USB
     };
     enum FastSourceType {
         NONE_FAST_SOURCE = 0,
         FAST_SOURCE_TYPE_NORMAL,
         FAST_SOURCE_TYPE_REMOTE,
-        FAST_SOURCE_TYPE_VOIP
+        FAST_SOURCE_TYPE_VOIP,
+        FAST_SOURCE_TYPE_ARM_USB
     };
     enum ZeroVolumeState : uint32_t {
         INACTIVE = 0,
@@ -293,7 +299,6 @@ private:
     std::mutex listLock_;
     std::vector<IAudioProcessStream *> processList_;
     std::vector<std::shared_ptr<OHAudioBufferBase>> processBufferList_;
-    std::vector<std::vector<uint8_t>> processTmpBufferList_;
 
     std::atomic<bool> isInited_ = false;
 
@@ -310,6 +315,7 @@ private:
     std::unique_ptr<uint8_t []> dupBuffer_ = nullptr;
     FILE *dumpC2SDup_ = nullptr; // client to server inner-cap dump file
     std::string dupDumpName_ = "";
+    std::string endpointName_ = "";
 
     uint32_t fastRenderId_ = HDI_INVALID_ID;
     uint32_t fastCaptureId_ = HDI_INVALID_ID;
@@ -325,13 +331,15 @@ private:
     uint32_t dstTotalSizeInframe_ = 0;
     uint32_t dstSpanSizeInframe_ = 0;
     uint32_t dstByteSizePerFrame_ = 0;
+    size_t dstSpanSizeInByte_ = 0;
+    std::unique_ptr<uint8_t []> transBuffer_ = nullptr;
     uint32_t syncInfoSize_ = 0;
     int64_t lastWriteTime_ = 0; // ns
     std::shared_ptr<OHAudioBuffer> dstAudioBuffer_ = nullptr;
 
     std::atomic<EndpointStatus> endpointStatus_ = INVALID;
     bool isStarted_ = false;
-    int64_t delayStopTime_ = INT64_MAX;
+    std::atomic<int64_t> delayStopTime_ = INT64_MAX;
     int64_t zeroVolumeStartTime_ = INT64_MAX;
     ZeroVolumeState zeroVolumeState_ = INACTIVE;
 
@@ -352,9 +360,14 @@ private:
     bool isDeviceRunningInIdel_ = true; // will call start sink when linked.
     bool needReSyncPosition_ = true;
     FILE *dumpHdi_ = nullptr;
-    std::string dumpHdiName_ = "";
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
+    std::string dumpHdiName_ = "";
+
+    bool signalDetected_ = false;
+    bool latencyMeasEnabled_ = false;
+    size_t detectedTime_ = 0;
+    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
 
     // for get amplitude
     float maxAmplitude_ = 0;
@@ -363,14 +376,10 @@ private:
     bool startUpdate_ = false;
     int renderFrameNum_ = 0;
 
-    bool signalDetected_ = false;
-    bool latencyMeasEnabled_ = false;
-    size_t detectedTime_ = 0;
-    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
     std::unordered_map<int32_t, CaptureInfo> fastCaptureInfos_;
     bool coreBinded_ = false;
     bool isExistLoopback_ = false;
-    int32_t audioHapticsSyncId_ = false;
+    int32_t audioHapticsSyncId_ = 0;
 
     std::mutex injectLock_; // protect isNeedInject_、injectSinkPortIdx_
     bool isNeedInject_ = false;
@@ -382,6 +391,14 @@ private:
     std::vector<uint8_t> rendererConvBuffer_; // reuse for resample proc, 7.5k, need consider free
     std::vector<uint8_t> captureConvBuffer_;  // reuse for limit proc, 7.5k, need consider free
     std::shared_ptr<AudioLimiter> limiter_ = nullptr;
+
+    // for inject dump pcm
+    FILE *dumpPeekDup_ = nullptr; // client to inject peek dump file
+    FILE *dumpMixDup_ = nullptr; // client to inject mix dump file
+    std::string dupPeekName_ = "";
+    std::string dupMixName_ = "";
+
+    std::mutex startStatusLock_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

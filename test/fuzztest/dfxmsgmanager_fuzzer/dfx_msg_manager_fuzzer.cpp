@@ -88,7 +88,6 @@ const vector<RendererStage> RendererStageVec = {
     RENDERER_STAGE_START_FAIL,
     RENDERER_STAGE_PAUSE_OK,
     RENDERER_STAGE_STOP_OK,
-    RENDERER_STAGE_STOP_BY_RELEASE,
     RENDERER_STAGE_STANDBY_BEGIN,
     RENDERER_STAGE_STANDBY_END,
     RENDERER_STAGE_SET_VOLUME_ZERO,
@@ -173,7 +172,7 @@ void HandleToHiSysEventFuzzTest()
     dfxMsgManager.HandleToHiSysEvent(msg);
 }
 
-void GetAdapterNameBySessionIdFuzzTest()
+void GetModuleNameBySessionIdFuzzTest()
 {
     DfxMsgManager &dfxMsgManager = DfxMsgManager::GetInstance();
     DfxMessage msg;
@@ -338,7 +337,7 @@ TestFuncs g_testFuncs[] = {
     ProcessInnerFuzzTest,
     EnqueueFuzzTest,
     HandleToHiSysEventFuzzTest,
-    GetAdapterNameBySessionIdFuzzTest,
+    GetModuleNameBySessionIdFuzzTest,
     WriteInterruptMsgFuzzTest,
     WritePlayAudioStatsEventFuzzTest,
     OnHandleFuzzTest,

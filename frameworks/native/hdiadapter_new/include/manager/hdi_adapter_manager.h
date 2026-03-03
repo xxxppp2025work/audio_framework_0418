@@ -27,6 +27,7 @@
 #include "adapter/i_device_manager.h"
 #include "util/callback_wrapper.h"
 #include "util/kv_pair.h"
+#include "audio_engine_callback_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -48,15 +49,16 @@ public:
     void ReleaseDeviceManager(HdiDeviceManagerType type);
 
     uint32_t GetId(HdiIdBase base, HdiIdType type, const std::string &info = HDI_ID_INFO_DEFAULT,
-        bool isResident = false);
+        bool isResident = false, bool tryCreate = true);
     uint32_t GetRenderIdByDeviceClass(const std::string &deviceClass, const std::string &info = HDI_ID_INFO_DEFAULT,
-        bool isResident = false);
+        bool isResident = false, bool tryCreate = true);
     uint32_t GetCaptureIdByDeviceClass(const std::string &deviceClass, const SourceType sourceType,
-        const std::string &info = HDI_ID_INFO_DEFAULT, bool isResident = false);
+        const std::string &info = HDI_ID_INFO_DEFAULT, bool isResident = false, bool tryCreate = true);
     void ReleaseId(uint32_t &id);
 
     std::shared_ptr<IAudioRenderSink> GetRenderSink(uint32_t renderId, bool tryCreate = false);
     std::shared_ptr<IAudioCaptureSource> GetCaptureSource(uint32_t captureId, bool tryCreate = false);
+    std::shared_ptr<IAudioRenderSink> GetAuxiliarySink();
 
     int32_t LoadAdapter(HdiDeviceManagerType type, const std::string &adapterName);
     void UnloadAdapter(HdiDeviceManagerType type, const std::string &adapterName, bool force = false);
@@ -85,7 +87,21 @@ public:
         sinkPrestoreInfo_.Set(infoKey, info);
     }
 
+    template<typename T>
+    int32_t GetSinkPrestoreInfo(const std::string infoKey, T &info)
+    {
+        return sinkPrestoreInfo_.Get(infoKey, info);
+    }
+
+    void EraseSinkPrestoreInfo(const std::string infoKey)
+    {
+        sinkPrestoreInfo_.Erase(infoKey);
+    }
+
     void DumpInfo(std::string &dumpString);
+
+    int32_t GetCurrentOutputPipeChangeInfos(std::vector<std::shared_ptr<AudioOutputPipeInfo>> &pipeChangeInfos);
+    int32_t GetCurrentInputPipeChangeInfos(std::vector<std::shared_ptr<AudioInputPipeInfo>> &pipeChangeInfos);
 
 private:
     HdiAdapterManager() = default;
@@ -99,7 +115,11 @@ private:
     void DecRefCount(uint32_t id);
     void DoRegistSinkCallback(uint32_t id, std::shared_ptr<IAudioRenderSink> sink);
     void DoRegistSourceCallback(uint32_t id, std::shared_ptr<IAudioCaptureSource> source);
-    void DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> sink);
+    void DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> sink, uint32_t type);
+
+    void ProcessIdUseCount(uint32_t id, bool isResident, bool tryCreate);
+
+    void SetRemoteHdiInvalidState(HdiDeviceManagerType type, const std::string &networkId, bool force);
 
 private:
     std::unordered_map<uint32_t, RenderSinkInfo> renderSinks_;

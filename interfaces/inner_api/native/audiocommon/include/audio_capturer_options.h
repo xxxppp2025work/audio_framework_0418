@@ -45,6 +45,9 @@ struct AudioCapturerOptions {
     AudioCapturerInfo capturerInfo;
     AudioPlaybackCaptureConfig playbackCaptureConfig;
     AudioSessionStrategy strategy = { AudioConcurrencyMode::INVALID };
+    AudioDeviceDescriptor preferredInputDevice;
+    AudioStreamInfo micInStreamInfo;
+    AudioStreamInfo ecStreamInfo;
 };
 }  //namespace AudioStandard
 }  //namespace OHOS

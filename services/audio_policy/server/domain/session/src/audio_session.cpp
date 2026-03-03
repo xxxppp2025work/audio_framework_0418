@@ -236,6 +236,7 @@ int32_t AudioSession::Deactivate()
 
     streamsInSession_.clear();
     needToFetch_ = false;
+    isMuteSuggestionEnabled_ = false;
     AUDIO_INFO_LOG("Audio session state change: pid %{public}d, state %{public}d",
         callerPid_, static_cast<int32_t>(state_));
     return SUCCESS;
@@ -294,7 +295,7 @@ int32_t AudioSession::EnableVoipStreamsDefaultOutputDevice()
     return success ? SUCCESS : ret;
 }
 
-int32_t AudioSession::EnableDefaultDevice()
+int32_t AudioSession::EnableDefaultDevice(bool forceFetch)
 {
     if (!IsSessionDefaultDeviceEnabled()) {
         return SUCCESS;
@@ -303,7 +304,7 @@ int32_t AudioSession::EnableDefaultDevice()
     int32_t ret = deviceManager_.SetDefaultOutputDevice(defaultDeviceType_, fakeStreamId_,
         GetStreamUsageInner(), true);
     AUDIO_INFO_LOG("enable default output device for session %d, ret is %d", fakeStreamId_, ret);
-    if (ret == NEED_TO_FETCH) {
+    if (ret == NEED_TO_FETCH || forceFetch) {
         needToFetch_ = true;
         ret = SUCCESS;
     }
@@ -367,7 +368,7 @@ bool AudioSession::IsLegalDevice(const DeviceType deviceType)
             (deviceType == DEVICE_TYPE_DEFAULT);
 }
 
-int32_t AudioSession::SetSessionDefaultOutputDevice(const DeviceType &deviceType)
+int32_t AudioSession::SetSessionDefaultOutputDevice(const DeviceType &deviceType, bool forceFetch)
 {
     AUDIO_INFO_LOG("The session default output device is set to %{public}d", deviceType);
     if (!IsLegalDevice(deviceType)) {
@@ -377,7 +378,7 @@ int32_t AudioSession::SetSessionDefaultOutputDevice(const DeviceType &deviceType
 
     defaultDeviceType_ = deviceType;
 
-    return EnableDefaultDevice();
+    return EnableDefaultDevice(forceFetch);
 }
 
 void AudioSession::GetSessionDefaultOutputDevice(DeviceType &deviceType)
@@ -396,41 +397,16 @@ bool AudioSession::IsStreamContainedInCurrentSession(const uint32_t &streamId)
     return false;
 }
 
-bool AudioSession::IsDeviceContainedInVector(std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices,
+bool AudioSession::IsRecommendToStopAudio(AudioStreamDeviceChangeReason changeReason,
     const std::shared_ptr<AudioDeviceDescriptor> desc)
 {
-    return std::find(devices.begin(), devices.end(), desc) != devices.end();
-}
-
-bool AudioSession::IsCurrentDevicePrivateDevice(const std::shared_ptr<AudioDeviceDescriptor> desc)
-{
-    return IsDeviceContainedInVector(deviceManager_.GetCommRenderPrivacyDevices(), desc) ||
-        IsDeviceContainedInVector(deviceManager_.GetMediaRenderPrivacyDevices(), desc);
-}
-
-bool AudioSession::IsRecommendToStopAudio(
-    AudioStreamDeviceChangeReason changeReason,
-    const std::shared_ptr<AudioDeviceDescriptor> descriptor)
-{
-    bool ret = false;
-
-    if ((changeReason == AudioStreamDeviceChangeReason::OVERRODE) || (descriptor == nullptr)) {
-        return ret;
-    }
-
-    if (IsCurrentDevicePrivateDevice(std::make_shared<AudioDeviceDescriptor>(deviceDescriptor_)) &&
-        (!IsCurrentDevicePrivateDevice(descriptor))) {
-        ret = true;
-    }
-
-    deviceDescriptor_ = AudioDeviceDescriptor(descriptor);
-    return ret;
+    return changeReason == AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE;
 }
 
 bool AudioSession::IsSessionOutputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> desc)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, true, "input device desc is nullptr");
-    return deviceDescriptor_.IsSameDeviceDescPtr(desc);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "input device desc is nullptr");
+    return !deviceDescriptor_.IsSameDeviceDescPtr(desc);
 }
 
 bool AudioSession::IsSessionInputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> desc)
@@ -444,6 +420,23 @@ bool AudioSession::IsSessionInputDeviceChanged(const std::shared_ptr<AudioDevice
 StreamUsage AudioSession::GetSessionStreamUsage()
 {
     return GetStreamUsageInner();
+}
+
+StreamUsage AudioSession::GetAudioSessionStreamUsageForDevice()
+{
+    StreamUsage streamUsage = GetStreamUsageInner();
+    if (streamUsage != StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION) {
+        return streamUsage;
+    }
+    
+    for (const auto& iter : streamsInSession_) {
+        if (iter.audioFocusType.streamType == STREAM_RING) {
+            AUDIO_INFO_LOG("pid [%{public}d] ringtone exists", callerPid_);
+            return iter.streamUsage;
+        }
+    }
+
+    return streamUsage;
 }
 
 bool AudioSession::IsBackGroundApp(void)
@@ -470,6 +463,16 @@ void AudioSession::MarkSystemApp(void)
 bool AudioSession::IsSystemApp(void) const
 {
     return isSystemApp_;
+}
+
+void AudioSession::EnableMuteSuggestionWhenMixWithOthers(bool enable)
+{
+    isMuteSuggestionEnabled_ = enable;
+}
+
+bool AudioSession::IsMuteSuggestionWhenMixEnabled()
+{
+    return isMuteSuggestionEnabled_;
 }
 
 } // namespace AudioStandard

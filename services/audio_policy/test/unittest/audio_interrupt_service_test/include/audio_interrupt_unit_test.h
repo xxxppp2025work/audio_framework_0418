@@ -19,6 +19,7 @@
 #include "gtest/gtest.h"
 #include "audio_interrupt_service.h"
 #include "audio_session_state_monitor.h"
+#include "audio_interrupt_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -64,6 +65,7 @@ public:
     void SetUp(void);
     // TearDown: Called after each test cases
     void TearDown(void);
+    void ThreadRun();
 
 private:
     std::shared_ptr<AudioInterruptService> audioInterruptService_ = nullptr;

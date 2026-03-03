@@ -48,6 +48,7 @@ public:
     void SetExtraSceneType(const std::string &extraSceneType);
     void SetFoldState(const std::string &foldState);
     void SetLidState(const std::string &lidState);
+    void SetSystemLoadState(const std::string &systemLoadState);
     void SetEffectCurrSceneType(AudioEffectScene currSceneType);
     void SetSpatializationSceneType(AudioSpatializationSceneType spatializationSceneType);
     void SetSpatializationEnabled(bool enabled);
@@ -73,13 +74,17 @@ public:
     void SetSpatialDeviceType(AudioSpatialDeviceType spatialDeviceType);
     int32_t SetEffectProperty(const std::string &effect, const std::string &property);
     void SetStreamUsage(const int32_t streamUsage);
-    void GetInputChannelInfo(uint32_t &channels, uint64_t &channelLayout);
     int32_t updatePrimaryChannel();
+    void GetInputChannelInfo(uint32_t &channels, uint64_t &channelLayout);
     bool CheckChannelLayoutByReplyInfo(AudioEffectTransInfo info);
     void SetCurrChannelNoCheck(const uint32_t channel);
     void SetCurrChannelLayoutNoCheck(const uint64_t channelLayout);
     void updateDumpName();
     void SetAbsVolumeStateToEffectChain(const bool absVolumeState);
+    void SetEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+    void SetOutdoorMode(const std::string &outdoorMode);
+    void SetSuperLoudnessMode(const std::string &superLoudnessMode);
+    bool IsEffectChainFading();
 private:
     AudioEffectConfig GetIoBufferConfig();
     void ReleaseEffectChain();
@@ -88,6 +93,7 @@ private:
     int32_t UpdateMultichannelIoBufferConfigInner();
     int32_t UpdateEffectParamInner();
     void CrossFadeProcess(float *bufOut, uint32_t frameLen);
+    void BuildEffectParamData(int32_t *data);
 
     std::mutex reloadMutex_;
     std::string sceneType_ = "";
@@ -96,6 +102,7 @@ private:
     uint32_t extraEffectChainType_ = 0;
     uint32_t foldState_ = 0;
     uint32_t lidState_ = 0;
+    uint32_t systemLoadState_ = 0;
     StreamUsage streamUsage_ = STREAM_USAGE_INVALID;
     AudioEffectScene currSceneType_ = SCENE_MUSIC;
     std::vector<AudioEffectHandle> standByEffectHandles_;
@@ -121,6 +128,9 @@ private:
     uint64_t currchannelLayoutNoCheck_ = CH_LAYOUT_STEREO;
     std::vector<float> effectBuffer_;
     bool absVolumeState_ = true;
+    AudioEarphoneProduct earphoneProduct_ = EARPHONE_PRODUCT_NONE;
+    int32_t outdoorMode_ = 0;
+    int32_t superLoudnessMode_ = 0;
 
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker_;

@@ -21,8 +21,9 @@
 #include "audio_source_strategy_parser.h"
 #include "audio_policy_utils.h"
 #include "audio_core_service.h"
-#include "audio_ec_manager.h"
 
+#undef LOG_DOMAIN
+#define LOG_DOMAIN 0xD002B84
 namespace OHOS {
 namespace AudioStandard {
 
@@ -53,6 +54,19 @@ const std::map<DeviceType, ClassType> dynamicCaptureConfigMap = {
     { DEVICE_TYPE_USB_ARM_HEADSET, ClassType::TYPE_USB },
 };
 
+static AudioSamplingRate SelectMatchingSampleRate(const std::list<std::shared_ptr<PipeStreamPropInfo>> matchInfos,
+    AudioSamplingRate sampleRate)
+{
+    CHECK_AND_RETURN_RET_LOG(!matchInfos.empty(), AudioSamplingRate::SAMPLE_RATE_8000, "matchInfos is empty");
+    AudioSamplingRate selectResult = AudioSamplingRate::SAMPLE_RATE_8000;
+    for (auto &streamProp : matchInfos) {
+        CHECK_AND_CONTINUE(streamProp != nullptr);
+        selectResult = static_cast<AudioSamplingRate>(streamProp->sampleRate_);
+        CHECK_AND_RETURN_RET(selectResult < sampleRate, selectResult);
+    }
+    return selectResult;
+}
+
 bool AudioPolicyConfigManager::Init(bool isRefresh)
 {
     if (xmlHasLoaded_ && !isRefresh) {
@@ -78,6 +92,11 @@ bool AudioPolicyConfigManager::Init(bool isRefresh)
 
     xmlHasLoaded_ = true;
     return ret;
+}
+
+void AudioPolicyConfigManager::SetEcEnableState(bool ecEnableState)
+{
+    ecEnableState_ = ecEnableState;
 }
 
 void AudioPolicyConfigManager::OnAudioPolicyConfigXmlParsingCompleted()
@@ -144,16 +163,6 @@ void AudioPolicyConfigManager::OnUpdateRouteSupport(bool isSupported)
     isUpdateRouteSupported_ = isSupported;
 }
 
-void AudioPolicyConfigManager::OnUpdateDefaultAdapter(bool isEnable)
-{
-    isDefaultAdapterEnable_ = isEnable;
-}
-
-bool AudioPolicyConfigManager::GetDefaultAdapterEnable()
-{
-    return isDefaultAdapterEnable_;
-}
-
 void AudioPolicyConfigManager::OnGlobalConfigsParsed(PolicyGlobalConfigs &globalConfigs)
 {
     globalConfigs_ = globalConfigs;
@@ -162,6 +171,11 @@ void AudioPolicyConfigManager::OnGlobalConfigsParsed(PolicyGlobalConfigs &global
 void AudioPolicyConfigManager::OnVoipConfigParsed(bool enableFastVoip)
 {
     enableFastVoip_ = enableFastVoip;
+}
+
+void AudioPolicyConfigManager::OnMultSupMode(bool supportMultSupMode)
+{
+    supportMultSupMode_ = supportMultSupMode;
 }
 
 void AudioPolicyConfigManager::OnUpdateAnahsSupport(std::string anahsShowType)
@@ -177,7 +191,9 @@ void AudioPolicyConfigManager::OnUpdateEac3Support(bool isSupported)
 
 void AudioPolicyConfigManager::OnHasEarpiece()
 {
-    for (const auto &adapterInfo : audioPolicyConfig_.adapterInfoMap) {
+    std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> adapterInfoMap;
+    audioPolicyConfig_.GetAudioAdapterInfos(adapterInfoMap);
+    for (const auto &adapterInfo : adapterInfoMap) {
         hasEarpiece_ = std::any_of(adapterInfo.second->deviceInfos.begin(), adapterInfo.second->deviceInfos.end(),
             [](const auto& deviceInfo) {
                 return deviceInfo->type_ == DEVICE_TYPE_EARPIECE;
@@ -187,6 +203,11 @@ void AudioPolicyConfigManager::OnHasEarpiece()
         }
     }
     audioDeviceManager_.UpdateEarpieceStatus(hasEarpiece_);
+}
+
+void AudioPolicyConfigManager::OnSupportUltraFast(bool supportUltraFast)
+{
+    supportUltraFast_ = supportUltraFast;
 }
 
 static void ConvertDeviceStreamInfoToStreamPropInfo(const DeviceStreamInfo &deviceStreamInfo,
@@ -376,7 +397,7 @@ uint32_t AudioPolicyConfigManager::GetSinkLatencyFromXml() const
 void AudioPolicyConfigManager::GetAudioAdapterInfos(
     std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> &adapterInfoMap)
 {
-    adapterInfoMap = audioPolicyConfig_.adapterInfoMap;
+    audioPolicyConfig_.GetAudioAdapterInfos(adapterInfoMap);
 }
 
 void AudioPolicyConfigManager::GetVolumeGroupData(std::unordered_map<std::string, std::string>& volumeGroupData)
@@ -411,8 +432,10 @@ bool AudioPolicyConfigManager::GetAdapterInfoFlag()
 
 bool AudioPolicyConfigManager::GetAdapterInfoByType(AudioAdapterType type, std::shared_ptr<PolicyAdapterInfo> &info)
 {
-    auto it = audioPolicyConfig_.adapterInfoMap.find(type);
-    if (it == audioPolicyConfig_.adapterInfoMap.end()) {
+    std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> adapterInfoMap;
+    audioPolicyConfig_.GetAudioAdapterInfos(adapterInfoMap);
+    auto it = adapterInfoMap.find(type);
+    if (it == adapterInfoMap.end()) {
         AUDIO_ERR_LOG("can not find adapter info");
         return false;
     }
@@ -423,6 +446,11 @@ bool AudioPolicyConfigManager::GetAdapterInfoByType(AudioAdapterType type, std::
 bool AudioPolicyConfigManager::GetHasEarpiece()
 {
     return hasEarpiece_;
+}
+
+bool AudioPolicyConfigManager::GetUltraFastFlag()
+{
+    return supportUltraFast_;
 }
 
 bool AudioPolicyConfigManager::IsFastStreamSupported(AudioStreamInfo &streamInfo,
@@ -531,21 +559,21 @@ void AudioPolicyConfigManager::GetTargetSourceTypeAndMatchingFlag(SourceType sou
             break;
         case SOURCE_TYPE_VOICE_COMMUNICATION:
         case SOURCE_TYPE_VOICE_TRANSCRIPTION:
-            useMatchingPropInfo = AudioEcManager::GetInstance().GetEcFeatureEnable() ? false : true;
+            useMatchingPropInfo = ecEnableState_ ? false : true;
             break;
         case SOURCE_TYPE_VOICE_CALL:
             break;
         case SOURCE_TYPE_CAMCORDER:
             break;
         case SOURCE_TYPE_UNPROCESSED:
-            useMatchingPropInfo = AudioEcManager::GetInstance().GetEcFeatureEnable() ? false : true;
+            useMatchingPropInfo = ecEnableState_ ? false : true;
             break;
         default:
             break;
     }
 }
 
-AudioSampleFormat AudioPolicyConfigManager::ParseFormat(std::string format)
+AudioSampleFormat AudioPolicyConfigManager::ParseFormat(const std::string format)
 {
     auto it = AudioDefinitionPolicyUtils::formatStrToEnum.find(format);
     if (it != AudioDefinitionPolicyUtils::formatStrToEnum.end()) {
@@ -573,13 +601,13 @@ void AudioPolicyConfigManager::CheckDynamicCapturerConfig(std::shared_ptr<AudioS
 
 void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
     std::shared_ptr<AudioStreamDescriptor> desc, std::shared_ptr<AdapterPipeInfo> adapterPipeInfo,
-    std::shared_ptr<PipeStreamPropInfo> &info, const AudioChannel &tempChannel)
+    std::shared_ptr<PipeStreamPropInfo> &info, const AudioStreamInfo &streamInfo)
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "stream desc is nullptr");
     CHECK_AND_RETURN_LOG(adapterPipeInfo != nullptr, "adapterPipeInfo is nullptr");
     if (desc->routeFlag_ & AUDIO_INPUT_FLAG_FAST) {
-        auto fastStreamPropinfo = GetStreamPropInfoFromPipe(
-            adapterPipeInfo, desc->streamInfo_.format, desc->streamInfo_.samplingRate, tempChannel);
+        AudioStreamInfo temp(streamInfo.samplingRate, ENCODING_PCM, desc->streamInfo_.format, streamInfo.channels);
+        auto fastStreamPropinfo = GetStreamPropInfoFromPipe(adapterPipeInfo, temp);
         if (fastStreamPropinfo != nullptr) {
             AUDIO_INFO_LOG("Find fast streamPropInfo from %{public}s", adapterPipeInfo->name_.c_str());
             // Use *ptr to get copy and avoid modify the source data from XML
@@ -601,8 +629,8 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
     bool useMatchingPropInfo = false;
     GetTargetSourceTypeAndMatchingFlag(desc->capturerInfo_.sourceType, useMatchingPropInfo);
     if (useMatchingPropInfo) {
-        auto streamProp = GetStreamPropInfoFromPipe(adapterPipeInfo, desc->streamInfo_.format,
-            desc->streamInfo_.samplingRate, tempChannel);
+        AudioStreamInfo temp(streamInfo.samplingRate, ENCODING_PCM, desc->streamInfo_.format, streamInfo.channels);
+        auto streamProp = GetStreamPropInfoFromPipe(adapterPipeInfo, temp);
         if (streamProp != nullptr) {
             // Use *ptr to get copy and avoid modify the source data from XML
             *info = *streamProp;
@@ -611,7 +639,7 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
 
     CheckDynamicCapturerConfig(desc, info);
 
-    if (AudioEcManager::GetInstance().GetEcFeatureEnable()) {
+    if (ecEnableState_) {
         if (desc->newDeviceDescs_.front() != nullptr &&
             desc->newDeviceDescs_.front()->deviceType_ != DEVICE_TYPE_MIC &&
             info->channels_ == PC_MIC_CHANNEL_NUM) {
@@ -652,6 +680,8 @@ std::shared_ptr<AdapterPipeInfo> AudioPolicyConfigManager::GetNormalRecordAdapte
 
 bool AudioPolicyConfigManager::PreferMultiChannelPipe(std::shared_ptr<AudioStreamDescriptor> &desc)
 {
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
+        desc->newDeviceDescs_.front() != nullptr, false, "Invalid device desc");
     auto newDeviceDesc = desc->newDeviceDescs_.front();
     std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(newDeviceDesc->deviceType_,
         newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, desc->audioFlag_, newDeviceDesc->a2dpOffloadFlag_);
@@ -661,7 +691,7 @@ bool AudioPolicyConfigManager::PreferMultiChannelPipe(std::shared_ptr<AudioStrea
     }
 
     auto pipeIt = deviceInfo->supportPipeMap_.find(AUDIO_OUTPUT_FLAG_MULTICHANNEL);
-    if (pipeIt->second != nullptr) {
+    if (pipeIt != deviceInfo->supportPipeMap_.end() && pipeIt->second != nullptr) {
         AUDIO_INFO_LOG("adapterType:%{public}d", pipeIt->second->GetAdapterType());
         if (pipeIt->second->GetAdapterType() != OHOS::AudioStandard::AudioAdapterType::TYPE_PRIMARY) {
             return true;
@@ -670,32 +700,111 @@ bool AudioPolicyConfigManager::PreferMultiChannelPipe(std::shared_ptr<AudioStrea
     return false;
 }
 
+#ifdef MULTI_BUS_ENABLE
+void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc,
+                                                 std::shared_ptr<PipeStreamPropInfo> &info,
+                                                 const std::vector<std::string> &busAddresses)
+{
+    // Vehicle system scenario enter
+    CHECK_AND_RETURN_LOG(desc != nullptr, "StreamDesc is null, none streamProp");
+    if (desc->audioMode_ == AUDIO_MODE_RECORD) {
+        GetStreamPropInfo(desc, info);
+        return;
+    }
+    CHECK_AND_RETURN_LOG(!busAddresses.empty(), "BusAddresses is empty, config abnormal for vehicle.");
+
+    auto newDeviceDesc = desc->newDeviceDescs_.front();
+    CHECK_AND_RETURN_LOG(newDeviceDesc != nullptr, "DeviceDesc is null, none streamDrop");
+
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(newDeviceDesc->deviceType_,
+        newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, desc->audioFlag_, newDeviceDesc->a2dpOffloadFlag_);
+    CHECK_AND_RETURN_LOG(deviceInfo != nullptr, "Find device failed, none streamProp");
+    AUDIO_INFO_LOG("DeviceType: %{public}d, DeviceRole: %{public}d", deviceInfo->type_, deviceInfo->role_);
+
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = deviceInfo->adapterInfo_.lock();
+    CHECK_AND_RETURN_LOG(adapterInfoPtr != nullptr, "Find adapter info failed, none streamProp");
+
+    std::unordered_map<std::string, std::shared_ptr<AdapterPipeInfo>> pipeInfoMap;
+    for (const auto &pipeName : deviceInfo->supportPipes_) {
+        std::shared_ptr<AdapterPipeInfo> pipeInfo = adapterInfoPtr->GetPipeInfoByName(pipeName);
+        if (pipeInfo != nullptr) {
+            pipeInfoMap[pipeInfo->paProp_.busAddress_] = pipeInfo;
+        }
+    }
+
+    auto findPipe = [&pipeInfoMap](const std::string &busAddress) -> std::shared_ptr<AdapterPipeInfo> {
+        auto it = pipeInfoMap.find(busAddress);
+        if (it != pipeInfoMap.end()) {
+            return it->second;
+        }
+        return nullptr;
+    };
+
+    for (const auto &busAddress : busAddresses) {
+        // First, locate the pipe based on the busAddress name,
+        // then check whether the stream information matches the PipeStreamPropInfo under the pipe.
+        std::shared_ptr<AdapterPipeInfo> pipeInfo = findPipe(busAddress);
+        CHECK_AND_CONTINUE(pipeInfo != nullptr);
+
+        AudioStreamInfo temp = desc->streamInfo_;
+        UpdateBasicStreamInfo(desc, pipeInfo, temp);
+
+        AUDIO_INFO_LOG(
+            "Bus: %{public}s, AudioStreamInfo: samplingRate[%{public}d], format[%{public}d], channels[%{public}d].",
+            busAddress.c_str(), temp.samplingRate, temp.format, temp.channels);
+        if (MatchStreamPropInfo(info, pipeInfo, temp)) {
+            AUDIO_INFO_LOG("Pipe stream prop info match success: %{public}s.", busAddress.c_str());
+            return;
+        }
+    }
+
+    AUDIO_INFO_LOG("Find streamPropInfo failed, choose first pipe.");
+    std::shared_ptr<AdapterPipeInfo> pipeInfo = findPipe(busAddresses[0]);
+    if (!pipeInfo || pipeInfo->streamPropInfos_.empty()) {
+        AUDIO_ERR_LOG("Failed to find pipe with bus: %{public}s.", busAddresses[0].c_str());
+        return;
+    }
+    info = pipeInfo->streamPropInfos_.front();
+}
+#endif
+
 void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc,
     std::shared_ptr<PipeStreamPropInfo> &info)
 {
     auto newDeviceDesc = desc->newDeviceDescs_.front();
     std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(newDeviceDesc->deviceType_,
-        newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, desc->audioFlag_, newDeviceDesc->a2dpOffloadFlag_);
+        newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, desc->audioFlag_,
+        newDeviceDesc->a2dpOffloadFlag_, newDeviceDesc->macAddress_);
     CHECK_AND_RETURN_LOG(deviceInfo != nullptr, "Find device failed, none streamProp");
 
     auto pipeIt = deviceInfo->supportPipeMap_.find(desc->routeFlag_);
-    CHECK_AND_RETURN_LOG(pipeIt != deviceInfo->supportPipeMap_.end(),
-        "Find no support pipe for stream %{public}u, route %{public}u",
-        desc->GetSessionId(), desc->GetRoute());
+    CHECK_AND_RETURN_LOG(pipeIt != deviceInfo->supportPipeMap_.end(), "Find no support pipe for stream %{public}u, "
+        "route %{public}u", desc->GetSessionId(), desc->GetRoute());
+
+    if (desc->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
+        info = pipeIt->second->streamPropInfos_.front();
+        return;
+    }
 
     AudioStreamInfo temp = desc->streamInfo_;
     UpdateBasicStreamInfo(desc, pipeIt->second, temp);
 
     if (desc->audioMode_ == AUDIO_MODE_RECORD) {
-        GetStreamPropInfoForRecord(desc, pipeIt->second, info, temp.channels);
+        GetStreamPropInfoForRecord(desc, pipeIt->second, info, temp);
         return;
     }
 
-    auto streamProp = GetStreamPropInfoFromPipe(pipeIt->second, temp.format, temp.samplingRate, temp.channels);
-    if (streamProp != nullptr) {
-        info = streamProp;
-        return;
+    // dynamic
+    if (pipeIt->second->name_ == "multichannel_output") {
+        auto streamProp = GetStreamPropInfoForMultiChannel(desc, pipeIt->second, temp.channelLayout);
+        if (streamProp != nullptr) {
+            info = streamProp;
+            return;
+        }
     }
+
+    bool matchState = MatchStreamPropInfo(info, pipeIt->second, temp);
+    CHECK_AND_RETURN(!matchState);
 
     if (SupportImplicitConversion(desc->routeFlag_)) {
         info = pipeIt->second->streamPropInfos_.front();
@@ -706,8 +815,9 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
         AUDIO_INFO_LOG("Find streamPropInfo failed, choose normal flag");
         desc->routeFlag_ = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
             AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
-        auto streamProp = GetStreamPropInfoFromPipe(pipeIt->second, desc->streamInfo_.format,
-            desc->streamInfo_.samplingRate, desc->streamInfo_.channels);
+        AudioStreamInfo streamInfo(desc->streamInfo_.samplingRate, ENCODING_PCM, desc->streamInfo_.format,
+            desc->streamInfo_.channels);
+        auto streamProp = GetStreamPropInfoFromPipe(pipeIt->second, streamInfo);
         if (streamProp != nullptr) {
             info = streamProp;
             return;
@@ -720,11 +830,14 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
     } // if not match, choose first?
 }
 
+bool AudioPolicyConfigManager::GetSupportMultSupMode()
+{
+    return supportMultSupMode_;
+}
+
 void AudioPolicyConfigManager::UpdateStreamSampleInfo(std::shared_ptr<AudioStreamDescriptor> desc,
                                                       AudioStreamInfo &streamInfo)
 {
-    CHECK_AND_RETURN(IsInjectEnable());
-
     if (desc->routeFlag_ != (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST)) {
         return;
     }
@@ -733,7 +846,7 @@ void AudioPolicyConfigManager::UpdateStreamSampleInfo(std::shared_ptr<AudioStrea
        16k or 48k first here, then do resample in endpoint */
     if ((desc->streamInfo_.samplingRate != SAMPLE_RATE_16000) &&
         (desc->streamInfo_.samplingRate != SAMPLE_RATE_48000)) {
-        desc->streamInfo_.samplingRate = SAMPLE_RATE_48000;
+        streamInfo.samplingRate = SAMPLE_RATE_48000;
     }
 }
 
@@ -774,50 +887,147 @@ void AudioPolicyConfigManager::UpdateBasicStreamInfo(std::shared_ptr<AudioStream
     }
 }
 
-std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetSuitableStreamPropInfo(
-    std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos, uint32_t sampleRate)
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetSuitableStreamPropInfo(const AudioSampleFormat &format,
+    uint32_t sampleRate, std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos)
 {
-    // Firstly match same channels, and then match sampleRate.The result is greater than and closest to target.
-    dynamicStreamPropInfos.sort([](const auto &a, const auto &b) {
-        if (a == nullptr) {
-            return true;
-        } else if (b == nullptr) {
-            return false;
-        } else {
-            return a->sampleRate_ < b->sampleRate_;
-        }
-    });
-
     for (auto &streamProp : dynamicStreamPropInfos) {
-        CHECK_AND_RETURN_RET(!(streamProp && streamProp->sampleRate_ >= sampleRate), streamProp);
+        CHECK_AND_RETURN_RET(!(streamProp && streamProp->sampleRate_ >= sampleRate &&
+            streamProp->format_ >= format), streamProp);
     }
 
     return dynamicStreamPropInfos.back();
 }
 
+std::list<std::shared_ptr<PipeStreamPropInfo>> AudioPolicyConfigManager::SelectStreamPropInfo(
+    std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
+    const std::function<bool(std::shared_ptr<PipeStreamPropInfo>)> &limitFunc)
+{
+    std::list<std::shared_ptr<PipeStreamPropInfo>> res;
+    for (auto &streamProp : streamPropInfos) {
+        CHECK_AND_CONTINUE(limitFunc(streamProp));
+        res.push_back(streamProp);
+    }
+    return res;
+}
+
+void AudioPolicyConfigManager::SortStreamPropInfosBySampleRate(
+    std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos)
+{
+    dynamicStreamPropInfos.sort([](const auto &a, const auto &b) {
+        if (a == nullptr) {
+            return true;
+        } else if (b == nullptr) {
+            return false;
+        } else if (a->sampleRate_ == b->sampleRate_) {
+            return a->format_ < b->format_;
+        } else {
+            return a->sampleRate_ < b->sampleRate_;
+        }
+    });
+}
+
 std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPropInfoFromPipe(
-    std::shared_ptr<AdapterPipeInfo> &info, AudioSampleFormat format, uint32_t sampleRate, AudioChannel channels)
+    std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo matchStreamInfo)
 {
     std::unique_lock<std::mutex> lock(info->dynamicMtx_);
     CHECK_AND_RETURN_RET(info && !info->dynamicStreamPropInfos_.empty(), nullptr);
 
     AUDIO_INFO_LOG("use dynamic streamProp");
-    std::list<std::shared_ptr<PipeStreamPropInfo>> channelMatchInfos;
-    for (auto &streamProp : info->dynamicStreamPropInfos_) {
-        CHECK_AND_CONTINUE(streamProp && streamProp->channels_ == channels);
-        channelMatchInfos.push_back(streamProp);
+
+    SortStreamPropInfosBySampleRate(info->dynamicStreamPropInfos_);
+
+    std::list<std::shared_ptr<PipeStreamPropInfo>> matchInfos;
+    std::function<bool(std::shared_ptr<PipeStreamPropInfo>)> limitFunc;
+    // first match channelLayout
+    limitFunc = [&matchStreamInfo](std::shared_ptr<PipeStreamPropInfo> streamPropInfo) {
+        CHECK_AND_RETURN_RET(streamPropInfo != nullptr, false);
+        return streamPropInfo->channelLayout_ == matchStreamInfo.channelLayout;
+    };
+    matchInfos = SelectStreamPropInfo(info->dynamicStreamPropInfos_, limitFunc);
+    // second match channels, when channelLayout mismatching and not equal to UNKNOWN, use STEREO by default
+    if (matchInfos.empty()) {
+        AUDIO_INFO_LOG("not match channelLayout, match channels");
+        matchStreamInfo.channels = matchStreamInfo.channelLayout != CH_LAYOUT_UNKNOWN ?
+            STEREO : matchStreamInfo.channels;
+        limitFunc = [&matchStreamInfo](std::shared_ptr<PipeStreamPropInfo> streamPropInfo) {
+            CHECK_AND_RETURN_RET(streamPropInfo != nullptr, false);
+            return streamPropInfo->channels_ == matchStreamInfo.channels;
+        };
+        matchInfos = SelectStreamPropInfo(info->dynamicStreamPropInfos_, limitFunc);
     }
 
-    return channelMatchInfos.size() == 0 ? GetSuitableStreamPropInfo(info->dynamicStreamPropInfos_, sampleRate)
-        : GetSuitableStreamPropInfo(channelMatchInfos, sampleRate);
+    // third match sampleRate
+    if (matchInfos.empty()) {
+        AUDIO_INFO_LOG("not match channels, just match sampleRate");
+        matchInfos = info->dynamicStreamPropInfos_;
+    }
+    matchStreamInfo.samplingRate = SelectMatchingSampleRate(matchInfos, matchStreamInfo.samplingRate);
+    limitFunc = [&matchStreamInfo](std::shared_ptr<PipeStreamPropInfo> streamPropInfo) {
+        CHECK_AND_RETURN_RET(streamPropInfo != nullptr, false);
+        return streamPropInfo->sampleRate_ == matchStreamInfo.samplingRate;
+    };
+    matchInfos = SelectStreamPropInfo(matchInfos, limitFunc);
+
+    return !matchInfos.empty() ?
+        GetSuitableStreamPropInfo(matchStreamInfo.format, matchStreamInfo.samplingRate, matchInfos) :
+        GetSuitableStreamPropInfo(matchStreamInfo.format, matchStreamInfo.samplingRate, info->dynamicStreamPropInfos_);
+}
+
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPropInfoFromPipeForViVid(
+    std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo streamInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(info != nullptr && !info->dynamicStreamPropInfos_.empty(), nullptr, "info is null");
+    std::vector<std::pair<AudioChannel, AudioChannelLayout>> channelLayouts = {
+        {CHANNEL_12, CH_LAYOUT_7POINT1POINT4},
+        {CHANNEL_8, CH_LAYOUT_5POINT1POINT2}
+    };
+    AudioStreamInfo matchStreamInfo = streamInfo;
+    for (auto layout : channelLayouts) {
+        // first match channelLayout
+        for (auto &streamProp : info->dynamicStreamPropInfos_) {
+            CHECK_AND_CONTINUE(streamProp != nullptr);
+            if (streamProp->channelLayout_ == layout.second) {
+                matchStreamInfo.channels = layout.first;
+                matchStreamInfo.channelLayout = layout.second;
+                AUDIO_INFO_LOG("match layout as %{public}llx", static_cast<unsigned long long>(layout.second));
+                return GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+            }
+        }
+    }
+    return GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+}
+
+bool AudioPolicyConfigManager::MatchStreamPropInfo(std::shared_ptr<PipeStreamPropInfo> &info,
+    std::shared_ptr<AdapterPipeInfo> &adapterPipeInfo, const AudioStreamInfo &streamInfo)
+{
+    AudioStreamInfo temp(streamInfo.samplingRate, streamInfo.encoding, streamInfo.format, streamInfo.channels,
+        streamInfo.channelLayout);
+    std::shared_ptr<PipeStreamPropInfo> streamProp = GetStreamPropInfoFromPipe(adapterPipeInfo, temp);
+    if (streamProp != nullptr) {
+        info = streamProp;
+        return true;
+    }
+    return false;
 }
 
 std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetStreamPropInfoFromPipe(
-    std::shared_ptr<AdapterPipeInfo> &info, AudioSampleFormat format, uint32_t sampleRate, AudioChannel channels)
+    std::shared_ptr<AdapterPipeInfo> &info, const AudioStreamInfo &streamInfo)
 {
-    std::shared_ptr<PipeStreamPropInfo> propInfo = GetDynamicStreamPropInfoFromPipe(info, format, sampleRate, channels);
-    CHECK_AND_RETURN_RET(propInfo == nullptr, propInfo);
+    CHECK_AND_RETURN_RET_LOG(info != nullptr, nullptr, "info is nullptr");
+    // use dynamic streamprop
+    if (!info->dynamicStreamPropInfos_.empty()) {
+        if (streamInfo.encoding == AudioEncodingType::ENCODING_AUDIOVIVID) {
+            return GetDynamicStreamPropInfoFromPipeForViVid(info, streamInfo);
+        } else {
+            AudioStreamInfo matchStreamInfo = streamInfo;
+            return GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+        }
+    }
 
+    // use xml config streamprop
+    AudioSampleFormat format = streamInfo.format;
+    uint32_t sampleRate = static_cast<uint32_t>(streamInfo.samplingRate);
+    AudioChannel channels = streamInfo.channels;
     for (auto &streamProp : info->streamPropInfos_) {
         if (streamProp->format_ == format &&
             streamProp->sampleRate_ == sampleRate &&
@@ -886,6 +1096,45 @@ bool AudioPolicyConfigManager::IsStreamPropMatch(const AudioStreamInfo &streamIn
         }
     }
     return false;
+}
+
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetStreamPropInfoForMultiChannel(
+    std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<AdapterPipeInfo> &info,
+    AudioChannelLayout channelLayout)
+{
+    auto tempStreamProp = info->streamPropInfos_.front();
+
+    // for audiovivid, need convert to 5.1.2 channelLayout
+    if (desc->streamInfo_.encoding == AudioEncodingType::ENCODING_AUDIOVIVID) {
+        tempStreamProp->bufferSize_ = ((tempStreamProp->bufferSize_ * static_cast<uint32_t>(CHANNEL_8)) /
+            static_cast<uint32_t>(tempStreamProp->channels_));
+        tempStreamProp->channels_ = CHANNEL_8;
+        tempStreamProp->channelLayout_ = CH_LAYOUT_5POINT1POINT2;
+    }
+
+    // for pcm, need match channelLayout
+    if (desc->streamInfo_.encoding == AudioEncodingType::ENCODING_PCM) {
+        for (auto &streamProp : info->streamPropInfos_) {
+            if (streamProp && streamProp->channelLayout_ == channelLayout) {
+                tempStreamProp = streamProp;
+                break;
+            }
+        }
+    }
+
+    if (AudioPolicyManagerFactory::GetAudioPolicyManager().
+        IsChannelLayoutSupportedForDspEffect(tempStreamProp->channelLayout_)) {
+        return tempStreamProp;
+    }
+
+    AUDIO_INFO_LOG("not support channelLayout:%{public}" PRIu64, tempStreamProp->channelLayout_);
+    // use default 5.1 channelLayout for multi channel pipe
+    tempStreamProp->bufferSize_ =
+        ((tempStreamProp->bufferSize_ * static_cast<uint32_t>(CHANNEL_6)) /
+        static_cast<uint32_t>(tempStreamProp->channels_));
+    tempStreamProp->channels_ = CHANNEL_6;
+    tempStreamProp->channelLayout_ = CH_LAYOUT_5POINT1;
+    return tempStreamProp;
 }
 }
 }

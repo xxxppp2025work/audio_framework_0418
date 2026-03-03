@@ -31,6 +31,10 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
     shared_ptr<AudioDeviceDescriptor> perDev_ =
         AudioStateManager::GetAudioStateManager().GetPreferredMediaRenderDevice();
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
+    bool ret = CheckStreamUsage(perDev_, streamUsage);
+    CHECK_AND_RETURN_RET(ret, make_shared<AudioDeviceDescriptor>());
+    ret = CheckDpStreamUsage(perDev_, streamUsage);
+    CHECK_AND_RETURN_RET(!ret, make_shared<AudioDeviceDescriptor>());
     vector<shared_ptr<AudioDeviceDescriptor>> mediaDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetAvailableDevicesByUsage(MEDIA_OUTPUT_DEVICES);
     if (perDev_->deviceId_ == 0 || !RouterBase::IsDeviceUsageSupported(MEDIA_OUTPUT_DEVICES, perDev_)) {
@@ -39,7 +43,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredMediaRenderDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, mediaDevices);
+        return RouterBase::GetPairDevice(perDev_, mediaDevices, MEDIA_OUTPUT_DEVICES);
     }
 }
 
@@ -56,7 +60,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallRenderDevice(StreamUs
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredCallRenderDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, callDevices);
+        return RouterBase::GetPairDevice(perDev_, callDevices, CALL_OUTPUT_DEVICES);
     }
 }
 
@@ -74,7 +78,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallCaptureDevice(SourceT
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredCallCaptureDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, callDevices);
+        return RouterBase::GetPairDevice(perDev_, callDevices, CALL_INPUT_DEVICES);
     }
 }
 
@@ -87,13 +91,7 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> UserSelectRouter::GetRingRenderDe
         (streamUsage == STREAM_USAGE_VOICE_RINGTONE || streamUsage == STREAM_USAGE_RINGTONE) ?
         GetCallRenderDevice(streamUsage, clientUID) : GetMediaRenderDevice(streamUsage, clientUID);
 
-    if (!selectedDesc.get()) {
-        AUDIO_INFO_LOG("Have no selected connected desc, just only add default device.");
-        descs.push_back(make_shared<AudioDeviceDescriptor>());
-        return descs;
-    }
-    if (selectedDesc->getType() == DEVICE_TYPE_NONE) {
-        AUDIO_INFO_LOG("Selected connected desc type is none, just only add default device.");
+    if (!selectedDesc.get() || selectedDesc->getType() == DEVICE_TYPE_NONE) {
         descs.push_back(make_shared<AudioDeviceDescriptor>());
         return descs;
     }
@@ -123,6 +121,8 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> UserSelectRouter::GetRingRenderDe
                 break;
         }
     } else if (selectedDesc->getType() != DEVICE_TYPE_NONE) {
+        bool ret = CheckDpStreamUsage(selectedDesc, streamUsage);
+        CHECK_AND_RETURN_RET(!ret, descs);
         descs.push_back(move(selectedDesc));
     } else {
         descs.push_back(make_shared<AudioDeviceDescriptor>());
@@ -136,6 +136,11 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetRecordCaptureDevice(Sourc
     shared_ptr<AudioDeviceDescriptor> perDev_ =
         AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice();
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
+    shared_ptr<AudioDeviceDescriptor> perRecognitionDev_ =
+        AudioStateManager::GetAudioStateManager().GetPreferredRecognitionCaptureDevice();
+    if (sourceType == SOURCE_TYPE_VOICE_RECOGNITION && perRecognitionDev_ && perRecognitionDev_->deviceId_ != 0) {
+        perDev_ = perRecognitionDev_;
+    }
     vector<shared_ptr<AudioDeviceDescriptor>> recordDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetAvailableDevicesByUsage(MEDIA_INPUT_DEVICES);
     if (perDev_->deviceId_ == 0 || !RouterBase::IsDeviceUsageSupported(MEDIA_INPUT_DEVICES, perDev_)) {
@@ -144,13 +149,24 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetRecordCaptureDevice(Sourc
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredRecordCaptureDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, recordDevices);
+        return RouterBase::GetPairDevice(perDev_, recordDevices, MEDIA_INPUT_DEVICES);
     }
 }
 
 shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetToneRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
     return make_shared<AudioDeviceDescriptor>();
+}
+
+bool UserSelectRouter::CheckStreamUsage(shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage)
+{
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "desc is nullptr");
+    CHECK_AND_RETURN_RET(desc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX, true);
+    vector<StreamUsage> allowedUsages = {
+        STREAM_USAGE_MUSIC, STREAM_USAGE_MOVIE, STREAM_USAGE_GAME, STREAM_USAGE_AUDIOBOOK, STREAM_USAGE_NAVIGATION
+    };
+    auto iter = find(allowedUsages.begin(), allowedUsages.end(), streamUsage);
+    return iter != allowedUsages.end();
 }
 
 } // namespace AudioStandard

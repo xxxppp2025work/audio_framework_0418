@@ -20,6 +20,7 @@
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_adapter_factory.h"
+#include "adapter/local_device_manager.h"
 
 using namespace testing::ext;
 
@@ -157,6 +158,68 @@ HWTEST_F(AdapterUnitTest, AdapterUnitTest_007, TestSize.Level1)
 
     sink = fac.CreateBluetoothRenderSink(HDI_ID_INFO_DEFAULT);
     ASSERT_TRUE(sink != nullptr);
+}
+
+/**
+ * @tc.name   : Test DoSetSinkPrestoreInfo API
+ * @tc.number : DoSetSinkPrestoreInfo_001
+ * @tc.desc   : Test DoSetSinkPrestoreInfo_001
+ */
+HWTEST_F(AdapterUnitTest, DoSetSinkPrestoreInfo_001, TestSize.Level1)
+{
+    HdiAdapterFactory &fac = HdiAdapterFactory::GetInstance();
+    auto sink = fac.CreateBluetoothRenderSink("bluetooth");
+
+    HdiAdapterManager::GetInstance().
+        UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
+            PRESTORE_INFO_AUDIO_BT_PARAM, {AudioParamKey::A2DP_SUSPEND_STATE, {"", "test"}});
+    HdiAdapterManager::GetInstance().DoSetSinkPrestoreInfo(sink, HDI_ID_TYPE_PRIMARY);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {AudioParamKey::NONE, {"", ""}};
+    int32_t ret = HdiAdapterManager::GetInstance().sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+    EXPECT_EQ(param.second.second, "test");
+}
+
+/**
+ * @tc.name   : Test DoSetSinkPrestoreInfo API
+ * @tc.number : ReportBundleNameEvent_001
+ * @tc.desc   : Test ReportBundleNameEvent
+ */
+HWTEST_F(AdapterUnitTest, ReportBundleNameEvent_001, TestSize.Level1)
+{
+    LocalDeviceManager manager;
+    const std::string value = "test";
+
+    manager.ReportBundleNameEvent(value);
+    EXPECT_EQ(value, "test");
+}
+
+/**
+ * @tc.name   : Test DoSetSinkPrestoreInfo API
+ * @tc.number : ReportBundleNameEvent_002
+ * @tc.desc   : Test ReportBundleNameEvent
+ */
+HWTEST_F(AdapterUnitTest, ReportBundleNameEvent_002, TestSize.Level1)
+{
+    LocalDeviceManager manager;
+    const std::string value = "test=false";
+
+    manager.ReportBundleNameEvent(value);
+    EXPECT_EQ(value, "test=false");
+}
+
+/**
+ * @tc.name   : Test DoSetSinkPrestoreInfo API
+ * @tc.number : ReportBundleNameEvent_003
+ * @tc.desc   : Test ReportBundleNameEvent
+ */
+HWTEST_F(AdapterUnitTest, ReportBundleNameEvent_003, TestSize.Level1)
+{
+    LocalDeviceManager manager;
+    const std::string value = "output_mute=false";
+
+    manager.ReportBundleNameEvent(value);
+    EXPECT_EQ(value, "output_mute=false");
 }
 
 } // namespace AudioStandard

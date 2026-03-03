@@ -53,13 +53,9 @@ const uint32_t DSP_MAX_NUM_CHANNEL = CHANNEL_16;
 const uint64_t DEFAULT_NUM_CHANNELLAYOUT = CH_LAYOUT_STEREO;
 const uint64_t DEFAULT_MCH_NUM_CHANNELLAYOUT = CH_LAYOUT_5POINT1;
 const uint32_t BASE_TEN = 10;
-const std::string DEFAULT_DEVICE_SINK = "Speaker";
-const std::string BLUETOOTH_DEVICE_SINK = "Bt_Speaker";
 const uint32_t SIZE_OF_SPATIALIZATION_STATE = 2;
 const uint32_t MAX_UINT_VOLUME_NUM = 10000;
 const uint32_t MAX_UINT_DSP_VOLUME = 65535;
-const std::string DEFAULT_SCENE_TYPE = "SCENE_DEFAULT";
-const std::string DEFAULT_PRESET_SCENE = "SCENE_MUSIC";
 
 struct SessionEffectInfo {
     std::string sceneMode;
@@ -68,16 +64,6 @@ struct SessionEffectInfo {
     uint64_t channelLayout;
     int32_t streamUsage;
     int32_t systemVolumeType;
-};
-
-const std::vector<AudioChannelLayout> AUDIO_EFFECT_SUPPORTED_CHANNELLAYOUTS {
-    CH_LAYOUT_STEREO,
-    CH_LAYOUT_5POINT1,
-    CH_LAYOUT_5POINT1POINT2,
-    CH_LAYOUT_7POINT1,
-    CH_LAYOUT_5POINT1POINT4,
-    CH_LAYOUT_7POINT1POINT2,
-    CH_LAYOUT_7POINT1POINT4
 };
 
 struct EffectBufferAttr {
@@ -131,7 +117,6 @@ public:
     int32_t SessionInfoMapAdd(const std::string &sessionID, const SessionEffectInfo &info);
     int32_t SessionInfoMapDelete(const std::string &sceneType, const std::string &sessionID);
     int32_t ReturnEffectChannelInfo(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
-    int32_t ReturnMultiChannelInfo(uint32_t *channels, uint64_t *channelLayout);
     int32_t EffectRotationUpdate(const uint32_t rotationState);
     int32_t EffectVolumeUpdate();
     int32_t StreamVolumeUpdate(const std::string sessionIDString, const float streamVolume);
@@ -154,11 +139,16 @@ public:
     void UpdateStreamUsage();
     int32_t InitEffectBuffer(const std::string &sessionID);
     int32_t QueryEffectChannelInfo(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
-    int32_t QueryHdiSupportedChannelInfo(uint32_t &channels, uint64_t &channelLayout);
     void LoadEffectProperties();
     ProcessClusterOperation CheckProcessClusterInstances(const std::string &sceneType);
     int32_t GetOutputChannelInfo(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
     int32_t DeleteStreamVolume(const std::string StringSessionID);
+    bool ExistAudioEffectChainArm(const std::string sceneType, const AudioEffectMode effectMode);
+    bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
+    void UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+    void SetBypassSpatializationForStereo(bool bypass);
+    bool IsSpatializationEnabledForChains();
+    bool IsDownSamplingForSpatialization(const std::string &sceneType);
 private:
     int32_t SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode);
     void UpdateSensorState();
@@ -168,6 +158,7 @@ private:
     int32_t EffectApVolumeUpdate(std::shared_ptr<AudioEffectVolume> audioEffectVolume);
     int32_t SendEffectApVolume(std::shared_ptr<AudioEffectVolume> audioEffectVolume);
     void SetSpatializationSceneTypeToChains();
+    bool HasRunningSessionForEffectChain(std::shared_ptr<AudioEffectChain> audioEffectChain);
     void SetSpatializationEnabledToChains();
     void SetSpkOffloadState();
     void UpdateCurrSceneType(AudioEffectScene &currSceneType, const std::string &sceneType);
@@ -179,7 +170,7 @@ private:
     int32_t CheckAndReleaseCommonEffectChain(const std::string &sceneType);
     void FindMaxSessionID(uint32_t &maxSessionID, std::string &sceneType,
         const std::string &scenePairType, std::set<std::string> &sessions);
-    void UpdateCurrSceneTypeAndStreamUsageForDsp();
+    int32_t UpdateCurrSceneTypeAndStreamUsageForDsp();
     void SendAudioParamToHDI(HdiSetParamCommandCode code, const std::string &value, DeviceType device);
     void SendAudioParamToARM(HdiSetParamCommandCode code, const std::string &value);
     std::string GetDeviceTypeName();
@@ -213,6 +204,7 @@ private:
     int32_t NotifyAndCreateAudioEffectChain(const std::string &sceneType);
     void WaitAndReleaseEffectChain(const std::string &sceneType, const std::string &sceneTypeAndDeviceKey,
         const std::string &defaultSceneTypeAndDeviceKey, int32_t ret);
+    bool IsDeviceTypeSupportingSpatialization();
     std::string GetEffectChainByMode(std::string effectChainKey);
     std::map<std::string, std::shared_ptr<AudioEffectLibEntry>> effectToLibraryEntryMap_;
     std::map<std::string, std::string> effectToLibraryNameMap_;
@@ -230,13 +222,16 @@ private:
     std::unordered_map<std::string, std::string> defaultPropertyMap_;
     std::vector<std::pair<std::string, int32_t>> sceneTypeCountList_;
     DeviceType deviceType_ = DEVICE_TYPE_SPEAKER;
-    std::string deviceSink_ = DEFAULT_DEVICE_SINK;
+    std::string deviceSink_ = "Speaker";
     std::string deviceClass_ = "";
     std::string extraSceneType_ = "0";
     std::string foldState_ = "0";
     std::string lidState_ = "0";
+    std::string systemLoadState_ = "0";
     std::string maxSessionIDToSceneType_ = "";
     std::string maxDefaultSessionIDToSceneType_ = "";
+    std::string outdoorMode_ = "0";
+    std::string superLoudnessMode_ = "music_off";
     bool isInitialized_ = false;
     std::mutex dynamicMutex_;
     std::atomic<bool> spatializationEnabled_ = false;
@@ -244,10 +239,9 @@ private:
     bool btOffloadEnabled_ = false;
     bool spkOffloadEnabled_ = false;
     bool initializedLogFlag_ = true;
-    bool btOffloadSupported_ = false;
+    bool btOffloadSupported_ = true;
     AudioSpatializationSceneType spatializationSceneType_ = SPATIALIZATION_SCENE_TYPE_MUSIC;
     bool isDefaultEffectChainExisted_ = false;
-    int32_t defaultEffectChainCount_ = 0;
     int32_t maxEffectChainCount_ = 1;
     uint32_t maxSessionID_ = 0;
     AudioSpatialDeviceType spatialDeviceType_{ EARPHONE_TYPE_OTHERS };
@@ -255,6 +249,10 @@ private:
     std::condition_variable cv_;
     bool defaultEffectChainCreated_ = false;
     bool absVolumeState_ = true;
+    int32_t currDspStreamUsage_ = -2;
+    AudioEffectScene currDspSceneType_ = SCENE_INITIAL;
+    AudioEarphoneProduct earphoneProduct_ = EARPHONE_PRODUCT_NONE;
+    bool bypassSpatializationForStereo_ = false;
 
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker_;

@@ -28,34 +28,30 @@
 #include "audio_stream_info.h"
 #include "hpae_info.h"
 #include "audio_engine_log.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 
+#ifndef CONFIG_FACTORY_VERSION
 static constexpr float FADE_LOW = 0.0f;
 static constexpr float FADE_HIGH = 1.0f;
+#endif
 static constexpr float SHORT_FADE_PERIOD = 0.005f; // 5ms fade for 10ms < playback duration <= 40ms
 static constexpr float EPSILON = 1e-6f;
 
 HpaeGainNode::HpaeGainNode(HpaeNodeInfo &nodeInfo) : HpaeNode(nodeInfo), HpaePluginNode(nodeInfo)
 {
-    isInnerCapturer_ = !GetDeviceClass().compare(0, strlen(INNER_CAPTURER_SINK), INNER_CAPTURER_SINK);
-    auto audioVolume = AudioVolume::GetInstance();
-    float curSystemGain = 1.0f;
-    if (isInnerCapturer_) {
-        curSystemGain = audioVolume->GetStreamVolume(GetSessionId());
-    } else {
-        struct VolumeValues volumes;
-        curSystemGain = audioVolume->GetVolume(GetSessionId(), GetStreamType(), GetDeviceClass(), &volumes);
-    }
-    audioVolume->SetHistoryVolume(GetSessionId(), curSystemGain);
-    audioVolume->Monitor(GetSessionId(), true);
-    AUDIO_INFO_LOG("curSystemGain:%{public}f streamType :%{public}d", curSystemGain, GetStreamType());
+    isInnerCapturerOrInjector_ = !GetDeviceClass().compare(0, strlen(INNER_CAPTURER_SINK), INNER_CAPTURER_SINK) ||
+        GetDeviceClass() == VIRTUAL_INJECTOR;
     AUDIO_INFO_LOG(
         "SessionId:%{public}u deviceClass :%{public}s", GetSessionId(), GetDeviceClass().c_str());
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeGainNode");
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
+    }
 #endif
 }
 
@@ -64,6 +60,9 @@ HpaeGainNode::~HpaeGainNode()
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
 #endif
 }
 
@@ -93,7 +92,6 @@ HpaePcmBuffer *HpaeGainNode::SignalProcess(const std::vector<HpaePcmBuffer *> &i
         nodeInfo.channels = (AudioChannel)channelCount;
         nodeInfo.samplingRate = (AudioSamplingRate)sampleRate;
         SetNodeInfo(nodeInfo);
-
         outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
             "HpaeGainNodeOut_id_" + std::to_string(GetSessionId()) + "_nodeId_" + std::to_string(GetNodeId()) +
             "_ch_" + std::to_string(GetChannelCount()) +
@@ -103,7 +101,9 @@ HpaePcmBuffer *HpaeGainNode::SignalProcess(const std::vector<HpaePcmBuffer *> &i
     if (needGainState_) {
         DoGain(inputs[0], frameLen, channelCount);
     }
-    DoFading(inputs[0]);
+    if (fadeInState_ || fadeOutState_ == FadeOutState::DO_FADEOUT) {
+        DoFading(inputs[0]);
+    }
 
 #ifdef ENABLE_HOOK_PCM
     if (outputPcmDumper_ != nullptr) {
@@ -119,6 +119,21 @@ bool HpaeGainNode::SetClientVolume(float gain)
     curGain_ = gain;
     isGainChanged_ = true;
     return true;
+}
+
+void HpaeGainNode::ResetVolume()
+{
+    auto audioVolume = AudioVolume::GetInstance();
+    float curSystemGain = 1.0f;
+    if (isInnerCapturerOrInjector_) {
+        curSystemGain = audioVolume->GetStreamVolume(GetSessionId());
+    } else {
+        struct VolumeValues volumes;
+        curSystemGain = audioVolume->GetVolume(GetSessionId(), GetStreamType(), GetDeviceClass(), &volumes);
+    }
+    audioVolume->SetHistoryVolume(GetSessionId(), curSystemGain);
+    audioVolume->Monitor(GetSessionId(), true);
+    AUDIO_INFO_LOG("curSystemGain:%{public}f streamType :%{public}d", curSystemGain, GetStreamType());
 }
 
 float HpaeGainNode::GetClientVolume()
@@ -158,36 +173,47 @@ void HpaeGainNode::DoFading(HpaePcmBuffer *input)
         fadeOutState_ = FadeOutState::DONE_FADEOUT;
         auto statusCallback = GetNodeStatusCallback().lock();
         CHECK_AND_RETURN_LOG(statusCallback != nullptr, "statusCallback is null, cannot callback");
-        statusCallback->OnFadeDone(GetSessionId(), operation_);
+        statusCallback->OnFadeDone(GetSessionId());
         return;
     }
+#ifndef CONFIG_FACTORY_VERSION
     AudioRawFormat rawFormat;
     rawFormat.format = SAMPLE_F32LE; // for now PCM in gain node is float32
     rawFormat.channels = GetChannelCount();
     uint32_t byteLength = 0;
     uint8_t *data = (uint8_t *)input->GetPcmDataBuffer();
-    GetFadeLength(byteLength, input);
+    uint32_t index = GetFadeLength(byteLength, input);
     int32_t bufferAvg = GetSimpleBufferAvg(data, byteLength);
+#endif
     // do fade out
     if (fadeOutState_ == FadeOutState::DO_FADEOUT) {
+        auto ret = SUCCESS;
+#ifndef CONFIG_FACTORY_VERSION
         AUDIO_INFO_LOG("[%{public}d]: fade out started! buffer avg: %{public}d", GetSessionId(), bufferAvg);
-        ProcessVol(data, byteLength, rawFormat, FADE_HIGH, FADE_LOW);
+        ret = ProcessVol(data, byteLength, rawFormat, FADE_HIGH, FADE_LOW);
+#endif
         fadeOutState_ = FadeOutState::DONE_FADEOUT;
         AUDIO_INFO_LOG("fade out done, session %{public}d callback to update status", GetSessionId());
         auto statusCallback = GetNodeStatusCallback().lock();
         CHECK_AND_RETURN_LOG(statusCallback != nullptr, "statusCallback is null, cannot callback");
-        statusCallback->OnFadeDone(GetSessionId(), operation_); // if operation is stop or pause, callback
+        statusCallback->OnFadeDone(GetSessionId()); // if operation is stop or pause, callback
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "do fade out fail");
         return;
     }
     // do fade in
     if (fadeInState_) {
         if (!input->IsValid() || IsSilentData(input)) {
             AUDIO_DEBUG_LOG("[%{public}d]: silent or invalid data no need to do fade in", GetSessionId());
+            SilenceData(input);
             return;
         }
+        auto ret = SUCCESS;
+#ifndef CONFIG_FACTORY_VERSION
         AUDIO_INFO_LOG("[%{public}d]: fade in started! buffer avg: %{public}d", GetSessionId(), bufferAvg);
-        ProcessVol(data, byteLength, rawFormat, FADE_LOW, FADE_HIGH);
+        ret = ProcessVol(data + index, byteLength, rawFormat, FADE_LOW, FADE_HIGH);
+#endif
         fadeInState_ = false;
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "do fade in fail");
     }
 }
 
@@ -204,6 +230,19 @@ void HpaeGainNode::SilenceData(HpaePcmBuffer *pcmBuffer)
     }
 }
 
+uint32_t HpaeGainNode::CalcRemainDurationMs(uint32_t duration, uint32_t frameLen, float *curSysGain, float *preSysGain)
+{
+    uint32_t remainDurationMs = 0;
+    uint32_t sampleRate = static_cast<uint32_t>(GetSampleRate());
+    uint32_t spaneInFrameMs = static_cast<uint32_t>((frameLen * 1000.0f) / sampleRate);
+    uint32_t times = duration / spaneInFrameMs;
+    if (times > 0) {
+        *curSysGain = (*curSysGain - *preSysGain) / times + *preSysGain;
+        remainDurationMs = duration - spaneInFrameMs;
+    }
+    return remainDurationMs;
+}
+
 void HpaeGainNode::DoGain(HpaePcmBuffer *input, uint32_t frameLen, uint32_t channelCount)
 {
     struct VolumeValues volumes;
@@ -211,21 +250,29 @@ void HpaeGainNode::DoGain(HpaePcmBuffer *input, uint32_t frameLen, uint32_t chan
     AudioVolume *audioVolume = AudioVolume::GetInstance();
     float curSystemGain = 1.0f;
     float preSystemGain = 1.0f;
-    if (isInnerCapturer_) {
+    uint32_t durationMs = 0;
+    uint32_t remainDurationMs = 0;
+    if (isInnerCapturerOrInjector_) {
         curSystemGain = audioVolume->GetStreamVolume(GetSessionId());
         preSystemGain = audioVolume->GetHistoryVolume(GetSessionId());
+        durationMs = audioVolume->GetDurationMs(GetSessionId());
     } else {
         curSystemGain = audioVolume->GetVolume(GetSessionId(), GetStreamType(), GetDeviceClass(), &volumes);
         preSystemGain = volumes.volumeHistory;
+        durationMs = volumes.durationMs;
     }
+
+    remainDurationMs = CalcRemainDurationMs(durationMs, frameLen, &curSystemGain, &preSystemGain);
+
+    Trace trace("[" + std::to_string(GetSessionId()) + "]HpaeGainNode::DoGain, curSystemGain: " +
+        std::to_string(curSystemGain) + ", preSystemGain: " + std::to_string(preSystemGain)+ ", durationMs" +
+        std::to_string(durationMs));
     CHECK_AND_RETURN_LOG(frameLen != 0, "framelen is zero, invalid val.");
     float systemStepGain = (curSystemGain - preSystemGain) / frameLen;
     AUDIO_DEBUG_LOG(
-        "curSystemGain:%{public}f, preSystemGain:%{public}f, systemStepGain:%{public}f deviceClass :%{public}s",
-        curSystemGain,
-        preSystemGain,
-        systemStepGain,
-        GetDeviceClass().c_str());
+        "curSystemGain:%{public}f, preSystemGain:%{public}f, systemStepGain:%{public}f " \
+        "durationMs: %{public}u deviceClass :%{public}s",
+        curSystemGain, preSystemGain, systemStepGain, durationMs, GetDeviceClass().c_str());
     if (audioVolume->IsSameVolume(0.0f, curSystemGain) && audioVolume->IsSameVolume(0.0f, preSystemGain)) {
         SilenceData(input);
         input->SetBufferSilence(true);
@@ -239,7 +286,7 @@ void HpaeGainNode::DoGain(HpaePcmBuffer *input, uint32_t frameLen, uint32_t chan
         input->SetBufferSilence(false);
     }
     if (fabs(curSystemGain - preSystemGain) > EPSILON) {
-        audioVolume->SetHistoryVolume(GetSessionId(), curSystemGain);
+        audioVolume->SetHistoryVolume(GetSessionId(), curSystemGain, remainDurationMs);
         audioVolume->Monitor(GetSessionId(), true);
     }
 }
@@ -247,30 +294,54 @@ void HpaeGainNode::DoGain(HpaePcmBuffer *input, uint32_t frameLen, uint32_t chan
 bool HpaeGainNode::IsSilentData(HpaePcmBuffer *pcmBuffer)
 {
     float *data = pcmBuffer->GetPcmDataBuffer();
-    size_t length = pcmBuffer->Size() / sizeof(float);
-    AUDIO_DEBUG_LOG("HpaeGainNode::Data length:%{public}zu", length);
+    size_t length = pcmBuffer->DataSize() / sizeof(float);
+    AUDIO_DEBUG_LOG("[%{public}d]: Data length:%{public}zu", GetSessionId(), length);
     return std::all_of(data, data + length, [](float value) {
         return fabs(value) < EPSILON;
         });
 }
 
-void HpaeGainNode::GetFadeLength(uint32_t &byteLength, HpaePcmBuffer *input)
+uint32_t HpaeGainNode::GetFadeLength(uint32_t &byteLength, HpaePcmBuffer *input)
 {
+    uint32_t index = 0;
     uint32_t channels = GetChannelCount();
     switch (GetNodeInfo().fadeType) {
         case FadeType::SHORT_FADE: {
             byteLength = static_cast<float>(GetSampleRate()) * SHORT_FADE_PERIOD * channels * sizeof(float);
-            AUDIO_DEBUG_LOG("GainNode: short fade length in Bytes: %{public}u", byteLength);
+            AUDIO_DEBUG_LOG("[%{public}d]: short fade length in Bytes: %{public}u", GetSessionId(), byteLength);
             break;
         }
         case FadeType::DEFAULT_FADE: {
             byteLength = input->DataSize();
-            AUDIO_DEBUG_LOG("GainNode: default fade length in Bytes: %{public}u", byteLength);
+            index = fadeInState_ ? GetFadeInLength(byteLength, input) : index;
+            AUDIO_DEBUG_LOG("[%{public}d]: default fade length in Bytes: %{public}u", GetSessionId(), byteLength);
             break;
         }
         default:
             break;
     }
+    return index;
+}
+
+uint32_t HpaeGainNode::GetFadeInLength(uint32_t &byteLength, HpaePcmBuffer *input)
+{
+    uint32_t index = 0;
+    float *data = input->GetPcmDataBuffer();
+    size_t length = input->DataSize() / sizeof(float);
+    for (size_t i = 0; i < length; ++i) {
+        if (fabs(data[i]) > EPSILON) {
+            CHECK_AND_BREAK_LOG(GetChannelCount() > 0, "channel is zero!");
+            index = i / GetChannelCount() * GetChannelCount() * sizeof(float);
+            byteLength = input->DataSize() - index;
+            break;
+        }
+    }
+    return index;
+}
+
+uint64_t HpaeGainNode::GetLatency(uint32_t sessionId)
+{
+    return 0;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

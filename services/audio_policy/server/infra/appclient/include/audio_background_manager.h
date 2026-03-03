@@ -51,17 +51,20 @@ public:
 
     int32_t SetQueryAllowedPlaybackCallback(const sptr<IRemoteObject> &object);
     int32_t SetBackgroundMuteCallback(const sptr<IRemoteObject> &object);
-    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid);
+    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+        StreamUsage streamUsage, bool &silentControl);
     void SubscribeBackgroundTask();
     void NotifyAppStateChange(const int32_t uid, const int32_t pid, AppIsBackState state);
     void NotifyBackgroundTaskStateChange(const int32_t uid, const int32_t pid, bool hasBackgroundTask);
     int32_t NotifySessionStateChange(const int32_t uid, const int32_t pid, const bool hasSession);
-    void HandleSessionStateChange(const int32_t uid, const int32_t pid);
+    void HandleSessionStateChange(const int32_t uid, const int32_t pid, bool &notifyMute);
     int32_t NotifyFreezeStateChange(const std::set<int32_t> &pidList, const bool isFreeze);
     int32_t ResetAllProxy();
     void HandleFreezeStateChange(const int32_t pid, bool isFreeze);
-    void WriteAppStateChangeSysEvent(int32_t pid, AppState appState, bool isAdd);
-    void RecoryAppState();
+    void WriteBackTaskChangeSysEvent(int32_t pid, bool hasBackTask, bool isAdd);
+    void WriteAvSessionChangeSysEvent(int32_t pid, bool hasSession, bool isAdd);
+    void RecoveryAppState();
+    bool IsAppInBackState(int32_t pid);
 
 private:
     AudioBackgroundManager() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),

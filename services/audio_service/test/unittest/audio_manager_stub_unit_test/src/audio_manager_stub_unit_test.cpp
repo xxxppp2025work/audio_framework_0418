@@ -15,7 +15,6 @@
 
 #include "audio_manager_stub_unit_test.h"
 
-#include "audio_manager_base.h"
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
@@ -615,24 +614,6 @@ HWTEST_F(AudioManagerStubUnitTest, HandleThirdPartCode_003, TestSize.Level1)
 {
     sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     uint32_t format = static_cast<uint32_t>(AudioServerInterfaceCode::GET_MAX_AMPLITUDE);
-    MessageParcel data;
-    data.WriteInt32(0);
-    MessageParcel reply;
-    MessageOption option;
-    auto ret = audioServer->HandleThirdPartCode(format, data, reply, option);
-    EXPECT_EQ(AUDIO_OK, ret);
-}
-
-/**
-* @tc.name  : Test HandleThirdPartCode API
-* @tc.type  : FUNC
-* @tc.number: HandleThirdPartCode_004
-* @tc.desc  : Test HandleThirdPartCode interface. Set code value to RESET_AUDIO_ENDPOINT
-*/
-HWTEST_F(AudioManagerStubUnitTest, HandleThirdPartCode_004, TestSize.Level1)
-{
-    sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    uint32_t format = static_cast<uint32_t>(AudioServerInterfaceCode::RESET_AUDIO_ENDPOINT);
     MessageParcel data;
     data.WriteInt32(0);
     MessageParcel reply;

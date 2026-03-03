@@ -22,6 +22,8 @@
 #include "audio_policy_log.h"
 #include "audio_policy_utils.h"
 
+#include "client_type_manager.h"
+
 namespace OHOS {
 namespace AudioStandard {
 namespace {
@@ -51,6 +53,11 @@ const std::map<uint32_t, std::set<SourceType>> SOURCE_TYPE_TO_SLE_STREAM_TYPE = 
     {SLE_AUDIO_STREAM_VOICE_ASSISTANT, {SOURCE_TYPE_VOICE_RECOGNITION, SOURCE_TYPE_VOICE_TRANSCRIPTION}},
     {SLE_AUDIO_STREAM_RECORD, {SOURCE_TYPE_MIC, SOURCE_TYPE_ULTRASONIC, SOURCE_TYPE_VOICE_MESSAGE,
         SOURCE_TYPE_CAMCORDER, SOURCE_TYPE_UNPROCESSED, SOURCE_TYPE_LIVE}}
+};
+
+const std::vector<StreamUsage> GAME_FAST_SUPPORTED_USAGES = {
+    STREAM_USAGE_UNKNOWN, STREAM_USAGE_MEDIA, STREAM_USAGE_MUSIC, STREAM_USAGE_GAME, STREAM_USAGE_AUDIOBOOK,
+    STREAM_USAGE_MOVIE
 };
 } // namespace
 int32_t SleAudioDeviceManager::SetSleAudioOperationCallback(const sptr<IStandardSleAudioOperationCallback> &callback)
@@ -96,18 +103,24 @@ int32_t SleAudioDeviceManager::SetActiveSinkDevice(const std::string &device, ui
     return ret;
 }
 
-int32_t SleAudioDeviceManager::StartPlaying(const std::string &device, uint32_t streamType)
+int32_t SleAudioDeviceManager::StartPlaying(const std::string &device, uint32_t streamType, int32_t timeoutMs)
 {
     CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
 
-    AUDIO_INFO_LOG("sle streamType %{public}u", streamType);
     std::lock_guard<std::mutex> lock(startedSleStreamTypeMutex_);
     int32_t ret = ERROR;
-    if (!startedSleStreamType_[device][streamType].empty()) {
-        AUDIO_INFO_LOG("sle stream type %{public}u is already started", streamType);
+    if (startedSleStreamType_[device][streamType].isStarted) {
         return SUCCESS;
     }
-    callback_->StartPlaying(device, streamType, ret);
+    HILOG_COMM_INFO("StartPlaying device [%{public}s] sle streamType [%{public}u] timeout [%{public}d]",
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(device).c_str(), streamType, timeoutMs);
+    callback_->StartPlaying(device, streamType, timeoutMs, ret);
+    if (ret != SUCCESS) {
+        HILOG_COMM_ERROR("[startplaying] failed");
+        return ret;
+    }
+    startedSleStreamType_[device][streamType].isStarted = true;
+
     return ret;
 }
 
@@ -116,7 +129,8 @@ int32_t SleAudioDeviceManager::StopPlaying(const std::string &device, uint32_t s
     CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
 
     int32_t ret = ERROR;
-    AUDIO_INFO_LOG("sle streamType %{public}u", streamType);
+    HILOG_COMM_INFO("[StopPlaying] device [%{public}s] sle streamType [%{public}u]",
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(device).c_str(), streamType);
     callback_->StopPlaying(device, streamType, ret);
     return ret;
 }
@@ -137,11 +151,12 @@ int32_t SleAudioDeviceManager::SetDeviceAbsVolume(const std::string &remoteAddr,
     return ret;
 }
 
-int32_t SleAudioDeviceManager::SendUserSelection(const std::string &device, uint32_t streamType)
+int32_t SleAudioDeviceManager::SendUserSelection(const std::string &device,
+    uint32_t streamType, int32_t eventType)
 {
     CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
     int32_t ret = ERROR;
-    callback_->SendUserSelection(device, streamType, ret);
+    callback_->SendUserSelection(device, streamType, eventType, ret);
     return ret;
 }
 
@@ -151,9 +166,32 @@ int32_t SleAudioDeviceManager::GetRenderPosition(const std::string &device, uint
     return callback_->GetRenderPosition(device, delayValue);
 }
 
-uint32_t SleAudioDeviceManager::GetSleStreamTypeByStreamUsage(StreamUsage streamUsage) const
+bool IsSupportedByGameFastPath(bool isGameApp, StreamUsage usage)
 {
+    return isGameApp && (std::find(GAME_FAST_SUPPORTED_USAGES.begin(), GAME_FAST_SUPPORTED_USAGES.end(), usage) !=
+        GAME_FAST_SUPPORTED_USAGES.end());
+}
+
+bool SleAudioDeviceManager::IsGameApp(int32_t uid)
+{
+    std::unique_lock<std::mutex> lock(clientTypeMapMutex_);
+    auto it = clientTypeMap_.find(uid);
+    if (it == clientTypeMap_.end()) {
+        auto clientType = ClientTypeManager::GetInstance()->GetClientTypeByUidSync(uid);
+        clientTypeMap_.insert_or_assign(uid, clientType == CLIENT_TYPE_GAME);
+        AUDIO_INFO_LOG("uid [%{public}d] clientType is [%{public}d]", uid, clientType);
+        return clientType == CLIENT_TYPE_GAME;
+    }
+    return it->second;
+}
+
+uint32_t SleAudioDeviceManager::GetSleStreamTypeByStreamUsage(StreamUsage streamUsage, int32_t uid)
+{
+    bool isGameApp = IsGameApp(uid);
     for (const auto &pair : STREAM_USAGE_TO_SLE_STREAM_TYPE) {
+        if (IsSupportedByGameFastPath(isGameApp, streamUsage)) {
+            return SLE_AUDIO_STREAM_GAME;
+        }
         if (pair.second.find(streamUsage) != pair.second.end()) {
             return pair.first;
         }
@@ -189,37 +227,53 @@ std::set<SourceType> SleAudioDeviceManager::GetSourceTypesBySleStreamType(uint32
     return std::set<SourceType>();
 }
 
-int32_t SleAudioDeviceManager::SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage)
+int32_t SleAudioDeviceManager::SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(IsNearlinkDevice(deviceDesc.deviceType_), ERROR, "device type is not nearlink");
-    return SetActiveSinkDevice(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage));
+    return SetActiveSinkDevice(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage, uid));
 }
 
-int32_t SleAudioDeviceManager::SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType)
+int32_t SleAudioDeviceManager::SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(IsNearlinkDevice(deviceDesc.deviceType_), ERROR, "device type is not nearlink");
     return SetActiveSinkDevice(deviceDesc.macAddress_, GetSleStreamTypeBySourceType(sourceType));
 }
 
-int32_t SleAudioDeviceManager::StartPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage)
+int32_t SleAudioDeviceManager::StartPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK, ERROR, "device type is not nearlink");
-    return StartPlaying(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage));
+    static const unordered_set<StreamUsage> EXTENDED_WAITING_USAGES = {
+        STREAM_USAGE_VOICE_MESSAGE, STREAM_USAGE_VOICE_ASSISTANT, STREAM_USAGE_NAVIGATION
+    };
+    return StartPlaying(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage, uid),
+        EXTENDED_WAITING_USAGES.contains(streamUsage) ?
+            SLE_EXTENDED_TIMEOUT_MS : SLE_STANDARD_TIMEOUT_MS);
 }
 
-int32_t SleAudioDeviceManager::StartPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType)
+int32_t SleAudioDeviceManager::StartPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK_IN, ERROR, "device type is not nearlink");
-    return StartPlaying(deviceDesc.macAddress_, GetSleStreamTypeBySourceType(sourceType));
+    static const unordered_set<SourceType> EXTENDED_WAITING_TYPES = {
+        SOURCE_TYPE_VOICE_RECOGNITION
+    };
+    return StartPlaying(deviceDesc.macAddress_, GetSleStreamTypeBySourceType(sourceType),
+        EXTENDED_WAITING_TYPES.contains(sourceType) ?
+            SLE_EXTENDED_TIMEOUT_MS : SLE_STANDARD_TIMEOUT_MS);
 }
 
-int32_t SleAudioDeviceManager::StopPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage)
+int32_t SleAudioDeviceManager::StopPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK, ERROR, "device type is not nearlink");
-    return StopPlaying(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage));
+    return StopPlaying(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage, uid));
 }
 
-int32_t SleAudioDeviceManager::StopPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType)
+int32_t SleAudioDeviceManager::StopPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+    int32_t uid)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK_IN, ERROR, "device type is not nearlink");
     return StopPlaying(deviceDesc.macAddress_, GetSleStreamTypeBySourceType(sourceType));
@@ -243,16 +297,22 @@ int32_t SleAudioDeviceManager::SetDeviceAbsVolume(const std::string &device, Aud
     return ret;
 }
 
-int32_t SleAudioDeviceManager::SendUserSelection(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage)
+int32_t SleAudioDeviceManager::SendUserSelection(const AudioDeviceDescriptor &deviceDesc,
+    StreamUsage streamUsage, SleSelectState eventType)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK, ERROR, "device type is not nearlink");
-    return SendUserSelection(deviceDesc.macAddress_, GetSleStreamTypeByStreamUsage(streamUsage));
+    SleAudioStreamType sleStreamType = AudioPolicyUtils::GetInstance().IsVoiceStreamType(streamUsage) ?
+        SLE_AUDIO_STREAM_VOICE_CALL : SLE_AUDIO_STREAM_MUSIC;
+    return SendUserSelection(deviceDesc.macAddress_, sleStreamType, static_cast<int32_t>(eventType));
 }
 
-int32_t SleAudioDeviceManager::SendUserSelection(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType)
+int32_t SleAudioDeviceManager::SendUserSelection(const AudioDeviceDescriptor &deviceDesc,
+    SourceType sourceType, SleSelectState eventType)
 {
     CHECK_AND_RETURN_RET_LOG(deviceDesc.deviceType_ == DEVICE_TYPE_NEARLINK_IN, ERROR, "device type is not nearlink");
-    return SendUserSelection(deviceDesc.macAddress_, GetSleStreamTypeBySourceType(sourceType));
+    SleAudioStreamType sleStreamType = AudioPolicyUtils::GetInstance().IsVoiceSourceType(sourceType) ?
+        SLE_AUDIO_STREAM_VOICE_CALL : SLE_AUDIO_STREAM_MUSIC;
+    return SendUserSelection(deviceDesc.macAddress_, sleStreamType, static_cast<int32_t>(eventType));
 }
 
 int32_t SleAudioDeviceManager::AddNearlinkDevice(const AudioDeviceDescriptor &deviceDesc)
@@ -305,15 +365,17 @@ void SleAudioDeviceManager::UpdateStreamTypeMap(const std::string &deviceAddr, u
     uint32_t sessionId, bool isAdd)
 {
     std::lock_guard<std::mutex> lock(startedSleStreamTypeMutex_);
-    auto &sessionSet = startedSleStreamType_[deviceAddr][streamType];
-    AUDIO_INFO_LOG("sle device %{public}s, add [%{public}d] streamType %{public}u sessionId %{public}d",
-        AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceAddr).c_str(), isAdd, streamType, sessionId);
+    auto &sessionSet = startedSleStreamType_[deviceAddr][streamType].sessionIds;
+    AUDIO_INFO_LOG("sle device %{public}s, add [%{public}d] sle streamType %{public}u with size[%{public}zu]\
+        sessionId %{public}d", AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceAddr).c_str(), isAdd,
+        streamType, sessionSet.size(), sessionId);
     if (isAdd) {
         sessionSet.insert(sessionId);
     } else {
         bool isErased = sessionSet.erase(sessionId) > 0;
         if (isErased && sessionSet.empty()) {
             StopPlaying(deviceAddr, streamType);
+            startedSleStreamType_[deviceAddr][streamType].isStarted = false;
         }
     }
 }
@@ -329,13 +391,14 @@ void SleAudioDeviceManager::UpdateSleStreamTypeCount(const std::shared_ptr<Audio
     std::string oldDeviceAddr = "";
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         StreamUsage streamUsage = streamDesc->rendererInfo_.streamUsage;
-        streamType = GetSleStreamTypeByStreamUsage(streamUsage);
 
         if (IsNearlinkMoveToOtherDevice(streamDesc)) {
+            streamType = GetSleStreamTypeByStreamUsage(streamUsage, streamDesc->GetRealUid());
             oldDeviceAddr = streamDesc->oldDeviceDescs_[0]->macAddress_;
             UpdateStreamTypeMap(oldDeviceAddr, streamType, sessionId, false);
         }
         if (IsMoveToNearlinkDevice(streamDesc)) {
+            streamType = GetSleStreamTypeByStreamUsage(streamUsage, streamDesc->GetRealUid());
             newDeviceAddr = streamDesc->newDeviceDescs_[0]->macAddress_;
             if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
                 UpdateStreamTypeMap(newDeviceAddr, streamType, sessionId, true);
@@ -381,12 +444,11 @@ void SleAudioDeviceManager::ResetSleStreamTypeCount(const std::shared_ptr<AudioD
 
     for (const auto &pair : it->second) {
         uint32_t streamType = pair.first;
-        CHECK_AND_CONTINUE_LOG(!pair.second.empty(), "streamType %{public}u has no session", streamType);
+        CHECK_AND_CONTINUE_LOG(!pair.second.sessionIds.empty(), "sle streamType %{public}u has no session", streamType);
         StopPlaying(deviceDesc->macAddress_, streamType);
     }
 
-    auto ret = SetActiveSinkDevice(deviceDesc->macAddress_, SLE_AUDIO_STREAM_NONE);
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set active device failed, ret: %{public}d", ret);
+    SetActiveSinkDevice(deviceDesc->macAddress_, SLE_AUDIO_STREAM_NONE);
 
     startedSleStreamType_.erase(it);
 }
@@ -400,7 +462,7 @@ std::unordered_map<uint32_t, std::unordered_set<uint32_t>> SleAudioDeviceManager
     if (it != startedSleStreamType_.end()) {
         for (const auto &pair : it->second) {
             uint32_t streamType = pair.first;
-            std::unordered_set<uint32_t> sessionSet = pair.second;
+            std::unordered_set<uint32_t> sessionSet = pair.second.sessionIds;
             if (!sessionSet.empty()) {
                 ret[streamType] = sessionSet;
             }
@@ -434,6 +496,39 @@ int32_t SleAudioDeviceManager::SetNearlinkDeviceVolumeLevel(const std::string &d
         deviceVolumeConfigInfo_[device].second.volumeLevel = volumeLevel;
     }
     return SUCCESS;
+}
+
+int32_t SleAudioDeviceManager::SetNearlinkDeviceVolumeDegree(const std::string &device, AudioStreamType streamType,
+    int32_t volumeDegree)
+{
+    std::lock_guard<std::mutex> lock(deviceVolumeConfigMutex_);
+    CHECK_AND_RETURN_RET_LOG(deviceVolumeConfigInfo_.find(device) != deviceVolumeConfigInfo_.end(),
+        ERR_INVALID_PARAM, "device not found");
+    if (streamType == STREAM_MUSIC) {
+        deviceVolumeConfigInfo_[device].first.volumeDegree = volumeDegree;
+    } else if (streamType == STREAM_VOICE_CALL) {
+        if (volumeDegree > 0) {
+            deviceVolumeConfigInfo_[device].second.volumeDegree = volumeDegree;
+        } else {
+            return ERR_INVALID_PARAM;
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t SleAudioDeviceManager::GetVolumeDegreeByVolumeType(AudioVolumeType volumeType,
+    const AudioDeviceDescriptor &deviceDesc)
+{
+    std::lock_guard<std::mutex> lock(deviceVolumeConfigMutex_);
+    CHECK_AND_RETURN_RET_LOG(deviceVolumeConfigInfo_.find(deviceDesc.macAddress_) != deviceVolumeConfigInfo_.end(),
+        ERR_INVALID_PARAM, "device not found");
+    if (volumeType == STREAM_MUSIC) {
+        return deviceVolumeConfigInfo_[deviceDesc.macAddress_].first.isMute ? 0 :
+            deviceVolumeConfigInfo_[deviceDesc.macAddress_].first.volumeDegree;
+    } else if (volumeType == STREAM_VOICE_CALL) {
+        return deviceVolumeConfigInfo_[deviceDesc.macAddress_].second.volumeDegree;
+    }
+    return 0;
 }
 
 int32_t SleAudioDeviceManager::GetVolumeLevelByVolumeType(AudioVolumeType volumeType,

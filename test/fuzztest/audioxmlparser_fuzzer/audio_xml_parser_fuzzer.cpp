@@ -48,14 +48,16 @@
 #include "audio_dump_pcm_private.h"
 #include "audio_zone_service.h"
 #include "audio_xml_parser.h"
+#include "../fuzz_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
-
+FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
+static size_t g_count = 0;
 const size_t THRESHOLD = 10;
 
 typedef void (*TestFuncs)();
@@ -112,9 +114,11 @@ void OperatorFuzzTest()
 {
     shared_ptr<AudioXmlNode> ptr1 = AudioXmlNode::Create();
     shared_ptr<AudioXmlNode> ptr2 = ptr1;
+    ptr1.reset();
+    ptr2.reset();
 }
 
-TestFuncs g_testFuncs[] = {
+vector<TestFuncs> g_testFuncs = {
     HasPropFuzzTest,
     GetContentFuzzTest,
     OperatorFuzzTest,
@@ -131,13 +135,14 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     g_dataSize = size;
     g_pos = 0;
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t len = sizeof(g_testFuncs) / sizeof(g_testFuncs[0]);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[g_count % len]();
+        g_count++;
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
+    g_count = g_count == len ? 0 : g_count;
 
     return;
 }
@@ -151,6 +156,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
 
-    OHOS::AudioStandard::FuzzTest(data, size);
+    OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
     return 0;
 }

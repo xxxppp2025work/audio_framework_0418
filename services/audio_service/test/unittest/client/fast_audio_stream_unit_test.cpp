@@ -18,6 +18,7 @@
 
 #include "audio_service_log.h"
 #include "audio_errors.h"
+#include "audio_info.h"
 #include "fast_audio_stream.h"
 
 using namespace testing::ext;
@@ -32,7 +33,7 @@ public:
     MOCK_METHOD(int32_t, SaveUnderrunCallback,
         (const std::shared_ptr<ClientUnderrunCallBack> &underrunCallback), (override));
 
-    MOCK_METHOD(int32_t, GetBufferDesc, (BufferDesc &bufDesc), (const, override));
+    MOCK_METHOD(int32_t, GetBufferDesc, (BufferDesc &bufDesc), (override));
     MOCK_METHOD(int32_t, Enqueue, (const BufferDesc &bufDesc), (override));
 
     MOCK_METHOD(int32_t, SetVolume, (int32_t vol), (override));
@@ -63,11 +64,12 @@ public:
     MOCK_METHOD(uint32_t, GetOverflowCount, (), (override));
     MOCK_METHOD(void, SetUnderflowCount, (uint32_t underflowCount), (override));
     MOCK_METHOD(void, SetOverflowCount, (uint32_t overflowCount), (override));
-
+    MOCK_METHOD(int32_t, RegisterRemoteDiedCallback, (const std::shared_ptr<RemoteDiedCallback> &callback), (override));
+    MOCK_METHOD(int32_t, UnregisterRemoteDiedCallback, (), (override));
     MOCK_METHOD(int64_t, GetFramesWritten, (), (override));
     MOCK_METHOD(int64_t, GetFramesRead, (), (override));
 
-    MOCK_METHOD(void, SetPreferredFrameSize, (int32_t frameSize), (override));
+    MOCK_METHOD(void, SetPreferredFrameSize, (int32_t frameSize, bool isRecreate), (override));
     MOCK_METHOD(void, UpdateLatencyTimestamp, (std::string &timestamp, bool isRenderer), (override));
 
     MOCK_METHOD(int32_t, SetDefaultOutputDevice, (const DeviceType defaultOutputDevice, bool skipForce), (override));
@@ -82,12 +84,26 @@ public:
         (float volume, uint32_t sessionId, std::string adjustTime, uint32_t code), (override));
 
     MOCK_METHOD(int32_t, RegisterThreadPriority,
-        (pid_t tid, const std::string &bundleName, BoostTriggerMethod method), (override));
+        (pid_t tid, const std::string &bundleName, BoostTriggerMethod method, ThreadPriorityConfig threadPriority),
+        (override));
 
     MOCK_METHOD(bool, GetStopFlag, (), (const, override));
     MOCK_METHOD(void, JoinCallbackLoop, (), (override));
     MOCK_METHOD(void, SetAudioHapticsSyncId, (const int32_t &audioHapticsSyncId), (override));
     MOCK_METHOD(bool, IsRestoreNeeded, (), (override));
+    MOCK_METHOD(void, SetRebuildFlag, (), (override));
+    MOCK_METHOD(void, GetKeepRunning, (bool &keepRunning), (override));
+
+    MOCK_METHOD(int32_t, GetStaticPlayPosition, (StaticBufferInfo &staticBufferInfo), (override));
+    MOCK_METHOD(int32_t, SetStaticBufferEventCallback, (std::shared_ptr<StaticBufferEventCallback>), (override));
+    MOCK_METHOD(int32_t, SetStaticTriggerRecreateCallback, (std::function<void()> sendStaticRecreateFunc), (override));
+    MOCK_METHOD(int32_t, SetLoopTimes, (int64_t bufferLoopTimes), (override));
+    MOCK_METHOD(int32_t, SetStaticRenderRate, (AudioRendererRate renderRate), (override));
+
+    MOCK_METHOD(int32_t, SetFirstFrameWritingCallback,
+        (const std::shared_ptr<AudioFirstFrameCallback> &callback), (override));
+    MOCK_METHOD(void, SetIsFirstFrame, (bool value), (override));
+    MOCK_METHOD(int32_t, ResetStaticPlayPosition, (), (override));
 };
 
 class FastSystemStreamUnitTest : public testing::Test {
@@ -321,6 +337,31 @@ HWTEST_F(FastSystemStreamUnitTest, GetSwitchInfo_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test GetSwitchInfo API
+ * @tc.type  : FUNC
+ * @tc.number: GetSwitchInfo_003
+ * @tc.desc  : Test GetSwitchInfo interface.
+ */
+HWTEST_F(FastSystemStreamUnitTest, GetSwitchInfo_003, TestSize.Level4)
+{
+    AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSwitchInfo_001 start");
+    int32_t appUid = static_cast<int32_t>(getuid());
+    auto fastAudioStream = std::make_shared<MockFastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    EXPECT_NE(fastAudioStream, nullptr);
+    EXPECT_CALL(*fastAudioStream, GetDuckVolume()).WillRepeatedly(testing::Return(0.2));
+
+    IAudioStream::SwitchInfo info;
+    fastAudioStream->rendererInfo_.isStatic = true;
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    fastAudioStream->processClient_ = mockProcessClient;
+
+    fastAudioStream->GetSwitchInfo(info);
+    EXPECT_EQ(info.renderMode, fastAudioStream->renderMode_);
+    AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSwitchInfo_001 end");
+}
+
+/**
  * @tc.name  : Test UpdatePlaybackCaptureConfig API
  * @tc.type  : FUNC
  * @tc.number: UpdatePlaybackCaptureConfig_001
@@ -388,6 +429,22 @@ HWTEST_F(FastSystemStreamUnitTest, SetMute_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     int32_t res = fastAudioStream->SetMute(false, StateChangeCmdType::CMD_FROM_CLIENT);
     EXPECT_EQ(res, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetBackMute API
+ * @tc.type  : FUNC
+ * @tc.number: SetBackMute_001
+ * @tc.desc  : Test SetBackMute interface.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetBackMute_001, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("SetBackMute_001 start");
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    int32_t res = fastAudioStream->SetBackMute(false);
+    EXPECT_EQ(res, SUCCESS);
 }
 
 /**
@@ -760,7 +817,14 @@ HWTEST_F(FastSystemStreamUnitTest, SetRendererFirstFrameWritingCallback_001, Tes
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetRendererFirstFrameWritingCallback_001 start");
     std::shared_ptr<AudioRendererFirstFrameWritingCallback> callback =
         std::make_shared<AudioRendererFirstFrameWritingCallbackTest>();
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    fastAudioStream->processClient_ = mockProcessClient;
+
     auto result = fastAudioStream->SetRendererFirstFrameWritingCallback(callback);
+    EXPECT_EQ(result, SUCCESS);
+
+    fastAudioStream->rendererInfo_.isStatic = true;
+    result = fastAudioStream->SetRendererFirstFrameWritingCallback(callback);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -1953,6 +2017,155 @@ HWTEST_F(FastSystemStreamUnitTest, GetDefaultOutputDevice_001, TestSize.Level1)
     DeviceType result = fastAudioStream->GetDefaultOutputDevice();
 
     EXPECT_EQ(result, DeviceType::DEVICE_TYPE_SPEAKER);
+}
+
+/**
+ * @tc.name  : FastAudioStream_IsRestoreNeeded_001
+ * @tc.type  : FUNC
+ * @tc.number: IsRestoreNeeded_001
+ * @tc.desc  : Test FastAudioStream IsRestoreNeeded() when processClient_ is null
+ */
+HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+
+    fastAudioStream->processClient_ = nullptr;
+    EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
+}
+
+/**
+ * @tc.name  : FastAudioStream_IsRestoreNeeded_002
+ * @tc.type  : FUNC
+ * @tc.number: IsRestoreNeeded_002
+ * @tc.desc  : Test FastAudioStream IsRestoreNeeded() when processClient_ not null but no callback set
+ */
+HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_002, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    fastAudioStream->processClient_ = mockProcessClient;
+    fastAudioStream->spkProcClientCb_ = nullptr;
+    fastAudioStream->micProcClientCb_ = nullptr;
+
+    EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), true);
+}
+
+/**
+ * @tc.name  : FastAudioStream_IsRestoreNeeded_003
+ * @tc.type  : FUNC
+ * @tc.number: IsRestoreNeeded_003
+ * @tc.desc  : Test FastAudioStream IsRestoreNeeded() when spk callback set and processClient return false
+ */
+HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_003, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
+    fastAudioStream->processClient_ = mockProcessClient;
+    std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
+    AudioStreamParams tempParams = {};
+    auto audioStream = IAudioStream::GetRecordStream(IAudioStream::PA_STREAM, tempParams, STREAM_MUSIC, getpid());
+    fastAudioStream->spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>(spkCallback, *audioStream);
+    fastAudioStream->micProcClientCb_ = nullptr;
+
+    EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
+}
+
+/**
+ * @tc.name  : FastAudioStream_IsRestoreNeeded_004
+ * @tc.type  : FUNC
+ * @tc.number: IsRestoreNeeded_004
+ * @tc.desc  : Test FastAudioStream IsRestoreNeeded() when mic callback set and processClient return true
+ */
+HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_004, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(true));
+    fastAudioStream->processClient_ = mockProcessClient;
+    fastAudioStream->spkProcClientCb_ = nullptr;
+    std::shared_ptr<AudioCapturerReadCallback> micCallback = std::make_shared<AudioCapturerReadCallbackTest>();
+    fastAudioStream->micProcClientCb_ = std::make_shared<FastAudioStreamCaptureCallback>(micCallback);
+
+    EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), true);
+}
+
+/**
+ * @tc.name  : FastAudioStream_IsRestoreNeeded_005
+ * @tc.type  : FUNC
+ * @tc.number: IsRestoreNeeded_005
+ * @tc.desc  : Test FastAudioStream IsRestoreNeeded() when both callbacks set and processClient return false
+ */
+HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_005, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
+    fastAudioStream->processClient_ = mockProcessClient;
+
+    std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
+    AudioStreamParams tempParams = {};
+    auto audioStream = IAudioStream::GetRecordStream(IAudioStream::PA_STREAM, tempParams, STREAM_MUSIC, getpid());
+    fastAudioStream->spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>(spkCallback, *audioStream);
+
+    std::shared_ptr<AudioCapturerReadCallback> micCallback = std::make_shared<AudioCapturerReadCallbackTest>();
+    fastAudioStream->micProcClientCb_ = std::make_shared<FastAudioStreamCaptureCallback>(micCallback);
+
+    EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
+}
+
+/**
+ * @tc.name  : Test CheckRestoreStatus_static API
+ * @tc.type  : FUNC
+ * @tc.number: CheckRestoreStatus_static_001
+ * @tc.desc  : Test CheckRestoreStatus interface.
+ */
+HWTEST_F(FastSystemStreamUnitTest, CheckRestoreStatus_static_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream =
+        std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    EXPECT_NE(fastAudioStream, nullptr);
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    fastAudioStream->processClient_ = mockProcessClient;
+
+    fastAudioStream->spkProcClientCb_ = nullptr;
+    fastAudioStream->micProcClientCb_ = nullptr;
+    fastAudioStream->rendererInfo_.isStatic = true;
+    RestoreStatus status = fastAudioStream->CheckRestoreStatus();
+    EXPECT_NE(status, RESTORING);
+
+    fastAudioStream->rendererInfo_.isStatic = false;
+    status = fastAudioStream->CheckRestoreStatus();
+    EXPECT_NE(status, RESTORING);
+
+    std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
+    AudioStreamParams tempParams = {};
+    auto audioStream = IAudioStream::GetRecordStream(IAudioStream::PA_STREAM, tempParams, STREAM_MUSIC, getpid());
+    fastAudioStream->spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>(spkCallback, *audioStream);
+    std::shared_ptr<AudioCapturerReadCallback> micCallback = std::make_shared<AudioCapturerReadCallbackTest>();
+    fastAudioStream->micProcClientCb_ = std::make_shared<FastAudioStreamCaptureCallback>(micCallback);
+    fastAudioStream->rendererInfo_.isStatic = true;
+    status = fastAudioStream->CheckRestoreStatus();
+    EXPECT_NE(status, RESTORING);
+
+    fastAudioStream->rendererInfo_.isStatic = false;
+    status = fastAudioStream->CheckRestoreStatus();
+    EXPECT_NE(status, RESTORING);
 }
 } // namespace AudioStandard
 } // namespace OHOS

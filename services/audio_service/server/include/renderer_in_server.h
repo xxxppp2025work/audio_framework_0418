@@ -17,15 +17,19 @@
 #define RENDERER_IN_SERVER_H
 
 #include <mutex>
+#include <optional>
 #include "i_renderer_stream.h"
 #include "i_stream_listener.h"
 #include "oh_audio_buffer.h"
 #include "i_stream_manager.h"
 #include "audio_effect.h"
+#include "player_dfx_writer.h"
 #include "audio_ring_cache.h"
+#include "audio_utils.h"
 #include "audio_stream_monitor.h"
 #include "audio_stream_checker.h"
-#include "player_dfx_writer.h"
+#include "audio_static_buffer_processor.h"
+#include "audio_static_buffer_provider.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -38,22 +42,27 @@ struct RendererLatestInfoForWorkgroup {
     float streamVolume;
     float systemVolume;
 };
-
+class RendererInServer;
 class StreamCallbacks : public IStatusCallback, public IWriteCallback {
 public:
-    explicit StreamCallbacks(uint32_t streamIndex);
+    StreamCallbacks(uint32_t streamIndex, std::weak_ptr<RendererInServer> renderer);
     virtual ~StreamCallbacks();
     void OnStatusUpdate(IOperation operation) override;
     int32_t OnWriteData(size_t length) override;
     int32_t OnWriteData(int8_t *inputData, size_t requestDataLen) override;
     int32_t GetAvailableSize(size_t &length) override;
     std::unique_ptr<AudioRingCache>& GetDupRingBuffer();
+    void SetFirstWriteDataFlag(bool isFirstWriteDataFlag);
+private:
+    bool CheckIsWriteFirst() const noexcept;
 private:
     uint32_t streamIndex_ = 0;
+    std::weak_ptr<RendererInServer> renderer_;
     int32_t recoveryAntiShakeBufferCount_ = 0;
     FILE *dumpDupOut_ = nullptr;
     std::string dumpDupOutFileName_ = "";
     std::unique_ptr<AudioRingCache> dupRingBuffer_ = nullptr;
+    std::atomic<bool> isFirstWriteDataFlag_ = true;
 };
 
 class RendererInServer : public IStatusCallback, public IWriteCallback,
@@ -83,6 +92,7 @@ public:
     int32_t GetSpeedPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base);
     int32_t GetLatency(uint64_t &latency);
     int32_t SetRate(int32_t rate);
+    int32_t SetTarget(int32_t target, int32_t &ret);
     int32_t SetLowPowerVolume(float volume);
     int32_t GetLowPowerVolume(float &volume);
     int32_t SetAudioEffectMode(int32_t effectMode);
@@ -98,12 +108,14 @@ public:
         uint64_t &cacheTimeDsp, uint64_t &cacheTimePa);
     int32_t UpdateSpatializationState(bool spatializationEnabled, bool headTrackingEnabled);
     void CheckAndWriterRenderStreamStandbySysEvent(bool standbyEnable);
+    void OnCheckActiveMusicTime(const std::string &reason);
 
     int32_t GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime);
 
     int32_t Init();
     int32_t ConfigServerBuffer();
     int32_t InitBufferStatus();
+    int32_t RequestHandleData(uint64_t syncFramePts, uint32_t size);
     int32_t UpdateWriteIndex();
     BufferDesc DequeueBuffer(size_t length);
     void VolumeHandle(BufferDesc &desc);
@@ -121,36 +133,49 @@ public:
     // for dual tone
     int32_t EnableDualTone(const std::string &dupSinkName);
     int32_t DisableDualTone();
-    int32_t InitDualToneStream(const std::string &dupSinkName);
 
-    void GetEAC3ControlParam();
     int32_t GetStreamManagerType() const noexcept;
     int32_t SetSilentModeAndMixWithOthers(bool on);
     int32_t SetClientVolume();
     int32_t SetLoudnessGain(float loudnessGain);
     int32_t SetMute(bool isMute);
-    int32_t SetDuckFactor(float duckFactor);
+    int32_t SetDuckFactor(float duckFactor, uint32_t durationMs);
     int32_t SetDefaultOutputDevice(const DeviceType defaultOutputDevice, bool skipForce = false);
     int32_t SetSourceDuration(int64_t duration);
 
     void OnDataLinkConnectionUpdate(IOperation operation);
     int32_t GetActualStreamManagerType() const noexcept;
-    
+
     bool Dump(std::string &dumpString);
+    bool DumpNormal(std::string &dumpString);
+    bool DumpVoipAndDirect(std::string &dumpString);
+    void DumpStreamInfo(std::string &dumpString);
+    void DumpStatusInfo(std::string &dumpString);
     void SetNonInterruptMute(const bool muteFlag);
     RestoreStatus RestoreSession(RestoreInfo restoreInfo);
     int32_t StopSession();
     void dualToneStreamInStart();
     bool CollectInfosForWorkgroup(float systemVolume);
+    void InitDupBuffer(int32_t innerCapId);
 
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
 
-    int32_t SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId);
-    void InitDupBuffer(int32_t innerCapId);
+    int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId);
+
     int32_t InitSoftLink(int32_t innerCapId);
     int32_t DestroySoftLink(int32_t innerCapId);
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
+    void RemoveIdForInjector();
+    int32_t CheckPermission(RenderTarget target);
+    int32_t SetTarget(RenderTarget target, int32_t &ret);
+    int32_t WriteDataInStaticMode(int8_t *inputData, size_t requestDataLen);
+    int32_t SetLoopTimes(int64_t bufferLoopTimes);
+    int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
+    int32_t ResetStaticPlayPosition();
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag);
+    bool IsWriteFirst() const noexcept;
 public:
     const AudioProcessConfig processConfig_;
 private:
@@ -158,6 +183,7 @@ private:
     bool IsHighResolution() const noexcept;
     void WriteMuteDataSysEvent(BufferDesc &bufferDesc);
     bool IsInvalidBuffer(uint8_t *buffer, size_t bufferSize);
+    int32_t ConfigFixedSizeBuffer();
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
     void OtherStreamEnqueue(const BufferDesc &bufferDesc);
     void DoFadingOut(RingBufferWrapper& bufferDesc);
@@ -165,28 +191,31 @@ private:
     void StandByCheck();
     bool ShouldEnableStandBy();
     int32_t OffloadSetVolumeInner();
-    void InnerCaptureOtherStream(const BufferDesc &bufferDesc, CaptureInfo &captureInfo, int32_t innerCapId);
-    void InnerCaptureEnqueueBuffer(const BufferDesc &bufferDesc, CaptureInfo &captureInfo, int32_t innerCapId);
     int32_t StartInner();
     int32_t StopInner();
     int64_t GetLastAudioDuration();
+    void InnerCaptureOtherStream(const BufferDesc &bufferDesc, CaptureInfo &captureInfo, int32_t innerCapId);
+    void InnerCaptureEnqueueBuffer(const BufferDesc &bufferDesc, CaptureInfo &captureInfo, int32_t innerCapId);
     int32_t CreateDupBufferInner(int32_t innerCapId);
     int32_t WriteDupBufferInner(const BufferDesc &bufferDesc, int32_t innerCapId);
+    void WriteSilenceDupBuffer(const BufferDesc &bufferDesc, BufferWrap &bufferWrap, int32_t innerCapId);
     void ReConfigDupStreamCallback();
-    void HandleOperationStopped(RendererStage stage);
+    int32_t StandbyForStop();
     int32_t StartInnerDuringStandby();
+    int32_t PauseDuringStandby();
     void StartStreamByType();
     void RecordStandbyTime(bool isStandby, bool isStart);
+    void UpdateLatestForWorkgroup(float systemVolume);
+    int32_t DisableInnerCapHandle(int32_t innerCapId);
+    int32_t InitDupStreamVolume(uint32_t dupStreamIndex);
     int32_t FlushOhAudioBuffer();
     BufferDesc PrepareOutputBuffer(const RingBufferWrapper& ringBufferDesc);
     void CopyDataToInputBuffer(int8_t* inputData, size_t requestDataLen,
         const RingBufferWrapper& ringBufferDesc);
     void ProcessFadeOutIfNeeded(RingBufferWrapper& ringBufferDesc, uint64_t currentReadFrame,
         uint64_t currentWriteFrame, size_t requestDataInFrame);
-    void UpdateLatestForWorkgroup(float systemVolume);
-    int32_t DisableInnerCapHandle(int32_t innerCapId);
-    int32_t InitDupStreamVolume(uint32_t dupStreamIndex);
     void ProcessManagerType();
+    void HandleOperationStopped(RendererStage stage);
     bool IsMovieOffloadStream();
     bool IsMovieStream();
     template <typename T>
@@ -194,6 +223,31 @@ private:
     bool IsEnabledAndValidSoftLink(SoftLinkInfo& softLinkInfo);
     bool IsEnabledAndValidDupStream(CaptureInfo& captureInfo);
     void HandleOffloadStream(const int32_t captureId, const CaptureInfo& captureInfo);
+    void UpdateStreamInfo();
+    void RemoveStreamInfo();
+    void OnWriteDataFinish();
+    void InitLatencyMeasurement();
+    void DetectLatency(uint8_t *inputData, size_t requestDataLen);
+    void PauseInner();
+    void ClearInnerCapBufferForInject();
+    void InitDupBufferInner(int32_t innerCapId);
+
+    // only for a2dp offload
+    void WaitForDataConnection();
+
+    int32_t DisableDualToneInner();
+    void PreDualToneBufferSilenceForOffload();
+
+    int32_t WriteData(int8_t *inputData, size_t requestDataLen);
+    void PauseDirectStream();
+
+    int32_t CreateServerBuffer();
+    int32_t ProcessAndSetStaticBuffer();
+    int32_t SelectModeAndWriteData(int8_t *inputData, size_t requestDataLen);
+    void MarkStaticFadeOut(bool isRefresh);
+    void MarkStaticFadeIn();
+    void HandleIsWriteFirst(bool isWriteFirst);
+    void HandleStreamUnderrun();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -222,8 +276,10 @@ private:
     // for dual sink tone
     std::mutex dualToneMutex_;
     std::atomic<bool> isDualToneEnabled_ = false;
+    std::optional<std::string> dupSinkName_ = std::nullopt;
     uint32_t dualToneStreamIndex_ = 0;
     std::shared_ptr<IRendererStream> dualToneStream_ = nullptr;
+    std::atomic<size_t> writeCount_ = 0;
 
     std::weak_ptr<IStreamListener> streamListener_;
     size_t engineTotalSizeInFrame_ = 0;
@@ -241,9 +297,8 @@ private:
     bool isNeedFade_ = false;
     float oldAppliedVolume_ = MAX_FLOAT_VOLUME;
     std::mutex updateIndexLock_;
-    int64_t startedTime_ = 0;
+    std::atomic<int64_t> startedTime_ = 0;
     int64_t pausedTime_ = 0;
-    int64_t stopedTime_ = 0;
     int64_t flushedTime_ = 0;
     int64_t drainedTime_ = 0;
     uint32_t underrunCount_ = 0;
@@ -256,13 +311,14 @@ private:
     FILE *dumpC2S_ = nullptr; // client to server dump file
     std::string dumpFileName_ = "";
     ManagerType managerType_;
-    std::mutex fadeoutLock_;
-    int32_t fadeoutFlag_ = 0;
+    std::atomic<bool> silentModeAndMixWithOthers_ = false;
+    bool isHWDecodingType_ = false;
     std::time_t startMuteTime_ = 0;
     bool isInSilentState_ = false;
-    std::atomic<bool> silentModeAndMixWithOthers_ = false;
+    std::mutex fadeoutLock_;
+    int32_t fadeoutFlag_ = 0;
     int32_t effectModeWhenDual_ = EFFECT_DEFAULT;
-    int32_t renderEmptyCountForInnerCap_ = 0;
+    std::map<int32_t, int32_t> renderEmptyCountForInnerCapToInnerCapIdMap_;
 
     // only read & write in CheckAndWriterRenderStreamStandbySysEvent
     bool lastWriteStandbyEnableStatus_ = false;
@@ -276,17 +332,32 @@ private:
     std::unique_ptr<PlayerDfxWriter> playerDfx_;
     std::shared_ptr<AudioStreamChecker> audioStreamChecker_ = nullptr;
 
-    float loudnessGain_ = 0.0f;
-    // Only use in Writedate(). Protect by writeMutex_.
-    std::vector<uint8_t> rendererTmpBuffer_;
     // audio haptics play sync param id
     std::atomic<int32_t> audioHapticsSyncId_ = 0;
 
     bool latestForWorkgroupInited_ = false;
     struct RendererLatestInfoForWorkgroup latestForWorkgroup_;
 
+    float loudnessGain_ = 0.0f;
+
+    // Only use in Writedate(). Protect by writeMutex_.
+    std::vector<uint8_t> rendererTmpBuffer_;
     std::unordered_map<int32_t, SoftLinkInfo> softLinkInfos_;
     FILE *dumpSoftLink = nullptr;
+    uint32_t audioCheckFreq_ = 0;
+    std::atomic<uint32_t> checkCount_ = 0;
+
+    RenderTarget lastTarget_ = NORMAL_PLAYBACK;
+    bool isDataLinkConnected_ = true;
+    std::mutex dataConnectionMutex_;
+    std::condition_variable dataConnectionCV_;
+
+    AudioRendererRate audioRenderRate_ = RENDER_RATE_NORMAL;
+    std::shared_ptr<AudioStaticBufferProcessor> staticBufferProcessor_ = nullptr;
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProvider_ = nullptr;
+    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
+    std::unordered_map<int32_t, std::atomic<size_t>> innerCapFirstWriteMap_;
+    bool isWriteFirst_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -26,8 +26,9 @@ ohos_shared_library("audio_engine_utils") {
   sources = [
     "buffer/hpae_pcm_buffer.cpp",
     "buffer/hpae_pcm_process.cpp",
-    "dfx/hpae_dfx_tree.cpp",
+    "dfx/hpae_dfx_map_tree.cpp",
     "simd/simd_utils.cpp",
+    "utils/hpae_backoff_controller.cpp",
     "utils/hpae_format_convert.cpp",
     "utils/hpae_no_lock_queue.cpp",
     "utils/hpae_pcm_dumper.cpp",
@@ -68,6 +69,11 @@ ohos_shared_library("audio_engine_utils") {
   part_name = "audio_framework"
 }
 
+config("audio_engine_plugins_config") {
+  include_dirs =
+      [ "plugin/resample/include" ]
+}
+
 ohos_shared_library("audio_engine_plugins") {
   stack_protector_ret = true
   sanitize = {
@@ -81,6 +87,7 @@ ohos_shared_library("audio_engine_plugins") {
   sources = [
     "plugin/channel_converter/src/channel_converter.cpp",
     "plugin/channel_converter/src/down_mixer.cpp",
+    "plugin/channel_converter/src/mixer_utils.cpp",
     "plugin/resample/proresampler/audio_proresampler.cpp",
     "plugin/resample/proresampler/audio_proresampler_process.c",
   ]
@@ -90,6 +97,8 @@ ohos_shared_library("audio_engine_plugins") {
     "../../interfaces/inner_api/native/audiocommon/include",
     "plugin/channel_converter/include",
   ]
+
+  public_configs = [ ":audio_engine_plugins_config" ]
 
   cflags = [
     "-Wall",
@@ -137,6 +146,9 @@ config("audio_engine_node_config") {
   cflags += [ "-Os" ]
   cflags += [ "-DENABLE_HOOK_PCM" ]
   cflags += [ "-DENABLE_HIDUMP_DFX" ]
+  if (factory == true) {
+    cflags += [ "-DCONFIG_FACTORY_VERSION" ]
+  }
   cflags_cc = cflags
 }
 
@@ -172,15 +184,16 @@ ohos_shared_library("audio_engine_node") {
     "node/src/hpae_plugin_node.cpp",
     "node/src/hpae_process_cluster.cpp",
     "node/src/hpae_render_effect_node.cpp",
-    "node/src/hpae_resample_node.cpp",
     "node/src/hpae_sink_input_node.cpp",
     "node/src/hpae_sink_output_node.cpp",
+    "node/src/hpae_sink_virtual_output_node.cpp",
     "node/src/hpae_source_input_cluster.cpp",
     "node/src/hpae_source_input_node.cpp",
     "node/src/hpae_source_output_node.cpp",
     "node/src/hpae_source_process_cluster.cpp",
     "node/src/hpae_remote_sink_output_node.cpp",
     "node/src/hpae_remote_output_cluster.cpp",
+    "node/src/hpae_virtual_process_cluster.cpp",
   ]
 
   deps = [
@@ -197,13 +210,14 @@ ohos_shared_library("audio_engine_node") {
   external_deps = [
     "c_utils:utils",
     "hilog:libhilog",
+    "init:libbegetutil",
   ]
 
   subsystem_name = "multimedia"
   part_name = "audio_framework"
 }
 
-ohos_shared_library("audio_engine_manager") {
+ohos_shared_library("hpae_engine_manager") {
   stack_protector_ret = true
   sanitize = {
     cfi = true
@@ -238,6 +252,7 @@ ohos_shared_library("audio_engine_manager") {
     "manager/src/i_hpae_manager.cpp",
     "manager/src/i_hpae_renderer_manager.cpp",
     "manager/src/hpae_virtual_capturer_manager.cpp",
+    "manager/src/hpae_injector_renderer_manager.cpp",
   ]
 
   deps = [

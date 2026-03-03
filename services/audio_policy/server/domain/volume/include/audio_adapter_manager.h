@@ -34,6 +34,8 @@
 #include "hdi_adapter_type.h"
 #include "audio_device_manager.h"
 #include "istandard_audio_service.h"
+#include "audio_active_device.h"
+#include "audio_connected_device.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -48,6 +50,7 @@ struct AppConfigVolume {
 };
 
 const int32_t MAX_CACHE_AMOUNT = 10;
+static constexpr int32_t MAX_VOLUME_DEGREE = 100;
 class AudioAdapterManager : public IAudioPolicyInterface {
 public:
     static constexpr std::string_view SPLIT_STREAM_SINK = "libmodule-split-stream-sink.z.so";
@@ -85,7 +88,8 @@ public:
 
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
 
-    int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel);
+    int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
 
     int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel);
 
@@ -103,7 +107,8 @@ public:
 
     int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
 
-    int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel);
+    int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
 
     int32_t GetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType);
 
@@ -124,9 +129,13 @@ public:
     int32_t SetStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN,
         const DeviceType &deviceType = DEVICE_TYPE_NONE, std::string networkId = LOCAL_NETWORK_ID);
 
-    int32_t SetInnerStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN);
+    void SetDeviceNoMuteForRinger(std::shared_ptr<AudioDeviceDescriptor> device);
+
+    void ClearDeviceNoMuteForRinger();
 
     int32_t SetSourceOutputStreamMute(int32_t uid, bool setMute);
+
+    int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
 
     bool GetStreamMute(AudioStreamType streamType);
 
@@ -142,7 +151,9 @@ public:
 
     AudioIOHandle OpenAudioPort(const AudioModuleInfo &audioPortInfo, uint32_t &paIndex);
 
-    AudioIOHandle ReloadAudioPort(const AudioModuleInfo &audioPortInfo, uint32_t &paIndex);
+    AudioIOHandle ReloadA2dpAudioPort(const AudioModuleInfo &audioPortInfo, uint32_t &paIndex);
+
+    void ReloadAudioPort(const AudioModuleInfo &audioPortInfo, uint32_t &paIndex);
 
     int32_t CloseAudioPort(AudioIOHandle ioHandle, uint32_t paIndex = HDI_INVALID_ID);
 
@@ -151,7 +162,9 @@ public:
     int32_t SetDeviceActive(InternalDeviceType deviceType, std::string name, bool active,
         DeviceFlag flag = ALL_DEVICES_FLAG);
 
-    void SetVolumeForSwitchDevice(AudioDeviceDescriptor deviceDescriptor);
+    void UpdateVolumeForStreams();
+
+    void UpdateVolumeForStream(std::shared_ptr<AudioStreamDescriptor> targetStream);
 
     int32_t MoveSinkInputByIndexOrName(uint32_t sinkInputId, uint32_t sinkIndex, std::string sinkName);
 
@@ -197,11 +210,15 @@ public:
 
     bool IsUseNonlinearAlgo() { return useNonlinearAlgo_; }
 
-    void SetAbsVolumeScene(bool isAbsVolumeScene);
+    void SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume);
+
+    int32_t SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume);
 
     bool IsAbsVolumeScene() const;
 
     void SetAbsVolumeMute(bool mute);
+
+    void SetAbsVolumeMuteNearlink(bool mute);
 
     void SetDataShareReady(std::atomic<bool> isDataShareReady);
 
@@ -219,8 +236,6 @@ public:
 
     IAudioSourceAttr GetAudioSourceAttr(const AudioModuleInfo &audioModuleInfo) const;
 
-    void ResetRemoteCastDeviceVolume();
-
     void HandleDpConnection();
 
     void RefreshVolumeWhenDpReConnect();
@@ -228,6 +243,8 @@ public:
     int32_t GetStreamVolume(AudioStreamType streamType);
 
     void NotifyAccountsChanged(const int &id);
+
+    void MuteMediaWhenAccountsChanged();
 
     void SafeVolumeDump(std::string &dumpString);
 
@@ -259,16 +276,16 @@ public:
     void HandleSaveVolume(DeviceType deviceType, AudioStreamType streamType, int32_t volumeLevel,
         std::string networkId);
 
-    void HandleStreamMuteStatus(AudioStreamType streamType, bool mute, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN,
+    void HandleStreamMuteStatus(AudioStreamType streamType, bool mute,
         const DeviceType &deviceType = DEVICE_TYPE_NONE, std::string networkId = LOCAL_NETWORK_ID);
 
     void HandleRingerMode(AudioRingerMode ringerMode);
 
     void SetAudioServerProxy(sptr<IStandardAudioService> gsp);
 
-    void SetOffloadSessionId(uint32_t sessionId);
+    void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter);
 
-    void ResetOffloadSessionId();
+    void ResetOffloadSessionId(OffloadAdapter offloadAdapter);
 
     int32_t SetDoubleRingVolumeDb(const AudioStreamType &streamType, const int32_t &volumeLevel);
 
@@ -295,17 +312,58 @@ public:
 
     int32_t SaveSpecifiedDeviceVolume(AudioStreamType streamType, int32_t volumeLevel, DeviceType deviceType);
     int32_t UpdateCollaborativeState(bool isCollaborationEnabled);
-    void HandleDistributedVolume(AudioStreamType streamType);
-    void HandleHearingAidVolume(AudioStreamType streamType);
     void RegisterDoNotDisturbStatus();
     void RegisterDoNotDisturbStatusWhiteList();
+    void RegisterMdmMuteSwitchCallback();
+    void MdmMuteSwitchCallback(bool isMute);
     int32_t SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object);
-    void HandleDistributedDeviceVolume();
     void SetSleVoiceStatusFlag(bool isSleVoiceStatus);
     void SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldType, bool state);
     void SaveSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType, int32_t volumeLevel);
     int32_t GetSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType);
     int32_t SetSystemVolumeToEffect(AudioStreamType streamType, float volume);
+    void SaveSystemVolumeForSwitchDevice(std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioStreamType streamType, int32_t volumeLevel);
+    void AddCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType);
+    void RemoveCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType);
+    void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo);
+    int32_t AddCaptureInjector();
+    int32_t RemoveCaptureInjector();
+    void UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> &device);
+    void UpdateVolumeWhenDeviceDisconnect(std::shared_ptr<AudioDeviceDescriptor> &device);
+    void QueryDeviceVolumeBehavior(std::shared_ptr<AudioDeviceDescriptor> &device);
+    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
+    int32_t GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
+    bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
+    void UpdateOtherStreamVolume(AudioStreamType streamType);
+    void SetVolumeLimit(float volume);
+    void SetMaxVolumeForDpBoardcast();
+    void HandleCastingConnection();
+    void HandleCastingDisconnection();
+    bool IsDPCastingConnect();
+    int32_t SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
+    int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true);
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
+    float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute);
+    int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree);
+    int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
+    float CalculateVolumeDbByDegree(DeviceType deviceType, AudioStreamType streamType, int32_t volumeDegree);
+    void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId);
+    void UpdateCollaborativeProductId(const std::string &productId);
+    void LoadCollaborationConfig();
+    void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute);
+    void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress);
+    void SetMuteFromRemote(std::string networkId, bool mute);
+
+    class RemoteVolumeCallback : public AudioParameterCallback {
+        void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
+            const std::string& condition, const std::string& value) override;
+        
+        void OnHdiRouteStateChange(const std::string& networkId, bool enable) override {};
+    };
+
 private:
     friend class PolicyCallbackImpl;
 
@@ -315,12 +373,13 @@ private:
     static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
     static constexpr int32_t APP_MAX_VOLUME_LEVEL = 100;
     static constexpr int32_t APP_MIN_VOLUME_LEVEL = 0;
-    static constexpr int32_t APP_DEFAULT_VOLUME_LEVEL = 25;
+    static constexpr int32_t APP_DEFAULT_VOLUME_LEVEL = 100;
     static constexpr int32_t CONST_FACTOR = 100;
-    static constexpr int32_t DEFAULT_SAFE_VOLUME_TIMEOUT = 1080;
+    static constexpr int32_t DEFAULT_SAFE_VOLUME_TIMEOUT = 1140;
     static constexpr int32_t CONVERT_FROM_MS_TO_SECONDS = 1000;
     static constexpr float MIN_STREAM_VOLUME = 0.0f;
     static constexpr float MAX_STREAM_VOLUME = 1.0f;
+    static constexpr int32_t MIN_VALID_VOLUME_DEGREE = 1;
 
     struct UserData {
         AudioAdapterManager *thiz;
@@ -336,17 +395,16 @@ private:
           audioPolicyKvStore_(nullptr),
           audioPolicyServerHandler_(DelayedSingleton<AudioPolicyServerHandler>::GetInstance()),
           audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
-          volumeDataMaintainer_()
-    {
-        InitVolumeMapIndex();
-    }
+          volumeDataMaintainer_(),
+          audioActiveDevice_(AudioActiveDevice::GetInstance()),
+          audioConnectedDevice_(AudioConnectedDevice::GetInstance())
+    {}
 
     AudioStreamType GetStreamIDByType(std::string streamType);
     int32_t ReInitKVStore();
     bool InitAudioPolicyKvStore(bool& isFirstBoot);
     void InitVolumeMap(bool isFirstBoot);
     bool LoadVolumeMap(void);
-    bool LoadVolumeMap(std::shared_ptr<AudioDeviceDescriptor> &device);
     std::string GetVolumeKeyForKvStore(DeviceType deviceType, AudioStreamType streamType);
     void InitRingerMode(bool isFirstBoot);
     void InitMuteStatusMap(bool isFirstBoot);
@@ -355,15 +413,16 @@ private:
     std::string GetMuteKeyForKvStore(DeviceType deviceType, AudioStreamType streamType);
     std::string GetMuteKeyForDeviceType(DeviceType deviceType, std::string &type);
     void InitSystemSoundUriMap();
-    void InitVolumeMapIndex();
     void InitBootAnimationVolume();
     void UpdateVolumeMapIndex();
     void GetVolumePoints(AudioVolumeType streamType, DeviceVolumeType deviceType,
         std::vector<VolumePoint> &volumePoints);
     uint32_t GetPositionInVolumePoints(std::vector<VolumePoint> &volumePoints, int32_t idx);
-    void SaveRingtoneVolumeToLocal(AudioVolumeType volumeType, int32_t volumeLevel);
+    void SaveRingtoneVolumeToLocal(std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioVolumeType volumeType, int32_t volumeLevel);
     int32_t SetVolumeDb(AudioStreamType streamType);
     int32_t SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
+    int32_t SetSystemVolumeToEffect(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     int32_t SetAppVolumeDb(int32_t appUid);
     void SetAudioVolume(AudioStreamType streamType, float volumeDb);
     void SetAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType, float volumeDb);
@@ -371,18 +430,11 @@ private:
     void SetAppAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device, int32_t appUid, float volumeDb);
     void SetOffloadVolume(AudioStreamType streamType, float volumeDb, const std::string &deviceClass,
         const std::string &networkId = LOCAL_NETWORK_ID);
-    int32_t SetStreamMute(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType,
-        bool mute, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN,
-        const DeviceType &deviceType = DEVICE_TYPE_NONE);
-    bool GetStreamMute(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
-    int32_t GetStreamVolume(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
-    bool GetStreamMuteInternal(AudioStreamType streamType);
     bool GetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
+    int32_t GetStreamVolumeInternal(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     int32_t SetRingerModeInternal(AudioRingerMode ringerMode);
-    int32_t SetStreamMuteInternal(AudioStreamType streamType, bool mute, StreamUsage streamUsage,
-        const DeviceType &deviceType = DEVICE_TYPE_NONE, std::string networkId = LOCAL_NETWORK_ID);
-    int32_t SetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType, bool mute,
-        StreamUsage streamUsage, const DeviceType &deviceType = DEVICE_TYPE_NONE);
+    int32_t SetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioStreamType streamType, bool mute, StreamUsage streamUsage = STREAM_USAGE_UNKNOWN);
     int32_t GetDefaultVolumeLevel(std::unordered_map<AudioStreamType, int32_t> &volumeLevelMapTemp,
         AudioVolumeType volumeType, DeviceType deviceType) const;
     void InitKVStoreInternal(void);
@@ -395,21 +447,53 @@ private:
     void InitSafeTime(bool isFirstBoot);
     void ConvertSafeTime(void);
     void UpdateSafeVolume();
-    void UpdateUsbSafeVolume();
+    void UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescriptor> &device);
     void CheckAndDealMuteStatus(const DeviceType &deviceType, const AudioStreamType &streamType);
     void SetVolumeCallbackAfterClone();
     void SetFirstBoot(bool isFirst);
-    void AdjustBluetoothVoiceAssistantVolume(InternalDeviceType deviceType, bool isA2dpSwitchToSco);
     bool IsPaRoute(uint32_t routeFlag);
+    void DepressVolume(float &volume, int32_t volumeLevel,
+        AudioStreamType streamType, std::shared_ptr<AudioDeviceDescriptor> &device);
+    float GetVolumeReductionRatio(AudioStreamType streamUsage);
     AudioIOHandle OpenPaAudioPort(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex, std::string moduleArgs);
     AudioIOHandle OpenNotPaAudioPort(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex);
     void GetSinkIdInfoAndIdType(std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &idInfo, HdiIdType &idType);
     void GetSourceIdInfoAndIdType(std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &idInfo, HdiIdType &idType);
     int32_t IsHandleStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage);
     static void UpdateSinkArgs(const AudioModuleInfo &audioModuleInfo, std::string &args);
-    void UpdateVolumeForLowLatency();
+    void UpdateVolumeForLowLatency(std::shared_ptr<AudioDeviceDescriptor> device, AudioVolumeType volumeType);
     bool IsDistributedVolumeType(AudioStreamType streamType);
     void GetHdiSourceTypeToAudioSourceAttr(IAudioSourceAttr &attr, int32_t sourceType) const;
+    void UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescriptor> &device);
+    int32_t GetVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
+    void SaveVolumeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType, int32_t volumeLevel);
+    void SaveMuteToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType, bool mute);
+    int32_t SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType);
+    float CalculateVolumeDbExt(int32_t volumeInt, int32_t limit = MAX_VOLUME_DEGREE);
+    float CalculateVolumeDbNonlinearExt(AudioStreamType streamType, DeviceType deviceType, int32_t volumeDegree);
+    void SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, int32_t volumeLevel, bool updateDb = false, bool updateMem = false);
+    void SaveVolumeDegreeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType, int32_t volumeDegree);
+    int32_t GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioStreamType streamType);
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType,
+        std::shared_ptr<AudioDeviceDescriptor> desc);
+    void SetPrimarySinkExist(bool isPrimarySinkExist);
+    int32_t StopAudioPort(std::string oldSinkName);
+    void DealDoNotDisturbStatus();
+    void DealDoNotDisturbStatusWhiteList();
+    void UpdateRingerMuteByRingerMode(std::shared_ptr<AudioDeviceDescriptor> device);
+    void SendVolumeKeyEventCbWithUpdateUi(AudioStreamType streamType,
+        std::shared_ptr<AudioDeviceDescriptor> device);
+    void RegistAdapterManagerCallback(std::string networkId);
+    void SetRemoteVolumeForPassThroughDevice(std::shared_ptr<AudioDeviceDescriptor> device, int32_t volumeLevel);
+    void UpdateVolumeWhenPassThroughDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device);
+    void RedirectVolumeType(std::shared_ptr<AudioStreamDescriptor> streamDescriptor,
+ 	    AudioVolumeType &volumeType);
 
     template<typename T>
     std::vector<uint8_t> TransferTypeToByteArray(const T &t)
@@ -436,18 +520,22 @@ private:
     std::mutex systemSoundMutex_;
     std::unordered_map<std::string, std::string> systemSoundUriMap_;
     StreamVolumeInfoMap streamVolumeInfos_;
-    AudioDeviceDescriptor currentActiveDevice_;
-    AudioRingerMode ringerMode_ = RINGER_MODE_NORMAL;
+    LowerVolumeInfoMap lowerVolumeInfos_;
+    std::atomic<AudioRingerMode> ringerMode_ = RINGER_MODE_NORMAL;
     int32_t safeVolume_ = 0;
     SafeStatus safeStatus_ = SAFE_ACTIVE;
     SafeStatus safeStatusBt_ = SAFE_ACTIVE;
+    SafeStatus safeStatusSle_ = SAFE_ACTIVE;
     int64_t safeActiveTime_ = 0;
     int64_t safeActiveBtTime_ = 0;
+    int64_t safeActiveSleTime_ = 0;
     int32_t safeVolumeTimeout_ = DEFAULT_SAFE_VOLUME_TIMEOUT;
     int32_t safeActiveVolume_ = 0;
     int32_t safeActiveBtVolume_ = 0;
+    int32_t safeActiveSleVolume_ = 0;
     bool isWiredBoot_ = true;
     bool isBtBoot_ = true;
+    bool isSleBoot_ = true;
     int32_t curActiveCount_ = 0;
     int32_t volumeAdjustZoneId_ = 0;
     bool isSafeBoot_ = true;
@@ -459,11 +547,15 @@ private:
     AudioStreamRemovedCallback *sessionCallback_ = nullptr;
     AudioDeviceManager &audioDeviceManager_;
     VolumeDataMaintainer volumeDataMaintainer_;
-    std::unordered_map<std::string, std::shared_ptr<VolumeDataMaintainer>> volumeDataExtMaintainer_;
+    AudioActiveDevice &audioActiveDevice_;
+    AudioConnectedDevice &audioConnectedDevice_;
+    std::atomic<bool> isPrimarySinkExist_ {true};
+
     bool isVolumeUnadjustable_ = false;
     bool testModeOn_ {false};
     std::atomic<float> getSystemVolumeInDb_  {0.0f};
     std::atomic<bool> isSleVoiceStatus_ {false};
+    std::atomic<bool> isAbsVolumeMuteNearlink_ {false};
     bool useNonlinearAlgo_ = false;
     bool isAbsVolumeScene_ = false;
     bool isAbsVolumeMute_ = false;
@@ -474,16 +566,25 @@ private:
     bool isLoaded_ = false;
     bool isAllCopyDone_ = false;
     bool isNeedConvertSafeTime_ = false;
+    bool isDataShareReady_ = false;
     sptr<IStandardAudioService> audioServerProxy_ = nullptr;
-    std::optional<uint32_t> offloadSessionID_;
+    std::optional<uint32_t> offloadSessionID_[OFFLOAD_IN_ADAPTER_SIZE] = {};
     std::mutex audioVolumeMutex_;
     std::mutex activeDeviceMutex_;
-    std::mutex volumeDataMapMutex_;
+    std::mutex setVoiceStatusMutex_;
+    std::mutex setMaxVolumeMutex_;
     AppConfigVolume appConfigVolume_;
     std::shared_ptr<FixedSizeList<RingerModeAdjustInfo>> saveRingerModeInfo_ =
         std::make_shared<FixedSizeList<RingerModeAdjustInfo>>(MAX_CACHE_AMOUNT);
     bool isDpReConnect_ = false;
     sptr<IStandardAudioPolicyManagerListener> deviceVolumeBehaviorListener_;
+    bool isA2DPPreActive_ = false;
+    std::atomic<float> volumeLimit_ = MAX_STREAM_VOLUME;
+    std::atomic<bool> isCastingConnect_ = false;
+    std::mutex ringerNoMuteDeviceMutex_;
+    std::shared_ptr<AudioDeviceDescriptor> ringerNoMuteDevice_ = nullptr;
+    std::shared_ptr<RemoteVolumeCallback> remoteVolumeCallback_ = nullptr;
+    std::mutex deviceConnectMutex_;
 };
 
 class PolicyCallbackImpl : public AudioServiceAdapterCallback {
@@ -515,7 +616,7 @@ public:
             return;
         }
         isFirstBoot_ = false;
-        static const std::vector<AudioVolumeType> VOLUME_TYPE_LIST = {
+        static const std::vector<AudioVolumeType> volumeList = {
             STREAM_VOICE_CALL,
             STREAM_RING,
             STREAM_MUSIC,
@@ -525,9 +626,13 @@ public:
             STREAM_ULTRASONIC,
             STREAM_SYSTEM,
             STREAM_VOICE_CALL_ASSISTANT,
+#ifdef MULTI_ALARM_LEVEL
+            STREAM_ANNOUNCEMENT,
+            STREAM_EMERGENCY,
+#endif
             STREAM_ALL
         };
-        for (auto &volumeType : VOLUME_TYPE_LIST) {
+        for (auto &volumeType : volumeList) {
             audioAdapterManager_->SetVolumeDb(volumeType);
         }
     }

@@ -17,6 +17,7 @@
 #include "audio_renderer_log.h"
 #include "audio_utils.h"
 #include "audio_stream_monitor.h"
+#include "audio_stream_checker_thread.h"
 #include "volume_tools.h"
 
 namespace OHOS {
@@ -25,7 +26,6 @@ namespace {
 const float TRANS_PERCENTAGE = 100.0;
 const int32_t TRANS_INTEGER = 100;
 const int32_t AUDIOSTREAM_LATENCY_MODE_NORMAL = 0;
-const int64_t STREAM_CHECK_INTERVAL_TIME = 500000000;  // 500ms
 const int64_t DEFAULT_TIME = 0;
 const int64_t NORMAL_FRAME_PER_TIME = 20000000;  // 20ms
 const int64_t FAST_FRAME_PER_TIME = 5000000;  // 5ms
@@ -41,7 +41,6 @@ AudioStreamChecker::~AudioStreamChecker()
     AUDIO_INFO_LOG("~AudioStreamChecker(), sessionId = %{public}u, uid = %{public}d",
         streamConfig_.originalSessionId, streamConfig_.appInfo.appUid);
     monitorSwitch_ = false;
-    isKeepCheck_.store(false);
 }
 
 void AudioStreamChecker::InitChecker(DataTransferMonitorParam para, const int32_t pid, const int32_t callbackId)
@@ -62,19 +61,6 @@ void AudioStreamChecker::InitChecker(DataTransferMonitorParam para, const int32_
     checkPara.isMonitorNoDataFrame = IsMonitorNoDataFrame(checkPara);
     checkPara.lastUpdateTime = ClockTime::GetCurNano();
     checkParaVector_.push_back(checkPara);
-    if (isNeedCreateThread_.load()) {
-        isKeepCheck_.store(true);
-        std::weak_ptr<AudioStreamChecker> self = shared_from_this();
-        checkThread_ = std::thread([self] {
-            if (auto thisPtr = self.lock()) {
-                thisPtr->CheckStreamThread();
-            }
-        });
-        pthread_setname_np(checkThread_.native_handle(), "OS_CheckStreamLoop");
-        checkThread_.detach();
-        isNeedCreateThread_.store(false);
-        AUDIO_INFO_LOG("Start check thread success");
-    }
     AUDIO_INFO_LOG("Init checker end, pid = %{public}d, callbackId = %{public}d, uid = %{public}d",
         pid, callbackId, para.clientUID);
 }
@@ -91,41 +77,59 @@ void AudioStreamChecker::DeleteCheckerPara(const int32_t pid, const int32_t call
             iter++;
         }
     }
-    if (checkParaVector_.size() == 0) {
-        isNeedCreateThread_.store(true);
-        isKeepCheck_.store(false);
-        AUDIO_INFO_LOG("Stream has no callback, stop check thread");
-    }
     AUDIO_INFO_LOG("Delete check para end, pid = %{public}d, callbackId = %{public}d", pid, callbackId);
+}
+
+template<typename T>
+void CalculateFrameCommon(CheckerParam &para, int64_t &abnormalFrameNum, const T &configGetter)
+{
+    int64_t timePerFrame = configGetter() != 0 ? configGetter() : NORMAL_FRAME_PER_TIME;
+    int64_t startVal = para.abnormalStartTime;
+    int64_t stopVal = para.abnormalStopTime;
+    bool stateFlag = para.isInAbnormalState;
+
+    int64_t calculateFrameNum = 0;
+    const auto now = ClockTime::GetCurNano();
+
+    if (startVal != DEFAULT_TIME && stopVal != DEFAULT_TIME) {
+        calculateFrameNum = ((stopVal - startVal) / timePerFrame);
+    } else if (startVal != DEFAULT_TIME && stopVal == DEFAULT_TIME) {
+        calculateFrameNum = ((now - startVal) / timePerFrame);
+    } else if (startVal == DEFAULT_TIME && stopVal != DEFAULT_TIME) {
+        calculateFrameNum = ((stopVal - para.lastUpdateTime) / timePerFrame);
+    } else {
+        calculateFrameNum = (stateFlag ? (para.para.timeInterval / timePerFrame) : 0);
+    }
+
+    if (para.isMonitorNoDataFrame) {
+        abnormalFrameNum += calculateFrameNum;
+    }
+
+    para.noDataFrameNum += calculateFrameNum;
 }
 
 void AudioStreamChecker::CalculateFrameAfterStandby(CheckerParam &para, int64_t &abnormalFrameNum)
 {
-    int64_t timePerFrame = (streamConfig_.rendererInfo.rendererFlags == AUDIOSTREAM_LATENCY_MODE_NORMAL) ?
-        NORMAL_FRAME_PER_TIME : FAST_FRAME_PER_TIME;
-    AUDIO_DEBUG_LOG("Frame per time = %{public}" PRId64"", timePerFrame);
-    AUDIO_DEBUG_LOG("StandbyStartTime = %{public}" PRId64", StandbyStopTime = %{public}" PRId64"",
-        para.standbyStartTime, para.standbyStopTime);
-    AUDIO_DEBUG_LOG("IsInStandby = %{public}d", para.isInStandby);
-    int64_t calculateFrameNum = 0;
-    if (para.standbyStartTime != DEFAULT_TIME && para.standbyStopTime != DEFAULT_TIME) {
-        calculateFrameNum = ((para.standbyStopTime - para.standbyStartTime) / timePerFrame);
-    } else if (para.standbyStartTime != DEFAULT_TIME && para.standbyStopTime == DEFAULT_TIME) {
-        calculateFrameNum = ((ClockTime::GetCurNano() - para.standbyStartTime) / timePerFrame);
-        AUDIO_DEBUG_LOG("Current time = %{public}" PRId64"", ClockTime::GetCurNano());
-    } else if (para.standbyStartTime == DEFAULT_TIME && para.standbyStopTime != DEFAULT_TIME) {
-        calculateFrameNum = ((para.standbyStopTime - para.lastUpdateTime) / timePerFrame);
-        AUDIO_DEBUG_LOG("Last update time = %{public}" PRId64"", para.lastUpdateTime);
-    } else {
-        calculateFrameNum = (para.isInStandby ? (para.para.timeInterval / timePerFrame) : 0);
-    }
-    AUDIO_DEBUG_LOG("Calculate no data frame num = %{public}" PRId64"", calculateFrameNum);
-    if (para.isMonitorNoDataFrame) {
-        abnormalFrameNum += calculateFrameNum;
-    }
-    para.noDataFrameNum += calculateFrameNum;
-    AUDIO_DEBUG_LOG("AbnormalFrameNum = %{public}" PRId64", NoDataFrameNum = %{public}" PRId64"",
-        abnormalFrameNum, para.noDataFrameNum);
+    CHECK_AND_RETURN(streamConfig_.audioMode == AUDIO_MODE_PLAYBACK);
+
+    auto configGetter = [this]() -> int64_t {
+        return (streamConfig_.rendererInfo.rendererFlags == AUDIOSTREAM_LATENCY_MODE_NORMAL) ?
+            NORMAL_FRAME_PER_TIME : FAST_FRAME_PER_TIME;
+    };
+
+    CalculateFrameCommon(para, abnormalFrameNum, configGetter);
+}
+
+void AudioStreamChecker::CalculateFrameAfterOverflow(CheckerParam &para, int64_t &abnormalFrameNum)
+{
+    CHECK_AND_RETURN(streamConfig_.audioMode == AUDIO_MODE_RECORD);
+
+    auto configGetter = [this]() -> int64_t {
+        return (streamConfig_.capturerInfo.capturerFlags == AUDIOSTREAM_LATENCY_MODE_NORMAL) ?
+            NORMAL_FRAME_PER_TIME : FAST_FRAME_PER_TIME;
+    };
+
+    CalculateFrameCommon(para, abnormalFrameNum, configGetter);
 }
 
 void AudioStreamChecker::OnRemoteAppDied(const int32_t pid)
@@ -139,30 +143,9 @@ void AudioStreamChecker::OnRemoteAppDied(const int32_t pid)
             iter++;
         }
     }
-    if (checkParaVector_.size() == 0) {
-        isNeedCreateThread_.store(true);
-        isKeepCheck_.store(false);
-        AUDIO_INFO_LOG("Stream has no callback when remote app died, stop check thread");
-    }
     AUDIO_INFO_LOG("Delete check para end when remote app died, pid = %{public}d", pid);
 }
 
-void AudioStreamChecker::StopCheckStreamThread()
-{
-    AUDIO_INFO_LOG("In");
-    isKeepCheck_.store(false);
-}
-
-void AudioStreamChecker::CheckStreamThread()
-{
-    AUDIO_INFO_LOG("In");
-    while (isKeepCheck_.load()) {
-        MonitorCheckFrame();
-        CheckVolume();
-        ClockTime::RelativeSleep(STREAM_CHECK_INTERVAL_TIME);
-    }
-    AUDIO_INFO_LOG("Out");
-}
 
 void AudioStreamChecker::CheckVolume()
 {
@@ -197,7 +180,7 @@ void AudioStreamChecker::MonitorCheckFrame()
         return;
     }
     std::lock_guard<std::recursive_mutex> lock(checkLock_);
-    for (int32_t index = 0; index < checkParaVector_.size(); index++) {
+    for (size_t index = 0; index < checkParaVector_.size(); index++) {
         MonitorCheckFrameSub(checkParaVector_[index]);
     }
 }
@@ -210,8 +193,8 @@ void AudioStreamChecker::MonitorCheckFrameAction(CheckerParam &para, int64_t abn
             AUDIO_DEBUG_LOG("sessionId = %{public}u, status still in DATA_TRANS_STOP",
                 streamConfig_.originalSessionId);
             MonitorOnCallback(DATA_TRANS_STOP, false, para);
-        } else if (para.lastStatus == AUDIO_STREAM_PAUSE) {
-            AUDIO_DEBUG_LOG("Last status is AUDIO_STREAM_PAUSE, no need callback");
+        } else if (para.lastStatus == AUDIO_STREAM_PAUSE || para.lastStatus == AUDIO_STREAM_STOP) {
+            AUDIO_DEBUG_LOG("Last status is %{public}d, no need callback", para.lastStatus);
             CleanRecordData(para);
         } else {
             AUDIO_DEBUG_LOG("sessionId = %{public}u, status change in DATA_TRANS_STOP",
@@ -258,6 +241,7 @@ void AudioStreamChecker::MonitorCheckFrameSub(CheckerParam &para)
     }
     AUDIO_DEBUG_LOG("Before calculate abnormalFrameNum = %{public}" PRId64"", abnormalFrameNum);
     CalculateFrameAfterStandby(para, abnormalFrameNum);
+    CalculateFrameAfterOverflow(para, abnormalFrameNum);
     para.sumFrameCount = para.normalFrameCount + para.noDataFrameNum;
     float badFrameRatio = para.para.badFramesRatio / TRANS_PERCENTAGE;
     AUDIO_DEBUG_LOG("Check frame sum = %{public}" PRId64", abnormal = %{public}" PRId64", badRatio = %{public}f",
@@ -272,8 +256,8 @@ void AudioStreamChecker::CleanRecordData(CheckerParam &para)
     para.noDataFrameNum = 0;
     para.normalFrameCount = 0;
     para.sumFrameCount = 0;
-    para.standbyStartTime = 0;
-    para.standbyStopTime = 0;
+    para.abnormalStartTime = 0;
+    para.abnormalStopTime = 0;
     para.lastUpdateTime = ClockTime::GetCurNano();
     AUDIO_DEBUG_LOG("Clean check para end...");
 }
@@ -308,11 +292,24 @@ void AudioStreamChecker::RecordStandbyTime(bool isStandbyStart)
     std::lock_guard<std::recursive_mutex> lock(checkLock_);
     for (size_t index = 0; index < checkParaVector_.size(); index++) {
         if (isStandbyStart) {
-            checkParaVector_[index].standbyStartTime = ClockTime::GetCurNano();
+            checkParaVector_[index].abnormalStartTime = ClockTime::GetCurNano();
         } else {
-            checkParaVector_[index].standbyStopTime = ClockTime::GetCurNano();
+            checkParaVector_[index].abnormalStopTime = ClockTime::GetCurNano();
         }
-        checkParaVector_[index].isInStandby = isStandbyStart;
+        checkParaVector_[index].isInAbnormalState = isStandbyStart;
+    }
+}
+
+void AudioStreamChecker::RecordOverflowTime(bool isStart)
+{
+    std::lock_guard<std::recursive_mutex> lock(checkLock_);
+    for (size_t index = 0; index < checkParaVector_.size(); index++) {
+        if (isStart) {
+            checkParaVector_[index].abnormalStartTime = ClockTime::GetCurNano();
+        } else {
+            checkParaVector_[index].abnormalStopTime = ClockTime::GetCurNano();
+        }
+        checkParaVector_[index].isInAbnormalState = isStart;
     }
 }
 
@@ -322,8 +319,10 @@ void AudioStreamChecker::InitCallbackInfo(DataTransferStateChangeType type,
     callbackInfo.stateChangeType = type;
     callbackInfo.clientPid = streamConfig_.appInfo.appPid;
     callbackInfo.clientUID = streamConfig_.appInfo.appUid;
-    callbackInfo.streamUsage = streamConfig_.rendererInfo.streamUsage;
-    callbackInfo.sessionId = streamConfig_.originalSessionId;
+    callbackInfo.audioMode = streamConfig_.audioMode;
+    callbackInfo.streamUsage = streamConfig_.audioMode == AUDIO_MODE_PLAYBACK ?
+        streamConfig_.rendererInfo.streamUsage : static_cast<StreamUsage>(streamConfig_.capturerInfo.sourceType);
+    callbackInfo.sessionId = static_cast<int32_t>(streamConfig_.originalSessionId);
     {
         std::lock_guard<std::recursive_mutex> lock(backgroundStateLock_);
         callbackInfo.isBackground = isBackground_;
@@ -359,7 +358,8 @@ bool AudioStreamChecker::IsMonitorMuteFrame(const CheckerParam &para)
 {
     AUDIO_INFO_LOG("badDataTransferTypeBitMap = %{public}d", para.para.badDataTransferTypeBitMap);
     if (para.hasInitCheck) {
-        return para.para.badDataTransferTypeBitMap & (1 << SILENCE_DATA_TRANS);
+        return static_cast<uint32_t>(para.para.badDataTransferTypeBitMap) &
+            (1 << static_cast<uint32_t>(SILENCE_DATA_TRANS));
     }
     return false;
 }
@@ -368,7 +368,8 @@ bool AudioStreamChecker::IsMonitorNoDataFrame(const CheckerParam &para)
 {
     AUDIO_INFO_LOG("badDataTransferTypeBitMap = %{public}d", para.para.badDataTransferTypeBitMap);
     if (para.hasInitCheck) {
-        return para.para.badDataTransferTypeBitMap & (1 << NO_DATA_TRANS);
+        return static_cast<uint32_t>(para.para.badDataTransferTypeBitMap) &
+            (1 << static_cast<uint32_t>(NO_DATA_TRANS));
     }
     return false;
 }

@@ -105,6 +105,9 @@ ohos_shared_library("audio") {
     "../../../services/audio_policy:audio_foundation",
     "../../../services/audio_policy:audio_policy_client",
     "../../../services/audio_service:audio_client",
+    "../../../services/audio_service:audio_engine_manager",
+    "../../../services/audio_service:audio_policy_manager",
+    "../../../services/audio_service:audio_stream_client",
     "../../native/audiocapturer:audio_capturer",
     "../../native/audiorenderer:audio_renderer",
     "../../native/audioloopback:audio_loopback",
@@ -120,6 +123,10 @@ ohos_shared_library("audio") {
     deps += [ "../../native/toneplayer:audio_toneplayer" ]
   }
 
+  if (audio_framework_feature_multi_alarm_level) {
+    defines += [ "MULTI_ALARM_LEVEL" ]
+  }
+
   external_deps = [
     "ability_base:session_info",
     "ability_base:want",
@@ -127,6 +134,7 @@ ohos_shared_library("audio") {
     "ability_runtime:extensionkit_native",
     "ability_runtime:mission_info",
     "ability_runtime:napi_base_context",
+    "ability_runtime:napi_common",
     "ability_runtime:wantagent_innerkits",
     "bundle_framework:appexecfwk_base",
     "c_utils:utils",
@@ -138,6 +146,7 @@ ohos_shared_library("audio") {
     "napi:ace_napi",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
+    "samgr:samgr_proxy",
   ]
 
   if (audio_framework_feature_hiview_enable) {

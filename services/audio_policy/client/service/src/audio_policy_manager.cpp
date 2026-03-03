@@ -40,11 +40,11 @@ constexpr int64_t SLEEP_TIME = 1;
 constexpr int32_t RETRY_TIMES = 10;
 const unsigned int TIME_OUT_SECONDS = 10;
 constexpr auto SLEEP_TIMES_RETYT_FAILED = 1min;
+constexpr int32_t CREATE_RETRY_WAIT_TIME_MS = 500; // 500ms
+constexpr int32_t CREATE_MAX_RETRY_COUNT = 8;
 std::mutex g_cBMapMutex;
-std::mutex g_cBDiedMapMutex;
 std::unordered_map<int32_t, std::weak_ptr<AudioRendererPolicyServiceDiedCallback>> AudioPolicyManager::rendererCBMap_;
 std::weak_ptr<AudioCapturerPolicyServiceDiedCallback> AudioPolicyManager::capturerCB_;
-std::vector<std::weak_ptr<AudioStreamPolicyServiceDiedCallback>> AudioPolicyManager::audioStreamCBMap_;
 std::vector<AudioServerDiedCallBack> AudioPolicyManager::serverDiedCbks_;
 std::mutex AudioPolicyManager::serverDiedCbkMutex_;
 std::unordered_map<int32_t, sptr<AudioClientTrackerCallbackService>> AudioPolicyManager::clientTrackerStubMap_;
@@ -97,8 +97,9 @@ const sptr<IAudioPolicy> AudioPolicyManager::GetAudioPolicyManagerProxy(bool blo
     CHECK_AND_RETURN_RET_LOG(gsp, nullptr, "gsp is null");
 
     AUDIO_DEBUG_LOG("Init g_apProxy is assigned.");
-
-    if (RegisterDeathRecipientInner(gsp->AsObject())) {
+    sptr<IRemoteObject> object = gsp->AsObject();
+    CHECK_AND_RETURN_RET_LOG(object != nullptr, gsp, "Object is NULL.");
+    if (!object->IsProxyObject() || RegisterDeathRecipientInner(object)) {
         g_apProxy = gsp;
     }
 
@@ -279,21 +280,6 @@ void AudioPolicyManager::AudioPolicyServerDied(pid_t pid, pid_t uid)
     GetInstance().RecoverAudioPolicyCallbackClient();
 
     {
-        std::lock_guard<std::mutex> lockCbMap(g_cBDiedMapMutex);
-        if (audioStreamCBMap_.size() != 0) {
-            for (auto it = audioStreamCBMap_.begin(); it != audioStreamCBMap_.end();) {
-                auto cb = (*it).lock();
-                if (cb == nullptr) {
-                    it = audioStreamCBMap_.erase(it);
-                    continue;
-                }
-                cb->OnAudioPolicyServiceDied();
-                ++it;
-            }
-        }
-    }
-
-    {
         std::lock_guard<std::mutex> lockCbMap(serverDiedCbkMutex_);
         for (auto func : serverDiedCbks_) {
             CHECK_AND_CONTINUE(func != nullptr);
@@ -451,7 +437,7 @@ int32_t AudioPolicyManager::SetMicrophoneMutePersistent(const bool isMute, const
 bool AudioPolicyManager::GetPersistentMicMuteState()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
 
     bool mute = true;
     gsp->GetPersistentMicMuteState(mute);
@@ -461,7 +447,7 @@ bool AudioPolicyManager::GetPersistentMicMuteState()
 bool AudioPolicyManager::IsMicrophoneMuteLegacy()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
     if (!isAudioPolicyClientRegisted_) {
         RegisterPolicyCallbackClientFunc(gsp);
     }
@@ -474,7 +460,7 @@ bool AudioPolicyManager::IsMicrophoneMuteLegacy()
 bool AudioPolicyManager::IsMicrophoneMute()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
     if (!isAudioPolicyClientRegisted_) {
         RegisterPolicyCallbackClientFunc(gsp);
     }
@@ -571,15 +557,6 @@ float AudioPolicyManager::GetLowPowerVolume(int32_t streamId)
     float outVolume = -1;
     gsp->GetLowPowerVolume(streamId, outVolume);
     return outVolume;
-}
-
-AudioStreamInfo AudioPolicyManager::GetFastStreamInfo(uint32_t sessionId)
-{
-    AudioStreamInfo streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, streamInfo, "audio policy manager proxy is NULL.");
-    gsp->GetFastStreamInfo(streamInfo, sessionId);
-    return streamInfo;
 }
 
 float AudioPolicyManager::GetSingleStreamVolume(int32_t streamId)
@@ -1146,6 +1123,14 @@ int32_t AudioPolicyManager::SetQueryClientTypeCallback(const std::shared_ptr<Aud
     return gsp->SetQueryClientTypeCallback(object);
 }
 
+int32_t AudioPolicyManager::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
+{
+    AUDIO_INFO_LOG("In");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAncoSourceOutputStreamMute(uid, setMute);
+}
+
 int32_t AudioPolicyManager::SetQueryBundleNameListCallback(
     const std::shared_ptr<AudioQueryBundleNameListCallback> &callback)
 {
@@ -1407,7 +1392,6 @@ int32_t AudioPolicyManager::RegisterAudioRendererEventListener(
         callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = true;
         SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, true);
     }
-    isAudioRendererEventListenerRegistered = true;
     return SUCCESS;
 }
 
@@ -1416,13 +1400,12 @@ int32_t AudioPolicyManager::UnregisterAudioRendererEventListener(
 {
     AUDIO_DEBUG_LOG("in");
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].mutex);
-    if ((audioPolicyClientStubCB_ != nullptr) && isAudioRendererEventListenerRegistered) {
+    if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveRendererStateChangeCallback(callbacks);
         if (audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, false);
         }
-        isAudioRendererEventListenerRegistered = false;
     }
     return SUCCESS;
 }
@@ -1432,13 +1415,12 @@ int32_t AudioPolicyManager::UnregisterAudioRendererEventListener(
 {
     AUDIO_DEBUG_LOG("in");
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].mutex);
-    if ((audioPolicyClientStubCB_ != nullptr) && isAudioRendererEventListenerRegistered) {
+    if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveRendererStateChangeCallback(callback);
         if (audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, false);
         }
-        isAudioRendererEventListenerRegistered = false;
     }
     return SUCCESS;
 }
@@ -1466,7 +1448,6 @@ int32_t AudioPolicyManager::RegisterAudioCapturerEventListener(const int32_t cli
         callbackChangeInfos_[CALLBACK_CAPTURER_STATE_CHANGE].isEnable = true;
         SetClientCallbacksEnable(CALLBACK_CAPTURER_STATE_CHANGE, true);
     }
-    isAudioCapturerEventListenerRegistered = true;
     return SUCCESS;
 }
 
@@ -1474,13 +1455,12 @@ int32_t AudioPolicyManager::UnregisterAudioCapturerEventListener(const int32_t c
 {
     AUDIO_DEBUG_LOG("AudioPolicyManager::UnregisterAudioCapturerEventListener");
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_CAPTURER_STATE_CHANGE].mutex);
-    if ((audioPolicyClientStubCB_ != nullptr) && isAudioCapturerEventListenerRegistered) {
+    if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveCapturerStateChangeCallback();
         if (audioPolicyClientStubCB_->GetCapturerStateChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_CAPTURER_STATE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_CAPTURER_STATE_CHANGE, false);
         }
-        isAudioCapturerEventListenerRegistered = false;
     }
     return SUCCESS;
 }
@@ -1519,30 +1499,19 @@ int32_t AudioPolicyManager::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo
     return ret;
 }
 
-int32_t AudioPolicyManager::GetPreferredOutputStreamType(AudioRendererInfo &rendererInfo)
+int32_t AudioPolicyManager::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    uint32_t &flag, uint32_t &sessionId, std::string &networkId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    int32_t streamType = AUDIO_FLAG_INVALID;
-    gsp->GetPreferredOutputStreamType(rendererInfo, streamType);
-    return streamType;
-}
-
-int32_t AudioPolicyManager::GetPreferredInputStreamType(AudioCapturerInfo &capturerInfo)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    int32_t streamType = AUDIO_FLAG_INVALID;
-    gsp->GetPreferredInputStreamType(capturerInfo, streamType);
-    return streamType;
-}
-
-int32_t AudioPolicyManager::CreateRendererClient(
-    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &sessionId, std::string &networkId)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    return gsp->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    int32_t ret = gsp->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    for (int32_t retrycount = 0; (ret == ERR_RETRY_IN_CLIENT) && (retrycount < CREATE_MAX_RETRY_COUNT);
+        retrycount++) {
+        AUDIO_WARNING_LOG("retry in client");
+        std::this_thread::sleep_for(std::chrono::milliseconds(CREATE_RETRY_WAIT_TIME_MS));
+        ret = gsp->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    }
+    return ret;
 }
 
 int32_t AudioPolicyManager::CreateCapturerClient(
@@ -1550,7 +1519,14 @@ int32_t AudioPolicyManager::CreateCapturerClient(
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    return gsp->CreateCapturerClient(streamDesc, flag, sessionId);
+    int32_t ret = gsp->CreateCapturerClient(streamDesc, flag, sessionId);
+    for (int32_t retrycount = 0; (ret == ERR_RETRY_IN_CLIENT) && (retrycount < CREATE_MAX_RETRY_COUNT);
+        retrycount++) {
+        AUDIO_WARNING_LOG("retry in client");
+        std::this_thread::sleep_for(std::chrono::milliseconds(CREATE_RETRY_WAIT_TIME_MS));
+        ret = gsp->CreateCapturerClient(streamDesc, flag, sessionId);
+    }
+    return ret;
 }
 
 int32_t AudioPolicyManager::GetCurrentRendererChangeInfos(
@@ -1616,6 +1592,17 @@ std::string AudioPolicyManager::GetSystemSoundUri(const std::string &key)
     return out;
 }
 
+std::string AudioPolicyManager::GetSystemSoundPath(const int32_t systemSoundType)
+{
+    AUDIO_DEBUG_LOG("GetSystemSoundPath: %{public}d", systemSoundType);
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, "", "audio policy manager proxy is NULL.");
+
+    std::string out{};
+    gsp->GetSystemSoundPath(systemSoundType, out);
+    return out;
+}
+
 float AudioPolicyManager::GetMinStreamVolume()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1658,34 +1645,6 @@ int32_t AudioPolicyManager::UnregisterAudioPolicyServerDiedCb(const int32_t clie
     std::lock_guard<std::mutex> lockCbMap(g_cBMapMutex);
     AUDIO_DEBUG_LOG("client pid: %{public}d", clientPid);
     rendererCBMap_.erase(getpid());
-    return SUCCESS;
-}
-
-int32_t AudioPolicyManager::RegisterAudioStreamPolicyServerDiedCb(
-    const std::shared_ptr<AudioStreamPolicyServiceDiedCallback> &callback)
-{
-    std::lock_guard<std::mutex> lockCbMap(g_cBDiedMapMutex);
-    AUDIO_DEBUG_LOG("RegisterAudioStreamPolicyServerDiedCb");
-    audioStreamCBMap_.emplace_back(callback);
-
-    return SUCCESS;
-}
-
-int32_t AudioPolicyManager::UnregisterAudioStreamPolicyServerDiedCb(
-    const std::shared_ptr<AudioStreamPolicyServiceDiedCallback> &callback)
-{
-    std::lock_guard<std::mutex> lockCbMap(g_cBDiedMapMutex);
-    AUDIO_DEBUG_LOG("UnregisterAudioStreamPolicyServerDiedCb");
-
-    audioStreamCBMap_.erase(std::remove_if(audioStreamCBMap_.begin(), audioStreamCBMap_.end(),
-        [&callback] (const weak_ptr<AudioStreamPolicyServiceDiedCallback> &cb) {
-            auto sharedCb = cb.lock();
-            if (sharedCb == callback || sharedCb == nullptr) {
-                return true;
-            }
-            return false;
-        }), audioStreamCBMap_.end());
-
     return SUCCESS;
 }
 
@@ -1774,11 +1733,12 @@ vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAvailableMicrophones()
     return retMicList;
 }
 
-int32_t AudioPolicyManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support)
+int32_t AudioPolicyManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
+    const int32_t volume)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-    return gsp->SetDeviceAbsVolumeSupported(macAddress, support);
+    return gsp->SetDeviceAbsVolumeSupported(macAddress, support, volume);
 }
 
 bool AudioPolicyManager::IsAbsVolumeScene()
@@ -1804,6 +1764,13 @@ int32_t AudioPolicyManager::SetNearlinkDeviceVolume(const std::string &macAddres
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
     return gsp->SetNearlinkDeviceVolume(macAddress, volumeType, volume, updateUi);
+}
+
+int32_t AudioPolicyManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetSleVoiceStatusFlag(isSleVoiceStatus);
 }
 
 int32_t AudioPolicyManager::ConfigDistributedRoutingRole(
@@ -1889,6 +1856,32 @@ int32_t AudioPolicyManager::SetSpatializationEnabled(
     return gsp->SetSpatializationEnabled(selectedAudioDevice, enable);
 }
 
+int32_t AudioPolicyManager::SetAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
+int32_t AudioPolicyManager::GetCurrentSpatialAudioSourceType()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    int32_t ret = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+    gsp->GetCurrentSpatialAudioSourceType(ret);
+    return ret;
+}
+
+bool AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled(const std::string address)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->IsAdaptiveSpatialRenderingEnabled(address, ret);
+    return ret;
+}
+
 bool AudioPolicyManager::IsHeadTrackingEnabled()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1923,7 +1916,7 @@ int32_t AudioPolicyManager::SetHeadTrackingEnabled(
 }
 
 int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
-    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
+    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback, bool isFromNearlink)
 {
     AUDIO_DEBUG_LOG("Start to register");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
@@ -1939,7 +1932,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
 
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback);
+        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback, isFromNearlink);
         size_t callbackSize = audioPolicyClientStubCB_->GetSpatializationEnabledChangeCallbackSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].isEnable = true;
@@ -1978,7 +1971,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledForCurrentDeviceEventLi
 }
 
 int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
-    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
+    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback, bool isFromNearlink)
 {
     AUDIO_DEBUG_LOG("Start to register");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
@@ -1994,7 +1987,7 @@ int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
 
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback);
+        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback, isFromNearlink);
         size_t callbackSize = audioPolicyClientStubCB_->GetHeadTrackingEnabledChangeCallbacSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].isEnable = true;
@@ -2022,6 +2015,62 @@ int32_t AudioPolicyManager::RegisterNnStateEventListener(const std::shared_ptr<A
     if (audioPolicyClientStubCB_->GetNnStateChangeCallbackSize() == 1) {
         callbackChangeInfos_[CALLBACK_NN_STATE_CHANGE].isEnable = true;
         SetClientCallbacksEnable(CALLBACK_NN_STATE_CHANGE, true);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("Start to register");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddAdaptiveSpatialRenderingEnabledChangeCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetAdaptiveSpatialRenderingEnabledChangeCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::RegisterSpatialAudioSourceTypeEventListener(
+    const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("Start to register");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddSpatialAudioSourceTypeChangeCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetCurrentSpatialAudioSourceTypeChangeCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE, true);
+        }
     }
     return SUCCESS;
 }
@@ -2078,6 +2127,36 @@ int32_t AudioPolicyManager::UnregisterNnStateEventListener()
     if (audioPolicyClientStubCB_->GetNnStateChangeCallbackSize() == 0) {
         callbackChangeInfos_[CALLBACK_NN_STATE_CHANGE].isEnable = false;
         SetClientCallbacksEnable(CALLBACK_NN_STATE_CHANGE, false);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnregisterAdaptiveSpatialRenderingEnabledEventListener()
+{
+    AUDIO_DEBUG_LOG("Start to unregister");
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
+        if (audioPolicyClientStubCB_->GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnregisterSpatialAudioSourceTypeEventListener()
+{
+    AUDIO_DEBUG_LOG("Start to unregister");
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveSpatialAudioSourceTypeChangeCallback();
+        if (audioPolicyClientStubCB_->GetCurrentSpatialAudioSourceTypeChangeCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE, false);
+        }
     }
     return SUCCESS;
 }
@@ -2166,38 +2245,6 @@ int32_t AudioPolicyManager::UnregisterSpatializationStateEventListener(const uin
     return gsp->UnregisterSpatializationStateEventListener(sessionID);
 }
 
-int32_t AudioPolicyManager::CreateAudioInterruptZone(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-
-    return gsp->CreateAudioInterruptZone(pids, zoneID);
-}
-
-int32_t AudioPolicyManager::AddAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-
-    return gsp->AddAudioInterruptZonePids(pids, zoneID);
-}
-
-int32_t AudioPolicyManager::RemoveAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-
-    return gsp->RemoveAudioInterruptZonePids(pids, zoneID);
-}
-
-int32_t AudioPolicyManager::ReleaseAudioInterruptZone(const int32_t zoneID)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-
-    return gsp->ReleaseAudioInterruptZone(zoneID);
-}
-
 ConverterConfig AudioPolicyManager::GetConverterConfig()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -2278,6 +2325,15 @@ bool AudioPolicyManager::IsAudioSessionActivated()
     bool active = false;
     gsp->IsAudioSessionActivated(active);
     return active;
+}
+
+bool AudioPolicyManager::IsOtherMediaPlaying()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool existence = false;
+    gsp->IsOtherMediaPlaying(existence);
+    return existence;
 }
 
 int32_t AudioPolicyManager::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
@@ -2608,6 +2664,20 @@ int32_t AudioPolicyManager::UnsetAudioSessionCurrentDeviceChangeCallback(
     return result;
 }
 
+int32_t AudioPolicyManager::EnableMuteSuggestionWhenMixWithOthers(bool enable)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    if (!isAudioPolicyClientRegisted_) {
+        int32_t result = RegisterPolicyCallbackClientFunc(gsp);
+        if (result != SUCCESS) {
+            AUDIO_ERR_LOG("Failed to register policy callback clent");
+            return result;
+        }
+    }
+    return gsp->EnableMuteSuggestionWhenMixWithOthers(enable);
+}
+
 AudioSpatializationSceneType AudioPolicyManager::GetSpatializationSceneType()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -2912,12 +2982,13 @@ int32_t AudioPolicyManager::LoadSplitModule(const std::string &splitArgs, const 
     return gsp->LoadSplitModule(splitArgs, networkId);
 }
 
-bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid)
+bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+    StreamUsage streamUsage, bool &silentControl)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
     bool isAllowed = false;
-    gsp->IsAllowedPlayback(uid, pid, isAllowed);
+    gsp->IsAllowedPlayback(uid, pid, sessionId, streamUsage, isAllowed, silentControl);
     return isAllowed;
 }
 
@@ -2933,6 +3004,15 @@ int32_t AudioPolicyManager::SetVirtualCall(const bool isVirtual)
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
     return gsp->SetVirtualCall(isVirtual);
+}
+
+bool AudioPolicyManager::GetVirtualCall()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    bool isVirtualCall = true;
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, isVirtualCall, "audio policy manager proxy is NULL.");
+    gsp->GetVirtualCall(isVirtualCall);
+    return isVirtualCall;
 }
 
 int32_t AudioPolicyManager::SetQueryAllowedPlaybackCallback(
@@ -3053,22 +3133,22 @@ bool AudioPolicyManager::IsAcousticEchoCancelerSupported(SourceType sourceType)
     return isSupport;
 }
 
-bool AudioPolicyManager::SetKaraokeParameters(const std::string &parameters)
+bool AudioPolicyManager::SetKaraokeParameters(const DeviceType deviceType, const std::string &parameters)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
     bool ret = false;
-    gsp->SetKaraokeParameters(parameters, ret);
+    gsp->SetKaraokeParameters(deviceType, parameters, ret);
     return ret;
 }
 
-bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode)
+bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType)
 {
     Trace trace("AudioPolicyManager::IsAudioLoopbackSupported");
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
     bool support = false;
-    gsp->IsAudioLoopbackSupported(mode, support);
+    gsp->IsAudioLoopbackSupported(mode, deviceType, support);
     return support;
 }
 
@@ -3287,6 +3367,15 @@ bool AudioPolicyManager::IsIntelligentNoiseReductionEnabledForCurrentDevice(Sour
     return isSupport;
 }
 
+int32_t AudioPolicyManager::RestoreDistributedDeviceInfo()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    int32_t result = gsp->RestoreDistributedDeviceInfo();
+    return result;
+}
+
+
 int32_t AudioPolicyManager::CheckAudioPolicyClientRegisted()
 {
     CHECK_AND_RETURN_RET(!isAudioPolicyClientRegisted_, SUCCESS);
@@ -3297,10 +3386,162 @@ int32_t AudioPolicyManager::CheckAudioPolicyClientRegisted()
     return result;
 }
 
+int32_t AudioPolicyManager::SetVolumeDegreeCallback(const int32_t clientPid,
+    const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v)
+{
+    AUDIO_INFO_LOG("client: %{public}d", clientPid);
+    if (!PermissionUtil::VerifySystemPermission()) {
+        AUDIO_ERR_LOG("No system permission");
+        return ERR_PERMISSION_DENIED;
+    }
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "volume back is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SET_VOLUME_DEGREE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddVolumeDegreeCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetVolumeDegreeCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_SET_VOLUME_DEGREE_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_SET_VOLUME_DEGREE_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnsetVolumeDegreeCallback(
+    const std::shared_ptr<VolumeKeyEventCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("Start to unregister");
+
+    if (!PermissionUtil::VerifySystemPermission()) {
+        AUDIO_ERR_LOG("No system permission");
+        return ERR_PERMISSION_DENIED;
+    }
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SET_VOLUME_DEGREE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveVolumeDegreeCallback(callback);
+        if (audioPolicyClientStubCB_->GetVolumeDegreeCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_SET_VOLUME_DEGREE_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_SET_VOLUME_DEGREE_CHANGE, false, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::SetSystemVolumeDegree(AudioVolumeType volumeType, int32_t volumeDegree,
+    int32_t volumeFlag, int32_t uid)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetSystemVolumeDegree(volumeType, volumeDegree, volumeFlag, uid);
+}
+
+int32_t AudioPolicyManager::GetSystemVolumeDegree(AudioVolumeType volumeType, int32_t uid)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    int32_t volumeDegree = -1;
+    gsp->GetSystemVolumeDegree(volumeType, uid, volumeDegree);
+    return volumeDegree;
+}
+
+int32_t AudioPolicyManager::GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    int32_t volumeDegree = -1;
+    gsp->GetMinVolumeDegree(volumeType, deviceType, volumeDegree);
+    return volumeDegree;
+}
+
+int32_t AudioPolicyManager::UpdateSafeVolumeByStrMode()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    return gsp->UpdateSafeVolumeByStrMode();
+}
+
+int32_t AudioPolicyManager::RegisterCollaborationEnabledForCurrentDeviceEventListener(
+    const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback)
+{
+    AUDIO_INFO_LOG("Start to register");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "RegisterPolicyCallbackClientFunc failed");
+    }
+
+    std::lock_guard<std::mutex>
+        lockCbMap(callbackChangeInfos_[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddCollaborationEnabledChangeForCurrentDeviceCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetCollaborationEnabledChangeForCurrentDeviceCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnregisterCollaborationEnabledForCurrentDeviceEventListener()
+{
+    AUDIO_INFO_LOG("Start to unregister");
+    std::lock_guard<std::mutex>
+        lockCbMap(callbackChangeInfos_[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveCollaborationEnabledChangeForCurrentDeviceCallback();
+        if (audioPolicyClientStubCB_->GetCollaborationEnabledChangeForCurrentDeviceCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetCustomAudioMix(zoneName, audioMixes);
+}
 AudioPolicyManager& AudioPolicyManager::GetInstance()
 {
     static AudioPolicyManager policyManager;
     return policyManager;
+}
+
+AudioScene AudioPolicyManager::GetAudioSceneFromAllZones()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_SCENE_DEFAULT, "audio policy manager proxy is NULL.");
+    int32_t audioScene = AUDIO_SCENE_DEFAULT;
+    gsp->GetAudioSceneFromAllZones(audioScene);
+    return static_cast<AudioScene>(audioScene);
+}
+
+int32_t AudioPolicyManager::NotifyStreamSilentChange(uint32_t streamId)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+ 
+    gsp->NotifyStreamSilentChange(streamId);
+    return SUCCESS;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

@@ -12,23 +12,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "AudioInjectorService"
+#endif
+
 #include "audio_injector_service.h"
+#include "i_hpae_manager.h"
+#include "audio_errors.h"
+#include "audio_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
-AudioInjectorService::AudioInjectorService()
+AudioInjectorService& AudioInjectorService::GetInstance()
 {
+    static AudioInjectorService instance;
+    return instance;
 }
 
-int32_t AudioInjectorService::UpdateAudioInfo(AudioModuleInfo &info)
+AudioInjectorService::AudioInjectorService()
 {
-    return 0;
+    sinkPortIndex_ = UINT32_INVALID_VALUE;
 }
 
 int32_t AudioInjectorService::PeekAudioData(const uint32_t sinkPortIndex, uint8_t *buffer, const size_t bufferSize,
     AudioStreamInfo &streamInfo)
 {
-    return 0;
+    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERROR, "buffer is null");
+    return HPAE::IHpaeManager::GetHpaeManager().PeekAudioData(sinkPortIndex, buffer, bufferSize, streamInfo);
 }
 
 void AudioInjectorService::SetSinkPortIdx(uint32_t sinkPortIdx)
@@ -41,9 +51,22 @@ uint32_t AudioInjectorService::GetSinkPortIdx()
     return sinkPortIndex_;
 }
 
-AudioModuleInfo &AudioInjectorService::GetModuleInfo()
+AudioModuleInfo AudioInjectorService::GetModuleInfo()
 {
     return moduleInfo_;
+}
+
+void AudioInjectorService::SetModuleInfo(AudioStreamInfo &streamInfo)
+{
+    moduleInfo_.rate = ConvertToStringForSampleRate(streamInfo.samplingRate);
+    moduleInfo_.format = ConvertToStringForFormat(streamInfo.format);
+    moduleInfo_.channels = ConvertToStringForChannel(streamInfo.channels);
+
+    uint32_t formateByte = PcmFormatToBits(streamInfo.format);
+    uint32_t channels = static_cast<uint32_t>(streamInfo.channels);
+    uint32_t samplingRate = static_cast<uint32_t>(streamInfo.samplingRate);
+    moduleInfo_.bufferSize =
+        std::to_string(samplingRate * channels * formateByte * 20 / AUDIO_MS_PER_SECOND); // 20 is spanSize
 }
 }  //  namespace AudioStandard
 }  //  namespace OHOS

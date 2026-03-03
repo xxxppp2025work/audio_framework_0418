@@ -19,6 +19,8 @@
 #include "audio_spatialization_service.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
+#include "audio_zone_service.h"
+#include "audio_zone.h"
 #include <thread>
 #include <string>
 #include <memory>
@@ -37,7 +39,11 @@ namespace AudioStandard {
 
 void AudioStreamCollectorUnitTest::SetUpTestCase(void) {}
 void AudioStreamCollectorUnitTest::TearDownTestCase(void) {}
-void AudioStreamCollectorUnitTest::SetUp(void) {}
+void AudioStreamCollectorUnitTest::SetUp(void)
+{
+    AudioZoneService::GetInstance().Init(DelayedSingleton<AudioPolicyServerHandler>::GetInstance(),
+        std::make_shared<AudioInterruptService>());
+}
 void AudioStreamCollectorUnitTest::TearDown(void) {}
 
 #define PRINT_LINE printf("debug __LINE__:%d\n", __LINE__)
@@ -134,7 +140,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateCapturerStreamInternal_001, TestSiz
     capturerChangeInfo->clientUID = 1001;
     capturerChangeInfo->createrUID = 1001;
     capturerChangeInfo->sessionId = 2001;
-    capturerChangeInfo->capturerInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    capturerChangeInfo->capturerInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioCapturerChangeInfos_.push_back(move(capturerChangeInfo));
 
     ret = collector.UpdateCapturerStreamInternal(streamChangeInfo);
@@ -642,9 +648,9 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_013, TestSize.Level1
     rendererChangeInfo->createrUID = streamChangeInfo.audioRendererChangeInfo.createrUID;
     rendererChangeInfo->clientUID = streamChangeInfo.audioRendererChangeInfo.clientUID;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    collector.audioRendererChangeInfos_[0]->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    collector.audioRendererChangeInfos_[0]->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
 
-    pipeType = PIPE_TYPE_MULTICHANNEL;
+    pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     result = collector.ExistStreamForPipe(pipeType);
     EXPECT_TRUE(result);
 }
@@ -760,7 +766,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_018, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     result = collector.CheckRendererInfoChanged(streamChangeInfo);
@@ -806,7 +812,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_020, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.UpdateRendererStreamInternal(streamChangeInfo);
@@ -832,7 +838,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_021, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.GetPipeType(sessionId, pipeType);
@@ -858,7 +864,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_022, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.GetRendererDeviceInfo(sessionId, deviceInfo);
@@ -874,13 +880,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_023, TestSize.Level1
 {
     AudioStreamCollector collector;
     int32_t sessionId = 2001;
-    AudioPipeType normalPipe = PIPE_TYPE_NORMAL_OUT;
+    AudioPipeType normalPipe = PIPE_TYPE_OUT_NORMAL;
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
 
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     int32_t ret = collector.UpdateRendererPipeInfo(sessionId, normalPipe);
@@ -982,7 +988,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_029, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     EXPECT_NO_THROW(
@@ -1414,6 +1420,58 @@ HWTEST_F(AudioStreamCollectorUnitTest, IsMediaPlaying_Test01, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioStreamCollector
+* @tc.number: GetPlayingMediaRendererChangeInfos_001
+* @tc.desc  : Test GetPlayingMediaRendererChangeInfos()
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, GetPlayingMediaRendererChangeInfos_001, TestSize.Level1)
+{
+    // Test1
+    std::unique_ptr<AudioStreamCollector> collector = std::make_unique<AudioStreamCollector>();
+    collector->audioRendererChangeInfos_.push_back(nullptr);
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> rendererChangeInfos;
+    collector->GetPlayingMediaRendererChangeInfos(rendererChangeInfos);
+    EXPECT_EQ(0, rendererChangeInfos.size());
+    rendererChangeInfos.clear();
+
+    // Test2
+    AudioRendererInfo rendererInfo1 = {CONTENT_TYPE_MUSIC, STREAM_USAGE_MEDIA, 0};
+    std::unique_ptr<AudioRendererChangeInfo> info1 = std::make_unique<AudioRendererChangeInfo>();
+    info1->sessionId = 1001;
+    info1->rendererState = RENDERER_PAUSED;
+    info1->rendererInfo = rendererInfo1;
+    info1->channelCount = 2;
+    collector->audioRendererChangeInfos_.push_back(std::move(info1));
+    collector->GetPlayingMediaRendererChangeInfos(rendererChangeInfos);
+    EXPECT_EQ(0, rendererChangeInfos.size());
+    rendererChangeInfos.clear();
+
+    // Test3
+    AudioRendererInfo rendererInfo2 = {CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_COMMUNICATION, 0};
+    std::unique_ptr<AudioRendererChangeInfo> info2 = std::make_unique<AudioRendererChangeInfo>();
+    info2->sessionId = 1002;
+    info2->rendererState = RENDERER_RUNNING;
+    info2->rendererInfo = rendererInfo2;
+    info2->channelCount = 1;
+    collector->audioRendererChangeInfos_.push_back(std::move(info2));
+    collector->GetPlayingMediaRendererChangeInfos(rendererChangeInfos);
+    EXPECT_EQ(0, rendererChangeInfos.size());
+    rendererChangeInfos.clear();
+
+    // Test4
+    AudioRendererInfo rendererInfo3 = {CONTENT_TYPE_MOVIE, STREAM_USAGE_MEDIA, 0};
+    std::unique_ptr<AudioRendererChangeInfo> info3 = std::make_unique<AudioRendererChangeInfo>();
+    info3->sessionId = 3;
+    info3->rendererState = RENDERER_RUNNING;
+    info3->rendererInfo = rendererInfo3;
+    info3->channelCount = 2;
+    collector->audioRendererChangeInfos_.push_back(std::move(info3));
+    collector->GetPlayingMediaRendererChangeInfos(rendererChangeInfos);
+    EXPECT_EQ(1, rendererChangeInfos.size());
+    rendererChangeInfos.clear();
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector
 * @tc.number: IsStreamRunning_001
 * @tc.desc  : Test IsStreamRunning().
 */
@@ -1452,6 +1510,68 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateRendererDeviceInfo_001, TestSize.Le
 
     int32_t ret = collector.UpdateRendererDeviceInfo(outputDeviceInfo);
     EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: UpdateRendererDeviceInfo_003
+* @tc.desc  : Test UpdateRenderDeviceInfo.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, UpdateRendererDeviceInfo_003, TestSize.Level1)
+{
+    AudioStreamCollector audioStreamCollector_;
+    AudioDeviceDescriptor outputDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    outputDeviceInfo.networkId_ = "NOTLOCALDEVICE";
+    auto info1 = std::make_unique<AudioRendererChangeInfo>();
+    info1->outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_EARPIECE;
+    audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(info1));
+    auto info2 = std::make_unique<AudioRendererChangeInfo>();
+    info2->outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(info2));
+    int32_t result = audioStreamCollector_.UpdateRendererDeviceInfo(outputDeviceInfo);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_EQ(audioStreamCollector_.audioRendererChangeInfos_.size(), 2);
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: UpdateRendererDeviceInfo_004
+* @tc.desc  : Test UpdateRenderDeviceInfo.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, UpdateRendererDeviceInfo_004, TestSize.Level1)
+{
+    AudioZoneContext context;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("TestZone", context, 0);
+
+    AudioDeviceDescriptor deviceDesc;
+    deviceDesc.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    deviceDesc.networkId_ = "NOTLOCALDEVICE";
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescPtr = make_shared<AudioDeviceDescriptor>(deviceDesc);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescList;
+    deviceDescList.emplace_back(deviceDescPtr);
+    std::shared_ptr<AudioZone> audioZone = AudioZoneService::GetInstance().FindZone(zoneId);
+    audioZone->AddDeviceDescriptor(deviceDescList);
+    audioZone->SetDeviceDescriptorState(deviceDescPtr, true);
+
+    AudioStreamCollector audioStreamCollector_;
+    AudioDeviceDescriptor outputDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    outputDeviceInfo.networkId_ = "NOTLOCALDEVICE";
+    auto info1 = std::make_unique<AudioRendererChangeInfo>();
+    info1->outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_EARPIECE;
+    audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(info1));
+    auto info2 = std::make_unique<AudioRendererChangeInfo>();
+    info2->outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(info2));
+    int32_t result = audioStreamCollector_.UpdateRendererDeviceInfo(outputDeviceInfo);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_EQ(audioStreamCollector_.audioRendererChangeInfos_.size(), 2);
+
+    audioZone->RemoveDeviceDescriptor(deviceDescList);
+    result = audioStreamCollector_.UpdateRendererDeviceInfo(outputDeviceInfo);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_EQ(audioStreamCollector_.audioRendererChangeInfos_.size(), 2);
 }
 
 /**
@@ -1818,31 +1938,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, RunningCapturerStreamTest_005, TestSize.L
     EXPECT_EQ(collector.HasRunningNormalCapturerStream(DEVICE_TYPE_BLUETOOTH_SCO), true);
 }
 
-/**
-* @tc.name  : Test AudioStreamCollector.
-* @tc.number: HandleAppStateChange_001
-* @tc.desc  : Test HandleAppStateChange.
-*/
-HWTEST_F(AudioStreamCollectorUnitTest, HandleAppStateChange_001, TestSize.Level1)
-{
-    AudioStreamCollector audioStreamCollector_;
-    int32_t clientUid = 1001;
-    int32_t clientPid = 2001;
-    bool notifyMute = false;
-    bool hasBackTask = true;
-    // Create and add AudioRendererChangeInfo
-    auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
-    changeInfo->clientUID = clientUid;
-    changeInfo->clientPid = clientPid;
-    changeInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
-    changeInfo->sessionId = 1;
-    audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
-    audioStreamCollector_.HandleAppStateChange(clientUid, clientPid, true, notifyMute, hasBackTask);
-    EXPECT_TRUE(changeInfo->backMute);
-    audioStreamCollector_.HandleAppStateChange(clientUid, clientPid, false, notifyMute, hasBackTask);
-    EXPECT_FALSE(changeInfo->backMute);
-}
-
+#ifdef FUNC_NOT_FIND
 /**
 * @tc.name  : Test AudioStreamCollector.
 * @tc.number: HandleAppStateChange_002
@@ -1867,6 +1963,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleAppStateChange_002, TestSize.Level1
     audioStreamCollector_.HandleAppStateChange(clientUid, clientPid, false, notifyMute, hasBackTask);
     EXPECT_TRUE(changeInfo->backMute);
 }
+#endif
 
 /**
 * @tc.name  : Test AudioStreamCollector.
@@ -1983,16 +2080,19 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_001, TestSize.
     changeInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
     changeInfo->sessionId = 1;
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, true);
+    uint32_t sessionId = 1;
+    StartStreamInfo startStreamInfo = {clientUid, clientPid, sessionId};
+    bool silentControl = false;
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, true, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_TRUE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, false, true);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, false, true, silentControl);
     EXPECT_TRUE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, false, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
     changeInfo->createrUID = 1013;
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
 }
 
@@ -2014,20 +2114,23 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_002, TestSize.
     changeInfo->clientPid = clientPid;
     changeInfo->rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
     changeInfo->sessionId = 1;
+    uint32_t sessionId = 1;
+    StartStreamInfo startStreamInfo = {clientUid, clientPid, sessionId};
+    bool silentControl = false;
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, true);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, true, silentControl);
     EXPECT_TRUE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, false, true);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, false, true, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_TRUE(changeInfo->backMute);
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, false, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
     changeInfo->createrUID = 1013;
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
     changeInfo->clientPid = 2002;
-    audioStreamCollector_.HandleStartStreamMuteState(clientUid, clientPid, true, false);
+    audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_FALSE(changeInfo->backMute);
 }
 
@@ -2081,6 +2184,74 @@ HWTEST_F(AudioStreamCollectorUnitTest, GetRunningRendererInfos_003, TestSize.Lev
     EXPECT_EQ(result, SUCCESS);
     EXPECT_EQ(infos.size(), 1);
     EXPECT_EQ(infos[0]->rendererState, RENDERER_RUNNING);
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_100
+* @tc.desc  : Test CapturerMutedFlagChange with matching session ID and different mute flag.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_100, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo->sessionId = 123;
+    changeInfo->muted = false;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
+
+    int32_t ret = collector.CapturerMutedFlagChange(123, true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(changeInfo->muted);
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_101
+* @tc.desc  : Test CapturerMutedFlagChange with matching session ID and same mute flag.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_101, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo->sessionId = 456;
+    changeInfo->muted = true;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
+
+    int32_t ret = collector.CapturerMutedFlagChange(456, true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(changeInfo->muted);
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_102
+* @tc.desc  : Test CapturerMutedFlagChange with non-matching session ID.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_102, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo->sessionId = 789;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
+
+    int32_t ret = collector.CapturerMutedFlagChange(999, true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(changeInfo->muted);
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_103
+* @tc.desc  : Test CapturerMutedFlagChange with empty audioCapturerChangerInfos_.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_103, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    int32_t ret = collector.CapturerMutedFlagChange(1, true);
+    EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS

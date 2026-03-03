@@ -59,6 +59,16 @@ public:
         return SUCCESS;
     }
 
+    ErrCode OnCheckMediaControllerBundle(const std::string& bundleName, bool& ret) override
+    {
+        return SUCCESS;
+    }
+
+    ErrCode OnQueryIsForceGetZoneDevice(const std::string& bundleName, bool& ret) override
+    {
+        return SUCCESS;
+    }
+
     ErrCode OnCheckVKBInfo(const std::string& bundleName, bool& isValid) override
     {
         return SUCCESS;
@@ -85,6 +95,11 @@ public:
         volumeBehavior.isReady = false;
         volumeBehavior.isVolumeControlDisabled = false;
         volumeBehavior.databaseVolumeName = "";
+        return SUCCESS;
+    }
+
+    ErrCode OnQueryIsForceGetDevByVolumeType(const std::string &bundleName, bool &ret) override
+    {
         return SUCCESS;
     }
 };
@@ -191,7 +206,7 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_007, TestSize.Leve
 {
     AudioStateManager::GetAudioStateManager().UpdatePreferredMediaRenderDeviceConnectState(
         ConnectState::CONNECTED);
-    EXPECT_NE(AudioStateManager::GetAudioStateManager().GetPreferredMediaRenderDevice()->connectState_,
+    EXPECT_EQ(AudioStateManager::GetAudioStateManager().GetPreferredMediaRenderDevice()->connectState_,
         ConnectState::CONNECTED);
 }
 
@@ -204,7 +219,7 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_008, TestSize.Leve
 {
     AudioStateManager::GetAudioStateManager().UpdatePreferredCallRenderDeviceConnectState(
         ConnectState::CONNECTED);
-    EXPECT_NE(AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice()->connectState_,
+    EXPECT_EQ(AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice()->connectState_,
         ConnectState::CONNECTED);
 }
 
@@ -217,7 +232,7 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_009, TestSize.Leve
 {
     AudioStateManager::GetAudioStateManager().UpdatePreferredCallCaptureDeviceConnectState(
         ConnectState::CONNECTED);
-    EXPECT_NE(AudioStateManager::GetAudioStateManager().GetPreferredCallCaptureDevice()->connectState_,
+    EXPECT_EQ(AudioStateManager::GetAudioStateManager().GetPreferredCallCaptureDevice()->connectState_,
         ConnectState::CONNECTED);
 }
 
@@ -230,8 +245,20 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_010, TestSize.Leve
 {
     AudioStateManager::GetAudioStateManager().UpdatePreferredRecordCaptureDeviceConnectState(
         ConnectState::CONNECTED);
-    EXPECT_NE(AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice()->connectState_,
+    EXPECT_EQ(AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice()->connectState_,
         ConnectState::CONNECTED);
+}
+
+/**
+* @tc.name  : Test AudioStateManager.
+* @tc.number: AudioStateManagerUnitTest_011
+* @tc.desc  : Test SetPreferredRecognitionCaptureDevice interface.
+*/
+HWTEST_F(AudioStateManagerUnitTest, SetPreferredRecognitionCaptureDevice_1, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
+    AudioStateManager::GetAudioStateManager().SetPreferredRecognitionCaptureDevice(desc);
+    EXPECT_NE(AudioStateManager::GetAudioStateManager().GetPreferredRecognitionCaptureDevice(), nullptr);
 }
 
 /**
@@ -286,6 +313,63 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_013, TestSize.Leve
 
 /**
 * @tc.name  : Test AudioStateManager.
+* @tc.number: FindExcludedDevices_001
+* @tc.desc  : Test FindExcludedDevices interface.
+*/
+HWTEST_F(AudioStateManagerUnitTest, FindExcludedDevices_001, TestSize.Level1)
+{
+    auto &man = AudioStateManager::GetAudioStateManager();
+    ExcludedDevices *devs;
+    devs = man.FindExcludedDevices(MEDIA_OUTPUT_DEVICES);
+    EXPECT_NE(devs, nullptr);
+    devs = man.FindExcludedDevices(MEDIA_INPUT_DEVICES);
+    EXPECT_NE(devs, nullptr);
+    devs = man.FindExcludedDevices(CALL_OUTPUT_DEVICES);
+    EXPECT_NE(devs, nullptr);
+    devs = man.FindExcludedDevices(CALL_INPUT_DEVICES);
+    EXPECT_NE(devs, nullptr);
+    devs = man.FindExcludedDevices(D_ALL_DEVICES);
+    EXPECT_EQ(devs, nullptr);
+}
+
+/**
+* @tc.name  : Test AudioStateManager.
+* @tc.number: ExcludeDevices_001
+* @tc.desc  : Test ExcludeDevices interface.
+*/
+HWTEST_F(AudioStateManagerUnitTest, ExcludeDevices_001, TestSize.Level1)
+{
+    auto &man = AudioStateManager::GetAudioStateManager();
+    auto dev = make_shared<AudioDeviceDescriptor>();
+    dev->deviceId_ = 1000;
+    dev->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    dev->deviceName_ = "--";
+    dev->deviceRole_ = OUTPUT_DEVICE;
+    dev->macAddress_ = "card=2;device=0";
+    man.ExcludeDevices(MEDIA_OUTPUT_DEVICES, {dev});
+    EXPECT_TRUE(man.IsExcludedDevice(MEDIA_OUTPUT_DEVICES, dev));
+}
+
+/**
+* @tc.name  : Test AudioStateManager.
+* @tc.number: UnexcludeDevices_001
+* @tc.desc  : Test UnexcludeDevices interface.
+*/
+HWTEST_F(AudioStateManagerUnitTest, UnexcludeDevices_001, TestSize.Level1)
+{
+    auto &man = AudioStateManager::GetAudioStateManager();
+    auto dev = make_shared<AudioDeviceDescriptor>();
+    dev->deviceId_ = 1000;
+    dev->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    dev->deviceName_ = "--";
+    dev->deviceRole_ = OUTPUT_DEVICE;
+    dev->macAddress_ = "card=2;device=0";
+    man.UnexcludeDevices(MEDIA_OUTPUT_DEVICES, {dev});
+    EXPECT_FALSE(man.IsExcludedDevice(MEDIA_OUTPUT_DEVICES, dev));
+}
+
+/**
+* @tc.name  : Test AudioStateManager.
 * @tc.number: AudioStateManagerUnitTest_014
 * @tc.desc  : Test SetAndGetPreferredCallRenderDeviceForUid interface.
 */
@@ -312,6 +396,40 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_014, TestSize.Leve
     deviceDesc = AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
     EXPECT_EQ(deviceDesc->deviceType_, DEVICE_TYPE_SPEAKER);
     AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(desc, 0);
+}
+
+/**
+* @tc.name  : Test IsPreferredDevice.
+* @tc.number: IsPreferredDevice_001
+* @tc.desc  : Test IsPreferredDevice.
+*/
+HWTEST_F(AudioStateManagerUnitTest, IsPreferredDevice_001, TestSize.Level1)
+{
+    auto &stateManager = AudioStateManager::GetAudioStateManager();
+    auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
+    stateManager.preferredMediaRenderDevice_ = preferredDevice;
+    stateManager.preferredCallCaptureDevice_ = preferredDevice;
+    stateManager.preferredRingRenderDevice_ = preferredDevice;
+    stateManager.preferredRecordCaptureDevice_ = preferredDevice;
+    stateManager.preferredToneRenderDevice_ = preferredDevice;
+    stateManager.preferredRecognitionCaptureDevice_ = preferredDevice;
+    AudioUsrSelectManager::GetAudioUsrSelectManager().recordDeviceInfoList_.clear();
+    stateManager.forcedDeviceMapList_.clear();
+
+    auto desc = AudioDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, DEVICE_ROLE_NONE);
+    EXPECT_FALSE(stateManager.IsPreferredDevice(desc));
+
+    stateManager.forcedDeviceMapList_.push_back({
+        {-1, std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE)}
+    });
+    EXPECT_TRUE(stateManager.IsPreferredDevice(desc));
+
+    stateManager.preferredRecognitionCaptureDevice_ =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE);
+    EXPECT_TRUE(stateManager.IsPreferredDevice(desc));
+
+    stateManager.forcedDeviceMapList_.clear();
+    stateManager.preferredRecognitionCaptureDevice_ = preferredDevice;
 }
 } // namespace AudioStandard
 } // namespace OHOS

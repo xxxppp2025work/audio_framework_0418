@@ -61,11 +61,12 @@ void NapiAudioManagerCallback::SaveCallbackReference(const std::string &callback
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callback = nullptr;
     const int32_t refCount = ARGS_ONE;
+    std::string taskName = "NapiAudioManagerCallback::destroy";
     napi_status status = napi_create_reference(env_, args, refCount, &callback);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
                          "NapiAudioManagerCallback: creating reference for callback fail");
 
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, taskName);
     if (callbackName == DEVICE_CHANGE_CALLBACK_NAME) {
         deviceChangeCallback_ = cb;
     } else if (callbackName == MICROPHONE_BLOCKED_CALLBACK_NAME) {
@@ -114,6 +115,7 @@ int32_t NapiAudioManagerCallback::GetAudioManagerDeviceChangeCbListSize()
 void NapiAudioManagerCallback::SaveRoutingManagerDeviceChangeCbRef(DeviceFlag deviceFlag, napi_value callback)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    std::string taskName = "NapiAudioManagerCallback::destroy";
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
 
@@ -125,7 +127,7 @@ void NapiAudioManagerCallback::SaveRoutingManagerDeviceChangeCbRef(DeviceFlag de
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef, taskName);
 
     routingManagerDeviceChangeCbList_.push_back({cb, deviceFlag});
     AUDIO_INFO_LOG("Save routing device change callback ref success, deviceFlag [%{public}d], list size [%{public}zu]",
@@ -139,7 +141,9 @@ void NapiAudioManagerCallback::RemoveRoutingManagerDeviceChangeCbRef(napi_env en
     for (auto it = routingManagerDeviceChangeCbList_.begin(); it != routingManagerDeviceChangeCbList_.end(); ++it) {
         bool isSameCallback = IsSameCallback(env_, callback, (*it).first->cb_);
         if (isSameCallback) {
-            AUDIO_INFO_LOG("RemoveRoutingManagerDeviceChangeCbRef: find js callback, erase it");
+            AUDIO_INFO_LOG("RemoveRoutingManagerDeviceChangeCbRef: find js callback, delete it");
+            napi_delete_reference(env, (*it).first->cb_);
+            (*it).first->cb_ = nullptr;
             routingManagerDeviceChangeCbList_.erase(it);
             return;
         }
@@ -150,6 +154,10 @@ void NapiAudioManagerCallback::RemoveRoutingManagerDeviceChangeCbRef(napi_env en
 void NapiAudioManagerCallback::RemoveAllRoutingManagerDeviceChangeCb()
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = routingManagerDeviceChangeCbList_.begin(); it != routingManagerDeviceChangeCbList_.end(); ++it) {
+        napi_delete_reference(env_, (*it).first->cb_);
+        (*it).first->cb_ = nullptr;
+    }
     routingManagerDeviceChangeCbList_.clear();
     AUDIO_INFO_LOG("RemoveAllRoutingManagerDeviceChangeCb: remove all js callbacks success");
 }
@@ -208,7 +216,7 @@ void NapiAudioManagerCallback::SaveMicrophoneBlockedCallbackReference(napi_value
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
-
+    std::string taskName = "NapiAudioManagerCallback::destroy";
     for (auto it = microphoneBlockedCbList_.begin(); it != microphoneBlockedCbList_.end(); ++it) {
         bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, callback, (*it)->cb_);
         CHECK_AND_RETURN_LOG(!isSameCallback, "audio manager has same callback, nothing to do");
@@ -216,7 +224,7 @@ void NapiAudioManagerCallback::SaveMicrophoneBlockedCallbackReference(napi_value
 
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr, "creating reference for callback fail");
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef, taskName);
     microphoneBlockedCbList_.push_back({cb});
     AUDIO_INFO_LOG("SaveMicrophoneBlocked callback ref success, list size [%{public}zu]",
         microphoneBlockedCbList_.size());
@@ -254,7 +262,7 @@ void NapiAudioManagerCallback::SaveAudioManagerDeviceChangeCbRef(DeviceFlag devi
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callbackRef = nullptr;
     const int32_t refCount = 1;
-
+    std::string taskName = "NapiAudioManagerCallback::destroy";
     for (auto it = audioManagerDeviceChangeCbList_.begin(); it != audioManagerDeviceChangeCbList_.end(); ++it) {
         bool isSameCallback = IsSameCallback(env_, callback, (*it).first->cb_);
         CHECK_AND_RETURN_LOG(!isSameCallback, "SaveCallbackReference: audio manager has same callback, nothing to do");
@@ -263,7 +271,7 @@ void NapiAudioManagerCallback::SaveAudioManagerDeviceChangeCbRef(DeviceFlag devi
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef, taskName);
     audioManagerDeviceChangeCbList_.push_back({cb, deviceFlag});
     AUDIO_INFO_LOG("Save manager device change callback ref success, deviceFlag [%{public}d], list size [%{public}zu]",
         deviceFlag, audioManagerDeviceChangeCbList_.size());
@@ -276,7 +284,9 @@ void NapiAudioManagerCallback::RemoveAudioManagerDeviceChangeCbRef(napi_env env,
     for (auto it = audioManagerDeviceChangeCbList_.begin(); it != audioManagerDeviceChangeCbList_.end(); ++it) {
         bool isSameCallback = IsSameCallback(env_, callback, (*it).first->cb_);
         if (isSameCallback) {
-            AUDIO_INFO_LOG("RemoveAudioManagerDeviceChangeCbRef: find js callback, erase it");
+            AUDIO_INFO_LOG("RemoveRoutingManagerDeviceChangeCbRef: find js callback, delete it");
+            napi_delete_reference(env, (*it).first->cb_);
+            (*it).first->cb_ = nullptr;
             audioManagerDeviceChangeCbList_.erase(it);
             return;
         }
@@ -287,6 +297,10 @@ void NapiAudioManagerCallback::RemoveAudioManagerDeviceChangeCbRef(napi_env env,
 void NapiAudioManagerCallback::RemoveAllAudioManagerDeviceChangeCb()
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = audioManagerDeviceChangeCbList_.begin(); it != audioManagerDeviceChangeCbList_.end(); ++it) {
+        napi_delete_reference(env_, (*it).first->cb_);
+        (*it).first->cb_ = nullptr;
+    }
     audioManagerDeviceChangeCbList_.clear();
     AUDIO_INFO_LOG("RemoveAllCallbacks: remove all js callbacks success");
 }
@@ -300,6 +314,7 @@ void NapiAudioManagerCallback::SafeJsCallbackDeviceChangeWork(napi_env env, napi
         static_cast<AudioManagerJsCallback*>(data),
         [](AudioManagerJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;
@@ -336,6 +351,7 @@ void NapiAudioManagerCallback::OnJsCallbackDeviceChange(std::unique_ptr<AudioMan
         AUDIO_ERR_LOG("NapiAudioManagerCallback: OnJsCallbackDeviceChange: jsCb.get() is null");
         return;
     }
+
     AudioManagerJsCallback *event = jsCb.release();
     CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
     
@@ -353,6 +369,7 @@ void NapiAudioManagerCallback::SafeJsCallbackMicrophoneBlockedWork(
         static_cast<AudioManagerJsCallback*>(data),
         [](AudioManagerJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;

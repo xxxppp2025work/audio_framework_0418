@@ -76,6 +76,7 @@ private:
     static napi_value Construct(napi_env env, napi_callback_info info);
     static napi_value CreateAudioCapturerWrapper(napi_env env, const AudioCapturerOptions capturerOptions);
     static napi_value CreateAudioCapturer(napi_env env, napi_callback_info info);
+    static napi_value CreateMicInAudioCapturer(napi_env env, napi_callback_info info);
     static napi_value CreateAudioCapturerSync(napi_env env, napi_callback_info info);
     static napi_value GetCapturerInfo(napi_env env, napi_callback_info info);
     static napi_value GetCapturerInfoSync(napi_env env, napi_callback_info info);
@@ -144,6 +145,8 @@ private:
     static std::unique_ptr<AudioCapturerOptions> sCapturerOptions_;
     static std::mutex createMutex_;
     static int32_t isConstructSuccess_;
+    static std::atomic<bool> firstReadCalled_;
+    static std::atomic<bool> firstRegReadCbCalled_;
 
     std::shared_ptr<AudioCapturerCallback> callbackNapi_ = nullptr;
     std::shared_ptr<CapturerPositionCallback> positionCbNapi_ = nullptr;

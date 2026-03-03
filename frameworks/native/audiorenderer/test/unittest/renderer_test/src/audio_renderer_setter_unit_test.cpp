@@ -1392,108 +1392,6 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_SetOffloadAllowed_001, TestSize.Lev
 }
 
 /**
- * @tc.name  : Test voip can not interrupt voiceCall
- * @tc.number: SetVoipInterruptVoiceCall_001
- * @tc.desc  : When voip comes after voiceCall, voip will be deny by voiceCall
- */
-HWTEST(AudioRendererUnitTest, SetVoipInterruptVoiceCall_001, TestSize.Level1)
-{
-    AudioRendererOptions rendererOptionsForVoip;
-    rendererOptionsForVoip.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    rendererOptionsForVoip.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
-    rendererOptionsForVoip.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
-    rendererOptionsForVoip.streamInfo.channels = AudioChannel::STEREO;
-    rendererOptionsForVoip.rendererInfo.contentType = ContentType::CONTENT_TYPE_UNKNOWN;
-    rendererOptionsForVoip.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION;
-    rendererOptionsForVoip.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
-
-    unique_ptr<AudioRenderer> audioRendererForVoip = AudioRenderer::Create(rendererOptionsForVoip);
-    if (audioRendererForVoip == nullptr) {
-        return ;
-    }
-    shared_ptr<AudioRendererCallbackTest> audioRendererCB = make_shared<AudioRendererCallbackTest>();
-    int32_t ret = audioRendererForVoip->SetRendererCallback(audioRendererCB);
-    EXPECT_EQ(SUCCESS, ret);
-
-    audioRendererForVoip->SetInterruptMode(INDEPENDENT_MODE);
-    bool isStartedforVoip = audioRendererForVoip->Start();
-    EXPECT_EQ(true, isStartedforVoip);
-
-    AudioRendererOptions rendererOptionsForVoice;
-    rendererOptionsForVoice.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    rendererOptionsForVoice.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
-    rendererOptionsForVoice.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
-    rendererOptionsForVoice.streamInfo.channels = AudioChannel::STEREO;
-    rendererOptionsForVoice.rendererInfo.contentType = ContentType::CONTENT_TYPE_UNKNOWN;
-    rendererOptionsForVoice.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
-    rendererOptionsForVoice.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
-
-    unique_ptr<AudioRenderer> audioRendererForVoiceCall = AudioRenderer::Create(rendererOptionsForVoice);
-    if (audioRendererForVoiceCall == nullptr) {
-        return ;
-    }
-    audioRendererForVoiceCall->SetInterruptMode(INDEPENDENT_MODE);
-    bool isStartedforVoiceCall = audioRendererForVoiceCall->Start();
-    EXPECT_EQ(true, isStartedforVoiceCall);
-
-    std::this_thread::sleep_for(std::chrono::seconds(3));
-    EXPECT_EQ(AudioRendererUnitTest::interruptEventTest_.hintType, INTERRUPT_HINT_PAUSE);
-
-    audioRendererForVoiceCall->Stop();
-    audioRendererForVoiceCall->Release();
-    audioRendererForVoip->Stop();
-    audioRendererForVoip->Release();
-}
-
-/**
- * @tc.name  : Test voiceCall can interrupt voip
- * @tc.number: SetVoiceCallInterruptVoip_001
- * @tc.desc  : When voiceCall comes after voip, voip will be stopped by voiceCall
- */
-HWTEST(AudioRendererUnitTest, SetVoiceCallInterruptVoip_001, TestSize.Level1)
-{
-    AudioRendererOptions rendererOptionsForVoice;
-    rendererOptionsForVoice.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    rendererOptionsForVoice.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
-    rendererOptionsForVoice.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
-    rendererOptionsForVoice.streamInfo.channels = AudioChannel::STEREO;
-    rendererOptionsForVoice.rendererInfo.contentType = ContentType::CONTENT_TYPE_UNKNOWN;
-    rendererOptionsForVoice.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
-    rendererOptionsForVoice.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
-
-    unique_ptr<AudioRenderer> audioRendererForVoiceCall = AudioRenderer::Create(rendererOptionsForVoice);
-    if (audioRendererForVoiceCall == nullptr) {
-        return ;
-    }
-    audioRendererForVoiceCall->SetInterruptMode(INDEPENDENT_MODE);
-    bool isStartedforVoiceCall = audioRendererForVoiceCall->Start();
-    EXPECT_EQ(true, isStartedforVoiceCall);
-
-    AudioRendererOptions rendererOptionsForVoip;
-    rendererOptionsForVoip.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    rendererOptionsForVoip.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
-    rendererOptionsForVoip.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
-    rendererOptionsForVoip.streamInfo.channels = AudioChannel::STEREO;
-    rendererOptionsForVoip.rendererInfo.contentType = ContentType::CONTENT_TYPE_UNKNOWN;
-    rendererOptionsForVoip.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION;
-    rendererOptionsForVoip.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
-
-    unique_ptr<AudioRenderer> audioRendererForVoip = AudioRenderer::Create(rendererOptionsForVoip);
-    if (audioRendererForVoip == nullptr) {
-        return ;
-    }
-    audioRendererForVoip->SetInterruptMode(INDEPENDENT_MODE);
-    bool isStartedforVoip = audioRendererForVoip->Start();
-    EXPECT_EQ(false, isStartedforVoip);
-
-    audioRendererForVoip->Stop();
-    audioRendererForVoip->Release();
-
-    audioRendererForVoip->Stop();
-    audioRendererForVoip->Release();
-}
-
-/**
  * @tc.name  : Test SetLowPowerVolumeImpl
  * @tc.number: Audio_Renderer_Set_Low_Power_Volume_001
  * @tc.desc  : Test SetLowPowerVolume interface.
@@ -1635,6 +1533,134 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_SetSwitchInfo_004, TestSize.Level1)
     switchInfo.capturePositionCb = capturerPositionCB;
     switchInfo.frameMarkPosition = 1;
     switchInfo.framePeriodNumber = 1;
+    std::shared_ptr<IAudioStream> audioStream = IAudioStream::GetPlaybackStream(IAudioStream::FAST_STREAM,
+        audioStreamParams, STREAM_DEFAULT, appInfo.appPid);
+    audioRendererPrivate->SetSwitchInfo(switchInfo, audioStream);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+}
+
+/**
+ * @tc.name  : Test SetSwitchInfo
+ * @tc.number: Audio_Renderer_SetSwitchInfo_static_001
+ * @tc.desc  : Test SetSwitchInfo interface. in static mode
+ */
+HWTEST(AudioRendererUnitTest, Audio_Renderer_SetSwitchInfo_static_001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    AudioStreamParams audioStreamParams;
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    IAudioStream::SwitchInfo switchInfo;
+    shared_ptr<RendererPositionCallbackTest> positionCB = std::make_shared<RendererPositionCallbackTest>();
+    shared_ptr<RendererPeriodPositionCallbackTest> periodPositionCB =
+        std::make_shared<RendererPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPeriodPositionCallbackTest> capturerPeriodPositionCB =
+        std::make_shared<CapturerPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPositionCallbackTest> capturerPositionCB = std::make_shared<CapturerPositionCallbackTest>();
+    switchInfo.renderPositionCb = positionCB;
+    switchInfo.renderPeriodPositionCb = periodPositionCB;
+    switchInfo.capturePeriodPositionCb = capturerPeriodPositionCB;
+    switchInfo.capturePositionCb = capturerPositionCB;
+    switchInfo.frameMarkPosition = 1;
+    switchInfo.framePeriodNumber = 1;
+    switchInfo.rendererInfo.isStatic = true;
+    switchInfo.staticBufferEventCallback = std::make_shared<StaticBufferEventCallbackTest>();
+    std::shared_ptr<IAudioStream> audioStream = IAudioStream::GetPlaybackStream(IAudioStream::FAST_STREAM,
+        audioStreamParams, STREAM_DEFAULT, appInfo.appPid);
+    audioRendererPrivate->SetSwitchInfo(switchInfo, audioStream);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+}
+
+/**
+ * @tc.name  : Test SetSwitchInfo
+ * @tc.number: Audio_Renderer_SetSwitchInfo_static_002
+ * @tc.desc  : Test SetSwitchInfo interface. in static mode
+ */
+HWTEST(AudioRendererUnitTest, Audio_Renderer_SetSwitchInfo_static_002, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    AudioStreamParams audioStreamParams;
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    IAudioStream::SwitchInfo switchInfo;
+    shared_ptr<RendererPositionCallbackTest> positionCB = std::make_shared<RendererPositionCallbackTest>();
+    shared_ptr<RendererPeriodPositionCallbackTest> periodPositionCB =
+        std::make_shared<RendererPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPeriodPositionCallbackTest> capturerPeriodPositionCB =
+        std::make_shared<CapturerPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPositionCallbackTest> capturerPositionCB = std::make_shared<CapturerPositionCallbackTest>();
+    switchInfo.renderPositionCb = positionCB;
+    switchInfo.renderPeriodPositionCb = periodPositionCB;
+    switchInfo.capturePeriodPositionCb = capturerPeriodPositionCB;
+    switchInfo.capturePositionCb = capturerPositionCB;
+    switchInfo.frameMarkPosition = 1;
+    switchInfo.framePeriodNumber = 1;
+    switchInfo.rendererInfo.isStatic = true;
+    switchInfo.staticBufferEventCallback = nullptr;
+    std::shared_ptr<IAudioStream> audioStream = IAudioStream::GetPlaybackStream(IAudioStream::FAST_STREAM,
+        audioStreamParams, STREAM_DEFAULT, appInfo.appPid);
+    audioRendererPrivate->SetSwitchInfo(switchInfo, audioStream);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+}
+
+/**
+ * @tc.name  : Test SetSwitchInfo
+ * @tc.number: Audio_Renderer_SetSwitchInfo_static_003
+ * @tc.desc  : Test SetSwitchInfo interface. in static mode
+ */
+HWTEST(AudioRendererUnitTest, Audio_Renderer_SetSwitchInfo_static_003, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    AudioStreamParams audioStreamParams;
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    IAudioStream::SwitchInfo switchInfo;
+    shared_ptr<RendererPositionCallbackTest> positionCB = std::make_shared<RendererPositionCallbackTest>();
+    shared_ptr<RendererPeriodPositionCallbackTest> periodPositionCB =
+        std::make_shared<RendererPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPeriodPositionCallbackTest> capturerPeriodPositionCB =
+        std::make_shared<CapturerPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPositionCallbackTest> capturerPositionCB = std::make_shared<CapturerPositionCallbackTest>();
+    switchInfo.renderPositionCb = positionCB;
+    switchInfo.renderPeriodPositionCb = periodPositionCB;
+    switchInfo.capturePeriodPositionCb = capturerPeriodPositionCB;
+    switchInfo.capturePositionCb = capturerPositionCB;
+    switchInfo.frameMarkPosition = 1;
+    switchInfo.framePeriodNumber = 1;
+    switchInfo.rendererInfo.isStatic = false;
+    switchInfo.staticBufferEventCallback = nullptr;
+    std::shared_ptr<IAudioStream> audioStream = IAudioStream::GetPlaybackStream(IAudioStream::FAST_STREAM,
+        audioStreamParams, STREAM_DEFAULT, appInfo.appPid);
+    audioRendererPrivate->SetSwitchInfo(switchInfo, audioStream);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+}
+
+/**
+ * @tc.name  : Test SetSwitchInfo
+ * @tc.number: Audio_Renderer_SetSwitchInfo_static_004
+ * @tc.desc  : Test SetSwitchInfo interface. in static mode
+ */
+HWTEST(AudioRendererUnitTest, Audio_Renderer_SetSwitchInfo_static_004, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    AudioStreamParams audioStreamParams;
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    IAudioStream::SwitchInfo switchInfo;
+    shared_ptr<RendererPositionCallbackTest> positionCB = std::make_shared<RendererPositionCallbackTest>();
+    shared_ptr<RendererPeriodPositionCallbackTest> periodPositionCB =
+        std::make_shared<RendererPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPeriodPositionCallbackTest> capturerPeriodPositionCB =
+        std::make_shared<CapturerPeriodPositionCallbackTest>();
+    shared_ptr<CapturerPositionCallbackTest> capturerPositionCB = std::make_shared<CapturerPositionCallbackTest>();
+    switchInfo.renderPositionCb = positionCB;
+    switchInfo.renderPeriodPositionCb = periodPositionCB;
+    switchInfo.capturePeriodPositionCb = capturerPeriodPositionCB;
+    switchInfo.capturePositionCb = capturerPositionCB;
+    switchInfo.frameMarkPosition = 1;
+    switchInfo.framePeriodNumber = 1;
+    switchInfo.rendererInfo.isStatic = false;
+    switchInfo.staticBufferEventCallback = std::make_shared<StaticBufferEventCallbackTest>();
     std::shared_ptr<IAudioStream> audioStream = IAudioStream::GetPlaybackStream(IAudioStream::FAST_STREAM,
         audioStreamParams, STREAM_DEFAULT, appInfo.appPid);
     audioRendererPrivate->SetSwitchInfo(switchInfo, audioStream);
@@ -1790,10 +1816,9 @@ HWTEST(AudioRendererUnitTest, InitSwitchInfo_ShouldSetRendererFlags_WhenRenderer
     AppInfo appInfo = {};
     std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
         std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
-    IAudioStream::StreamClass targetClass = IAudioStream::PA_STREAM;
     IAudioStream::SwitchInfo info;
     audioRendererPrivate->rendererInfo_.rendererFlags = AUDIO_FLAG_NORMAL;
-    audioRendererPrivate->InitSwitchInfo(targetClass, info);
+    audioRendererPrivate->InitSwitchInfo(info);
     EXPECT_EQ(info.rendererInfo.rendererFlags, AUDIO_FLAG_NORMAL);
 }
 
@@ -1807,10 +1832,9 @@ HWTEST(AudioRendererUnitTest, InitSwitchInfo_ShouldSetRendererFlags_WhenRenderer
     AppInfo appInfo = {};
     std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
         std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
-    IAudioStream::StreamClass targetClass = IAudioStream::FAST_STREAM;
     IAudioStream::SwitchInfo info;
     audioRendererPrivate->rendererInfo_.rendererFlags = AUDIO_FLAG_MMAP;
-    audioRendererPrivate->InitSwitchInfo(targetClass, info);
+    audioRendererPrivate->InitSwitchInfo(info);
     EXPECT_EQ(info.rendererInfo.rendererFlags, AUDIO_FLAG_MMAP);
 }
 
@@ -1858,11 +1882,11 @@ HWTEST(AudioRendererUnitTest, SetAudioHapticsSyncId_001, TestSize.Level0)
 }
 
 /**
-* @tc.name  : Test IsAllowedStartBackgroud.
-* @tc.number: Audio_Renderer_IsAllowedStartBackgroud_001
-* @tc.desc  : Test IsAllowedStartBackgroud interface, IsAllowedPlayback is false.
+* @tc.name  : Test IsAllowedStartBackground.
+* @tc.number: Audio_Renderer_IsAllowedStartBackground_001
+* @tc.desc  : Test IsAllowedStartBackground interface, IsAllowedPlayback is false.
 */
-HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_001, TestSize.Level1)
+HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackground_001, TestSize.Level1)
 {
     AppInfo appInfo = {};
     shared_ptr<AudioRendererPrivate> audioRenderer =
@@ -1872,16 +1896,19 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_001, TestSi
     audioRenderer->appInfo_.appUid = -1;
     audioRenderer->appInfo_.appPid = -1;
     audioRenderer->rendererInfo_.streamUsage = STREAM_USAGE_MOVIE;
-    auto ret = audioRenderer->IsAllowedStartBackgroud();
+    uint32_t sessionId = -1;
+    bool silentControl = false;
+    auto ret = audioRenderer->IsAllowedStartBackground(sessionId, audioRenderer->rendererInfo_.streamUsage,
+        silentControl);
     EXPECT_EQ(ret, true);
 }
 
 /**
-* @tc.name  : Test IsAllowedStartBackgroud.
-* @tc.number: Audio_Renderer_IsAllowedStartBackgroud_002
-* @tc.desc  : Test IsAllowedStartBackgroud interface, IsAllowedPlayback is false.
+* @tc.name  : Test IsAllowedStartBackground.
+* @tc.number: Audio_Renderer_IsAllowedStartBackground_002
+* @tc.desc  : Test IsAllowedStartBackground interface, IsAllowedPlayback is false.
 */
-HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_002, TestSize.Level1)
+HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackground_002, TestSize.Level1)
 {
     AppInfo appInfo = {};
     shared_ptr<AudioRendererPrivate> audioRenderer =
@@ -1891,7 +1918,10 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_002, TestSi
     audioRenderer->appInfo_.appUid = -1;
     audioRenderer->appInfo_.appPid = -1;
     audioRenderer->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
-    auto ret = audioRenderer->IsAllowedStartBackgroud();
+    uint32_t sessionId = -1;
+    bool silentControl = false;
+    auto ret = audioRenderer->IsAllowedStartBackground(sessionId, audioRenderer->rendererInfo_.streamUsage,
+        silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -2293,7 +2323,7 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_GenerateNewStream_001, TestSize.Lev
 
     auto ret = audioRenderer->GenerateNewStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo,
         previousState, switchInfo);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -2311,7 +2341,7 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_SwitchToTargetStream_001, TestSize.
     RestoreInfo restoreInfo;
     restoreInfo.restoreReason = DEFAULT_REASON;
     auto ret = audioRenderer->SwitchToTargetStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -2414,7 +2444,86 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_GenerateNewStream_002, TestSize.Lev
 
     auto ret = audioRenderer->GenerateNewStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo,
         previousState, switchInfo);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
+}
+
+/**
+* @tc.name  : Test GenerateNewStream.
+* @tc.number: Audio_Renderer_GenerateNewStream_003
+* @tc.desc  : Test GenerateNewStream interface.
+*/
+HWTEST(AudioRendererUnitTest, Audio_Renderer_GenerateNewStream_003, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    shared_ptr<AudioRendererPrivate> audioRenderer =
+        std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo, true);
+    EXPECT_NE(nullptr, audioRenderer);
+
+    RestoreInfo restoreInfo;
+    restoreInfo.restoreReason = DEFAULT_REASON;
+    RendererState previousState = RENDERER_NEW;
+    IAudioStream::SwitchInfo switchInfo;
+    switchInfo.eStreamType = STREAM_MUSIC;
+    switchInfo.target = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+
+    auto ret = audioRenderer->GenerateNewStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo,
+        previousState, switchInfo);
+    EXPECT_EQ(ret, true);
+}
+
+/**
+* @tc.name  : Test GenerateNewStream.
+* @tc.number: Audio_Renderer_GenerateNewStream_004
+* @tc.desc  : Test GenerateNewStream interface.
+*/
+HWTEST(AudioRendererUnitTest, Audio_Renderer_GenerateNewStream_004, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    shared_ptr<AudioRendererPrivate> audioRenderer =
+        std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo, true);
+    EXPECT_NE(nullptr, audioRenderer);
+
+    RestoreInfo restoreInfo;
+    restoreInfo.restoreReason = DEFAULT_REASON;
+    RendererState previousState = RENDERER_NEW;
+    IAudioStream::SwitchInfo switchInfo;
+    switchInfo.eStreamType = STREAM_MUSIC;
+    switchInfo.target = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    audioRenderer->audioInterruptCallback_ = nullptr;
+    auto ret = audioRenderer->GenerateNewStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo,
+        previousState, switchInfo);
+    EXPECT_EQ(ret, true);
+}
+
+/**
+* @tc.name  : Test GenerateNewStream.
+* @tc.number: Audio_Renderer_GenerateNewStream_005
+* @tc.desc  : Test GenerateNewStream interface.
+*/
+HWTEST(AudioRendererUnitTest, Audio_Renderer_GenerateNewStream_005, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    shared_ptr<AudioRendererPrivate> audioRenderer =
+        std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo, true);
+    EXPECT_NE(nullptr, audioRenderer);
+
+    std::shared_ptr<IAudioStream> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRenderer->audioStream_ = testAudioStreamStub;
+
+    AudioInterrupt audioInterrupt;
+    audioRenderer->audioInterruptCallback_ = std::make_shared<AudioRendererInterruptCallbackImpl>(
+        testAudioStreamStub, audioInterrupt);
+
+    RestoreInfo restoreInfo;
+    restoreInfo.restoreReason = DEFAULT_REASON;
+    RendererState previousState = RENDERER_NEW;
+    IAudioStream::SwitchInfo switchInfo;
+    switchInfo.eStreamType = STREAM_MUSIC;
+    switchInfo.target = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    
+    auto ret = audioRenderer->GenerateNewStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo,
+        previousState, switchInfo);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -2432,7 +2541,7 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_SwitchToTargetStream_002, TestSize.
     RestoreInfo restoreInfo;
     restoreInfo.restoreReason = SERVER_DIED;
     auto ret = audioRenderer->SwitchToTargetStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -2452,6 +2561,10 @@ HWTEST(AudioRendererUnitTest, DecideStreamClassAndUpdateRendererInfo_002, TestSi
     EXPECT_EQ(streamClass, IAudioStream::StreamClass::PA_STREAM);
 
     flag = AUDIO_OUTPUT_FLAG_DIRECT | AUDIO_OUTPUT_FLAG_VOIP;
+    streamClass = audioRendererPrivate->DecideStreamClassAndUpdateRendererInfo(flag);
+    EXPECT_EQ(streamClass, IAudioStream::StreamClass::PA_STREAM);
+
+    flag = AUDIO_OUTPUT_FLAG_HWDECODING;
     streamClass = audioRendererPrivate->DecideStreamClassAndUpdateRendererInfo(flag);
     EXPECT_EQ(streamClass, IAudioStream::StreamClass::PA_STREAM);
 }

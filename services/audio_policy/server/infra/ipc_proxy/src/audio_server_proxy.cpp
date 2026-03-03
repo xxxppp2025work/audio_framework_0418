@@ -73,16 +73,15 @@ float AudioServerProxy::GetMaxAmplitudeProxy(bool flag, std::string portName, So
     return maxAmplitude;
 }
 
-int64_t AudioServerProxy::GetVolumeDataCount(std::string sinkName)
+int32_t AudioServerProxy::GetVolumeDataCount(const std::string &sinkName, int64_t &volumeData)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, 0, "Service proxy unavailable");
 
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int64_t volumeDataCount = 0;
-    gsp->GetVolumeDataCount(sinkName, volumeDataCount);
+    int32_t ret = gsp->GetVolumeDataCount(sinkName, volumeData);
     IPCSkeleton::SetCallingIdentity(identity);
-    return volumeDataCount;
+    return ret;
 }
 
 void AudioServerProxy::UpdateEffectBtOffloadSupportedProxy(const bool &isSupported)
@@ -126,7 +125,7 @@ bool AudioServerProxy::GetEffectOffloadEnabledProxy()
 }
 
 int32_t AudioServerProxy::UpdateActiveDevicesRouteProxy(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
-    BluetoothOffloadState state, const std::string &deviceName)
+    BluetoothOffloadState state, const std::string &deviceName, const std::string &networkId)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
@@ -135,7 +134,18 @@ int32_t AudioServerProxy::UpdateActiveDevicesRouteProxy(std::vector<std::pair<De
     for (auto &device : activeDevices) {
         activeDevicesInt.push_back({static_cast<int32_t>(device.first), static_cast<int32_t>(device.second)});
     }
-    int32_t ret = gsp->UpdateActiveDevicesRoute(activeDevicesInt, state, deviceName);
+    int32_t ret = gsp->UpdateActiveDevicesRoute(activeDevicesInt, state, deviceName, networkId);
+    IPCSkeleton::SetCallingIdentity(identity);
+    return ret;
+}
+
+int32_t AudioServerProxy::ReleaseActiveDeviceRouteProxy(DeviceType deviceType, DeviceFlag deviceFlag,
+    const std::string &networkId)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    int32_t ret = gsp->ReleaseActiveDeviceRoute(deviceType, deviceFlag, networkId);
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }
@@ -189,30 +199,12 @@ void AudioServerProxy::SetAudioParameterProxy(const std::string &key, const std:
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::ResetAudioEndpointProxy()
-{
-    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->ResetAudioEndpoint();
-    IPCSkeleton::SetCallingIdentity(identity);
-}
-
 void AudioServerProxy::GetAllSinkInputsProxy(std::vector<SinkInput> &sinkInputs)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     gsp->GetAllSinkInputs(sinkInputs);
-    IPCSkeleton::SetCallingIdentity(identity);
-}
-
-void AudioServerProxy::SetDefaultAdapterEnableProxy(bool isEnable)
-{
-    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SetDefaultAdapterEnable(isEnable);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -356,6 +348,15 @@ void AudioServerProxy::NotifyDeviceInfoProxy(std::string networkId, bool connect
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     gsp->NotifyDeviceInfo(networkId, connected);
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::NotifyTaskIdInfoProxy(std::string &taskId, bool connected)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->NotifyTaskIdProxy(taskId, connected);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -641,24 +642,24 @@ bool AudioServerProxy::IsAcousticEchoCancelerSupported(SourceType sourceType)
     return isSupported;
 }
 
-bool AudioServerProxy::SetKaraokeParameters(const std::string &parameters)
+bool AudioServerProxy::SetKaraokeParameters(DeviceType deviceType, const std::string &parameters)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     bool res = false;
-    gsp->SetKaraokeParameters(parameters, res);
+    gsp->SetKaraokeParameters(deviceType, parameters, res);
     IPCSkeleton::SetCallingIdentity(identity);
     return res;
 }
 
-bool AudioServerProxy::IsAudioLoopbackSupported(AudioLoopbackMode mode)
+bool AudioServerProxy::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     bool res = false;
-    gsp->IsAudioLoopbackSupported(mode, res);
+    gsp->IsAudioLoopbackSupported(mode, deviceType, res);
     IPCSkeleton::SetCallingIdentity(identity);
     return res;
 }
@@ -700,20 +701,9 @@ int32_t AudioServerProxy::ForceStopAudioStreamProxy(StopAudioType audioType)
     return res;
 }
 
-void AudioServerProxy::SendInterruptEventToAudioServerProxy(InterruptEventInternal interruptEvent,
-    int32_t sessionId)
-{
-    AUDIO_INFO_LOG("hintType:%{public}d for stream:%{public}u", interruptEvent.hintType, sessionId);
-    const sptr gsp = GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gsp != nullptr, "error for audio server proxy null");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SendInterruptEventToAudioServer(sessionId, interruptEvent);
-    IPCSkeleton::SetCallingIdentity(identity);
-}
-
 int32_t AudioServerProxy::GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType)
 {
-    const sptr gsp = GetAudioServerProxy();
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "error for audio server proxy null");
     int32_t ret = ERROR;
     int32_t type;
@@ -723,6 +713,56 @@ int32_t AudioServerProxy::GetPrivacyType(const uint32_t sessionId, AudioPrivacyT
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     privacyType = static_cast<AudioPrivacyType>(type);
     return ret;
+}
+
+int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "error for audio server proxy null");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    int32_t ret = gsp->SetNonInterruptMute(sessionId, muteFlag);
+    IPCSkeleton::SetCallingIdentity(identity);
+    return ret;
+}
+
+std::string AudioServerProxy::GetRemoteAudioParameterProxy(const std::string& networkId)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, "", "error for audio server proxy null");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    std::string value = "";
+    gsp->GetRemoteAudioParameter(networkId, AUDIO_EXT_PARAM_KEY_CUSTOM, "", value);
+    IPCSkeleton::SetCallingIdentity(identity);
+    return value;
+}
+void AudioServerProxy::SetRemoteAudioParameterProxy(const std::string& networkId, bool isVol, int32_t val)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    std::string condition = isVol ? "" : "EVENT_TYPE=4;";
+    condition = condition + "CONTROL=REMOTE;";
+
+    gsp->SetAudioParameter(networkId, VOLUME, condition, to_string(val));
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& neowtrokId)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->RegistAdapterManagerCallback(object, neowtrokId);
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::UnRegistAdapterManagerCallback(const std::string& networkId)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->UnRegistAdapterManagerCallback(networkId);
+    IPCSkeleton::SetCallingIdentity(identity);
 }
 }
 }

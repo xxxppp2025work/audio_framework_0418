@@ -16,6 +16,7 @@
 #ifndef HPAE_OFFLOAD_SINK_OUTPUT_NODE_H
 #define HPAE_OFFLOAD_SINK_OUTPUT_NODE_H
 #include <memory>
+#include "hpae_backoff_controller.h"
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "audio_info.h"
@@ -64,6 +65,11 @@ public:
     void SetSpeed(float speed);
 
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
+    void NotifyStreamChangeToSink(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
+    
+    void RegisterOffloadCallback(IOffloadCallback *offloadCallback);
+    OffloadCallbackData GetOffloadCallbackData() noexcept;
 private:
     // lock/unlock running lock
     void RunningLock(bool isLock);
@@ -87,6 +93,11 @@ private:
     bool CheckIfSuspend();
     // check renderFrame ret to decide whether need sleep
     void OffloadNeedSleep(int32_t retType);
+    // renderFrame and set state
+    int32_t WriteFrameToHdi();
+
+    void UpdateOffloadFlushStatus(bool isFlush);
+    void NotifyHdiPos();
 
     InputPort<HpaePcmBuffer*> inputStream_;
     std::vector<char> renderFrameData_;
@@ -120,8 +131,12 @@ private:
     uint32_t suspendCount_ = 0;
     float speed_ = 1.0f;
     uint64_t hdiRealPos_ = 0;
-    // renderframe failed count
-    uint32_t retryCount_ = 0;
+
+    HpaeBackoffController backoffController_;
+
+    bool needUnLock_ = false;
+    IOffloadCallback *offloadCallback_ = nullptr;
+    bool isFlush_ = false;
 };
 
 }  // namespace HPAE

@@ -25,7 +25,6 @@
 #include <mutex>
 #include "singleton.h"
 #include "audio_group_handle.h"
-#include "audio_manager_base.h"
 #include "audio_module_info.h"
 #include "audio_ec_info.h"
 #include "hdi_adapter_type.h"
@@ -47,19 +46,20 @@ public:
     const sptr<IStandardAudioService> GetAudioServerProxy();
     int32_t SetAudioSceneProxy(AudioScene audioScene, BluetoothOffloadState state);
     float GetMaxAmplitudeProxy(bool flag, std::string portName, SourceType sourceType = SOURCE_TYPE_INVALID);
-    int64_t GetVolumeDataCount(std::string sinkName);
+    int32_t GetVolumeDataCount(const std::string &sinkName, int64_t &volumeData);
     void UpdateEffectBtOffloadSupportedProxy(const bool &isSupported);
     void SetOutputDeviceSinkProxy(DeviceType deviceType, std::string sinkName);
     void SetActiveOutputDeviceProxy(DeviceType deviceType);
     bool GetEffectOffloadEnabledProxy();
     int32_t UpdateActiveDevicesRouteProxy(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
-        BluetoothOffloadState state, const std::string &deviceName = "");
+        BluetoothOffloadState state, const std::string &deviceName = "",
+        const std::string &networkId = LOCAL_NETWORK_ID);
+    int32_t ReleaseActiveDeviceRouteProxy(DeviceType deviceType, DeviceFlag deviceFlag, const std::string &networkId);
     int32_t UpdateDualToneStateProxy(const bool &enable, const int32_t &sessionId,
         const std::string &dupSinkName = "Speaker");
     void UpdateSessionConnectionStateProxy(const int32_t &sessionID, const int32_t &state);
     int32_t CheckRemoteDeviceStateProxy(std::string networkId, DeviceRole deviceRole, bool isStartDevice);
     void SetAudioParameterProxy(const std::string &key, const std::string &value);
-    void ResetAudioEndpointProxy();
     bool NotifyStreamVolumeChangedProxy(AudioStreamType streamType, float volume);
     void OffloadSetVolumeProxy(float volume, const std::string &deviceClass, const std::string &networkId);
     void SetVoiceVolumeProxy(float volume);
@@ -77,6 +77,7 @@ public:
     void RestoreRenderSinkProxy(const std::string &sinkName);
     void LoadHdiEffectModelProxy();
     void NotifyDeviceInfoProxy(std::string networkId, bool connected);
+    void NotifyTaskIdInfoProxy(std::string &taskId, bool connected);
     std::string GetAudioParameterProxy(const std::string &key);
     std::string GetAudioParameterProxy(const std::string& networkId, const AudioParamKey key,
         const std::string& condition);
@@ -100,7 +101,6 @@ public:
     void NotifyAccountsChanged();
     void GetAllSinkInputsProxy(std::vector<SinkInput> &sinkInputs);
     void NotifyAudioPolicyReady();
-    void SetDefaultAdapterEnableProxy(bool isEnable);
     void SetDmDeviceTypeProxy(uint16_t dmDeviceType, DeviceType deviceType = DEVICE_TYPE_INVALID);
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t SetInnerCapLimitProxy(uint32_t innerCapLimit);
@@ -115,14 +115,18 @@ public:
     void SetDeviceConnectedFlag(bool flag);
     void NotifySettingsDataReady();
     bool IsAcousticEchoCancelerSupported(SourceType sourceType);
-    bool SetKaraokeParameters(const std::string &parameters);
-    bool IsAudioLoopbackSupported(AudioLoopbackMode mode);
+    bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
+    bool IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType);
     void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
     void SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag);
     void SetBtHdiInvalidState();
     int32_t ForceStopAudioStreamProxy(StopAudioType audioType);
-    void SendInterruptEventToAudioServerProxy(InterruptEventInternal interruptEvent, int32_t sessionId);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
+    int32_t SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag);
+    std::string GetRemoteAudioParameterProxy(const std::string& networkId);
+    void SetRemoteAudioParameterProxy(const std::string& networkId, bool isVol, int32_t val);
+    void RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& neowtrokId);
+    void UnRegistAdapterManagerCallback(const std::string& networkId);
 private:
     AudioServerProxy() {}
     ~AudioServerProxy() {}

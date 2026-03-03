@@ -39,7 +39,9 @@ public:
     int32_t SetDefaultSink(std::string name) override;
     int32_t SetDefaultSource(std::string name) override;
     int32_t SetSourceOutputMute(int32_t uid, bool setMute) override;
+    int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute) override;
     int32_t SuspendAudioDevice(std::string &audioPortName, bool isSuspend) override;
+    int32_t StopAudioPort(const std::string &audioPortName) override;
     bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) override;
     std::vector<SinkInput> GetAllSinkInputs() override;
     std::vector<SourceOutput> GetAllSourceOutputs() override;
@@ -60,6 +62,11 @@ public:
     int32_t UpdateCollaborativeState(bool isCollaborationEnabled) override;
     int32_t SetAbsVolumeStateToEffect(const bool absVolumeState) override;
     int32_t SetSystemVolumeToEffect(AudioStreamType streamType, float volume) override;
+    void AddCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType) override;
+    void RemoveCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
+        const SourceType &sourceType) override;
+    void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo) override;
     // callback Member functions
     virtual void OnOpenAudioPortCb(int32_t portId) override;
     virtual void OnReloadAudioPortCb(int32_t portId) override;
@@ -79,6 +86,9 @@ public:
     virtual void OnGetAudioEnhancePropertyCbV3(int32_t result) override;
     virtual void OnGetAudioEnhancePropertyCb(int32_t result) override;
     virtual void HandleSourceAudioStreamRemoved(uint32_t sessionId) override;
+    virtual bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
+    void UpdateCollaborativeProductId(const std::string &productId) override;
+    void LoadCollaborationConfig() override;
 
 private:
     std::mutex lock_;

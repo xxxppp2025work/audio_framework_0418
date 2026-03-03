@@ -60,14 +60,10 @@ void HpaeSourceInputCluster::DoProcess()
 bool HpaeSourceInputCluster::Reset()
 {
     for (auto fmtConverterNode : fmtConverterNodeMap_) {
+        fmtConverterNode.second->DisConnectWithInfo(sourceInputNode_, fmtConverterNode.second->GetNodeInfo());
         fmtConverterNode.second->Reset();
     }
     sourceInputNode_->Reset();
-#ifdef ENABLE_HIDUMP_DFX
-    if (auto callback = sourceInputNode_->GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(false, sourceInputNode_->GetNodeId(), sourceInputNode_->GetNodeInfo());
-    }
-#endif
     return true;
 }
 
@@ -135,10 +131,11 @@ OutputPort<HpaePcmBuffer *> *HpaeSourceInputCluster::GetOutputPort(HpaeNodeInfo 
 }
 
 int32_t HpaeSourceInputCluster::GetCapturerSourceInstance(const std::string &deviceClass,
-    const std::string &deviceNetId, const SourceType &sourceType, const std::string &sourceName)
+    const std::string &deviceNetId, const SourceType &sourceType, const std::string &sourceName,
+    const std::string &busAddress)
 {
     CHECK_AND_RETURN_RET_LOG(sourceInputNode_, ERR_ILLEGAL_STATE, "sourceInputNode_ is nullptr");
-    return sourceInputNode_->GetCapturerSourceInstance(deviceClass, deviceNetId, sourceType, sourceName);
+    return sourceInputNode_->GetCapturerSourceInstance(deviceClass, deviceNetId, sourceType, sourceName, busAddress);
 }
 
 int32_t HpaeSourceInputCluster::CapturerSourceInit(IAudioSourceAttr &attr)
@@ -240,15 +237,21 @@ uint32_t HpaeSourceInputCluster::GetSourceInputNodeUseCount()
     return sourceInputNode_.use_count();
 }
 
-int32_t HpaeSourceInputCluster::WriteCapturerData(char *data, int32_t dataSize)
-{
-    CHECK_AND_RETURN_RET_LOG(sourceInputNode_, ERR_ILLEGAL_STATE, "sourceInputNode_ is nullptr");
-    return sourceInputNode_->WriteCapturerData(data, dataSize);
-}
-
 uint32_t HpaeSourceInputCluster::GetCaptureId()
 {
     return sourceInputNode_->GetCaptureId();
+}
+
+void HpaeSourceInputCluster::SetInjectState(bool isInjecting)
+{
+    sourceInputNode_->SetInjectState(isInjecting);
+}
+
+void HpaeSourceInputCluster::NotifyStreamChangeToSource(StreamChangeType change,
+    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid, bool mute)
+{
+    CHECK_AND_RETURN(sourceInputNode_ != nullptr);
+    sourceInputNode_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid, mute);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

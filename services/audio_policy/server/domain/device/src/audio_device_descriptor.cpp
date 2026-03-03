@@ -58,6 +58,8 @@ const std::map<DeviceType, std::string> deviceTypeStringMap = {
 
 const DeviceStreamInfo DEFAULT_DEVICE_STREAM_INFO(SAMPLE_RATE_44100, ENCODING_PCM, AudioSampleFormat::INVALID_WIDTH,
     CH_LAYOUT_STEREO);
+const AudioStreamInfo DEFAULT_AUDIO_STREAM_INFO(AudioSamplingRate::SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM,
+    AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
 
 static const char *DeviceTypeToString(DeviceType type)
 {
@@ -66,6 +68,39 @@ static const char *DeviceTypeToString(DeviceType type)
     }
     return "UNKNOWN";
 }
+
+static bool ConverteToUint32(const std::string &str, uint32_t &result)
+{
+    if (str == "-0") {
+        result = 0;
+        return true;
+    }
+    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), result);
+    return ec == std::errc{} && ptr == str.data() + str.size();
+}
+
+static std::string ParseAudioFormat(std::string format)
+{
+    if (format == "AUDIO_FORMAT_PCM_16_BIT") {
+        return "s16le";
+    } else if (format == "AUDIO_FORMAT_PCM_24_BIT" || format == "AUDIO_FORMAT_PCM_24_BIT_PACKED") {
+        return "s24le";
+    } else if (format == "AUDIO_FORMAT_PCM_32_BIT") {
+        return "s32le";
+    } else {
+        return "s16le";
+    }
+}
+
+static std::map<std::string, AudioSampleFormat> g_formatStrToEnum = {
+    {"s8", SAMPLE_U8},
+    {"s16", SAMPLE_S16LE},
+    {"s24", SAMPLE_S24LE},
+    {"s32", SAMPLE_S32LE},
+    {"s16le", SAMPLE_S16LE},
+    {"s24le", SAMPLE_S24LE},
+    {"s32le", SAMPLE_S32LE},
+};
 
 static void CheckDeviceInfoSize(size_t &size)
 {
@@ -94,6 +129,30 @@ static void UnmarshallingDeviceStreamInfoList(Parcel &parcel, std::list<DeviceSt
         DeviceStreamInfo deviceStreamInfo;
         deviceStreamInfo.Unmarshalling(parcel);
         deviceStreamInfos.push_back(deviceStreamInfo);
+    }
+}
+
+static bool MarshallingAudioStreamInfoList(const std::list<AudioStreamInfo> &audioStreamInfos, Parcel &parcel)
+{
+    size_t size = audioStreamInfos.size();
+    CHECK_AND_RETURN_RET(parcel.WriteUint64(size), false);
+
+    for (const auto &audioStreamInfo : audioStreamInfos) {
+        CHECK_AND_RETURN_RET(audioStreamInfo.Marshalling(parcel), false);
+    }
+    return true;
+}
+
+static void UnmarshallingAudioStreamInfoList(Parcel &parcel, std::list<AudioStreamInfo> &audioStreamInfos)
+{
+    size_t size = parcel.ReadUint64();
+    // due to security concerns, sizelimit has been imposed
+    CheckDeviceInfoSize(size);
+
+    for (size_t i = 0; i < size; i++) {
+        AudioStreamInfo audioStreamInfo;
+        audioStreamInfo.UnmarshallingSelf(parcel);
+        audioStreamInfos.push_back(audioStreamInfo);
     }
 }
 
@@ -131,6 +190,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role)
 {
     deviceId_ = 0;
     audioStreamInfo_ = {};
+    capabilities_ = {};
     channelMasks_ = 0;
     channelIndexMasks_ = 0;
     deviceName_ = "";
@@ -139,6 +199,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role)
     interruptGroupId_ = 0;
     networkId_ = LOCAL_NETWORK_ID;
     displayName_ = "";
+    model_ = "unknown";
     deviceCategory_ = CATEGORY_DEFAULT;
     connectTimeStamp_ = 0;
     connectState_ = CONNECTED;
@@ -151,6 +212,9 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role)
     descriptorType_ = AUDIO_DEVICE_DESCRIPTOR;
     spatializationSupported_ = false;
     isVrSupported_ = true;
+    modemCallSupported_ = true;
+    highQualityRecordingSupported_ = false;
+    dmDeviceInfo_ = "";
 }
 
 AudioDeviceDescriptor::~AudioDeviceDescriptor()
@@ -165,11 +229,13 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role, i
 {
     deviceId_ = 0;
     audioStreamInfo_ = {};
+    capabilities_ = {};
     channelMasks_ = 0;
     channelIndexMasks_ = 0;
     deviceName_ = "";
     macAddress_ = "";
     displayName_ = "";
+    model_ = "unknown";
     deviceCategory_ = CATEGORY_DEFAULT;
     connectTimeStamp_ = 0;
     connectState_ = CONNECTED;
@@ -182,6 +248,9 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role, i
     descriptorType_ = AUDIO_DEVICE_DESCRIPTOR;
     spatializationSupported_ = false;
     isVrSupported_ = true;
+    modemCallSupported_ = true;
+    highQualityRecordingSupported_ = false;
+    dmDeviceInfo_ = "";
 }
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &deviceDescriptor)
@@ -192,6 +261,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     deviceType_ = deviceDescriptor.deviceType_;
     deviceRole_ = deviceDescriptor.deviceRole_;
     audioStreamInfo_ = deviceDescriptor.audioStreamInfo_;
+    capabilities_ = deviceDescriptor.capabilities_;
     channelMasks_ = deviceDescriptor.channelMasks_;
     channelIndexMasks_ = deviceDescriptor.channelIndexMasks_;
     volumeGroupId_ = deviceDescriptor.volumeGroupId_;
@@ -199,6 +269,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     networkId_ = deviceDescriptor.networkId_;
     dmDeviceType_ = deviceDescriptor.dmDeviceType_;
     displayName_ = deviceDescriptor.displayName_;
+    model_ = deviceDescriptor.model_;
     deviceCategory_ = deviceDescriptor.deviceCategory_;
     connectTimeStamp_ = deviceDescriptor.connectTimeStamp_;
     connectState_ = deviceDescriptor.connectState_;
@@ -216,6 +287,12 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     spatializationSupported_ = deviceDescriptor.spatializationSupported_;
     isVrSupported_ = deviceDescriptor.isVrSupported_;
     clientInfo_ = deviceDescriptor.clientInfo_;
+    modemCallSupported_ = deviceDescriptor.modemCallSupported_;
+    highQualityRecordingSupported_ = deviceDescriptor.highQualityRecordingSupported_;
+    dmDeviceInfo_ = deviceDescriptor.dmDeviceInfo_;
+    volumeBehavior_ = deviceDescriptor.volumeBehavior_;
+    deviceSupportMmap_ = deviceDescriptor.GetDeviceSupportMmap();
+    glassesWearCount_ = deviceDescriptor.glassesWearCount_;
 }
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
@@ -227,6 +304,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     deviceType_ = deviceDescriptor->deviceType_;
     deviceRole_ = deviceDescriptor->deviceRole_;
     audioStreamInfo_ = deviceDescriptor->audioStreamInfo_;
+    capabilities_ = deviceDescriptor->capabilities_;
     channelMasks_ = deviceDescriptor->channelMasks_;
     channelIndexMasks_ = deviceDescriptor->channelIndexMasks_;
     volumeGroupId_ = deviceDescriptor->volumeGroupId_;
@@ -234,6 +312,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     networkId_ = deviceDescriptor->networkId_;
     dmDeviceType_ = deviceDescriptor->dmDeviceType_;
     displayName_ = deviceDescriptor->displayName_;
+    model_ = deviceDescriptor->model_;
     deviceCategory_ = deviceDescriptor->deviceCategory_;
     connectTimeStamp_ = deviceDescriptor->connectTimeStamp_;
     connectState_ = deviceDescriptor->connectState_;
@@ -251,11 +330,106 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     spatializationSupported_ = deviceDescriptor->spatializationSupported_;
     isVrSupported_ = deviceDescriptor->isVrSupported_;
     clientInfo_ = deviceDescriptor->clientInfo_;
+    modemCallSupported_ = deviceDescriptor->modemCallSupported_;
+    highQualityRecordingSupported_ = deviceDescriptor->highQualityRecordingSupported_;
+    dmDeviceInfo_ = deviceDescriptor->dmDeviceInfo_;
+    volumeBehavior_ = deviceDescriptor->volumeBehavior_;
+    deviceSupportMmap_ = deviceDescriptor->GetDeviceSupportMmap();
+    glassesWearCount_ = deviceDescriptor->glassesWearCount_;
 }
 
 DeviceType AudioDeviceDescriptor::getType() const
 {
     return deviceType_;
+}
+
+int32_t AudioDeviceDescriptor::GetDeviceId() const
+{
+    return deviceId_;
+}
+
+std::string AudioDeviceDescriptor::GetMacAddress() const
+{
+    return macAddress_;
+}
+
+std::list<DeviceStreamInfo> AudioDeviceDescriptor::GetAudioStreamInfo() const
+{
+    return audioStreamInfo_;
+}
+
+void AudioDeviceDescriptor::SetDeviceSupportMmap(const uint32_t deviceSupportMmap)
+{
+    deviceSupportMmap_ = deviceSupportMmap;
+}
+
+uint32_t AudioDeviceDescriptor::GetDeviceSupportMmap() const
+{
+    return deviceSupportMmap_;
+}
+
+uint32_t AudioDeviceDescriptor::ParseArmUsbAudioParameters(const std::string &audioParameters, AudioParametersKey key)
+{
+    CHECK_AND_RETURN_RET_LOG(!audioParameters.empty(), 0, "audioParameters is empty, can not parse");
+    std::string keyStr = "";
+    DeviceRole role = getRole();
+    switch (role) {
+        case DeviceRole::OUTPUT_DEVICE:
+            keyStr = "sink_";
+            break;
+        case DeviceRole::INPUT_DEVICE:
+            keyStr = "source_";
+            break;
+        default:
+            return 0;
+    }
+    switch (key) {
+        case AudioParametersKey::SAMPLE_RATE:
+            keyStr += "rate:";
+            break;
+        case AudioParametersKey::FORMAT:
+            keyStr += "format:";
+            break;
+        case AudioParametersKey::SUPPORT_MMAP:
+            keyStr += "mmap:";
+            break;
+        default:
+            return 0;
+    }
+
+    const std::string sep = ";";
+    auto itBegin = audioParameters.find(keyStr);
+    auto itEnd = audioParameters.find_first_of(sep, itBegin);
+    CHECK_AND_RETURN_RET(itBegin != itEnd, 0);
+    std::string parseRet = audioParameters.substr(itBegin + keyStr.size(), itEnd - itBegin - keyStr.size());
+    uint32_t ret = 0;
+    AUDIO_INFO_LOG("parseRet:%{public}s", parseRet.c_str());
+    if (key == AudioParametersKey::FORMAT) {
+        parseRet = ParseAudioFormat(parseRet);
+        AUDIO_INFO_LOG("parseRet:%{public}s, format: %{public}u", parseRet.c_str(),
+            static_cast<uint32_t>(g_formatStrToEnum[parseRet]));
+        return static_cast<uint32_t>(g_formatStrToEnum[parseRet]);
+    }
+    CHECK_AND_RETURN_RET_LOG(!parseRet.empty(), ret, "convert invalid parseRet");
+    CHECK_AND_RETURN_RET_LOG(ConverteToUint32(parseRet, ret), ret,
+        "convert invalid parseRet: %{public}s", parseRet.c_str());
+    return ret;
+}
+
+void AudioDeviceDescriptor::ParseAudioParameters(const std::string &audioParameters)
+{
+    if (getType() == DeviceType::DEVICE_TYPE_USB_ARM_HEADSET) {
+        DeviceStreamInfo streamInfo = {};
+        streamInfo.samplingRate.insert(
+            static_cast<AudioSamplingRate>(ParseArmUsbAudioParameters(audioParameters,
+            AudioParametersKey::SAMPLE_RATE)));
+        streamInfo.format =
+            static_cast<AudioSampleFormat>(ParseArmUsbAudioParameters(audioParameters, AudioParametersKey::FORMAT));
+        audioStreamInfo_.push_back(streamInfo);
+
+        deviceSupportMmap_ = AudioDeviceDescriptor::ParseArmUsbAudioParameters(audioParameters,
+            AudioParametersKey::SUPPORT_MMAP);
+    }
 }
 
 DeviceRole AudioDeviceDescriptor::getRole() const
@@ -299,10 +473,11 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
         apiVersion = clientInfo_.value().apiVersion_;
         isSupportedNearlink = clientInfo_.value().isSupportedNearlink_;
     }
-    int32_t devType = deviceType_;
-    if (IsAudioDeviceDescriptor()) {
-        devType = MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink);
-    }
+    int32_t devType = IsAudioDeviceDescriptor() ?
+        MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink) : deviceType_;
+
+    std::list<AudioStreamInfo> capabilities = capabilities_.empty() ?
+        std::list<AudioStreamInfo>{DEFAULT_AUDIO_STREAM_INFO} : capabilities_;
 
     return  parcel.WriteInt32(devType) &&
         parcel.WriteInt32(static_cast<int32_t>(deviceRole_)) &&
@@ -315,8 +490,9 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
         parcel.WriteInt32(volumeGroupId_) &&
         parcel.WriteString(networkId_) &&
         parcel.WriteUint16(dmDeviceType_) &&
-        parcel.WriteString(displayName_) &&
+        parcel.WriteString(displayName_) && parcel.WriteString(model_) &&
         MarshallingDeviceStreamInfoList(audioStreamInfo_, parcel) &&
+        MarshallingAudioStreamInfoList(capabilities, parcel) &&
         parcel.WriteInt32(static_cast<int32_t>(deviceCategory_)) &&
         parcel.WriteInt32(static_cast<int32_t>(connectState_)) &&
         parcel.WriteBool(exceptionFlag_) &&
@@ -332,7 +508,10 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
         parcel.WriteBool(hasPair_) &&
         parcel.WriteInt32(routerType_) &&
         parcel.WriteInt32(isVrSupported_) &&
-        parcel.WriteInt32(static_cast<int32_t>(deviceUsage_));
+        parcel.WriteInt32(static_cast<int32_t>(deviceUsage_)) &&
+        parcel.WriteBool(modemCallSupported_) &&
+        parcel.WriteBool(highQualityRecordingSupported_) &&
+        parcel.WriteString(dmDeviceInfo_);
 }
 
 void AudioDeviceDescriptor::FixApiCompatibility(int apiVersion, DeviceRole deviceRole,
@@ -362,6 +541,9 @@ bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPe
 
     FixApiCompatibility(apiVersion, deviceRole_, devType, devId, streamInfo);
 
+    std::list<AudioStreamInfo> capabilities = capabilities_.empty() ?
+        std::list<AudioStreamInfo>{DEFAULT_AUDIO_STREAM_INFO} : capabilities_;
+
     return parcel.WriteInt32(static_cast<int32_t>(devType)) &&
         parcel.WriteInt32(static_cast<int32_t>(deviceRole_)) &&
         parcel.WriteInt32(devId) &&
@@ -376,7 +558,9 @@ bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPe
         parcel.WriteString(hasSystemPermission ? networkId_ : "") &&
         parcel.WriteUint16(dmDeviceType_) &&
         parcel.WriteString(displayName_) &&
+        parcel.WriteString(model_) &&
         MarshallingDeviceStreamInfoList(streamInfo, parcel) &&
+        MarshallingAudioStreamInfoList(capabilities, parcel) &&
         parcel.WriteInt32(static_cast<int32_t>(deviceCategory_)) &&
         parcel.WriteInt32(static_cast<int32_t>(connectState_)) &&
         parcel.WriteBool(exceptionFlag_) &&
@@ -392,7 +576,10 @@ bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPe
         parcel.WriteBool(hasPair_) &&
         parcel.WriteInt32(routerType_) &&
         parcel.WriteInt32(isVrSupported_) &&
-        parcel.WriteInt32(static_cast<int32_t>(deviceUsage_));
+        parcel.WriteInt32(static_cast<int32_t>(deviceUsage_)) &&
+        parcel.WriteBool(modemCallSupported_) &&
+        parcel.WriteBool(highQualityRecordingSupported_) &&
+        parcel.WriteString(dmDeviceInfo_);
 }
 
 void AudioDeviceDescriptor::UnmarshallingSelf(Parcel &parcel)
@@ -409,7 +596,9 @@ void AudioDeviceDescriptor::UnmarshallingSelf(Parcel &parcel)
     networkId_ = parcel.ReadString();
     dmDeviceType_ = parcel.ReadUint16();
     displayName_ = parcel.ReadString();
+    model_ = parcel.ReadString();
     UnmarshallingDeviceStreamInfoList(parcel, audioStreamInfo_);
+    UnmarshallingAudioStreamInfoList(parcel, capabilities_);
     deviceCategory_ = static_cast<DeviceCategory>(parcel.ReadInt32());
     connectState_ = static_cast<ConnectState>(parcel.ReadInt32());
     exceptionFlag_ = parcel.ReadBool();
@@ -426,6 +615,9 @@ void AudioDeviceDescriptor::UnmarshallingSelf(Parcel &parcel)
     routerType_ = static_cast<RouterType>(parcel.ReadInt32());
     isVrSupported_ = parcel.ReadInt32();
     deviceUsage_ = static_cast<DeviceUsage>(parcel.ReadInt32());
+    modemCallSupported_ = parcel.ReadBool();
+    highQualityRecordingSupported_ = parcel.ReadBool();
+    dmDeviceInfo_ = parcel.ReadString();
 }
 
 AudioDeviceDescriptor *AudioDeviceDescriptor::Unmarshalling(Parcel &parcel)
@@ -441,18 +633,21 @@ AudioDeviceDescriptor *AudioDeviceDescriptor::Unmarshalling(Parcel &parcel)
 
 void AudioDeviceDescriptor::MapInputDeviceType(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
 {
-    for (size_t index = descs.size() - 1; index >= 0; index--) {
-        if (descs[index]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP || descs[index]->deviceRole_ != INPUT_DEVICE) {
+    for (int index = static_cast<int>(descs.size()) - 1; index >= 0; index--) {
+        if ((descs[index]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP &&
+            descs[index]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP_IN) ||
+            descs[index]->deviceRole_ != INPUT_DEVICE) {
             continue;
         }
         bool hasSame = false;
-        for (const auto& otherDesc : descs) {
+        for (auto& otherDesc : descs) {
             if (otherDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
                 descs[index]->macAddress_ != "" &&
                 otherDesc->macAddress_ == descs[index]->macAddress_ &&
                 otherDesc->deviceRole_ == descs[index]->deviceRole_ &&
                 otherDesc->networkId_ == descs[index]->networkId_) {
                 hasSame = true;
+                otherDesc->highQualityRecordingSupported_ = descs[index]->highQualityRecordingSupported_;
                 break;
             }
         }
@@ -477,6 +672,16 @@ void AudioDeviceDescriptor::SetDeviceCapability(const std::list<DeviceStreamInfo
     audioStreamInfo_ = audioStreamInfo;
     channelMasks_ = channelMask;
     channelIndexMasks_ = channelIndexMasks;
+}
+
+void AudioDeviceDescriptor::SetExtraDeviceInfo(const DStatusInfo &statusInfo, bool hasSystemPermission)
+{
+    if (statusInfo.model == "hiplay") { model_ = "hiplay"; }
+    networkId_ = statusInfo.networkId;
+    dmDeviceType_ = statusInfo.dmDeviceType;
+    connectState_ = (dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX || dmDeviceType_ == DM_DEVICE_TYPE_MUSIC_HOST) ?
+        VIRTUAL_CONNECTED : CONNECTED;
+    dmDeviceInfo_ = hasSystemPermission ? statusInfo.dmDeviceInfo : "";
 }
 
 bool AudioDeviceDescriptor::IsSameDeviceDesc(const AudioDeviceDescriptor &deviceDescriptor) const
@@ -516,7 +721,7 @@ bool AudioDeviceDescriptor::IsPairedDeviceDesc(const AudioDeviceDescriptor &devi
 
 bool AudioDeviceDescriptor::IsDistributedSpeaker() const
 {
-    return deviceType_ == DEVICE_TYPE_SPEAKER && networkId_ != "LocalDevice";
+    return deviceType_ == DEVICE_TYPE_SPEAKER && networkId_ != LOCAL_NETWORK_ID;
 }
 
 bool AudioDeviceDescriptor::IsA2dpOffload() const
@@ -533,7 +738,12 @@ bool AudioDeviceDescriptor::IsSpeakerOrEarpiece() const
 
 bool AudioDeviceDescriptor::IsRemote() const
 {
-    return networkId_ != "LocalDevice";
+    return networkId_ != LOCAL_NETWORK_ID;
+}
+
+bool AudioDeviceDescriptor::IsRemoteDevice() const
+{
+    return networkId_ != LOCAL_NETWORK_ID || deviceType_ == DEVICE_TYPE_REMOTE_CAST;
 }
 
 void AudioDeviceDescriptor::Dump(std::string &dumpString)
@@ -541,6 +751,14 @@ void AudioDeviceDescriptor::Dump(std::string &dumpString)
     AppendFormat(dumpString, "      - device %d: role %s type %d (%s) name: %s\n",
         deviceId_, IsOutput() ? "Output" : "Input",
         deviceType_, DeviceTypeToString(deviceType_), deviceName_.c_str());
+}
+
+std::string AudioDeviceDescriptor::GetName()
+{
+    if (networkId_ != LOCAL_NETWORK_ID && deviceType_ == DEVICE_TYPE_SPEAKER) {
+        return "DMSDP";
+    }
+    return GetDeviceTypeString();
 }
 
 std::string AudioDeviceDescriptor::GetDeviceTypeString()
@@ -584,8 +802,40 @@ DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVer
 DeviceStreamInfo AudioDeviceDescriptor::GetDeviceStreamInfo(void) const
 {
     DeviceStreamInfo streamInfo;
-    CHECK_AND_RETURN_RET_LOG(!audioStreamInfo_.empty(), streamInfo, "streamInfo empty, get default streamInfo");
+    CHECK_AND_RETURN_RET_LOG(!audioStreamInfo_.empty(), streamInfo, "streamInfo empty");
     return *audioStreamInfo_.rbegin();
+}
+
+void AudioDeviceDescriptor::BuildCapabilitiesFromDeviceStreamInfo()
+{
+    capabilities_.clear();
+    if (deviceType_ == DEVICE_TYPE_SPEAKER && networkId_ != LOCAL_NETWORK_ID) {
+        for (const auto &deviceStreamInfo : audioStreamInfo_) {
+            AudioStreamInfo cap;
+            AudioChannelLayout channelLayout = !deviceStreamInfo.channelLayout.empty() ?
+                *deviceStreamInfo.channelLayout.begin() : AudioChannelLayout::CH_LAYOUT_STEREO;
+            AudioSamplingRate samplingRate = !deviceStreamInfo.samplingRate.empty() ?
+                *deviceStreamInfo.samplingRate.begin() : AudioSamplingRate::SAMPLE_RATE_48000;
+            AudioSampleFormat sampleFormat = deviceStreamInfo.format == AudioSampleFormat::INVALID_WIDTH ?
+                AudioSampleFormat::SAMPLE_S16LE : deviceStreamInfo.format;
+            AudioEncodingType encodingType = deviceStreamInfo.encoding == AudioEncodingType::ENCODING_INVALID ?
+                AudioEncodingType::ENCODING_PCM : deviceStreamInfo.encoding;
+            cap.samplingRate = samplingRate;
+            cap.encoding = encodingType;
+            cap.format = sampleFormat;
+            cap.channels = ConvertLayoutToAudioChannel(channelLayout);
+            cap.channelLayout = channelLayout;
+            capabilities_.push_back(cap);
+        }
+    } else if (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM,
+            AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
+        capabilities_.push_back(cap);
+    } else {
+        AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM,
+            AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
+        capabilities_.push_back(cap);
+    }
 }
 } // AudioStandard
 } // namespace OHOS

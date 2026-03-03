@@ -49,6 +49,22 @@ const std::vector<AudioSampleFormat> AUDIO_FAST_STREAM_SUPPORTED_FORMATS {
     SAMPLE_F32LE
 };
 
+const std::map<AudioChannel, AudioChannelLayout> AUDIO_DEFAULT_CHANNEL_LAYOUT_MAP = {
+    {MONO, CH_LAYOUT_MONO},
+    {STEREO, CH_LAYOUT_STEREO},
+    {CHANNEL_3, CH_LAYOUT_SURROUND},
+    {CHANNEL_4, CH_LAYOUT_2POINT0POINT2},
+    {CHANNEL_5, CH_LAYOUT_5POINT0_BACK},
+    {CHANNEL_6, CH_LAYOUT_5POINT1},
+    {CHANNEL_7, CH_LAYOUT_6POINT1_BACK},
+    {CHANNEL_8, CH_LAYOUT_5POINT1POINT2},
+    {CHANNEL_9, CH_LAYOUT_HOA_ORDER2_ACN_N3D},
+    {CHANNEL_10, CH_LAYOUT_7POINT1POINT2},
+    {CHANNEL_12, CH_LAYOUT_7POINT1POINT4},
+    {CHANNEL_14, CH_LAYOUT_9POINT1POINT4},
+    {CHANNEL_16, CH_LAYOUT_9POINT1POINT6}
+};
+
 std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> IAudioStream::CreateStreamMap()
 {
     std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> streamMap;
@@ -80,6 +96,13 @@ std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> IAudioStream::Cre
     streamMap[std::make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_UNKNOWN)] = STREAM_RING;
     streamMap[std::make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_MEDIA)] = STREAM_RING;
     streamMap[std::make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_NOTIFICATION_RINGTONE)] = STREAM_RING;
+#ifdef MULTI_ALARM_LEVEL
+    streamMap[std::make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ANNOUNCEMENT;
+    streamMap[std::make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_EMERGENCY)] = STREAM_EMERGENCY;
+#else
+    streamMap[std::make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ALARM;
+    streamMap[std::make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_EMERGENCY)] = STREAM_ALARM;
+#endif
 
     IAudioStream::CreateStreamMap(streamMap);
     return streamMap;
@@ -110,6 +133,13 @@ void IAudioStream::CreateStreamMap(std::map<std::pair<ContentType, StreamUsage>,
     streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ULTRASONIC)] = STREAM_ULTRASONIC;
     streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_RINGTONE)] = STREAM_VOICE_RING;
     streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_CALL_ASSISTANT)] = STREAM_VOICE_CALL_ASSISTANT;
+#ifdef MULTI_ALARM_LEVEL
+    streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ANNOUNCEMENT;
+    streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_EMERGENCY)] = STREAM_EMERGENCY;
+#else
+    streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ALARM;
+    streamMap[std::make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_EMERGENCY)] = STREAM_ALARM;
+#endif
 }
 
 int32_t IAudioStream::CheckRendererAudioStreamInfo(const AudioStreamParams info)
@@ -175,11 +205,43 @@ int32_t IAudioStream::GetByteSizePerFrame(const AudioStreamParams &params, size_
             return ERR_INVALID_PARAM;
             break;
     }
-
+ 
     if (params.channels < 1 || params.channels > 16) { // 1 is min channel size, 16 is max channel size
         return ERR_INVALID_PARAM;
     }
     result = bitWidthSize * static_cast<size_t>(params.channels);
+    return SUCCESS;
+}
+
+int32_t IAudioStream::GetByteSizePerFrameWithEc(const AudioStreamParams &params, size_t &result)
+{
+    result = 0;
+    size_t bitWidthSize = 0;
+    switch (params.format) {
+        case SAMPLE_U8:
+            bitWidthSize = 1; // size is 1
+            break;
+        case SAMPLE_S16LE:
+            bitWidthSize = 2; // size is 2
+            break;
+        case SAMPLE_S24LE:
+            bitWidthSize = 3; // size is 3
+            break;
+        case SAMPLE_S32LE:
+            bitWidthSize = 4; // size is 4
+            break;
+        case SAMPLE_F32LE:
+            bitWidthSize = 4; // size is 4
+            break;
+        default:
+            return ERR_INVALID_PARAM;
+            break;
+    }
+
+    if (params.channels < 1 || params.channels > 16) { // 1 is min channel size, 16 is max channel size
+        return ERR_INVALID_PARAM;
+    }
+    result = bitWidthSize * static_cast<size_t>(params.channels + params.ecChannels);
     return SUCCESS;
 }
 
@@ -227,11 +289,11 @@ std::shared_ptr<IAudioStream> IAudioStream::GetPlaybackStream(StreamClass stream
     Trace trace("IAudioStream::GetPlaybackStream");
     if (streamClass == FAST_STREAM || streamClass == VOIP_STREAM) {
 #ifdef SUPPORT_LOW_LATENCY
-        AUDIO_INFO_LOG("Create fast playback stream");
+        HILOG_COMM_INFO("[GetPlaybackStream]Create fast playback stream");
         return std::make_shared<FastAudioStream>(eStreamType, AUDIO_MODE_PLAYBACK, appUid);
 #else
         (void)params;
-        AUDIO_INFO_LOG("Unsupport create fast playback stream, so create ipc playback stream");
+        HILOG_COMM_INFO("[GetPlaybackStream]Unsupport create fast playback stream, so create ipc playback stream");
         return RendererInClient::GetInstance(eStreamType, appUid);
 #endif
     }
@@ -249,7 +311,7 @@ std::shared_ptr<IAudioStream> IAudioStream::GetRecordStream(StreamClass streamCl
     Trace trace("IAudioStream::GetRecordStream");
     if (streamClass == FAST_STREAM || streamClass == VOIP_STREAM) {
 #ifdef SUPPORT_LOW_LATENCY
-        AUDIO_INFO_LOG("Create fast record stream");
+        HILOG_COMM_INFO("[GetRecordStream]Create fast record stream");
         return std::make_shared<FastAudioStream>(eStreamType, AUDIO_MODE_RECORD, appUid);
 #else
         (void)params;
@@ -258,7 +320,7 @@ std::shared_ptr<IAudioStream> IAudioStream::GetRecordStream(StreamClass streamCl
 #endif
     }
     if (streamClass == PA_STREAM) {
-        AUDIO_INFO_LOG("Create ipc record stream");
+        HILOG_COMM_INFO("[GetRecordStream]Create ipc record stream");
         return CapturerInClient::GetInstance(eStreamType, appUid);
     }
     return nullptr;
@@ -272,8 +334,10 @@ bool IAudioStream::IsFormatValid(uint8_t format)
     return isValidFormat;
 }
 
-bool IAudioStream::IsRendererChannelValid(uint8_t channel)
+bool IAudioStream::IsRendererChannelValid(uint8_t channel, uint8_t encodingType)
 {
+    // for audio vivid, no need to check channel
+    CHECK_AND_RETURN_RET(encodingType != ENCODING_AUDIOVIVID, true);
     bool isValidChannel = (find(RENDERER_SUPPORTED_CHANNELS.begin(), RENDERER_SUPPORTED_CHANNELS.end(), channel)
                            != RENDERER_SUPPORTED_CHANNELS.end());
     AUDIO_DEBUG_LOG("AudioStream: IsChannelValid: %{public}s", isValidChannel ? "true" : "false");
@@ -348,7 +412,7 @@ bool IAudioStream::IsChannelLayoutMatchedWithChannel(uint8_t channel, uint64_t c
 
 bool IAudioStream::IsPlaybackChannelRelatedInfoValid(uint8_t encodingType, uint8_t channels, uint64_t channelLayout)
 {
-    if (!IsRendererChannelValid(channels)) {
+    if (!IsRendererChannelValid(channels, encodingType)) {
         AUDIO_ERR_LOG("AudioStream: Invalid sink channel %{public}d", channels);
         return false;
     }
@@ -378,6 +442,19 @@ bool IAudioStream::IsRecordChannelRelatedInfoValid(uint8_t channels, uint64_t ch
         return false;
     }
     return true;
+}
+
+AudioChannelLayout IAudioStream::ConvertChannelsToDefaultChannelLayout(AudioChannel channels,
+    AudioChannelLayout channelLayout)
+{
+    CHECK_AND_RETURN_RET_LOG(channelLayout == CH_LAYOUT_UNKNOWN, channelLayout,
+        "channelLayout is not CH_LAYOUT_UNKNOWN");
+
+    auto iter = AUDIO_DEFAULT_CHANNEL_LAYOUT_MAP.find(channels);
+    if (iter != AUDIO_DEFAULT_CHANNEL_LAYOUT_MAP.end()) {
+        return iter->second;
+    }
+    return channelLayout;
 }
 } // namespace AudioStandard
 } // namespace OHOS

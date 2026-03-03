@@ -60,6 +60,8 @@ private:
         int32_t audioRendererRate;
         int32_t rendererFlags;
         int32_t interruptMode;
+        int32_t target;
+        int32_t latencyType;
         bool isTrue;
         uint64_t time;
         size_t bufferLen;
@@ -71,6 +73,7 @@ private:
         uint32_t audioStreamId;
         size_t totalBytesWritten;
         uint32_t underflowCount;
+        int32_t latencyMs;
         void *data;
         int32_t audioEffectMode;
         int32_t channelBlendMode;
@@ -129,6 +132,7 @@ private:
     static napi_value GetUnderflowCountSync(napi_env env, napi_callback_info info);
     static napi_value GetAudioTimestampInfo(napi_env env, napi_callback_info info);
     static napi_value GetAudioTimestampInfoSync(napi_env env, napi_callback_info info);
+    static napi_value GetLatency(napi_env env, napi_callback_info info);
     static napi_value GetAudioEffectMode(napi_env env, napi_callback_info info);
     static napi_value SetAudioEffectMode(napi_env env, napi_callback_info info);
     static napi_value SetChannelBlendMode(napi_env env, napi_callback_info info);
@@ -142,6 +146,8 @@ private:
     static napi_value GetSilentModeAndMixWithOthers(napi_env env, napi_callback_info info);
     static napi_value SetDefaultOutputDevice(napi_env env, napi_callback_info info);
     static napi_value GetCallback(size_t argc, napi_value *argv);
+    static napi_value SetTarget(napi_env env, napi_callback_info info);
+    static napi_value GetTarget(napi_env env, napi_callback_info info);
 
     static napi_status WriteArrayBufferToNative(std::shared_ptr<AudioRendererAsyncContext> context);
 
@@ -182,6 +188,8 @@ private:
     /* common interface in AudioRendererNapi */
     static bool CheckContextStatus(std::shared_ptr<AudioRendererAsyncContext> context);
     static bool CheckAudioRendererStatus(NapiAudioRenderer *napi, std::shared_ptr<AudioRendererAsyncContext> context);
+    static bool CheckAudioRendererStreamUsage(NapiAudioRenderer *napi,
+        std::shared_ptr<AudioRendererAsyncContext> context);
     static NapiAudioRenderer* GetParamWithSync(const napi_env &env, napi_callback_info info,
         size_t &argc, napi_value *args);
 
@@ -190,6 +198,8 @@ private:
     static std::mutex createMutex_;
     static int32_t isConstructSuccess_;
     static std::unique_ptr<AudioRendererOptions> sRendererOptions_;
+    static std::atomic<bool> firstWriteCalled_;
+    static std::atomic<bool> firstRegWriteCbCalled_;
 
     ContentType contentType_;
     StreamUsage streamUsage_;

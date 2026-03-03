@@ -36,6 +36,7 @@ static constexpr int32_t COLLABORATIVE_OUTPUT_CHANNEL_2_INDEX = 3;
 static constexpr int64_t WAIT_CLOSE_EFFECT_TIME = 4; // 4s
 static constexpr int64_t MONITOR_CLOSE_EFFECT_TIME = 5 * 60; // 5m
 static constexpr int64_t TIME_IN_US = 1000000;
+static constexpr float SMALL_SIGNAL_NUM = 1e-6;
 
 namespace OHOS {
 namespace AudioStandard {
@@ -56,8 +57,8 @@ HpaeRenderEffectNode::HpaeRenderEffectNode(HpaeNodeInfo &nodeInfo) : HpaeNode(no
         }
         if (sceneType_ == "SCENE_COLLABORATIVE") {
             PcmBufferInfo pcmBufferInfo(STEREO, DEFAULT_EFFECT_FRAMELEN, DEFUALT_EFFECT_RATE, CH_LAYOUT_STEREO);
-            directOutput_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo);
-            collaborativeOutput_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo);
+            directOutput_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo); // bt speaker
+            collaborativeOutput_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo); // default speaker
         }
     }
     AUDIO_INFO_LOG("created, scene type: %{public}s", sceneType_.c_str());
@@ -71,6 +72,9 @@ HpaeRenderEffectNode::HpaeRenderEffectNode(HpaeNodeInfo &nodeInfo) : HpaeNode(no
 #endif
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeRenderEffectNode");
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
+    }
 #endif
 }
 
@@ -79,26 +83,20 @@ HpaeRenderEffectNode::~HpaeRenderEffectNode()
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
 #endif
 }
 
 void HpaeRenderEffectNode::DoProcess()
 {
-    HpaePcmBuffer *tempOut = nullptr;
-    std::vector<HpaePcmBuffer *>& preOutputs = inputStream_.ReadPreOutputData();
-    // if buffer is not valid, write silence data(invalid) to output
     if (sceneType_ != "SCENE_COLLABORATIVE") {
-        if (enableProcess_ && !preOutputs.empty()) {
-            tempOut = SignalProcess(preOutputs);
-            outputStream_.WriteDataToOutput(tempOut);
-        } else if (!preOutputs.empty()) {
-            outputStream_.WriteDataToOutput(preOutputs[0]);
-        } else {
-            outputStream_.WriteDataToOutput(&silenceData_);
-        }
+        HpaePluginNode::DoProcess();
         return;
     }
 
+    std::vector<HpaePcmBuffer *>& preOutputs = inputStream_.ReadPreOutputData();
     if (enableProcess_ && !preOutputs.empty() && directOutput_ && collaborativeOutput_) {
         SignalProcess(preOutputs);
         int32_t ret = SplitCollaborativeData();
@@ -140,7 +138,9 @@ HpaePcmBuffer *HpaeRenderEffectNode::SignalProcess(const std::vector<HpaePcmBuff
     auto len = "len[" + std::to_string(inputs[0]->GetFrameLen()) + "]";
     Trace trace("[" + sceneType_ + "]HpaeRenderEffectNode::SignalProcess " + rate + ch + len);
 
-    if (AudioEffectChainManager::GetInstance()->GetOffloadEnabled()) {
+    if (AudioEffectChainManager::GetInstance()->GetOffloadEnabled() ||
+        (inputs[0]->GetSampleRate() > DEFUALT_EFFECT_RATE &&
+        !AudioEffectChainManager::GetInstance()->IsDownSamplingForSpatialization(sceneType_))) {
         return inputs[0];
     }
     if (IsByPassEffectZeroVolume(inputs[0])) {
@@ -175,12 +175,12 @@ int32_t HpaeRenderEffectNode::SplitCollaborativeData()
     float *directOutput = directOutput_->GetPcmDataBuffer();
     float *collaborativeOutput = collaborativeOutput_->GetPcmDataBuffer();
     for (uint32_t i = 0; i < effectOutput_.GetFrameLen(); ++i) {
-        directOutput[DIRECT_CHANNELS * i] = tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i];
-        directOutput[DIRECT_CHANNELS * i + 1] = tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + 1];
+        directOutput[DIRECT_CHANNELS * i] = tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i] + SMALL_SIGNAL_NUM;
+        directOutput[DIRECT_CHANNELS * i + 1] = tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + 1] + SMALL_SIGNAL_NUM;
         collaborativeOutput[COLLABORATIVE_CHANNELS * i] =
-            tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + COLLABORATIVE_OUTPUT_CHANNEL_1_INDEX];
+            tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + COLLABORATIVE_OUTPUT_CHANNEL_1_INDEX] + SMALL_SIGNAL_NUM;
         collaborativeOutput[COLLABORATIVE_CHANNELS * i + 1] =
-            tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + COLLABORATIVE_OUTPUT_CHANNEL_2_INDEX];
+            tempOutput[COLLABORATIVE_OUTPUT_CHANNELS * i + COLLABORATIVE_OUTPUT_CHANNEL_2_INDEX] + SMALL_SIGNAL_NUM;
     }
     return SUCCESS;
 }
@@ -224,11 +224,60 @@ int32_t HpaeRenderEffectNode::AudioRendererRelease(HpaeNodeInfo &nodeInfo)
     return SUCCESS;
 }
 
+int32_t HpaeRenderEffectNode::AudioOffloadRendererCreate(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(OffloadRendererCheckNotifyEffect(sinkInfo) == true,
+        ERR_INVALID_HANDLE, "no need to create");
+
+    int32_t ret = CreateAudioEffectChain(nodeInfo);
+    AUDIO_WARNING_LOG("out, ret: %{public}d", ret);
+    return SUCCESS;
+}
+
+int32_t HpaeRenderEffectNode::AudioOffloadRendererStart(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(OffloadRendererCheckNotifyEffect(sinkInfo) == true,
+        ERR_INVALID_HANDLE, "no need to start");
+
+    ModifyAudioEffectChainInfo(nodeInfo, ADD_AUDIO_EFFECT_CHAIN_INFO);
+    return SUCCESS;
+}
+
+int32_t HpaeRenderEffectNode::AudioOffloadRendererStop(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(OffloadRendererCheckNotifyEffect(sinkInfo) == true,
+        ERR_INVALID_HANDLE, "no need to stop");
+
+    ModifyAudioEffectChainInfo(nodeInfo, REMOVE_AUDIO_EFFECT_CHAIN_INFO);
+    return SUCCESS;
+}
+
+int32_t HpaeRenderEffectNode::AudioOffloadRendererRelease(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(OffloadRendererCheckNotifyEffect(sinkInfo) == true,
+        ERR_INVALID_HANDLE, "no need to release");
+
+    int32_t ret = ReleaseAudioEffectChain(nodeInfo);
+    AUDIO_WARNING_LOG("out, ret: %{public}d", ret);
+    ModifyAudioEffectChainInfo(nodeInfo, REMOVE_AUDIO_EFFECT_CHAIN_INFO);
+    return SUCCESS;
+}
+
+bool HpaeRenderEffectNode::OffloadRendererCheckNotifyEffect(const HpaeSinkInfo &sinkInfo)
+{
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, false, "null audioEffectChainManager");
+    CHECK_AND_RETURN_RET_LOG(audioEffectChainManager->GetOffloadEnabled() == true, false,
+        "no effect offload scene");
+    CHECK_AND_RETURN_RET_LOG(sinkInfo.deviceClass != "remote_offload", false, "no need notify effectChainManager");
+
+    return true;
+}
+
 int32_t HpaeRenderEffectNode::CreateAudioEffectChain(HpaeNodeInfo &nodeInfo)
 {
     AUDIO_INFO_LOG("sessionID is %{public}u, sceneType is %{public}d",
         nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
-    // todo: deal with remote case
     // todo: if boot music, do not create audio effect
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -238,12 +287,10 @@ int32_t HpaeRenderEffectNode::CreateAudioEffectChain(HpaeNodeInfo &nodeInfo)
         audioSupportedSceneTypes.end()) {
         sceneType = audioSupportedSceneTypes.at(nodeInfo.effectInfo.effectScene);
     }
-    // todo: could be removed
     if (!audioEffectChainManager->CheckAndAddSessionID(std::to_string(nodeInfo.sessionId))) {
         return SUCCESS;
     }
     audioEffectChainManager->UpdateSceneTypeList(sceneType, ADD_SCENE_TYPE);
-    // todo: should be considered
     if (audioEffectChainManager->GetOffloadEnabled()) {
         return SUCCESS;
     }
@@ -258,7 +305,6 @@ int32_t HpaeRenderEffectNode::ReleaseAudioEffectChain(HpaeNodeInfo &nodeInfo)
 {
     AUDIO_INFO_LOG("sessionID is %{public}u, sceneType is %{public}d",
         nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
-    // todo: deal with remote case
     // todo: if boot music, do not release audio effect
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -268,12 +314,10 @@ int32_t HpaeRenderEffectNode::ReleaseAudioEffectChain(HpaeNodeInfo &nodeInfo)
         audioSupportedSceneTypes.end()) {
         sceneType = audioSupportedSceneTypes.at(nodeInfo.effectInfo.effectScene);
     }
-    // todo: could be removed
     if (!audioEffectChainManager->CheckAndRemoveSessionID(std::to_string(nodeInfo.sessionId))) {
         return SUCCESS;
     }
     audioEffectChainManager->UpdateSceneTypeList(sceneType, REMOVE_SCENE_TYPE);
-    // todo: should be considered
     if (audioEffectChainManager->GetOffloadEnabled()) {
         return SUCCESS;
     }
@@ -375,7 +419,9 @@ void HpaeRenderEffectNode::ReconfigOutputBuffer()
 
 int32_t HpaeRenderEffectNode::GetExpectedInputChannelInfo(AudioBasicFormat &basicFormat)
 {
-    basicFormat.rate = static_cast<AudioSamplingRate>(DEFUALT_EFFECT_RATE);
+    basicFormat.rate = static_cast<uint32_t>(basicFormat.rate) > DEFUALT_EFFECT_RATE &&
+        !AudioEffectChainManager::GetInstance()->IsDownSamplingForSpatialization(sceneType_) ?
+        basicFormat.rate : static_cast<AudioSamplingRate>(DEFUALT_EFFECT_RATE);
     uint64_t channelLayout = 0;
     int32_t ret = AudioEffectChainManager::GetInstance()->QueryEffectChannelInfo(sceneType_,
         basicFormat.audioChannelInfo.numChannels, channelLayout);
@@ -423,12 +469,20 @@ void HpaeRenderEffectNode::InitEffectBuffer(const uint32_t sessionId)
     audioEffectChainManager->InitEffectBuffer(std::to_string(sessionId));
 }
 
-void HpaeRenderEffectNode::InitEffectBufferFromDisConnect()
+void HpaeRenderEffectNode::InitEffectBufferFromDisConnect(const bool isNeedInitEffectBuffer)
 {
+    CHECK_AND_RETURN_LOG(isNeedInitEffectBuffer != false, "no need InitEffectBuffer");
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_LOG(audioEffectChainManager != nullptr, "null audioEffectChainManager");
     audioEffectChainManager->InitAudioEffectChainDynamic(sceneType_);
     AUDIO_INFO_LOG("sceneType:%{public}s", sceneType_.c_str());
+}
+
+uint64_t HpaeRenderEffectNode::GetLatency(uint32_t sessionId)
+{
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, 0, "null audioEffectChainManager");
+    return audioEffectChainManager->GetLatency(std::to_string(sessionId)) * AUDIO_US_PER_MS;
 }
 } // namespace HPAE
 } // namespace AudioStandard

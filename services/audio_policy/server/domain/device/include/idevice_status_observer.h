@@ -16,7 +16,7 @@
 #ifndef ST_DEVICE_STATUS_OBSERVER_H
 #define ST_DEVICE_STATUS_OBSERVER_H
 
-#include "audio_system_manager.h"
+#include "audio_stream_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -33,9 +33,13 @@ public:
     virtual void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false) = 0;
     virtual void OnServiceConnected(AudioServiceIndex serviceIndex) = 0;
     virtual void OnServiceDisconnected(AudioServiceIndex serviceIndex) = 0;
-    virtual void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress) = 0;
+    virtual void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress,
+        sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "") = 0;
+    virtual void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
+        const std::string &caller = "") = 0;
     virtual void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) = 0;
     virtual void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) = 0;
+    virtual void OnConnectFailed(AudioDeviceDescriptor &desc) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

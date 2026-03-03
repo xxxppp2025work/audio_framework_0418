@@ -662,19 +662,100 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_025, TestSize.Level1)
 }
 
 /**
-* @tc.name : Test AudioDeviceStatus.
-* @tc.number: AudioDeviceStatus_026
-* @tc.desc : Test HandleLocalDeviceConnected interface.
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: HandleLocalDeviceConnected_001
+* @tc.desc  : Test HandleLocalDeviceConnected virtual connected DEVICE_TYPE_BLUETOOTH_A2DP.
 */
-HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_026, TestSize.Level1)
+HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_001, TestSize.Level1)
 {
-    AudioDeviceDescriptor updatedDesc;
-    int32_t result;
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
 
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    updatedDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    AudioDeviceDescriptor desc;
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    desc.macAddress_ = "00:11:22:33:44:55";
+    desc.connectState_ = VIRTUAL_CONNECTED;
 
-    result = audioDeviceStatus.HandleLocalDeviceConnected(updatedDesc);
+    int32_t result = audioDeviceStatus.HandleLocalDeviceConnected(desc);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: HandleLocalDeviceConnected_002
+* @tc.desc  : Test HandleLocalDeviceConnected first connected DEVICE_TYPE_BLUETOOTH_A2DP.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_002, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    AudioDeviceDescriptor desc;
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    desc.macAddress_ = "00:11:22:33:44:55";
+    desc.connectState_ = CONNECTED;
+
+    int32_t result = audioDeviceStatus.HandleLocalDeviceConnected(desc);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: HandleLocalDeviceConnected_003
+* @tc.desc  : Test HandleLocalDeviceConnected first connected DEVICE_TYPE_BLUETOOTH_A2DP.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_003, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    AudioDeviceDescriptor descA;
+    descA.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    descA.macAddress_ = "00:11:22:33:44:55";
+    descA.connectState_ = VIRTUAL_CONNECTED;
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.push_back(
+        std::make_shared<AudioDeviceDescriptor>(descA));
+
+    AudioDeviceDescriptor descB;
+    descB.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    descB.macAddress_ = "11:22:33:44:55:66";
+    descB.connectState_ = CONNECTED;
+
+    int32_t result = audioDeviceStatus.HandleLocalDeviceConnected(descB);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: HandleLocalDeviceConnected_004
+* @tc.desc  : Test HandleLocalDeviceConnected second connected DEVICE_TYPE_BLUETOOTH_A2DP.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_004, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    AudioDeviceDescriptor descA;
+    descA.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    descA.macAddress_ = "00:11:22:33:44:55";
+    descA.connectState_ = CONNECTED;
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.push_back(
+        std::make_shared<AudioDeviceDescriptor>(descA));
+
+    AudioDeviceDescriptor descB;
+    descB.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    descB.macAddress_ = "11:22:33:44:55:66";
+    descB.connectState_ = CONNECTED;
+
+    int32_t result = audioDeviceStatus.HandleLocalDeviceConnected(descB);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -750,10 +831,10 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_070, TestSize.Level1)
 
 /**
 * @tc.name : Test AudioDeviceStatus.
-* @tc.number: HandleLocalDeviceConnected_001
+* @tc.number: HandleLocalDeviceConnected_005
 * @tc.desc : Test HandleLocalDeviceConnected interface.
 */
-HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_001, TestSize.Level1)
+HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_005, TestSize.Level1)
 {
     AudioDeviceDescriptor updatedDesc;
     int32_t result;
@@ -764,29 +845,6 @@ HWTEST_F(AudioDeviceStatusUnitTest, HandleLocalDeviceConnected_001, TestSize.Lev
     result = audioDeviceStatus.HandleLocalDeviceConnected(updatedDesc);
 
     EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test DeactivateNearlinkDevice.
-* @tc.number: DeactivateNearlinkDevice_001
-* @tc.desc  : Test DeactivateNearlinkDevice.
-*/
-HWTEST_F(AudioDeviceStatusUnitTest, DeactivateNearlinkDevice_001, TestSize.Level1)
-{
-    AudioDeviceDescriptor desc;
-    desc.deviceType_ = DEVICE_TYPE_NEARLINK;
-    desc.macAddress_ = "";
-
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.audioActiveDevice_.currentActiveDevice_.macAddress_ = "LOCALDEVICE";
-    std::string ret = "LOCALDEVICE";
-
-    audioDeviceStatus.DeactivateNearlinkDevice(desc);
-    EXPECT_NE(desc.macAddress_, ret);
-
-    desc.deviceType_ = DEVICE_TYPE_NEARLINK_IN;
-    audioDeviceStatus.DeactivateNearlinkDevice(desc);
-    EXPECT_NE(desc.macAddress_, ret);
 }
 
 /**
@@ -1284,11 +1342,9 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_052, TestSize.Level1)
 HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_053, TestSize.Level1)
 {
     std::string address = "00:11:22:33:44:55";
-    std::string device = "00:00:00:00:00:00";
-    A2dpDeviceConfigInfo config;
 
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
 
     audioDeviceStatus.UpdateActiveA2dpDeviceWhenDisconnecting(address);
     EXPECT_NE(audioDeviceStatus.audioPolicyServerHandler_, nullptr);
@@ -1302,13 +1358,19 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_053, TestSize.Level1)
 HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_054, TestSize.Level1)
 {
     std::string address = "00:11:22:33:44:55";
-    std::string device = address;
-    A2dpDeviceConfigInfo config;
 
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
+
+    AudioDeviceDescriptor descA;
+    descA.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    descA.macAddress_ = "11:22:33:44:55:66";
+    descA.connectState_ = CONNECTED;
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.push_back(
+        std::make_shared<AudioDeviceDescriptor>(descA));
 
     audioDeviceStatus.UpdateActiveA2dpDeviceWhenDisconnecting(address);
+    audioDeviceStatus.audioDeviceManager_.connectedDevices_.clear();
     EXPECT_NE(audioDeviceStatus.audioPolicyServerHandler_, nullptr);
 }
 
@@ -1575,46 +1637,6 @@ HWTEST_F(AudioDeviceStatusUnitTest, WriteInputDeviceChangedSysEvents_001, TestSi
 
 /**
 * @tc.name  : Test AudioDeviceStatus.
-* @tc.number: RemoveDeviceFromGlobalOnly_001
-* @tc.desc  : Test RemoveDeviceFromGlobalOnly interface.
-*/
-HWTEST_F(AudioDeviceStatusUnitTest, RemoveDeviceFromGlobalOnly_001, TestSize.Level1)
-{
-    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    deviceDescriptor->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
-    deviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    deviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    deviceDescriptor->networkId_ = "123456";
-    deviceDescriptor->deviceName_ = "usb_headset";
-    deviceDescriptor->deviceCategory_ = BT_UNWEAR_HEADPHONE;
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-
-    audioDeviceStatus.RemoveDeviceFromGlobalOnly(deviceDescriptor);
-    EXPECT_EQ(deviceDescriptor->deviceId_, 0);
-}
-
-/**
-* @tc.name  : Test AudioDeviceStatus.
-* @tc.number: AddDeviceBackToGlobalOnly_001
-* @tc.desc  : Test AddDeviceBackToGlobalOnly interface.
-*/
-HWTEST_F(AudioDeviceStatusUnitTest, AddDeviceBackToGlobalOnly_001, TestSize.Level1)
-{
-    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    deviceDescriptor->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
-    deviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    deviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    deviceDescriptor->networkId_ = "123456";
-    deviceDescriptor->deviceName_ = "usb_headset";
-    deviceDescriptor->deviceCategory_ = BT_UNWEAR_HEADPHONE;
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-
-    audioDeviceStatus.AddDeviceBackToGlobalOnly(deviceDescriptor);
-    EXPECT_EQ(deviceDescriptor->deviceId_, 0);
-}
-
-/**
-* @tc.name  : Test AudioDeviceStatus.
 * @tc.number: GetDmDeviceType_001
 * @tc.desc  : Test GetDmDeviceType interface.
 */
@@ -1640,6 +1662,185 @@ HWTEST_F(AudioDeviceStatusUnitTest, GetPaIndexByPortName_001, TestSize.Level1)
     audioDeviceStatus.audioIOHandleMap_.AddIOHandleInfo(portName, moduleId);
     uint32_t ret = audioDeviceStatus.GetPaIndexByPortName(portName);
     EXPECT_NE(ret, moduleId);
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: UpdateNearlinkDeviceVolume_001
+* @tc.desc  : Test UpdateNearlinkDeviceVolume interface.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, UpdateNearlinkDeviceVolume_001, TestSize.Level1)
+{
+    AudioDeviceDescriptor desc;
+    desc.deviceType_ = DEVICE_TYPE_NEARLINK;
+    desc.deviceCategory_ = CATEGORY_DEFAULT;
+    desc.macAddress_ = "";
+
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    int32_t result;
+    VolumeUtils::SetPCVolumeEnable(true);
+    result = audioDeviceStatus.UpdateNearlinkDeviceVolume(desc);
+    EXPECT_EQ(result, SUCCESS);
+
+    VolumeUtils::SetPCVolumeEnable(false);
+    result = audioDeviceStatus.UpdateNearlinkDeviceVolume(desc);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test ClearActiveHfpDevice.
+* @tc.number: ClearActiveHfpDevice_001
+* @tc.desc  : Test ClearActiveHfpDevice interface.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, ClearActiveHfpDevice_001, TestSize.Level1)
+{
+    AudioDeviceDescriptor desc;
+    desc.deviceType_ = DEVICE_TYPE_NEARLINK;
+    desc.macAddress_ = "LOCALDEVICE";
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    AudioStreamDeviceChangeReasonExt::ExtEnum oldDevice =
+        AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE;
+    AudioStreamDeviceChangeReasonExt reason(oldDevice);
+    audioDeviceStatus.ClearActiveHfpDevice(desc, CATEGORY_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    desc.deviceCategory_ = BT_HEADPHONE;
+    desc.isEnable_ = true;
+    desc.connectState_ = DEACTIVE_CONNECTED;
+    desc.exceptionFlag_ = false;
+    audioDeviceStatus.ClearActiveHfpDevice(desc, CATEGORY_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    desc.deviceCategory_ = BT_UNWEAR_HEADPHONE;
+    audioDeviceStatus.ClearActiveHfpDevice(desc, CATEGORY_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    audioDeviceStatus.ClearActiveHfpDevice(desc, ENABLE_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    desc.isEnable_ = false;
+    audioDeviceStatus.ClearActiveHfpDevice(desc, ENABLE_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    audioDeviceStatus.ClearActiveHfpDevice(desc, CONNECTSTATE_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    desc.connectState_ = SUSPEND_CONNECTED;
+    audioDeviceStatus.ClearActiveHfpDevice(desc, CONNECTSTATE_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    audioDeviceStatus.ClearActiveHfpDevice(desc, EXCEPTION_FLAG_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+    desc.exceptionFlag_ = true;
+    audioDeviceStatus.ClearActiveHfpDevice(desc, EXCEPTION_FLAG_UPDATE, reason);
+    EXPECT_EQ(desc.macAddress_, "LOCALDEVICE");
+}
+
+/**
+* @tc.name  : Test CheckAndActiveHfpDevice.
+* @tc.number: CheckAndActiveHfpDevice_001
+* @tc.desc  : Test CheckAndActiveHfpDevice
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, CheckAndActiveHfpDevice_001, TestSize.Level1)
+{
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    AudioDeviceDescriptor deviceDesc;
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    EXPECT_NE(desc, nullptr);
+
+    deviceDesc.deviceType_ = DEVICE_TYPE_NONE;
+    audioDeviceStatus.CheckAndActiveHfpDevice(deviceDesc);
+
+    desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    audioDeviceStatus.audioDeviceManager_.commRenderPrivacyDevices_.push_back(desc);
+    deviceDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    audioDeviceStatus.CheckAndActiveHfpDevice(deviceDesc);
+
+    desc->deviceType_ = DEVICE_TYPE_NEARLINK;
+    deviceDesc.deviceType_ = DEVICE_TYPE_NEARLINK;
+    audioDeviceStatus.CheckAndActiveHfpDevice(deviceDesc);
+}
+
+/**
+* @tc.name  : Test CheckIsIndexValidAndHandleErr.
+* @tc.number: CheckIsIndexValidAndHandleErr_001
+* @tc.desc  : Test CheckIsIndexValidAndHandleErr
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, CheckIsIndexValidAndHandleErr_001, TestSize.Level1)
+{
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    AudioDeviceDescriptor deviceDesc;
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    EXPECT_NE(desc, nullptr);
+
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
+    std::string currentActivePort = "";
+    uint32_t paIndex = OPEN_PORT_FAILURE;
+    AudioIOHandle ioHandle = HDI_INVALID_ID;
+    EXPECT_FALSE(audioDeviceStatus.CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort));
+
+    paIndex = 1280;
+    ioHandle = HDI_INVALID_ID;
+    EXPECT_FALSE(audioDeviceStatus.CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort));
+
+    paIndex = OPEN_PORT_FAILURE;
+    ioHandle = 1280;
+    EXPECT_FALSE(audioDeviceStatus.CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort));
+
+    paIndex = 1280;
+    ioHandle = 1280;
+    EXPECT_TRUE(audioDeviceStatus.CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort));
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: ClearPreferredWhenCategoryUpdated_001
+* @tc.desc  : Test ClearPreferredWhenCategoryUpdated
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, ClearPreferredWhenCategoryUpdated_001, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    auto &deviceManager = audioDeviceStatus.audioDeviceManager_;
+
+    auto backup = deviceManager.connectedDevices_;
+    deviceManager.connectedDevices_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE),
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE)
+    };
+
+    AudioDeviceDescriptor desc{DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE};
+    audioDeviceStatus.ClearPreferredWhenCategoryUpdated(desc);
+    EXPECT_NE(deviceManager.GetExistedDevice(std::make_shared<AudioDeviceDescriptor>(desc))->deviceType_,
+        DEVICE_TYPE_NONE);
+
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    audioDeviceStatus.ClearPreferredWhenCategoryUpdated(desc);
+    EXPECT_NE(deviceManager.GetExistedDevice(std::make_shared<AudioDeviceDescriptor>(desc))->deviceType_,
+        DEVICE_TYPE_NONE);
+
+    deviceManager.connectedDevices_ = backup;
+}
+
+/**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: NeedClearPreferredWhenCategoryUpdated_001
+* @tc.desc  : Test NeedClearPreferredWhenCategoryUpdated
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, NeedClearPreferredWhenCategoryUpdated_001, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+
+    AudioDeviceDescriptor updated{DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE};
+    AudioDeviceDescriptor fetched{DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE};
+    AudioDeviceDescriptor preferred{DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE};
+
+    EXPECT_FALSE(audioDeviceStatus.NeedClearPreferredWhenCategoryUpdated(updated, fetched, preferred));
+
+    fetched.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    updated.glassesWearCount_ = 2;
+    EXPECT_FALSE(audioDeviceStatus.NeedClearPreferredWhenCategoryUpdated(updated, fetched, preferred));
+
+    updated.glassesWearCount_ = 0;
+    EXPECT_TRUE(audioDeviceStatus.NeedClearPreferredWhenCategoryUpdated(updated, fetched, preferred));
+
+    updated.glassesWearCount_ = 2;
+    preferred.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    EXPECT_TRUE(audioDeviceStatus.NeedClearPreferredWhenCategoryUpdated(updated, fetched, preferred));
 }
 } // namespace AudioStandard
 } // namespace OHOS

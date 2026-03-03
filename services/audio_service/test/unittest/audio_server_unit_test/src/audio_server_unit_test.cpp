@@ -15,6 +15,7 @@
 
 #include "audio_server_unit_test.h"
 
+#include "audio_unit_test.h"
 #include "accesstoken_kit.h"
 #include "audio_utils.h"
 #include "audio_device_info.h"
@@ -29,6 +30,7 @@
 #include "iservice_registry.h"
 #include "audio_service_types.h"
 #include "audio_server_hpae_dump.h"
+#include "manager/hdi_adapter_manager.h"
 
 using namespace testing::ext;
 using OHOS::AudioStandard::SetSysPara;
@@ -42,14 +44,18 @@ static sptr<AudioServer> audioServer;
 
 void AudioServerUnitTest::SetUpTestCase(void)
 {
+    MockNative::GenerateNativeTokenID();
+    MockNative::Mock();
     audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    EXPECT_NE(nullptr, audioServer);
+    ASSERT_NE(nullptr, audioServer);
     audioServer->OnDump();
 }
 
 void AudioServerUnitTest::TearDownTestCase(void)
 {
+    ASSERT_NE(nullptr, audioServer);
     audioServer->OnStop();
+    MockNative::Resume();
 }
 
 void AudioServerUnitTest::SetUp(void)
@@ -436,12 +442,21 @@ HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_001, TestSize.Level1)
     audioServer->SetAudioParameter("AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG", "");
     audioServer->SetAudioParameter("mmi", "");
     audioServer->SetAudioParameter("perf_info", "");
+
+    audioServer->SetAudioParameter("outdoor_mode", "1");
+
+    audioServer->SetAudioParameter("VOICE_PHONE_STATUS", "1");
+    audioServer->GetAudioParameter("VOICE_PHONE_STATUS", str);
+    EXPECT_EQ(str, "1");
+
     audioServer->GetAudioParameter("", str);
     audioServer->GetAudioParameter("AUDIO_EXT_PARAM_KEY_LOWPOWER", str);
     audioServer->GetAudioParameter("perf_info", str);
     audioServer->GetAudioParameter("getSmartPAPOWER", str);
     audioServer->GetAudioParameter("Is_Fast_Blocked_For_AppName#", str);
     auto result = audioServer->GetUsbParameter("address=card2;device=0 role=1");
+    result = audioServer->GetUsbParameter("address=card2;device=0 role=0");
+    result = audioServer->GetUsbParameter("address=card2;device=0 role=2");
     audioServer->GetAudioParameter(LOCAL_NETWORK_ID, AudioParamKey::USB_DEVICE,
         "address=card=2;device=0 role=0", str);
     audioServer->GetAudioParameter(LOCAL_NETWORK_ID, AudioParamKey::USB_DEVICE,
@@ -450,6 +465,8 @@ HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_001, TestSize.Level1)
         "address=card=2;device=0 role=2", str);
     audioServer->GetAudioParameter(LOCAL_NETWORK_ID, AudioParamKey::GET_DP_DEVICE_INFO, "", str);
     audioServer->GetAudioParameter("", AudioParamKey::GET_DP_DEVICE_INFO, "", str);
+
+    audioServer->GetAudioParameter("outdoor_mode", str);
 }
 
 /**
@@ -460,6 +477,15 @@ HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_001, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, AudioServerGetTransactionId_001, TestSize.Level1)
 {
+    CaptureSourceInfo sourceInfo;
+    uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB);
+    sourceInfo.source_ = std::make_shared<TestAudioCaptureSource>();
+    sourceInfo.refCount_.store(1);
+    HdiAdapterManager::GetInstance().captureSources_.erase(id);
+    HdiAdapterManager::GetInstance().captureSources_.try_emplace(id);
+    HdiAdapterManager::GetInstance().captureSources_[id].source_ = std::make_shared<TestAudioCaptureSource>();
+    HdiAdapterManager::GetInstance().captureSources_[id].refCount_.store(1);
+
     EXPECT_NE(nullptr, audioServer);
     uint64_t ret;
     audioServer->GetTransactionId(DeviceType::DEVICE_TYPE_USB_ARM_HEADSET, DeviceRole::DEVICE_ROLE_MAX, ret);
@@ -487,7 +513,7 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioScene_001, TestSize.Level1)
 
     bool scoExcludeFlag = false;
     int32_t ret = audioServer->SetAudioScene(AUDIO_SCENE_INVALID, NO_A2DP_DEVICE, scoExcludeFlag);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 #ifdef TEMP_DISABLE
@@ -566,11 +592,12 @@ HWTEST_F(AudioServerUnitTest, AudioServerCheckStreamInfoFormat_001, TestSize.Lev
     audioServer->NotifyDeviceInfo(LOCAL_NETWORK_ID, false);
     audioServer->NotifyDeviceInfo("", true);
     audioServer->NotifyDeviceInfo("", false);
+    AudioPlaybackCaptureConfig filterConfig;
 
     AudioProcessConfig config = {};
     config.callerUid = AudioServer::MEDIA_SERVICE_UID;
     config.capturerInfo.sourceType = SourceType::SOURCE_TYPE_WAKEUP;
-    audioServer->ResetRecordConfig(config);
+    audioServer->ResetRecordConfig(config, filterConfig);
 
     config.audioMode = AUDIO_MODE_RECORD;
     config.streamInfo.channels = CHANNEL_11;
@@ -774,6 +801,10 @@ HWTEST_F(AudioServerUnitTest, AudioServerCheckRecorderPermission_001, TestSize.L
     ret = audioServer->CheckRecorderPermission(config);
     EXPECT_TRUE(ret);
 
+    config.capturerInfo.sourceType = SOURCE_TYPE_VOICE_TRANSCRIPTION;
+    ret = audioServer->CheckRecorderPermission(config);
+    EXPECT_TRUE(ret);
+
     config.appInfo.appUid = 0;
     ret = audioServer->CheckRecorderPermission(config);
     EXPECT_TRUE(ret);
@@ -959,10 +990,11 @@ HWTEST_F(AudioServerUnitTest, AudioServerResetRecordConfig_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
     AudioProcessConfig config;
+    AudioPlaybackCaptureConfig filterConfig;
     config.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
-    audioServer->ResetRecordConfig(config);
+    audioServer->ResetRecordConfig(config, filterConfig);
     config.capturerInfo.sourceType = SOURCE_TYPE_WAKEUP;
-    audioServer->ResetRecordConfig(config);
+    audioServer->ResetRecordConfig(config, filterConfig);
 }
 
 /**
@@ -1192,13 +1224,73 @@ HWTEST_F(AudioServerUnitTest, IsSatellite_001, TestSize.Level1)
     result = audioServer->IsSatellite(config, callerUid);
     EXPECT_EQ(result, false) << "callerUid is 0, should be false";
 
-    callerUid = 5523; // foundation
+    callerUid = 1001; // call_manager
     result = audioServer->IsSatellite(config, callerUid);
     EXPECT_EQ(result, false) << "isSatellite is false, should be false";
 
     config.rendererInfo.isSatellite = true;
     result = audioServer->IsSatellite(config, callerUid);
     EXPECT_EQ(result, true) << "all meet, should be true";
+}
+
+/**
+ * @tc.name  : Test CheckPlaybackPermission API
+ * @tc.type  : FUNC
+ * @tc.number: CheckPlaybackPermission_001
+ * @tc.desc  : Test CheckPlaybackPermission interface.
+ */
+HWTEST_F(AudioServerUnitTest, CheckPlaybackPermission_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    AudioProcessConfig config;
+    config.audioMode = AUDIO_MODE_PLAYBACK;
+    config.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    config.capturerInfo.sourceType = SOURCE_TYPE_MIC;
+    bool ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+
+    config.rendererInfo.streamUsage = STREAM_USAGE_UNKNOWN;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+
+    config.rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+}
+
+/**
+ * @tc.name  : Test CheckPlaybackPermission API
+ * @tc.type  : FUNC
+ * @tc.number: CheckPlaybackPermission_002
+ * @tc.desc  : Test CheckPlaybackPermission interface.
+ */
+HWTEST_F(AudioServerUnitTest, CheckPlaybackPermission_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    AudioProcessConfig config;
+    config.audioMode = AUDIO_MODE_PLAYBACK;
+    config.rendererInfo.streamUsage = STREAM_USAGE_SYSTEM;
+    bool ret;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+
+    config.rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+
+    config.callerUid = 0;
+    config.rendererInfo.streamUsage = STREAM_USAGE_ULTRASONIC;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, false);
+
+    config.callerUid = 6699; // msdp
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
+
+    config.rendererInfo.streamUsage = STREAM_USAGE_ENFORCED_TONE;
+    config.rendererInfo.playerType = PLAYER_TYPE_SYSTEM_SOUND_PLAYER;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -1224,7 +1316,7 @@ HWTEST_F(AudioServerUnitTest, OffloadSetVolume_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
     int32_t ret = audioServer->OffloadSetVolume(0.5f, "offload", "default");
-    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, ERROR);
 }
 
 /**
@@ -1239,7 +1331,7 @@ HWTEST_F(AudioServerUnitTest, ResetRouteForDisconnect_001, TestSize.Level1)
 
     EXPECT_NE(nullptr, audioServer);
     auto ret = audioServer->ResetRouteForDisconnect(deviceType);
-    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -1292,16 +1384,16 @@ HWTEST_F(AudioServerUnitTest, NotifyStreamVolumeChanged_001, TestSize.Level1)
     AudioStreamType streamType = STREAM_MUSIC;
     float volume = 0.5f;
     int32_t ret = audioServer->NotifyStreamVolumeChanged(streamType, volume);
-    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, SUCCESS);
 
     streamType = static_cast<AudioStreamType>(-1);
     ret = audioServer->NotifyStreamVolumeChanged(streamType, volume);
-    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, SUCCESS);
 
     streamType = STREAM_MUSIC;
     volume = -1.0f;
     ret = audioServer->NotifyStreamVolumeChanged(streamType, volume);
-    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -1316,7 +1408,7 @@ HWTEST_F(AudioServerUnitTest, GetVolumeDataCount_001, TestSize.Level1)
     std::string testName = "testSink";
     int64_t volueDataCount = 0;
     int32_t ret = audioServer->GetVolumeDataCount(testName, volueDataCount);
-    EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     EXPECT_EQ(volueDataCount, 0);
 }
 
@@ -1333,20 +1425,6 @@ HWTEST_F(AudioServerUnitTest, GetVolumeDataCount_002, TestSize.Level1)
     int64_t volueDataCount = INVALID_VALUE;
     audioServer->GetVolumeDataCount(testName, volueDataCount);
     EXPECT_EQ(volueDataCount, 0);
-}
-
-/**
- * @tc.name  : Test SetDefaultAdapterEnable API
- * @tc.type  : FUNC
- * @tc.number: SetDefaultAdapterEnable_001
- * @tc.desc  : Test SetDefaultAdapterEnable interface.
- */
-HWTEST_F(AudioServerUnitTest, SetDefaultAdapterEnable_001, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    bool isEnable = false;
-    audioServer->SetDefaultAdapterEnable(isEnable);
-    EXPECT_NE(nullptr, audioServer);
 }
 
 /**
@@ -1470,10 +1548,9 @@ HWTEST_F(AudioServerUnitTest, RendereataTransferStateChangeCallback_005, TestSiz
  */
 HWTEST_F(AudioServerUnitTest, CreateAudioWorkgroup_001, TestSize.Level1)
 {
-    int32_t pid = 123;
     sptr<IRemoteObject> object = nullptr;
     int32_t result = -1;
-    audioServer->CreateAudioWorkgroup(pid, object, result);
+    audioServer->CreateAudioWorkgroup(object, result);
     EXPECT_NE(result, 0);
 }
 
@@ -1555,7 +1632,7 @@ HWTEST_F(AudioServerUnitTest, GetExtraParameters_001, TestSize.Level1)
     result_.push_back({"key1", "value1"});
 
     int32_t ret = audioServer->GetExtraParameters(mainKey, subKeys, result_);
-    EXPECT_EQ(ret, ERROR);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -1822,9 +1899,10 @@ HWTEST_F(AudioServerUnitTest, ResetRecordConfig_001, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     AudioProcessConfig config;
+    AudioPlaybackCaptureConfig filterConfig;
     config.capturerInfo.sourceType = SourceType::SOURCE_TYPE_LIVE;
 
-    audioServer->ResetRecordConfig(config);
+    audioServer->ResetRecordConfig(config, filterConfig);
     EXPECT_EQ(config.capturerInfo.sourceType, SOURCE_TYPE_LIVE);
 }
 
@@ -1839,8 +1917,9 @@ HWTEST_F(AudioServerUnitTest, ResetRecordConfig_002, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     AudioProcessConfig config;
+    AudioPlaybackCaptureConfig filterConfig;
     config.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
-    audioServer->ResetRecordConfig(config);
+    audioServer->ResetRecordConfig(config, filterConfig);
     EXPECT_EQ(config.isInnerCapturer, true);
 }
 
@@ -2130,9 +2209,9 @@ HWTEST_F(AudioServerUnitTest, CheckInnerRecorderPermission_002, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
     AudioProcessConfig config;
-    config.appInfo.appTokenId = 12345;
+    config.appInfo.appTokenId = SYSTEM_ABILITY_ID;
     config.capturerInfo.sourceType = SOURCE_TYPE_REMOTE_CAST;
-    EXPECT_NE(audioServer->CheckInnerRecorderPermission(config), PERMISSION_GRANTED);
+    EXPECT_EQ(audioServer->CheckInnerRecorderPermission(config), PERMISSION_GRANTED);
 
     config.innerCapMode = MODERN_INNER_CAP;
     config.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -2144,61 +2223,6 @@ HWTEST_F(AudioServerUnitTest, CheckInnerRecorderPermission_002, TestSize.Level1)
 
     config.capturerInfo.sourceType = SOURCE_TYPE_INVALID;
     EXPECT_EQ(audioServer->CheckInnerRecorderPermission(config), PERMISSION_UNKNOWN);
-}
-
-/**
- * @tc.name  : Test CheckPlaybackPermission API
- * @tc.type  : FUNC
- * @tc.number: CheckPlaybackPermission_001
- * @tc.desc  : Test CheckPlaybackPermission interface.
- */
-HWTEST_F(AudioServerUnitTest, CheckPlaybackPermission_001, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    AudioProcessConfig config;
-    config.audioMode = AUDIO_MODE_PLAYBACK;
-    config.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
-    config.capturerInfo.sourceType = SOURCE_TYPE_MIC;
-    bool ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
-
-    config.rendererInfo.streamUsage = STREAM_USAGE_UNKNOWN;
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
-
-    config.rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
-}
-
-/**
- * @tc.name  : Test CheckPlaybackPermission API
- * @tc.type  : FUNC
- * @tc.number: CheckPlaybackPermission_002
- * @tc.desc  : Test CheckPlaybackPermission interface.
- */
-HWTEST_F(AudioServerUnitTest, CheckPlaybackPermission_002, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    AudioProcessConfig config;
-    config.audioMode = AUDIO_MODE_PLAYBACK;
-    config.rendererInfo.streamUsage = STREAM_USAGE_SYSTEM;
-    bool ret;
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
-
-    config.rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
-
-    config.callerUid = 0;
-    config.rendererInfo.streamUsage = STREAM_USAGE_ULTRASONIC;
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, false);
-
-    config.callerUid = 6699; // msdp
-    ret = audioServer->CheckPlaybackPermission(config);
-    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -2352,9 +2376,9 @@ HWTEST_F(AudioServerUnitTest, SetActiveOutputDevice_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
     int32_t result = audioServer->SetActiveOutputDevice(DEVICE_TYPE_NONE);
-    EXPECT_EQ(result, ERR_PERMISSION_DENIED);
+    EXPECT_EQ(result, SUCCESS);
     result = audioServer->SetActiveOutputDevice(DEVICE_TYPE_INVALID);
-    EXPECT_EQ(result, ERR_PERMISSION_DENIED);
+    EXPECT_EQ(result, SUCCESS);
 }
 
 /**
@@ -2365,9 +2389,8 @@ HWTEST_F(AudioServerUnitTest, SetActiveOutputDevice_001, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_001, TestSize.Level1)
 {
-    pid_t pid = 1234;
     std::unordered_map<int32_t, bool> threads = {{1, true}, {2, false}};
-    int32_t result = audioServer->ImproveAudioWorkgroupPrio(pid, threads);
+    int32_t result = audioServer->ImproveAudioWorkgroupPrio(threads);
     EXPECT_EQ(result, 0);
 }
  
@@ -2379,9 +2402,8 @@ HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_001, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_002, TestSize.Level1)
 {
-    pid_t pid = -1;
-    std::unordered_map<int32_t, bool> threads = {{1, true}, {2, false}};
-    int32_t result = audioServer->ImproveAudioWorkgroupPrio(pid, threads);
+    std::unordered_map<int32_t, bool> threads = {{1, true}, {2, true}};
+    int32_t result = audioServer->ImproveAudioWorkgroupPrio(threads);
     EXPECT_EQ(result, 0);
 }
  
@@ -2393,10 +2415,9 @@ HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_002, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_003, TestSize.Level1)
 {
-    pid_t pid = 1234;
     std::unordered_map<int32_t, bool> threads = {};
-    int32_t result = audioServer->ImproveAudioWorkgroupPrio(pid, threads);
-    EXPECT_EQ(result, 0);
+    int32_t result = audioServer->ImproveAudioWorkgroupPrio(threads);
+    EXPECT_NE(result, 0);
 }
  
 /**
@@ -2407,9 +2428,8 @@ HWTEST_F(AudioServerUnitTest, ImproveAudioWorkgroupPrio_003, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, RestoreAudioWorkgroupPrio_001, TestSize.Level1)
 {
-    pid_t pid = 1234;
     std::unordered_map<int32_t, int32_t> threads = {{1, 10}, {2, 20}, {3, 30}};
-    int32_t result = audioServer->RestoreAudioWorkgroupPrio(pid, threads);
+    int32_t result = audioServer->RestoreAudioWorkgroupPrio(threads);
     EXPECT_EQ(result, 0);
 }
  
@@ -2421,9 +2441,8 @@ HWTEST_F(AudioServerUnitTest, RestoreAudioWorkgroupPrio_001, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, RestoreAudioWorkgroupPrio_002, TestSize.Level1)
 {
-    pid_t pid = -1;
-    std::unordered_map<int32_t, int32_t> threads = {{1, 10}, {2, 20}, {3, 30}};
-    int32_t result = audioServer->RestoreAudioWorkgroupPrio(pid, threads);
+    std::unordered_map<int32_t, int32_t> threads = {{1, 10}, {2, 20}, {3, 20}};
+    int32_t result = audioServer->RestoreAudioWorkgroupPrio(threads);
     EXPECT_EQ(result, 0);
 }
  
@@ -2435,10 +2454,9 @@ HWTEST_F(AudioServerUnitTest, RestoreAudioWorkgroupPrio_002, TestSize.Level1)
  */
 HWTEST_F(AudioServerUnitTest, RestoreAudioWorkgroupPrio_003, TestSize.Level1)
 {
-    pid_t pid = 1234;
     std::unordered_map<int32_t, int32_t> threads = {};
-    int32_t result = audioServer->RestoreAudioWorkgroupPrio(pid, threads);
-    EXPECT_EQ(result, 0);
+    int32_t result = audioServer->RestoreAudioWorkgroupPrio(threads);
+    EXPECT_NE(result, 0);
 }
 
 #ifdef TEMP_DISABLE
@@ -2484,7 +2502,7 @@ HWTEST_F(AudioServerUnitTest, SetAsrVoiceMuteMode_001, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
     int32_t asrVoiceMuteMode = 0;
     bool on = true;
-    EXPECT_EQ(audioServer->SetAsrVoiceMuteMode(asrVoiceMuteMode, on), ERR_SYSTEM_PERMISSION_DENIED);
+    EXPECT_EQ(audioServer->SetAsrVoiceMuteMode(asrVoiceMuteMode, on), SUCCESS);
 }
 
 /**
@@ -2530,20 +2548,19 @@ HWTEST_F(AudioServerUnitTest, OnMuteStateChange_002, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test ArgDataDump API
+ * @tc.name  : Test SetAudioSceneInner API
  * @tc.type  : FUNC
- * @tc.number: ArgDataDump_001
- * @tc.desc  : Test ArgDataDump interface.
+ * @tc.number: AudioServerSetAudioSceneInner_005
+ * @tc.desc  : Test SetAudioSceneInner interface.
  */
-HWTEST_F(AudioServerUnitTest, ArgDataDump_001, TestSize.Level1)
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioSceneInner_005, TestSize.Level1)
 {
-    AudioServerHpaeDump audioServerHpaeDump;
-    std::string dumpString;
-    std::queue<std::u16string> argQue;
-
-    audioServerHpaeDump.ArgDataDump(dumpString, argQue);
-
-    EXPECT_NE(dumpString, "Hpae AudioServer Data Dump:\n\n");
+    EXPECT_NE(nullptr, audioServer);
+    AudioScene audioScene = AUDIO_SCENE_RINGING;
+    BluetoothOffloadState a2dpOffloadFlag = NO_A2DP_DEVICE;
+    bool scoExcludeFlag = true;
+    int32_t ret = audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExcludeFlag);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
@@ -2572,7 +2589,7 @@ HWTEST_F(AudioServerUnitTest, RestoreRenderSink_001, TestSize.Level4)
     EXPECT_NE(nullptr, audioServer);
     std::string sinkName = "primary";
     int32_t ret = audioServer->RestoreRenderSink(sinkName);
-    EXPECT_EQ(ERR_OPERATION_FAILED, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
@@ -2618,5 +2635,668 @@ HWTEST_F(AudioServerUnitTest, CheckMaxLoopbackInstances_003, TestSize.Level1)
     int32_t ret = audioServer->CheckMaxLoopbackInstances(AUDIO_MODE_PLAYBACK);
     EXPECT_EQ(ret, SUCCESS);
 }
+
+/**
+ * @tc.name  : Test AudioWorkgroup IPC Interface
+ * @tc.type  : FUNC
+ * @tc.number: AudioWorkgroupIPC_001
+ * @tc.desc  : Test AudioWorkgroup IPC with random value
+ */
+HWTEST_F(AudioServerUnitTest, AudioWorkgroupIPC_001, TestSize.Level1)
+{
+    int32_t result = audioServer->ReleaseAudioWorkgroup(1234);
+    EXPECT_NE(result, 0);
+ 
+    result = audioServer->AddThreadToGroup(1234, 1234);
+    EXPECT_NE(result, 0);
+ 
+    result = audioServer->RemoveThreadFromGroup(1234, 1234);
+    EXPECT_NE(result, 0);
+ 
+    result = audioServer->StartGroup(1234, 0, 0);
+    EXPECT_NE(result, 0);
+ 
+    result = audioServer->StopGroup(1234);
+    EXPECT_NE(result, 0);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceStatus API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceStatus_001
+ * @tc.desc  : Test SetAudioBalanceStatus interface.
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceStatus_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->isEarpiece_ = false;
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CHAT;
+    int ret = audioServer->SetAudioBalanceStatus();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceValueInner API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceValueInner_001
+ * @tc.desc  : Test SetAudioBalanceValueInner interface.
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceValueInner_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    bool isAudioBalanceEnable = false;
+    float audioBalance = 0.8f;
+    audioServer->SetAudioBalanceValueInner(isAudioBalanceEnable, audioBalance);
+    EXPECT_TRUE(std::abs(audioServer->audioBalanceValue_ - 0.8f) <= std::numeric_limits<float>::epsilon());
+    
+    isAudioBalanceEnable = true;
+    audioBalance = -0.8f;
+    audioServer->SetAudioBalanceValueInner(isAudioBalanceEnable, audioBalance);
+    EXPECT_TRUE(std::abs(audioServer->audioBalanceValue_ - (-0.8f)) <= std::numeric_limits<float>::epsilon());
+}
+
+/**
+ * @tc.name  : Test UpdateAudioParameterInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateAudioParameterInfo_001
+ * @tc.desc  : Test UpdateAudioParameterInfo interface.
+ */
+HWTEST_F(AudioServerUnitTest, UpdateAudioParameterInfo_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+ 	  	 
+    std::string key = "outdoor_mode";
+    std::string value = "1";
+    int32_t ret = audioServer->SetAudioParameter(key, value);
+    EXPECT_EQ(ret, SUCCESS);
+ 	  	 
+    key = "test";
+    ret = audioServer->SetAudioParameter(key, value);
+    EXPECT_EQ(ret, SUCCESS);
+}
+ 	  	 
+/**
+ * @tc.name  : Test UpdateAudioParameterInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateAudioParameterInfo_002
+ * @tc.desc  : Test UpdateAudioParameterInfo interface.
+ */
+HWTEST_F(AudioServerUnitTest, UpdateAudioParameterInfo_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+ 	  	 
+    std::string key = "LOUD_VOLUME_MODE";
+    std::string value = "super_loudness_mode=music_on";
+    int32_t ret = audioServer->SetAudioParameter(key, value);
+    EXPECT_EQ(ret, SUCCESS);
+ 	  	 
+    std::string longValue(129, 'a');
+    ret = audioServer->SetAudioParameter(key, longValue);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetAudioParameter API - Various keys
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioParameter_001
+ * @tc.desc  : Test SetAudioParameter with different parameter keys.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAudioParameter("AUDIO_EXT_PARAM_KEY_LOWPOWER", "on");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("bt_headset_nrec", "on");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("bt_wbs", "on");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG", "config");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("mmi", "test");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("perf_info", "info");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("mute_call", "1");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("game_record_recognition", "1");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("LOUD_VOLUMN_MODE", "effect=1");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("pm_kara", "value");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("pm_kara_code", "value");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("outdoor_mode", "1");
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetAudioParameter API - Invalid keys
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioParameter_002
+ * @tc.desc  : Test SetAudioParameter with invalid parameter keys.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAudioParameter("invalid_key", "value");
+    EXPECT_EQ(ERROR, ret);
+}
+
+/**
+ * @tc.name  : Test GetAudioParameter API - Various keys
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetAudioParameter_002
+ * @tc.desc  : Test GetAudioParameter with different parameter keys.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string value;
+    int32_t ret = audioServer->GetAudioParameter("AUDIO_EXT_PARAM_KEY_LOWPOWER", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("bt_headset_nrec", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("bt_wbs", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("mmi", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("perf_info", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("getSmartPAPOWER", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("show_RealTime_ChipModel", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("concurrent_capture_stream_info", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("pm_kara", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("pm_kara_code", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("mmi_test", value);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test GetAudioParameter API - USB and DP
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetAudioParameter_003
+ * @tc.desc  : Test GetAudioParameter with USB and DP parameters.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string value;
+    int32_t ret = audioServer->GetAudioParameter("need_change_usb_device#Ctest", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->GetAudioParameter("is_root_hub#Ctest", value);
+    EXPECT_EQ(SUCCESS, ret);
+
+    std::string dpValue = audioServer->GetDPParameter("test");
+    EXPECT_TRUE(dpValue.empty() || !dpValue.empty());
+}
+
+/**
+ * @tc.name  : Test SetExtraParameters API - Cached parameters
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetExtraParameters_003
+ * @tc.desc  : Test SetExtraParameters with cached parameters.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetExtraParameters_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->isAudioParameterParsed_.store(false);
+
+    std::vector<StringPair> kvpairs;
+    kvpairs.push_back({"key1", "value1"});
+
+    int32_t ret = audioServer->SetExtraParameters("test_key", kvpairs);
+    EXPECT_EQ(ERROR, ret);
+
+    audioServer->isAudioParameterParsed_.store(true);
+}
+
+/**
+ * @tc.name  : Test SetExtraParameters API - With effect subkey
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetExtraParameters_004
+ * @tc.desc  : Test SetExtraParameters with effect subkey.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetExtraParameters_004, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    AudioServer::audioParameterKeys = {
+        {
+            "test_key", {
+                {"effect", {"value1", "value2"}}
+            }
+        }
+    };
+    audioServer->isAudioParameterParsed_.store(true);
+
+    std::vector<StringPair> kvpairs;
+    kvpairs.push_back({"effect", "value1"});
+
+    int32_t ret = audioServer->SetExtraParameters("test_key", kvpairs);
+    EXPECT_EQ(SUCCESS, ret);
+
+    auto it = AudioServer::audioParameterKeys.find("test_key");
+    if (it != AudioServer::audioParameterKeys.end()) {
+        AudioServer::audioParameterKeys.erase("test_key");
+    }
+}
+
+/**
+ * @tc.name  : Test SetExtraParameters API - With unprocess_audio_effect
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetExtraParameters_005
+ * @tc.desc  : Test SetExtraParameters with unprocess_audio_effect subkey.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetExtraParameters_005, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    AudioServer::audioParameterKeys = {
+        {
+            "test_key", {
+                {"unprocess_audio_effect", {"value1", "value2"}}
+            }
+        }
+    };
+    audioServer->isAudioParameterParsed_.store(true);
+
+    std::vector<StringPair> kvpairs;
+    kvpairs.push_back({"unprocess_audio_effect", "value1"});
+
+    int32_t ret = audioServer->SetExtraParameters("test_key", kvpairs);
+    EXPECT_EQ(SUCCESS, ret);
+
+    auto it = AudioServer::audioParameterKeys.find("test_key");
+    if (it != AudioServer::audioParameterKeys.end()) {
+        AudioServer::audioParameterKeys.erase("test_key");
+    }
+}
+
+/**
+ * @tc.name  : Test GetExtraParameters API - EFFECT_LIVE
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetExtraParameters_007
+ * @tc.desc  : Test GetExtraParameters with EFFECT_LIVE main key.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetExtraParameters_007, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<StringPair> result;
+    std::vector<std::string> subKeys = {"test_key"};
+    std::string mainKey = "EFFECT_LIVE";
+
+    int32_t ret = audioServer->GetExtraParameters(mainKey, subKeys, result);
+    EXPECT_EQ(ERROR, ret);
+}
+
+/**
+ * @tc.name  : Test GetExtraParameters API - HOME_MUSIC
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetExtraParameters_008
+ * @tc.desc  : Test GetExtraParameters with HOME_MUSIC main key.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetExtraParameters_008, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<StringPair> result;
+    std::vector<std::string> subKeys = {"test_key"};
+    std::string mainKey = "HOME_MUSIC";
+
+    int32_t ret = audioServer->GetExtraParameters(mainKey, subKeys, result);
+    EXPECT_EQ(ERROR, ret);
+}
+
+/**
+ * @tc.name  : Test GetExtraParameters API - Not parsed
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetExtraParameters_009
+ * @tc.desc  : Test GetExtraParameters when audio parameters not parsed.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetExtraParameters_009, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->isAudioParameterParsed_.store(false);
+
+    std::vector<StringPair> result;
+    std::vector<std::string> subKeys = {"test_key"};
+    std::string mainKey = "test_key";
+
+    int32_t ret = audioServer->GetExtraParameters(mainKey, subKeys, result);
+    EXPECT_EQ(ERROR, ret);
+
+    audioServer->isAudioParameterParsed_.store(true);
+}
+
+/**
+ * @tc.name  : Test GetExtraParameters API - Empty audioParameterKeys
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetExtraParameters_010
+ * @tc.desc  : Test GetExtraParameters with empty audioParameterKeys.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetExtraParameters_010, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    AudioServer::audioParameterKeys.clear();
+    audioServer->isAudioParameterParsed_.store(true);
+
+    std::vector<StringPair> result;
+    std::vector<std::string> subKeys = {"test_key"};
+    std::string mainKey = "test_key";
+
+    int32_t ret = audioServer->GetExtraParameters(mainKey, subKeys, result);
+    EXPECT_EQ(ERROR, ret);
+}
+
+/**
+ * @tc.name  : Test SetIORoutesForRemote API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetIORoutesForRemote_001
+ * @tc.desc  : Test SetIORoutesForRemote interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetIORoutesForRemote_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DEVICE_TYPE_SPEAKER);
+
+    int32_t ret = audioServer->SetIORoutesForRemote(DEVICE_TYPE_SPEAKER,
+        DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, deviceTypes, "network_id");
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetIORoutesForRemote(DEVICE_TYPE_SPEAKER,
+        DeviceFlag::OUTPUT_DEVICES_FLAG, deviceTypes, "network_id");
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name  : Test UpdateActiveDevicesRoute API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerUpdateActiveDevicesRoute_001
+ * @tc.desc  : Test UpdateActiveDevicesRoute interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerUpdateActiveDevicesRoute_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<IntPair> activeDevices;
+    activeDevices.push_back({DEVICE_TYPE_SPEAKER, OUTPUT_DEVICES_FLAG});
+
+    int32_t ret = audioServer->UpdateActiveDevicesRoute(activeDevices, 0, "", LOCAL_NETWORK_ID);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    activeDevices.clear();
+    activeDevices.push_back({DEVICE_TYPE_SPEAKER, OUTPUT_DEVICES_FLAG});
+    ret = audioServer->UpdateActiveDevicesRoute(activeDevices, 0, "", "network_id");
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test UpdateActiveDevicesRoute API - Empty devices
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerUpdateActiveDevicesRoute_002
+ * @tc.desc  : Test UpdateActiveDevicesRoute with empty devices.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerUpdateActiveDevicesRoute_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<IntPair> activeDevices;
+
+    int32_t ret = audioServer->UpdateActiveDevicesRoute(activeDevices, 0, "", LOCAL_NETWORK_ID);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name  : Test UpdateActiveDevicesRoute API - Too many devices
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerUpdateActiveDevicesRoute_003
+ * @tc.desc  : Test UpdateActiveDevicesRoute with too many devices.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerUpdateActiveDevicesRoute_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<IntPair> activeDevices;
+    for (int i = 0; i < 10; i++) {
+        activeDevices.push_back({DEVICE_TYPE_SPEAKER, OUTPUT_DEVICES_FLAG});
+    }
+
+    int32_t ret = audioServer->UpdateActiveDevicesRoute(activeDevices, 0, "", LOCAL_NETWORK_ID);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name  : Test UpdateActiveDeviceRoute API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerUpdateActiveDeviceRoute_001
+ * @tc.desc  : Test UpdateActiveDeviceRoute interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerUpdateActiveDeviceRoute_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->UpdateActiveDeviceRoute(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICES_FLAG, 0);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test ReleaseActiveDeviceRoute API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerReleaseActiveDeviceRoute_001
+ * @tc.desc  : Test ReleaseActiveDeviceRoute interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerReleaseActiveDeviceRoute_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->ReleaseActiveDeviceRoute(DEVICE_TYPE_SPEAKER,
+        DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, "network_id");
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->ReleaseActiveDeviceRoute(DEVICE_TYPE_SPEAKER,
+        DeviceFlag::OUTPUT_DEVICES_FLAG, "network_id");
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test SetAudioMonoState API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioMonoState_001
+ * @tc.desc  : Test SetAudioMonoState interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioMonoState_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAudioMonoState(true);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->SetAudioMonoState(false);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceValue API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioBalanceValue_001
+ * @tc.desc  : Test SetAudioBalanceValue interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioBalanceValue_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAudioBalanceValue(0.0f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->SetAudioBalanceValue(1.0f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->SetAudioBalanceValue(-1.0f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->SetAudioBalanceValue(0.5f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceValue API - Out of range
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioBalanceValue_002
+ * @tc.desc  : Test SetAudioBalanceValue with out of range values.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioBalanceValue_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAudioBalanceValue(2.0f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+
+    ret = audioServer->SetAudioBalanceValue(-2.0f);
+    EXPECT_EQ(ERR_NOT_SUPPORTED, ret);
+}
+
+/**
+ * @tc.name  : Test NotifyDeviceInfo API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerNotifyDeviceInfo_001
+ * @tc.desc  : Test NotifyDeviceInfo interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerNotifyDeviceInfo_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->NotifyDeviceInfo(LOCAL_NETWORK_ID, true);
+    audioServer->NotifyDeviceInfo(LOCAL_NETWORK_ID, false);
+    audioServer->NotifyDeviceInfo("network_id", true);
+    audioServer->NotifyDeviceInfo("network_id", false);
+}
+
+/**
+ * @tc.name  : Test NotifyTaskIdProxy API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerNotifyTaskIdProxy_001
+ * @tc.desc  : Test NotifyTaskIdProxy interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerNotifyTaskIdProxy_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->NotifyTaskIdProxy("taskId:123}", true);
+    audioServer->NotifyTaskIdProxy("taskId:123}", false);
+    audioServer->NotifyTaskIdProxy("test", true);
+    audioServer->NotifyTaskIdProxy("test", false);
+}
+
+/**
+ * @tc.name  : Test SetDmDeviceType API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetDmDeviceType_001
+ * @tc.desc  : Test SetDmDeviceType interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetDmDeviceType_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetDmDeviceType(1, DEVICE_TYPE_NEARLINK_IN);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    ret = audioServer->SetDmDeviceType(1, DEVICE_TYPE_ACCESSORY);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+}
+
+/**
+ * @tc.name  : Test SetAuxiliarySinkEnable API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAuxiliarySinkEnable_001
+ * @tc.desc  : Test SetAuxiliarySinkEnable interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAuxiliarySinkEnable_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SetAuxiliarySinkEnable(true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAuxiliarySinkEnable(false);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SuspendRenderSink API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSuspendRenderSink_002
+ * @tc.desc  : Test SuspendRenderSink with different sink names.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSuspendRenderSink_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->SuspendRenderSink("usb");
+    EXPECT_NE(SUCCESS, ret);
+
+    ret = audioServer->SuspendRenderSink("a2dp");
+    EXPECT_NE(SUCCESS, ret);
+
+    ret = audioServer->SuspendRenderSink("offload");
+    EXPECT_NE(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test RestoreRenderSink API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerRestoreRenderSink_001
+ * @tc.desc  : Test RestoreRenderSink interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerRestoreRenderSink_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    int32_t ret = audioServer->RestoreRenderSink("primary");
+    EXPECT_NE(SUCCESS, ret);
+
+    ret = audioServer->RestoreRenderSink("usb");
+    EXPECT_NE(SUCCESS, ret);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

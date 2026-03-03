@@ -25,13 +25,14 @@
 #include "audio_group_handle.h"
 #include "audio_module_info.h"
 #include "audio_volume_config.h"
-#include "audio_system_manager.h"
 #include "audio_errors.h"
 #include "audio_device_manager.h"
 #include "audio_affinity_manager.h"
 #include "audio_a2dp_offload_flag.h"
 #include "audio_a2dp_device.h"
 #include "audio_iohandle_map.h"
+#include "audio_connected_device.h"
+#include "audio_stream_change_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -49,9 +50,11 @@ public:
     void NotifyUserSelectionEventToBt(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor,
         StreamUsage streamUsage = STREAM_USAGE_UNKNOWN);
     void NotifyUserDisSelectionEventToBt(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor,
-        bool isSameDevice = false);
+        bool isSameDevice = false, StreamUsage streamUsage = STREAM_USAGE_INVALID);
     void NotifyUserSelectionEventForInput(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor,
         SourceType sourceType = SOURCE_TYPE_INVALID);
+    void NotifyUserSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc);
+    void NotifyUserDisSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc);
 
     bool UpdateDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, const AudioStreamDeviceChangeReasonExt reason,
         const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
@@ -78,18 +81,31 @@ public:
     void UpdateActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag,
         const std::string &deviceName = "", std::string networkId = LOCAL_NETWORK_ID);
     void UpdateActiveDevicesRoute(std::vector<std::pair<InternalDeviceType, DeviceFlag>> &activeDevices,
-        const std::string &deviceName = "");
+        const std::string &deviceName = "", const std::string &networkId = LOCAL_NETWORK_ID);
+    void ReleaseActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag, const std::string &networkId);
     bool IsDeviceInVector(std::shared_ptr<AudioDeviceDescriptor> desc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs);
     void UpdateStreamDeviceMap(std::string source);
     bool IsDeviceInActiveOutputDevices(DeviceType type, bool isRemote);
+    bool IsDeviceInActiveOutputDevices(std::shared_ptr<AudioDeviceDescriptor> desc);
+    void SetAdjustVolumeForZone(int32_t zoneId);
+    int32_t GetAdjustVolumeZoneId();
+    int32_t GetRealUid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
+
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(StreamUsage streamUsage);
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(AudioStreamType streamType);
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume();
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(int32_t appUid);
+    std::shared_ptr<AudioDeviceDescriptor> GetActiveDeviceForVolume(int32_t appUid);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetActiveOutputDevices();
 
 private:
     AudioActiveDevice()
         : audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
         audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
-        audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()) {}
+        audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
+        audioConnectedDevice_(AudioConnectedDevice::GetInstance()) {}
     ~AudioActiveDevice() {}
     void WriteOutputRouteChangeEvent(std::shared_ptr<AudioDeviceDescriptor> &desc,
         const AudioStreamDeviceChangeReason reason);
@@ -97,23 +113,31 @@ private:
     void HandleNegtiveBt(DeviceType deviceType);
     void UpdateVolumeTypeDeviceMap(std::shared_ptr<AudioStreamDescriptor> desc);
     void UpdateStreamUsageDeviceMap(std::shared_ptr<AudioStreamDescriptor> desc);
+    void SortDevicesByPriority(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
+    bool IsAvailableFrontDeviceInVector(
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs);
 
 private:
     std::mutex curOutputDevice_; // lock this mutex to operate currentActiveDevice_
     AudioDeviceDescriptor currentActiveDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_NONE, DEVICE_ROLE_NONE);
     std::mutex curInputDevice_; // lock this mutex to operate currentActiveInputDevice_
     AudioDeviceDescriptor currentActiveInputDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_NONE, DEVICE_ROLE_NONE);
+    int32_t volumeAdjustZoneId_ = 0;
+    std::mutex deviceForVolumeMutex_;
 
     std::string activeBTDevice_;
     std::string activeBTInDevice_;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> activeOutputDevices_;
     std::unordered_map<AudioVolumeType, std::vector<std::shared_ptr<AudioDeviceDescriptor>>> volumeTypeDeviceMap_;
     std::unordered_map<StreamUsage, std::vector<std::shared_ptr<AudioDeviceDescriptor>>> streamUsageDeviceMap_;
+    std::shared_ptr<AudioDeviceDescriptor> defaultOutputDevice_ =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
 
     AudioDeviceManager &audioDeviceManager_;
     AudioAffinityManager &audioAffinityManager_;
     AudioA2dpDevice& audioA2dpDevice_;
     AudioA2dpOffloadFlag& audioA2dpOffloadFlag_;
+    AudioConnectedDevice& audioConnectedDevice_;
 };
 
 }

@@ -68,10 +68,10 @@ void HpaeManagerImpl::DumpSourceInfo(std::string deviceName)
     manager_->DumpSourceInfo(std::move(deviceName));
 }
 
-void HpaeManagerImpl::DumpAllAvailableDevice(HpaeDeviceInfo &devicesInfo)
+void HpaeManagerImpl::DumpAllAvailableDevice()
 {
     CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpAllAvailableDevice(devicesInfo);
+    manager_->DumpAllAvailableDevice();
 }
 
 void HpaeManagerImpl::DumpSinkInputsInfo()
@@ -197,6 +197,13 @@ int32_t HpaeManagerImpl::SuspendAudioDevice(std::string &audioPortName, bool isS
     return manager_->SuspendAudioDevice(audioPortName, isSuspend);
 }
 
+int32_t HpaeManagerImpl::StopAudioPort(const std::string &audioPortName)
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
+        "manager is nullptr");
+    return manager_->StopAudioPort(audioPortName);
+}
+
 bool HpaeManagerImpl::SetSinkMute(const std::string &sinkName, bool isMute, bool isSync)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, false,
@@ -209,6 +216,13 @@ int32_t HpaeManagerImpl::SetSourceOutputMute(int32_t uid, bool setMute)
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
         "manager is nullptr");
     return manager_->SetSourceOutputMute(uid, setMute);
+}
+
+int32_t HpaeManagerImpl::SetSourceOutputMuteByStreamId(int32_t sessionId, bool setMute)
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
+        "manager is nullptr");
+    return manager_->SetSourceOutputMuteByStreamId(sessionId, setMute);
 }
 
 int32_t HpaeManagerImpl::GetAllSinks()
@@ -472,6 +486,12 @@ void HpaeManagerImpl::UpdateParamExtra(const std::string &mainkey, const std::st
     manager_->UpdateParamExtra(mainkey, subkey, value);
 }
 
+void HpaeManagerImpl::HandleBypassSpatializationForStereo(bool bypass)
+{
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->HandleBypassSpatializationForStereo(bypass);
+}
+
 // interfaces for capture effect
 void HpaeManagerImpl::InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
     const EffectChainManagerParam &managerParam,
@@ -589,6 +609,12 @@ void HpaeManagerImpl::DeleteStreamVolumeToEffect(const std::string stringSession
     manager_->DeleteStreamVolumeToEffect(stringSessionID);
 }
 
+bool HpaeManagerImpl::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout)
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
+    return manager_->IsChannelLayoutSupportedForDspEffect(channelLayout);
+}
+
 // interfaces for injector
 void HpaeManagerImpl::UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo)
 {
@@ -615,6 +641,30 @@ int32_t HpaeManagerImpl::PeekAudioData(
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
     return manager_->PeekAudioData(sinkPortIndex, buffer, bufferSize, streamInfo);
+}
+
+void HpaeManagerImpl::UpdateCollaborativeProductId(const std::string &productId)
+{
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->UpdateCollaborativeProductId(productId);
+}
+
+void HpaeManagerImpl::LoadCollaborationConfig()
+{
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->LoadCollaborationConfig();
+}
+
+int32_t HpaeManagerImpl::SetAuxiliarySinkEnable(bool isEnabled)
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, ERROR, "manager is nullptr");
+    return manager_->SetAuxiliarySinkEnable(isEnabled);
+}
+
+void HpaeManagerImpl::TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId)
+{
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->TriggerAppsUidUpdate(streamClassType, sessionId);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

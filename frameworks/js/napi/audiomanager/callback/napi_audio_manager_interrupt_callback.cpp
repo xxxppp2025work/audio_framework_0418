@@ -54,10 +54,11 @@ void NapiAudioManagerInterruptCallback::SaveCallbackReference(const std::string 
     }
     napi_ref callback = nullptr;
     const int32_t refCount = 1;
+    std::string taskName = "NapiAudioManagerInterruptCallback::destroy";
     napi_status status = napi_create_reference(env_, args, refCount, &callback);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, taskName);
     audioManagerInterruptCallbackList_.push_back(cb);
     AUDIO_INFO_LOG("SaveCallbackReference success, list size [%{public}zu]", audioManagerInterruptCallbackList_.size());
 }
@@ -87,6 +88,9 @@ void NapiAudioManagerInterruptCallback::RemoveCallbackReference(const std::strin
     for (auto it = audioManagerInterruptCallbackList_.begin(); it != audioManagerInterruptCallbackList_.end(); ++it) {
         bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
         if (isSameCallback) {
+            napi_status status = napi_delete_reference(env_, (*it)->cb_);
+            (*it)->cb_ = nullptr;
+            CHECK_AND_RETURN_LOG(status == napi_ok, "RemoveCallbackReference: delete reference for callback fail");
             audioManagerInterruptCallbackList_.erase(it);
             AUDIO_INFO_LOG("RemoveCallbackReference success, list size [%{public}zu]",
                 audioManagerInterruptCallbackList_.size());
@@ -102,6 +106,13 @@ void NapiAudioManagerInterruptCallback::RemoveAllCallbackReferences(const std::s
         "RemoveCallbackReference: Unknown callback type: %{public}s", callbackName.c_str());
 
     std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = audioManagerInterruptCallbackList_.begin(); it != audioManagerInterruptCallbackList_.end(); ++it) {
+        napi_status ret = napi_delete_reference(env_, (*it)->cb_);
+        if (ret != napi_ok) {
+            AUDIO_ERR_LOG("RemoveAllCallbackReferences: napi_delete_reference err.");
+        }
+        (*it)->cb_ = nullptr;
+    }
     audioManagerInterruptCallbackList_.clear();
     AUDIO_INFO_LOG("RemoveAllCallbackReference: remove all js callbacks success");
 }
@@ -140,6 +151,7 @@ void NapiAudioManagerInterruptCallback::SafeJsCallbackAudioManagerInterruptWork(
         static_cast<AudioManagerInterruptJsCallback*>(data),
         [](AudioManagerInterruptJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;
@@ -176,7 +188,7 @@ void NapiAudioManagerInterruptCallback::OnJsCallbackAudioManagerInterrupt(
     std::unique_ptr<AudioManagerInterruptJsCallback> &jsCb)
 {
     if (jsCb.get() == nullptr) {
-        AUDIO_ERR_LOG("OnJsCallbackRendererState: jsCb.get() is null");
+        AUDIO_ERR_LOG("OnJsCallbackAudioManagerInterrupt: jsCb.get() is null");
         return;
     }
 

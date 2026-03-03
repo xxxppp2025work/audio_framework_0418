@@ -16,7 +16,13 @@
 #ifndef ST_AUDIO_SYSTEM_MANAGER_H
 #define ST_AUDIO_SYSTEM_MANAGER_H
 
-#include "audio_system_manager_ext.h"
+#include "audio_stream_types.h"
+#include "audio_interrupt_types.h"
+#include "audio_stream_change_info.h"
+#include "audio_interrupt_callback.h"
+#include "audio_routing_manager.h"
+
+#include "audio_workgroup_client_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -28,24 +34,6 @@ namespace AudioStandard {
 class AudioSystemManager {
 public:
     static AudioSystemManager *GetInstance();
-
-    /**
-     * @brief Map volume to HDI.
-     *
-     * @param volume volume value.
-     * @return Returns current volume.
-     * @since 8
-     */
-    static float MapVolumeToHDI(int32_t volume);
-
-    /**
-     * @brief Map volume from HDI.
-     *
-     * @param volume volume value.
-     * @return Returns current volume.
-     * @since 8
-     */
-    static int32_t MapVolumeFromHDI(float volume);
 
     /**
      * @brief Get audio streamType.
@@ -66,7 +54,7 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 8
      */
-    int32_t SetVolume(AudioVolumeType volumeType, int32_t volume, int32_t uid = 0) const;
+    int32_t SetVolume(AudioVolumeType volumeType, int32_t volume, int32_t uid = 0);
 
     /**
      * @brief Set the stream volume.
@@ -78,7 +66,7 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 16
      */
-    int32_t SetVolumeWithDevice(AudioVolumeType volumeType, int32_t volume, DeviceType deviceType) const;
+    int32_t SetVolumeWithDevice(AudioVolumeType volumeType, int32_t volume, DeviceType deviceType);
 
    /**
      * @brief Set the app volume.
@@ -290,7 +278,7 @@ public:
      * in {@link audio_errors.h} otherwise.
      * @since 8
      */
-    int32_t SetMute(AudioVolumeType volumeType, bool mute, const DeviceType &deviceType = DEVICE_TYPE_NONE) const;
+    int32_t SetMute(AudioVolumeType volumeType, bool mute, const DeviceType &deviceType = DEVICE_TYPE_NONE);
 
     /**
      * @brief is stream mute.
@@ -733,6 +721,26 @@ public:
         const std::shared_ptr<VolumeKeyEventCallback> &callback = nullptr);
 
     /**
+     * @brief registers the volume degree callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    int32_t RegisterVolumeDegreeCallback(const int32_t clientPid,
+        const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v = API_11);
+
+    /**
+     * @brief Unregisters the volumeKeyEvent callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    int32_t UnregisterVolumeDegreeCallback(const int32_t clientPid,
+        const std::shared_ptr<VolumeKeyEventCallback> &callback = nullptr);
+
+    /**
      * @brief registers the systemVolumeChange callback listener
      *
      * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
@@ -809,6 +817,15 @@ public:
      * @since 10
      */
     std::string GetSystemSoundUri(const std::string &key);
+
+    /**
+     * @brief Get system sound path
+     *
+     * @param systemSoundType the system sound type
+     * @return Returns the path for the system sound type
+     * @since 23
+     */
+    std::string GetSystemSoundPath(const int32_t systemSoundType);
 
     // Below APIs are added to handle compilation error in call manager
     // Once call manager adapt to new interrupt APIs, this will be removed
@@ -1052,7 +1069,7 @@ public:
      * @return Returns success or not
      * @since 11
      */
-    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support);
+    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support, int32_t volume = 0);
 
     /**
      * @brief Set the absolute volume value for the specified Bluetooth device
@@ -1069,6 +1086,13 @@ public:
      */
     int32_t SetNearlinkDeviceVolume(const std::string &macAddress, AudioVolumeType volumeType,
         const int32_t volume, const bool updateUi);
+
+    /**
+     * @brief Set nearlink voiceStatus flag
+     *
+     * @return Returns success or not
+     */
+    int32_t SetSleVoiceStatusFlag(bool isSleVoiceStatus);
 
     /**
      * @brief Registers the availbale deviceChange callback listener.
@@ -1149,8 +1173,6 @@ public:
      */
     int32_t DisableSafeMediaVolume();
 
-    static void AudioServerDied(pid_t pid, pid_t uid);
-
     int32_t SetMicrophoneBlockedCallback(const std::shared_ptr<AudioManagerMicrophoneBlockedCallback>& callback);
     int32_t UnsetMicrophoneBlockedCallback(std::shared_ptr<AudioManagerMicrophoneBlockedCallback> callback = nullptr);
 
@@ -1174,7 +1196,10 @@ public:
 
     std::string GetSelfBundleName(int32_t uid);
 
+    std::string GetSelfBundleName();
+
     int32_t SetQueryClientTypeCallback(const std::shared_ptr<AudioQueryClientTypeCallback> &callback);
+    int32_t SetAncoSourceOutputStreamMute(int32_t uid, bool setMute);
     int32_t SetAudioClientInfoMgrCallback(const std::shared_ptr<AudioClientInfoMgrCallback> &callback);
     int32_t SetAudioVKBInfoMgrCallback(const std::shared_ptr<AudioVKBInfoMgrCallback> &callback);
     int32_t CheckVKBInfo(const std::string &bundleName, bool &isValid);
@@ -1196,23 +1221,23 @@ public:
     int32_t InjectInterruption(const std::string networkId, InterruptEvent &event);
 
     /**
-    * @brief Load the split module for audio stream separation.
-    *
-    * @param splitArgs Specifies the types of audio to be split into different streams.
-    * @param networkId The network identifier of the output device.
-    * @return Returns {@link SUCCESS} if the module is loaded successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    * @since 12
-    */
+     * @brief Load the split module for audio stream separation.
+     *
+     * @param splitArgs Specifies the types of audio to be split into different streams.
+     * @param networkId The network identifier of the output device.
+     * @return Returns {@link SUCCESS} if the module is loaded successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     * @since 12
+     */
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
     /**
-    * @brief Set Custmoized Ring Back Tone mute state.
-    *
-    * @param isMute Specifies whether the Customized Ring Back Tone is muted.
-    * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    */
+     * @brief Set Custmoized Ring Back Tone mute state.
+     *
+     * @param isMute Specifies whether the Customized Ring Back Tone is muted.
+     * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     */
     int32_t SetVoiceRingtoneMute(bool isMute);
 
     /**
@@ -1223,57 +1248,57 @@ public:
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
      * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
      */
-    int32_t SetForegroundList(std::vector<std::string> list);
+    int32_t SetForegroundList(const std::vector<std::string> &list);
 
     /**
-    * @brief Get standby state.
-    *
-    * @param sessionId Specifies which stream to be check.
-    * @param isStandby true means the stream is in standby status.
-    * @param enterStandbyTime Specifies when the stream enter standby status, in MONOTONIC time.
-    * @return Returns {@link SUCCESS} if the operation is successfully.
-    * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-    * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
-    */
+     * @brief Get standby state.
+     *
+     * @param sessionId Specifies which stream to be check.
+     * @param isStandby true means the stream is in standby status.
+     * @param enterStandbyTime Specifies when the stream enter standby status, in MONOTONIC time.
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
+     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     */
     int32_t GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime);
 
     /**
-    * @brief Set App AVSession state change.
-    *
-    * @param uid Specifies uid of app.
-    * @param pid Specifies pid of app.
-    * @param hasSession Specifies whether app has AVSession.
-    * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    */
+     * @brief Set App AVSession state change.
+     *
+     * @param uid Specifies uid of app.
+     * @param pid Specifies pid of app.
+     * @param hasSession Specifies whether app has AVSession.
+     * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     */
     int32_t NotifySessionStateChange(const int32_t uid, const int32_t pid, const bool hasSession);
 
     /**
-    * @brief Set App Freeze state change.
-    *
-    * @param pidList Specifies all pid list to change state.
-    * @param isFreeze Specifies Freeze or Unfreeze state.
-    * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    */
+     * @brief Set App Freeze state change.
+     *
+     * @param pidList Specifies all pid list to change state.
+     * @param isFreeze Specifies Freeze or Unfreeze state.
+     * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     */
     int32_t NotifyFreezeStateChange(const std::set<int32_t> &pidList, const bool isFreeze);
 
     /**
-    * @brief RSS reboot reset all proxy Freeze state change.
-    *
-    * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    */
+     * @brief RSS reboot reset all proxy Freeze state change.
+     *
+     * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     */
     int32_t ResetAllProxy();
 
     /**
-    * @brief Notify process background state.
-    *
-    * @param uid Specifies uid of app.
-    * @param pid Specifies pid of app.
-    * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
-    * in {@link audio_errors.h}.
-    */
+     * @brief Notify process background state.
+     *
+     * @param uid Specifies uid of app.
+     * @param pid Specifies pid of app.
+     * @return Returns {@link SUCCESS} if the settings is successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     */
     int32_t NotifyProcessBackgroundState(const int32_t uid, const int32_t pid);
 
     /**
@@ -1288,22 +1313,22 @@ public:
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     /**
-    * @brief check capture limit
-    *
-    * @param AudioPlaybackCaptureConfig inner capture filter info
-    * @param innerCapId unique identifier of inner capture
-    * @return Returns {@link SUCCESS} if the operation is successfully.
-    * @test
-    */
+     * @brief check capture limit
+     *
+     * @param AudioPlaybackCaptureConfig inner capture filter info
+     * @param innerCapId unique identifier of inner capture
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     * @test
+     */
     int32_t CheckCaptureLimit(const AudioPlaybackCaptureConfig &config, int32_t &innerCapId);
 
     /**
-    * @brief release capture limit
-    *
-    * @param innerCapId unique identifier of inner capture
-    * @return Returns {@link SUCCESS} if the operation is successfully.
-    * @test
-    */
+     * @brief release capture limit
+     *
+     * @param innerCapId unique identifier of inner capture
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     * @test
+     */
     int32_t ReleaseCaptureLimit(int32_t innerCapId);
 #endif
 
@@ -1314,9 +1339,10 @@ public:
 
     int32_t SetVirtualCall(const bool isVirtual);
 
+    bool GetVirtualCall();
+
     int32_t OnVoiceWakeupState(bool state);
 
-    uint16_t GetDmDeviceType() const;
     /**
      * @brief Get the maximum volume level for the specified stream usage.
      *
@@ -1372,7 +1398,7 @@ public:
      * @return Returns current supported audio volume types
      * @since 20
      */
-    std::vector<AudioVolumeType>GetSupportedAudioVolumeTypes();
+    std::vector<AudioVolumeType> GetSupportedAudioVolumeTypes();
 
     /**
      * @brief Get the audioVolumeType that streamUsage belongs.
@@ -1413,183 +1439,131 @@ public:
         const std::shared_ptr<StreamVolumeChangeCallback> &callback = nullptr);
 
     /**
-    * @brief create audio workgroup
-    *
-    * @return Returns id of workgroup. id < 0 if failed.
-    * @test
-    */
+     * @brief create audio workgroup
+     *
+     * @return Returns id of workgroup. id < 0 if failed.
+     * @test
+     */
     int32_t CreateAudioWorkgroup();
 
     /**
-    * @brief release audio workgroup.
-    *
-    * @param workgroupId audio workgroup id.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief release audio workgroup.
+     *
+     * @param workgroupId audio workgroup id.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t ReleaseAudioWorkgroup(int32_t workgroupId);
 
     /**
-    * @brief add thread to audio workgroup.
-    *
-    * @param workgroupId workgroupId audio workgroup id.
-    * @param tokenId the thread id of add workgroupId.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief add thread to audio workgroup.
+     *
+     * @param workgroupId workgroupId audio workgroup id.
+     * @param tokenId the thread id of add workgroupId.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t AddThreadToGroup(int32_t workgroupId, int32_t tokenId);
 
     /**
-    * @brief remove thread to audio workgroup.y
-    *
-    * @param workgroupId workgroupId audio workgroup id.
-    * @param tokenId the thread id of remove workgroupId.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief remove thread to audio workgroup.y
+     *
+     * @param workgroupId workgroupId audio workgroup id.
+     * @param tokenId the thread id of remove workgroupId.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t RemoveThreadFromGroup(int32_t workgroupId, int32_t tokenId);
 
     /**
-    * @brief the deadline workgroup starts to take effect.
-    *
-    * @param workgroupId workgroupId audio workgroup id.
-    * @param startTime timestamp when the deadline task starts to be executed.
-    * @param deadlineTime complete a periodic task within the time specified by deadlineTime.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief the deadline workgroup starts to take effect.
+     *
+     * @param workgroupId workgroupId audio workgroup id.
+     * @param startTime timestamp when the deadline task starts to be executed.
+     * @param deadlineTime complete a periodic task within the time specified by deadlineTime.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t StartGroup(int32_t workgroupId, uint64_t startTime, uint64_t deadlineTime,
         std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
 
     /**
-    * @brief stop the deadline workgroup.
-    *
-    * @param workgroupId workgroupId audio workgroup id.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief stop the deadline workgroup.
+     *
+     * @param workgroupId workgroupId audio workgroup id.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t StopGroup(int32_t workgroupId);
 
     /**
-    * @brief set focus stream type when process volume key event.
-    *
-    * @param volumeType Audio stream type.
-    * @param duration duration time to last or cancel force type.
-    * @return Returns {@link AUDIO_OK} if the operation is successfully.
-    * @test
-    */
+     * @brief set focus stream type when process volume key event.
+     *
+     * @param volumeType Audio stream type.
+     * @param duration duration time to last or cancel force type.
+     * @return Returns {@link AUDIO_OK} if the operation is successfully.
+     * @test
+     */
     int32_t ForceVolumeKeyControlType(AudioVolumeType volumeType, int32_t duration);
 
     /**
-    * @brief set stream volume by sessionId.
-    *
-    * @param sessionId stream sessionId.
-    * @param volume return stream volume.
-    * @return Returns {@link SUCCESS} if the operation is successfully.
-    * @test
-    */
+     * @brief set stream volume by sessionId.
+     *
+     * @param sessionId stream sessionId.
+     * @param volume return stream volume.
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     * @test
+     */
     int32_t GetVolumeBySessionId(const uint32_t &sessionId, float &volume);
 
     /**
-    * @brief clean resouce.
-    * @test
-    */
+     * @brief clean resouce.
+     * @test
+     */
     void CleanUpResource();
 
-    class WorkgroupPrioRecorder {
-    public:
-        WorkgroupPrioRecorder(int32_t grpId);
-        ~WorkgroupPrioRecorder() = default;
-        void SetRestoreByPermission(bool isByPermission);
-        bool GetRestoreByPermission();
-        int32_t GetGrpId();
-        void RecordThreadPrio(int32_t tokenId);
-        int32_t RestoreGroupPrio(bool isByPermission);
-        int32_t RestoreThreadPrio(int32_t tokenId);
-    private:
-        int32_t grpId_;
-        std::unordered_map<int32_t, int32_t> threads_;
-        bool restoreByPermission_;
-        std::mutex workgroupThreadsMutex_;
-    };
+    /**
+     * @brief set stream volume degree.
+     *
+     * @param volumeType Audio stream type.
+     * @param degree volume degree. It must be an integer with the range [0, 100].
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     * @since 21
+     */
+    int32_t SetVolumeDegree(AudioVolumeType volumeType, int32_t degree, int32_t uid = 0);
+
+    /**
+     * @brief get stream volume degree.
+     *
+     * @param volumeType Audio stream type.
+     * @return Returns the volume degree for the specified Audio stream type.
+     * @since 21
+     */
+    int32_t GetVolumeDegree(AudioVolumeType volumeType, int32_t uid = 0);
+
+    /**
+     * @brief get stream min volume degree.
+     *
+     * @param volumeType Audio stream type.
+     * @return Returns the minimum volume degree for the specified Audio stream type.
+     * @since 21
+     */
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType);
+
+    /**
+     * @brief update safe volume by str mode.
+     *
+     * @return Returns {@link SUCCESS} if the operation is successfully.
+     */
+    int32_t UpdateSafeVolumeByStrMode();
+
     std::shared_ptr<WorkgroupPrioRecorder> GetRecorderByGrpId(int32_t grpId);
     int32_t ExecuteAudioWorkgroupPrioImprove(int32_t workgroupId,
         const std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
 
 private:
-    class WakeUpCallbackImpl : public WakeUpSourceCallback {
-    public:
-        WakeUpCallbackImpl(AudioSystemManager *audioSystemManager)
-            :audioSystemManager_(audioSystemManager)
-        {
-        }
-        void OnCapturerState(bool isActive) override
-        {
-            auto callback = audioSystemManager_ -> audioCapturerSourceCallback_;
-            if (callback != nullptr) {
-                callback -> OnCapturerState(isActive);
-            }
-        }
-        void OnWakeupClose() override
-        {
-            auto callback = audioSystemManager_ -> audioWakeUpSourceCloseCallback_;
-            if (callback != nullptr) {
-                callback -> OnWakeupClose();
-            }
-        }
-    private:
-        AudioSystemManager *audioSystemManager_;
-    };
-
-    static constexpr int32_t MAX_VOLUME_LEVEL = 15;
-    static constexpr int32_t MIN_VOLUME_LEVEL = 0;
-    static constexpr int32_t CONST_FACTOR = 100;
-    static const std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> streamTypeMap_;
-
     AudioSystemManager();
     virtual ~AudioSystemManager();
-
-    static std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> CreateStreamMap();
-    static void CreateStreamMap(std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> &streamMap);
-    int32_t GetCallingPid() const;
-    std::string GetSelfBundleName();
-
-    int32_t RegisterWakeupSourceCallback();
-    void OtherDeviceTypeCases(DeviceType deviceType) const;
-    AudioPin GetPinValueForPeripherals(DeviceType deviceType, DeviceRole deviceRole, uint16_t dmDeviceType) const;
-
-    int32_t cbClientId_ = -1;
-    int32_t volumeChangeClientPid_ = -1;
-    AudioRingerMode ringModeBackup_ = RINGER_MODE_NORMAL;
-    std::shared_ptr<AudioManagerDeviceChangeCallback> deviceChangeCallback_ = nullptr;
-    std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
-    std::shared_ptr<AudioRingerModeCallback> ringerModeCallback_ = nullptr;
-    std::shared_ptr<AudioFocusInfoChangeCallback> audioFocusInfoCallback_ = nullptr;
-    std::shared_ptr<AudioDistributedRoutingRoleCallback> audioDistributedRoutingRoleCallback_ = nullptr;
-    std::vector<std::shared_ptr<AudioGroupManager>> groupManagerMap_;
-    std::mutex ringerModeCallbackMutex_;
-    std::mutex groupManagerMapMutex_;
-
-    std::shared_ptr<AudioCapturerSourceCallback> audioCapturerSourceCallback_ = nullptr;
-    std::shared_ptr<WakeUpSourceCloseCallback> audioWakeUpSourceCloseCallback_ = nullptr;
-
-    std::shared_ptr<WakeUpCallbackImpl> remoteWakeUpCallback_;
-
-    class AudioWorkgroupChangeCallbackImpl : public AudioWorkgroupChangeCallback {
-    public:
-        AudioWorkgroupChangeCallbackImpl() {};
-        ~AudioWorkgroupChangeCallbackImpl() {};
-    private:
-        void OnWorkgroupChange(const AudioWorkgroupChangeInfo &info) override;
-    };
-
-    std::mutex startGroupPermissionMapMutex_;
-    std::unordered_map<uint32_t, std::unordered_map<uint32_t, bool>> startGroupPermissionMap_;
-    void OnWorkgroupChange(const AudioWorkgroupChangeInfo &info);
-    bool IsValidToStartGroup(int32_t workgroupId);
-    bool hasSystemPermission_ = false;
-    std::unordered_map<int32_t, std::shared_ptr<WorkgroupPrioRecorder>> workgroupPrioRecorderMap_;
-    std::mutex workgroupPrioRecorderMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

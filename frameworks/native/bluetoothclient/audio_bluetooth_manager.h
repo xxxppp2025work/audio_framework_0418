@@ -61,6 +61,7 @@ public:
     static void DisconnectBluetoothA2dpSource();
     static int32_t SetActiveA2dpDevice(const std::string& macAddress);
     static std::string GetActiveA2dpDevice();
+    static std::string GetActiveA2dpDeviceLocal();
     static int32_t SetDeviceAbsVolume(const std::string& macAddress, int32_t volume);
     static int32_t GetA2dpDeviceStreamInfo(const std::string& macAddress,
         AudioStandard::AudioStreamInfo &streamInfo);
@@ -99,7 +100,6 @@ public:
     }
 
 private:
-    static A2dpSource *a2dpInstance_;
     static std::shared_ptr<AudioA2dpListener> a2dpListener_;
     static int connectionState_;
     static int32_t captureConnectionState_;
@@ -131,8 +131,10 @@ public:
     static void RegisterBluetoothScoListener();
     static void UnregisterBluetoothScoListener();
     static int32_t SetActiveHfpDevice(const std::string &macAddress);
+    static int32_t ClearActiveHfpDevice(const std::string &macAddress);
     static int32_t UpdateActiveHfpDevice(const BluetoothRemoteDevice &device);
     static std::string GetActiveHfpDevice();
+    static std::string GetActiveHfpDeviceLocal();
     static int32_t DisconnectSco();
     static void DisconnectBluetoothHfpSink();
     static void ClearCurrentActiveHfpDevice(const BluetoothRemoteDevice &device);
@@ -147,6 +149,7 @@ public:
     static bool IsVirtualCall();
     static bool IsAudioScoStateConnect();
     static std::string GetAudioScoDeviceMac();
+    static ScoCategory GetScoCategory();
 
 private:
     static ScoCategory JudgeScoCategory();

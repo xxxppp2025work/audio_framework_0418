@@ -23,6 +23,13 @@
 namespace OHOS {
 namespace AudioStandard {
 
+enum AudioByteSize : int32_t {
+    BYTE_SIZE_SAMPLE_U8 = 1,
+    BYTE_SIZE_SAMPLE_S16 = 2,
+    BYTE_SIZE_SAMPLE_S24 = 3,
+    BYTE_SIZE_SAMPLE_S32 = 4,
+};
+
 class AudioSourceClock {
 public:
     AudioSourceClock() {}
@@ -35,10 +42,11 @@ public:
     // can be override for differ method
     virtual uint64_t GetTimestamp(uint32_t __attribute__((unused)) positionInc);
 protected:
-    uint32_t sizePerPos_;
+    uint32_t sizePerPos_ = 0;
     uint32_t sampleRate_ = 0;
     AudioSampleFormat format_ = AudioSampleFormat::INVALID_WIDTH;
     uint32_t channel_ = 0;
+    uint64_t logTimestamp_ = 0;
 
     std::vector<int32_t> sessionIdList_;
     std::mutex clockMtx_;
@@ -59,4 +67,4 @@ private:
 } // namespace AudioStandard
 } // namespace OHOS
 
-#endif // CAPTURER_CLOCK_H
+#endif // AUDIO_SOURCE_CLOCK_H

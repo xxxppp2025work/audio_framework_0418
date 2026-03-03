@@ -488,7 +488,7 @@ HWTEST_F(AudioInterruptServiceUnitTest, DeactivateAudioInterrupt_001, TestSize.L
     zone->audioFocusInfoList.push_back(
         std::make_pair(audioInterrupt, AudioFocuState::ACTIVE));
     audioInterruptService_->zonesMap_[zoneId] = zone;
-    EXPECT_EQ(audioInterruptService_->DeactivateAudioInterrupt(zoneId, audioInterrupt), SUCCESS);
+    EXPECT_EQ(audioInterruptService_->DeactivateAudioInterrupt(zoneId, audioInterrupt).retCode, SUCCESS);
 }
 
 /**
@@ -615,8 +615,8 @@ HWTEST_F(AudioInterruptServiceUnitTest, GetAppState_001, TestSize.Level4)
     pids.push_back (appPid);
     appManager.KillProcessesByPids(pids);
 
-    audioInterruptService_->GetAppState(appPid);
-    EXPECT_TRUE(audioInterruptService_->GetAppState(appPid) != 0);
+    AudioInterruptUtils::GetAppState(appPid);
+    EXPECT_TRUE(AudioInterruptUtils::GetAppState(appPid) != 0);
 }
 
 /**
@@ -804,6 +804,27 @@ HWTEST_F(AudioInterruptServiceUnitTest, AudioInterruptStrategy_001, TestSize.Lev
 
     audioInterruptService_->UpdateMuteAudioFocusStrategy(incomingInterrupt2, incomingInterrupt1, focusEntry);
     EXPECT_EQ(focusEntry.hintType, INTERRUPT_HINT_MUTE);
+}
+
+void AudioInterruptServiceUnitTest::ThreadRun()
+{
+    printf("Thread is running\n");
+}
+
+/**
+* @tc.name  : Test ShouldCallbackToClient_008
+* @tc.number: ShouldCallbackToClient_008
+* @tc.desc  : Test ShouldCallbackToClient_008
+*/
+HWTEST_F(AudioInterruptServiceUnitTest, ShouldCallbackToClient_008, TestSize.Level4)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService_, nullptr);
+
+    audioInterruptService->stopFuture_ = std::async(std::launch::async,
+        &AudioInterruptServiceUnitTest::ThreadRun, this);
+    bool ret = audioInterruptService->stopFuture_.valid();
+    EXPECT_EQ(ret, true);
 }
 
 } // namespace AudioStandard

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,9 +17,11 @@
 #endif
 
 #include "audio_service.h"
+#include "audio_stream_common.h"
 
 #include <thread>
 
+#include "ipc_skeleton.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_utils.h"
@@ -46,21 +48,28 @@ static const int32_t NORMAL_ENDPOINT_RELEASE_DELAY_TIME_MS = 3000; // 3s
 static const uint32_t A2DP_ENDPOINT_RELEASE_DELAY_TIME = 3000; // 3s
 static const uint32_t VOIP_ENDPOINT_RELEASE_DELAY_TIME = 200; // 200ms
 static const uint32_t VOIP_REC_ENDPOINT_RELEASE_DELAY_TIME = 60; // 60ms
+static const uint32_t ARMUSB_ENDPOINT_RELEASE_DELAY_TIME_MS = 0; // 0ms
 static const uint32_t A2DP_ENDPOINT_RE_CREATE_RELEASE_DELAY_TIME = 200; // 200ms
 #endif
+static const uint32_t UPDATE_MUTE_CONTROL_SET_TIME_OUT = 15; // 15s
 static const uint32_t BLOCK_HIBERNATE_CALLBACK_IN_MS = 5000; // 5s
 static const uint32_t RECHECK_SINK_STATE_IN_US = 300000; // 300ms
 static const int32_t MEDIA_SERVICE_UID = 1013;
-static const int32_t RENDERER_STREAM_CNT_PER_UID_LIMIT = 40;
 static const int32_t INVALID_APP_UID = -1;
 static const int32_t INVALID_APP_CREATED_AUDIO_STREAM_NUM = 0;
-static const uint32_t BACKGROUND_CAPTURE_INTERRUPT_TIMEOUT_SEC = 2; //2s
 namespace {
 static inline const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_WAKEUP,
     SOURCE_TYPE_VIRTUAL_CAPTURE,
     SOURCE_TYPE_REMOTE_CAST
+};
+static inline const std::unordered_set<AudioStreamType> workgroupSupportStreamTypeSet_ {
+    STREAM_MUSIC,
+    STREAM_MOVIE,
+    STREAM_SPEECH,
+    STREAM_NAVIGATION,
+    STREAM_VOICE_COMMUNICATION,
 };
 const size_t MAX_FG_LIST_SIZE = 10;
 }
@@ -135,6 +144,29 @@ int32_t AudioService::OnProcessRelease(IAudioProcessStream *process, bool isSwit
     return SUCCESS;
 }
 
+void AudioService::WaitForRelease(const std::string endpointName, const int32_t delayTime)
+{
+    std::unique_lock<std::mutex> processListLock(processListMutex_);
+    CHECK_AND_RETURN_LOG(endpointList_.count(endpointName), "Can't find endpoint %{public}s", endpointName.c_str());
+    if (delayTime != 0) {
+        bool ret = releaseEndpointCV_.wait_for(processListLock, std::chrono::milliseconds(delayTime),
+            [this, endpointName] {
+            std::lock_guard<std::mutex> lock(releaseEndpointMutex_);
+            if (releasingEndpointSet_.count(endpointName)) {
+                AUDIO_INFO_LOG("Release endpoint %{public}s", endpointName.c_str());
+                return false;
+            }
+            AUDIO_INFO_LOG("No need release endpoint: %{public}s", endpointName.c_str());
+            return true;
+        });
+        if (ret) {
+            return;
+        }
+    }
+
+    DelayCallReleaseEndpoint(endpointName);
+}
+
 void AudioService::ReleaseProcess(const std::string endpointName, const int32_t delayTime)
 {
     AUDIO_INFO_LOG("Release endpoint [%{public}s] after %{public}d ms", endpointName.c_str(), delayTime);
@@ -143,25 +175,7 @@ void AudioService::ReleaseProcess(const std::string endpointName, const int32_t 
         releasingEndpointSet_.insert(endpointName);
     }
     auto releaseMidpointThread = [this, endpointName, delayTime] () {
-        std::unique_lock<std::mutex> processListLock(processListMutex_);
-        CHECK_AND_RETURN_LOG(endpointList_.count(endpointName), "Can't find endpoint %{public}s", endpointName.c_str());
-        if (delayTime != 0) {
-            bool ret = releaseEndpointCV_.wait_for(processListLock, std::chrono::milliseconds(delayTime),
-                [this, endpointName] {
-                std::lock_guard<std::mutex> lock(releaseEndpointMutex_);
-                if (releasingEndpointSet_.count(endpointName)) {
-                    AUDIO_INFO_LOG("Release endpoint %{public}s", endpointName.c_str());
-                    return false;
-                }
-                AUDIO_INFO_LOG("No need release endpoint: %{public}s", endpointName.c_str());
-                return true;
-            });
-
-            if (ret) {
-                return;
-            }
-        }
-        this->DelayCallReleaseEndpoint(endpointName);
+        WaitForRelease(endpointName, delayTime);
     };
     std::thread releaseEndpointThread(releaseMidpointThread);
     releaseEndpointThread.detach();
@@ -169,6 +183,9 @@ void AudioService::ReleaseProcess(const std::string endpointName, const int32_t 
 
 int32_t AudioService::GetReleaseDelayTime(std::shared_ptr<AudioEndpoint> endpoint, bool isSwitchStream, bool isRecord)
 {
+    if (isSwitchStream && endpoint->GetDeviceInfo().deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
+        return ARMUSB_ENDPOINT_RELEASE_DELAY_TIME_MS;
+    }
     if (endpoint->GetEndpointType() == AudioEndpoint::EndpointType::TYPE_VOIP_MMAP) {
         return isRecord ? VOIP_REC_ENDPOINT_RELEASE_DELAY_TIME : VOIP_ENDPOINT_RELEASE_DELAY_TIME;
     }
@@ -179,13 +196,24 @@ int32_t AudioService::GetReleaseDelayTime(std::shared_ptr<AudioEndpoint> endpoin
     // An endpoint exists at check process, but it may be destroyed immediately - during the re-create process
     return isSwitchStream ? A2DP_ENDPOINT_RE_CREATE_RELEASE_DELAY_TIME : A2DP_ENDPOINT_RELEASE_DELAY_TIME;
 }
+
+void AudioService::SetEndpointMuteForSwitchDevice(bool isMmap, bool mute)
+{
+    std::lock_guard<std::mutex> lockEndpoint(processListMutex_);
+    // mmap sink can't mute, must mut endpoint
+    CHECK_AND_RETURN(isMmap);
+    for (auto &item : endpointList_) {
+        CHECK_AND_CONTINUE(item.second != nullptr);
+        item.second->SetMuteForSwitchDevice(mute);
+    }
+}
 #endif
 
 void AudioService::DisableLoopback()
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_LOG(deviceManager != nullptr, "local device manager is nullptr!");
+    CHECK_AND_RETURN_LOG(deviceManager != nullptr, "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", "Karaoke_enable=disable");
 }
 
@@ -219,7 +247,7 @@ sptr<IpcStreamInServer> AudioService::GetIpcStream(const AudioProcessConfig &con
         uint32_t sessionId = 0;
         std::shared_ptr<CapturerInServer> capturer = ipcStreamInServer->GetCapturer();
         if (capturer != nullptr && capturer->GetSessionId(sessionId) == SUCCESS) {
-            InsertCapturer(sessionId, capturer); // for all capturers
+            InsertCapturer(sessionId, capturer); // for all renderers
             CheckCaptureSessionMuteState(sessionId, capturer);
         }
     }
@@ -229,6 +257,9 @@ sptr<IpcStreamInServer> AudioService::GetIpcStream(const AudioProcessConfig &con
 
 void AudioService::UpdateMuteControlSet(uint32_t sessionId, bool muteFlag)
 {
+    int32_t xCollieFlag = (1 | 2); // flag 1 generate log file,flag 2 die when timeout, restart server
+    AudioXCollie audioXCollie("AudioService::UpdateMuteControlSet", UPDATE_MUTE_CONTROL_SET_TIME_OUT,
+        nullptr, nullptr, xCollieFlag);
     if (sessionId < MIN_STREAMID || sessionId > MAX_STREAMID) {
         AUDIO_WARNING_LOG("Invalid sessionid %{public}u", sessionId);
         return;
@@ -344,188 +375,6 @@ bool AudioService::InForegroundList(uint32_t uid)
     return false;
 }
 
-void AudioService::SendInterruptEventToAudioService(uint32_t sessionId,
-    InterruptEventInternal interruptEvent)
-{
-    interruptEvent.eventTimestamp = ClockTime::GetCurNano();
-    AUDIO_INFO_LOG("Recive InterruptEvent:[%{public}d] from InterruptService", interruptEvent.hintType);
-    if (interruptEvent.hintType == INTERRUPT_HINT_RESUME) {
-        UpdateResumeInterruptEventMap(sessionId, interruptEvent);
-    }
-    if (interruptEvent.hintType == INTERRUPT_HINT_PAUSE) {
-        UpdatePauseInterruptEventMap(sessionId, interruptEvent);
-    }
-}
-
-bool AudioService::UpdateResumeInterruptEventMap(const uint32_t sessionId,
-    InterruptEventInternal interruptEvent)
-{
-    std::lock_guard<std::mutex> lock(resumeInterruptEventMutex_);
-    auto iter = resumeInterruptEventMap_.find(sessionId);
-    if (iter == resumeInterruptEventMap_.end()) {
-        resumeInterruptEventMap_[sessionId] = interruptEvent;
-    } else {
-        iter->second = interruptEvent;
-    }
-    return true;
-}
-
-bool AudioService::RemoveResumeInterruptEventMap(const uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(resumeInterruptEventMutex_);
-    auto iter = resumeInterruptEventMap_.find(sessionId);
-    if (iter == resumeInterruptEventMap_.end()) {
-        return false;
-    }
-    resumeInterruptEventMap_.erase(sessionId);
-    return true;
-}
-
-bool AudioService::IsStreamInterruptResume(const uint32_t sessionId)
-{
-    InterruptEventInternal interruptEvent;
-    std::lock_guard<std::mutex> lock(resumeInterruptEventMutex_);
-    auto iter = resumeInterruptEventMap_.find(sessionId);
-    if (iter == resumeInterruptEventMap_.end()) {
-        return false;
-    }
-    int64_t stamp = iter->second.eventTimestamp;
-    stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_NS_PER_SECOND;
-    if (stamp <= BACKGROUND_CAPTURE_INTERRUPT_TIMEOUT_SEC) {
-        AUDIO_WARNING_LOG("sessionId:%{public}u Resume Interrupt!!!", sessionId);
-        return true;
-    }
-    resumeInterruptEventMap_.erase(sessionId);
-    return false;
-}
-
-bool AudioService::UpdatePauseInterruptEventMap(const uint32_t sessionId,
-    InterruptEventInternal interruptEvent)
-{
-    std::lock_guard<std::mutex> lock(pauseInterruptEventMutex_);
-    auto iter = pauseInterruptEventMap_.find(sessionId);
-    if (iter == pauseInterruptEventMap_.end()) {
-        pauseInterruptEventMap_[sessionId] = interruptEvent;
-    } else {
-        iter->second = interruptEvent;
-    }
-    return true;
-}
-
-bool AudioService::RemovePauseInterruptEventMap(const uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(pauseInterruptEventMutex_);
-    auto iter = pauseInterruptEventMap_.find(sessionId);
-    if (iter == pauseInterruptEventMap_.end()) {
-        return false;
-    }
-    pauseInterruptEventMap_.erase(sessionId);
-    return true;
-}
-
-bool AudioService::IsStreamInterruptPause(const uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(pauseInterruptEventMutex_);
-    auto iter = pauseInterruptEventMap_.find(sessionId);
-    if (iter == pauseInterruptEventMap_.end()) {
-        return false;
-    }
-    int64_t stamp = iter->second.eventTimestamp;
-    stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_NS_PER_SECOND;
-    if (stamp <= BACKGROUND_CAPTURE_INTERRUPT_TIMEOUT_SEC) {
-        AUDIO_WARNING_LOG("sessionId:%{public}u Pause Interrupt!!!", sessionId);
-        return true;
-    }
-    AUDIO_INFO_LOG("sessionId:%{public}u Pause Timeout!!!", sessionId);
-    return false;
-}
-
-bool AudioService::IsInSwitchStreamMap(uint32_t sessionId, SwitchState &switchState)
-{
-    std::lock_guard<std::mutex> lock(audioSwitchStreamMutex_);
-    switchState = SWITCH_STATE_FINISHED;
-    auto iter = audioSwitchStreamMap_.find(sessionId);
-    CHECK_AND_RETURN_RET_LOG(iter != audioSwitchStreamMap_.end(), false,
-        "can not find switchStream:%{public}u", sessionId);
-    switchState = iter->second;
-    return true;
-}
-
-bool AudioService::UpdateSwitchStreamMap(uint32_t sessionId, SwitchState switchState)
-{
-    std::lock_guard<std::mutex> lock(audioSwitchStreamMutex_);
-    auto iter = audioSwitchStreamMap_.find(sessionId);
-    if (iter == audioSwitchStreamMap_.end()) {
-        audioSwitchStreamMap_[sessionId] = switchState;
-        return true;
-    }
-    iter->second = switchState;
-    return true;
-}
-
-void AudioService::RemoveSwitchStreamMap(uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(audioSwitchStreamMutex_);
-    auto iter = audioSwitchStreamMap_.find(sessionId);
-    if (iter != audioSwitchStreamMap_.end()) {
-        audioSwitchStreamMap_.erase(sessionId);
-    }
-}
-
-bool AudioService::IsBackgroundCaptureAllowed(uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(backgroundCaptureMutex_);
-    auto iter = backgroundCaptureMap_.find(sessionId);
-    if (iter == backgroundCaptureMap_.end()) {
-        return false;
-    }
-    if (iter->second) {
-        AUDIO_WARNING_LOG("sessionId:%{public}u lastBackCap: success", sessionId);
-        return true;
-    }
-    return false;
-}
-
-bool AudioService::UpdateBackgroundCaptureMap(uint32_t sessionId, bool res)
-{
-    std::lock_guard<std::mutex> lock(backgroundCaptureMutex_);
-    auto iter = backgroundCaptureMap_.find(sessionId);
-    if (iter == backgroundCaptureMap_.end()) {
-        backgroundCaptureMap_[sessionId] = res;
-        return true;
-    }
-    iter->second = res;
-    return true;
-}
-
-void AudioService::RemoveBackgroundCaptureMap(uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(backgroundCaptureMutex_);
-    auto iter = backgroundCaptureMap_.find(sessionId);
-    if (iter != backgroundCaptureMap_.end()) {
-        backgroundCaptureMap_.erase(sessionId);
-    }
-}
-
-bool AudioService::NeedRemoveBackgroundCaptureMap(uint32_t sessionId, CapturerState capturerState)
-{
-    SwitchState switchState;
-    if (IsInSwitchStreamMap(sessionId, switchState)) {
-        AUDIO_INFO_LOG("sessionId:%{public}u switchState:%{public}d", sessionId, switchState);
-        if (switchState == SWITCH_STATE_WAITING) {
-            return false;
-        }
-        RemoveSwitchStreamMap(sessionId);
-    }
-    if (IsStreamInterruptPause(sessionId)) {
-        AUDIO_WARNING_LOG ("Pause Interrupt!sessionId:%{public}u state:%{public}d", sessionId, capturerState);
-        if (capturerState == CAPTURER_PAUSED) {
-            RemovePauseInterruptEventMap(sessionId);
-        }
-        return false;
-    }
-    return true;
-}
 
 void AudioService::SaveRenderWhitelist(std::vector<std::string> list)
 {
@@ -541,11 +390,11 @@ void AudioService::SaveRenderWhitelist(std::vector<std::string> list)
 bool AudioService::InRenderWhitelist(const std::string bundleName)
 {
     std::lock_guard<std::mutex> lock(renderWhitelistMutex_);
-    if (renderWhitelist_.find(bundleName) != renderWhitelist_.end()) {
-        AUDIO_INFO_LOG("find hap %{public}s in list!", bundleName.c_str());
-        return true;
-    }
-    return false;
+    CHECK_AND_RETURN_RET_LOG(renderWhitelist_.find(bundleName) != renderWhitelist_.end(),
+        false, "hap %{public}s not in list", bundleName.c_str());
+
+    AUDIO_INFO_LOG("find hap %{public}s in list!", bundleName.c_str());
+    return true;
 }
 
 bool AudioService::UpdateForegroundState(uint32_t appTokenId, bool isActive)
@@ -1017,101 +866,53 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     Trace trace("AudioService::GetAudioProcess for " + std::to_string(config.appInfo.appPid));
     AUDIO_INFO_LOG("GetAudioProcess dump %{public}s", ProcessConfig::DumpProcessConfig(config).c_str());
     AudioStreamInfo audioStreamInfo;
-    AudioDeviceDescriptor deviceInfo = GetDeviceInfoForProcess(config, audioStreamInfo);
+    bool isUltraFast = false;
+    AudioDeviceDescriptor deviceInfo = GetDeviceInfoForProcess(config, audioStreamInfo, isUltraFast);
+    std::string adapterName = CoreServiceHandler::GetInstance().GetAdapterNameBySessionId(config.originalSessionId);
     std::lock_guard<std::mutex> lock(processListMutex_);
-    std::shared_ptr<AudioEndpoint> audioEndpoint = GetAudioEndpointForDevice(deviceInfo, config,
-        audioStreamInfo, IsEndpointTypeVoip(config, deviceInfo));
-    CHECK_AND_RETURN_RET_LOG(audioEndpoint != nullptr, nullptr, "no endpoint found for the process");
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast,
+        .isLoopback = config.rendererInfo.isLoopback
+    };
+    std::shared_ptr<AudioEndpoint> audioEndpoint =
+        GetAudioEndpointForDevice(endpointConfig, IsEndpointTypeVoip(config, deviceInfo));
+    CHECK_AND_CALL_FUNC_RETURN_RET(audioEndpoint != nullptr, nullptr,
+        HILOG_COMM_ERROR("[GetAudioProcess]no endpoint found for the process"));
+    // if reuse endpoint should keep samplerate same
+    audioStreamInfo.samplingRate = audioEndpoint->GetAudioStreamInfo().samplingRate;
 
     uint32_t totalSizeInframe = 0;
     uint32_t spanSizeInframe = 0;
     audioEndpoint->GetPreferBufferInfo(totalSizeInframe, spanSizeInframe);
 
-    CHECK_AND_RETURN_RET_LOG(audioStreamInfo.samplingRate > 0, nullptr, "Sample rate in server is invalid.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(audioStreamInfo.samplingRate > 0, nullptr,
+        HILOG_COMM_ERROR("[GetAudioProcess]Sample rate in server is invalid."));
 
     sptr<AudioProcessInServer> process = AudioProcessInServer::Create(config, this);
-    CHECK_AND_RETURN_RET_LOG(process != nullptr, nullptr, "AudioProcessInServer create failed.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(process != nullptr, nullptr,
+        HILOG_COMM_ERROR("[GetAudioProcess]AudioProcessInServer create failed."));
+    process->SetKeepRunning(config.rendererInfo.keepRunning);
     uint32_t sessionId = process->GetSessionId();
     CheckFastSessionMuteState(sessionId, process);
 
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
-    int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo, buffer);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "ConfigProcessBuffer failed");
+    int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo);
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
+        HILOG_COMM_ERROR("[GetAudioProcess]ConfigProcessBuffer failed"));
 
     ret = LinkProcessToEndpoint(process, audioEndpoint);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "LinkProcessToEndpoint failed");
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
+        HILOG_COMM_ERROR("[GetAudioProcess]LinkProcessToEndpoint failed"));
     linkedPairedList_.push_back(std::make_pair(process, audioEndpoint));
     allProcessInServer_[sessionId] = process;
 #ifdef HAS_FEATURE_INNERCAPTURER
     CheckInnerCapForProcess(process, audioEndpoint);
 #endif
     return process;
-}
-
-void AudioService::ResetAudioEndpoint()
-{
-    std::lock_guard<std::mutex> lock(processListMutex_);
-
-    std::vector<std::string> audioEndpointNames;
-    for (auto paired = linkedPairedList_.begin(); paired != linkedPairedList_.end(); paired++) {
-        if (paired->second->GetEndpointType() == AudioEndpoint::TYPE_MMAP) {
-            // unlink old link
-            if (UnlinkProcessToEndpoint(paired->first, paired->second) != SUCCESS) {
-                AUDIO_ERR_LOG("Unlink process to old endpoint failed");
-            }
-            audioEndpointNames.push_back(paired->second->GetEndpointName());
-        }
-    }
-
-    // release old endpoint
-    for (auto &endpointName : audioEndpointNames) {
-        if (endpointList_.count(endpointName) > 0) {
-            endpointList_[endpointName]->Release();
-            AUDIO_INFO_LOG("Erase endpoint %{public}s from endpointList_", endpointName.c_str());
-            endpointList_.erase(endpointName);
-        }
-    }
-
-    ReLinkProcessToEndpoint();
-}
-
-void AudioService::ReLinkProcessToEndpoint()
-{
-    using LinkPair = std::pair<sptr<AudioProcessInServer>, std::shared_ptr<AudioEndpoint>>;
-    std::vector<std::vector<LinkPair>::iterator> errorLinkedPaireds;
-    for (auto paired = linkedPairedList_.begin(); paired != linkedPairedList_.end(); paired++) {
-        if (paired->second->GetEndpointType() == AudioEndpoint::TYPE_MMAP) {
-            AUDIO_INFO_LOG("Session id %{public}u", paired->first->GetSessionId());
-
-            // get new endpoint
-            AudioStreamInfo streamInfo;
-            const AudioProcessConfig &config = paired->first->processConfig_;
-            AudioDeviceDescriptor deviceInfo = GetDeviceInfoForProcess(config, streamInfo, true);
-            std::shared_ptr<AudioEndpoint> audioEndpoint = GetAudioEndpointForDevice(deviceInfo, config,
-                streamInfo, IsEndpointTypeVoip(config, deviceInfo));
-            if (audioEndpoint == nullptr) {
-                AUDIO_ERR_LOG("Get new endpoint failed");
-                errorLinkedPaireds.push_back(paired);
-                continue;
-            }
-            // link new endpoint
-            if (LinkProcessToEndpoint(paired->first, audioEndpoint) != SUCCESS) {
-                AUDIO_ERR_LOG("LinkProcessToEndpoint failed");
-                errorLinkedPaireds.push_back(paired);
-                continue;
-            }
-            // reset shared_ptr before to new
-            paired->second.reset();
-            paired->second = audioEndpoint;
-#ifdef HAS_FEATURE_INNERCAPTURER
-            CheckInnerCapForProcess(paired->first, audioEndpoint);
-#endif
-        }
-    }
-
-    for (auto &paired : errorLinkedPaireds) {
-        linkedPairedList_.erase(paired);
-    }
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -1137,11 +938,13 @@ int32_t AudioService::LinkProcessToEndpoint(sptr<AudioProcessInServer> process,
         AUDIO_ERR_LOG("LinkProcessStream failed, erase endpoint %{public}s", endpointToErase.c_str());
         return ERR_OPERATION_FAILED;
     }
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "LinkProcessStream to endpoint %{public}s failed",
-        endpoint->GetEndpointName().c_str());
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed",
+        endpoint->GetEndpointName().c_str()));
 
     ret = process->AddProcessStatusListener(endpoint);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "AddProcessStatusListener failed");
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[LinkProcessToEndpoint]AddProcessStatusListener failed"));
 
     std::unique_lock<std::mutex> lock(releaseEndpointMutex_);
     if (releasingEndpointSet_.count(endpoint->GetEndpointName())) {
@@ -1188,19 +991,17 @@ void AudioService::DelayCallReleaseEndpoint(std::string endpointName)
 }
 
 AudioDeviceDescriptor AudioService::GetDeviceInfoForProcess(const AudioProcessConfig &config,
-    AudioStreamInfo &streamInfo, bool isReloadProcess)
+    AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess)
 {
     // send the config to AudioPolicyServera and get the device info.
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     int32_t ret = CoreServiceHandler::GetInstance().GetProcessDeviceInfoBySessionId(config.originalSessionId,
-        deviceInfo, streamInfo, isReloadProcess);
+        deviceInfo, streamInfo, isUltraFast, isReloadProcess);
     if (ret == SUCCESS) {
         AUDIO_INFO_LOG("Get DeviceInfo from policy: deviceType:%{public}d, supportLowLatency:%{public}s"
             " a2dpOffloadFlag:%{public}d", deviceInfo.deviceType_, (deviceInfo.isLowLatencyDevice_ ? "true" : "false"),
             deviceInfo.a2dpOffloadFlag_);
-        if (config.rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
-            config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-            config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        if (AudioStreamCommon::IsVoipMmap(config.rendererInfo.streamUsage, config.capturerInfo.sourceType)) {
             if (config.streamInfo.samplingRate <= SAMPLE_RATE_16000) {
                 AUDIO_INFO_LOG("VoIP 16K");
                 streamInfo = {SAMPLE_RATE_16000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO};
@@ -1209,7 +1010,8 @@ AudioDeviceDescriptor AudioService::GetDeviceInfoForProcess(const AudioProcessCo
                 streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO};
             }
         } else {
-            AUDIO_INFO_LOG("Fast stream use format:%{public}d", streamInfo.format);
+            AUDIO_INFO_LOG("Fast stream use rate:%{public}d format:%{public}d", streamInfo.samplingRate,
+                streamInfo.format);
             deviceInfo.deviceName_ = "mmap_device";
         }
         return deviceInfo;
@@ -1233,10 +1035,10 @@ AudioDeviceDescriptor AudioService::GetDeviceInfoForProcess(const AudioProcessCo
     return deviceInfo;
 }
 
-void AudioService::CheckBeforeRecordEndpointCreate(bool isRecord)
+void AudioService::CheckBeforeVoipEndpointCreate(bool isVoip, bool isRecord)
 {
     // release at once to avoid normal fastsource and voip fastsource existing at the same time
-    if (isRecord) {
+    if (isVoip && isRecord) {
         for (auto &item : endpointList_) {
             if (item.second->GetAudioMode() == AudioMode::AUDIO_MODE_RECORD) {
                 std::string endpointName = item.second->GetEndpointName();
@@ -1248,47 +1050,29 @@ void AudioService::CheckBeforeRecordEndpointCreate(bool isRecord)
     }
 }
 
-bool AudioService::IsSameAudioStreamInfoNotIncludeSample(AudioStreamInfo &newStreamInfo,
-                                                         AudioStreamInfo &oldStreamInfo)
-{
-    return newStreamInfo.encoding == oldStreamInfo.encoding &&
-           newStreamInfo.format == oldStreamInfo.format &&
-           newStreamInfo.channels == oldStreamInfo.channels &&
-           newStreamInfo.channelLayout == oldStreamInfo.channelLayout;
-}
-
 // must be called with processListMutex_ lock hold
-ReuseEndpointType AudioService::GetReuseEndpointType(AudioDeviceDescriptor &deviceInfo,
-    const std::string &deviceKey, AudioStreamInfo &streamInfo, int32_t endpointFlag)
+ReuseEndpointType AudioService::GetReuseEndpointType(const std::string &deviceKey, const AudioStreamInfo &streamInfo)
 {
     if (endpointList_.find(deviceKey) == endpointList_.end()) {
         return ReuseEndpointType::CREATE_ENDPOINT;
     }
 
-    bool reuse = false;
-    AudioStreamInfo oldStreamInfo = endpointList_[deviceKey]->GetAudioStreamInfo();
-    if (IsInjectEnable() && endpointList_[deviceKey]->GetDeviceRole() == INPUT_DEVICE &&
-        endpointFlag == AUDIO_FLAG_VOIP_FAST) {
-        /* capture voip fast support resample, so can reuse at not same sample */
-        if (IsSameAudioStreamInfoNotIncludeSample(streamInfo, oldStreamInfo)) {
-            reuse = true;
-        }
-    } else {
-        reuse = streamInfo == oldStreamInfo;
+    if (endpointList_[deviceKey]->GetDeviceRole() == OUTPUT_DEVICE) {
+        return ReuseEndpointType::REUSE_ENDPOINT;
     }
-
+    
+    bool reuse = streamInfo == endpointList_[deviceKey]->GetAudioStreamInfo();
     return reuse ? ReuseEndpointType::REUSE_ENDPOINT : ReuseEndpointType::RECREATE_ENDPOINT;
 }
 
-std::shared_ptr<AudioEndpoint> AudioService::GetAudioEndpointForDevice(AudioDeviceDescriptor &deviceInfo,
-    const AudioProcessConfig &clientConfig, AudioStreamInfo &streamInfo, bool isVoipStream)
+std::shared_ptr<AudioEndpoint> AudioService::GetAudioEndpointForDevice(const AudioEndpointConfig &endpointConfig,
+    bool isVoipStream)
 {
     // Create shared stream.
     int32_t endpointFlag = isVoipStream ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
-    std::string deviceKey = AudioEndpoint::GenerateEndpointKey(deviceInfo, endpointFlag);
-    ReuseEndpointType type = GetReuseEndpointType(deviceInfo, deviceKey, streamInfo, endpointFlag);
+    std::string deviceKey = AudioEndpoint::GenerateEndpointKey(endpointConfig.deviceInfo, endpointFlag);
+    ReuseEndpointType type = GetReuseEndpointType(deviceKey, endpointConfig.streamInfo);
     std::shared_ptr<AudioEndpoint> endpoint = nullptr;
-
     switch (type) {
         case ReuseEndpointType::REUSE_ENDPOINT: {
             AUDIO_INFO_LOG("AudioService find endpoint already exist for deviceKey:%{public}s", deviceKey.c_str());
@@ -1302,16 +1086,15 @@ std::shared_ptr<AudioEndpoint> AudioService::GetAudioEndpointForDevice(AudioDevi
             [[fallthrough]];
         }
         case ReuseEndpointType::CREATE_ENDPOINT: {
-            CheckBeforeRecordEndpointCreate(clientConfig.audioMode == AudioMode::AUDIO_MODE_RECORD);
-            endpoint = AudioEndpoint::CreateEndpoint(isVoipStream ? AudioEndpoint::TYPE_VOIP_MMAP :
-                AudioEndpoint::TYPE_MMAP, endpointFlag, clientConfig, deviceInfo, streamInfo);
+            CheckBeforeVoipEndpointCreate(isVoipStream, endpointConfig.audioMode == AudioMode::AUDIO_MODE_RECORD);
+            endpoint = AudioEndpoint::CreateEndpoint(isVoipStream, endpointConfig);
             CHECK_AND_RETURN_RET_LOG(endpoint != nullptr, nullptr, "Create mmap AudioEndpoint failed.");
             AUDIO_INFO_LOG("Add endpoint %{public}s to endpointList_", deviceKey.c_str());
             endpointList_[deviceKey] = endpoint;
             break;
         }
         default:
-            AUDIO_ERR_LOG("Create mmap AudioEndpoint failed.");
+            HILOG_COMM_ERROR("[GetAudioEndpointForDevice]Create mmap AudioEndpoint failed.");
             break;
     }
 
@@ -1334,7 +1117,7 @@ int32_t AudioService::NotifyStreamVolumeChanged(AudioStreamType streamType, floa
         }
     }
 #endif
-    UpdateSystemVolume(streamType, volume);
+    UpdateSystemVolumeForWorkgroup(streamType, volume);
     return ret;
 }
 
@@ -1345,11 +1128,12 @@ void AudioService::Dump(std::string &dumpString)
         std::lock_guard<std::mutex> lock(workingConfigsMutex_);
         for (auto &workingConfig_ : workingConfigs_) {
             AppendFormat(dumpString, "InnerCapid: %s  - InnerCap filter: %s\n",
-            std::to_string(workingConfig_.first).c_str(),
-            ProcessConfig::DumpInnerCapConfig(workingConfig_.second).c_str());
+                std::to_string(workingConfig_.first).c_str(),
+                ProcessConfig::DumpInnerCapConfig(workingConfig_.second).c_str());
         }
     }
 #ifdef SUPPORT_LOW_LATENCY
+    std::unique_lock<std::mutex> processListLock(processListMutex_);
     // dump process
     for (auto paired : linkedPairedList_) {
         paired.first->Dump(dumpString);
@@ -1359,8 +1143,9 @@ void AudioService::Dump(std::string &dumpString)
         AppendFormat(dumpString, "  - Endpoint device id: %s\n", item.first.c_str());
         item.second->Dump(dumpString);
     }
+    processListLock.unlock();
 #endif
-    // dump voip and direct
+    // dump normal, voip and direct
     {
         std::lock_guard<std::mutex> lock(rendererMapMutex_);
         for (const auto &item : allRendererMap_) {
@@ -1425,6 +1210,7 @@ std::shared_ptr<RendererInServer> AudioService::GetRendererBySessionID(const uin
 
 std::shared_ptr<CapturerInServer> AudioService::GetCapturerBySessionID(const uint32_t &sessionID)
 {
+    std::lock_guard<std::mutex> lock(rendererMapMutex_);
     if (allCapturerMap_.count(sessionID)) {
         return allCapturerMap_[sessionID].lock();
     } else {
@@ -1455,10 +1241,12 @@ void AudioService::SetNonInterruptMute(const uint32_t sessionId, const bool mute
         std::shared_ptr<CapturerInServer> capturer = allCapturerMap_[sessionId].lock();
         if (capturer == nullptr) {
             AUDIO_ERR_LOG("capturerinserver is null");
+            capturerLock.unlock();
             return;
         }
         capturer->SetNonInterruptMute(muteFlag);
         AUDIO_INFO_LOG("allCapturerMap_ has sessionId");
+        capturerLock.unlock();
         UpdateSessionMuteStatus(sessionId, muteFlag);
         return;
     }
@@ -1473,20 +1261,20 @@ void AudioService::SetNonInterruptMuteForProcess(const uint32_t sessionId, const
     for (auto paired : linkedPairedList_) {
         if (paired.first == nullptr) {
             AUDIO_ERR_LOG("processInServer is nullptr");
-            return;
+            continue;
         }
         if (paired.first->GetSessionId() == sessionId) {
             AUDIO_INFO_LOG("linkedPairedList_ has sessionId");
             paired.first->SetNonInterruptMute(muteFlag);
-            return;
+            break;
         }
     }
     processListLock.unlock();
 #endif
     AUDIO_INFO_LOG("Cannot find sessionId");
     // when old stream already released and new stream not create yet
-    // set muteflag 0 but cannot find sessionId in allRendererMap_, allCapturerMap_ and linkedPairedList_
-    // need erase it from mutedSessions_ to avoid new stream cannot be set unmute
+    // set muteflag 0 but can not find session in allRendererMap_, allCapturerMap_ and linkedPairedList_
+    // need erase it from mutedSessions_ to avoid new stream can not be set unmute
     if (mutedSessions_.count(sessionId) && !muteFlag) {
         mutedSessions_.erase(sessionId);
     }
@@ -1542,8 +1330,8 @@ int32_t AudioService::UnsetOffloadMode(uint32_t sessionId)
         lock.unlock();
         return ERROR;
     }
-    int32_t ret = renderer->UnsetOffloadMode();
     lock.unlock();
+    int32_t ret = renderer->UnsetOffloadMode();
     return ret;
 }
 
@@ -1632,28 +1420,27 @@ void AudioService::SetDecMaxRendererStreamCnt()
 void AudioService::SetIncMaxLoopbackStreamCnt(AudioMode audioMode)
 {
     if (audioMode == AUDIO_MODE_PLAYBACK) {
-        currentLoopbackRendererStreamCnt_++;
+        currentLoopbackRendererStreamCnt_.fetch_add(1);
     } else {
-        currentLoopbackCapturerStreamCnt_++;
+        currentLoopbackCapturerStreamCnt_.fetch_add(1);
     }
 }
 
 int32_t AudioService::GetCurrentLoopbackStreamCnt(AudioMode audioMode)
 {
     if (audioMode == AUDIO_MODE_PLAYBACK) {
-        return currentLoopbackRendererStreamCnt_;
+        return currentLoopbackRendererStreamCnt_.load();
     } else {
-        return currentLoopbackCapturerStreamCnt_;
+        return currentLoopbackCapturerStreamCnt_.load();
     }
 }
 
 void AudioService::SetDecMaxLoopbackStreamCnt(AudioMode audioMode)
 {
-    std::lock_guard<std::mutex> lock(streamLifeCycleMutex_);
     if (audioMode == AUDIO_MODE_PLAYBACK) {
-        currentLoopbackRendererStreamCnt_--;
+        currentLoopbackRendererStreamCnt_.fetch_sub(1);
     } else {
-        currentLoopbackCapturerStreamCnt_--;
+        currentLoopbackCapturerStreamCnt_.fetch_sub(1);
     }
 }
 
@@ -1671,7 +1458,7 @@ bool AudioService::HasBluetoothEndpoint()
 #ifdef SUPPORT_LOW_LATENCY
     std::lock_guard<std::mutex> lock(processListMutex_);
     return std::any_of(linkedPairedList_.begin(), linkedPairedList_.end(),
-        [](const auto & linkPair) {
+        [](const auto &linkPair) {
             return linkPair.second->GetDeviceInfo().getType() == DEVICE_TYPE_BLUETOOTH_A2DP;
         });
 #else
@@ -1690,16 +1477,6 @@ void AudioService::GetAllSinkInputs(std::vector<SinkInput> &sinkInputs)
     IStreamManager::GetPlaybackManager(PLAYBACK).GetAllSinkInputs(sinkInputs);
 }
 
-void AudioService::SetDefaultAdapterEnable(bool isEnable)
-{
-    isDefaultAdapterEnable_ = isEnable;
-}
-
-bool AudioService::GetDefaultAdapterEnable()
-{
-    return isDefaultAdapterEnable_;
-}
-
 // need call with streamLifeCycleMutex_ lock
 bool AudioService::IsExceedingMaxStreamCntPerUid(int32_t callingUid, int32_t appUid,
     int32_t maxStreamCntPerUid)
@@ -1716,21 +1493,20 @@ bool AudioService::IsExceedingMaxStreamCntPerUid(int32_t callingUid, int32_t app
         appUseNumMap_.emplace(appUid, initValue);
     }
 
-    if (appUseNumMap_[appUid] >= RENDERER_STREAM_CNT_PER_UID_LIMIT) {
+    if (appUseNumMap_[appUid] > maxStreamCntPerUid) {
+        --appUseNumMap_[appUid]; // actual created stream num is stream num decrease one
         int32_t mostAppUid = INVALID_APP_UID;
         int32_t mostAppNum = INVALID_APP_CREATED_AUDIO_STREAM_NUM;
         GetCreatedAudioStreamMostUid(mostAppUid, mostAppNum);
         std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
             Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_EXHAUSTED_STATS,
-            Media::MediaMonitor::EventType::FREQUENCY_AGGREGATION_EVENT);
+            Media::MediaMonitor::EventType::FAULT_EVENT);
         bean->Add("CLIENT_UID", mostAppUid);
         bean->Add("TIMES", mostAppNum);
+        bean->Add("EXCEEDED_SCENE", "SingleApp");
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
-        AUDIO_WARNING_LOG("Current audio renderer stream num is greater than the renderer stream num limit per uid");
-    }
-
-    if (appUseNumMap_[appUid] > maxStreamCntPerUid) {
-        --appUseNumMap_[appUid]; // actual created stream num is stream num decrease one
+        HILOG_COMM_WARN("[IsExceedingMaxStreamCntPerUid]Current audio renderer stream num is greater "
+            "than the renderer stream num limit per uid");
         return true;
     }
     return false;
@@ -1738,6 +1514,7 @@ bool AudioService::IsExceedingMaxStreamCntPerUid(int32_t callingUid, int32_t app
 
 void AudioService::GetCreatedAudioStreamMostUid(int32_t &mostAppUid, int32_t &mostAppNum)
 {
+    std::lock_guard<std::mutex> lock(streamLifeCycleMutex_);
     for (auto it = appUseNumMap_.begin(); it != appUseNumMap_.end(); it++) {
         if (it->second > mostAppNum) {
             mostAppNum = it->second;
@@ -1878,21 +1655,27 @@ int32_t AudioService::ForceStopAudioStream(StopAudioType audioType)
     return SUCCESS;
 }
 
-float AudioService::GetSystemVolume()
+float AudioService::GetSystemVolumeForWorkgroup()
 {
-    std::unique_lock<std::mutex> lock(musicOrVoipSystemVolumeMutex_);
-    return musicOrVoipSystemVolume_;
+    std::unique_lock<std::mutex> lock(audioWorkGroupSystemVolumeMutex_);
+    return audioWorkGroupSystemVolume_;
 }
 
-void AudioService::UpdateSystemVolume(AudioStreamType streamType, float volume)
+bool AudioService::IsStreamTypeFitWorkgroup(AudioStreamType streamType)
+{
+    return (workgroupSupportStreamTypeSet_.find(streamType) !=
+        workgroupSupportStreamTypeSet_.end());
+}
+
+void AudioService::UpdateSystemVolumeForWorkgroup(AudioStreamType streamType, float volume)
 {
     AUDIO_INFO_LOG("[WorkgroupInServer] streamType:%{public}d, systemvolume:%{public}f", streamType, volume);
-    if ((streamType != STREAM_MUSIC) && (streamType != STREAM_VOICE_COMMUNICATION)) {
+    if (!IsStreamTypeFitWorkgroup(streamType)) {
         return;
     }
     {
-        std::unique_lock<std::mutex> lock(musicOrVoipSystemVolumeMutex_);
-        musicOrVoipSystemVolume_ = volume;
+        std::unique_lock<std::mutex> lock(audioWorkGroupSystemVolumeMutex_);
+        audioWorkGroupSystemVolume_ = volume;
     }
     std::vector<int32_t> pids = AudioResourceService::GetInstance()->GetProcessesOfAudioWorkgroup();
     for (int32_t pid : pids) {
@@ -1920,12 +1703,11 @@ void AudioService::RenderersCheckForAudioWorkgroup(int32_t pid)
             if (renderer->processConfig_.appInfo.appPid != pid) {
                 continue;
             }
-            if ((renderer->processConfig_.streamType != STREAM_MUSIC) &&
-                (renderer->processConfig_.streamType != STREAM_VOICE_COMMUNICATION)) {
+            if (!IsStreamTypeFitWorkgroup(renderer->processConfig_.streamType)) {
                 continue;
             }
             allRenderPerProcessMap[pid][renderer->processConfig_.originalSessionId]
-                = renderer->CollectInfosForWorkgroup(GetSystemVolume());
+                = renderer->CollectInfosForWorkgroup(GetSystemVolumeForWorkgroup());
         }
     }
     // all processes in workgroup
@@ -1947,6 +1729,7 @@ void AudioService::RenderersCheckForAudioWorkgroup(int32_t pid)
 
 void AudioService::InitAllDupBuffer(int32_t innerCapId)
 {
+#ifdef HAS_FEATURE_INNERCAPTURER
     AUDIO_INFO_LOG("InitAllDupBuffer, innerCapId: %{public}d", innerCapId);
 
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
@@ -1963,6 +1746,7 @@ void AudioService::InitAllDupBuffer(int32_t innerCapId)
         }
     }
     lock.unlock();
+#endif
 }
 
 #ifdef SUPPORT_LOW_LATENCY
@@ -2066,6 +1850,18 @@ int32_t AudioService::DisableDualStreamForFastStream(const uint32_t sessionId)
 
     return SUCCESS;
 }
+
+std::shared_ptr<AudioEndpoint> AudioService::GetEndPointByType(AudioEndpoint::EndpointType type)
+{
+    std::lock_guard<std::mutex> lock(processListMutex_);
+    for (const auto &pair : endpointList_) {
+        CHECK_AND_CONTINUE(pair.second != nullptr);
+        if (pair.second->GetEndpointType() == type) {
+            return pair.second;
+        }
+    }
+    return nullptr;
+}
 #endif
 
 int32_t AudioService::EnableDualStream(const uint32_t sessionId, const std::string &dupSinkName)
@@ -2096,6 +1892,19 @@ int32_t AudioService::DisableDualStream(const uint32_t sessionId)
 
     AUDIO_ERR_LOG("%{public}u failed", sessionId);
     return ERR_OPERATION_FAILED;
+}
+
+int32_t AudioService::RequestUserPrivacyAuthority(uint32_t sessionId)
+{
+    std::shared_ptr<CapturerInServer> capturerInServer = nullptr;
+    std::unique_lock<std::mutex> lock(capturerMapMutex_);
+    if (allCapturerMap_.count(sessionId)) {
+        capturerInServer = allCapturerMap_[sessionId].lock();
+    }
+    lock.unlock();
+    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "sessionid not in allCapturerMap");
+
+    return capturerInServer->RequestUserPrivacyAuthority();
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -35,6 +35,7 @@ constexpr uint32_t INITIAL_STREAM_RESTORATION_WAIT_US = 1000000;
 constexpr uint32_t RETRY_INTERVAL_US = 300000;
 constexpr int32_t EXCLUDED = 0;
 constexpr int32_t UNEXCLUDED = 1;
+constexpr int32_t BLUETOOTH_UID = 1002;
 } // namespace
 
 static std::string GetEncryptAddr(const std::string &addr)
@@ -51,6 +52,25 @@ static std::string GetEncryptAddr(const std::string &addr)
         out[i] = tmp[i];
     }
     return out;
+}
+
+static bool IsBtRecognition(const sptr<AudioCapturerFilter> &filter)
+{
+    CHECK_AND_RETURN_RET(filter, false);
+    return filter->uid == BLUETOOTH_UID && filter->capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION;
+}
+
+static void SetPreferredDevice(AudioScene scene, SourceType srcType,
+    const sptr<AudioCapturerFilter> &audioCapturerFilter, const shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
+        srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE, desc);
+    } else if (IsBtRecognition(audioCapturerFilter)) {
+        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECOGNITION_CAPTURE, desc);
+    } else {
+        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECORD_CAPTURE, desc);
+    }
 }
 
 void AudioRecoveryDevice::Init(std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager)
@@ -190,13 +210,12 @@ void AudioRecoveryDevice::SetDeviceEnableAndUsage(const std::shared_ptr<AudioDev
 }
 
 int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc, const int32_t audioDeviceSelectMode)
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc, const int32_t audioDeviceSelectMode,
+    const bool isNeedNotifyBt)
 {
-    AUDIO_WARNING_LOG("[ADeviceEvent] uid[%{public}d] type[%{public}d] islocal [%{public}d] mac[%{public}s] " \
-        "streamUsage[%{public}d] callerUid[%{public}d] audioDeviceSelectMode[%{public}d]", audioRendererFilter->uid,
-        selectedDesc[0]->deviceType_, selectedDesc[0]->networkId_ == LOCAL_NETWORK_ID,
-        AudioPolicyUtils::GetInstance().GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(),
-        audioRendererFilter->rendererInfo.streamUsage, IPCSkeleton::GetCallingUid(), audioDeviceSelectMode);
+    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
+        ERROR, "ptr exception");
+    SelectOutputDeviceLog(audioRendererFilter, selectedDesc, audioDeviceSelectMode);
 
     CHECK_AND_RETURN_RET_LOG(selectedDesc.size() == 1 && selectedDesc[0] &&
         selectedDesc[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE, ERR_INVALID_OPERATION, "DeviceCheck no success");
@@ -208,6 +227,8 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
         res = UnexcludeOutputDevicesInner(audioDevUsage, selectedDesc);
         CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "UnexcludeOutputDevicesInner fail");
     }
+
+    audioActiveDevice_.NotifyUserSelectionEventToRemote(selectedDesc[0]);
 
     bool isVirtualDevice = audioDeviceManager_.IsVirtualConnectedDevice(selectedDesc[0]);
     if (isVirtualDevice == true) {
@@ -227,27 +248,35 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
     if (selectedDesc[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
         AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(selectedDesc[0]->macAddress_);
     }
-    SetRenderDeviceForUsage(strUsage, selectedDesc[0], audioRendererFilter->uid);
-    CheckAndWriteDeviceChangeExceptionEvent(res == SUCCESS, AudioStreamDeviceChangeReason::OVERRODE,
-        selectedDesc[0]->deviceType_, selectedDesc[0]->deviceRole_, res, "SetRenderDeviceForUsage fail");
+    res = SetRenderDeviceForUsage(strUsage, selectedDesc[0], audioRendererFilter->uid);
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "SetRenderDeviceForUsage fail");
 
     // If the selected device is virtual device, connect it.
     if (isVirtualDevice) {
         int32_t ret = ConnectVirtualDevice(selectedDesc[0]);
-        CheckAndWriteDeviceChangeExceptionEvent(ret == SUCCESS, AudioStreamDeviceChangeReason::OVERRODE,
-            selectedDesc[0]->deviceType_, selectedDesc[0]->deviceRole_, ret, "Connect virtual device fail");
-        return ret;
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Connect device [%{public}s] failed",
+            GetEncryptStr(selectedDesc[0]->macAddress_).c_str());
+        return SUCCESS;
     }
 
-    audioActiveDevice_.NotifyUserSelectionEventToBt(selectedDesc[0], strUsage);
-    HandleFetchDeviceChange(AudioStreamDeviceChangeReason::OVERRODE, "SelectOutputDevice");
-    if (selectedDesc[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) {
-        audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
-            AudioStreamDeviceChangeReason::OVERRODE);
+    if (isNeedNotifyBt) {
+        audioActiveDevice_.NotifyUserSelectionEventToBt(selectedDesc[0], strUsage);
     }
+    HandleFetchDeviceChange(AudioStreamDeviceChangeReason::OVERRODE, "SelectOutputDevice");
+    audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
+        AudioStreamDeviceChangeReason::OVERRODE);
     WriteSelectOutputSysEvents(selectedDesc, strUsage);
     return SUCCESS;
+}
+
+void AudioRecoveryDevice::SelectOutputDeviceLog(sptr<AudioRendererFilter> audioRendererFilter,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc, const int32_t audioDeviceSelectMode)
+{
+    AUDIO_WARNING_LOG("[ADeviceEvent] uid[%{public}d] type[%{public}d] islocal [%{public}d] mac[%{public}s] " \
+        "streamUsage[%{public}d] callerUid[%{public}d] audioDeviceSelectMode[%{public}d]", audioRendererFilter->uid,
+        selectedDesc[0]->deviceType_, selectedDesc[0]->networkId_ == LOCAL_NETWORK_ID,
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(),
+        audioRendererFilter->rendererInfo.streamUsage, IPCSkeleton::GetCallingUid(), audioDeviceSelectMode);
 }
 
 void AudioRecoveryDevice::HandleFetchDeviceChange(const AudioStreamDeviceChangeReason &reason,
@@ -257,9 +286,10 @@ void AudioRecoveryDevice::HandleFetchDeviceChange(const AudioStreamDeviceChangeR
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("HandleFetchDeviceChange");
     auto currentInputDevice = audioActiveDevice_.GetCurrentInputDevice();
     auto currentOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
-    audioCapturerSession_.ReloadSourceForDeviceChange(
+    AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
         currentInputDevice,
         currentOutputDevice, caller);
+    CHECK_AND_RETURN_LOG(audioA2dpOffloadManager_ != nullptr, "audioA2dpOffloadManager_ is nullptr");
     if ((currentOutputDevice.deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) ||
         (currentOutputDevice.networkId_ != LOCAL_NETWORK_ID)) {
         audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForA2dpDeviceOut();
@@ -323,6 +353,8 @@ int32_t AudioRecoveryDevice::SetRenderDeviceForUsage(StreamUsage streamUsage,
 int32_t AudioRecoveryDevice::ConnectVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &selectedDesc)
 {
     CHECK_AND_RETURN_RET_LOG(selectedDesc != nullptr, ERROR_INVALID_PARAM, "selectedDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(selectedDesc->networkId_ == LOCAL_NETWORK_ID, SUCCESS,
+        "Virtual remote device, not process");
 
     AUDIO_INFO_LOG("Connect virtual device[%{public}s]", GetEncryptAddr(selectedDesc->macAddress_).c_str());
     if (selectedDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP ||
@@ -387,13 +419,15 @@ int32_t AudioRecoveryDevice::SelectOutputDeviceByFilterInner(sptr<AudioRendererF
 int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc)
 {
+    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
+        ERROR, "ptr exception");
     AUDIO_WARNING_LOG("uid[%{public}d] type[%{public}d] mac[%{public}s] pid[%{public}d]",
         audioCapturerFilter->uid, selectedDesc[0]->deviceType_,
         GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(), IPCSkeleton::GetCallingPid());
     // check size == 1 && input device
     int32_t res = audioDeviceCommon_.DeviceParamsCheck(DeviceRole::INPUT_DEVICE, selectedDesc);
     CHECK_AND_RETURN_RET(res == SUCCESS, res);
-    if (audioCapturerFilter->uid != -1) {
+    if (audioCapturerFilter->uid != -1 && !IsBtRecognition(audioCapturerFilter)) {
         audioAffinityManager_.AddSelectCapturerDevice(audioCapturerFilter->uid, selectedDesc[0]);
         vector<shared_ptr<AudioCapturerChangeInfo>> capturerChangeInfos;
         streamCollector_.GetCurrentCapturerChangeInfos(capturerChangeInfos);
@@ -419,26 +453,42 @@ int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCa
         AUDIO_INFO_LOG("Success for uid[%{public}d] device[%{public}s]",
             audioCapturerFilter->uid, GetEncryptStr(selectedDesc[0]->networkId_).c_str());
         AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("SelectInputDevice_1");
-        audioCapturerSession_.ReloadSourceForDeviceChange(
+        AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
             audioActiveDevice_.GetCurrentInputDevice(),
             audioActiveDevice_.GetCurrentOutputDevice(), "SelectInputDevice fast");
         return SUCCESS;
     }
-
+    auto ret = RefreshVirtualDevice(selectedDesc[0]);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     AudioScene scene = audioSceneManager_.GetAudioScene(true);
-    if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
-        srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE, selectedDesc[0]);
-    } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECORD_CAPTURE, selectedDesc[0]);
-    }
+    SetPreferredDevice(scene, srcType, audioCapturerFilter, selectedDesc[0]);
     audioActiveDevice_.NotifyUserSelectionEventForInput(selectedDesc[0], srcType);
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("SelectInputDevice_2");
 
     WriteSelectInputSysEvents(selectedDesc, srcType, scene);
-    audioCapturerSession_.ReloadSourceForDeviceChange(
+    AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
         audioActiveDevice_.GetCurrentInputDevice(),
         audioActiveDevice_.GetCurrentOutputDevice(), "SelectInputDevice");
+    return SUCCESS;
+}
+
+int32_t AudioRecoveryDevice::RefreshVirtualDevice(shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    CHECK_AND_RETURN_RET_LOG(desc, ERR_NULL_POINTER, "desc is nullptr");
+    bool isVirtualDevice = audioDeviceManager_.IsVirtualConnectedDevice(desc);
+    if (isVirtualDevice == true) {
+        desc->connectState_ = VIRTUAL_CONNECTED;
+    }
+    SetDeviceEnableAndUsage(desc);
+    if (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(desc->macAddress_);
+    }
+    // If the selected device is virtual device, connect it.
+    if (isVirtualDevice) {
+        int32_t ret = ConnectVirtualDevice(desc);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Connect device [%{public}s] failed",
+            GetEncryptStr(desc->macAddress_).c_str());
+    }
     return SUCCESS;
 }
 
@@ -450,38 +500,30 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
         AudioPolicyUtils::GetInstance().GetDevicesStr(audioDeviceDescriptors).c_str());
 
     CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() > 0, ERR_INVALID_PARAM, "No device to exclude");
-
+    for (const auto& deviceDesc : audioDeviceDescriptors) {
+        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERROR_INVALID_PARAM, "deviceDesc is null");
+        AUDIO_INFO_LOG("deviceDesc->dmDeviceType_ %{public}d", deviceDesc->dmDeviceType_);
+        if (deviceDesc->dmDeviceType_ == DM_DEVICE_TYPE_MUSIC_HOST) {
+            std::string taskId = "{\"taskId\":\"0\"}";
+            AudioServerProxy::GetInstance().NotifyTaskIdInfoProxy(taskId, false);
+            AUDIO_INFO_LOG("taskId clean success!, is not connected");
+        }
+    }
     if (audioDeviceDescriptors.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
         audioDeviceDescriptors.front()->macAddress_.empty()) {
         AudioPolicyUtils::GetInstance().SetScoExcluded(true);
         return SUCCESS;
     }
 
-    audioStateManager_.ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
-    shared_ptr<AudioDeviceDescriptor> userSelectedDevice = nullptr;
-    PreferredType preferredType = AUDIO_MEDIA_RENDER;
-    if (audioDevUsage == MEDIA_OUTPUT_DEVICES) {
-        userSelectedDevice = audioStateManager_.GetPreferredMediaRenderDevice();
-    } else if (audioDevUsage == CALL_OUTPUT_DEVICES) {
-        userSelectedDevice = audioStateManager_.GetPreferredCallRenderDevice();
-        preferredType = AUDIO_CALL_RENDER;
-    }
-    for (const auto &desc : audioDeviceDescriptors) {
-        CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
-        if (userSelectedDevice != nullptr && desc->IsSameDeviceDesc(*userSelectedDevice)) {
-            AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType,
-                make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "ExcludeOutputDevices");
-        }
-        audioActiveDevice_.NotifyUserDisSelectionEventToBt(desc);
-        WriteExcludeOutputSysEvents(audioDevUsage, desc);
-    }
+    int32_t ret = ExcludeOutputDevicesInner(audioDevUsage, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Unexclude devices failed");
 
-    AudioCoreService::GetCoreService()->GetEventEntry()->FetchOutputDeviceAndRoute("ExcludeOutputDevices",
+    AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("ExcludeOutputDevices",
         AudioStreamDeviceChangeReason::OVERRODE);
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("ExcludeOutputDevices");
     AudioDeviceDescriptor currentOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
     AudioDeviceDescriptor currentInputDevice = audioActiveDevice_.GetCurrentInputDevice();
-    audioCapturerSession_.ReloadSourceForDeviceChange(
+    AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
         currentInputDevice, currentOutputDevice, "ExcludeOutputDevices");
     if ((currentOutputDevice.deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) ||
         (currentOutputDevice.networkId_ != LOCAL_NETWORK_ID)) {
@@ -489,12 +531,60 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
     } else {
         audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream(currentOutputDevice.deviceType_);
     }
+
+    for (const auto &desc : audioDeviceDescriptors) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        AudioCoreService::GetCoreService()->NotifyRemoteDeviceStatusUpdate(desc);
+    }
+    audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
+        AudioStreamDeviceChangeReason::OVERRODE);
+    return SUCCESS;
+}
+
+int32_t AudioRecoveryDevice::ExcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
+{
+    audioStateManager_.ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    shared_ptr<AudioDeviceDescriptor> userSelectedDevice = nullptr;
+    PreferredType preferredType = AUDIO_MEDIA_RENDER;
+    if (audioDevUsage & MEDIA_OUTPUT_DEVICES) {
+        userSelectedDevice = audioStateManager_.GetPreferredMediaRenderDevice();
+    } else if (audioDevUsage & CALL_OUTPUT_DEVICES) {
+        userSelectedDevice = audioStateManager_.GetPreferredCallRenderDevice();
+        preferredType = AUDIO_CALL_RENDER;
+    }
+    const std::string macAddress = audioDeviceDescriptors.front()->macAddress_;
+    vector<shared_ptr<AudioDeviceDescriptor>> deviceDescriptors;
+    if (audioDevUsage == ALL_MEDIA_DEVICES && !macAddress.empty()) {
+        vector<shared_ptr<AudioDeviceDescriptor>> allDevices = audioDeviceManager_.GetConnectedDevices();
+        for (const auto &desc : allDevices) {
+            if (!desc->macAddress_.empty() && desc->macAddress_ == macAddress &&
+                desc->deviceRole_ == OUTPUT_DEVICE) {
+                deviceDescriptors.push_back(desc);
+            }
+        }
+    } else {
+        deviceDescriptors = audioDeviceDescriptors;
+    }
+    for (const auto &desc : deviceDescriptors) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        ClearActiveHfpDevice(desc);
+        if (userSelectedDevice != nullptr && desc->IsSameDeviceDesc(*userSelectedDevice)) {
+            AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType,
+                make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "ExcludeOutputDevices");
+        }
+        audioActiveDevice_.NotifyUserDisSelectionEventToBt(desc);
+        WriteExcludeOutputSysEvents(audioDevUsage, desc);
+    }
     return SUCCESS;
 }
 
 int32_t AudioRecoveryDevice::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
+    AUDIO_WARNING_LOG("audioDevUsage[%{public}d], Unexclude devices list size [%{public}zu], %{public}s",
+        audioDevUsage, audioDeviceDescriptors.size(),
+        AudioPolicyUtils::GetInstance().GetDevicesStr(audioDeviceDescriptors).c_str());
     if (audioDeviceDescriptors.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
         audioDeviceDescriptors.front()->macAddress_.empty()) {
         AudioPolicyUtils::GetInstance().SetScoExcluded(false);
@@ -508,7 +598,7 @@ int32_t AudioRecoveryDevice::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsa
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("UnexcludeOutputDevices");
     AudioDeviceDescriptor currentOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
     AudioDeviceDescriptor currentInputDevice = audioActiveDevice_.GetCurrentInputDevice();
-    audioCapturerSession_.ReloadSourceForDeviceChange(
+    AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
         currentInputDevice, currentOutputDevice, "UnexcludeOutputDevices");
     if ((currentOutputDevice.deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) ||
         (currentOutputDevice.networkId_ != LOCAL_NETWORK_ID)) {
@@ -522,10 +612,6 @@ int32_t AudioRecoveryDevice::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsa
 int32_t AudioRecoveryDevice::UnexcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
-    AUDIO_WARNING_LOG("audioDevUsage[%{public}d], Unexclude devices list size [%{public}zu], %{public}s",
-        audioDevUsage, audioDeviceDescriptors.size(),
-        AudioPolicyUtils::GetInstance().GetDevicesStr(audioDeviceDescriptors).c_str());
-
     CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() > 0, ERR_INVALID_PARAM, "No device to exclude");
 
     for (const auto &desc : audioDeviceDescriptors) {
@@ -618,6 +704,14 @@ void AudioRecoveryDevice::WriteUnexcludeOutputSysEvents(const AudioDeviceUsage a
     bean->Add("DEVICE_NAME", desc->deviceName_);
     bean->Add("BT_TYPE", desc->deviceCategory_);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+int32_t AudioRecoveryDevice::ClearActiveHfpDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    if (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        return Bluetooth::AudioHfpManager::ClearActiveHfpDevice(desc->macAddress_);
+    }
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

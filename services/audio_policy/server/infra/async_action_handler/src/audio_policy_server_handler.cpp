@@ -23,6 +23,9 @@
 #include "iaudio_policy_client.h"
 #include "audio_policy_client_holder.h"
 #include "audio_policy_manager_listener.h"
+#include "audio_bundle_manager.h"
+#include "audio_active_device.h"
+#include "audio_zone_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -168,6 +171,35 @@ bool AudioPolicyServerHandler::SendDeviceChangedCallback(
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendDeviceInfoUpdatedCallback(
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->deviceChangeAction.deviceDescriptors = desc;
+
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::AUDIO_DEVICE_INFO_UPDATE, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "SendDeviceInfoUpdatedCallback event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendPreferredDeviceSetEvent(const PreferredType preferredType,
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, const int32_t uid, const std::string &caller)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->preferredType_ = preferredType;
+    eventContextObj->descriptor = deviceDesc;
+    eventContextObj->uid_ = uid;
+    eventContextObj->caller_ = caller;
+
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::PREFERRED_DEVICE_SET, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send PreferredDeviceUpdated event failed");
+    return ret;
+}
+
 bool AudioPolicyServerHandler::SendMicrophoneBlockedCallback(
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc, DeviceBlockStatus status)
 {
@@ -209,6 +241,20 @@ bool AudioPolicyServerHandler::SendVolumeKeyEventCallback(const VolumeEvent &vol
     lock_guard<mutex> runnerlock(runnerMutex_);
     bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::VOLUME_KEY_EVENT, eventContextObj));
     CHECK_AND_RETURN_RET_LOG(ret, ret, "SendVolumeKeyEventCallback event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendVolumeDegreeEventCallback(const VolumeEvent &volumeEvent)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    if (volumeEvent.volumeType == AudioStreamType::STREAM_VOICE_CALL_ASSISTANT) {
+        return false;
+    }
+    eventContextObj->volumeEvent = volumeEvent;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::VOLUME_DEGREE_EVENT, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "send event failed");
     return ret;
 }
 
@@ -588,6 +634,19 @@ bool AudioPolicyServerHandler::SendSpatializatonEnabledChangeEvent(const bool &e
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendDeviceConfigChangedEvent(const std::shared_ptr<AudioDeviceDescriptor>
+    &selectedAudioDevice)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->descriptor = selectedAudioDevice;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::DEVICE_CONFIG_CHANGED,
+        eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send DEVICE_CONFIG_CHANGED event failed");
+    return ret;
+}
+
 bool AudioPolicyServerHandler::SendSpatializatonEnabledChangeForAnyDeviceEvent(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled)
 {
@@ -611,6 +670,50 @@ bool AudioPolicyServerHandler::SendSpatializatonEnabledChangeForCurrentDeviceEve
     bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
         EventAudioServerCmd::SPATIALIZATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE, eventContextObj));
     CHECK_AND_RETURN_RET_LOG(ret, ret, "Send SPATIALIZATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->adaptiveSpatialRenderingEnabled = enabled;
+    eventContextObj->descriptor = selectedAudioDevice;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendBypassSpatialForStereo(const std::shared_ptr<AudioDeviceDescriptor> &selectedDevice,
+    bool spatializationEnabled, bool headtrackingEnabled)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->spatializationEnabled = spatializationEnabled;
+    eventContextObj->headTrackingEnabled = headtrackingEnabled;
+    eventContextObj->descriptor = selectedDevice;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE event failed");
+    AUDIO_INFO_LOG("Send BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE event %{public}d, %{public}d",
+        spatializationEnabled, headtrackingEnabled);
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendSpatialAudioSourceTypeChangeEvent(SpatialAudioSourceType mode)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->mode = mode;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::EFFECT_MODE_CHANGE_FOR_ANY_DEVICE, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send EFFECT_MODE_CHANGE_FOR_ANY_DEVICE event failed");
+    AUDIO_INFO_LOG("Send EFFECT_MODE_CHANGE_FOR_ANY_DEVICE event %{public}d", mode);
     return ret;
 }
 
@@ -686,6 +789,29 @@ void AudioPolicyServerHandler::HandleDeviceChangedCallback(const AppExecFwk::Inn
     }
 }
 
+void AudioPolicyServerHandler::HandleDeviceInfoUpdatedCallback(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        if (it->second && eventContextObj->deviceChangeAction.deviceDescriptors.size() > 0) {
+            DeviceChangeAction deviceChangeAction = eventContextObj->deviceChangeAction;
+            if (!(it->second->hasBTPermission_)) {
+                AudioPolicyService::GetAudioPolicyService().
+                    UpdateDescWhenNoBTPermission(deviceChangeAction.deviceDescriptors);
+            }
+            if (clientCallbacksMap_.count(it->first) > 0 &&
+                clientCallbacksMap_[it->first].count(CALLBACK_SET_DEVICE_INFO_UPDATE) > 0 &&
+                clientCallbacksMap_[it->first][CALLBACK_SET_DEVICE_INFO_UPDATE]) {
+                AUDIO_INFO_LOG("Send DeviceInfoUpdate deviceType[%{public}d] change to clientPid[%{public}d]",
+                    deviceChangeAction.deviceDescriptors[0]->deviceType_, it->first);
+                it->second->OnDeviceInfoUpdate(deviceChangeAction);
+            }
+        }
+    }
+}
+
 void AudioPolicyServerHandler::HandleMicrophoneBlockedCallback(const AppExecFwk::InnerEvent::Pointer &event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
@@ -712,7 +838,8 @@ void AudioPolicyServerHandler::HandleAvailableDeviceChange(const AppExecFwk::Inn
     for (auto it = availableDeviceChangeCbsMap_.begin(); it != availableDeviceChangeCbsMap_.end(); ++it) {
         AudioDeviceUsage usage = it->first.second;
         DeviceChangeAction deviceChangeAction = eventContextObj->deviceChangeAction;
-        deviceChangeAction.deviceDescriptors = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(usage);
+        deviceChangeAction.deviceDescriptors = AudioPolicyService::GetAudioPolicyService().
+            DeviceFilterByUsageInner(it->first.second, deviceChangeAction.deviceDescriptors);
         if (it->second && deviceChangeAction.deviceDescriptors.size() > 0) {
             if (!(it->second->hasBTPermission_)) {
                 AudioPolicyService::GetAudioPolicyService().
@@ -748,6 +875,8 @@ void AudioPolicyServerHandler::HandleVolumeChangeCallback(int32_t clientId,
         streamVolumeEvent.volumeGroupId = volumeEvent.volumeGroupId;
         streamVolumeEvent.networkId = volumeEvent.networkId;
         streamVolumeEvent.volumeMode = volumeEvent.volumeMode;
+        streamVolumeEvent.previousVolume = volumeEvent.previousVolume;
+        streamVolumeEvent.deviceType = volumeEvent.deviceType;
         audioPolicyClient->OnStreamVolumeChange(streamVolumeEvent);
     }
 }
@@ -763,15 +892,71 @@ void AudioPolicyServerHandler::HandleVolumeKeyEventToRssWhenAccountsChange(
             return;
         }
         AUDIO_PRERELEASE_LOGI("Trigger volumeChangeCb clientPid : %{public}d, volumeType : %{public}d," \
-            " volume : %{public}d, updateUi : %{public}d ", it->first,
-            static_cast<int32_t>(eventContextObj->volumeEvent.volumeType), eventContextObj->volumeEvent.volume,
-            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi));
+            " volume : %{public}d, updateUi : %{public}d, deviceType : %{public}d",
+            it->first,
+            static_cast<int32_t>(eventContextObj->volumeEvent.volumeType),
+            eventContextObj->volumeEvent.volume,
+            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi),
+            static_cast<int32_t>(eventContextObj->volumeEvent.deviceType));
         if (clientCallbacksMap_.count(it->first) > 0 &&
             clientCallbacksMap_[it->first].count(CALLBACK_SET_VOLUME_KEY_EVENT) > 0 &&
             clientCallbacksMap_[it->first][CALLBACK_SET_VOLUME_KEY_EVENT]) {
             volumeChangeCb->OnVolumeKeyEvent(eventContextObj->volumeEvent);
         }
     }
+}
+
+void AudioPolicyServerHandler::SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback)
+{
+    AUDIO_INFO_LOG("in");
+    CHECK_AND_RETURN_LOG(callback != nullptr, "callback is nullptr");
+    audioClientInfoMgrCallback_ = callback;
+}
+
+bool AudioPolicyServerHandler::IsForceGetDevByVolumeType(int32_t uid)
+{
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
+    CHECK_AND_RETURN_RET_LOG(audioClientInfoMgrCallback_ != nullptr, false, "callback is nullptr");
+    bool ret = false;
+    audioClientInfoMgrCallback_->OnQueryIsForceGetDevByVolumeType(bundleName, ret);
+    return ret;
+}
+
+bool AudioPolicyServerHandler::IsForceGetZoneDevice(int32_t uid)
+{
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
+    CHECK_AND_RETURN_RET_LOG(audioClientInfoMgrCallback_ != nullptr, false, "callback is nullptr");
+    bool ret = false;
+    audioClientInfoMgrCallback_->OnQueryIsForceGetZoneDevice(bundleName, ret);
+    return ret;
+}
+
+void AudioPolicyServerHandler::ValidatePreferredOutputDeviceCallback(int32_t clientPid,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
+{
+    if (IsForceGetZoneDevice(pidUidMap_[clientPid])) {
+        int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
+        if (zoneId > 0) {
+            deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
+                STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
+        }
+    }
+}
+
+bool AudioPolicyServerHandler::IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent)
+{
+    CHECK_AND_RETURN_RET(volumeEvent.deviceType != DEVICE_TYPE_NONE, true);
+
+    int32_t uid = pidUidMap_.count(pid) > 0 ? pidUidMap_[pid] : -1;
+    bool isByVolumeType = IsForceGetDevByVolumeType(uid);
+    auto deviceDesc = isByVolumeType ? AudioActiveDevice::GetInstance().GetDeviceForVolume(volumeEvent.volumeType) :
+        AudioActiveDevice::GetInstance().GetActiveDeviceForVolume(uid);
+    CHECK_AND_RETURN_RET(deviceDesc != nullptr, true);
+    bool ret = volumeEvent.deviceType == deviceDesc->deviceType_ && volumeEvent.networkId == deviceDesc->networkId_;
+    AUDIO_INFO_LOG("uid: %{public}d, [%{public}d, %{public}s] is target device [%{public}d, %{public}s]: %{public}s",
+        uid, deviceDesc->deviceType_, GetEncryptStr(deviceDesc->networkId_).c_str(), volumeEvent.deviceType,
+        GetEncryptStr(volumeEvent.networkId).c_str(), ret ? "true" : "false");
+    return ret;
 }
 
 void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -795,9 +980,14 @@ void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent
             continue;
         }
         AUDIO_PRERELEASE_LOGI("Trigger volumeChangeCb clientPid : %{public}d, volumeType : %{public}d," \
-            " volume : %{public}d, updateUi : %{public}d ", it->first,
-            static_cast<int32_t>(eventContextObj->volumeEvent.volumeType), eventContextObj->volumeEvent.volume,
-            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi));
+            " volume : %{public}d, updateUi : %{public}d, previousVolume : %{public}d, deviceType : %{public}d",
+            it->first,
+            static_cast<int32_t>(eventContextObj->volumeEvent.volumeType),
+            eventContextObj->volumeEvent.volume,
+            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi),
+            eventContextObj->volumeEvent.previousVolume,
+            static_cast<int32_t>(eventContextObj->volumeEvent.deviceType));
+        CHECK_AND_CONTINUE(IsTargetDeviceForVolumeKeyEvent(it->first, eventContextObj->volumeEvent));
         if (clientCallbacksMap_.count(it->first) > 0 &&
             clientCallbacksMap_[it->first].count(CALLBACK_SET_VOLUME_KEY_EVENT) > 0 &&
             clientCallbacksMap_[it->first][CALLBACK_SET_VOLUME_KEY_EVENT]) {
@@ -809,6 +999,37 @@ void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent
             volumeChangeCb->OnSystemVolumeChange(eventContextObj->volumeEvent);
         }
         HandleVolumeChangeCallback(it->first, volumeChangeCb, eventContextObj->volumeEvent);
+    }
+}
+
+void AudioPolicyServerHandler::HandleVolumeDegreeEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> volumeChangeCb = it->second;
+        if (volumeChangeCb == nullptr) {
+            AUDIO_ERR_LOG("nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (VolumeUtils::GetVolumeTypeFromStreamType(eventContextObj->volumeEvent.volumeType) == STREAM_SYSTEM &&
+            !volumeChangeCb->hasSystemPermission_) {
+            AUDIO_DEBUG_LOG("Non system applications do not send system callbacks");
+            continue;
+        }
+        AUDIO_PRERELEASE_LOGI("clientPid : %{public}d, volumeType : %{public}d," \
+            " volumeDegree : %{public}d, updateUi : %{public}d, deviceType : %{public}d",
+            it->first,
+            static_cast<int32_t>(eventContextObj->volumeEvent.volumeType),
+            eventContextObj->volumeEvent.volumeDegree,
+            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi),
+            static_cast<int32_t>(eventContextObj->volumeEvent.deviceType));
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SET_VOLUME_DEGREE_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SET_VOLUME_DEGREE_CHANGE]) {
+            volumeChangeCb->OnVolumeDegreeEvent(eventContextObj->volumeEvent);
+        }
     }
 }
 
@@ -1021,6 +1242,43 @@ void AudioPolicyServerHandler::HandleInterruptEventWithStreamId(const AppExecFwk
     }
 }
 
+bool AudioPolicyServerHandler::BuildStateChangedEvent(InterruptHint hintType, float &duckVolume,
+    AudioSessionStateChangedEvent &stateChangedEvent)
+{
+    switch (hintType) {
+        case INTERRUPT_HINT_RESUME:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::RESUME;
+            break;
+        case INTERRUPT_HINT_PAUSE:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::PAUSE;
+            break;
+        case INTERRUPT_HINT_STOP:
+            // duckVolume = -1.0f, means timeout stop
+            if (duckVolume == -1.0f) {
+                duckVolume = 1.0f;
+                stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::TIME_OUT_STOP;
+            } else {
+                stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::STOP;
+            }
+            break;
+        case INTERRUPT_HINT_DUCK:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::DUCK;
+            break;
+        case INTERRUPT_HINT_UNDUCK:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::UNDUCK;
+            break;
+        case INTERRUPT_HINT_MUTE_SUGGESTION:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::MUTE_SUGGESTION;
+            break;
+        case INTERRUPT_HINT_UNMUTE_SUGGESTION:
+            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::UNMUTE_SUGGESTION;
+            break;
+        default:
+            return false;
+    }
+    return true;
+}
+
 void AudioPolicyServerHandler::HandleInterruptEventForAudioSession(const AppExecFwk::InnerEvent::Pointer &event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
@@ -1035,32 +1293,8 @@ void AudioPolicyServerHandler::HandleInterruptEventForAudioSession(const AppExec
 
     InterruptHint hintType = eventContextObj->interruptEvent.hintType;
     AudioSessionStateChangedEvent stateChangedEvent;
-    switch (hintType) {
-        case INTERRUPT_HINT_RESUME:
-            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::RESUME;
-            break;
-        case INTERRUPT_HINT_PAUSE:
-            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::PAUSE;
-            break;
-        case INTERRUPT_HINT_STOP:
-            // duckVolume = -1.0f, means timeout stop
-            if (eventContextObj->interruptEvent.duckVolume == -1.0f) {
-                eventContextObj->interruptEvent.duckVolume = 1.0f;
-                stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::TIME_OUT_STOP;
-            } else {
-                stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::STOP;
-            }
-            break;
-        case INTERRUPT_HINT_DUCK:
-            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::DUCK;
-            break;
-        case INTERRUPT_HINT_UNDUCK:
-            stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::UNDUCK;
-            break;
-        default:
-            AUDIO_ERR_LOG("Unspported hintType %{public}d", static_cast<int32_t>(hintType));
-            return;
-    }
+    CHECK_AND_RETURN_LOG(BuildStateChangedEvent(hintType, eventContextObj->interruptEvent.duckVolume,
+        stateChangedEvent), "unsupported hintType %{public}d", static_cast<int32_t>(hintType));
 
     if (clientCallbacksMap_.count(iterator->first) > 0 &&
         clientCallbacksMap_[iterator->first].count(CALLBACK_AUDIO_SESSION_STATE) > 0 &&
@@ -1092,12 +1326,15 @@ void AudioPolicyServerHandler::HandleInterruptEventWithClientId(const AppExecFwk
 void AudioPolicyServerHandler::HandlePreferredOutputDeviceUpdated()
 {
     std::lock_guard<std::mutex> lock(handleMapMutex_);
+    std::stringstream deviceInfoStream;
+    std::stringstream clientInfoStream;
     for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
         int32_t clientPid = it->first;
         std::vector<AudioRendererFilter> rendererFilterList = GetCallbackRendererInfoList(clientPid);
         for (auto rendererFilter : rendererFilterList) {
             auto deviceDescs = AudioPolicyService::GetAudioPolicyService().
                 GetPreferredOutputDeviceDescInner(rendererFilter.rendererInfo, LOCAL_NETWORK_ID, rendererFilter.uid);
+            ValidatePreferredOutputDeviceCallback(clientPid, deviceDescs);
             for (auto &desc : deviceDescs) {
                 CHECK_AND_CONTINUE(desc != nullptr);
                 desc->descriptorType_ = AudioDeviceDescriptor::AUDIO_DEVICE_DESCRIPTOR;
@@ -1108,14 +1345,15 @@ void AudioPolicyServerHandler::HandlePreferredOutputDeviceUpdated()
             if (clientCallbacksMap_.count(clientPid) > 0 &&
                 clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE) > 0 &&
                 clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE]) {
-                CHECK_AND_RETURN_LOG(deviceDescs[0] != nullptr, "device is null.");
-                AUDIO_INFO_LOG("Send PreferredOutputDevice deviceType[%{public}d] deviceId[%{public}d]" \
-                    "change to clientPid[%{public}d]",
-                    deviceDescs[0]->deviceType_, deviceDescs[0]->deviceId_, clientPid);
+                CHECK_AND_CONTINUE_LOG(!deviceDescs.empty() && deviceDescs[0] != nullptr, "device is null.");
+                deviceInfoStream << deviceDescs[0]->deviceType_ << ":" << deviceDescs[0]->deviceId_ << ",";
+                clientInfoStream << clientPid << ":" << rendererFilter.rendererInfo.streamUsage << ",";
                 it->second->OnPreferredOutputDeviceUpdated(rendererFilter.rendererInfo, deviceDescs);
             }
         }
     }
+    AUDIO_INFO_LOG("[deviceType:deviceId, ...] [%{public}s]  [clientPid:streamUsage, ...] [%{public}s]",
+        deviceInfoStream.str().c_str(), clientInfoStream.str().c_str());
 }
 
 void AudioPolicyServerHandler::HandlePreferredInputDeviceUpdated()
@@ -1192,7 +1430,7 @@ void AudioPolicyServerHandler::HandleAudioSessionDeviceChangeEvent(const AppExec
                 (deviceChangedEvent.devices[0] != nullptr), "get invalid preferred output devices list");
 
             int32_t ret = audioSessionService.FillCurrentOutputDeviceChangedEvent(
-                it->first, eventContextObj->reason_, eventContextObj->descriptor, deviceChangedEvent);
+                it->first, eventContextObj->reason_, deviceChangedEvent);
             if (ret != SUCCESS) {
                 continue;
             }
@@ -1275,7 +1513,7 @@ void AudioPolicyServerHandler::HandleRendererInfoEvent(const AppExecFwk::InnerEv
             rendererStateChangeCb->OnRendererStateChange(eventContextObj->audioRendererChangeInfos);
         }
     }
-    AUDIO_INFO_LOG("pids: %{public}s size: %{public}zu", pidsStrForPrinting_.c_str(),
+    HILOG_COMM_INFO("[HandleRendererInfoEvent]pids: %{public}s size: %{public}zu", pidsStrForPrinting_.c_str(),
         audioPolicyClientProxyAPSCbsMap_.size());
 }
 
@@ -1300,9 +1538,11 @@ void AudioPolicyServerHandler::HandleCapturerInfoEvent(const AppExecFwk::InnerEv
 
 void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
+    CHECK_AND_RETURN_LOG(event != nullptr, "event get nullptr");
     std::shared_ptr<RendererDeviceChangeEvent> eventContextObj = event->GetSharedObject<RendererDeviceChangeEvent>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
     const auto &[pid, sessionId, outputDeviceInfo, reason] = *eventContextObj;
+    bool cbFlag = false;
     Trace trace("AudioPolicyServerHandler::HandleRendererDeviceChangeEvent pid:" + std::to_string(pid));
     std::lock_guard<std::mutex> lock(handleMapMutex_);
     if (audioPolicyClientProxyAPSCbsMap_.count(pid) == 0) {
@@ -1317,8 +1557,10 @@ void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk:
     if (clientCallbacksMap_.count(pid) > 0 &&
         clientCallbacksMap_[pid].count(CALLBACK_DEVICE_CHANGE_WITH_INFO) > 0 &&
         clientCallbacksMap_[pid][CALLBACK_DEVICE_CHANGE_WITH_INFO]) {
+        cbFlag = true;
         capturerStateChangeCb->OnRendererDeviceChange(sessionId, outputDeviceInfo, reason);
     }
+    AUDIO_INFO_LOG("deviceType:%{public}d pid:%{public}d cbFlag:%{public}d", outputDeviceInfo.deviceType_, pid, cbFlag);
 }
 
 void AudioPolicyServerHandler::HandleCapturerCreateEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1330,8 +1572,11 @@ void AudioPolicyServerHandler::HandleCapturerCreateEvent(const AppExecFwk::Inner
     SessionInfo sessionInfo{eventContextObj->capturerInfo_.sourceType, eventContextObj->streamInfo_.samplingRate,
         eventContextObj->streamInfo_.channels};
 
-    eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(sessionId,
-        sessionInfo, eventContextObj->streamInfo_);
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(sessionId,
+            sessionInfo, eventContextObj->streamInfo_);
+    }
 }
 
 void AudioPolicyServerHandler::HandleCapturerRemovedEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1341,12 +1586,18 @@ void AudioPolicyServerHandler::HandleCapturerRemovedEvent(const AppExecFwk::Inne
 
     uint64_t sessionId = *eventContextObj;
 
-    AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(sessionId);
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(sessionId);
+    }
 }
 
 void AudioPolicyServerHandler::HandleWakeupCloseEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
-    AudioCoreService::GetCoreService()->GetEventEntry()->CloseWakeUpAudioCapturer();
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        AudioCoreService::GetCoreService()->GetEventEntry()->CloseWakeUpAudioCapturer();
+    }
 }
 
 void AudioPolicyServerHandler::HandleSendRecreateRendererStreamEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1510,6 +1761,18 @@ void AudioPolicyServerHandler::HandleAudioSceneChange(const AppExecFwk::InnerEve
     }
 }
 
+void AudioPolicyServerHandler::HandleDeviceConfigChangedEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    CHECK_AND_RETURN_LOG(eventContextObj->descriptor != nullptr, "EventContextObj->descriptor get nullptr");
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_LOG(audioCoreService != nullptr, "AudioCoreService is nullptr");
+    std::shared_ptr<AudioCoreService::EventEntry> eventEntry = audioCoreService->GetEventEntry();
+    CHECK_AND_RETURN_LOG(eventEntry != nullptr, "AudioCoreService GetEventEntry get nullptr");
+    eventEntry->HandleDeviceConfigChanged(eventContextObj->descriptor);
+}
+
 void AudioPolicyServerHandler::HandleHeadTrackingEnabledChangeForAnyDeviceEvent(
     const AppExecFwk::InnerEvent::Pointer &event)
 {
@@ -1550,14 +1813,81 @@ void AudioPolicyServerHandler::HandleFormatUnsupportedErrorEvent(const AppExecFw
     }
 }
 
+void AudioPolicyServerHandler::HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    AUDIO_INFO_LOG("AudioPolicyServerHandler::HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent");
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> adaptiveSpatialRenderingEnabledChangeCb = it->second;
+        CHECK_AND_CONTINUE_LOG(adaptiveSpatialRenderingEnabledChangeCb != nullptr,
+            "adaptiveSpatialRenderingEnabledChangeCb : nullptr for client : %{public}d", it->first);
+        CHECK_AND_CONTINUE(clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE]);
+        adaptiveSpatialRenderingEnabledChangeCb->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+            eventContextObj->descriptor, eventContextObj->adaptiveSpatialRenderingEnabled);
+    }
+}
+
+void AudioPolicyServerHandler::HandleSpatializationEnabledChangeForBT(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> spatializationEnabledChangeCb = it->second;
+        if (spatializationEnabledChangeCb == nullptr) {
+            AUDIO_ERR_LOG("spatializationEnabledChangeCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SPATIALIZATION_ENABLED_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SPATIALIZATION_ENABLED_CHANGE]) {
+                AUDIO_INFO_LOG("HandleSpatializationEnabledChangeForBT enabled %{public}d %{public}d",
+                    eventContextObj->spatializationEnabled, eventContextObj->headTrackingEnabled);
+            spatializationEnabledChangeCb->OnSpatializationEnabledChangeForBTDevice(eventContextObj->descriptor,
+                eventContextObj->spatializationEnabled, eventContextObj->headTrackingEnabled);
+        }
+    }
+}
+
+void AudioPolicyServerHandler::HandleSpatialAudioSourceTypeChange(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> spatialAudioSourceTypeChangeCb = it->second;
+        if (spatialAudioSourceTypeChangeCb == nullptr) {
+            AUDIO_ERR_LOG("spatialAudioSourceTypeChangeCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE]) {
+                AUDIO_INFO_LOG("AudioPolicyServerHandler::HandleSpatialAudioSourceTypeChange enabled %{public}d",
+                    eventContextObj->mode);
+            spatialAudioSourceTypeChangeCb->OnSpatialAudioSourceTypeChange(eventContextObj->mode);
+        }
+    }
+}
+
 // Run with event-runner mutex hold, lock any mutex that SendSyncEvent-calling holds may cause dead lock.
 void AudioPolicyServerHandler::HandleServiceEvent(const uint32_t &eventId,
     const AppExecFwk::InnerEvent::Pointer &event)
 {
     HandleOtherServiceEvent(eventId, event);
+    HandleOtherServiceSecondEvent(eventId, event);
     switch (eventId) {
         case EventAudioServerCmd::AUDIO_DEVICE_CHANGE:
             HandleDeviceChangedCallback(event);
+            break;
+        case EventAudioServerCmd::AUDIO_DEVICE_INFO_UPDATE:
+            HandleDeviceInfoUpdatedCallback(event);
             break;
         case EventAudioServerCmd::PREFERRED_OUTPUT_DEVICE_UPDATED:
             HandlePreferredOutputDeviceUpdated();
@@ -1640,6 +1970,27 @@ void AudioPolicyServerHandler::HandleOtherServiceEvent(const uint32_t &eventId,
         case EventAudioServerCmd::SESSION_INPUT_DEVICE_CHANGE:
             HandleAudioSessionInputDeviceChangeEvent(event);
             break;
+        case EventAudioServerCmd::VOLUME_DEGREE_EVENT:
+            HandleVolumeDegreeEvent(event);
+            break;
+        default:
+            break;
+    }
+}
+
+void AudioPolicyServerHandler::HandleOtherServiceSecondEvent(const uint32_t &eventId,
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    switch (eventId) {
+        case EventAudioServerCmd::COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE:
+            HandleCollaborationEnabledChangeForCurrentDeviceEvent(event);
+            break;
+        case EventAudioServerCmd::PREFERRED_DEVICE_SET:
+            HandlePreferredDeviceSetEvent(event);
+            break;
+        case EventAudioServerCmd::DEVICE_CONFIG_CHANGED:
+            HandleDeviceConfigChangedEvent(event);
+            break;
         default:
             break;
     }
@@ -1694,6 +2045,15 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
             break;
         case EventAudioServerCmd::HEAD_TRACKING_ENABLED_CHANGE:
             HandleHeadTrackingEnabledChangeEvent(event);
+            break;
+        case EventAudioServerCmd::ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE:
+            HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+            break;
+        case EventAudioServerCmd::BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE:
+            HandleSpatializationEnabledChangeForBT(event);
+            break;
+        case EventAudioServerCmd::EFFECT_MODE_CHANGE_FOR_ANY_DEVICE:
+            HandleSpatialAudioSourceTypeChange(event);
             break;
         default:
             break;
@@ -1816,6 +2176,66 @@ int32_t AudioPolicyServerHandler::SetCallbackStreamUsageInfo(const std::set<Stre
         clientCbStreamUsageMap_[clientId] = streamUsages;
     }
     return AUDIO_OK;
+}
+
+void AudioPolicyServerHandler::SendCollaborationEnabledChangeForCurrentDeviceEvent(const bool &enabled)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    eventContextObj->collaborationEnabled = enabled;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE, eventContextObj));
+    CHECK_AND_RETURN_LOG(ret, "Send COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE event failed");
+}
+
+void AudioPolicyServerHandler::HandleCollaborationEnabledChangeForCurrentDeviceEvent(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> collaborationEnabledChangeForCurrentDeviceCb = it->second;
+        if (collaborationEnabledChangeForCurrentDeviceCb == nullptr) {
+            AUDIO_ERR_LOG("collaborationEnabledChangeForCurrentDeviceCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE]) {
+            collaborationEnabledChangeForCurrentDeviceCb->OnCollaborationEnabledChangeForCurrentDevice(
+                eventContextObj->collaborationEnabled);
+        }
+    }
+}
+
+void AudioPolicyServerHandler::HandlePreferredDeviceSetEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> preferredDeviceSetCb = it->second;
+        if (preferredDeviceSetCb != nullptr) {
+            PreferredType preferredType = eventContextObj->preferredType_;
+            std::shared_ptr<AudioDeviceDescriptor> deviceDesc = eventContextObj->descriptor;
+            std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescs;
+            deviceDescs.push_back(deviceDesc);
+            int32_t uid = eventContextObj->uid_;
+            std::string caller = eventContextObj->caller_;
+            if (!(preferredDeviceSetCb->hasBTPermission_)) {
+                AudioPolicyService::GetAudioPolicyService().UpdateDescWhenNoBTPermission(deviceDescs);
+            }
+            if (clientCallbacksMap_.count(it->first) > 0 &&
+                clientCallbacksMap_[it->first].count(CALLBACK_PREFERRED_DEVICE_SET) > 0 &&
+                clientCallbacksMap_[it->first][CALLBACK_PREFERRED_DEVICE_SET]) {
+                AUDIO_INFO_LOG("preferredType[%{public}d] deviceType[%{public}d] to clientPid[%{public}d]",
+                    preferredType, deviceDescs[0]->deviceType_, it->first);
+                preferredDeviceSetCb->OnPreferredDeviceSet(preferredType, deviceDescs[0], uid, caller);
+            }
+        }
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

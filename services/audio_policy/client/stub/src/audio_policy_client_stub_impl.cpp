@@ -74,6 +74,51 @@ int32_t AudioPolicyClientStubImpl::OnVolumeKeyEvent(const VolumeEvent &volumeEve
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::AddVolumeDegreeCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(volumeDegreeEventMutex_);
+    volumeDegreeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveVolumeDegreeCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(volumeDegreeEventMutex_);
+    if (cb == nullptr) {
+        volumeDegreeCallbackList_.clear();
+        return SUCCESS;
+    }
+    auto it = find_if(volumeDegreeCallbackList_.begin(), volumeDegreeCallbackList_.end(),
+        [&cb](const std::weak_ptr<VolumeKeyEventCallback>& elem) {
+            return elem.lock() == cb;
+        });
+    if (it != volumeDegreeCallbackList_.end()) {
+        volumeDegreeCallbackList_.erase(it);
+    }
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetVolumeDegreeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(volumeDegreeEventMutex_);
+    return volumeDegreeCallbackList_.size();
+}
+
+int32_t AudioPolicyClientStubImpl::OnVolumeDegreeEvent(const VolumeEvent &volumeEvent)
+{
+    std::lock_guard<std::mutex> lockCbMap(volumeDegreeEventMutex_);
+    for (auto it = volumeDegreeCallbackList_.begin(); it != volumeDegreeCallbackList_.end();) {
+        std::shared_ptr<VolumeKeyEventCallback> volumeKeyEventCallback = (*it).lock();
+        if (volumeKeyEventCallback != nullptr) {
+            volumeKeyEventCallback->OnVolumeDegreeEvent(volumeEvent);
+            ++it;
+        } else {
+            it = volumeDegreeCallbackList_.erase(it);
+        }
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyClientStubImpl::AddSystemVolumeChangeCallback(const std::shared_ptr<SystemVolumeChangeCallback> &cb)
 {
     std::lock_guard<std::mutex> lockCbMap(systemVolumeChangeMutex_);
@@ -268,6 +313,91 @@ int32_t AudioPolicyClientStubImpl::OnDeviceChange(const DeviceChangeAction &dca)
         }
     }
     return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddDeviceInfoUpdateCallback(
+    const std::shared_ptr<AudioManagerDeviceInfoUpdateCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(deviceInfoUpdateMutex_);
+    deviceInfoUpdateCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveDeviceInfoUpdateCallback(
+    std::shared_ptr<AudioManagerDeviceInfoUpdateCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(deviceInfoUpdateMutex_);
+    auto iter = deviceInfoUpdateCallbackList_.begin();
+    while (iter != deviceInfoUpdateCallbackList_.end()) {
+        if (*iter == cb || cb == nullptr) {
+            AUDIO_INFO_LOG("remove device info update cb");
+            iter = deviceInfoUpdateCallbackList_.erase(iter);
+        } else {
+            iter++;
+        }
+    }
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetDeviceInfoUpdateCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(deviceInfoUpdateMutex_);
+    return deviceInfoUpdateCallbackList_.size();
+}
+
+int32_t AudioPolicyClientStubImpl::OnDeviceInfoUpdate(const DeviceChangeAction &dca)
+{
+    std::lock_guard<std::mutex> lockCbMap(deviceInfoUpdateMutex_);
+    for (auto it = deviceInfoUpdateCallbackList_.begin(); it != deviceInfoUpdateCallbackList_.end(); ++it) {
+        if (*it && dca.deviceDescriptors.size() > 0) {
+            (*it)->OnDeviceInfoUpdate(dca);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnPreferredDeviceSet(int32_t preferredType,
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t uid, const std::string &caller)
+{
+    std::lock_guard<std::mutex> lockCbMap(preferredDeviceSetMutex_);
+    for (auto callback : preferredDeviceSetCallbackList_) {
+        if (callback != nullptr) {
+            callback->OnPreferredDeviceSet(static_cast<PreferredType>(preferredType), deviceDesc, uid, caller);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddPreferredDeviceSetCallback(
+    const std::shared_ptr<PreferredDeviceSetCallback> &callback)
+{
+    std::lock_guard<std::mutex> lockCbMap(preferredDeviceSetMutex_);
+    preferredDeviceSetCallbackList_.push_back(callback);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemovePreferredDeviceSetCallback(
+    const std::shared_ptr<PreferredDeviceSetCallback> &callback)
+{
+    std::lock_guard<std::mutex> lockCbMap(preferredDeviceSetMutex_);
+
+    preferredDeviceSetCallbackList_.erase(
+        std::remove_if(
+            preferredDeviceSetCallbackList_.begin(),
+            preferredDeviceSetCallbackList_.end(),
+            [&callback](const std::shared_ptr<PreferredDeviceSetCallback> &cb) {
+                return cb == callback || cb == nullptr;
+            }),
+        preferredDeviceSetCallbackList_.end());
+    
+    AUDIO_INFO_LOG("remove preferred device set cb");
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetPreferredDeviceSetCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(preferredDeviceSetMutex_);
+    return preferredDeviceSetCallbackList_.size();
 }
 
 int32_t AudioPolicyClientStubImpl::OnMicrophoneBlocked(const MicrophoneBlockedInfo &blockedInfo)
@@ -627,6 +757,7 @@ int32_t AudioPolicyClientStubImpl::OnAudioSessionDeactive(int32_t deactiveEvent)
     AudioSessionDeactiveEvent newDeactiveEvent;
     newDeactiveEvent.deactiveReason = static_cast<AudioSessionDeactiveReason>(deactiveEvent);
     for (auto it = audioSessionCallbackList_.begin(); it != audioSessionCallbackList_.end(); ++it) {
+        CHECK_AND_CONTINUE((*it) != nullptr);
         (*it)->OnAudioSessionDeactive(newDeactiveEvent);
     }
     return SUCCESS;
@@ -1178,10 +1309,14 @@ int32_t AudioPolicyClientStubImpl::OnHeadTrackingDeviceChange(const std::unorder
 }
 
 int32_t AudioPolicyClientStubImpl::AddSpatializationEnabledChangeCallback(
-    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb)
+    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb, bool isFromBluetooth)
 {
     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
     spatializationEnabledChangeCallbackList_.push_back(cb);
+    if (isFromBluetooth) {
+        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::AddSpatializationEnabledChangeCallback isFromBluetooth");
+        spatializationEnabledChangeCallbackList_ForBT.push_back(cb);
+    }
     return SUCCESS;
 }
 
@@ -1189,6 +1324,7 @@ int32_t AudioPolicyClientStubImpl::RemoveSpatializationEnabledChangeCallback()
 {
     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
     spatializationEnabledChangeCallbackList_.clear();
+    spatializationEnabledChangeCallbackList_ForBT.clear();
     return SUCCESS;
 }
 
@@ -1202,6 +1338,7 @@ int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChange(bool enabled)
 {
     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
     for (const auto &callback : spatializationEnabledChangeCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         callback->OnSpatializationEnabledChange(enabled);
     }
     return SUCCESS;
@@ -1212,6 +1349,7 @@ int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForAnyDevice(
 {
     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
     for (const auto &callback : spatializationEnabledChangeCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         callback->OnSpatializationEnabledChangeForAnyDevice(deviceDescriptor, enabled);
     }
     return SUCCESS;
@@ -1242,16 +1380,20 @@ int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForCurrentDevice
 {
     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeForCurrentDeviceMutex_);
     for (const auto &callback : spatializationEnabledChangeForCurrentDeviceCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         callback->OnSpatializationEnabledChangeForCurrentDevice(enabled);
     }
     return SUCCESS;
 }
 
 int32_t AudioPolicyClientStubImpl::AddHeadTrackingEnabledChangeCallback(
-    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb)
+    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb, bool isFromNearlink)
 {
     std::lock_guard<std::mutex> lockCbMap(headTrackingEnabledChangeMutex_);
     headTrackingEnabledChangeCallbackList_.push_back(cb);
+    if (isFromNearlink) {
+        headTrackingEnabledChangeCallbackListFromNearlink_.push_back(cb);
+    }
     return SUCCESS;
 }
 
@@ -1272,6 +1414,7 @@ int32_t AudioPolicyClientStubImpl::OnHeadTrackingEnabledChange(bool enabled)
 {
     std::lock_guard<std::mutex> lockCbMap(headTrackingEnabledChangeMutex_);
     for (const auto &callback : headTrackingEnabledChangeCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         callback->OnHeadTrackingEnabledChange(enabled);
     }
     return SUCCESS;
@@ -1282,7 +1425,45 @@ int32_t AudioPolicyClientStubImpl::OnHeadTrackingEnabledChangeForAnyDevice(
 {
     std::lock_guard<std::mutex> lockCbMap(headTrackingEnabledChangeMutex_);
     for (const auto &callback : headTrackingEnabledChangeCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         callback->OnHeadTrackingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    for (const auto &callback : adaptiveSpatialRenderingEnabledChangeCallbackList_) {
+        callback->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled, bool headTrackingEnabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
+    AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice %{public}d %{public}d",
+        int(spatializationEnabledChangeCallbackList_ForBT.size()),
+        int(headTrackingEnabledChangeCallbackListFromNearlink_.size()));
+    for (const auto &callback : spatializationEnabledChangeCallbackList_ForBT) {
+        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice");
+        callback->OnSpatializationEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    }
+    for (const auto &callback : headTrackingEnabledChangeCallbackListFromNearlink_) {
+        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnHeadTrackingEnabledChangeForBTDevice");
+        callback->OnHeadTrackingEnabledChangeForAnyDevice(deviceDescriptor, headTrackingEnabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnSpatialAudioSourceTypeChange(int32_t mode)
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioSourceTypeChangeMutex_);
+    for (const auto &callback : spatialAudioSourceTypeChangeCallbackList_) {
+        callback->OnSpatialAudioSourceTypeChange(SpatialAudioSourceType(mode));
     }
     return SUCCESS;
 }
@@ -1400,6 +1581,80 @@ int32_t AudioPolicyClientStubImpl::OnStreamVolumeChange(const StreamVolumeEvent 
         }
     }
     return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddCollaborationEnabledChangeForCurrentDeviceCallback(
+    const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(collaborationEnabledChangeForCurrentDeviceMutex_);
+    collaborationEnabledChangeForCurrentDeviceCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveCollaborationEnabledChangeForCurrentDeviceCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(collaborationEnabledChangeForCurrentDeviceMutex_);
+    collaborationEnabledChangeForCurrentDeviceCallbackList_.clear();
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetCollaborationEnabledChangeForCurrentDeviceCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(collaborationEnabledChangeForCurrentDeviceMutex_);
+    return collaborationEnabledChangeForCurrentDeviceCallbackList_.size();
+}
+
+int32_t AudioPolicyClientStubImpl::OnCollaborationEnabledChangeForCurrentDevice(bool enabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(collaborationEnabledChangeForCurrentDeviceMutex_);
+    for (const auto &callback : collaborationEnabledChangeForCurrentDeviceCallbackList_) {
+        CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
+        AUDIO_INFO_LOG("OnCollaborationEnabledChangeForCurrentDevice enabled: %{public}d", enabled);
+        callback->OnCollaborationEnabledChangeForCurrentDevice(enabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddAdaptiveSpatialRenderingEnabledChangeCallback(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    adaptiveSpatialRenderingEnabledChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveAdaptiveSpatialRenderingEnabledChangeCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    adaptiveSpatialRenderingEnabledChangeCallbackList_.clear();
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    return adaptiveSpatialRenderingEnabledChangeCallbackList_.size();
+}
+
+int32_t AudioPolicyClientStubImpl::AddSpatialAudioSourceTypeChangeCallback(
+    const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioSourceTypeChangeMutex_);
+    spatialAudioSourceTypeChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveSpatialAudioSourceTypeChangeCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioSourceTypeChangeMutex_);
+    spatialAudioSourceTypeChangeCallbackList_.clear();
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetCurrentSpatialAudioSourceTypeChangeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioSourceTypeChangeMutex_);
+    return spatialAudioSourceTypeChangeCallbackList_.size();
 }
 } // namespace AudioStandard
 } // namespace OHOS

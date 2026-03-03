@@ -142,6 +142,26 @@ typedef enum {
      * @brief Unducked the playback.
      */
     AUDIO_SESSION_STATE_CHANGE_HINT_UNDUCK = 5,
+
+    /**
+     * @brief Suggests to mute the playback because there is another application begin to play nonmixable
+     * audio, application can decide whether to mute.
+     * If interrupt strategy is duck, {@link #AUDIO_SESSION_STATE_CHANGE_HINT_DUCK} will replace mute suggestion event,
+     * but application can still decide to mute when receive hint duck.
+     *
+     * @since 23
+     */
+    AUDIO_SESSION_STATE_CHANGE_HINT_MUTE_SUGGESTION = 6,
+
+    /**
+     * @brief Suggest to unmute the playback because another application's nonmixable audio ends,
+     * application can decide whether to mute.
+     * If interrupt strategy is unduck, {@link #AUDIO_SESSION_STATE_CHANGE_HINT_UNDUCK} will replace unmute
+     * suggestion event, but application can still decide to unmute when receive hint unduck.
+     *
+     * @since 23
+     */
+    AUDIO_SESSION_STATE_CHANGE_HINT_UNMUTE_SUGGESTION = 7,
 } OH_AudioSession_StateChangeHint;
 
 /**
@@ -530,6 +550,219 @@ OH_AudioCommon_Result OH_AudioSessionManager_UnregisterCurrentOutputDeviceChange
     OH_AudioSessionManager *audioSessionManager,
     OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
 
+/**
+ * @brief Get available devices by device usage.
+ *
+ * @param audioSessionManager the {@link OH_AudioSessionManager} handle returned
+ *     by {@link OH_AudioManager_GetAudioSessionManager}.
+ * @param deviceUsage the {@link OH_AudioDevice_Usage} which is used as
+ *     the filter parameter for get the available devices.
+ * @param audioDeviceDescriptorArray the {@link OH_AudioDeviceDescriptorArray}
+ *     pointer variable which will be set the audio device descriptors value
+ *     Do not release the audioDeviceDescriptorArray pointer separately
+ *     instead call {@link OH_AudioSessionManager_ReleaseDevices} to release the DeviceDescriptor array
+ *     when it is no use anymore.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_GetAvailableDevices(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioDevice_Usage deviceUsage, OH_AudioDeviceDescriptorArray **audioDeviceDescriptorArray);
+
+/**
+ * @brief Register available device change event callback.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}
+ * @param deviceUsage the {@link OH_AudioDevice_Usage} which is used as
+ *     the filter parameter for register the available devices change event.
+ * @param callback the {@link #OH_AudioSession_AvailableDeviceChangedCallback} which is used
+ *     to receive available device change event.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_RegisterAvailableDevicesChangeCallback(
+    OH_AudioSessionManager *audioSessionManager, OH_AudioDevice_Usage deviceUsage,
+    OH_AudioSession_AvailableDeviceChangedCallback callback);
+
+/**
+ * @brief Unregister available device change event callback.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @param callback the {@link #OH_AudioSession_AvailableDeviceChangedCallback} which is used
+ *     to receive the device change event.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_UnregisterAvailableDevicesChangeCallback(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioSession_AvailableDeviceChangedCallback callback);
+
+/**
+ * @brief Sets the media input device.
+ *     This function is not valid for call recording, whose SourceType is
+ *     SOURCE_TYPE_VOICE_CALL or SOURCE_TYPE_VOICE_COMMUNICATION.
+ *     In scenarios where there are concurrent recording streams with higher priority,
+ *     the actual input device used by the application may differ from the selected one.
+ *     The application can use {@link OH_AudioSessionManager_RegisterCurrentInputDeviceChangeCallback}
+ *     to register a callback to listen for the actual input device.
+ *
+ * @param audioSessionManager the {@link OH_AudioSessionManager} handle returned
+ *     by {@link OH_AudioManager_GetAudioSessionManager}.
+ * @param deviceDescriptor The target device. The available device must be in the array returned
+ *     by {@link OH_AudioSessionManager_GetAvailableDevices}.
+ *     When the nullptr is passed, system will clear the last selection.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_SelectMediaInputDevice(
+    OH_AudioSessionManager *audioSessionManager, OH_AudioDeviceDescriptor *deviceDescriptor);
+
+/**
+ * @brief Gets the selected media input device.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @param audioDeviceDescriptor The target device set by
+ *     {@link OH_AudioSessionManager_SelectMediaInputDevice} or
+ *     device with AUDIO_DEVICE_TYPE_INVALID if not set yet.
+ *     Do not release the audioDeviceDescriptor pointer separately,
+ *     instead call {@link OH_AudioSessionManager_ReleaseDevice} to release it
+ *     when it is no use anymore.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_GetSelectedMediaInputDevice(
+    OH_AudioSessionManager *audioSessionManager, OH_AudioDeviceDescriptor **audioDeviceDescriptor);
+
+/**
+ * @brief Sets the prefered record category with bluetooth and nearlink device.
+ *     The application can set this category before bluetooth and nearlink connected, and the system will
+ *     prefer to use bluetooth and nearlink to record when the device connected.
+ *     In scenarios where there are concurrent recording streams with higher priority,
+ *     the actual input device used by the application may differ from the prefered one.
+ *     The application can use {@link OH_AudioSessionManager_RegisterCurrentInputDeviceChangeCallback}
+ *     to register a callback to listen for the actual input device.
+ *
+ * @param audioSessionManager the {@link OH_AudioSessionManager} handle returned
+ *     by {@link OH_AudioManager_GetAudioSessionManager}.
+ * @param category The category application prefer to use when recording with bluetooth and nearlink.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_SetBluetoothAndNearlinkPreferredRecordCategory(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioSession_BluetoothAndNearlinkPreferredRecordCategory category);
+
+/**
+ * @brief Gets the prefered record category with bluetooth and nearlink device.
+ *
+ * @param audioSessionManager the {@link OH_AudioSessionManager} handle returned
+ *     by {@link OH_AudioManager_GetAudioSessionManager}.
+ * @param category The category application prefer to use when recording with bluetooth and nearlink.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_GetBluetoothAndNearlinkPreferredRecordCategory(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioSession_BluetoothAndNearlinkPreferredRecordCategory *category);
+
+/**
+ * @brief Register the audio session input device change event callback.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @param callback the {@link #OH_AudioSession_CurrentInputDeviceChangedCallback} which is used
+ *     to receive the input device change event.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link AUDIOCOMMON_RESULT_ERROR_NO_MEMORY} No memory error.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_RegisterCurrentInputDeviceChangeCallback(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioSession_CurrentInputDeviceChangedCallback callback);
+
+/**
+ * @brief Unregister the audio session input device change event callback.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @param callback the {@link #OH_AudioSession_CurrentInputDeviceChangedCallback} which is used
+ *     to receive the input device change event.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, System error.
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_UnregisterCurrentInputDeviceChangeCallback(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioSession_CurrentInputDeviceChangedCallback callback);
+
+/**
+ * @brief Release the audio device descriptor object.
+ *
+ * @param audioSessionManager the {@link OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}
+ * @param audioDeviceDescriptor Audio device descriptor to release.
+ * @return {@link AUDIOCOMMON_RESULT_SUCCESS} If the execution is successful.
+ *     or {@link AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} if parameter validation fails
+ * @since 21
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_ReleaseDevice(
+    OH_AudioSessionManager *audioSessionManager,
+    OH_AudioDeviceDescriptor *audioDeviceDescriptor);
+
+/**
+ * @brief Enables mute suggestion callback function when using {@link #CONCURRENCY_MIX_WITH_OTHERS} mode.
+ * Usually when using mix mode, application won't receive state change event when there is another audio playing
+ * simultaneously. But in some scenarios, like game or radio, the application may intend to mute its audio to
+ * achieve better user experience.
+ * If enabled, the mute and unmute suggestion hint will be sent by {@link #OH_AudioSession_StateChangedCallback}
+ * registered by {@link #OH_AudioSessionManager_RegisterStateChangeCallback}. Mute suggestion means there is
+ * another application starting non-mixable audio.
+ * This function only supports audio session with {@link #OH_AudioSession_Scene} set and activated with
+ * {@link #CONCURRENCY_MIX_WITH_OTHERS} mode. And it takes effect only once during activation, so application
+ * need to enable it every time before activation.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ *     returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @param enable Sets true to enable mute suggestion while registering session state change event callback.
+ * @return {@link #AUDIOCOMMON_RESULT_SUCCESS} If the execution is successful.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM} Parameter validation fails.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE} Function is called without setting
+ *     {@link #OH_AudioSession_Scene} or called before audio session activation.
+ *     or {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} Audio client call audio service error, system internal error.
+ * @since 23
+ */
+OH_AudioCommon_Result OH_AudioSessionManager_EnableMuteSuggestionWhenMixWithOthers(
+    OH_AudioSessionManager *audioSessionManager, bool enable);
+
+/**
+ * @brief Returns if there is any other application playing audio in media usage, including media session activated.
+ *
+ * @param audioSessionManager the {@link #OH_AudioSessionManager}
+ * returned by the {@link #OH_AudioManager_GetAudioSessionManager}.
+ * @return True if there is other application playing audio in media usage.
+ * @since 23
+ */
+bool OH_AudioSessionManager_IsOtherMediaPlaying(OH_AudioSessionManager *audioSessionManager);
 #ifdef __cplusplus
 }
 #endif

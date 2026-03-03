@@ -23,6 +23,7 @@
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_utils.h"
+#include "audio_tool_calculate.h"
 
 namespace {
 static const int32_t UINT8_SHIFT = 0x80;
@@ -298,27 +299,23 @@ static void CountU8Volume(const BufferDesc &buffer, AudioChannel channel, Channe
         return;
     }
 
-    // reset maps
-    for (size_t index = 0; index < channel; index++) {
-        volMaps.volStart[index] = 0;
-        volMaps.volEnd[index] = 0;
-    }
-    uint8_t *raw8 = buffer.buffer;
-    for (size_t frameIndex = 0; frameIndex < frameSize - (split - 1); frameIndex += split) {
-        for (size_t channelIdx = 0; channelIdx < channel; channelIdx++) {
-            volMaps.volStart[channelIdx] += (*raw8 >= UINT8_SHIFT ? *raw8 - UINT8_SHIFT : UINT8_SHIFT - *raw8);
-            raw8++;
-        }
-        raw8 += (split - 1) * channel;
-    }
     // Calculate the average value
     size_t size = frameSize / split;
     if (size == 0) {
         AUDIO_ERR_LOG("invalid size");
         return;
     }
+
+    // reset maps
+    uint8_t *raw8 = buffer.buffer;
+    std::vector<int32_t> vols = AudioToolCalculate::SumAudioU8AbsPcm(raw8, frameSize, channel, split);
     for (size_t index = 0; index < channel; index++) {
-        volMaps.volStart[index] /= static_cast<int32_t>(size);
+        volMaps.volStart[index] = vols[index];
+        volMaps.volEnd[index] = 0;
+    }
+
+    for (size_t i = 0; i < channel; i++) {
+        volMaps.volStart[i] /= static_cast<int32_t>(size);
     }
     return;
 }
@@ -332,7 +329,7 @@ static void CountS16Volume(const BufferDesc &buffer, AudioChannel channel, Chann
     }
     size_t byteSizePerData = VolumeTools::GetByteSize(format);
     size_t byteSizePerFrame = byteSizePerData * channel;
-    if (buffer.buffer == nullptr || byteSizePerFrame == 0 || buffer.bufLength % byteSizePerFrame != 0) {
+    if (buffer.buffer == nullptr || byteSizePerFrame == 0) {
         AUDIO_ERR_LOG("invalid buffer, size is %{public}zu", buffer.bufLength);
         return;
     }
@@ -342,27 +339,23 @@ static void CountS16Volume(const BufferDesc &buffer, AudioChannel channel, Chann
         return;
     }
 
-    // reset maps
-    for (size_t index = 0; index < channel; index++) {
-        volMaps.volStart[index] = 0;
-        volMaps.volEnd[index] = 0;
-    }
-    int16_t *raw16 = reinterpret_cast<int16_t *>(buffer.buffer);
-    for (size_t frameIndex = 0; frameIndex < frameSize - (split - 1); frameIndex += split) {
-        for (size_t channelIdx = 0; channelIdx < channel; channelIdx++) {
-            volMaps.volStart[channelIdx] += (*raw16 >= 0 ? *raw16 : (-*raw16));
-            raw16++;
-        }
-        raw16 += (split - 1) * channel;
-    }
     // Calculate the average value
     size_t size = frameSize / split;
     if (size == 0) {
         AUDIO_ERR_LOG("invalid size");
         return;
     }
+
+    // reset maps
+    int16_t *raw16 = reinterpret_cast<int16_t *>(buffer.buffer);
+    std::vector<int32_t> vols = AudioToolCalculate::SumAudioS16AbsPcm(raw16, frameSize, channel, split);
     for (size_t index = 0; index < channel; index++) {
-        volMaps.volStart[index] /= static_cast<int32_t>(size);
+        volMaps.volStart[index] = vols[index];
+        volMaps.volEnd[index] = 0;
+    }
+
+    for (size_t i = 0; i < channel; i++) {
+        volMaps.volStart[i] /= static_cast<int32_t>(size);
     }
     return;
 }
@@ -374,6 +367,7 @@ static void CountS24Volume(const BufferDesc &buffer, AudioChannel channel, Chann
         AUDIO_ERR_LOG("invalid split");
         return;
     }
+    Trace trace("SumS24PcmNormal");
     const size_t byteSizePerData = VolumeTools::GetByteSize(format);
     size_t byteSizePerFrame = byteSizePerData * channel;
     if (buffer.buffer == nullptr || byteSizePerFrame == 0 || buffer.bufLength % byteSizePerFrame != 0) {
@@ -383,6 +377,13 @@ static void CountS24Volume(const BufferDesc &buffer, AudioChannel channel, Chann
     size_t frameSize = buffer.bufLength / byteSizePerFrame;
     if (frameSize < MIN_FRAME_SIZE || frameSize >= MAX_FRAME_SIZE) {
         AUDIO_ERR_LOG("invalid frameSize, size is %{public}zu", frameSize);
+        return;
+    }
+
+    // Calculate the average value
+    size_t size = frameSize / split;
+    if (size == 0) {
+        AUDIO_ERR_LOG("invalid size");
         return;
     }
 
@@ -401,15 +402,10 @@ static void CountS24Volume(const BufferDesc &buffer, AudioChannel channel, Chann
         }
         raw8 += (split - 1) * channel * byteSizePerData;
     }
-    // Calculate the average value
-    size_t size = frameSize / split;
-    if (size == 0) {
-        AUDIO_ERR_LOG("invalid size");
-        return;
-    }
-    for (size_t index = 0; index < channel; index++) {
-        volSums[index] /= RIGHT_SHIFT_8; // equal to " >> INT24_SHIFT"
-        volMaps.volStart[index] = static_cast<int32_t>(volSums[index] / size);
+
+    for (size_t i = 0; i < channel; i++) {
+        volSums[i] /= RIGHT_SHIFT_8; // equal to " >> INT24_SHIFT"
+        volMaps.volStart[i] = static_cast<int32_t>(volSums[i] / size);
     }
     return;
 }
@@ -433,33 +429,26 @@ static void CountS32Volume(const BufferDesc &buffer, AudioChannel channel, Chann
         return;
     }
 
-    // reset maps
-    int64_t volSums[CHANNEL_MAX] = {0};
-    for (size_t index = 0; index < CHANNEL_MAX; index++) {
-        volSums[index] = 0;
-    }
-    int32_t *raw32 = reinterpret_cast<int32_t *>(buffer.buffer);
-    for (size_t frameIndex = 0; frameIndex < frameSize - (split - 1); frameIndex += split) {
-        for (size_t channelIdx = 0; channelIdx < channel; channelIdx++) {
-            if (*raw32 >= 0) {
-                volSums[channelIdx] += *raw32;
-            } else {
-                volSums[channelIdx] -= *raw32;
-            }
-            raw32++;
-        }
-        raw32 += (split - 1) * channel;
-    }
-
     // Calculate the average value
     size_t size = frameSize / split;
     if (size == 0) {
         AUDIO_ERR_LOG("invalid size");
         return;
     }
+
+    // reset maps
+    int64_t volSums[CHANNEL_MAX] = {0};
+    for (size_t index = 0; index < CHANNEL_MAX; index++) {
+        volSums[index] = 0;
+    }
+    int32_t *raw32 = reinterpret_cast<int32_t *>(buffer.buffer);
+    std::vector<int64_t> vols = AudioToolCalculate::SumAudioS32AbsPcm(raw32, frameSize, channel, split);
     for (size_t index = 0; index < channel; index++) {
-        volSums[index] /= static_cast<int64_t>(size);
-        volMaps.volStart[index] = static_cast<int32_t>(volSums[index]);
+        volSums[index] = vols[index];
+    }
+    for (size_t i = 0; i < channel; i++) {
+        volSums[i] /= static_cast<int64_t>(size);
+        volMaps.volStart[i] = static_cast<int32_t>(volSums[i]);
     }
     return;
 }
@@ -483,28 +472,27 @@ static void CountF32Volume(const BufferDesc &buffer, AudioChannel channel, Chann
         return;
     }
 
-    // reset maps
-    double volSums[CHANNEL_MAX] = {0};
-    for (size_t index = 0; index < CHANNEL_MAX; index++) {
-        volSums[index] = 0.0;
-    }
-    float *raw32 = reinterpret_cast<float *>(buffer.buffer);
-    for (size_t frameIndex = 0; frameIndex < frameSize - (split - 1); frameIndex += split) {
-        for (size_t channelIdx = 0; channelIdx < channel; channelIdx++) {
-            volSums[channelIdx] += (*raw32 >= 0 ? *raw32 : (-*raw32));
-            raw32++;
-        }
-        raw32 += (split - 1) * channel;
-    }
     // Calculate the average value
     size_t size = frameSize / split;
     if (size == 0) {
         AUDIO_ERR_LOG("invalid size");
         return;
     }
+
+    // reset maps
+    float volSums[CHANNEL_MAX] = {0};
+    for (size_t index = 0; index < CHANNEL_MAX; index++) {
+        volSums[index] = 0.0;
+    }
+    float *raw32 = reinterpret_cast<float *>(buffer.buffer);
+    std::vector<float> vols = AudioToolCalculate::SumAudioF32AbsPcm(raw32, frameSize, channel, split);
     for (size_t index = 0; index < channel; index++) {
-        volSums[index] = (volSums[index] * INT32_MAX) / static_cast<double>(size);
-        volMaps.volStart[index] = static_cast<int32_t>(volSums[index]);
+        volSums[index] = vols[index];
+    }
+
+    for (size_t i = 0; i < channel; i++) {
+        volSums[i] = (volSums[i] * INT32_MAX) / static_cast<double>(size);
+        volMaps.volStart[i] = static_cast<int32_t>(volSums[i]);
     }
     return;
 }
@@ -547,7 +535,7 @@ void VolumeTools::DfxOperation(const BufferDesc &buffer, AudioStreamInfo streamI
     size_t byteSizePerData = GetByteSize(streamInfo.format);
     size_t frameLen = byteSizePerData * static_cast<size_t>(streamInfo.channels) *
         static_cast<size_t>(streamInfo.samplingRate) * 0.02; // 0.02s
-    CHECK_AND_RETURN_LOG(frameLen > 0, "frameLen is invalid");
+    CHECK_AND_RETURN_LOG(frameLen > 0 && buffer.buffer != nullptr && streamInfo.channels <= CHANNEL_16, "invalid para");
     int64_t minVolume = INT_32_MAX;
     for (size_t index = 0; index < (buffer.bufLength + frameLen - 1) / frameLen; index++) {
         BufferDesc temp = {buffer.buffer + frameLen * index, std::min(buffer.bufLength - frameLen * index, frameLen),
@@ -576,6 +564,7 @@ void VolumeTools::CalcMuteFrame(BufferDesc &buffer, AudioStreamInfo streamInfo, 
         AUDIO_ERR_LOG("invalid size");
         return;
     }
+    CHECK_AND_RETURN_LOG(buffer.buffer != nullptr && streamInfo.channels <= CHANNEL_16, "invalid para");
     int64_t minVolume = INT_32_MAX;
     for (size_t index = 0; index < (buffer.bufLength + frameLen - 1) / frameLen; index++) {
         BufferDesc temp = {buffer.buffer + frameLen * index, std::min(buffer.bufLength - frameLen * index, frameLen),

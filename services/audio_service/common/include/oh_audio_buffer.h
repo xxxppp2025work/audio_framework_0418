@@ -46,7 +46,9 @@ enum AudioBufferHolder : uint32_t {
     // Server buffer shared with hdi and has sync info
     AUDIO_SERVER_ONLY_WITH_SYNC,
     // Independent stream
-    AUDIO_SERVER_INDEPENDENT
+    AUDIO_SERVER_INDEPENDENT,
+    // StaticRenderer Mode, shared from soundpool
+    AUDIO_APP_SHARED
 };
 
 enum StreamStatus : uint32_t {
@@ -60,6 +62,11 @@ enum StreamStatus : uint32_t {
     STREAM_RELEASED,
     STREAM_STAND_BY,
     STREAM_INVALID
+};
+
+enum BufferPosition : uint32_t {
+    BUFFER_IN_CLIENT = 0,
+    BUFFER_IN_SERVER
 };
 
 /**
@@ -91,12 +98,30 @@ struct BasicBufferInfo {
     std::atomic<uint64_t> timeStamp;
 
     std::atomic<float> streamVolume;
+
+    std::atomic<uint32_t> beginDurationMs;
+    std::atomic<uint32_t> durationMs;
     std::atomic<float> duckFactor;
+    std::atomic<float> oldDuckFactor;
+    std::atomic<float> lastEventFactor;
+    std::atomic<uint32_t> lastEventTime;
+
     std::atomic<float> muteFactor;
     std::atomic<RestoreStatus> restoreStatus = NO_NEED_FOR_RESTORE;
     std::atomic<bool> isNeedStop = false;
 
     RestoreInfo restoreInfo;
+
+    // only for static renderer
+    std::atomic<bool> isStatic;
+    std::atomic<int64_t> clientLastProcessTime;
+    std::atomic<bool> isFirstFrame;
+
+    std::atomic<uint64_t> bufferEndCallbackSendTimes;
+    std::atomic<bool> needSendLoopEndCallback;
+
+    std::atomic<size_t> curStaticDataPos;
+    std::atomic<int64_t> currentLoopTimes;
 };
 static_assert(std::is_standard_layout<BasicBufferInfo>::value == true, "is not standard layout!");
 static_assert(std::is_trivially_copyable<BasicBufferInfo>::value == true, "is not trivially copyable!");
@@ -147,11 +172,6 @@ public:
     static std::shared_ptr<OHAudioBufferBase> CreateFromRemote(uint32_t totalSizeInFrame,
         uint32_t byteSizePerFrame, AudioBufferHolder holder, int dataFd, int infoFd = INVALID_BUFFER_FD);
 
-    // for ipc.
-    static int32_t WriteToParcel(const std::shared_ptr<OHAudioBufferBase> &buffer, MessageParcel &parcel);
-    static std::shared_ptr<OHAudioBufferBase> ReadFromParcel(MessageParcel &parcel);
-
-    // idl
     bool Marshalling(Parcel &parcel) const override;
     static OHAudioBufferBase *Unmarshalling(Parcel &parcel);
 
@@ -177,7 +197,7 @@ public:
     bool SetStreamVolume(float streamVolume);
 
     float GetDuckFactor();
-    bool SetDuckFactor(float duckFactor);
+    bool SetDuckFactor(float duckFactor, uint32_t durationMs);
 
     float GetMuteFactor();
     bool SetMuteFactor(float muteFactor);
@@ -215,6 +235,8 @@ public:
     int32_t GetAllWritableBuffer(RingBufferWrapper &buffer);
     int32_t GetAllReadableBuffer(RingBufferWrapper &buffer);
 
+    int32_t GetRawBuffer(uint32_t size, BufferDesc &bufferDesc);
+
     int64_t GetLastWrittenTime();
     void SetLastWrittenTime(int64_t time);
 
@@ -237,6 +259,25 @@ public:
     void WakeFutex(uint32_t wakeVal = IS_READY);
 
     RestoreStatus GetRestoreStatus();
+
+    // for sharedbuffer in static mode
+    void IncreaseBufferEndCallbackSendTimes();
+    void DecreaseBufferEndCallbackSendTimes();
+    void ResetBufferEndCallbackSendTimes();
+    void SetIsNeedSendLoopEndCallback(bool value);
+    void SetIsFirstFrame(bool value);
+    void SetStaticPlayPosition(int64_t curLoopTimes, size_t curStaticDataPos);
+    void GetStaticPlayPosition(int64_t &curLoopTimes, size_t &curStaticDataPos);
+
+    bool IsNeedSendBufferEndCallback();
+    bool IsNeedSendLoopEndCallback();
+    bool IsFirstFrame();
+
+    void SetStaticMode(bool state);
+    bool GetStaticMode();
+
+    bool CheckFrozenAndSetLastProcessTime(BufferPosition bufferPosition);
+
 private:
     int32_t SizeCheck();
 
@@ -249,6 +290,8 @@ private:
     void InitBasicBufferInfo();
 
     void WakeFutexIfNeed(uint32_t wakeVal = IS_READY);
+
+    float GetFactorFromRamp();
 
     uint32_t sessionId_ = 0;
 
@@ -267,11 +310,11 @@ private:
     AudioMode audioMode_;
 
      // for StatusInfo buffer
-    mutable std::shared_ptr<AudioSharedMemory> statusInfoMem_ = nullptr;
+    std::shared_ptr<AudioSharedMemory> statusInfoMem_ = nullptr;
     BasicBufferInfo *basicBufferInfo_ = nullptr;
 
     // for audio data buffer
-    mutable std::shared_ptr<AudioSharedMemory> dataMem_ = nullptr;
+    std::shared_ptr<AudioSharedMemory> dataMem_ = nullptr;
     uint8_t *dataBase_ = nullptr;
     volatile uint32_t *syncReadFrame_ = nullptr;
     volatile uint32_t *syncWriteFrame_ = nullptr;
@@ -288,10 +331,6 @@ public:
         uint32_t byteSizePerFrame);
     static std::shared_ptr<OHAudioBuffer> CreateFromRemote(uint32_t totalSizeInFrame, uint32_t spanSizeInFrame,
         uint32_t byteSizePerFrame, AudioBufferHolder holder, int dataFd, int infoFd = INVALID_BUFFER_FD);
-
-    // for ipc.
-    static int32_t WriteToParcel(const std::shared_ptr<OHAudioBuffer> &buffer, MessageParcel &parcel);
-    static std::shared_ptr<OHAudioBuffer> ReadFromParcel(MessageParcel &parcel);
 
     // idl
     bool Marshalling(Parcel &parcel) const override;
@@ -315,7 +354,7 @@ public:
     bool SetStreamVolume(float streamVolume);
 
     float GetDuckFactor();
-    bool SetDuckFactor(float duckFactor);
+    bool SetDuckFactor(float duckFactor, uint32_t durationMs);
 
     float GetMuteFactor();
     bool SetMuteFactor(float muteFactor);
@@ -394,6 +433,7 @@ private:
 
     SpanInfo *spanInfoList_ = nullptr;
 };
+
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // OH_AUDIO_BUFFER_H

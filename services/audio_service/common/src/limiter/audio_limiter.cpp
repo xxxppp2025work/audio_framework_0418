@@ -33,9 +33,14 @@ const float LEVEL_RELEASE = 0.7f;
 const float GAIN_ATTACK = 0.1f;
 const float GAIN_RELEASE = 0.6f;
 const int32_t AUDIO_FORMAT_PCM_FLOAT = 4;
-const int32_t PROC_COUNT = 4;  // process 4 times
-const int32_t AUDIO_LMT_ALGO_CHANNEL = 2;    // 2 channel for stereo
-
+const int32_t PROC_COUNT = 4;              // process 4 times
+const int32_t AUDIO_LMT_ALGO_CHANNEL = 2;  // 2 channel for stereo
+const int32_t AUDIO_LMT_ALGO_BYTE_PER_SAMPLE = sizeof(float);
+constexpr float FLOAT_EPS_NUM = 1e-6f;
+#if USE_ARM_NEON == 1
+const int32_t NEON_FRAME_PER_ITER = 4; // 4 stereo frame in a NEON process
+const int32_t NEON_SAMPLE_PER_ITER = 8; // 8 sample in 4 stereo frame (LR)
+#endif
 AudioLimiter::AudioLimiter(int32_t sinkIndex)
 {
     sinkIndex_ = sinkIndex;
@@ -50,7 +55,6 @@ AudioLimiter::AudioLimiter(int32_t sinkIndex)
     algoFrameLen_ = 0;
     curMaxLev_ = 0.0f;
     gain_ = 0.0f;
-    bufHis_ = nullptr;
     channels_ = 0;
     sampleRate_ = 0;
     AUDIO_INFO_LOG("AudioLimiter");
@@ -58,76 +62,131 @@ AudioLimiter::AudioLimiter(int32_t sinkIndex)
 
 AudioLimiter::~AudioLimiter()
 {
-    ReleaseBuffer();
     DumpFileUtil::CloseDumpFile(&dumpFileInput_);
     DumpFileUtil::CloseDumpFile(&dumpFileOutput_);
     AUDIO_INFO_LOG("~AudioLimiter");
 }
 
-void AudioLimiter::ReleaseBuffer()
+int32_t AudioLimiter::SetConfig(int32_t inputFrameBytes, int32_t bytePerSample, int32_t sampleRate, int32_t channels)
 {
-    if (bufHis_ != nullptr) {
-        delete[] bufHis_;
-        bufHis_ = nullptr;
-    }
-    return;
-}
+    // reset
+    algoFrameLen_ = 0;
 
-int32_t AudioLimiter::SetConfig(int32_t maxRequest, int32_t biteSize, int32_t sampleRate, int32_t channels)
-{
-    CHECK_AND_RETURN_RET_LOG(maxRequest > 0 && biteSize > 0 && sampleRate > 0 && channels == AUDIO_LMT_ALGO_CHANNEL,
-        ERROR, "Invalid input parameters");
-    algoFrameLen_ = maxRequest / (biteSize * PROC_COUNT);
-    latency_ = static_cast<uint32_t>(algoFrameLen_ * AUDIO_MS_PER_S / (sampleRate * channels));
-    AUDIO_INFO_LOG("maxRequest = %{public}d, biteSize = %{public}d, sampleRate = %{public}d, channels = %{public}d,"
-        "algoFrameLen_ = %{public}d, latency_ = %{public}d",
-        maxRequest, biteSize, sampleRate, channels, algoFrameLen_, latency_);
-    bufHis_ = new (std::nothrow) float[algoFrameLen_ + 1]();
-    CHECK_AND_RETURN_RET_LOG(bufHis_ != nullptr, ERROR, "allocate limit algorithm buffer failed");
+    CHECK_AND_RETURN_RET_LOG(inputFrameBytes > 0 && sampleRate > 0 && channels == AUDIO_LMT_ALGO_CHANNEL &&
+                                 bytePerSample == AUDIO_LMT_ALGO_BYTE_PER_SAMPLE,
+        ERR_INVALID_PARAM,
+        "Invalid input parameters");
+    CHECK_AND_RETURN_RET_LOG((inputFrameBytes / bytePerSample) % PROC_COUNT == 0,
+        ERR_INVALID_PARAM,
+        "Invalid inputFrameBytes, frameLen must be an even number, intput frameLen is %{public}d",
+        inputFrameBytes / (bytePerSample * channels));
+
+    int32_t newAlgoFrameLen = inputFrameBytes / (bytePerSample * PROC_COUNT);
+    CHECK_AND_RETURN_RET_LOG(newAlgoFrameLen > 0,
+        ERR_INVALID_PARAM,
+        "Invalid inputFrameBytes, min request frameBytes is %{public}d",
+        bytePerSample * PROC_COUNT * channels);
+
+    latency_ = static_cast<uint32_t>(newAlgoFrameLen * AUDIO_MS_PER_S / (sampleRate * channels));
+
+    if (bufHis_.capacity() < static_cast<size_t>(newAlgoFrameLen)) {
+        bufHis_.assign(newAlgoFrameLen + 1, 0);
+    } else {
+        memset_s(bufHis_.data(), bufHis_.capacity() * sizeof(float), 0, bufHis_.capacity() * sizeof(float));
+    }
+
+    CHECK_AND_RETURN_RET_LOG(bufHis_.capacity() > static_cast<size_t>(newAlgoFrameLen),
+        ERR_MEMORY_ALLOC_FAILED,
+        "allocate limit algorithm buffer failed, buffer capacity %{public}zu, requestLen %{public}d",
+        bufHis_.capacity(),
+        newAlgoFrameLen);
+    algoFrameLen_ = newAlgoFrameLen;
+
     sampleRate_ = static_cast<uint32_t>(sampleRate);
     channels_ = static_cast<uint32_t>(channels);
-    dumpFileNameIn_ = std::to_string(sinkIndex_) + "_limiter_in_" + GetTime() + "_" + std::to_string(sampleRate) + "_"
-        + std::to_string(channels) + "_" + std::to_string(format_) + ".pcm";
+    dumpFileNameIn_ = std::to_string(sinkIndex_) + "_limiter_in_" + GetTime() + "_" + std::to_string(sampleRate) + "_" +
+                      std::to_string(channels) + "_" + std::to_string(format_) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileNameIn_, &dumpFileInput_);
-    dumpFileNameOut_ = std::to_string(sinkIndex_) + "_limiter_out_" + GetTime() + "_" + std::to_string(sampleRate) + "_"
-        + std::to_string(channels) + "_" + std::to_string(format_) + ".pcm";
+    dumpFileNameOut_ = std::to_string(sinkIndex_) + "_limiter_out_" + GetTime() + "_" + std::to_string(sampleRate) +
+                       "_" + std::to_string(channels) + "_" + std::to_string(format_) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileNameOut_, &dumpFileOutput_);
+
+    AUDIO_INFO_LOG("SetConfig Success, inputFrameBytes = %{public}d, bytePerSample = %{public}d, sampleRate = "
+                   "%{public}d, channels = %{public}d,"
+                   "newAlgoFrameLen = %{public}d, latency = %{public}d",
+        inputFrameBytes,
+        bytePerSample,
+        sampleRate,
+        channels,
+        algoFrameLen_,
+        latency_);
 
     return SUCCESS;
 }
 
-int32_t AudioLimiter::Process(int32_t frameLen, float *inBuffer, float *outBuffer)
+int32_t AudioLimiter::Process(int32_t inputSampleCount, float *inBuffer, float *outBuffer)
 {
-    CHECK_AND_RETURN_RET_LOG(algoFrameLen_ * PROC_COUNT == frameLen, ERROR,
-        "error, algoFrameLen_ = %{public}d, frameLen = %{public}d", algoFrameLen_, frameLen);
+    CHECK_AND_RETURN_RET_LOG(
+        inBuffer != nullptr && outBuffer != nullptr, ERR_NULL_POINTER, "AudioLimiter Process Error, buffer is nullptr");
+
+    CHECK_AND_RETURN_RET_LOG(algoFrameLen_ > 0 && bufHis_.capacity() > static_cast<size_t>(algoFrameLen_),
+        ERR_NOT_STARTED,
+        "could not do process before SetConfig success");
+
+    CHECK_AND_RETURN_RET_LOG(algoFrameLen_ * PROC_COUNT == inputSampleCount,
+        ERR_INVALID_PARAM,
+        "error, requestSample = %{public}d, inputSample = %{public}d",
+        algoFrameLen_ * PROC_COUNT,
+        inputSampleCount);
+
     int32_t ptrIndex = 0;
     if (dumpFileInput_ == nullptr) {
-        dumpFileNameIn_ = std::to_string(sinkIndex_) + "_limiter_in_" + GetTime() + "_" +
-            std::to_string(sampleRate_) + "_" + std::to_string(channels_) + "_" + std::to_string(format_) + ".pcm";
+        dumpFileNameIn_ = std::to_string(sinkIndex_) + "_limiter_in_" + GetTime() + "_" + std::to_string(sampleRate_) +
+                          "_" + std::to_string(channels_) + "_" + std::to_string(format_) + ".pcm";
         DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileNameIn_, &dumpFileInput_);
         AUDIO_DEBUG_LOG("Reopen dump file: %{public}s", dumpFileNameIn_.c_str());
     }
     if (dumpFileOutput_ == nullptr) {
         dumpFileNameOut_ = std::to_string(sinkIndex_) + "_limiter_out_" + GetTime() + "_" +
-            std::to_string(sampleRate_) + "_" + std::to_string(channels_) + "_" + std::to_string(format_) + ".pcm";
+                           std::to_string(sampleRate_) + "_" + std::to_string(channels_) + "_" +
+                           std::to_string(format_) + ".pcm";
         DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileNameOut_, &dumpFileOutput_);
         AUDIO_DEBUG_LOG("Reopen dump file: %{public}s", dumpFileNameOut_.c_str());
     }
-    DumpFileUtil::WriteDumpFile(dumpFileInput_, static_cast<void *>(inBuffer), frameLen * sizeof(float));
+    DumpFileUtil::WriteDumpFile(dumpFileInput_, static_cast<void *>(inBuffer), inputSampleCount * sizeof(float));
     for (int32_t i = 0; i < PROC_COUNT; i++) {
-        ProcessAlgo(algoFrameLen_, inBuffer + ptrIndex, outBuffer + ptrIndex);
+        ProcessAlgo(inBuffer + ptrIndex, outBuffer + ptrIndex);
         ptrIndex += algoFrameLen_;
     }
-    DumpFileUtil::WriteDumpFile(dumpFileOutput_, static_cast<void *>(outBuffer), frameLen * sizeof(float));
+    DumpFileUtil::WriteDumpFile(dumpFileOutput_, static_cast<void *>(outBuffer), inputSampleCount * sizeof(float));
     return SUCCESS;
 }
 
-void AudioLimiter::ProcessAlgo(int algoFrameLen, float *inBuffer, float *outBuffer)
+float AudioLimiter::CalculateEnvelopeEnergy(float *inBuffer)
 {
-    // calculate envelope energy
-    CHECK_AND_RETURN_LOG(algoFrameLen > 0, "algoFrameLen is invalid");
     float maxEnvelopeLevel = 0.0f;
-    for (int32_t i = 0; i < algoFrameLen - 1; i += AUDIO_LMT_ALGO_CHANNEL) {
+    int32_t i = 0;
+#if USE_ARM_NEON == 1
+    for (; i <= algoFrameLen_ - NEON_SAMPLE_PER_ITER; i += NEON_SAMPLE_PER_ITER) {
+        float32x4x2_t lr = vld2q_f32(&inBuffer[i]); // load interleaved stereo samples
+
+        float32x4_t absL = vabsq_f32(lr.val[0]);
+        float32x4_t absR = vabsq_f32(lr.val[1]);
+        float32x4_t tempLevelVec = vmaxq_f32(absL, absR); // max value for each frame
+
+        float tempLevelArr[NEON_FRAME_PER_ITER];
+        vst1q_f32(tempLevelArr, tempLevelVec);
+
+        // envelope update must be scalar because of data dependency
+        for (int j = 0; j < NEON_FRAME_PER_ITER; ++j) {
+            float tempLevel = tempLevelArr[j];
+            float coeff = tempLevel > nextLev_ ? levelAttack_ : levelRelease_;
+            nextLev_ = coeff * nextLev_ + (1.0f - coeff) * tempLevel;
+            maxEnvelopeLevel = std::max(maxEnvelopeLevel, nextLev_);
+        }
+    }
+#endif
+    for (; i < algoFrameLen_ - 1; i += AUDIO_LMT_ALGO_CHANNEL) {
         float tempBufInLeft = inBuffer[i];
         float tempBufInRight = inBuffer[i + 1];
         float tempLevel = std::max(std::abs(tempBufInLeft), std::abs(tempBufInRight));
@@ -135,39 +194,83 @@ void AudioLimiter::ProcessAlgo(int algoFrameLen, float *inBuffer, float *outBuff
         nextLev_ = coeff * nextLev_ + (1 - coeff) * tempLevel;
         maxEnvelopeLevel = std::max(maxEnvelopeLevel, nextLev_);
     }
+    return maxEnvelopeLevel;
+}
+
+void AudioLimiter::ApplyGainToStereoFrame(float *inBuffer, float *outBuffer, float &lastGain, float deltaGain)
+{
+    int32_t i = 0;
+#if USE_ARM_NEON == 1
+    for (; i <= algoFrameLen_ - NEON_SAMPLE_PER_ITER; i += NEON_SAMPLE_PER_ITER) {
+        // Load interleaved stereo input and history
+        float32x4x2_t in_data  = vld2q_f32(&inBuffer[i]);
+        float32x4x2_t his_data = vld2q_f32(&bufHis_[i]);
+
+        // Scalar-equivalent gain progression
+        lastGain += deltaGain;
+        float g0 = lastGain;
+        lastGain += deltaGain;
+        float g1 = lastGain;
+        lastGain += deltaGain;
+        float g2 = lastGain;
+        lastGain += deltaGain;
+        float g3 = lastGain;
+
+        // Pack gains into vector [g0 g1 g2 g3]
+        float32x4_t gainVec = { g0, g1, g2, g3 };
+
+        // Apply gain to history buffer
+        float32x4x2_t out_data;
+        out_data.val[0] = vmulq_f32(his_data.val[0], gainVec);
+        out_data.val[1] = vmulq_f32(his_data.val[1], gainVec);
+
+        // Store output
+        vst2q_f32(&outBuffer[i], out_data);
+
+        // Update history buffer with new input
+        vst2q_f32(&bufHis_[i], in_data);
+    }
+#endif
+    for (; i < algoFrameLen_; i += AUDIO_LMT_ALGO_CHANNEL) {
+        lastGain += deltaGain;
+        outBuffer[i] = bufHis_[i] * lastGain;
+        outBuffer[i + 1] = bufHis_[i + 1] * lastGain;
+        bufHis_[i] = inBuffer[i];
+        bufHis_[i + 1] = inBuffer[i + 1];
+    }
+}
+
+void AudioLimiter::ProcessAlgo(float *inBuffer, float *outBuffer)
+{
+    // calculate envelope energy
+    float maxEnvelopeLevel = CalculateEnvelopeEnergy(inBuffer);
 
     // calculate gain
     float tempMaxLevel = std::max(maxEnvelopeLevel, curMaxLev_);
     curMaxLev_ = maxEnvelopeLevel;
     float targetGain = 1.0f;
-    if (tempMaxLevel != 0) {
+    if (tempMaxLevel != 0 && tempMaxLevel > FLOAT_EPS_NUM) {
         targetGain = tempMaxLevel > threshold_ ? threshold_ / tempMaxLevel : targetGain;
     }
     float lastGain = gain_;
     float coeff = gain_ > targetGain ? gainAttack_ : gainRelease_;
     gain_ = coeff * gain_ + (1 - coeff) * targetGain;
-    float deltaGain = (gain_ - lastGain) * AUDIO_LMT_ALGO_CHANNEL / algoFrameLen;
+    float deltaGain = (gain_ - lastGain) * AUDIO_LMT_ALGO_CHANNEL / algoFrameLen_;
 
     // apply gain
-    if (algoFrameLen % AUDIO_LMT_ALGO_CHANNEL == 0) {
-        for (int32_t i = 0; i < algoFrameLen; i += AUDIO_LMT_ALGO_CHANNEL) {
-            lastGain += deltaGain;
-            outBuffer[i] = bufHis_[i] * lastGain;
-            outBuffer[i + 1] = bufHis_[i + 1] * lastGain;
-            bufHis_[i] = inBuffer[i];
-            bufHis_[i + 1] = inBuffer[i + 1];
-        }
+    if (algoFrameLen_ % AUDIO_LMT_ALGO_CHANNEL == 0) {
+        ApplyGainToStereoFrame(inBuffer, outBuffer, lastGain, deltaGain);
     } else {
-        outBuffer[0] = bufHis_[0];
-        bufHis_[0] = bufHis_[algoFrameLen];
-        for (int32_t i = 1; i < algoFrameLen - 1; i += AUDIO_LMT_ALGO_CHANNEL) {
+        outBuffer[0] = bufHis_[0] * lastGain;
+        bufHis_[0] = bufHis_[algoFrameLen_];
+        for (int32_t i = 1; i < algoFrameLen_ - 1; i += AUDIO_LMT_ALGO_CHANNEL) {
             lastGain += deltaGain;
             outBuffer[i] = bufHis_[i] * lastGain;
             outBuffer[i + 1] = bufHis_[i + 1] * lastGain;
             bufHis_[i] = inBuffer[i - 1];
             bufHis_[i + 1] = inBuffer[i];
         }
-        bufHis_[algoFrameLen] = inBuffer[algoFrameLen - 1];
+        bufHis_[algoFrameLen_] = inBuffer[algoFrameLen_ - 1];
     }
 }
 
@@ -175,5 +278,5 @@ uint32_t AudioLimiter::GetLatency()
 {
     return latency_;
 }
-} // namespace AudioStandard
-} // namespace OHOS
+}  // namespace AudioStandard
+}  // namespace OHOS

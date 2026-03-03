@@ -38,6 +38,8 @@ public:
                 (const AudioInterrupt& abandonFocus), (override));
     MOCK_METHOD(ErrCode, OnDeviceChange,
                 (const DeviceChangeAction& deviceChangeAction), (override));
+    MOCK_METHOD(ErrCode, OnDeviceInfoUpdate,
+                (const DeviceChangeAction& deviceChangeAction), (override));
     MOCK_METHOD(ErrCode, OnAppVolumeChanged,
                 (int32_t appUid, const VolumeEvent& volumeEvent), (override));
     MOCK_METHOD(ErrCode, OnActiveVolumeTypeChanged,
@@ -100,6 +102,19 @@ public:
                 (const CurrentOutputDeviceChangedEvent& deviceChangedEvent), (override));
     MOCK_METHOD(ErrCode, OnAudioSessionCurrentInputDeviceChanged,
                 (const CurrentInputDeviceChangedEvent& deviceChangedEvent), (override));
+    MOCK_METHOD(ErrCode, OnVolumeDegreeEvent,
+            (const VolumeEvent& volumeEvent), (override));
+    MOCK_METHOD(ErrCode, OnCollaborationEnabledChangeForCurrentDevice,
+            (const bool enabled), (override));
+    MOCK_METHOD(ErrCode, OnPreferredDeviceSet,
+        (int32_t preferredType, const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+        int32_t uid, const std::string &caller), (override));
+    MOCK_METHOD(ErrCode, OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice,
+            (const std::shared_ptr<AudioDeviceDescriptor>& deviceDescriptor, bool enabled), (override));
+    MOCK_METHOD(ErrCode, OnSpatializationEnabledChangeForBTDevice,
+        (const std::shared_ptr<AudioDeviceDescriptor>& deviceDescriptor, bool enabled, bool headTrackingEnabled),
+        (override));
+    MOCK_METHOD(ErrCode, OnSpatialAudioSourceTypeChange, (int32_t mode), (override));
 };
 
 } // namespace AudioStandard

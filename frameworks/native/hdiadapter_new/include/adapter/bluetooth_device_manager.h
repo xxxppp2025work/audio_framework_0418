@@ -55,7 +55,7 @@ public:
 
     void AllAdapterSetMicMute(bool isMute) override;
 
-    void SetAudioParameter(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
+    int32_t SetAudioParameter(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
     std::string GetAudioParameter(const std::string &adapterName, const AudioParamKey key,
         const std::string &condition) override;
@@ -89,6 +89,7 @@ private:
     static constexpr uint32_t MAX_AUDIO_ADAPTER_NUM = 8;
 
     BtAudioProxyManager *audioManager_ = nullptr;
+    std::mutex managerMtx_;
     void *handle_ = nullptr;
     std::unordered_map<std::string, std::shared_ptr<BluetoothAdapterWrapper> > adapters_;
     std::mutex adapterMtx_;

@@ -18,6 +18,7 @@
 #include "audio_info.h"
 #include "audio_engine_log.h"
 #include "../fuzz_utils.h"
+#include "bluetooth_host.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -66,9 +67,9 @@ void GetLastErrorFuzzTest()
     BluetoothHfpInterface::GetInstance().GetLastError();
 }
 
-void GetLastOprationFuzzTest()
+void GetLastOperationFuzzTest()
 {
-    BluetoothHfpInterface::GetInstance().GetLastOpration();
+    BluetoothHfpInterface::GetInstance().GetLastOperation();
 }
 
 vector<TestFuncs> g_testFuncs = {
@@ -78,15 +79,21 @@ vector<TestFuncs> g_testFuncs = {
     ConnectFuzzTest,
     IsInbandRingingEnabledFuzzTest,
     GetLastErrorFuzzTest,
-    GetLastOprationFuzzTest
+    GetLastOperationFuzzTest
 };
 
 } // namespace AudioStandard
+
+void OnStop()
+{
+    Bluetooth::BluetoothHost::GetDefaultHost().Close();
+}
 } // namesapce OHOS
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
+    OHOS::OnStop();
     return 0;
 }

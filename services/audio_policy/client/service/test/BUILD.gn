@@ -29,6 +29,7 @@ ohos_unittest("audio_policy_manager_device_unit_test") {
     "../../../../audio_policy/server/include",
     "../../../../audio_policy/server/src",
     "../../../../audio_policy/server/src/interface",
+    "../../../../audio_service/test/unittest/include",
   ]
 
   use_exceptions = true
@@ -73,9 +74,10 @@ ohos_unittest("audio_policy_manager_device_unit_test") {
     "bundle_framework:appexecfwk_base",
     "bundle_framework:appexecfwk_core",
     "c_utils:utils",
+    "cJSON:cjson",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "eventhandler:libeventhandler",
     "hdf_core:libhdf_host",
     "hdf_core:libhdf_ipc_adapter",
@@ -106,6 +108,7 @@ ohos_unittest("audio_policy_manager_device_unit_test") {
     "../../stub/src/audio_zone_client.cpp",
     "../../../../audio_policy/server/domain/zone/src/audio_zone_service.cpp",
     "../../stub/src/audio_policy_client_stub_impl.cpp",
+    "../../../../audio_policy/server/src/audio_client_tracker_callback_service.cpp",
   ]
 
   deps = [

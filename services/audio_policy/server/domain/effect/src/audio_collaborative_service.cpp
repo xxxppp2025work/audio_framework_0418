@@ -18,6 +18,8 @@
 #include <cstring>
 #include "audio_collaborative_service.h"
 #include "media_monitor_manager.h"
+#include "audio_core_service.h"
+#include "manager/hdi_adapter_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -26,6 +28,7 @@ static const std::string BLUETOOTH_EFFECT_CHAIN_NAME = "EFFECTCHAIN_COLLABORATIV
 const int ADDRESS_STR_LEN = 17;
 const int START_POS = 6;
 const int END_POS = 13;
+static constexpr int32_t SET_COLLABORATIVE_PLAYBACK_ENABLED_FOR_DEVICE_TIMEOUT = 15;
 
 static std::string GetEncryptAddr(const std::string &addr)
 {
@@ -54,6 +57,7 @@ void AudioCollaborativeService::Init(const std::vector<EffectChain> &effectChain
     }
     RecoverCollaborativeState();
     UpdateCollaborativeStateReal();
+    LoadCollaborationConfig();
 }
 
 bool AudioCollaborativeService::IsCollaborativePlaybackSupported()
@@ -63,7 +67,8 @@ bool AudioCollaborativeService::IsCollaborativePlaybackSupported()
 
 void AudioCollaborativeService::UpdateCurrentDevice(const AudioDeviceDescriptor &selectedAudioDevice)
 {
-    AUDIO_INFO_LOG("UpdateCurrentDevice Entered!");
+    AUDIO_INFO_LOG("UpdateCurrentDevice Entered, seletedAudioDevice.deviceType_: %{public}d",
+        selectedAudioDevice.deviceType_);
     std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
     
     if (selectedAudioDevice.macAddress_ != curDeviceAddress_) {
@@ -93,12 +98,27 @@ int32_t AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled)
 {
     AUDIO_INFO_LOG("SetCollaborativePlaybackEnabledForDevice Entered!");
-    std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
-    std::string deviceAddress = selectedAudioDevice->macAddress_;
-    AUDIO_INFO_LOG("Device Collaborative Enabled should be set to: %{public}d", enabled);
-    addressToCollaborativeEnabledMap_[deviceAddress] = enabled ? COLLABORATIVE_OPENED : COLLABORATIVE_CLOSED;
-    WriteCollaborativeStateSysEvents(deviceAddress, addressToCollaborativeEnabledMap_[deviceAddress]);
-    return UpdateCollaborativeStateReal();
+    int32_t ret;
+    {
+        std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+        std::string deviceAddress = selectedAudioDevice->macAddress_;
+        AUDIO_INFO_LOG("Device Collaborative Enabled should be set to: %{public}d", enabled);
+        addressToCollaborativeEnabledMap_[deviceAddress] = enabled ? COLLABORATIVE_OPENED : COLLABORATIVE_CLOSED;
+        WriteCollaborativeStateSysEvents(deviceAddress, addressToCollaborativeEnabledMap_[deviceAddress]);
+        ret = UpdateCollaborativeStateReal();
+    }
+    
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "UpdateCollaborativeStateReal failed!");
+    AudioXCollie AudioXCollie("AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice",
+        SET_COLLABORATIVE_PLAYBACK_ENABLED_FOR_DEVICE_TIMEOUT,
+        [](void *) {
+            AUDIO_ERR_LOG("SetCollaborativePlaybackEnabledForDevice timeout");
+        }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    CHECK_AND_RETURN_RET_LOG(AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr,  ERR_OPERATION_FAILED, "nullptr");
+    AudioCoreService::GetCoreService()->GetEventEntry()->
+        FetchOutputDeviceAndRoute("SetCollaborativePlaybackEnabledForDevice");
+    return SUCCESS;
 }
 
 bool AudioCollaborativeService::IsCollaborativePlaybackEnabledForDevice(
@@ -126,8 +146,10 @@ int32_t AudioCollaborativeService::UpdateCollaborativeStateReal()
     if (addressToCollaborativeEnabledMap_.find(curDeviceAddress_) == addressToCollaborativeEnabledMap_.end()) {
         if (isCollaborativeStateEnabled_) {
             isCollaborativeStateEnabled_ = false;
-            HILOG_COMM_INFO("current device %{public}s is not in addressToCollaborativeEnabledMap_, "
-                "close collaborative service", GetEncryptAddr(curDeviceAddress_).c_str());
+            HILOG_COMM_INFO("[UpdateCollaborativeStateReal]current device %{public}s is not in "
+                "addressToCollaborativeEnabledMap_, close collaborative service",
+                GetEncryptAddr(curDeviceAddress_).c_str());
+            UpdateCollaborativeStateToHdi(isCollaborativeStateEnabled_);
             return audioPolicyManager_.UpdateCollaborativeState(isCollaborativeStateEnabled_);
         }
         return SUCCESS;
@@ -135,8 +157,9 @@ int32_t AudioCollaborativeService::UpdateCollaborativeStateReal()
     bool isCurrentCollaborativeEnabled = (addressToCollaborativeEnabledMap_[curDeviceAddress_] == COLLABORATIVE_OPENED);
     if (isCollaborativeStateEnabled_ != isCurrentCollaborativeEnabled) {
         isCollaborativeStateEnabled_ = isCurrentCollaborativeEnabled;
-        HILOG_COMM_INFO("current collaborative enabled state changed to %{public}d for Mac address %{public}s",
-            isCollaborativeStateEnabled_, GetEncryptAddr(curDeviceAddress_).c_str());
+        HILOG_COMM_INFO("[UpdateCollaborativeStateReal]current collaborative enabled state changed to %{public}d "
+            "for Mac address %{public}s", isCollaborativeStateEnabled_, GetEncryptAddr(curDeviceAddress_).c_str());
+        UpdateCollaborativeStateToHdi(isCollaborativeStateEnabled_);
         return audioPolicyManager_.UpdateCollaborativeState(isCollaborativeStateEnabled_); // send to HpaeManager
     }
     AUDIO_INFO_LOG("No need to real collaborative state: %{public}d", isCollaborativeStateEnabled_);
@@ -145,7 +168,7 @@ int32_t AudioCollaborativeService::UpdateCollaborativeStateReal()
 
 bool AudioCollaborativeService::GetRealCollaborativeState()
 {
-    AUDIO_INFO_LOG("GetRealCollaborativeState Entered!");
+    AUDIO_DEBUG_LOG("GetRealCollaborativeState Entered!");
     std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
     return isCollaborativeStateEnabled_;
 }
@@ -172,6 +195,39 @@ void AudioCollaborativeService::RecoverCollaborativeState()
 AudioCollaborativeService::~AudioCollaborativeService()
 {
     AUDIO_ERR_LOG("~AudioCollaborativeService");
+}
+
+void AudioCollaborativeService::UpdateCollaborativeProductId(const std::string &productId)
+{
+    std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+    audioPolicyManager_.UpdateCollaborativeProductId(productId);
+}
+
+void AudioCollaborativeService::LoadCollaborationConfig()
+{
+    std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+    audioPolicyManager_.LoadCollaborationConfig();
+}
+
+bool AudioCollaborativeService::IsCollaborativePlaybackOpenedOrReservedForDevice(
+    const AudioDeviceDescriptor &selectedAudioDevice)
+{
+    std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+    AUDIO_INFO_LOG("IsCollaborativePlaybackOpenedOrReservedForDevice Entered!");
+    auto it = addressToCollaborativeEnabledMap_.find(selectedAudioDevice.macAddress_);
+    CHECK_AND_RETURN_RET_LOG(it != addressToCollaborativeEnabledMap_.end(), false,
+        "address %{public}s is not in map", GetEncryptAddr(selectedAudioDevice.macAddress_).c_str());
+    return it->second == COLLABORATIVE_OPENED || it->second == COLLABORATIVE_RESERVED;
+}
+
+void AudioCollaborativeService::UpdateCollaborativeStateToHdi(bool collaborativeState)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+    CHECK_AND_RETURN_LOG(deviceManager != nullptr, "local device manager is nullptr");
+    std::string keyValue = std::string("collaborative_state=") + (collaborativeState ? "true" : "false");
+    deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", keyValue);
+    AUDIO_INFO_LOG("UpdateCollaborativeStateToHdi, value: %{public}s", keyValue.c_str());
 }
 } // AudioStandard
 } // OHOS

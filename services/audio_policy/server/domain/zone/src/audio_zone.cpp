@@ -40,6 +40,12 @@ AudioZoneBindKey::AudioZoneBindKey(int32_t uid)
 {
 }
 
+AudioZoneBindKey::AudioZoneBindKey(int32_t uid, StreamUsage streamUsage)
+    : uid_(uid),
+      usage_(streamUsage)
+{
+}
+
 AudioZoneBindKey::AudioZoneBindKey(int32_t uid, const std::string &deviceTag)
     : uid_(uid),
       deviceTag_(deviceTag)
@@ -161,6 +167,7 @@ const std::vector<AudioZoneBindKey> AudioZoneBindKey::GetSupportKeys(int32_t uid
         keys.push_back(temp);
     };
     pushBack(AudioZoneBindKey(uid, "", streamTag));
+    pushBack(AudioZoneBindKey(uid, usage));
     pushBack(AudioZoneBindKey(uid));
     pushBack(AudioZoneBindKey(uid, deviceTag));
     pushBack(AudioZoneBindKey(INVALID_UID, "", "", usage));
@@ -181,7 +188,8 @@ AudioZone::AudioZone(std::shared_ptr<AudioZoneClientManager> manager,
     : zoneId_(GenerateZoneId()),
       name_(name),
       clientManager_(manager),
-      zoneClientPid_(clientPid)
+      zoneClientPid_(clientPid),
+      context_(context)
 {
 }
 
@@ -232,6 +240,9 @@ const std::shared_ptr<AudioZoneDescriptor> AudioZone::GetDescriptorNoLock()
 
     descriptor->zoneId_ = zoneId_;
     descriptor->name_ = name_;
+    descriptor->initMode_ = static_cast<int32_t>(context_.initMode_);
+    AUDIO_INFO_LOG("zone %{public}d init mode %{public}d", zoneId_, descriptor->initMode_);
+
     for (const auto &key : keys_) {
         descriptor->uids_.insert(key.GetUid());
     }
@@ -245,8 +256,6 @@ void AudioZone::BindByKey(const AudioZoneBindKey &key)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     for (auto itKey = keys_.begin(); itKey != keys_.end();) {
-        CHECK_AND_RETURN_LOG(!itKey->IsContain(key), "exist low key %{public}s to %{public}s for zone %{public}d",
-            itKey->GetString().c_str(), key.GetString().c_str(), zoneId_);
         if (key.IsContain(*itKey)) {
             AUDIO_INFO_LOG("erase high key %{public}s to %{public}s for zone %{public}d",
                 itKey->GetString().c_str(), key.GetString().c_str(), zoneId_);
@@ -306,9 +315,11 @@ int32_t AudioZone::AddDeviceDescriptor(const std::vector<std::shared_ptr<AudioDe
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> connectDevices;
             AudioConnectedDevice::GetInstance().GetAllConnectedDeviceByType(device->networkId_,
                 device->deviceType_, device->macAddress_, device->deviceRole_, connectDevices);
-            devices_.emplace_back(std::make_pair(device, connectDevices.size() != 0));
+            std::shared_ptr<AudioDeviceDescriptor> target =
+                connectDevices.size() != 0 ? connectDevices.front() : device;
+            devices_.emplace_back(std::make_pair(target, connectDevices.size() != 0));
             AUDIO_INFO_LOG("add device %{public}d,%{public}d,%{public}s to zone %{public}d",
-                device->deviceType_, device->deviceId_, device->deviceName_.c_str(), zoneId_);
+                target->deviceType_, target->deviceId_, target->deviceName_.c_str(), zoneId_);
         }
     }
     return SUCCESS;
@@ -481,6 +492,34 @@ int32_t AudioZone::GetSystemVolumeLevel(AudioVolumeType volumeType)
     return mgr->GetSystemVolumeLevel(volumeProxyClientPid_, zoneId_, volumeType);
 }
 
+int32_t AudioZone::SetSystemVolumeDegree(AudioVolumeType volumeType,
+    int32_t volumeDegree, int32_t volumeFlag)
+{
+    std::shared_ptr<AudioZoneClientManager> mgr;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        CHECK_AND_RETURN_RET_LOG(clientManager_ != nullptr, ERROR, "clientManager is nullptr");
+        CHECK_AND_RETURN_RET_LOG(isVolumeProxyEnabled_, ERROR, "volume proxy is not enable");
+
+        mgr = clientManager_;
+    }
+    return mgr->SetSystemVolumeDegree(volumeProxyClientPid_, zoneId_,
+        volumeType, volumeDegree, volumeFlag);
+}
+
+int32_t AudioZone::GetSystemVolumeDegree(AudioVolumeType volumeType)
+{
+    std::shared_ptr<AudioZoneClientManager> mgr;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        CHECK_AND_RETURN_RET_LOG(clientManager_ != nullptr, ERROR, "clientManager is nullptr");
+        CHECK_AND_RETURN_RET_LOG(isVolumeProxyEnabled_, ERROR, "volume proxy is not enable");
+
+        mgr = clientManager_;
+    }
+    return mgr->GetSystemVolumeDegree(volumeProxyClientPid_, zoneId_, volumeType);
+}
+
 pid_t AudioZone::GetClientPid()
 {
     return zoneClientPid_;
@@ -496,6 +535,28 @@ bool AudioZone::CheckDeviceInZone(AudioDeviceDescriptor device)
         }
     }
     return false;
+}
+
+bool AudioZone::HasVolumeControllableDeviceInZone()
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    for (const auto &it : devices_) {
+        CHECK_AND_RETURN_RET(it.first == nullptr || !it.second ||
+            it.first->volumeBehavior_.isVolumeControlDisabled, true);
+    }
+    return false;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type, std::string networkId)
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    for (const auto &it : devices_) {
+        if (it.second && it.first->deviceType_ == type &&
+            it.first->networkId_ == networkId) {
+            return it.first;
+        }
+    }
+    return nullptr;
 }
 } // namespace AudioStandard
 } // namespace OHOS

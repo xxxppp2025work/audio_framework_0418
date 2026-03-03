@@ -58,12 +58,13 @@ public:
     void GetSpanSizePerFrame(size_t &spanSizeInFrame) const override;
     void SetStreamIndex(uint32_t index) override;
     uint32_t GetStreamIndex() override;
+    void AbortCallback(int32_t abortTimes) override;
     // offload
     int32_t SetOffloadMode(int32_t state, bool isAppBack) override;
     int32_t UnsetOffloadMode() override;
     int32_t GetOffloadApproximatelyCacheTime(uint64_t &timestamp, uint64_t &paWriteIndex, uint64_t &cacheTimeDsp,
                                              uint64_t &cacheTimePa) override;
-    int32_t OffloadSetVolume(float volume) override;
+    int32_t OffloadSetVolume() override;
     int32_t SetOffloadDataCallbackState(int32_t state) override;
     size_t GetWritableSize() override;
     // offload end
@@ -77,6 +78,10 @@ public:
     int32_t SetClientVolume(float clientVolume) override;
     int32_t SetLoudnessGain(float loudnessGain) override;
     void BlockStream() noexcept override;
+    void SetSendDataEnabled(bool enabled) override;
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
+    int32_t RegisterSinkLatencyFetcher(const std::function<int32_t (uint32_t &)> &fetcher) override;
 
 private:
     bool GetAudioTime(uint64_t &framePos, int64_t &sec, int64_t &nanoSec);
@@ -89,6 +94,7 @@ private:
     int32_t PopWriteBufferIndex();
     void SetOffloadDisable();
     void InitBasicInfo(const AudioStreamInfo &streamInfo);
+    void WriteToSinkBuffer(const BufferDesc &bufferDesc, uint32_t writeIndex);
 
 private:
     bool isDirect_;
@@ -97,9 +103,11 @@ private:
     bool isBlock_;
     bool isDrain_;
     bool isFirstFrame_;
+    std::atomic<bool> sendDataEnabled_ = true;
     int32_t privacyType_;
     int32_t renderRate_;
     uint32_t streamIndex_; // invalid index
+    int32_t abortFlag_;
     uint32_t currentRate_;
     uint32_t desSamplingRate_;
     AudioSampleFormat desFormat_;
@@ -121,6 +129,8 @@ private:
     AudioProcessConfig processConfig_;
     std::unique_ptr<AudioDownMixStereo> downMixer_;
     BufferBaseInfo bufferInfo_;
+    std::function<int32_t (uint32_t &)> sinkLatencyFetcher_;
+    std::mutex sinkLatencyFetcherMutex_;
 
     std::mutex firstFrameMutex;
     std::mutex enqueueMutex;

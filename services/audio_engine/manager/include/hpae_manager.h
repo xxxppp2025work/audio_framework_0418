@@ -82,7 +82,7 @@ public:
     int32_t RegisterHpaeDumpCallback(const std::weak_ptr<AudioServiceHpaeDumpCallback> &callback) override;
     void DumpSinkInfo(std::string deviceName) override;
     void DumpSourceInfo(std::string deviceName) override;
-    void DumpAllAvailableDevice(HpaeDeviceInfo &devicesInfo) override;
+    void DumpAllAvailableDevice() override;
     void DumpSinkInputsInfo() override;
     void DumpSourceOutputsInfo() override;
     uint32_t OpenAudioPort(const AudioModuleInfo &audioModuleInfo) override;
@@ -106,8 +106,10 @@ public:
     int32_t SetDefaultSink(std::string name) override;
     int32_t SetDefaultSource(std::string name) override;
     int32_t SuspendAudioDevice(std::string &audioPortName, bool isSuspend) override;
+    int32_t StopAudioPort(const std::string &audioPortName) override;
     bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) override;
     int32_t SetSourceOutputMute(int32_t uid, bool setMute) override;
+    int32_t SetSourceOutputMuteByStreamId(int32_t sessionId, bool setMute) override;
     int32_t GetAllSinks() override;
 
     int32_t GetMsgCount();
@@ -194,6 +196,7 @@ public:
     void AddStreamVolumeToEffect(const std::string stringSessionID, const float streamVolume) override;
     void DeleteStreamVolumeToEffect(const std::string stringSessionID) override;
     uint64_t ProcessPendingTransitionsAndGetNextDelay();
+    bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
     // interfaces for injector
     void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo) override;
     void AddCaptureInjector(
@@ -202,6 +205,13 @@ public:
         const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType) override;
     int32_t PeekAudioData(
         const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo) override;
+
+    void UpdateCollaborativeProductId(const std::string &productId) override;
+    void LoadCollaborationConfig() override;
+    void HandleBypassSpatializationForStereo(bool bypass) override;
+
+    int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
+    void TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
 private:
     int32_t CloseOutAudioPort(std::string sinkName);
     int32_t CloseInAudioPort(std::string sourceName);
@@ -215,7 +225,8 @@ private:
     void HandleMoveAllSinkInputs(std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs, std::string sinkName,
         MoveSessionType moveType);
     void HandleMoveSourceOutput(HpaeCaptureMoveInfo moveInfo, std::string sourceName);
-    void HandleMoveAllSourceOutputs(const std::vector<HpaeCaptureMoveInfo> moveInfos, std::string sourceName);
+    void HandleMoveAllSourceOutputs(std::vector<HpaeCaptureMoveInfo> moveInfos, std::string sourceName,
+        MoveSessionType moveType);
     void HandleMoveSessionFailed(HpaeStreamClassType streamClassType, uint32_t sessionId, MoveSessionType moveType,
         std::string name);
     void HandleDumpSinkInfo(std::string deviceName, std::string dumpStr);
@@ -229,7 +240,7 @@ private:
     int32_t OpenOutputAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex);
     int32_t OpenInputAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex);
     int32_t OpenVirtualAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex);
-    void HandleRendererManager(const std::string& sinkName, const HpaeStreamInfo &streamInfo);
+    bool HandleRendererManager(const std::string &sinkName, const HpaeStreamInfo &streamInfo);
     void CreateStreamForCapInner(const HpaeStreamInfo &streamInfo);
     int32_t CreateRendererManager(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex,
         bool isReload = false);
@@ -242,13 +253,13 @@ private:
     std::shared_ptr<IHpaeCapturerManager> GetCapturerManagerByName(const std::string &sourceName);
     void AddStreamToCollection(const HpaeStreamInfo &streamInfo, const std::string &name);
 
-    void MoveToPreferSink(const std::string& name, std::shared_ptr<AudioServiceHpaeCallback> &serviceCallback);
+    void MoveToPreferSink(const std::string &name, std::shared_ptr<AudioServiceHpaeCallback> &serviceCallback);
     int32_t ReloadRenderManager(const AudioModuleInfo &audioModuleInfo, bool isReload = false);
     int32_t ReloadCaptureManager(HpaeSourceInfo &sourceInfo, bool isReload = false);
     void DestroyCapture(uint32_t sessionId);
     void LoadEffectLive();
 
-    bool MovingSinkStateChange(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode>& sinkInput);
+    bool MovingSinkStateChange(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &sinkInput);
     bool SetMovingStreamState(HpaeStreamClassType streamType, uint32_t sessionId,
         HpaeSessionState status, HpaeSessionState state, IOperation operation);
     void AddPreferSinkForDefaultChange(bool isAdd, const std::string &sinkName);
@@ -260,6 +271,16 @@ private:
     void DequeuePendingTransition(uint32_t sessionId);
     void EnqueuePendingTransition(uint32_t sessionId, HpaeSessionState state, IOperation operation);
     bool IsValidUpdateStatus(IOperation operation, HpaeSessionState currentState);
+    void DeleteRendererManager(const std::string &name);
+    void DeleteCaptureManager(const std::string &name);
+    void DeleteAudioport(const std::string &name);
+    std::vector<std::shared_ptr<HpaeSinkInputNode>> GetPerferSinkInputs(
+        const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs);
+    std::vector<HpaeCaptureMoveInfo> GetUsedMoveInfos(std::vector<HpaeCaptureMoveInfo> &moveInfos);
+    std::vector<uint32_t> GetAllRenderSession(const std::string &name);
+    std::vector<uint32_t> GetAllCaptureSession(const std::string &name);
+    std::shared_ptr<IHpaeRendererManager> GetAuxiliaryRendererManager();
+    void UpdateBypassSpatializationForStereo(bool bypass);
 
 private:
     std::unique_ptr<HpaeManagerThread> hpaeManagerThread_ = nullptr;
@@ -283,6 +304,7 @@ private:
     std::string coreSource_ = "";
     std::atomic<int32_t> sinkSourceIndex_ = 0;
     std::atomic<bool> isInit_ = false;
+    std::atomic<bool> auxSinkEnable_ = false;
     std::list<PendingStateTransition> pendingTransitionsTracker_;
 
     HpaeNoLockQueue hpaeNoLockQueue_;
@@ -294,6 +316,12 @@ private:
     std::unordered_map<HpaeMsgCode, std::function<void(const std::any &)>> handlers_;
     std::string effectLiveState_ = "";
     std::mutex mutex_;
+
+    std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkVirtualOutputNode>> sinkVirtualOutputNodeMap_;
+    std::mutex sinkVirtualOutputNodeMapMutex_;
+
+    bool bypassSpatializationForStereo_ = false;
+    bool adaptiveSpatialRenderingEnabled_ = false;
 };
 
 }  // namespace HPAE

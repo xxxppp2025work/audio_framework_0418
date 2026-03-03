@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -26,9 +26,6 @@
 #include "i_process_status_listener.h"
 #include "linear_pos_time_model.h"
 #include "audio_device_descriptor.h"
-#include "i_stream_manager.h"
-#include "i_renderer_stream.h"
-#include "audio_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -45,6 +42,16 @@ public:
      * When AudioEndpoint changed status, we need to notify AudioProcessStream.
     */
     virtual int32_t OnEndpointStatusChange(HdiDeviceStatus status) = 0;
+};
+
+struct AudioEndpointConfig {
+    AudioDeviceDescriptor deviceInfo;
+    AudioStreamInfo streamInfo;
+    std::string adapterName;
+    AudioMode audioMode;
+    AudioStreamType streamType;
+    bool isUltraFast;
+    bool isLoopback;
 };
 
 class AudioEndpoint : public IProcessStatusListener {
@@ -66,9 +73,9 @@ public:
         STOPPED   // sink stoped
     };
 
-    static std::shared_ptr<AudioEndpoint> CreateEndpoint(EndpointType type, uint64_t id,
-        const AudioProcessConfig &clientConfig, const AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo);
-    static std::string GenerateEndpointKey(AudioDeviceDescriptor &deviceInfo, int32_t endpointFlag);
+    static std::shared_ptr<AudioEndpoint> CreateEndpoint(const bool isVoipStream,
+        const AudioEndpointConfig &endpointConfig);
+    static std::string GenerateEndpointKey(const AudioDeviceDescriptor &deviceInfo, int32_t endpointFlag);
 
     virtual std::string GetEndpointName() = 0;
 
@@ -95,6 +102,7 @@ public:
     virtual void Dump(std::string &dumpString) = 0;
 
     virtual DeviceRole GetDeviceRole();
+    virtual void SetMuteForSwitchDevice(bool mute);
     virtual AudioDeviceDescriptor &GetDeviceInfo();
     virtual AudioStreamInfo &GetAudioStreamInfo();
     virtual float GetMaxAmplitude() = 0;
@@ -110,11 +118,11 @@ public:
 protected:
     // SamplingRate EncodingType SampleFormat Channel
     AudioStreamInfo dstStreamInfo_;
+    bool switchDevicesMute_ = false;
     AudioDeviceDescriptor deviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
 
 private:
-    virtual bool Config(const AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo,
-                        AudioStreamType streamType) = 0;
+    virtual bool Config(const AudioEndpointConfig &endpointConfig) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

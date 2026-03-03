@@ -19,6 +19,7 @@
 #include "audio_utils.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
+#include "audio_stream_enum.h"
 
 using namespace testing::ext;
 
@@ -63,6 +64,9 @@ std::shared_ptr<IAudioRenderSink> AudioRenderSinkUnitTest::directSink_ = nullptr
 std::shared_ptr<IAudioRenderSink> AudioRenderSinkUnitTest::voipSink_ = nullptr;
 IAudioSinkAttr AudioRenderSinkUnitTest::attr_ = {};
 bool AudioRenderSinkUnitTest::primarySinkInited_ = false;
+
+static const uint32_t TEST_RENDER_ID = 1;
+static const uint32_t TEST_STREAM_ID = 100000;
 
 void AudioRenderSinkUnitTest::SetUpTestCase()
 {
@@ -290,6 +294,26 @@ HWTEST_F(AudioRenderSinkUnitTest, PrimarySinkUnitTest_006, TestSize.Level1)
     InitPrimarySink();
     EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
     primarySink_->SetAudioParameter(NONE, "", "param=0");
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : PrimarySinkUnitTest_007
+ * @tc.desc   : Test primary sink mute for switch device
+ */
+HWTEST_F(AudioRenderSinkUnitTest, PrimarySinkUnitTest_007, TestSize.Level1)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+    int32_t ret = primarySink_->SetSinkMuteForSwitchDevice(true);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = primarySink_->SetSinkMuteForSwitchDevice(true);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = primarySink_->SetSinkMuteForSwitchDevice(false);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = primarySink_->SetSinkMuteForSwitchDevice(false);
+    EXPECT_EQ(ret, SUCCESS);
     DeInitPrimarySink();
 }
 
@@ -683,5 +707,142 @@ HWTEST_F(AudioRenderSinkUnitTest, VoipSinkUnitTest_005, TestSize.Level1)
     DeInitVoipSink();
 }
 
+/**
+ * @tc.name   : Test VoipSink API
+ * @tc.number : VoipSinkUnitTest_006
+ * @tc.desc   : Test voip sink mute for switch device
+ */
+HWTEST_F(AudioRenderSinkUnitTest, VoipSinkUnitTest_006, TestSize.Level1)
+{
+    InitVoipSink();
+    EXPECT_TRUE(voipSink_ && voipSink_->IsInited());
+    int32_t ret = voipSink_->SetSinkMuteForSwitchDevice(true);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = voipSink_->SetSinkMuteForSwitchDevice(true);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = voipSink_->SetSinkMuteForSwitchDevice(false);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = voipSink_->SetSinkMuteForSwitchDevice(false);
+    EXPECT_EQ(ret, SUCCESS);
+    DeInitVoipSink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove cases
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_001, TestSize.Level2)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+
+    primarySink_->InitPipeInfo(TEST_RENDER_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_NORMAL);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(1, pipeInfo->GetStreams().size());
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_STATE_CHANGE,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    auto streams = pipeInfo->GetStreams();
+    if (streams.find(TEST_STREAM_ID) == streams.end()) {
+        DeInitPrimarySink();
+        FAIL();
+    }
+    EXPECT_EQ(RENDERER_RUNNING, streams[TEST_STREAM_ID].state_);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(0, pipeInfo->GetStreams().size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all cases
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_002, TestSize.Level2)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+
+    primarySink_->InitPipeInfo(TEST_RENDER_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_NORMAL);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(1, pipeInfo->GetStreams().size());
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE_ALL,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(0, pipeInfo->GetStreams().size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+
+    primarySink_->InitPipeInfo(TEST_RENDER_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_NORMAL);
+
+    primarySink_->ChangePipeStream(static_cast<StreamChangeType>(STREAM_CHANGE_TYPE_STATE_CHANGE + 1),
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(0, pipeInfo->GetStreams().size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test SetAudioScene API
+ * @tc.number : SetAudioScene_001
+ * @tc.desc   : Test SetAudioScene
+ */
+HWTEST_F(AudioRenderSinkUnitTest, SetAudioScene_001, TestSize.Level1)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+    int32_t ret = primarySink_->SetAudioScene(AUDIO_SCENE_DEFAULT, true);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = primarySink_->SetAudioScene(AUDIO_SCENE_DEFAULT, false);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = primarySink_->SetAudioScene(AUDIO_SCENE_PHONE_CALL, false);
+    EXPECT_EQ(ret, SUCCESS);
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test UpdateActiveDevice API
+ * @tc.number : UpdateActiveDevice_001
+ * @tc.desc   : Test UpdateActiveDevice
+ */
+HWTEST_F(AudioRenderSinkUnitTest, UpdateActiveDevice_001, TestSize.Level1)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+    std::vector<DeviceType> outputDevices;
+    outputDevices.push_back(DEVICE_TYPE_SPEAKER);
+    primarySink_->SetAudioScene(AUDIO_SCENE_PHONE_CALL, false);
+    primarySink_->UpdateActiveDevice(outputDevices);
+    primarySink_->SetAudioScene(AUDIO_SCENE_DEFAULT, true);
+    int32_t ret = primarySink_->UpdateActiveDevice(outputDevices);
+    outputDevices.clear();
+    EXPECT_EQ(ret, SUCCESS);
+    DeInitPrimarySink();
+}
 } // namespace AudioStandard
 } // namespace OHOS

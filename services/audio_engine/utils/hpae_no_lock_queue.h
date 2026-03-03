@@ -22,11 +22,11 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
-const size_t CURRENT_REQUEST_COUNT = 10000;
+const size_t CURRENT_REQUEST_COUNT = 1000;
 using Request = std::function<void()>;
 struct RequestNode {
     RequestNode() = default;
-    RequestNode(const RequestNode &requestNode) : nextRequestIndex()
+    RequestNode(const RequestNode &requestNode) : request(requestNode.request), nextRequestIndex()
     {}
     RequestNode& operator=(const RequestNode& requestNode) = delete;
     Request request;

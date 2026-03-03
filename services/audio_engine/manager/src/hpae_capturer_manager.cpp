@@ -33,6 +33,7 @@ namespace AudioStandard {
 namespace HPAE {
 const std::string DEFAULT_DEVICE_CLASS = "primary";
 const std::string DEFAULT_DEVICE_NETWORKID = "LocalDevice";
+const std::string REMOTE_DEVICE_CLASS = "remote";
 
 HpaeCapturerManager::HpaeCapturerManager(HpaeSourceInfo &sourceInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sourceInfo_(sourceInfo)
@@ -76,15 +77,10 @@ int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &proces
 
 int32_t HpaeCapturerManager::CreateOutputSession(const HpaeStreamInfo &streamInfo)
 {
-    AUDIO_INFO_LOG("CreateStream sessionId %{public}u deviceName %{public}s",
-        streamInfo.sessionId, sourceInfo_.deviceName.c_str());
+    AUDIO_INFO_LOG("CreateStream sessionId %{public}u deviceName %{public}s,channel:%{public}u,rate:%{public}u",
+        streamInfo.sessionId, sourceInfo_.deviceName.c_str(), streamInfo.channels, streamInfo.samplingRate);
     HpaeNodeInfo nodeInfo;
-    nodeInfo.channels = streamInfo.channels;
-    nodeInfo.format = streamInfo.format;
-    nodeInfo.frameLen = streamInfo.frameLen;
-    nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
-    nodeInfo.samplingRate = (AudioSamplingRate)streamInfo.samplingRate;
+    ConfigNodeInfo(nodeInfo, streamInfo);
     HpaeProcessorType sceneType = TransSourceTypeToSceneType(streamInfo.sourceType);
     nodeInfo.sceneType = sceneType;
     if (streamInfo.sourceType == SOURCE_TYPE_OFFLOAD_CAPTURE) {
@@ -101,16 +97,27 @@ int32_t HpaeCapturerManager::CreateOutputSession(const HpaeStreamInfo &streamInf
     sourceOutputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     sourceOutputNodeMap_[streamInfo.sessionId]->SetAppUid(streamInfo.uid);
     sessionNodeMap_[streamInfo.sessionId].sceneType = sceneType;
-    
-    if (sceneType != HPAE_SCENE_EFFECT_NONE && !SafeGetMap(sceneClusterMap_, sceneType)) {
-        // todo: algorithm instance count control
-        sceneClusterMap_[sceneType] = std::make_shared<HpaeSourceProcessCluster>(nodeInfo);
-        if (CaptureEffectCreate(sceneType, enhanceScene) != SUCCESS) {
-            sceneClusterMap_.erase(sceneType);
-        }
-    }
+
+    CreateSceneCluster(sceneType, enhanceScene);
 
     return SUCCESS;
+}
+
+void HpaeCapturerManager::CreateSceneCluster(HpaeProcessorType sceneType, AudioEnhanceScene enhanceScene)
+{
+    CHECK_AND_RETURN(sceneType != HPAE_SCENE_EFFECT_NONE && !SafeGetMap(sceneClusterMap_, sceneType));
+    // todo: algorithm instance count control
+    HpaeNodeInfo clusterNodeInfo;
+    clusterNodeInfo.channels = sourceInfo_.channels;
+    clusterNodeInfo.format = sourceInfo_.format;
+    clusterNodeInfo.samplingRate = sourceInfo_.samplingRate;
+    clusterNodeInfo.frameLen = CalculateFrameLenBySampleRate(clusterNodeInfo.samplingRate);
+    clusterNodeInfo.statusCallback = weak_from_this();
+    clusterNodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
+    sceneClusterMap_[sceneType] = std::make_shared<HpaeSourceProcessCluster>(clusterNodeInfo);
+    CHECK_AND_RETURN(CaptureEffectCreate(sceneType, enhanceScene) != SUCCESS);
+    // not erase effect processcluster for inject
+    AUDIO_WARNING_LOG("sceneType[%{public}u] create failed, not delete sceneCluster", sceneType);
 }
 
 int32_t HpaeCapturerManager::CaptureEffectRelease(const HpaeProcessorType &sceneType)
@@ -125,44 +132,50 @@ int32_t HpaeCapturerManager::CaptureEffectRelease(const HpaeProcessorType &scene
 
 void HpaeCapturerManager::DisConnectSceneClusterFromSourceInputCluster(HpaeProcessorType &sceneType)
 {
-    CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, sceneType), "connot find sceneType:%{public}u", sceneType);
-    CHECK_AND_RETURN_LOG(sceneClusterMap_[sceneType]->GetOutputPortNum() == 0,
+    auto sceneCluster = SafeGetMap(sceneClusterMap_, sceneType);
+    CHECK_AND_RETURN_LOG(sceneCluster != nullptr, "connot find sceneType:%{public}u", sceneType);
+    CHECK_AND_RETURN_LOG(sceneCluster->GetOutputPortNum() == 0,
         "sceneType:%{public}u outputNum:%{public}u",
-        sceneType, static_cast<uint32_t>(sceneClusterMap_[sceneType]->GetOutputPortNum()));
+        sceneType, static_cast<uint32_t>(sceneCluster->GetOutputPortNum()));
     // need to disconnect sceneCluster and sourceInputCluster
-    HpaeNodeInfo ecNodeInfo;
-    HpaeSourceInputNodeType ecNodeType;
-    if (CheckEcCondition(sceneType, ecNodeInfo, ecNodeType)) {
-        sceneClusterMap_[sceneType]->DisConnectWithInfo(sourceInputClusterMap_[ecNodeType], ecNodeInfo); // ec
-    }
+    if (sceneCluster->IsEffectNodeValid()) {
+        HpaeNodeInfo ecNodeInfo;
+        HpaeSourceInputNodeType ecNodeType;
+        if (CheckEcCondition(sceneType, ecNodeInfo, ecNodeType)) {
+            sceneCluster->DisConnectWithInfo(sourceInputClusterMap_[ecNodeType], ecNodeInfo); // ec
+        }
 
-    HpaeNodeInfo micRefNodeInfo;
-    if (CheckMicRefCondition(sceneType, micRefNodeInfo)) {
-        // micref
-        sceneClusterMap_[sceneType]->DisConnectWithInfo(sourceInputClusterMap_[HPAE_SOURCE_MICREF], micRefNodeInfo);
+        HpaeNodeInfo micRefNodeInfo;
+        if (CheckMicRefCondition(sceneType, micRefNodeInfo)) {
+            // micref
+            sceneCluster->DisConnectWithInfo(sourceInputClusterMap_[HPAE_SOURCE_MICREF], micRefNodeInfo);
+        }
     }
 
     HpaeNodeInfo micNodeInfo;
     if (SafeGetMap(sourceInputClusterMap_, mainMicType_) &&
-        sceneClusterMap_[sceneType]->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
-        sceneClusterMap_[sceneType]->DisConnectWithInfo(
+        sceneCluster->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
+        sceneCluster->DisConnectWithInfo(
             sourceInputClusterMap_[mainMicType_], micNodeInfo); // mic
     }
     return;
 }
 
-int32_t HpaeCapturerManager::DeleteOutputSession(uint32_t sessionId)
+int32_t HpaeCapturerManager::DeleteOutputSession(uint32_t sessionId, bool keepSessionMaps)
 {
     AUDIO_INFO_LOG("delete output node:%{public}d, source name:%{public}s", sessionId, sourceInfo_.deviceClass.c_str());
-    if (!SafeGetMap(sourceOutputNodeMap_, sessionId)) {
+    auto sourceOutputNode = SafeGetMap(sourceOutputNodeMap_, sessionId);
+    if (!sourceOutputNode) {
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_REMOVE, sessionId, CAPTURER_INVALID);
+        if (!keepSessionMaps) {
+            sourceOutputNodeMap_.erase(sessionId);
+            sessionNodeMap_.erase(sessionId);
+        }
         return SUCCESS;
     }
-
-    if (!sourceOutputNodeMap_[sessionId]) {
-        sourceOutputNodeMap_.erase(sessionId);
-        sessionNodeMap_.erase(sessionId);
-        return SUCCESS;
-    }
+#ifdef ENABLE_HIDUMP_DFX
+    OnNotifyDfxNodeAdmin(false, sourceOutputNode->GetNodeInfo());
+#endif
 
     HpaeProcessorType sceneType = sessionNodeMap_[sessionId].sceneType;
     if (sceneType != HPAE_SCENE_EFFECT_NONE && SafeGetMap(sceneClusterMap_, sceneType)) {
@@ -182,8 +195,14 @@ int32_t HpaeCapturerManager::DeleteOutputSession(uint32_t sessionId)
         sourceInputClusterMap_[mainMicType_]->GetOutputPortNum() == 0) {
         CapturerSourceStop();
     }
-    sourceOutputNodeMap_.erase(sessionId);
-    sessionNodeMap_.erase(sessionId);
+    
+    HpaeSessionState outputState = sourceOutputNodeMap_[sessionId]->GetState();
+    CapturerState state = outputState == HPAE_SESSION_RELEASED ? CAPTURER_INVALID : CAPTURER_RELEASED;
+    NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_REMOVE, sessionId, state);
+    if (!keepSessionMaps) {
+        sourceOutputNodeMap_.erase(sessionId);
+        sessionNodeMap_.erase(sessionId);
+    }
     return SUCCESS;
 }
 
@@ -199,10 +218,15 @@ int32_t HpaeCapturerManager::CreateStream(const HpaeStreamInfo &streamInfo)
         AUDIO_ERR_LOG("not init");
         return ERR_INVALID_OPERATION;
     }
-    CHECK_AND_RETURN_RET_LOG(CheckStreamInfo(streamInfo) == SUCCESS, ERROR, "Check StreamInfo ERROR");
+    int32_t checkRet = CheckStreamInfo(streamInfo);
+    if (checkRet != SUCCESS) {
+        return checkRet;
+    }
     auto request = [this, streamInfo]() {
         CreateOutputSession(streamInfo);
         SetSessionState(streamInfo.sessionId, HPAE_SESSION_PREPARED);
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, CAPTURER_PREPARED,
+            sourceOutputNodeMap_[streamInfo.sessionId]->GetAppUid());
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -264,26 +288,29 @@ void HpaeCapturerManager::ConnectProcessClusterWithMicRef(HpaeProcessorType &sce
 
 int32_t HpaeCapturerManager::ConnectOutputSession(uint32_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sourceOutputNodeMap_, sessionId), ERR_INVALID_PARAM,
+    auto sourceOutputNode = SafeGetMap(sourceOutputNodeMap_, sessionId);
+    CHECK_AND_RETURN_RET_LOG(sourceOutputNode, ERR_INVALID_PARAM,
         "ConnectOutputSession error, sessionId %{public}u can not find in sourceOutputNodeMap.\n", sessionId);
     
     HpaeProcessorType sceneType = sessionNodeMap_[sessionId].sceneType;
-    if (sceneType != HPAE_SCENE_EFFECT_NONE && SafeGetMap(sceneClusterMap_, sceneType)) {
+    auto scnenCluster = SafeGetMap(sceneClusterMap_, sceneType);
+    if (sceneType != HPAE_SCENE_EFFECT_NONE && scnenCluster != nullptr) {
         HpaeNodeInfo micNodeInfo;
-        if (sceneClusterMap_[sceneType]->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
-            sceneClusterMap_[sceneType]->ConnectWithInfo(sourceInputClusterMap_[mainMicType_], micNodeInfo); // mic
+        if (scnenCluster->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
+            scnenCluster->ConnectWithInfo(sourceInputClusterMap_[mainMicType_], micNodeInfo); // mic
         }
-        ConnectProcessClusterWithEc(sceneType);
-        ConnectProcessClusterWithMicRef(sceneType);
-
+        if (scnenCluster->IsEffectNodeValid()) {
+            ConnectProcessClusterWithEc(sceneType);
+            ConnectProcessClusterWithMicRef(sceneType);
+        }
         // 1. Determine if the ResampleNode needs to be created
         // 2. If ResampleNode needs to be created, it should be connected to the UpEffectNode after creation
         // 3. Connect the SourceOutputNode to the ResampleNode
-        sourceOutputNodeMap_[sessionId]->ConnectWithInfo(sceneClusterMap_[sceneType],
-            sourceOutputNodeMap_[sessionId]->GetNodeInfo());
+        sourceOutputNode->ConnectWithInfo(scnenCluster,
+            sourceOutputNode->GetNodeInfo());
     } else {
-        sourceOutputNodeMap_[sessionId]->ConnectWithInfo(sourceInputClusterMap_[mainMicType_],
-            sourceOutputNodeMap_[sessionId]->GetNodeInfo());
+        sourceOutputNode->ConnectWithInfo(sourceInputClusterMap_[mainMicType_],
+            sourceOutputNode->GetNodeInfo());
     }
     return SUCCESS;
 }
@@ -294,6 +321,7 @@ int32_t HpaeCapturerManager::CapturerSourceStart()
         "sourceInputClusterMap_[%{public}d] is nullptr", mainMicType_);
     CHECK_AND_RETURN_RET_LOG(sourceInputClusterMap_[mainMicType_]->GetSourceState() != STREAM_MANAGER_RUNNING,
         SUCCESS, "capturer source is already opened");
+    UpdateAppsUidAndSessionId();
     int32_t ret = sourceInputClusterMap_[mainMicType_]->CapturerSourceStart();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "capturer source start error, ret = %{public}d.", ret);
     if (sourceInfo_.ecType == HPAE_EC_TYPE_DIFF_ADAPTER) {
@@ -319,6 +347,7 @@ int32_t HpaeCapturerManager::Start(uint32_t sessionId)
         CHECK_AND_RETURN_LOG(ConnectOutputSession(sessionId) == SUCCESS, "Connect node error.");
         SetSessionState(sessionId, HPAE_SESSION_RUNNING);
         CHECK_AND_RETURN_LOG(CapturerSourceStart() == SUCCESS, "CapturerSourceStart error.");
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, CAPTURER_RUNNING);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -357,6 +386,7 @@ int32_t HpaeCapturerManager::Pause(uint32_t sessionId)
         SetSessionState(sessionId, HPAE_SESSION_PAUSED);
         TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
             HPAE_SESSION_PAUSED, OPERATION_PAUSED);
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, CAPTURER_PAUSED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -438,6 +468,7 @@ int32_t HpaeCapturerManager::Stop(uint32_t sessionId)
         SetSessionState(sessionId, HPAE_SESSION_STOPPED);
         TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
             HPAE_SESSION_STOPPED, OPERATION_STOPPED);
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, CAPTURER_STOPPED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -455,6 +486,9 @@ int32_t HpaeCapturerManager::SetStreamMute(uint32_t sessionId, bool isMute)
         CHECK_AND_RETURN_LOG(SafeGetMap(sourceOutputNodeMap_, sessionId),
             "Mute not find sessionId %{public}u", sessionId);
         sourceOutputNodeMap_[sessionId]->SetMute(isMute);
+        std::shared_ptr<HpaeSourceOutputNode> sourceNode = sourceOutputNodeMap_[sessionId];
+        NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, CAPTURER_RUNNING,
+            sourceNode->GetAppUid(), isMute);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -477,6 +511,10 @@ void HpaeCapturerManager::Process()
     Trace trace("HpaeCapturerManager::Process");
     if (IsRunning()) {
         UpdateAppsUidAndSessionId();
+        if (appsUid_.empty()) {
+            CapturerSourceStop();
+            return;
+        }
         for (const auto &sourceOutputNodePair : sourceOutputNodeMap_) {
             if (sourceOutputNodePair.second->GetState() == HPAE_SESSION_RUNNING) {
                 sourceOutputNodePair.second->DoProcess();
@@ -497,6 +535,18 @@ void HpaeCapturerManager::UpdateAppsUidAndSessionId()
     }
     if (SafeGetMap(sourceInputClusterMap_, mainMicType_) && sourceInputClusterMap_[mainMicType_]) {
         sourceInputClusterMap_[mainMicType_]->UpdateAppsUidAndSessionId(appsUid_, sessionsId_);
+    }
+}
+void HpaeCapturerManager::NotifyStreamChangeToSource(
+    StreamChangeType change, uint32_t sessionId, CapturerState state, uint32_t appUid, bool mute)
+{
+    SourceType source = SOURCE_TYPE_INVALID;
+    if (sourceOutputNodeMap_.find(sessionId) != sourceOutputNodeMap_.end()) {
+        source = sourceOutputNodeMap_[sessionId]->GetSourceType();
+    }
+    if (SafeGetMap(sourceInputClusterMap_, mainMicType_) && sourceInputClusterMap_[mainMicType_]) {
+        sourceInputClusterMap_[mainMicType_]->NotifyStreamChangeToSource(change, sessionId, source, state,
+            appUid, mute);
     }
 }
 
@@ -562,6 +612,7 @@ void HpaeCapturerManager::CreateSourceAttr(IAudioSourceAttr &attr)
     attr.sourceType = static_cast<int32_t>(sourceInfo_.sourceType);
     attr.openMicSpeaker = sourceInfo_.openMicSpeaker;
     attr.hasEcConfig = mainMicType_ == HPAE_SOURCE_MIC_EC;
+    attr.macAddress = sourceInfo_.macAddress;
     return;
 }
 
@@ -612,13 +663,29 @@ int32_t HpaeCapturerManager::InitCapturer()
     return SUCCESS;
 }
 
+void HpaeCapturerManager::StopOuputNode()
+{
+    CHECK_AND_RETURN_LOG(SafeGetMap(sourceInputClusterMap_, mainMicType_),
+        "sourceInputClusterMap_[%{public}d] is nullptr", mainMicType_);
+    CapturerSourceStop();
+    sourceInputClusterMap_[mainMicType_]->CapturerSourceDeInit();
+    if (sourceInfo_.ecType == HPAE_EC_TYPE_DIFF_ADAPTER && SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_EC)) {
+        sourceInputClusterMap_[HPAE_SOURCE_EC]->CapturerSourceDeInit();
+    }
+    if (sourceInfo_.micRef == HPAE_REF_ON && SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_MICREF)) {
+        sourceInputClusterMap_[HPAE_SOURCE_MICREF]->CapturerSourceDeInit();
+    }
+    sourceInputClusterMap_.clear();
+}
+
 int32_t HpaeCapturerManager::ReloadCaptureManager(const HpaeSourceInfo &sourceInfo, bool isReload)
 {
-    if (IsInit()) {
-        DeInit();
+    if (!IsInit()) {
+        hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     }
-    hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     auto request = [this, sourceInfo, isReload] {
+        AUDIO_INFO_LOG("reload capture");
+        StopOuputNode();
         // disconnect
         std::vector<HpaeCaptureMoveInfo> moveInfos;
         for (const auto &it : sourceOutputNodeMap_) {
@@ -631,7 +698,7 @@ int32_t HpaeCapturerManager::ReloadCaptureManager(const HpaeSourceInfo &sourceIn
             }
         }
         for (const auto &it : moveInfos) {
-            DeleteOutputSession(it.sessionId);
+            DeleteOutputSession(it.sessionId, true);
         }
         sourceInfo_ = sourceInfo;
         int32_t ret = InitCapturerManager();
@@ -650,16 +717,23 @@ int32_t HpaeCapturerManager::ReloadCaptureManager(const HpaeSourceInfo &sourceIn
         TriggerCallback(INIT_SOURCE_RESULT, sourceInfo_.sourceType);
     };
     SendRequest(request, __func__, true);
-    hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    if (!IsInit()) {
+        hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    }
     return SUCCESS;
 }
 
 int32_t HpaeCapturerManager::InitCapturerManager()
 {
+    AUDIO_INFO_LOG("deviceName:%{public}s,channel:%{public}u,rate:%{public}u", sourceInfo_.sourceName.c_str(),
+        sourceInfo_.channels, sourceInfo_.samplingRate);
     HpaeNodeInfo nodeInfo;
     HpaeNodeInfo ecNodeInfo;
     HpaeNodeInfo micRefNodeInfo;
-    CHECK_AND_RETURN_RET_LOG(CheckSourceInfoFramelen(sourceInfo_) == SUCCESS, ERROR, "Check SourceInfo ERROR");
+    int32_t checkRet = CheckSourceInfoFramelen(sourceInfo_);
+    if (checkRet != SUCCESS) {
+        return checkRet;
+    }
     nodeInfo.deviceClass = sourceInfo_.deviceClass;
     nodeInfo.channels = sourceInfo_.channels;
     nodeInfo.format = sourceInfo_.format;
@@ -667,6 +741,7 @@ int32_t HpaeCapturerManager::InitCapturerManager()
     nodeInfo.samplingRate = sourceInfo_.samplingRate;
     nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
     nodeInfo.statusCallback = weak_from_this();
+    nodeInfo.sourceType = sourceInfo_.sourceType;
     mainMicType_ = sourceInfo_.ecType == HPAE_EC_TYPE_SAME_ADAPTER ? HPAE_SOURCE_MIC_EC : HPAE_SOURCE_MIC;
 
     if (mainMicType_ == HPAE_SOURCE_MIC_EC) {
@@ -676,6 +751,7 @@ int32_t HpaeCapturerManager::InitCapturerManager()
         ecNodeInfo.frameLen = sourceInfo_.ecFrameLen;
         ecNodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_EC;
         ecNodeInfo.statusCallback = weak_from_this();
+        ecNodeInfo.sourceType = sourceInfo_.sourceType;
         nodeInfo.sourceInputNodeType = HPAE_SOURCE_MIC_EC;
         std::vector<HpaeNodeInfo> nodeInfos = {nodeInfo, ecNodeInfo};
         sourceInputClusterMap_[mainMicType_] = std::make_shared<HpaeSourceInputCluster>(nodeInfos);
@@ -689,7 +765,8 @@ int32_t HpaeCapturerManager::InitCapturerManager()
         sourceInputClusterMap_[mainMicType_]->SetSourceInputNodeType(HPAE_SOURCE_OFFLOAD);
     }
     int32_t ret = sourceInputClusterMap_[mainMicType_]->GetCapturerSourceInstance(
-        sourceInfo_.deviceClass, sourceInfo_.deviceNetId, sourceInfo_.sourceType, sourceInfo_.sourceName);
+        sourceInfo_.deviceClass, sourceInfo_.deviceNetId, sourceInfo_.sourceType,
+        sourceInfo_.sourceName, sourceInfo_.busAddress);
     captureId_ = sourceInputClusterMap_[mainMicType_]->GetCaptureId();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "get mic capturer soruce instance error, ret = %{public}d.\n", ret);
     PrepareCapturerEc(ecNodeInfo);
@@ -865,23 +942,20 @@ void HpaeCapturerManager::AddSingleNodeToSource(const HpaeCaptureMoveInfo &moveI
     HpaeNodeInfo nodeInfo = moveInfo.sourceOutputNode->GetNodeInfo();
     sourceOutputNodeMap_[sessionId] = moveInfo.sourceOutputNode;
     sessionNodeMap_[sessionId] = moveInfo.sessionInfo;
+#ifdef ENABLE_HIDUMP_DFX
+    OnNotifyDfxNodeAdmin(true, nodeInfo);
+#endif
     HpaeProcessorType sceneType = sessionNodeMap_[sessionId].sceneType;
     AudioEnhanceScene enhanceScene = TransProcessType2EnhanceScene(sceneType);
-    if (sceneType != HPAE_SCENE_EFFECT_NONE) {
-        // todo: algorithm instance count control
-        if (!SafeGetMap(sceneClusterMap_, sceneType)) {
-            sceneClusterMap_[sceneType] = std::make_shared<HpaeSourceProcessCluster>(nodeInfo);
-        }
-    }
-    if (CaptureEffectCreate(sceneType, enhanceScene) != SUCCESS) {
-        AUDIO_WARNING_LOG("[FinishMove] session :%{public}u,create effect failed.", sessionId);
-        sceneClusterMap_.erase(sceneType);
-    }
+    CreateSceneCluster(sceneType, enhanceScene);
 
     if (moveInfo.sessionInfo.state == HPAE_SESSION_RUNNING) {
         ConnectOutputSession(sessionId);
         CHECK_AND_RETURN_LOG(CapturerSourceStart() == SUCCESS, "CapturerSourceStart error.");
     }
+    NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, sessionId,
+        ConvertHpaeToCapturerState(moveInfo.sessionInfo.state), sourceOutputNodeMap_[sessionId]->GetAppUid(),
+        sourceOutputNodeMap_[sessionId]->GetMute());
 }
 
 int32_t HpaeCapturerManager::MoveAllStream(const std::string &sourceName, const std::vector<uint32_t>& sessionIds,
@@ -925,9 +999,9 @@ void HpaeCapturerManager::MoveAllStreamToNewSource(const std::string &sourceName
     HILOG_COMM_INFO("[StartMove] session:%{public}s to source name:%{public}s, move type:%{public}d",
         idStr.c_str(), name.c_str(), moveType);
     if (moveType == MOVE_ALL) {
-        TriggerSyncCallback(MOVE_ALL_SOURCE_OUTPUT, moveInfos, name);
+        TriggerSyncCallback(MOVE_ALL_SOURCE_OUTPUT, moveInfos, name, moveType);
     } else {
-        TriggerCallback(MOVE_ALL_SOURCE_OUTPUT, moveInfos, name);
+        TriggerCallback(MOVE_ALL_SOURCE_OUTPUT, moveInfos, name, moveType);
     }
 }
 
@@ -999,7 +1073,7 @@ int32_t HpaeCapturerManager::DumpSourceInfo()
 void HpaeCapturerManager::CheckIfAnyStreamRunning()
 {
     CHECK_AND_RETURN_LOG(!sessionNodeMap_.empty(), "no stream need start");
-    for (auto &sessionPair : sessionNodeMap_) {
+    for (auto &sessionPair :sessionNodeMap_) {
         if (sessionPair.second.state == HPAE_SESSION_RUNNING) {
             ConnectOutputSession(sessionPair.first);
             CHECK_AND_RETURN_LOG(CapturerSourceStart() == SUCCESS, "CapturerSourceStart error.");
@@ -1012,6 +1086,72 @@ std::string HpaeCapturerManager::GetDeviceHDFDumpInfo()
     std::string config;
     TransDeviceInfoToString(sourceInfo_, config);
     return config;
+}
+
+int32_t HpaeCapturerManager::StopManager()
+{
+    auto request = [this] {
+        CapturerSourceStop();
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t HpaeCapturerManager::AddCaptureInjector(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &sinkOutputNode,
+    const SourceType &sourceType)
+{
+    auto request = [this, sinkOutputNode, sourceType] {
+        Trace trace("HpaeCapturerManager::AddCaptureInjector");
+        AUDIO_INFO_LOG("add capture injector");
+        HpaeProcessorType sceneType = TransSourceTypeToSceneType(sourceType);
+        auto sceneCluster = SafeGetMap(sceneClusterMap_, sceneType);
+        CHECK_AND_RETURN_LOG(sceneCluster != nullptr, "sourceType[%{public}d] cluster not exit", sourceType);
+        sceneCluster->ConnectInjector(sinkOutputNode);
+        auto inputCluster = SafeGetMap(sourceInputClusterMap_, mainMicType_);
+        CHECK_AND_RETURN_LOG(inputCluster != nullptr, "mainMic is nullptr, set inject state failed");
+        inputCluster->SetInjectState(true);
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t HpaeCapturerManager::RemoveCaptureInjector(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &sinkOutputNode,
+    const SourceType &sourceType)
+{
+    auto request = [this, sinkOutputNode, sourceType] {
+        Trace trace("HpaeCapturerManager::RemoveCaptureInjector");
+        AUDIO_INFO_LOG("remove capture injector");
+        HpaeProcessorType sceneType = TransSourceTypeToSceneType(sourceType);
+        auto sceneCluster = SafeGetMap(sceneClusterMap_, sceneType);
+        CHECK_AND_RETURN_LOG(sceneCluster != nullptr, "sourceType[%{public}d] cluster not exit", sourceType);
+        sceneCluster->DisConnectInjector(sinkOutputNode);
+        auto inputCluster = SafeGetMap(sourceInputClusterMap_, mainMicType_);
+        CHECK_AND_RETURN_LOG(inputCluster != nullptr, "mainMic is nullptr, remove inject state failed");
+        inputCluster->SetInjectState(false);
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+void HpaeCapturerManager::TriggerAppsUidUpdate(uint32_t sessionId)
+{
+    auto request = [this, sessionId]() {
+        AUDIO_INFO_LOG("deviceClass: %{public}s", sourceInfo_.deviceClass.c_str());
+        CHECK_AND_RETURN(sourceInfo_.deviceClass == REMOTE_DEVICE_CLASS);
+        appsUid_.clear();
+        sessionsId_.clear();
+        for (const auto &sourceOutputNodePair : sourceOutputNodeMap_) {
+            if (sourceOutputNodePair.second->GetState() == HPAE_SESSION_RUNNING ||
+                sourceOutputNodePair.first == sessionId) {
+                appsUid_.emplace_back(sourceOutputNodePair.second->GetAppUid());
+                sessionsId_.emplace_back(static_cast<int32_t>(sourceOutputNodePair.first));
+            }
+        }
+        if (SafeGetMap(sourceInputClusterMap_, mainMicType_) && sourceInputClusterMap_[mainMicType_]) {
+            sourceInputClusterMap_[mainMicType_]->UpdateAppsUidAndSessionId(appsUid_, sessionsId_);
+        }
+    };
+    SendRequest(request, __func__);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

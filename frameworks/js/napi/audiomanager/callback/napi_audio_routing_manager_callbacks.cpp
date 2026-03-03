@@ -61,11 +61,11 @@ void NapiAudioPreferredOutputDeviceChangeCallback::SaveCallbackReference(napi_va
 {
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
-
+    std::string taskName = "NapiAudioPreferredOutputDeviceChangeCallback::destroy";
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
-    callback_ = std::make_shared<AutoRef>(env_, callbackRef);
+    callback_ = std::make_shared<AutoRef>(env_, callbackRef, taskName);
 }
 
 void NapiAudioPreferredOutputDeviceChangeCallback::OnPreferredOutputDeviceUpdated(
@@ -92,6 +92,7 @@ void NapiAudioPreferredOutputDeviceChangeCallback::SafeJsCallbackActiveOutputDev
         static_cast<AudioActiveOutputDeviceChangeJsCallback*>(data),
         [](AudioActiveOutputDeviceChangeJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;
@@ -173,12 +174,12 @@ void NapiAudioPreferredInputDeviceChangeCallback::SaveCallbackReference(napi_val
 {
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
-
+    std::string taskName = "NapiAudioPreferredInputDeviceChangeCallback::destroy";
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
 
-    callback_ = std::make_shared<AutoRef>(env_, callbackRef);
+    callback_ = std::make_shared<AutoRef>(env_, callbackRef, taskName);
 }
 
 void NapiAudioPreferredInputDeviceChangeCallback::CreatePreferredInTsfn(napi_env env)
@@ -221,6 +222,7 @@ void NapiAudioPreferredInputDeviceChangeCallback::SafeJsCallbackActiveInputDevic
         static_cast<AudioActiveInputDeviceChangeJsCallback*>(data),
         [](AudioActiveInputDeviceChangeJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;

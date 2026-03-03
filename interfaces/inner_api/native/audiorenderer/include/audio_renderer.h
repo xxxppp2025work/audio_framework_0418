@@ -243,18 +243,6 @@ public:
     /**
      * @brief create renderer instance.
      *
-     * @param rendererOptions The audio renderer configuration to be used while creating renderer instance.
-     * refer AudioRendererOptions in audio_info.h.
-     * @param appInfo Originating application's uid and token id can be passed here
-     * @return Returns shared pointer to the AudioRenderer object
-     * @since 12
-    */
-    static std::shared_ptr<AudioRenderer> CreateRenderer(const AudioRendererOptions &rendererOptions,
-        const AppInfo &appInfo = AppInfo());
-
-    /**
-     * @brief create renderer instance.
-     *
      * @param cachePath Application cache path
      * @param rendererOptions The audio renderer configuration to be used while creating renderer instance.
      * refer AudioRendererOptions in audio_info.h.
@@ -265,6 +253,46 @@ public:
     */
     static std::unique_ptr<AudioRenderer> Create(const std::string cachePath,
         const AudioRendererOptions &rendererOptions, const AppInfo &appInfo);
+
+    /**
+     * @brief create renderer instance.
+     *
+     * @param rendererOptions The audio renderer configuration to be used while creating renderer instance.
+     * refer AudioRendererOptions in audio_info.h.
+     * @param sharedMemory The shared memory structure containing the data to be played.
+     * refer AudioSharedMemory in audio_shared_memory.h
+     * @param callback Call the registered callback when the corresponding event ID operation is triggered.
+     * @param appInfo Originating application's uid and token id can be passed here
+     *
+     * @return Returns shared pointer to the AudioRenderer object
+     * @since 22
+    */
+    static std::shared_ptr<AudioRenderer> Create(
+        const AudioRendererOptions &rendererOptions,
+        std::shared_ptr<AudioSharedMemory> sharedMemory,
+        std::shared_ptr<StaticBufferEventCallback> callback,
+        const AppInfo &appInfo = AppInfo());
+
+    /**
+     * @brief create renderer instance.
+     *
+     * @param rendererOptions The audio renderer configuration to be used while creating renderer instance.
+     * refer AudioRendererOptions in audio_info.h.
+     * @param appInfo Originating application's uid and token id can be passed here
+     * @return Returns shared pointer to the AudioRenderer object
+     * @since 12
+    */
+    static std::shared_ptr<AudioRenderer> CreateRenderer(const AudioRendererOptions &rendererOptions,
+        const AppInfo &appInfo = AppInfo());
+
+    /**
+     * @brief Sets buffer LoopTimes.
+     *
+     * @param bufferLoopTimes Indicates The cache will be played in a loop for the extra specified number of times
+     * after played once. Setting it to -1 indicates continuous looping.
+     * @since 22
+     */
+    virtual int32_t SetLoopTimes(int64_t bufferLoopTimes = 0) { return -1; }
 
     /**
      * @brief Sets audio privacy type.
@@ -356,6 +384,15 @@ public:
     virtual bool Start(StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
 
     /**
+     * @brief Starts audio rendering.
+     *
+     * @return Returns {@link SUCCESS} if the rendering is successfully started; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 10
+     */
+    virtual int32_t StartWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) { return 0; }
+
+    /**
      * @brief Writes audio data.
      * * This API cannot be used if render mode is RENDER_MODE_CALLBACK.
      *
@@ -442,12 +479,30 @@ public:
     virtual bool Drain() const = 0;
 
     /**
+     * @brief drain renderer buffer.
+     *
+     * @return Returns {@link SUCCESS} if the buffer is successfully drained; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    virtual int32_t DrainWithError() const { return 0; }
+
+    /**
      * @brief flush renderer stream.
      *
      * @return Returns <b>true</b> if the object is successfully flushed; returns <b>false</b> otherwise.
      * @since 8
      */
     virtual bool Flush() const = 0;
+
+    /**
+     * @brief flush renderer stream.
+     *
+     * @return Returns {@link SUCCESS} if the object is successfully flushed; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    virtual int32_t FlushWithError() const { return 0; }
 
     /**
      * @brief Pauses audio rendering transitent.
@@ -466,6 +521,15 @@ public:
     virtual bool Pause(StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
 
     /**
+     * @brief Pauses audio rendering.
+     *
+     * @return Returns {@link SUCCESS} if the rendering is successfully Paused; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 10
+     */
+    virtual int32_t PauseWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) { return 0; }
+
+    /**
      * @brief Stops audio rendering.
      *
      * @return Returns <b>true</b> if the rendering is successfully stopped; returns <b>false</b> otherwise.
@@ -474,12 +538,30 @@ public:
     virtual bool Stop() = 0;
 
     /**
+     * @brief Stops audio rendering.
+     *
+     * @return Returns {@link SUCCESS} if the rendering is successfully stopped; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    virtual int32_t StopWithError() { return 0; }
+
+    /**
      * @brief Releases a local <b>AudioRenderer</b> object.
      *
      * @return Returns <b>true</b> if the object is successfully released; returns <b>false</b> otherwise.
      * @since 8
      */
     virtual bool Release() = 0;
+
+    /**
+     * @brief Releases a local <b>AudioRenderer</b> object.
+     *
+     * @return Returns {@link SUCCESS} if the object is successfully released; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 8
+     */
+    virtual int32_t ReleaseWithError() { return 0; }
 
     /**
      * @brief Obtains a reasonable minimum buffer size for rendering, however, the renderer can
@@ -1120,9 +1202,67 @@ public:
      */
     static bool CheckSupportedSamplingRates(uint32_t rates);
 
+    /**
+     * @brief Set the render target
+     * @param target The target at which the stream needs to be rendered.
+     * @return Returns {@link SUCCESS} if render target is successfully set; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 22
+     */
+    virtual int32_t SetTarget(RenderTarget target) { return 0; };
+
+    /**
+     * @brief Obtains the current render target
+     * @return Returns current render target
+     * @since 22
+     */
+    virtual RenderTarget GetTarget() const { return NORMAL_PLAYBACK; }
+
+    /**
+     * @brief Obtains the current render running flag
+     * @return Returns {@link SUCCESS} if keep running is successfully get; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    virtual int32_t GetKeepRunning(bool &keepRunning) const { return -1; }
+
+    /**
+     * @brief Gets audio renderer latency with specific flag.
+     *
+     * @param latency Indicates latency (in frames) corresponding to requested flag.
+     * @param flag Indicates latency flag defined in {@link LatencyFlag}.
+     * @return Returns {@link SUCCESS} if the getting is successful; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const { return -1; }
+
+    /**
+     * @brief Reset position when in static mode to make quick stop and start.
+     * Only can be used in static mode.
+     *
+     * @return Returns {@link SUCCESS} if the getting is successful; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 23
+     */
+    virtual bool ResetStaticPlayPosition() { return false; }
+
 private:
+    virtual int32_t StartImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) { return 0; }
+
+    virtual int32_t DrainImpl() const { return 0; }
+
+    virtual int32_t FlushImpl() const { return 0; }
+
+    virtual int32_t PauseImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) { return 0; }
+
+    virtual int32_t StopImpl() { return 0; }
+
+    virtual int32_t ReleaseImpl() { return 0; }
+
     static void SendRendererCreateError(const StreamUsage &sreamUsage,
         const int32_t &errorCode);
+    static bool CheckStreamTypeAndPermission(AudioStreamType audioStreamType, StreamUsage streamUsage);
     static std::mutex createRendererMutex_;
 };
 }  // namespace AudioStandard

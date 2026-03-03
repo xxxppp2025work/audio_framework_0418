@@ -22,7 +22,7 @@
 #include "hdf_device_class.h"
 
 namespace {
-    #include "v5_0/audio_types.h"
+    #include "v6_0/audio_types.h"
 }
 
 
@@ -48,6 +48,8 @@ const uint8_t EVENT_NUM_TYPE = 2;
 const uint8_t EVENT_PARAMS = 4;
 const uint8_t D_EVENT_PARAMS = 5;
 const std::string DEVICE_STREAM_INFO_PREFIX = "CAPS=";
+const std::string DEVICE_EXTRA_INFO_PREFIX = "INFO=";
+const uint32_t HEX_BASE = 16;
 
 static DeviceType GetInternalDeviceType(PnpDeviceType pnpDeviceType)
 {
@@ -113,13 +115,48 @@ static void ReceiveRemoteOffloadInfo(std::string &info, DStatusInfo &statusInfo)
     }
 }
 
+static void ParseDeviceExtraInfo(std::string &info, DStatusInfo &statusInfo)
+{
+    std::string deviceExtraInfoStr;
+    auto pos = info.find(DEVICE_EXTRA_INFO_PREFIX);
+    CHECK_AND_RETURN_LOG(pos != std::string::npos, "invalid info");
+    pos += DEVICE_EXTRA_INFO_PREFIX.length();
+    auto endPos = info.find(";", pos);
+    deviceExtraInfoStr = endPos == std::string::npos ? info.substr(pos) : info.substr(pos, endPos - pos);
+
+    std::vector<std::string> strList = SplitStr(deviceExtraInfoStr, ',');
+    CHECK_AND_RETURN_LOG(strList.size() == 3, "invalid extra info num"); // 3:member num
+    statusInfo.dmDeviceInfo = deviceExtraInfoStr;
+    statusInfo.dmDeviceType = static_cast<uint16_t>(HexStrToNum(strList[1])); // : 1 dmDeviceType
+}
+
+static void ParseTaskIdExtraInfo(std::string &info, DStatusInfo &statusInfo)
+{
+    AUDIO_INFO_LOG("ParseTaskIdExtraInfo: %{public}s %{public}d", info.c_str(), statusInfo.dmDeviceType);
+    std::string deviceExtraCapsStr;
+    auto pos = info.find(DEVICE_STREAM_INFO_PREFIX);
+    CHECK_AND_RETURN_LOG(pos != std::string::npos, "invalid info");
+    pos += DEVICE_STREAM_INFO_PREFIX.length();
+    auto endPos = info.find(";", pos);
+    deviceExtraCapsStr = endPos == std::string::npos ? info.substr(pos) : info.substr(pos, endPos - pos);
+    std::vector<std::string> strList = SplitStr(deviceExtraCapsStr, ',');
+    CHECK_AND_RETURN_LOG(strList.empty(), "strList is empty");
+    AUDIO_INFO_LOG("deviceExtraCapsStr: %{public}s", deviceExtraCapsStr.c_str());
+    statusInfo.dmDeviceInfo = deviceExtraCapsStr;
+    statusInfo.dmDeviceType = DM_DEVICE_TYPE_MUSIC_HOST;
+    AUDIO_INFO_LOG("ParseTaskIdExtraInfo success: %{public}s %{public}d", info.c_str(), statusInfo.dmDeviceType);
+}
+
 static void ReceviceDistributedInfo(struct ServiceStatus* serviceStatus, std::string & info,
     DeviceStatusListener * devListener)
 {
+    CHECK_AND_RETURN_LOG(serviceStatus != nullptr, "serviceStatus is nullptr");
+    CHECK_AND_RETURN_LOG(devListener != nullptr, "devListener is nullptr");
     DStatusInfo statusInfo;
     PnpEventType pnpEventType = PNP_EVENT_UNKNOWN;
     if (serviceStatus->status == SERVIE_STATUS_START) {
         AUDIO_DEBUG_LOG("distributed service online");
+        devListener->OnDistributedServiceStatusChanged(true);
     } else if (serviceStatus->status == SERVIE_STATUS_CHANGE && !info.empty()) {
         statusInfo.connectType = ConnectType::CONNECT_TYPE_DISTRIBUTED;
         if (sscanf_s(info.c_str(), "EVENT_TYPE=%d;NID=%[^;];PIN=%d;VID=%d;IID=%d", &pnpEventType,
@@ -130,14 +167,23 @@ static void ReceviceDistributedInfo(struct ServiceStatus* serviceStatus, std::st
         }
 
         statusInfo.isConnected = (pnpEventType == PNP_EVENT_DEVICE_ADD) ? true : false;
+        DeviceStatusListener::ParseModelFromProtocol(info, statusInfo);
         ReceiveRemoteOffloadInfo(info, statusInfo);
+        ParseDeviceExtraInfo(info, statusInfo);
+        if (info.find("taskId") != std::string::npos) {
+            ParseTaskIdExtraInfo(info, statusInfo);
+        }
         devListener->deviceObserver_.OnDeviceStatusUpdated(statusInfo);
+        devListener->WriteDistributedDeviceChangedEvent(info, statusInfo, serviceStatus->status);
     } else if (serviceStatus->status == SERVIE_STATUS_STOP) {
         AUDIO_DEBUG_LOG("distributed service offline");
         JUDGE_AND_ERR_LOG(sscanf_s(info.c_str(), "EVENT_TYPE=%d;NID=%[^;];PIN=%d;VID=%d;IID=%d", &pnpEventType,
             statusInfo.networkId, sizeof(statusInfo.networkId), &(statusInfo.hdiPin), &(statusInfo.mappingVolumeId),
             &(statusInfo.mappingInterruptId)) < D_EVENT_PARAMS, "[DeviceStatusListener]: Failed to scan info string");
+        AudioCoreService::GetCoreService()->ClearStreamPropInfo("remote", "offload_distributed_output");
         devListener->deviceObserver_.OnDeviceStatusUpdated(statusInfo, true);
+        devListener->OnDistributedServiceStatusChanged(false);
+        devListener->WriteDistributedDeviceChangedEvent(info, statusInfo, serviceStatus->status);
     }
 }
 
@@ -185,7 +231,9 @@ static void OnServiceStatusReceived(struct ServiceStatusListener *listener, stru
             AUDIO_INFO_LOG("Bluetooth hdi service started");
         } else if (serviceStatus->status == SERVIE_STATUS_STOP) {
             AUDIO_INFO_LOG("Bluetooth hdi service stopped");
-            if (Bluetooth::AudioA2dpManager::HasA2dpDeviceConnected()) {
+            if (Bluetooth::AudioA2dpManager::GetConnectionState() ==
+                static_cast<int>(Bluetooth::BTConnectState::CONNECTED) &&
+                Bluetooth::AudioA2dpManager::HasA2dpDeviceConnected()) {
                 AUDIO_ERR_LOG("Auto exit audio policy service for bluetooth hdi service crashed!");
                 _Exit(0);
             }
@@ -202,6 +250,31 @@ DeviceStatusListener::DeviceStatusListener(IDeviceStatusObserver &observer)
     : deviceObserver_(observer), hdiServiceManager_(nullptr), listener_(nullptr) {}
 
 DeviceStatusListener::~DeviceStatusListener() = default;
+
+void DeviceStatusListener::ParseModelFromProtocol(const std::string &info, DStatusInfo &statusInfo)
+{
+    static const std::string key = "PROTOCOL=";
+
+    size_t pos = info.find(key);
+    if (pos == std::string::npos) {
+        return;
+    }
+
+    pos += key.length();
+    size_t end = info.find(';', pos);
+
+    std::string protocol;
+    if (end == std::string::npos) {
+        protocol = info.substr(pos);
+    } else {
+        protocol = info.substr(pos, end - pos);
+    }
+    if (protocol == "0") {
+        statusInfo.model = "hiplay";
+    } else if (protocol == "1") {
+        statusInfo.model = "hicar";
+    }
+}
 
 int32_t DeviceStatusListener::RegisterDeviceStatusListener()
 {
@@ -358,6 +431,41 @@ void DeviceStatusListener::OnMicrophoneBlocked(const std::string &info)
     }
     AUDIO_INFO_LOG("[device type :%{public}d], [status :%{public}d]", micBlockedDeviceType, status);
     deviceObserver_.OnMicrophoneBlockedUpdate(micBlockedDeviceType, status);
+}
+
+void DeviceStatusListener::OnDistributedServiceStatusChanged(bool isOnline)
+{
+    isOnline_ = isOnline;
+}
+
+bool DeviceStatusListener::IsDistributeServiceOnline() const
+{
+    return isOnline_;
+}
+
+void DeviceStatusListener::SendDistributeInfo(const std::string &info)
+{
+    CHECK_AND_RETURN_LOG(!info.empty(), "invalid info");
+    CHECK_AND_RETURN_LOG(isOnline_, "distributed service offline");
+    struct ServiceStatus statusInfo {};
+    statusInfo.status = static_cast<uint16_t>(SERVIE_STATUS_CHANGE);
+    std::string deviceInfo = info;
+    ReceviceDistributedInfo(&statusInfo, deviceInfo, this);
+}
+
+void DeviceStatusListener::WriteDistributedDeviceChangedEvent(const std::string &info, const DStatusInfo &statusInfo,
+    int32_t serviceStatus)
+{
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::DISTRIBUTED_DEVICE_INFO,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
+    bean->Add("IS_ADD", statusInfo.isConnected);
+    bean->Add("NETWORK_ID", statusInfo.networkId);
+    bean->Add("HDI_PIN", statusInfo.hdiPin);
+    bean->Add("SERVICE_STATUS", serviceStatus);
+    bean->Add("ORIGINAL_INFO", info);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
 #ifdef AUDIO_WIRED_DETECT

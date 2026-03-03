@@ -19,7 +19,7 @@
 #include "singleton.h"
 #include "audio_group_handle.h"
 #include "audio_info.h"
-#include "audio_manager_base.h"
+#include "audio_device_descriptor.h"
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "audio_definition_adapter_info.h"
@@ -49,10 +49,13 @@ public:
     void OnGlobalConfigsParsed(PolicyGlobalConfigs &globalConfigs);
     void OnVoipConfigParsed(bool enableFastVoip);
     void OnUpdateRouteSupport(bool isSupported);
-    void OnUpdateDefaultAdapter(bool isEnable);
     void OnUpdateAnahsSupport(std::string anahsShowType);
     void OnUpdateEac3Support(bool isSupported);
     void OnHasEarpiece();
+    void OnMultSupMode(bool supportMultSupMode);
+    void OnSupportUltraFast(bool supportUltraFast);
+
+    void SetEcEnableState(bool ecEnableState);
     
     // update
     void SetNormalVoipFlag(const bool &normalVoipFlag);
@@ -81,10 +84,10 @@ public:
     void GetGlobalConfigs(PolicyGlobalConfigs &globalConfigs);
     bool GetVoipConfig();
     bool GetUpdateRouteSupport();
-    bool GetDefaultAdapterEnable();
     bool GetAdapterInfoFlag();
     bool GetAdapterInfoByType(AudioAdapterType type, std::shared_ptr<PolicyAdapterInfo> &info);
     bool GetHasEarpiece();
+    bool GetUltraFastFlag();
     bool IsFastStreamSupported(AudioStreamInfo &streamInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     bool GetFastStreamSupport(AudioStreamInfo &streamInfo, std::shared_ptr<AdapterDeviceInfo> &deviceInfo);
@@ -92,15 +95,26 @@ public:
 
     uint32_t GetRouteFlag(std::shared_ptr<AudioStreamDescriptor> &desc);
     void GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<PipeStreamPropInfo> &info);
+#ifdef MULTI_BUS_ENABLE
+    void GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<PipeStreamPropInfo> &info,
+                           const std::vector<std::string> &busAddresses);
+#endif
     std::shared_ptr<PipeStreamPropInfo> GetStreamPropInfoFromPipe(std::shared_ptr<AdapterPipeInfo> &info,
-        AudioSampleFormat format, uint32_t sampleRate, AudioChannel channels);
+        const AudioStreamInfo &streamInfo);
+    bool MatchStreamPropInfo(std::shared_ptr<PipeStreamPropInfo> &info,
+        std::shared_ptr<AdapterPipeInfo> &adapterPipeInfo, const AudioStreamInfo &streamInfo);
     bool SupportImplicitConversion(uint32_t routeFlag);
     void GetTargetSourceTypeAndMatchingFlag(SourceType source, bool &useMatchingPropInfo);
     DirectPlaybackMode GetDirectPlaybackSupport(std::shared_ptr<AudioDeviceDescriptor> desc,
         const AudioStreamInfo &streamInfo);
     bool IsStreamPropMatch(const AudioStreamInfo &streamInfo, std::list<std::shared_ptr<PipeStreamPropInfo>> &infos);
+    bool GetSupportMultSupMode();
     bool PreferMultiChannelPipe(std::shared_ptr<AudioStreamDescriptor> &desc);
-    
+    std::shared_ptr<PipeStreamPropInfo> GetStreamPropInfoForMultiChannel(
+        std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<AdapterPipeInfo> &info,
+        AudioChannelLayout channelLayout);
+    AudioPolicyConfigData &GetAudioPolicyConfigData() const { return audioPolicyConfig_; }
+
     AudioPolicyConfigManager() : audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
         audioPolicyConfig_(AudioPolicyConfigData::GetInstance())
     {
@@ -115,23 +129,29 @@ private:
         AudioStreamInfo &streamInfo);
     void GetStreamPropInfoForRecord(std::shared_ptr<AudioStreamDescriptor> desc,
         std::shared_ptr<AdapterPipeInfo> adapterPipeInfo, std::shared_ptr<PipeStreamPropInfo> &info,
-        const AudioChannel &tempChannel);
+        const AudioStreamInfo &streamInfo);
     std::shared_ptr<AdapterPipeInfo> GetNormalRecordAdapterInfo(std::shared_ptr<AudioStreamDescriptor> desc);
-    std::shared_ptr<PipeStreamPropInfo> GetSuitableStreamPropInfo(
-        std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos, uint32_t sampleRate);
+    std::list<std::shared_ptr<PipeStreamPropInfo>> SelectStreamPropInfo(
+        std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
+        const std::function<bool(std::shared_ptr<PipeStreamPropInfo>)> &limitFunc);
+    void SortStreamPropInfosBySampleRate(std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos);
+    std::shared_ptr<PipeStreamPropInfo> GetSuitableStreamPropInfo(const AudioSampleFormat &format,
+        uint32_t sampleRate, std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos);
     std::shared_ptr<PipeStreamPropInfo> GetDynamicStreamPropInfoFromPipe(std::shared_ptr<AdapterPipeInfo> &info,
-        AudioSampleFormat format, uint32_t sampleRate, AudioChannel channels);
-    AudioSampleFormat ParseFormat(std::string format);
+        AudioStreamInfo matchStreamInfo);
+    AudioSampleFormat ParseFormat(const std::string format);
     void CheckDynamicCapturerConfig(std::shared_ptr<AudioStreamDescriptor> desc,
         std::shared_ptr<PipeStreamPropInfo> &info);
+    std::shared_ptr<PipeStreamPropInfo> GetDynamicStreamPropInfoFromPipeForViVid(
+        std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo streamInfo);
 
     bool xmlHasLoaded_ = false;
+    bool ecEnableState_ = false;
 
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> deviceClassInfo_ = {};
     std::unordered_map<ClassType, AudioModuleInfo> dynamicCapturerConfig_ = {};
     bool hasEarpiece_ = false;
     bool isUpdateRouteSupported_ = true;
-    bool isDefaultAdapterEnable_ = false;
     bool isSupportEac3_ = false;
     std::unordered_map<std::string, std::string> volumeGroupData_;
     std::unordered_map<std::string, std::string> interruptGroupData_;
@@ -141,6 +161,8 @@ private:
     uint32_t sinkLatencyInMsec_ {0};
     AudioSampleFormat fastFormat_ = SAMPLE_S16LE;
     bool normalVoipFlag_ = false;
+    bool supportMultSupMode_ = false;
+    bool supportUltraFast_ = false;
 
     std::atomic<bool> isAdapterInfoMap_ = false;
     AudioDeviceManager &audioDeviceManager_;

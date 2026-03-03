@@ -17,15 +17,7 @@
 #endif
 
 #include "audio_spatialization_manager.h"
-
-#include "iservice_registry.h"
-#include "system_ability_definition.h"
-#include "bundle_mgr_interface.h"
-
-#include "audio_service_log.h"
 #include "audio_errors.h"
-#include "audio_manager_base.h"
-#include "audio_server_death_recipient.h"
 #include "audio_policy_manager.h"
 
 namespace OHOS {
@@ -76,6 +68,19 @@ int32_t AudioSpatializationManager::SetSpatializationEnabled(
     return AudioPolicyManager::GetInstance().SetSpatializationEnabled(selectedAudioDevice, enable);
 }
 
+int32_t AudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    return AudioPolicyManager::GetInstance().SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
+bool AudioSpatializationManager::IsAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
+    return AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(selectedAudioDevice->macAddress_);
+}
+
 bool AudioSpatializationManager::IsHeadTrackingEnabled()
 {
     return AudioPolicyManager::GetInstance().IsHeadTrackingEnabled();
@@ -103,7 +108,7 @@ int32_t AudioSpatializationManager::RegisterSpatializationEnabledEventListener(
     const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
 {
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback);
+    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback, true);
 }
 
 int32_t AudioSpatializationManager::RegisterSpatializationEnabledForCurrentDeviceEventListener(
@@ -117,7 +122,21 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingEnabledEventListener(
     const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
 {
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback);
+    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback, true);
+}
+
+int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterAdaptiveSpatialRenderingEnabledEventListener(callback);
+}
+
+int32_t AudioSpatializationManager::RegisterSpatialAudioSourceTypeEventListener(
+    const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterSpatialAudioSourceTypeEventListener(callback);
 }
 
 int32_t AudioSpatializationManager::UnregisterSpatializationEnabledEventListener()
@@ -133,6 +152,16 @@ int32_t AudioSpatializationManager::UnregisterSpatializationEnabledForCurrentDev
 int32_t AudioSpatializationManager::UnregisterHeadTrackingEnabledEventListener()
 {
     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledEventListener()
+{
+    return AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterSpatialAudioSourceTypeEventListener()
+{
+    return AudioPolicyManager::GetInstance().UnregisterSpatialAudioSourceTypeEventListener();
 }
 
 bool AudioSpatializationManager::IsSpatializationSupported()
@@ -189,6 +218,11 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingDataRequestedEventListen
 int32_t AudioSpatializationManager::UnregisterHeadTrackingDataRequestedEventListener(const std::string &macAddress)
 {
     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingDataRequestedEventListener(macAddress);
+}
+
+int32_t AudioSpatializationManager::GetCurrentSpatialAudioSourceType()
+{
+    return AudioPolicyManager::GetInstance().GetCurrentSpatialAudioSourceType();
 }
 } // namespace AudioStandard
 } // namespace OHOS

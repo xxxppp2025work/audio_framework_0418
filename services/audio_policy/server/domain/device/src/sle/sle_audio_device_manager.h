@@ -26,6 +26,7 @@ namespace AudioStandard {
 struct SleVolumeConfigInfo {
     AudioVolumeType volumeType = STREAM_DEFAULT;
     int32_t volumeLevel = -1;
+    int32_t volumeDegree = -1;
     bool isMute = false;
 
     SleVolumeConfigInfo() = default;
@@ -47,6 +48,11 @@ enum SleAudioStreamType : uint32_t {
     SLE_AUDIO_STREAM_GUID = 0x00000400,
 };
 
+enum SleTimeout : int32_t {
+    SLE_STANDARD_TIMEOUT_MS = 1000,
+    SLE_EXTENDED_TIMEOUT_MS = 2000,
+};
+
 class SleAudioDeviceManager : public SleAudioOperationCallback {
 public:
     static SleAudioDeviceManager &GetInstance()
@@ -63,22 +69,31 @@ public:
     bool IsInBandRingOpen(const std::string &device) const override;
     uint32_t GetSupportStreamType(const std::string &device) const override;
     int32_t SetActiveSinkDevice(const std::string &device, uint32_t streamType) override;
-    int32_t StartPlaying(const std::string &device, uint32_t streamType) override;
+    int32_t StartPlaying(const std::string &device, uint32_t streamType,
+        int32_t timeoutMs = SLE_STANDARD_TIMEOUT_MS) override;
     int32_t StopPlaying(const std::string &device, uint32_t streamType) override;
     int32_t ConnectAllowedProfiles(const std::string &remoteAddr) const override;
     int32_t SetDeviceAbsVolume(const std::string &remoteAddr, uint32_t volume, uint32_t streamType) override;
-    int32_t SendUserSelection(const std::string &device, uint32_t streamType) override;
+    int32_t SendUserSelection(const std::string &device, uint32_t streamType, int32_t eventType) override;
     int32_t GetRenderPosition(const std::string &device, uint32_t &delayValue) override;
 
     // Parameter Conversion Interface
-    int32_t SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage);
-    int32_t SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType);
-    int32_t StartPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage);
-    int32_t StopPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage);
-    int32_t StartPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType);
-    int32_t StopPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType);
-    int32_t SendUserSelection(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage);
-    int32_t SendUserSelection(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType);
+    int32_t SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+        int32_t uid = INVALID_UID);
+    int32_t SetActiveDevice(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+        int32_t uid = INVALID_UID);
+    int32_t StartPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+        int32_t uid = INVALID_UID);
+    int32_t StopPlaying(const AudioDeviceDescriptor &deviceDesc, StreamUsage streamUsage,
+        int32_t uid = INVALID_UID);
+    int32_t StartPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+        int32_t uid = INVALID_UID);
+    int32_t StopPlaying(const AudioDeviceDescriptor &deviceDesc, SourceType sourceType,
+        int32_t uid = INVALID_UID);
+    int32_t SendUserSelection(const AudioDeviceDescriptor &deviceDesc,
+        StreamUsage streamUsage, SleSelectState eventType = USER_SELECT_SLE);
+    int32_t SendUserSelection(const AudioDeviceDescriptor &deviceDesc,
+        SourceType sourceType, SleSelectState eventType = USER_SELECT_SLE);
     int32_t SetDeviceAbsVolume(const std::string &device, AudioStreamType streamType, int32_t volume);
 
     // Core Device Management Methods
@@ -89,16 +104,19 @@ public:
     std::unordered_map<uint32_t, std::unordered_set<uint32_t>> GetNearlinkStreamTypeMapByDevice(
         const std::string &deviceAddr);
 
-    // Devcice Volume Manager
+    // Device Volume Manager
     int32_t SetNearlinkDeviceMute(const std::string &device, AudioStreamType streamType, bool isMute);
     int32_t SetNearlinkDeviceVolumeLevel(const std::string &device, AudioStreamType streamType,
         const int32_t volumeLevel);
+    int32_t SetNearlinkDeviceVolumeDegree(const std::string &device, AudioStreamType streamType, int32_t volumeDegree);
+    int32_t GetVolumeDegreeByVolumeType(AudioVolumeType volumeType, const AudioDeviceDescriptor &deviceDesc);
     int32_t GetVolumeLevelByVolumeType(AudioVolumeType volumeType, const AudioDeviceDescriptor &deviceDesc);
 
-    uint32_t GetSleStreamTypeByStreamUsage(StreamUsage streamUsage) const;
+    uint32_t GetSleStreamTypeByStreamUsage(StreamUsage streamUsage, int32_t uid = INVALID_UID);
     uint32_t GetSleStreamTypeBySourceType(SourceType sourceType) const;
     std::set<StreamUsage> GetStreamUsagesBySleStreamType(uint32_t streamType) const;
     std::set<SourceType> GetSourceTypesBySleStreamType(uint32_t streamType) const;
+    bool IsGameApp(int32_t uid);
 private:
     SleAudioDeviceManager() = default;
     virtual ~SleAudioDeviceManager() = default;
@@ -114,8 +132,15 @@ private:
     std::unordered_map<std::string, std::pair<SleVolumeConfigInfo, SleVolumeConfigInfo>> deviceVolumeConfigInfo_;
 
     std::mutex startedSleStreamTypeMutex_;
-    // Maps device MAC -> (stream type ->set of session IDs)
-    std::unordered_map<std::string, std::unordered_map<uint32_t, std::unordered_set<uint32_t>>> startedSleStreamType_;
+    // Maps device MAC -> (stream type -> StreamTypeInfo (set of session IDs, flag of isStarted))
+    struct StreamTypeInfo {
+        std::unordered_set<uint32_t> sessionIds;
+        bool isStarted = false;
+    };
+    std::unordered_map<std::string, std::unordered_map<uint32_t, StreamTypeInfo>> startedSleStreamType_;
+
+    std::mutex clientTypeMapMutex_;
+    std::unordered_map<int32_t, bool> clientTypeMap_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

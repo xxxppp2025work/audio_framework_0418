@@ -38,9 +38,13 @@ public:
     void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false) override {};
     void OnServiceConnected(AudioServiceIndex serviceIndex) override {};
     void OnServiceDisconnected(AudioServiceIndex serviceIndex) override {};
-    void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress) override {};
+    void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress,
+        sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "") override {};
+    void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
+        const std::string &caller = "") override {};
     void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) override {};
     void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) override {};
+    void OnConnectFailed(AudioDeviceDescriptor &desc) override {};
 
     TestDeviceStatusObserver() = default;
     virtual ~TestDeviceStatusObserver() = default;
@@ -117,7 +121,7 @@ HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_004, TestSize.Level1)
     ASSERT_TRUE(audioUsbManager != nullptr);
 
     audioUsbManager->RefreshUsbAudioDevices();
-    EXPECT_TRUE(audioUsbManager->audioDevices_.empty() && audioUsbManager->soundCardMap_.empty());
+    EXPECT_TRUE(audioUsbManager->audioDevices_.empty());
 }
 
 /**
@@ -138,10 +142,9 @@ HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_006, TestSize.Level1)
     SoundCard soundCard;
     soundCard.isPlayer_ = true;
     soundCard.isCapturer_ = true;
-    audioUsbManager->soundCardMap_.insert({device.usbAddr_, soundCard});
     audioUsbManager->HandleAudioDeviceEvent(make_pair(device, true));
     audioUsbManager->Deinit();
-    EXPECT_TRUE(audioUsbManager->audioDevices_.empty() && audioUsbManager->soundCardMap_.empty());
+    EXPECT_TRUE(audioUsbManager->audioDevices_.empty());
 }
 
 /**
@@ -162,10 +165,9 @@ HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_007, TestSize.Level1)
     SoundCard soundCard;
     soundCard.isPlayer_ = false;
     soundCard.isCapturer_ = true;
-    audioUsbManager->soundCardMap_.insert({device.usbAddr_, soundCard});
     audioUsbManager->HandleAudioDeviceEvent(make_pair(device, true));
     audioUsbManager->Deinit();
-    EXPECT_TRUE(audioUsbManager->audioDevices_.empty() && audioUsbManager->soundCardMap_.empty());
+    EXPECT_TRUE(audioUsbManager->audioDevices_.empty());
 }
 
 /**
@@ -186,10 +188,9 @@ HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_008, TestSize.Level1)
     SoundCard soundCard;
     soundCard.isPlayer_ = true;
     soundCard.isCapturer_ = false;
-    audioUsbManager->soundCardMap_.insert({device.usbAddr_, soundCard});
     audioUsbManager->HandleAudioDeviceEvent(make_pair(device, true));
     audioUsbManager->Deinit();
-    EXPECT_TRUE(audioUsbManager->audioDevices_.empty() && audioUsbManager->soundCardMap_.empty());
+    EXPECT_TRUE(audioUsbManager->audioDevices_.empty());
 }
 
 /**
@@ -292,7 +293,158 @@ HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_014, TestSize.Level1)
     auto audioUsbManager = &AudioUsbManager::GetInstance();
     ASSERT_TRUE(audioUsbManager != nullptr);
     EXPECT_EQ(audioUsbManager->audioDevices_.size(), 0);
-    EXPECT_EQ(audioUsbManager->soundCardMap_.size(), 0);
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: AudioUsbManagerUnitTest_015.
+ * @tc.desc  : Test IsAvailableUsbDevice.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_015, TestSize.Level1)
+{
+    UsbAudioDevice device;
+    EXPECT_TRUE(AudioUsbManager::GetInstance().IsAvailableUsbDevice(device));
+
+    std::unordered_map<ClassType, std::list<AudioModuleInfo>> xmlData;
+    std::list<AudioModuleInfo> moduleInfolist;
+    xmlData[ClassType::TYPE_USB] = moduleInfolist;
+    AudioPolicyConfigManager::GetInstance().OnXmlParsingCompleted(xmlData);
+    EXPECT_TRUE(AudioUsbManager::GetInstance().IsAvailableUsbDevice(device));
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: AudioUsbManagerUnitTest_016.
+ * @tc.desc  : Test IsAvailableUsbDevice.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_016, TestSize.Level1)
+{
+    std::unordered_map<ClassType, std::list<AudioModuleInfo>> xmlData;
+    std::list<AudioModuleInfo> moduleInfolist;
+    AudioModuleInfo moduleInfo;
+    moduleInfo.allUsbDeviceDisable_ = true;
+    moduleInfolist.push_back(moduleInfo);
+    xmlData[ClassType::TYPE_USB] = moduleInfolist;
+    AudioPolicyConfigManager::GetInstance().OnXmlParsingCompleted(xmlData);
+
+    UsbAudioDevice device;
+    EXPECT_FALSE(AudioUsbManager::GetInstance().IsAvailableUsbDevice(device));
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: AudioUsbManagerUnitTest_017.
+ * @tc.desc  : Test IsAvailableUsbDevice.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_017, TestSize.Level1)
+{
+    std::unordered_map<ClassType, std::list<AudioModuleInfo>> xmlData;
+    std::list<AudioModuleInfo> moduleInfolist;
+    AudioModuleInfo moduleInfo;
+    moduleInfolist.push_back(moduleInfo);
+    xmlData[ClassType::TYPE_USB] = moduleInfolist;
+    AudioPolicyConfigManager::GetInstance().OnXmlParsingCompleted(xmlData);
+
+    UsbAudioDevice device;
+    EXPECT_TRUE(AudioUsbManager::GetInstance().IsAvailableUsbDevice(device));
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: AudioUsbManagerUnitTest_018.
+ * @tc.desc  : Test NotifyDevice.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, AudioUsbManagerUnitTest_018, TestSize.Level1)
+{
+    auto audioUsbManager = &AudioUsbManager::GetInstance();
+    ASSERT_TRUE(audioUsbManager != nullptr);
+
+    auto observer = std::make_shared<TestDeviceStatusObserver>();
+    audioUsbManager->Init(observer);
+    ASSERT_TRUE(observer != nullptr);
+
+    std::unordered_map<ClassType, std::list<AudioModuleInfo>> xmlData;
+    std::list<AudioModuleInfo> moduleInfolist;
+    AudioModuleInfo moduleInfo;
+    moduleInfo.allUsbDeviceDisable_ = true;
+    moduleInfolist.push_back(moduleInfo);
+    xmlData[ClassType::TYPE_USB] = moduleInfolist;
+    AudioPolicyConfigManager::GetInstance().OnXmlParsingCompleted(xmlData);
+
+    UsbAudioDevice device;
+    bool isConnected = true;
+    audioUsbManager->NotifyDevice(device, isConnected);
+    EXPECT_TRUE(moduleInfo.allUsbDeviceDisable_);
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: NotifySoundCardChange_001.
+ * @tc.desc  : Test NotifySoundCardChange.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, NotifySoundCardChange_001, TestSize.Level1)
+{
+    auto &man = AudioUsbManager::GetInstance();
+    auto observer = make_shared<TestDeviceStatusObserver>();
+    man.SetObserver(observer);
+    man.NotifySoundCardChange("2", true);
+
+    man.audioDevices_.push_back({
+        .cardNum_ = 2,
+    });
+    man.NotifySoundCardChange("2", false);
+    man.initialized_ = true;
+    man.Deinit();
+    EXPECT_TRUE(man.audioDevices_.empty());
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: SetObserver_001.
+ * @tc.desc  : Test SetObserver.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, SetObserver_001, TestSize.Level1)
+{
+    auto &man = AudioUsbManager::GetInstance();
+    auto observer = make_shared<TestDeviceStatusObserver>();
+    man.SetObserver(observer);
+    man.initialized_ = true;
+    man.Deinit();
+    EXPECT_TRUE(man.audioDevices_.empty());
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: AddDeviceBySoundCard_001.
+ * @tc.desc  : Test AddDeviceBySoundCard.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, AddDeviceBySoundCard_001, TestSize.Level1)
+{
+    auto &man = AudioUsbManager::GetInstance();
+    auto observer = make_shared<TestDeviceStatusObserver>();
+    man.SetObserver(observer);
+    man.AddDeviceBySoundCard(0);
+    man.initialized_ = true;
+    man.Deinit();
+    EXPECT_TRUE(man.audioDevices_.empty());
+}
+
+/**
+ * @tc.name  : Test AudioUsbManager.
+ * @tc.number: UpdateDeviceName_001.
+ * @tc.desc  : Test UpdateDeviceName.
+ */
+HWTEST_F(AudioUsbManagerUnitTest, UpdateDeviceName_001, TestSize.Level1)
+{
+    auto &man = AudioUsbManager::GetInstance();
+    UsbAddr usbAddr;
+    std::string name;
+    man.UpdateDeviceName(usbAddr, name);
+    man.pendingMap_[usbAddr] = "1";
+    man.UpdateDeviceName(usbAddr, name);
+    man.initialized_ = true;
+    man.Deinit();
+    EXPECT_TRUE(man.audioDevices_.empty());
 }
 } // namespace AudioStandard
 } // namespace OHOS

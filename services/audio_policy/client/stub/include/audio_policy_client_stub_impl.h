@@ -19,14 +19,14 @@
 #include "audio_policy_client_stub.h"
 #include "audio_device_info.h"
 #include "audio_session_manager.h"
-#include "audio_system_manager.h"
 #include "audio_interrupt_info.h"
 #include "audio_group_manager.h"
 #include "audio_routing_manager.h"
 #include "audio_spatialization_manager.h"
 #include "audio_combine_denoising_manager.h"
 #include "audio_policy_interface.h"
-#include "audio_stream_manager.h"
+#include "audio_stream_types.h"
+#include "audio_collaborative_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -35,6 +35,9 @@ public:
     int32_t AddVolumeKeyEventCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb);
     int32_t RemoveVolumeKeyEventCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb);
     size_t GetVolumeKeyEventCallbackSize() const;
+    int32_t AddVolumeDegreeCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb);
+    int32_t RemoveVolumeDegreeCallback(const std::shared_ptr<VolumeKeyEventCallback> &cb);
+    size_t GetVolumeDegreeCallbackSize() const;
     int32_t AddSystemVolumeChangeCallback(const std::shared_ptr<SystemVolumeChangeCallback> &cb);
     int32_t RemoveSystemVolumeChangeCallback(const std::shared_ptr<SystemVolumeChangeCallback> &cb);
     size_t GetSystemVolumeChangeCallbackSize() const;
@@ -49,6 +52,9 @@ public:
         const std::shared_ptr<AudioManagerDeviceChangeCallback> &cb);
     int32_t RemoveDeviceChangeCallback(DeviceFlag flag, std::shared_ptr<AudioManagerDeviceChangeCallback> &cb);
     size_t GetDeviceChangeCallbackSize() const;
+    int32_t AddDeviceInfoUpdateCallback(const std::shared_ptr<AudioManagerDeviceInfoUpdateCallback> &cb);
+    int32_t RemoveDeviceInfoUpdateCallback(std::shared_ptr<AudioManagerDeviceInfoUpdateCallback> &cb);
+    size_t GetDeviceInfoUpdateCallbackSize() const;
     int32_t AddRingerModeCallback(const std::shared_ptr<AudioRingerModeCallback> &cb);
     int32_t AddAppVolumeChangeForUidCallback(const int32_t appUid,
         const std::shared_ptr<AudioManagerAppVolumeChangeCallback> &cb);
@@ -105,14 +111,16 @@ public:
         const std::shared_ptr<HeadTrackingDataRequestedChangeCallback> &cb);
     int32_t RemoveHeadTrackingDataRequestedChangeCallback(const std::string &macAddress);
     size_t GetHeadTrackingDataRequestedChangeCallbackSize() const;
-    int32_t AddSpatializationEnabledChangeCallback(const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb);
+    int32_t AddSpatializationEnabledChangeCallback(
+        const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb, bool isFromBlueTooth = false);
     int32_t RemoveSpatializationEnabledChangeCallback();
     size_t GetSpatializationEnabledChangeCallbackSize() const;
     int32_t AddSpatializationEnabledChangeForCurrentDeviceCallback(
         const std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback> &cb);
     int32_t RemoveSpatializationEnabledChangeForCurrentDeviceCallback();
     size_t GetSpatializationEnabledChangeForCurrentDeviceCallbackSize() const;
-    int32_t AddHeadTrackingEnabledChangeCallback(const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb);
+    int32_t AddHeadTrackingEnabledChangeCallback(
+        const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb, bool isFromNearlink);
     int32_t RemoveHeadTrackingEnabledChangeCallback();
     size_t GetHeadTrackingEnabledChangeCallbacSize() const;
     int32_t AddNnStateChangeCallback(const std::shared_ptr<AudioNnStateChangeCallback> &cb);
@@ -144,16 +152,33 @@ public:
     int32_t AddAudioFormatUnsupportedErrorCallback(const std::shared_ptr<AudioFormatUnsupportedErrorCallback> &cb);
     int32_t RemoveAudioFormatUnsupportedErrorCallback();
     size_t GetAudioFormatUnsupportedErrorCallbackSize() const;
+    int32_t AddCollaborationEnabledChangeForCurrentDeviceCallback(
+        const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &cb);
+    int32_t RemoveCollaborationEnabledChangeForCurrentDeviceCallback();
+    size_t GetCollaborationEnabledChangeForCurrentDeviceCallbackSize() const;
+    int32_t AddPreferredDeviceSetCallback(const std::shared_ptr<PreferredDeviceSetCallback> &callback);
+    int32_t RemovePreferredDeviceSetCallback(const std::shared_ptr<PreferredDeviceSetCallback> &callback);
+    size_t GetPreferredDeviceSetCallbackSize() const;
+    int32_t AddAdaptiveSpatialRenderingEnabledChangeCallback(
+        const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &cb);
+    int32_t RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
+    size_t GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const;
+    int32_t AddSpatialAudioSourceTypeChangeCallback(
+        const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &cb);
+    int32_t RemoveSpatialAudioSourceTypeChangeCallback();
+    size_t GetCurrentSpatialAudioSourceTypeChangeCallbackSize() const;
 
     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
     int32_t OnRecreateCapturerStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
     int32_t OnVolumeKeyEvent(const VolumeEvent &volumeEvent) override;
+    int32_t OnVolumeDegreeEvent(const VolumeEvent &volumeEvent) override;
     int32_t OnAudioFocusInfoChange(const std::vector<std::map<AudioInterrupt, int32_t>> &focusInfoList) override;
     int32_t OnAudioFocusRequested(const AudioInterrupt &requestFocus) override;
     int32_t OnAudioFocusAbandoned(const AudioInterrupt &abandonFocus) override;
     int32_t OnDeviceChange(const DeviceChangeAction &deviceChangeAction) override;
+    int32_t OnDeviceInfoUpdate(const DeviceChangeAction &deviceChangeAction) override;
     int32_t OnMicrophoneBlocked(const MicrophoneBlockedInfo &microphoneBlockedInfo) override;
     int32_t OnRingerModeUpdated(int32_t ringerMode) override;
     int32_t OnActiveVolumeTypeChanged(int32_t volumeType) override;
@@ -186,16 +211,29 @@ public:
     int32_t OnFormatUnsupportedError(int32_t errorCode) override;
     int32_t OnStreamVolumeChange(const StreamVolumeEvent &streamVolumeEvent) override;
     int32_t OnSystemVolumeChange(const VolumeEvent &volumeEvent) override;
+    int32_t OnCollaborationEnabledChangeForCurrentDevice(bool enabled) override;
+    int32_t OnPreferredDeviceSet(int32_t preferredType, const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+        int32_t uid, const std::string &caller) override;
+    int32_t OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        bool enabled) override;
+    int32_t OnSpatializationEnabledChangeForBTDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        bool enabled,
+        bool headTrackingEnabled) override;
+    int32_t OnSpatialAudioSourceTypeChange(int32_t mode) override;
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> DeviceFilterByFlag(DeviceFlag flag,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc);
 
     std::vector<std::weak_ptr<VolumeKeyEventCallback>> volumeKeyEventCallbackList_;
+    std::vector<std::weak_ptr<VolumeKeyEventCallback>> volumeDegreeCallbackList_;
     std::vector<std::pair<std::set<StreamUsage>,
         std::weak_ptr<StreamVolumeChangeCallback>>> streamVolumeChangeCallbackList_;
     std::vector<std::weak_ptr<SystemVolumeChangeCallback>> systemVolumeChangeCallbackList_;
     std::vector<std::shared_ptr<AudioFocusInfoChangeCallback>> focusInfoChangeCallbackList_;
     std::vector<std::pair<DeviceFlag, std::shared_ptr<AudioManagerDeviceChangeCallback>>> deviceChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioManagerDeviceInfoUpdateCallback>> deviceInfoUpdateCallbackList_;
     std::vector<std::shared_ptr<AudioRingerModeCallback>> ringerModeCallbackList_;
     std::vector<std::weak_ptr<AudioManagerActiveVolumeTypeChangeCallback>> activeVolumeTypeChangeCallbackList_;
     std::vector<std::pair<int32_t, std::shared_ptr<
@@ -207,9 +245,13 @@ private:
     std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> rendererStateChangeCallbackList_;
     std::vector<std::weak_ptr<AudioCapturerStateChangeCallback>> capturerStateChangeCallbackList_;
     std::vector<std::shared_ptr<AudioSpatializationEnabledChangeCallback>> spatializationEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioSpatializationEnabledChangeCallback>>
+        spatializationEnabledChangeCallbackList_ForBT;
     std::vector<std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback>>
         spatializationEnabledChangeForCurrentDeviceCallbackList_;
     std::vector<std::shared_ptr<AudioHeadTrackingEnabledChangeCallback>> headTrackingEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioHeadTrackingEnabledChangeCallback>>
+        headTrackingEnabledChangeCallbackListFromNearlink_;
     std::vector<std::shared_ptr<AudioNnStateChangeCallback>> nnStateChangeCallbackList_;
     std::vector<std::shared_ptr<AudioSessionCallback>> audioSessionCallbackList_;
     std::vector<std::weak_ptr<AudioSessionStateChangedCallback>> audioSessionStateCallbackList_;
@@ -219,6 +261,9 @@ private:
         microphoneBlockedCallbackList_;
     std::vector<std::shared_ptr<AudioManagerAudioSceneChangedCallback>> audioSceneChangedCallbackList_;
     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
+    std::vector<std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>>
+        adaptiveSpatialRenderingEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback>> spatialAudioSourceTypeChangeCallbackList_;
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
@@ -230,14 +275,18 @@ private:
 
     std::unordered_map<std::string,
         std::shared_ptr<HeadTrackingDataRequestedChangeCallback>> headTrackingDataRequestedChangeCallbackMap_;
-
+    std::vector<std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback>>
+        collaborationEnabledChangeForCurrentDeviceCallbackList_;
+    std::vector<std::shared_ptr<PreferredDeviceSetCallback>> preferredDeviceSetCallbackList_;
     mutable std::mutex focusInfoChangeMutex_;
     mutable std::mutex rendererStateChangeMutex_;
     mutable std::mutex capturerStateChangeMutex_;
     mutable std::mutex pOutputDeviceChangeMutex_;
     mutable std::mutex pInputDeviceChangeMutex_;
     mutable std::mutex volumeKeyEventMutex_;
+    mutable std::mutex volumeDegreeEventMutex_;
     mutable std::mutex deviceChangeMutex_;
+    mutable std::mutex deviceInfoUpdateMutex_;
     mutable std::mutex ringerModeMutex_;
     mutable std::mutex activeVolumeTypeChangeMutex_;
     mutable std::mutex appVolumeChangeForUidMutex_;
@@ -258,6 +307,10 @@ private:
     mutable std::mutex formatUnsupportedErrorMutex_;
     mutable std::mutex streamVolumeChangeMutex_;
     mutable std::mutex systemVolumeChangeMutex_;
+    mutable std::mutex collaborationEnabledChangeForCurrentDeviceMutex_;
+    mutable std::mutex preferredDeviceSetMutex_;
+    mutable std::mutex adaptiveSpatialRenderingEnabledChangeMutex_;
+    mutable std::mutex spatialAudioSourceTypeChangeMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

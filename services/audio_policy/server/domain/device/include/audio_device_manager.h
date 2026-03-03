@@ -16,18 +16,20 @@
 #define ST_AUDIO_DEVICE_MANAGER_H
 
 #include <list>
-#include <string>
-#include <memory>
-#include <vector>
-#include <unordered_map>
-#include "audio_device_info.h"
-#include "audio_system_manager.h"
+#include "audio_device_descriptor.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 
 constexpr int32_t NEED_TO_FETCH = 1;
+
+enum DEVICE_PRIORITY {
+    PRIORITY_PRIVACY,
+    PRIORITY_PUBLIC,
+    PRIORITY_BASE,
+    PRIORITY_DISTRIBUTED,
+};
 
 typedef function<bool(const std::shared_ptr<AudioDeviceDescriptor> &desc)> IsPresentFunc;
 class AudioDeviceManager {
@@ -73,6 +75,7 @@ public:
         const std::string &macAddress);
     vector<shared_ptr<AudioDeviceDescriptor>> GetConnectedDevicesByTypesAndRole(
         const std::vector<DeviceType> &types, DeviceRole role);
+    vector<shared_ptr<AudioDeviceDescriptor>> GetConnectedDevices();
     bool GetScoState();
     void UpdateEarpieceStatus(const bool hasEarPiece);
     vector<shared_ptr<AudioDeviceDescriptor>> GetDevicesByFilter(DeviceType devType, DeviceRole devRole,
@@ -83,6 +86,7 @@ public:
     void OnReceiveUpdateDeviceNameEvent(const std::string macAddress, const std::string deviceName);
     bool IsDeviceConnected(std::shared_ptr<AudioDeviceDescriptor> &audioDeviceDescriptors);
     bool IsConnectedDevices(const std::shared_ptr<AudioDeviceDescriptor> &devDesc);
+    bool HasConnectedA2dp();
     bool IsVirtualConnectedDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedDesc);
     int32_t UpdateDeviceDescDeviceId(std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     int32_t SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
@@ -98,22 +102,31 @@ public:
         const SourceType sourceType, bool isRunning);
     int32_t RemoveSelectedInputDevice(const uint32_t sessionID);
     shared_ptr<AudioDeviceDescriptor> GetSelectedCaptureDevice(const uint32_t sessionID);
+    int32_t SetPreferredInputDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const uint32_t sessionID, const SourceType sourceType);
+    shared_ptr<AudioDeviceDescriptor> GetOnlinePreferredInputDevice(const uint32_t sessionID);
+    int32_t RemovePreferredInputDevice(const uint32_t sessionID);
     void Dump(std::string &dumpString);
     void UpdateVirtualDevices(const std::shared_ptr<AudioDeviceDescriptor> &devDesc, bool isConnected);
     void GetAllConnectedDeviceByType(std::string networkId, DeviceType deviceType,
         std::string macAddress, DeviceRole deviceRole, std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb);
     bool IsSessionSetDefaultDevice(uint32_t sessionId);
-    bool ExistsByType(DeviceType devType) const;
-    bool ExistsByTypeAndAddress(DeviceType devType, const string &address) const;
+    bool ExistsByType(DeviceType devType);
+    bool ExistsByTypeAndAddress(DeviceType devType, const string &address);
     bool ExistSameRemoteDeviceByMacAddress(std::shared_ptr<AudioDeviceDescriptor> desc);
     shared_ptr<AudioDeviceDescriptor> GetActiveScoDevice(std::string scoMac, DeviceRole role);
     std::shared_ptr<AudioDeviceDescriptor> GetExistedDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
+    AudioDevicePrivacyType GetDevicePrivacyType(const shared_ptr<AudioDeviceDescriptor> &devDesc);
+    int32_t GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc);
+    bool IsDeviceAvailable(const std::shared_ptr<AudioDeviceDescriptor> &desc);
 
 private:
     AudioDeviceManager();
     ~AudioDeviceManager() {};
-    bool DeviceAttrMatch(const shared_ptr<AudioDeviceDescriptor> &devDesc, AudioDevicePrivacyType &privacyType,
-        DeviceRole &devRole, DeviceUsage &devUsage);
+    bool CheckNearlinkInHQRecordingSupport(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+        DeviceRole devRole, DeviceUsage devUsage);
+    bool DeviceAttrMatch(const shared_ptr<AudioDeviceDescriptor> &devDesc, AudioDevicePrivacyType privacyType,
+        DeviceRole devRole, DeviceUsage devUsage);
 
     void FillArrayWhenDeviceAttrMatch(const shared_ptr<AudioDeviceDescriptor> &devDesc,
         AudioDevicePrivacyType privacyType, DeviceRole devRole, DeviceUsage devUsage, string logName,
@@ -125,6 +138,9 @@ private:
     void MakePairedDeviceDescriptor(const shared_ptr<AudioDeviceDescriptor> &devDesc);
     void MakePairedDefaultDeviceDescriptor(const shared_ptr<AudioDeviceDescriptor> &devDesc, DeviceRole devRole);
     void MakePairedDefaultDeviceImpl(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+        const shared_ptr<AudioDeviceDescriptor> &connectedDesc);
+    void MakePairedDPDeviceDescriptor(const shared_ptr<AudioDeviceDescriptor> &devDesc, DeviceRole devRole);
+    void MakePairedDPDeviceImpl(const shared_ptr<AudioDeviceDescriptor> &devDesc,
         const shared_ptr<AudioDeviceDescriptor> &connectedDesc);
     void UpdateConnectedDevices(const shared_ptr<AudioDeviceDescriptor> &devDesc, bool isConnected);
     void AddConnectedDevices(const shared_ptr<AudioDeviceDescriptor> &devDesc);
@@ -164,8 +180,12 @@ private:
     bool UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     bool UpdateExceptionFlag(const shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     AudioStreamDeviceChangeReasonExt UpdateDeviceUsage(const shared_ptr<AudioDeviceDescriptor> &deviceDesc);
+    bool IsDescMatchedInVector(const shared_ptr<AudioDeviceDescriptor> &devDesc, list<DevicePrivacyInfo> &deviceList);
 
     void RemoveVirtualConnectedDevice(const shared_ptr<AudioDeviceDescriptor> &devDesc);
+    void UpdateDeviceConnectTimestamp(AudioDeviceDescriptor &desc);
+    bool TriggerDeviceInfoUpdatedCallback(AudioDeviceDescriptor &desc,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb);
 
     list<DevicePrivacyInfo> privacyDeviceList_;
     list<DevicePrivacyInfo> publicDeviceList_;
@@ -203,6 +223,8 @@ private:
     DeviceType remoteInfoDeviceType_ = DEVICE_TYPE_DEFAULT;
     std::mutex virtualDevicesMutex_;
     std::mutex descArrayMutex_;
+    unordered_map<uint32_t, std::pair<std::shared_ptr<AudioDeviceDescriptor>, SourceType>> preferredInputDeviceInfo_;
+    std::mutex preferredInputDeviceMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

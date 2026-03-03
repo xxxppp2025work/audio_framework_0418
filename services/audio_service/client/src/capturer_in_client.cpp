@@ -38,19 +38,18 @@
 #include "audio_capturer_log.h"
 #include "audio_errors.h"
 #include "volume_tools.h"
-#include "audio_manager_base.h"
 #include "audio_ring_cache.h"
 #include "audio_utils.h"
 #include "audio_policy_manager.h"
 #include "audio_server_death_recipient.h"
 #include "audio_stream_tracker.h"
-#include "audio_system_manager.h"
 #include "audio_process_config.h"
 #include "ipc_stream_listener_impl.h"
 #include "ipc_stream_listener_stub.h"
 #include "callback_handler.h"
 #include "audio_safe_block_queue.h"
 #include "istandard_audio_service.h"
+#include "app_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -58,6 +57,11 @@ namespace {
 static const size_t MAX_CLIENT_READ_SIZE = 20 * 1024 * 1024; // 20M
 static const int32_t CREATE_TIMEOUT_IN_SECOND = 9; // 9S
 static const int32_t OPERATION_TIMEOUT_IN_MS = 1000; // 1000ms
+#ifdef CONFIG_FACTORY_VERSION
+static const int32_t OPERATION_TIMEOUT_FOR_STOP_IN_MS = 2000; // 2000ms
+#else
+static const int32_t OPERATION_TIMEOUT_FOR_STOP_IN_MS = 1000; // 1000ms
+#endif
 static const int32_t LOGLITMITTIMES = 20;
 const uint64_t DEFAULT_BUF_DURATION_IN_USEC = 20000; // 20ms
 const uint64_t MAX_BUF_DURATION_IN_USEC = 2000000; // 2S
@@ -105,9 +109,6 @@ int32_t CapturerInClientInner::OnOperationHandled(Operation operation, int64_t r
     }
 
     if (operation == RESTORE_SESSION) {
-        if (audioStreamTracker_ && audioStreamTracker_.get()) {
-            audioStreamTracker_->FetchInputDeviceForTrack(sessionId_, state_, clientPid_, capturerInfo_);
-        }
         return SUCCESS;
     }
 
@@ -197,25 +198,34 @@ int32_t CapturerInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
     const std::shared_ptr<AudioClientTracker> &proxyObj,
     const AudioPlaybackCaptureConfig &config)
 {
-    AUDIO_INFO_LOG("AudioStreamInfo, Sampling rate: %{public}d, channels: %{public}d, format: %{public}d, stream type:"
-        " %{public}d, encoding type: %{public}d", info.samplingRate, info.channels, info.format, eStreamType_,
-        info.encoding);
+    HILOG_COMM_INFO("[SetAudioStreamInfo]AudioStreamInfo, Sampling rate: %{public}d, channels: %{public}d, "
+        "format: %{public}d, stream type: %{public}d, encoding type: %{public}d", info.samplingRate, info.channels,
+        info.format, eStreamType_, info.encoding);
     AudioXCollie guard("CapturerInClientInner::SetAudioStreamInfo", CREATE_TIMEOUT_IN_SECOND,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
-    CHECK_AND_RETURN_RET_LOG(IAudioStream::GetByteSizePerFrame(info, sizePerFrameInByte_) == SUCCESS,
-        ERROR_INVALID_PARAM, "GetByteSizePerFrame failed with invalid params");
-
+    if (capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
+        CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrameWithEc(info, sizePerFrameInByte_) == SUCCESS,
+            ERROR_INVALID_PARAM,
+            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrameWithEc failed with invalid params"));
+    } else {
+        CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrame(info, sizePerFrameInByte_) == SUCCESS,
+            ERROR_INVALID_PARAM,
+            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrame failed with invalid params"));
+    }
+    
     if (state_ != NEW) {
         AUDIO_INFO_LOG("State is %{public}d, not new, release existing stream and recreate.", state_.load());
         int32_t ret = DeinitIpcStream();
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "release existing stream failed.");
+        CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
+            HILOG_COMM_ERROR("[SetAudioStreamInfo]release existing stream failed."));
     }
 
     streamParams_ = info; // keep it for later use
     paramsIsSet_ = true;
     int32_t initRet = InitIpcStream(config);
-    CHECK_AND_RETURN_RET_LOG(initRet == SUCCESS, initRet, "Init stream failed: %{public}d", initRet);
+    CHECK_AND_CALL_FUNC_RETURN_RET(initRet == SUCCESS, initRet,
+        HILOG_COMM_ERROR("[SetAudioStreamInfo]Init stream failed: %{public}d", initRet));
     state_ = PREPARED;
     logUtilsTag_ = "[" + std::to_string(sessionId_) + "]NormalCapturer";
 
@@ -424,7 +434,11 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 
-    config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels);
+    if (capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
+        config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels + streamParams_.ecChannels);
+    } else {
+        config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels);
+    }
     config.streamInfo.encoding = static_cast<AudioEncodingType>(streamParams_.encoding);
     config.streamInfo.format = static_cast<AudioSampleFormat>(streamParams_.format);
     config.streamInfo.samplingRate = static_cast<AudioSamplingRate>(streamParams_.samplingRate);
@@ -500,19 +514,19 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     AudioProcessConfig config = ConstructConfig();
 
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_OPERATION_FAILED, "Create failed, can not get service.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[InitIpcStream]Create failed, can not get service."));
     int32_t errorCode = 0;
-    sptr<IRemoteObject> ipcProxy = nullptr;
-    gasp->CreateAudioProcess(config, errorCode, filterConfig, ipcProxy);
+    ipcProxy_ = nullptr;
+    gasp->CreateAudioProcess(config, errorCode, filterConfig, ipcProxy_);
     for (int32_t retrycount = 0; (errorCode == ERR_RETRY_IN_CLIENT) && (retrycount < MAX_RETRY_COUNT); retrycount++) {
         AUDIO_WARNING_LOG("retry in client");
         std::this_thread::sleep_for(std::chrono::milliseconds(RETRY_WAIT_TIME_MS));
-        AudioPlaybackCaptureConfig defalutConfig = {};
-        gasp->CreateAudioProcess(config, errorCode, defalutConfig, ipcProxy);
+        gasp->CreateAudioProcess(config, errorCode, filterConfig, ipcProxy_);
     }
     CHECK_AND_RETURN_RET_LOG(errorCode == SUCCESS, errorCode, "failed with create audio stream fail.");
-    CHECK_AND_RETURN_RET_LOG(ipcProxy != nullptr, ERR_OPERATION_FAILED, "failed with null ipcProxy.");
-    ipcStream_ = iface_cast<IIpcStream>(ipcProxy);
+    CHECK_AND_RETURN_RET_LOG(ipcProxy_ != nullptr, ERR_OPERATION_FAILED, "failed with null ipcProxy.");
+    ipcStream_ = iface_cast<IIpcStream>(ipcProxy_);
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_OPERATION_FAILED, "failed when iface_cast.");
 
     // in plan: old listener_ is destoried here, will server receive dieth notify?
@@ -691,6 +705,12 @@ float CapturerInClientInner::GetLoudnessGain()
 }
 
 int32_t CapturerInClientInner::SetMute(bool mute, StateChangeCmdType cmdType)
+{
+    AUDIO_WARNING_LOG("only for renderer");
+    return ERROR;
+}
+
+int32_t CapturerInClientInner::SetBackMute(bool backMute)
 {
     AUDIO_WARNING_LOG("only for renderer");
     return ERROR;
@@ -926,9 +946,9 @@ bool CapturerInClientInner::ReadCallbackFunc()
         return false;
     }
 
-    std::unique_lock<std::mutex> lockBuffer(cbBufferMutex_);
     // call read here.
     int32_t result = Read(*temp.buffer, temp.bufLength, true); // blocking read
+    std::unique_lock<std::mutex> lockBuffer(cbBufferMutex_);
     if (result < 0 || result != static_cast<int32_t>(cbBufferSize_)) {
         AUDIO_WARNING_LOG("Call read error, ret:%{public}d, cbBufferSize_:%{public}zu", result, cbBufferSize_);
     }
@@ -1107,10 +1127,6 @@ bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioSt
         return false;
     }
 
-    if (audioStreamTracker_ && audioStreamTracker_.get()) {
-        audioStreamTracker_->FetchInputDeviceForTrack(sessionId_, RUNNING, clientPid_, capturerInfo_);
-    }
-
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
     int32_t ret = ipcStream_->Start();
     if (ret != SUCCESS) {
@@ -1147,6 +1163,45 @@ bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioSt
     AUDIO_INFO_LOG("Start SUCCESS, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
     UpdateTracker("RUNNING");
     return true;
+}
+
+void CapturerInClientInner::SetPlaybackCaptureStartStateCallback(
+    const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback)
+{
+    std::lock_guard<std::mutex> lock(playbackCaptureStartCallbackMutex_);
+    playbackCaptureStartCallback_ = callback;
+}
+ 
+int32_t CapturerInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
+{
+    sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
+    if (gasp == nullptr) {
+        AUDIO_ERR_LOG("LatencyMeas failed to get AudioServerProxy");
+        return ERROR;
+    }
+    gasp->RequestUserPrivacyAuthority(sessionId);
+ 
+    std::unique_lock<std::mutex> waitLock(callServerMutex_);
+    bool stopWaiting = callServerCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return notifiedOperation_ == USER_PRIVACY_AUTHORITY; // will be false when got notified.
+    });
+    Operation operation = notifiedOperation_;
+    int64_t result = notifiedResult_;
+    waitLock.unlock();
+ 
+    std::unique_lock<std::mutex> lock(playbackCaptureStartCallbackMutex_);
+    CHECK_AND_RETURN_RET(playbackCaptureStartCallback_ != nullptr, ERROR);
+    if (operation != USER_PRIVACY_AUTHORITY) {
+        AUDIO_ERR_LOG("authorization failed: %{public}s Operation:%{public}d result:%{public}" PRId64".",
+            (!stopWaiting ? "timeout" : "no timeout"), operation, result);
+        playbackCaptureStartCallback_->OnPlaybackCaptureStartResult(START_STATE_FAILED);
+        return ERROR;
+    }
+    playbackCaptureStartCallback_->OnPlaybackCaptureStartResult(
+        static_cast<PlaybackCaptureStartState>(notifiedResult_));
+    lock.unlock();
+ 
+    return SUCCESS;
 }
 
 bool CapturerInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
@@ -1218,9 +1273,10 @@ bool CapturerInClientInner::StopAudioStream()
     }
 
     std::unique_lock<std::mutex> waitLock(callServerMutex_);
-    bool stopWaiting = callServerCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return notifiedOperation_ == STOP_STREAM; // will be false when got notified.
-    });
+    bool stopWaiting = callServerCV_.wait_for(waitLock,
+        std::chrono::milliseconds(OPERATION_TIMEOUT_FOR_STOP_IN_MS), [this] {
+            return notifiedOperation_ == STOP_STREAM; // will be false when got notified.
+        });
 
     if (notifiedOperation_ != STOP_STREAM || notifiedResult_ != SUCCESS) {
         AUDIO_ERR_LOG("Stop failed: %{public}s Operation:%{public}d result:%{public}" PRId64".",
@@ -1354,9 +1410,13 @@ bool CapturerInClientInner::DrainAudioStream(bool stopFlag)
     return false;
 }
 
-void CapturerInClientInner::SetPreferredFrameSize(int32_t frameSize)
+void CapturerInClientInner::SetPreferredFrameSize(int32_t frameSize, bool isRecreate)
 {
-    AUDIO_WARNING_LOG("Not Supported Yet");
+    AUDIO_INFO_LOG("NSetPreferredFrameSize to %{public}d", frameSize);
+    int32_t sampleRate = clientConfig_.streamInfo.samplingRate;
+    CHECK_AND_RETURN(sampleRate != 0);
+    int32_t duration = frameSize * AUDIO_US_PER_SECOND / sampleRate * AUDIO_MS_PER_SECOND;
+    InitCallbackBuffer(duration);
 }
 
 void CapturerInClientInner::UpdateLatencyTimestamp(std::string &timestamp, bool isRenderer)
@@ -1468,7 +1528,8 @@ int32_t CapturerInClientInner::Read(uint8_t &buffer, size_t userSize, bool isBlo
     if (needSetThreadPriority_) {
         CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream_ is null");
         ipcStream_->RegisterThreadPriority(gettid(),
-            AudioSystemManager::GetInstance()->GetSelfBundleName(clientConfig_.appInfo.appUid), METHOD_WRITE_OR_READ);
+            AppBundleManager::GetSelfBundleName(clientConfig_.appInfo.appUid),
+            METHOD_WRITE_OR_READ, THREAD_PRIORITY_QOS_7);
         needSetThreadPriority_ = false;
     }
 
@@ -1540,6 +1601,29 @@ void CapturerInClientInner::SetUnderflowCount(uint32_t underflowCount)
 void CapturerInClientInner::SetOverflowCount(uint32_t overflowCount)
 {
     overflowCount_ = overflowCount;
+}
+
+int32_t CapturerInClientInner::RegisterRemoteDiedCallback(const std::shared_ptr<RemoteDiedCallback> &callback)
+{
+    std::lock_guard<std::mutex> lock(deathRecipientLock_);
+    if (deathRecipient_ == nullptr) {
+        deathRecipient_ = sptr<RemoteDeathRecipient>::MakeSptr(callback);
+    }
+    CHECK_AND_RETURN_RET_LOG(ipcProxy_ != nullptr, ERR_ILLEGAL_STATE, "ipcProxy_ is null!");
+    bool result = ipcProxy_->AddDeathRecipient(deathRecipient_);
+    CHECK_AND_RETURN_RET_LOG(result, ERR_OPERATION_FAILED, "AddDeathRecipient failed.");
+    return SUCCESS;
+}
+
+int32_t CapturerInClientInner::UnregisterRemoteDiedCallback()
+{
+    std::lock_guard<std::mutex> lock(deathRecipientLock_);
+    CHECK_AND_RETURN_RET_LOG(deathRecipient_ != nullptr && ipcProxy_ != nullptr, ERR_ILLEGAL_STATE,
+        "deathRecipient or ipcProxy_ is null!");
+    bool result = ipcProxy_->RemoveDeathRecipient(deathRecipient_);
+    CHECK_AND_RETURN_RET_LOG(result, ERR_OPERATION_FAILED, "RemoveDeathRecipient failed.");
+    deathRecipient_ = nullptr;
+    return SUCCESS;
 }
 
 void CapturerInClientInner::SetCapturerPositionCallback(int64_t markPosition, const
@@ -1822,11 +1906,6 @@ RestoreStatus CapturerInClientInner::SetRestoreStatus(RestoreStatus restoreStatu
 void CapturerInClientInner::FetchDeviceForSplitStream()
 {
     AUDIO_INFO_LOG("Fetch input device for split stream %{public}u", sessionId_);
-    if (audioStreamTracker_ && audioStreamTracker_.get()) {
-        audioStreamTracker_->FetchInputDeviceForTrack(sessionId_, state_, clientPid_, capturerInfo_);
-    } else {
-        AUDIO_WARNING_LOG("Tracker is nullptr, fail to split stream %{public}u", sessionId_);
-    }
     SetRestoreStatus(NO_NEED_FOR_RESTORE);
 }
 
@@ -1869,6 +1948,19 @@ bool CapturerInClientInner::GetStopFlag() const
     return clientBuffer_->GetStopFlag();
 }
 
+int32_t CapturerInClientInner::SetRebuildFlag()
+{
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_OPERATION_FAILED, "ipcStream is not inited!");
+    return ipcStream_->SetRebuildFlag();
+}
+
+int32_t CapturerInClientInner::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    (void)latency;
+    (void)flag;
+    return ERR_NOT_SUPPORTED;
+}
+
 bool CapturerInClientInner::IsRestoreNeeded()
 {
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, false, "buffer null");
@@ -1883,6 +1975,51 @@ bool CapturerInClientInner::IsRestoreNeeded()
     }
 
     return false;
+}
+
+int32_t CapturerInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
+{
+    AUDIO_WARNING_LOG("not supported in capturer");
+    return ERR_INCORRECT_MODE;
+}
+
+void CapturerInClientInner::SetStaticBufferInfo(StaticBufferInfo staticBufferInfo)
+{
+    AUDIO_WARNING_LOG("not supported in capturer");
+}
+
+int32_t CapturerInClientInner::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
+{
+    AUDIO_WARNING_LOG("not supported in capturer");
+    return ERR_INCORRECT_MODE;
+}
+
+int32_t CapturerInClientInner::SetStaticTriggerRecreateCallback(std::function<void()> sendStaticRecreateFunc)
+{
+    AUDIO_WARNING_LOG("not supported in capturer");
+    return ERR_INCORRECT_MODE;
+}
+
+const std::string CapturerInClientInner::GetBundleName()
+{
+    return bundleName;
+}
+
+void CapturerInClientInner::SetBundleName(std::string &name)
+{
+    bundleName = name;
+}
+
+bool CapturerInClientInner::ResetStaticPlayPosition()
+{
+    AUDIO_ERR_LOG("Not Support!");
+    return false;
+}
+
+int32_t CapturerInClientInner::SetInMainThreadState(bool isInMainThread)
+{
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_ILLEGAL_STATE, "IpcStream is nullptr");
+    return ipcStream_->SetInMainThreadState(isInMainThread);
 }
 } // namespace AudioStandard
 } // namespace OHOS

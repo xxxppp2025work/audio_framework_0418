@@ -30,6 +30,7 @@
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "adapter/i_device_manager.h"
+#include "audio_stream_enum.h"
 
 using namespace OHOS::HDI::Audio_Bluetooth;
 
@@ -73,6 +74,8 @@ int32_t BluetoothAudioCaptureSource::Init(const IAudioSourceAttr &attr)
     if (audioSrcClock_ != nullptr) {
         audioSrcClock_->Init(attr.sampleRate, attr.format, attr.channel);
     }
+    InitPipeInfo(hdiCaptureId_, HDI_ADAPTER_TYPE_A2DP, AUDIO_INPUT_FLAG_NORMAL,
+        { DEVICE_TYPE_BLUETOOTH_A2DP_IN });
     return SUCCESS;
 }
 
@@ -90,7 +93,9 @@ void BluetoothAudioCaptureSource::DeInit(void)
         deviceManager->DestroyCapture(adapterNameCase_, hdiCaptureId_);
     }
     audioCapture_ = nullptr;
+    AUDIO_INFO_LOG("update validState:true");
     validState_ = true;
+    DeinitPipeInfo();
 }
 
 bool BluetoothAudioCaptureSource::IsInited(void)
@@ -131,6 +136,7 @@ int32_t BluetoothAudioCaptureSource::Start(void)
     int32_t ret = audioCapture_->control.Start(reinterpret_cast<AudioHandle>(audioCapture_));
     if (ret < 0) {
         AUDIO_ERR_LOG("start fail");
+        callback_.OnCaptureState(false);
 #ifdef FEATURE_POWER_MANAGER
         if (runningLock_ != nullptr) {
             AUDIO_INFO_LOG("running lock unlock");
@@ -142,6 +148,7 @@ int32_t BluetoothAudioCaptureSource::Start(void)
         return ERR_NOT_STARTED;
     }
     started_ = true;
+    ChangePipeStatus(PIPE_STATUS_RUNNING);
     return SUCCESS;
 }
 
@@ -219,7 +226,7 @@ int32_t BluetoothAudioCaptureSource::Reset(void)
 int32_t BluetoothAudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uint64_t &replyBytes)
 {
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
-    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
+    CHECK_AND_RETURN_RET(validState_, ERR_INVALID_HANDLE);
     Trace trace("BluetoothAudioCaptureSource::CaptureFrame");
     AudioCapturerSourceTsRecorder recorder(replyBytes, audioSrcClock_);
 
@@ -243,25 +250,6 @@ int32_t BluetoothAudioCaptureSource::CaptureFrame(char *frame, uint64_t requestB
         AUDIO_WARNING_LOG("len: [%{public}" PRIu64 "], cost: [%{public}" PRId64 "]ms", requestBytes, stamp);
     }
     return SUCCESS;
-}
-
-int32_t BluetoothAudioCaptureSource::CaptureFrameWithEc(FrameDesc *fdesc, uint64_t &replyBytes, FrameDesc *fdescEc,
-    uint64_t &replyBytesEc)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-std::string BluetoothAudioCaptureSource::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
-}
-
-void BluetoothAudioCaptureSource::SetAudioParameter(
-    const AudioParamKey key, const std::string &condition, const std::string &value)
-{
-    AUDIO_WARNING_LOG("not support");
-    return;
 }
 
 int32_t BluetoothAudioCaptureSource::SetVolume(float left, float right)
@@ -350,21 +338,11 @@ float BluetoothAudioCaptureSource::GetMaxAmplitude(void)
 
 int32_t BluetoothAudioCaptureSource::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
 {
-    AUDIO_INFO_LOG("in");
+    AUDIO_INFO_LOG("update validState:%{public}s", (audioScene == AUDIO_SCENE_DEFAULT) ? "true" : "false");
+    std::lock_guard<std::mutex> lock(statusMutex_);
     validState_ = (audioScene == AUDIO_SCENE_DEFAULT);
+    started_ = validState_ ? started_ : false;
     return SUCCESS;
-}
-
-int32_t BluetoothAudioCaptureSource::UpdateActiveDevice(DeviceType inputDevice)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void BluetoothAudioCaptureSource::RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback)
-{
-    AUDIO_INFO_LOG("in");
-    callback_.RegistCallback(type, callback);
 }
 
 int32_t BluetoothAudioCaptureSource::UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size)
@@ -389,7 +367,7 @@ int32_t BluetoothAudioCaptureSource::UpdateAppsUid(const std::vector<int32_t> &a
 
 void BluetoothAudioCaptureSource::SetInvalidState(void)
 {
-    AUDIO_INFO_LOG("in");
+    AUDIO_INFO_LOG("update validState:false");
     std::lock_guard<std::mutex> lock(statusMutex_);
     validState_ = false;
     sourceInited_ = false;
@@ -546,7 +524,6 @@ void BluetoothAudioCaptureSource::CheckUpdateState(char *frame, size_t replyByte
             captureFrameNum_ = 0;
             if (last10FrameStartTime_ > lastGetMaxAmplitudeTime_) {
                 startUpdate_ = false;
-                maxAmplitude_ = 0;
             }
         }
     }
@@ -567,10 +544,14 @@ int32_t BluetoothAudioCaptureSource::DoStop(void)
     }
 #endif
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
-    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
+    if (!IsValidState()) {
+        callback_.OnCaptureState(false);
+        return ERR_INVALID_HANDLE;
+    }
     if (!started_) {
         AUDIO_ERR_LOG("not start, invalid state");
         callback_.OnCaptureState(false);
+        ChangePipeStatus(PIPE_STATUS_STANDBY);
         return ERR_OPERATION_FAILED;
     }
     int32_t ret = audioCapture_->control.Stop(reinterpret_cast<AudioHandle>(audioCapture_));
@@ -578,6 +559,7 @@ int32_t BluetoothAudioCaptureSource::DoStop(void)
     started_ = false;
     paused_ = false;
     callback_.OnCaptureState(false);
+    ChangePipeStatus(PIPE_STATUS_STANDBY);
     return SUCCESS;
 }
 
@@ -588,11 +570,5 @@ bool BluetoothAudioCaptureSource::IsValidState(void)
     }
     return validState_;
 }
-
-void BluetoothAudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
-}
-
 } // namespace AudioStandard
 } // namespace OHOS

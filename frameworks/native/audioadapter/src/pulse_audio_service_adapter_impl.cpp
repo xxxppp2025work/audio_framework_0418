@@ -70,7 +70,11 @@ static const unordered_map<std::string, AudioStreamType> STREAM_TYPE_STRING_ENUM
     {"wakeup", STREAM_WAKEUP},
     {"voice_message", STREAM_VOICE_MESSAGE},
     {"navigation", STREAM_NAVIGATION},
-    {"camcorder", STREAM_CAMCORDER}
+    {"camcorder", STREAM_CAMCORDER},
+#ifdef MULTI_ALARM_LEVEL
+    {"announcement", STREAM_ANNOUNCEMENT},
+    {"emergency", STREAM_EMERGENCY}
+#endif
 };
 
 PulseAudioServiceAdapterImpl::~PulseAudioServiceAdapterImpl() = default;
@@ -170,13 +174,19 @@ int32_t PulseAudioServiceAdapterImpl::ReloadAudioPort(const std::string &audioPo
     const AudioModuleInfo &audioModuleInfo)
 {
     AUDIO_PRERELEASE_LOGE("ReloadAudioPort enter the INCORRECT func.");
+    return -1;
+}
+
+int32_t PulseAudioServiceAdapterImpl::StopAudioPort(const std::string &audioPortName)
+{
+    AUDIO_PRERELEASE_LOGE("StopAudioPort enter the INCORRECT func.");
     return 0;
 }
 
 int32_t PulseAudioServiceAdapterImpl::OpenAudioPort(string audioPortName, const AudioModuleInfo& audioModuleInfo)
 {
     AUDIO_PRERELEASE_LOGE("OpenAudioPort enter the INCORRECT func.");
-    return 0;
+    return -1;
 }
 
 uint32_t PulseAudioServiceAdapterImpl::OpenAudioPort(string audioPortName, string moduleArgs)
@@ -606,8 +616,6 @@ vector<SourceOutput> PulseAudioServiceAdapterImpl::GetAllSourceOutputs()
 
     CHECK_AND_RETURN_RET_LOG(mContext != nullptr, userData->sourceOutputList, "mContext is nullptr");
 
-    CHECK_AND_RETURN_RET_LOG(isSetDefaultSource_, userData->sourceOutputList, "default source has not been set.");
-
     PaLockGuard palock(mMainLoop);
 
     pa_operation *operation = pa_context_get_source_output_info_list(mContext,
@@ -956,6 +964,21 @@ void PulseAudioServiceAdapterImpl::PaSubscribeCb(pa_context *c, pa_subscription_
         default:
             break;
     }
+}
+
+void PulseAudioServiceAdapterImpl::AddCaptureInjector(const uint32_t &sinkPortIndex,
+    const uint32_t &sourcePortIndex, const SourceType &sourceType)
+{
+}
+
+void PulseAudioServiceAdapterImpl::RemoveCaptureInjector(const uint32_t &sinkPortIndex,
+    const uint32_t &sourcePortIndex, const SourceType &sourceType)
+{
+}
+
+void PulseAudioServiceAdapterImpl::UpdateAudioPortInfo(const uint32_t &sinkPortIndex,
+    const AudioModuleInfo &audioPortInfo)
+{
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -41,6 +41,7 @@ static inline const std::unordered_set<SourceType> INNER_SOURCE_TYPE_SET = {
 }  // namespace
 static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
+static const std::string USB_SINK_NAME = "Usb_arm_speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
 
 HpaeManagerThread::~HpaeManagerThread()
@@ -143,9 +144,29 @@ int32_t HpaeManager::SuspendAudioDevice(std::string &audioPortName, bool isSuspe
             AUDIO_WARNING_LOG("capture not support suspend");
             return;
         } else {
-            AUDIO_WARNING_LOG("can not find suspend sink: %{public}s", audioPortName.c_str());
+            AUDIO_WARNING_LOG("can not find suspend sink: %{public}s", GetEncryptStr(audioPortName).c_str());
             return;
         }
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t HpaeManager::StopAudioPort(const std::string &audioPortName)
+{
+    auto request = [this, audioPortName]() {
+        AUDIO_INFO_LOG("HpaeManager::stop audio port: %{public}s", GetEncryptStr(audioPortName).c_str());
+        auto renderManager = GetRendererManagerByName(audioPortName);
+        if (renderManager != nullptr) {
+            renderManager->StopManager();
+            return;
+        }
+        auto captureManager = GetCapturerManagerByName(audioPortName);
+        if (captureManager != nullptr) {
+            captureManager->StopManager();
+            return;
+        }
+        AUDIO_WARNING_LOG("can not find audio port: %{public}s", GetEncryptStr(audioPortName).c_str());
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -156,13 +177,12 @@ bool HpaeManager::SetSinkMute(const std::string &sinkName, bool isMute, bool isS
     auto request = [this, sinkName, isMute, isSync]() {
         // todo for device change
         AUDIO_INFO_LOG("SetSinkMute sinkName: %{public}s isMute: %{public}d, isSync: %{public}d",
-            sinkName.c_str(),
-            isMute,
-            isSync);
+            GetEncryptStr(sinkName).c_str(), isMute, isSync);
         if (SafeGetMap(rendererManagerMap_, sinkName)) {
             rendererManagerMap_[sinkName]->SetMute(isMute);
         } else {
-            AUDIO_WARNING_LOG("can not find sink: %{public}s for mute:%{public}d", sinkName.c_str(), isMute);
+            AUDIO_WARNING_LOG("can not find sink: %{public}s for mute:%{public}d",
+                GetEncryptStr(sinkName).c_str(), isMute);
         }
         if (auto serviceCallback = serviceCallback_.lock()) {
             serviceCallback->OnSetSinkMuteCb(SUCCESS);
@@ -182,6 +202,26 @@ int32_t HpaeManager::SetSourceOutputMute(int32_t uid, bool isMute)
             CHECK_AND_CONTINUE_LOG(captureManager != nullptr,
                 "mute can not find CaptureManager by id:%{public}u with uid:%{public}d", sourceInfo.first, uid);
             captureManager->SetStreamMute(sourceInfo.first, isMute);
+        }
+        if (auto serviceCallback = serviceCallback_.lock()) {
+            serviceCallback->OnSetSourceOutputMuteCb(SUCCESS);
+        }
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t HpaeManager::SetSourceOutputMuteByStreamId(int32_t streamId, bool isMute)
+{
+    auto request = [this, streamId, isMute]() {
+        AUDIO_INFO_LOG("SetSourceOutputMuteByStreamId streamId: %{public}d setMute: %{public}d", streamId, isMute);
+        for (const auto &sourceInfo : sourceOutputs_) {
+            CHECK_AND_CONTINUE(sourceInfo.second.streamId == streamId);
+            auto captureManager = GetCapturerManagerById(sourceInfo.first);
+            CHECK_AND_CONTINUE_LOG(captureManager != nullptr,
+                "mute can not find CaptureManager by id:%{public}u with streamId:%{public}d",
+                sourceInfo.first, streamId);
+            captureManager->SetStreamMute(streamId, isMute);
         }
         if (auto serviceCallback = serviceCallback_.lock()) {
             serviceCallback->OnSetSourceOutputMuteCb(SUCCESS);
@@ -253,7 +293,9 @@ int32_t HpaeManager::ReloadRenderManager(const AudioModuleInfo &audioModuleInfo,
 {
     HpaeSinkInfo sinkInfo;
     sinkInfo.sinkId = sinkNameSinkIdMap_[audioModuleInfo.name];
+    uint32_t oldId = sinkInfo.sinkId;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     if (ret != SUCCESS) {
         OnCallbackOpenOrReloadFailed(isReload);
         return ret;
@@ -266,6 +308,17 @@ int32_t HpaeManager::ReloadRenderManager(const AudioModuleInfo &audioModuleInfo,
         sinkIdSinkNameMap_[sinkSourceIndex] = audioModuleInfo.name;
         sinkNameSinkIdMap_[audioModuleInfo.name] = sinkSourceIndex;
     }
+
+    if (sinkInfo.deviceName == VIRTUAL_INJECTOR) {
+        std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+        sinkVirtualOutputNodeMap_[sinkInfo.sinkId] = sinkVirtualOutputNodeMap_[oldId];
+        if (sinkInfo.sinkId != oldId) {
+            sinkVirtualOutputNodeMap_.erase(oldId);
+        }
+        HpaeNodeInfo nodeInfo;
+        TransSinkInfoToNodeInfo(sinkInfo, rendererManagerMap_[audioModuleInfo.name], nodeInfo);
+        sinkVirtualOutputNodeMap_[sinkInfo.sinkId]->ReloadNode(nodeInfo);
+    }
     rendererManagerMap_[audioModuleInfo.name]->ReloadRenderManager(sinkInfo, isReload);
     return SUCCESS;
 }
@@ -277,6 +330,7 @@ int32_t HpaeManager::CreateRendererManager(const AudioModuleInfo &audioModuleInf
     HpaeSinkInfo sinkInfo;
     sinkInfo.sinkId = sinkSourceIndex;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     if (ret != SUCCESS) {
         OnCallbackOpenOrReloadFailed(isReload);
         return ret;
@@ -289,11 +343,19 @@ int32_t HpaeManager::CreateRendererManager(const AudioModuleInfo &audioModuleInf
     if (defaultSink_ == "" && coreSink_ == "") {
         defaultSink_ = audioModuleInfo.name;
         coreSink_ = audioModuleInfo.name;
-        AUDIO_INFO_LOG("SetDefaultSink name: %{public}s", defaultSink_.c_str());
+        AUDIO_INFO_LOG("SetDefaultSink name: %{public}s", GetEncryptStr(defaultSink_).c_str());
+    }
+
+    if (audioModuleInfo.name == VIRTUAL_INJECTOR) {
+        std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+        HpaeNodeInfo nodeInfo;
+        TransSinkInfoToNodeInfo(sinkInfo, rendererManager, nodeInfo);
+        sinkVirtualOutputNodeMap_[sinkSourceIndex] = std::make_shared<HpaeSinkVirtualOutputNode>(nodeInfo);
+        rendererManager->SetSinkVirtualOutputNode(sinkVirtualOutputNodeMap_[sinkSourceIndex]);
     }
     rendererManager->Init(isReload);
-    AUDIO_INFO_LOG(
-        "open sink name: %{public}s end sinkIndex is %{public}u", audioModuleInfo.name.c_str(), sinkSourceIndex);
+    AUDIO_INFO_LOG("open sink name: %{public}s end sinkIndex is %{public}u",
+        GetEncryptStr(audioModuleInfo.name).c_str(), sinkSourceIndex);
     return SUCCESS;
 }
 
@@ -332,7 +394,7 @@ int32_t HpaeManager::ReloadCaptureManager(HpaeSourceInfo &sourceInfo, bool isRel
 int32_t HpaeManager::OpenOutputAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex)
 {
     if (SafeGetMap(rendererManagerMap_, audioModuleInfo.name)) {
-        AUDIO_INFO_LOG("sink name: %{public}s already open", audioModuleInfo.name.c_str());
+        AUDIO_INFO_LOG("sink name: %{public}s already open", GetEncryptStr(audioModuleInfo.name).c_str());
         if (!rendererManagerMap_[audioModuleInfo.name]->IsInit()) {
             if (ReloadRenderManager(audioModuleInfo) != SUCCESS) {
                 return ERROR;
@@ -403,6 +465,7 @@ int32_t HpaeManager::OpenVirtualAudioPort(const AudioModuleInfo &audioModuleInfo
     HpaeSinkInfo sinkInfo;
     sinkInfo.sinkId = sinkSourceIndex;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     sinkInfo.deviceClass = audioModuleInfo.name;
     sinkInfo.adapterName = audioModuleInfo.name;
     if (ret != SUCCESS) {
@@ -458,7 +521,7 @@ uint32_t HpaeManager::ReloadAudioPort(const AudioModuleInfo &audioModuleInfo)
                 return;
             }
         
-            AUDIO_INFO_LOG("currect device:%{public}s not exist.", audioModuleInfo.name.c_str());
+            AUDIO_INFO_LOG("currect device:%{public}s not exist.", GetEncryptStr(audioModuleInfo.name).c_str());
             uint32_t sinkSourceIndex = static_cast<uint32_t>(sinkSourceIndex_.load());
             CreateRendererManager(audioModuleInfo, sinkSourceIndex, true);
         } else if (audioModuleInfo.lib == "libmodule-hdi-source.z.so") {
@@ -473,11 +536,12 @@ uint32_t HpaeManager::ReloadAudioPort(const AudioModuleInfo &audioModuleInfo)
                 return;
             }
         
-            AUDIO_INFO_LOG("currect device:%{public}s not exist.", audioModuleInfo.name.c_str());
+            AUDIO_INFO_LOG("currect device:%{public}s not exist.", GetEncryptStr(audioModuleInfo.name).c_str());
             uint32_t sinkSourceIndex = static_cast<uint32_t>(sinkSourceIndex_.load());
             CreateCaptureManager(sourceInfo, sinkSourceIndex, true);
         } else {
-            AUDIO_ERR_LOG("currect device:%{public}s not support reload.", audioModuleInfo.name.c_str());
+            AUDIO_ERR_LOG("currect device:%{public}s not support reload.",
+                GetEncryptStr(audioModuleInfo.name).c_str());
             OnCallbackOpenOrReloadFailed(true);
             return;
         }
@@ -489,10 +553,10 @@ uint32_t HpaeManager::ReloadAudioPort(const AudioModuleInfo &audioModuleInfo)
 void HpaeManager::DumpSinkInfo(std::string deviceName)
 {
     auto request = [this, deviceName]() {
-        AUDIO_INFO_LOG("DumpSinkInfo %{public}s", deviceName.c_str());
+        AUDIO_INFO_LOG("DumpSinkInfo %{public}s", GetEncryptStr(deviceName).c_str());
         if (!SafeGetMap(rendererManagerMap_, deviceName) ||
             rendererManagerMap_[deviceName]->DumpSinkInfo() != SUCCESS) {
-            AUDIO_WARNING_LOG("dump sink %{public}s info error", deviceName.c_str());
+            AUDIO_WARNING_LOG("dump sink %{public}s info error", GetEncryptStr(deviceName).c_str());
             if (auto callback = dumpCallback_.lock()) {
                 std::string dumpStr;
                 callback->OnDumpSinkInfoCb(dumpStr, ERROR);
@@ -518,22 +582,21 @@ void HpaeManager::DumpSourceInfo(std::string deviceName)
     SendRequest(request, __func__);
 }
 
-void HpaeManager::DumpAllAvailableDevice(HpaeDeviceInfo &devicesInfo)
+void HpaeManager::DumpAllAvailableDevice()
 {
-    auto request = [this, &devicesInfo]() {
+    auto request = [this]() {
         AUDIO_INFO_LOG("DumpAllAvailableDevice");
-        devicesInfo.sinkInfos.clear();
+        HpaeDeviceInfo devicesInfo;
         for (auto rendererPair : rendererManagerMap_) {
             devicesInfo.sinkInfos.emplace_back(
                 HpaeSinkSourceInfo{rendererPair.first, rendererPair.second->GetDeviceHDFDumpInfo()});
         }
-        devicesInfo.sourceInfos.clear();
         for (auto capturerPair : capturerManagerMap_) {
             devicesInfo.sourceInfos.emplace_back(
                 HpaeSinkSourceInfo{capturerPair.first, capturerPair.second->GetDeviceHDFDumpInfo()});
         }
         if (auto callback = dumpCallback_.lock()) {
-            callback->OnDumpAllAvailableDeviceCb(SUCCESS);
+            callback->OnDumpAllAvailableDeviceCb(SUCCESS, std::move(devicesInfo));
         }
     };
     SendRequest(request, __func__);
@@ -579,8 +642,13 @@ void HpaeManager::AddPreferSinkForDefaultChange(bool isAdd, const std::string &s
 
 int32_t HpaeManager::CloseOutAudioPort(std::string sinkName)
 {
+    std::unique_lock<std::mutex> lock(sinkVirtualOutputNodeMapMutex_, std::defer_lock);
+    if (sinkName == VIRTUAL_INJECTOR) {
+        lock.lock();
+    }
     if (!SafeGetMap(rendererManagerMap_, sinkName)) {
-        AUDIO_WARNING_LOG("can not find sinkName: %{public}s in rendererManagerMap_", sinkName.c_str());
+        HILOG_COMM_WARN("[CloseOutAudioPort]can not find sink[%{public}s] in rendererManagerMap_",
+            sinkName.c_str());
         return SUCCESS;
     }
     bool isChangeDefaultSink = false;
@@ -596,9 +664,7 @@ int32_t HpaeManager::CloseOutAudioPort(std::string sinkName)
     AddPreferSinkForDefaultChange(isChangeDefaultSink, sinkName);
     rendererManagerMap_[sinkName]->DeInit(sinkName != defaultSink_);
     if (sinkName != defaultSink_) {
-        rendererManagerMap_.erase(sinkName);
-        sinkIdSinkNameMap_.erase(sinkNameSinkIdMap_[sinkName]);
-        sinkNameSinkIdMap_.erase(sinkName);
+        DeleteRendererManager(sinkName);
     }
     return SUCCESS;
 }
@@ -619,9 +685,7 @@ int32_t HpaeManager::CloseInAudioPort(std::string sourceName)
     }
     capturerManagerMap_[sourceName]->DeInit(sourceName != defaultSource_);
     if (sourceName != defaultSource_) {
-        capturerManagerMap_.erase(sourceName);
-        sourceIdSourceNameMap_.erase(sourceNameSourceIdMap_[sourceName]);
-        sourceNameSourceIdMap_.erase(sourceName);
+        DeleteCaptureManager(sourceName);
     }
     return SUCCESS;
 }
@@ -629,14 +693,14 @@ int32_t HpaeManager::CloseInAudioPort(std::string sourceName)
 int32_t HpaeManager::CloseAudioPort(int32_t audioHandleIndex)
 {
     auto request = [this, audioHandleIndex]() {
-        int32_t ret = -1;
+        int32_t ret = SUCCESS;
         if (sinkIdSinkNameMap_.find(audioHandleIndex) != sinkIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("CloseAudioPort index: %{public}d name %{public}s",
-                audioHandleIndex, sinkIdSinkNameMap_[audioHandleIndex].c_str());
+                audioHandleIndex, GetEncryptStr(sinkIdSinkNameMap_[audioHandleIndex]).c_str());
             ret = CloseOutAudioPort(sinkIdSinkNameMap_[audioHandleIndex]);
-        } else {
+        } else if (sourceIdSourceNameMap_.find(audioHandleIndex) != sourceIdSourceNameMap_.end()) {
             AUDIO_INFO_LOG("CloseAudioPort index: %{public}d name %{public}s",
-                audioHandleIndex, sourceIdSourceNameMap_[audioHandleIndex].c_str());
+                audioHandleIndex, GetEncryptStr(sourceIdSourceNameMap_[audioHandleIndex]).c_str());
             ret = CloseInAudioPort(sourceIdSourceNameMap_[audioHandleIndex]);
         }
         if (auto serviceCallback = serviceCallback_.lock()) {
@@ -683,13 +747,14 @@ int32_t HpaeManager::SetDefaultSink(std::string name)
 {
     CHECK_AND_RETURN_RET_LOG(!name.empty(), ERROR_INVALID_PARAM, "invalid sink name");
     auto request = [this, name]() {
-        AUDIO_INFO_LOG("SetDefaultSink name: %{public}s", name.c_str());
+        AUDIO_INFO_LOG("SetDefaultSink name: %{public}s", GetEncryptStr(name).c_str());
         if (name == defaultSink_) {
             AUDIO_INFO_LOG("sink is same as default sink");
             return;
         }
+
         if (!SafeGetMap(rendererManagerMap_, name)) {
-            AUDIO_WARNING_LOG("sink: %{public}s not exist, do not change default sink", name.c_str());
+            AUDIO_WARNING_LOG("sink: %{public}s not exist, do not change default sink", GetEncryptStr(name).c_str());
             return;
         }
         std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(defaultSink_);
@@ -698,14 +763,14 @@ int32_t HpaeManager::SetDefaultSink(std::string name)
             defaultSink_ = name;
             return;
         }
-        std::vector<uint32_t> sessionIds;
-        rendererManager->MoveAllStream(name, sessionIds, MOVE_ALL);
+        std::vector<uint32_t> sessionIds = GetAllRenderSession(defaultSink_);
+        if (sessionIds.size() > 0) {
+            rendererManager->MoveAllStream(name, sessionIds, MOVE_DEFAULT);
+        }
         std::string oldDefaultSink = defaultSink_;
         defaultSink_ = name;
         if (!rendererManager->IsInit()) {
-            rendererManagerMap_.erase(oldDefaultSink);
-            sinkIdSinkNameMap_.erase(sinkNameSinkIdMap_[oldDefaultSink]);
-            sinkNameSinkIdMap_.erase(oldDefaultSink);
+            DeleteRendererManager(oldDefaultSink);
         }
     };
     SendRequest(request, __func__);
@@ -720,6 +785,7 @@ int32_t HpaeManager::SetDefaultSource(std::string name)
             AUDIO_INFO_LOG("source is same as default source");
             return;
         }
+        
         if (!SafeGetMap(capturerManagerMap_, name)) {
             AUDIO_WARNING_LOG("source: %{public}s not exist, do not change default source", name.c_str());
             return;
@@ -730,14 +796,14 @@ int32_t HpaeManager::SetDefaultSource(std::string name)
             defaultSource_ = name;
             return;
         }
-        std::vector<uint32_t> sessionIds;
-        capturerManager->MoveAllStream(name, sessionIds, MOVE_ALL);
+        std::vector<uint32_t> sessionIds = GetAllCaptureSession(defaultSource_);
+        if (sessionIds.size() > 0) {
+            capturerManager->MoveAllStream(name, sessionIds, MOVE_DEFAULT);
+        }
         std::string oldDefaultSource_ = defaultSource_;
         defaultSource_ = name;
         if (!capturerManager->IsInit()) {
-            capturerManagerMap_.erase(oldDefaultSource_);
-            sourceIdSourceNameMap_.erase(sourceNameSourceIdMap_[oldDefaultSource_]);
-            sourceNameSourceIdMap_.erase(oldDefaultSource_);
+            DeleteCaptureManager(oldDefaultSource_);
         }
     };
     SendRequest(request, __func__);
@@ -776,7 +842,8 @@ void HpaeManager::MoveToPreferSink(const std::string &name, std::shared_ptr<Audi
         return;
     }
     auto request = [this, name, sessionIds, serviceCallback]() {
-        HILOG_COMM_INFO("Move %{public}s To Prefer Sink: %{public}s", defaultSink_.c_str(), name.c_str());
+        HILOG_COMM_INFO("[MoveToPreferSink]Move %{public}s To Prefer Sink: %{public}s",
+            defaultSink_.c_str(), name.c_str());
         if (!SafeGetMap(rendererManagerMap_, defaultSink_)) {
             AUDIO_ERR_LOG("can not find default sink: %{public}s", defaultSink_.c_str());
             serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[name]);
@@ -813,9 +880,11 @@ int32_t HpaeManager::MoveSourceOutputByIndexOrName(
             }
             return;
         }
+
         std::string name = capturerIdSourceNameMap_[sourceOutputId];
         if (sourceName == name) {
-            HILOG_COMM_INFO("source:%{public}s is the same, no need move", sourceName.c_str());
+            HILOG_COMM_INFO("[MoveSourceOutputByIndexOrName]source:%{public}s is the same, no need move",
+                sourceName.c_str());
             if (auto serviceCallback = serviceCallback_.lock()) {
                 serviceCallback->OnMoveSourceOutputByIndexOrNameCb(SUCCESS);
             }
@@ -834,7 +903,7 @@ int32_t HpaeManager::MoveSourceOutputByIndexOrName(
 bool HpaeManager::CheckMoveSourceOutput(uint32_t sourceOutputId, const std::string &sourceName)
 {
     if (capturerIdStreamInfoMap_.find(sourceOutputId) == capturerIdStreamInfoMap_.end()) {
-        HILOG_COMM_INFO("move session:%{public}u failed,can not find session", sourceOutputId);
+        HILOG_COMM_INFO("[CheckMoveSourceOutput]move session:%{public}u failed,can not find session", sourceOutputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(0, sourceOutputId, HPAE_STREAM_CLASS_TYPE_RECORD,
             "", sourceName, "can not find session");
         return false;
@@ -842,27 +911,28 @@ bool HpaeManager::CheckMoveSourceOutput(uint32_t sourceOutputId, const std::stri
     std::shared_ptr<IHpaeCapturerManager> oldCaptureManager = GetCapturerManagerById(sourceOutputId);
     HpaeStreamInfo stream = capturerIdStreamInfoMap_[sourceOutputId].streamInfo;
     if (oldCaptureManager == nullptr) {
-        HILOG_COMM_INFO("move session:%{public}u failed,can not find source.", sourceOutputId);
+        HILOG_COMM_INFO("[CheckMoveSourceOutput]move session:%{public}u failed,can not find source.", sourceOutputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sourceOutputId,
             HPAE_STREAM_CLASS_TYPE_RECORD, "", sourceName, "can not find source");
         return false;
     }
     if (sourceName.empty()) {
-        HILOG_COMM_INFO("move session:%{public}u failed,source name is empty.", sourceOutputId);
+        HILOG_COMM_INFO("[CheckMoveSourceOutput]move session:%{public}u failed,source name is empty.", sourceOutputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sourceOutputId,
             HPAE_STREAM_CLASS_TYPE_RECORD, capturerIdSourceNameMap_[sourceOutputId], "", "source name is empty");
         return false;
     }
     std::shared_ptr<IHpaeCapturerManager> captureManager = GetCapturerManagerByName(sourceName);
     if (captureManager == nullptr || !captureManager->IsInit()) {
-        HILOG_COMM_INFO("move session:%{public}u failed, can not find source:%{public}s or source is not open.",
-            sourceOutputId, sourceName.c_str());
+        HILOG_COMM_INFO("[CheckMoveSourceOutput]move session:%{public}u failed, can not find source:%{public}s "
+            "or source is not open.", sourceOutputId, sourceName.c_str());
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sourceOutputId,
             HPAE_STREAM_CLASS_TYPE_RECORD, capturerIdSourceNameMap_[sourceOutputId], sourceName, "source is not open");
         return false;
     }
     if (!capturerIdStreamInfoMap_[sourceOutputId].streamInfo.isMoveAble) {
-        HILOG_COMM_INFO("move session:%{public}u failed,session is not moveable.", sourceOutputId);
+        HILOG_COMM_INFO("[CheckMoveSourceOutput]move session:%{public}u failed,session is not moveable.",
+            sourceOutputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sourceOutputId, HPAE_STREAM_CLASS_TYPE_RECORD,
             capturerIdSourceNameMap_[sourceOutputId], sourceName, "session is not moveable");
         return false;
@@ -873,7 +943,7 @@ bool HpaeManager::CheckMoveSourceOutput(uint32_t sourceOutputId, const std::stri
 bool HpaeManager::CheckMoveSinkInput(uint32_t sinkInputId, const std::string &sinkName)
 {
     if (rendererIdStreamInfoMap_.find(sinkInputId) == rendererIdStreamInfoMap_.end()) {
-        HILOG_COMM_INFO("move session:%{public}u failed,can not find session", sinkInputId);
+        HILOG_COMM_INFO("[CheckMoveSinkInput]move session:%{public}u failed,can not find session", sinkInputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(0, sinkInputId, HPAE_STREAM_CLASS_TYPE_PLAY,
             "", sinkName, "can not find session");
         return false;
@@ -881,27 +951,27 @@ bool HpaeManager::CheckMoveSinkInput(uint32_t sinkInputId, const std::string &si
     std::shared_ptr<IHpaeRendererManager> oldRendererManager = GetRendererManagerById(sinkInputId);
     HpaeStreamInfo stream = rendererIdStreamInfoMap_[sinkInputId].streamInfo;
     if (oldRendererManager == nullptr) {
-        HILOG_COMM_INFO("move session:%{public}u failed,can not find sink", sinkInputId);
+        HILOG_COMM_INFO("[CheckMoveSinkInput]move session:%{public}u failed,can not find sink", sinkInputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sinkInputId, HPAE_STREAM_CLASS_TYPE_PLAY,
             "", sinkName, "src sink is not find");
         return false;
     }
     if (sinkName.empty()) {
-        HILOG_COMM_INFO("move session:%{public}u failed,sink name is empty.", sinkInputId);
+        HILOG_COMM_INFO("[CheckMoveSinkInput]move session:%{public}u failed,sink name is empty.", sinkInputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sinkInputId, HPAE_STREAM_CLASS_TYPE_PLAY,
             rendererIdSinkNameMap_[sinkInputId], sinkName, "sink name is empty");
         return false;
     }
     std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(sinkName);
     if (rendererManager == nullptr || !rendererManager->IsInit()) {
-        HILOG_COMM_INFO("move session:%{public}u failed, can not find sink:%{public}s or sink is not open.",
-            sinkInputId, sinkName.c_str());
+        HILOG_COMM_INFO("[CheckMoveSinkInput]move session:%{public}u failed, can not find sink:%{public}s "
+            "or sink is not open.", sinkInputId, GetEncryptStr(sinkName).c_str());
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sinkInputId, HPAE_STREAM_CLASS_TYPE_PLAY,
             rendererIdSinkNameMap_[sinkInputId], sinkName, "dest sink is not open");
         return false;
     }
     if (!rendererIdStreamInfoMap_[sinkInputId].streamInfo.isMoveAble) {
-        HILOG_COMM_INFO("move session:%{public}u failed,session is not moveable.", sinkInputId);
+        HILOG_COMM_INFO("[CheckMoveSinkInput]move session:%{public}u failed,session is not moveable.", sinkInputId);
         HpaeStreamMoveMonitor::ReportStreamMoveException(stream.uid, sinkInputId, HPAE_STREAM_CLASS_TYPE_PLAY,
             rendererIdSinkNameMap_[sinkInputId], sinkName, "session is not moveable");
         return false;
@@ -921,8 +991,6 @@ int32_t HpaeManager::MoveSinkInputByIndexOrName(uint32_t sinkInputId, uint32_t s
 
         std::string name = rendererIdSinkNameMap_[sinkInputId];
         if (sinkName == name) {
-            HILOG_COMM_INFO("sink:%{public}s is the same, no need move session:%{public}u", sinkName.c_str(),
-                sinkInputId);
             if (auto serviceCallback = serviceCallback_.lock()) {
                 serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
             }
@@ -930,8 +998,8 @@ int32_t HpaeManager::MoveSinkInputByIndexOrName(uint32_t sinkInputId, uint32_t s
         }
 
         std::shared_ptr<IHpaeRendererManager> oldRendererManager = GetRendererManagerById(sinkInputId);
-        AUDIO_INFO_LOG("start move session:%{public}u, [%{public}s] --> [%{public}s],state:%{public}d",
-            sinkInputId, name.c_str(), sinkName.c_str(), rendererIdStreamInfoMap_[sinkInputId].state);
+        AUDIO_INFO_LOG("start move session:%{public}u, [%{public}s] --> [%{public}s],state:%{public}d", sinkInputId,
+            GetEncryptStr(name).c_str(), GetEncryptStr(sinkName).c_str(), rendererIdStreamInfoMap_[sinkInputId].state);
         movingIds_.emplace(sinkInputId, rendererIdStreamInfoMap_[sinkInputId].state);
         oldRendererManager->MoveStream(sinkInputId, sinkName);
     };
@@ -1003,12 +1071,13 @@ void HpaeManager::RegisterHandler(HpaeMsgCode cmdID, void (HpaeManager::*func)(A
     };
 }
 
-bool HpaeManager::MovingSinkStateChange(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode>& sinkInput)
+bool HpaeManager::MovingSinkStateChange(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &sinkInput)
 {
     if (movingIds_.find(sessionId) != movingIds_.end()) {
         if (movingIds_[sessionId] == HPAE_SESSION_RELEASED) {
             rendererIdSinkNameMap_.erase(sessionId);
             rendererIdStreamInfoMap_.erase(sessionId);
+            DequeuePendingTransition(sessionId);
             if (auto serviceCallback = serviceCallback_.lock()) {
                 serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
             }
@@ -1028,14 +1097,15 @@ bool HpaeManager::MovingSinkStateChange(uint32_t sessionId, const std::shared_pt
 void HpaeManager::HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> sinkInputNode, std::string sinkName)
 {
     uint32_t sessionId = sinkInputNode->GetNodeInfo().sessionId;
-    AUDIO_INFO_LOG("handle move session:%{public}u to new sink:%{public}s", sessionId, sinkName.c_str());
+    AUDIO_INFO_LOG("handle move session:%{public}u to new sink:%{public}s",
+        sessionId, GetEncryptStr(sinkName).c_str());
     if (MovingSinkStateChange(sessionId, sinkInputNode)) {
         return;
     }
     std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(sinkName);
     if (rendererManager == nullptr) {
         AUDIO_ERR_LOG("handle move session:%{public}u failed,can not find sink by name:%{public}s",
-            sessionId, sinkName.c_str());
+            sessionId, GetEncryptStr(sinkName).c_str());
         if (auto serviceCallback = serviceCallback_.lock()) {
             serviceCallback->OnMoveSinkInputByIndexOrNameCb(ERROR_INVALID_PARAM);
         }
@@ -1095,27 +1165,37 @@ void HpaeManager::HandleMoveSourceOutput(HpaeCaptureMoveInfo moveInfo, std::stri
     }
 }
 
+std::vector<std::shared_ptr<HpaeSinkInputNode>> HpaeManager::GetPerferSinkInputs(
+    const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs)
+{
+    std::vector<std::shared_ptr<HpaeSinkInputNode>> results;
+    for (const auto &it : sinkInputs) {
+        if (it == nullptr) {
+            continue;
+        }
+        uint32_t sessionId = it->GetNodeInfo().sessionId;
+        if (MovingSinkStateChange(sessionId, it)) {
+            continue;
+        }
+        results.emplace_back(it);
+    }
+    return results;
+}
+
 void HpaeManager::HandleMoveAllSinkInputs(
     std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs, std::string sinkName, MoveSessionType moveType)
 {
-    AUDIO_INFO_LOG("handle move session count:%{public}zu to name:%{public}s", sinkInputs.size(), sinkName.c_str());
-    if (moveType == MOVE_PREFER) {
-        for (auto it = sinkInputs.begin(); it != sinkInputs.end();) {
-            CHECK_AND_CONTINUE_LOG(*it, "sinkInput is nullptr");
-            uint32_t sessionId = (*it)->GetNodeInfo().sessionId;
-            if (MovingSinkStateChange(sessionId, *it)) {
-                sinkInputs.erase(it);
-                continue;
-            }
-            it++;
-        }
+    AUDIO_INFO_LOG("handle move session count:%{public}zu to name:%{public}s",
+        sinkInputs.size(), GetEncryptStr(sinkName).c_str());
+    if (moveType != MOVE_ALL) {
+        sinkInputs = GetPerferSinkInputs(sinkInputs);
     }
     if (sinkName.empty()) {
-        AUDIO_INFO_LOG("sink name is empty, move to default sink:%{public}s", defaultSink_.c_str());
+        AUDIO_INFO_LOG("sink name is empty, move to default sink:%{public}s", GetEncryptStr(defaultSink_).c_str());
         sinkName = defaultSink_;
     }
     if (!SafeGetMap(rendererManagerMap_, sinkName)) {
-        AUDIO_WARNING_LOG("can not find sink: %{public}s", sinkName.c_str());
+        AUDIO_WARNING_LOG("can not find sink: %{public}s", GetEncryptStr(sinkName).c_str());
         if (moveType == MOVE_PREFER) {
             if (auto serviceCallback = serviceCallback_.lock()) {
                 serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[sinkName]);
@@ -1134,6 +1214,7 @@ void HpaeManager::HandleMoveAllSinkInputs(
             sinkInputs_[sessionId].sinkName = sinkName;
         }
     }
+
     if (moveType == MOVE_PREFER) {
         if (auto serviceCallback = serviceCallback_.lock()) {
             serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[sinkName]);
@@ -1141,9 +1222,13 @@ void HpaeManager::HandleMoveAllSinkInputs(
     }
 }
 
-void HpaeManager::HandleMoveAllSourceOutputs(const std::vector<HpaeCaptureMoveInfo> moveInfos, std::string sourceName)
+void HpaeManager::HandleMoveAllSourceOutputs(std::vector<HpaeCaptureMoveInfo> moveInfos, std::string sourceName,
+    MoveSessionType moveType)
 {
     AUDIO_INFO_LOG("handle move session count:%{public}zu to name:%{public}s", moveInfos.size(), sourceName.c_str());
+    if (moveType != MOVE_ALL) {
+        moveInfos = GetUsedMoveInfos(moveInfos);
+    }
     if (sourceName.empty()) {
         AUDIO_INFO_LOG("source is empty, move to default source:%{public}s", defaultSource_.c_str());
         sourceName = defaultSource_;
@@ -1165,7 +1250,7 @@ void HpaeManager::HandleMoveAllSourceOutputs(const std::vector<HpaeCaptureMoveIn
 void HpaeManager::HandleMoveSessionFailed(
     HpaeStreamClassType streamClassType, uint32_t sessionId, MoveSessionType moveType, std::string name)
 {
-    AUDIO_INFO_LOG("handle move session:%{public}u failed to %{public}s", sessionId, name.c_str());
+    AUDIO_INFO_LOG("handle move session:%{public}u failed to %{public}s", sessionId, GetEncryptStr(name).c_str());
     movingIds_.erase(sessionId);
     if (moveType != MOVE_SINGLE) {
         return;
@@ -1229,8 +1314,7 @@ void HpaeManager::UpdateStatus(const std::weak_ptr<IStreamStatusCallback> &callb
 void HpaeManager::HandleDumpSinkInfo(std::string deviceName, std::string dumpStr)
 {
     AUDIO_INFO_LOG("deviceName:%{public}s dumpStr:%{public}s",
-        deviceName.c_str(),
-        dumpStr.c_str());
+        GetEncryptStr(deviceName).c_str(), dumpStr.c_str());
     if (auto ptr = dumpCallback_.lock()) {
         ptr->OnDumpSinkInfoCb(dumpStr, SUCCESS);
     }
@@ -1239,8 +1323,7 @@ void HpaeManager::HandleDumpSinkInfo(std::string deviceName, std::string dumpStr
 void HpaeManager::HandleDumpSourceInfo(std::string deviceName, std::string dumpStr)
 {
     AUDIO_INFO_LOG("deviceName:%{public}s dumpStr:%{public}s",
-        deviceName.c_str(),
-        dumpStr.c_str());
+        GetEncryptStr(deviceName).c_str(), dumpStr.c_str());
     if (auto ptr = dumpCallback_.lock()) {
         ptr->OnDumpSourceInfoCb(dumpStr, SUCCESS);
     }
@@ -1248,7 +1331,8 @@ void HpaeManager::HandleDumpSourceInfo(std::string deviceName, std::string dumpS
 
 void HpaeManager::HandleReloadDeviceResult(std::string deviceName, int32_t result)
 {
-    HILOG_COMM_INFO("deviceName:%{public}s result:%{public}d", deviceName.c_str(), result);
+    HILOG_COMM_INFO("[HandleReloadDeviceResult]deviceName:%{public}s result:%{public}d",
+        GetEncryptStr(deviceName).c_str(), result);
     auto serviceCallback = serviceCallback_.lock();
     if (serviceCallback && result == SUCCESS) {
         if (sinkNameSinkIdMap_.find(deviceName) != sinkNameSinkIdMap_.end()) {
@@ -1256,13 +1340,13 @@ void HpaeManager::HandleReloadDeviceResult(std::string deviceName, int32_t resul
         } else if (sourceNameSourceIdMap_.find(deviceName) != sourceNameSourceIdMap_.end()) {
             serviceCallback->OnReloadAudioPortCb(sourceNameSourceIdMap_[deviceName]);
         } else {
-            AUDIO_ERR_LOG("device:%{public}s is not exist.", deviceName.c_str());
+            AUDIO_ERR_LOG("device:%{public}s is not exist.", GetEncryptStr(deviceName).c_str());
             serviceCallback->OnReloadAudioPortCb(SINK_INVALID_ID);
         }
     } else if (serviceCallback) {
         serviceCallback->OnReloadAudioPortCb(SINK_INVALID_ID);
         AUDIO_INFO_LOG("deviceName:%{public}s result:%{public}d error",
-            deviceName.c_str(), result);
+            GetEncryptStr(deviceName).c_str(), result);
     } else {
         AUDIO_INFO_LOG("OnReloadAudioPortCb is nullptr");
     }
@@ -1270,7 +1354,7 @@ void HpaeManager::HandleReloadDeviceResult(std::string deviceName, int32_t resul
 
 void HpaeManager::HandleInitDeviceResult(std::string deviceName, int32_t result)
 {
-    AUDIO_INFO_LOG("deviceName:%{public}s result:%{public}d ", deviceName.c_str(), result);
+    AUDIO_INFO_LOG("deviceName:%{public}s result:%{public}d ", GetEncryptStr(deviceName).c_str(), result);
     auto serviceCallback = serviceCallback_.lock();
     if (serviceCallback && result == SUCCESS) {
         if (sinkNameSinkIdMap_.find(deviceName) != sinkNameSinkIdMap_.end()) {
@@ -1278,15 +1362,14 @@ void HpaeManager::HandleInitDeviceResult(std::string deviceName, int32_t result)
         } else if (sourceNameSourceIdMap_.find(deviceName) != sourceNameSourceIdMap_.end()) {
             serviceCallback->OnOpenAudioPortCb(sourceNameSourceIdMap_[deviceName]);
         } else {
-            AUDIO_ERR_LOG("device:%{public}s is not exist.", deviceName.c_str());
+            AUDIO_ERR_LOG("device:%{public}s is not exist.", GetEncryptStr(deviceName).c_str());
             serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
+            DeleteAudioport(deviceName);
         }
     } else if (serviceCallback) {
         serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
         AUDIO_INFO_LOG("HandleInitDeviceResult deviceName:%{public}s "
-                       "result:%{public}d error",
-            deviceName.c_str(),
-            result);
+            "result:%{public}d error", GetEncryptStr(deviceName).c_str(), result);
     } else {
         AUDIO_INFO_LOG("OnOpenAudioPortCb is nullptr");
     }
@@ -1318,16 +1401,18 @@ uint64_t HpaeManager::ProcessPendingTransitionsAndGetNextDelay()
 {
     constexpr auto timeout = std::chrono::milliseconds(DEFAULT_PAUSE_STREAM_TIME_IN_MS);
     const auto now = std::chrono::high_resolution_clock::now();
+    uint64_t sleepTime = 0;
     while (!pendingTransitionsTracker_.empty()) {
         auto front = pendingTransitionsTracker_.front();
         auto elapsed = now - front.time;
-        if (elapsed >= timeout) {
+        if (elapsed >= timeout ||
+            (sleepTime = std::chrono::duration_cast<std::chrono::milliseconds>(timeout - elapsed).count()) == 0) {
             AUDIO_INFO_LOG("sessionid:%{public}u status:%{public}d operation:%{public}d",
                 front.sessionId, front.state, front.operation);
             pendingTransitionsTracker_.pop_front();
             HandleUpdateStatus(HPAE_STREAM_CLASS_TYPE_PLAY, front.sessionId, front.state, front.operation);
         } else {
-            return std::chrono::duration_cast<std::chrono::milliseconds>(timeout - elapsed).count();
+            return sleepTime;
         }
     }
     return 0;
@@ -1349,6 +1434,16 @@ void HpaeManager::DequeuePendingTransition(uint32_t sessionId)
 
 void HpaeManager::EnqueuePendingTransition(uint32_t sessionId, HpaeSessionState state, IOperation operation)
 {
+    auto it = pendingTransitionsTracker_.begin();
+    while (it != pendingTransitionsTracker_.end()) {
+        if (it->sessionId == sessionId) {
+            AUDIO_INFO_LOG("repeats sessionid:%{public}u", sessionId);
+            HandleUpdateStatus(HPAE_STREAM_CLASS_TYPE_PLAY, it->sessionId, it->state, it->operation);
+            break;
+        } else {
+            ++it;
+        }
+    }
     pendingTransitionsTracker_.push_back({sessionId, state, operation, std::chrono::high_resolution_clock::now()});
 }
 
@@ -1356,20 +1451,21 @@ void HpaeManager::EnqueuePendingTransition(uint32_t sessionId, HpaeSessionState 
 int32_t HpaeManager::CreateStream(const HpaeStreamInfo &streamInfo)
 {
     auto request = [this, streamInfo]() {
-        AUDIO_INFO_LOG("streamType is %{public}d sessionId %{public}u sourceType is %{public}d",
-            streamInfo.streamType,
-            streamInfo.sessionId,
-            streamInfo.sourceType);
+        AUDIO_INFO_LOG("streamType is %{public}d sessionId %{public}u sourceType is %{public}d,"
+            "channels:%{public}u,rate:%{public}u", streamInfo.streamType, streamInfo.sessionId,
+            streamInfo.sourceType, streamInfo.channels,
+            streamInfo.customSampleRate == 0 ? streamInfo.samplingRate : streamInfo.customSampleRate);
         if (INNER_SOURCE_TYPE_SET.count(streamInfo.sourceType) != 0) {
             return CreateStreamForCapInner(streamInfo);
         } else if (streamInfo.streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
             std::string deviceName = streamInfo.deviceName == "" ? defaultSink_ : streamInfo.deviceName;
-            AUDIO_INFO_LOG("devicename:%{public}s, sessionId:%{public}u", deviceName.c_str(), streamInfo.sessionId);
+            AUDIO_INFO_LOG("devicename:%{public}s, sessionId:%{public}u",
+                GetEncryptStr(deviceName).c_str(), streamInfo.sessionId);
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, deviceName),
-                "can not find sink[%{public}s] in rendererManagerMap_",
-                deviceName.c_str());
+                "can not find sink[%{public}s] in rendererManagerMap_", GetEncryptStr(deviceName).c_str());
+            int32_t ret = rendererManagerMap_[deviceName]->CreateStream(streamInfo);
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Create stream:%{public}i failed.", streamInfo.sessionId);
             rendererIdSinkNameMap_[streamInfo.sessionId] = deviceName;
-            rendererManagerMap_[deviceName]->CreateStream(streamInfo);
             rendererIdStreamInfoMap_[streamInfo.sessionId].streamInfo = streamInfo;
             rendererIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_NEW;
             AddStreamToCollection(streamInfo, deviceName);
@@ -1377,10 +1473,10 @@ int32_t HpaeManager::CreateStream(const HpaeStreamInfo &streamInfo)
             std::string deviceName = streamInfo.deviceName == "" ? defaultSource_ : streamInfo.deviceName;
             AUDIO_INFO_LOG("source:%{public}s, sessionId:%{public}u", deviceName.c_str(), streamInfo.sessionId);
             CHECK_AND_RETURN_LOG(SafeGetMap(capturerManagerMap_, deviceName),
-                "can not find source[%{public}s] in capturerManagerMap_",
-                deviceName.c_str());
+                "can not find source[%{public}s] in capturerManagerMap_", deviceName.c_str());
+            int32_t ret = capturerManagerMap_[deviceName]->CreateStream(streamInfo);
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Create stream:%{public}i failed.", streamInfo.sessionId);
             capturerIdSourceNameMap_[streamInfo.sessionId] = deviceName;
-            capturerManagerMap_[deviceName]->CreateStream(streamInfo);
             capturerIdStreamInfoMap_[streamInfo.sessionId].streamInfo = streamInfo;
             capturerIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_NEW;
             AddStreamToCollection(streamInfo, deviceName);
@@ -1502,6 +1598,7 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
             rendererIdStreamInfoMap_.erase(sessionId);
             sinkInputs_.erase(sessionId);
             idPreferSinkNameMap_.erase(sessionId);
+            DequeuePendingTransition(sessionId);
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD) {
             DestroyCapture(sessionId);
             capturerIdSourceNameMap_.erase(sessionId);
@@ -1550,9 +1647,9 @@ int32_t HpaeManager::Start(HpaeStreamClassType streamClassType, uint32_t session
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Start sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->Start(sessionId);
             rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_RUNNING;
             UpdateStatus(rendererIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STARTED, sessionId);
@@ -1596,14 +1693,14 @@ int32_t HpaeManager::StartWithSyncId(HpaeStreamClassType streamClassType, uint32
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer StartWithSyncId sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->StartWithSyncId(sessionId, syncId);
             rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_RUNNING;
             UpdateStatus(rendererIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STARTED, sessionId);
         } else {
-            AUDIO_WARNING_LOG("StartWithSyncId can not find sessionId streamClassType  %{public}d,"
+            AUDIO_WARNING_LOG("StartWithSyncId can not find sessionId streamClassType %{public}d,"
                 "sessionId %{public}u, syncId: %{public}d",
                 streamClassType, sessionId, syncId);
         }
@@ -1626,12 +1723,12 @@ int32_t HpaeManager::Pause(HpaeStreamClassType streamClassType, uint32_t session
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Pause sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->Pause(sessionId);
-            rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_PAUSING;
             EnqueuePendingTransition(sessionId, HPAE_SESSION_PAUSED, OPERATION_PAUSED);
+            rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_PAUSING;
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
                    capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
             AUDIO_INFO_LOG("capturer Pause sessionId: %{public}u deviceName:%{public}s",
@@ -1669,9 +1766,9 @@ int32_t HpaeManager::Flush(HpaeStreamClassType streamClassType, uint32_t session
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Flush sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->Flush(sessionId);
             UpdateStatus(rendererIdStreamInfoMap_[sessionId].statusCallback, OPERATION_FLUSHED, sessionId);
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
@@ -1712,9 +1809,9 @@ int32_t HpaeManager::Drain(HpaeStreamClassType streamClassType, uint32_t session
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Drain sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->Drain(sessionId);
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
                    capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
@@ -1753,12 +1850,12 @@ int32_t HpaeManager::Stop(HpaeStreamClassType streamClassType, uint32_t sessionI
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Stop sessionId: %{public}u deviceName:%{public}s",
-                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->Stop(sessionId);
-            rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_STOPPING;
             EnqueuePendingTransition(sessionId, HPAE_SESSION_STOPPED, OPERATION_STOPPED);
+            rendererIdStreamInfoMap_[sessionId].state = HPAE_SESSION_STOPPING;
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
                    capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
             AUDIO_INFO_LOG("capturer Stop sessionId: %{public}u deviceName:%{public}s",
@@ -1797,8 +1894,7 @@ int32_t HpaeManager::RegisterStatusCallback(HpaeStreamClassType streamClassType,
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer RegisterStatusCallback sessionId: %{public}u deviceName:%{public}s",
-                sessionId,
-                rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererIdStreamInfoMap_[sessionId].statusCallback = callback;
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
                    capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
@@ -1824,8 +1920,7 @@ int32_t HpaeManager::RegisterReadCallback(uint32_t sessionId, const std::weak_pt
         AUDIO_INFO_LOG("RegisterReadCallback sessionId %{public}u", sessionId);
         if (capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
             AUDIO_INFO_LOG("capturer RegisterReadCallback sessionId: %{public}u deviceName:%{public}s",
-                sessionId,
-                capturerIdSourceNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(capturerIdSourceNameMap_[sessionId]).c_str());
             if (INNER_SOURCE_TYPE_SET.count(capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType) != 0) {
                 CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, capturerIdSourceNameMap_[sessionId]),
                     "cannot find device:%{public}s", capturerIdSourceNameMap_[sessionId].c_str());
@@ -1856,7 +1951,7 @@ int32_t HpaeManager::SetClientVolume(uint32_t sessionId, float volume)
         AUDIO_INFO_LOG("SetClientVolume sessionId %{public}u %{public}f", sessionId, volume);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->SetClientVolume(sessionId, volume);
         } else {
             AUDIO_WARNING_LOG("SetClientVolume can not find sessionId, sessionId %{public}u", sessionId);
@@ -1872,7 +1967,7 @@ int32_t HpaeManager::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
         AUDIO_INFO_LOG("SetLoudnessGain sessionId %{public}u %{public}f", sessionId, loudnessGain);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->SetLoudnessGain(sessionId, loudnessGain);
         } else {
             AUDIO_WARNING_LOG("SetLoudnessGain can not find sessionId, sessionId %{public}u", sessionId);
@@ -1888,7 +1983,7 @@ int32_t HpaeManager::SetRate(uint32_t sessionId, int32_t rate)
         AUDIO_INFO_LOG("SetRate sessionId %{public}u %{public}d", sessionId, rate);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->SetRate(sessionId, rate);
         } else {
             AUDIO_WARNING_LOG("SetRate can not find sessionId, sessionId %{public}u", sessionId);
@@ -1904,7 +1999,7 @@ int32_t HpaeManager::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
         AUDIO_INFO_LOG("SetAudioEffectMode sessionId %{public}u %{public}d", sessionId, effectMode);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->SetAudioEffectMode(sessionId, effectMode);
         } else {
             AUDIO_WARNING_LOG("SetAudioEffectMode can not find sessionId, sessionId %{public}u", sessionId);
@@ -1924,7 +2019,7 @@ int32_t HpaeManager::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
     auto request = [this, sessionId, privacyType]() {
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->SetPrivacyType(sessionId, privacyType);
         } else {
             AUDIO_WARNING_LOG("SetPrivacyType can not find sessionId, sessionId %{public}u", sessionId);
@@ -1945,10 +2040,9 @@ int32_t HpaeManager::RegisterWriteCallback(uint32_t sessionId, const std::weak_p
         AUDIO_INFO_LOG("RegisterWriteCallback sessionId %{public}u", sessionId);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer RegisterWriteCallback sessionId: %{public}u deviceName:%{public}s",
-                sessionId,
-                rendererIdSinkNameMap_[sessionId].c_str());
+                sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->RegisterWriteCallback(sessionId, callback);
         } else {
             AUDIO_WARNING_LOG("RegisterWriteCallback can not find sessionId, sessionId %{public}u", sessionId);
@@ -1995,7 +2089,7 @@ int32_t HpaeManager::UpdateSpatializationState(uint32_t sessionId, bool spatiali
             headTrackingEnabled);
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->UpdateSpatializationState(
                 sessionId, spatializationEnabled, headTrackingEnabled);
         } else {
@@ -2011,7 +2105,7 @@ int32_t HpaeManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
     auto request = [this, sessionId, maxLength]() {
         if (rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
-                "cannot find device:%{public}s", rendererIdSinkNameMap_[sessionId].c_str());
+                "cannot find device:%{public}s", GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->UpdateMaxLength(sessionId, maxLength);
         } else {
             AUDIO_WARNING_LOG("UpdateMaxLength can not find sessionId, sessionId %{public}u", sessionId);
@@ -2070,7 +2164,7 @@ int32_t HpaeManager::GetSessionInfo(
 std::shared_ptr<IHpaeRendererManager> HpaeManager::GetRendererManagerByName(const std::string &sinkName)
 {
     if (!SafeGetMap(rendererManagerMap_, sinkName)) {
-        AUDIO_WARNING_LOG("can not find sinkName: %{public}s ", sinkName.c_str());
+        AUDIO_WARNING_LOG("can not find sinkName: %{public}s ", GetEncryptStr(sinkName).c_str());
         return nullptr;
     }
     return rendererManagerMap_[sinkName];
@@ -2116,10 +2210,13 @@ void HpaeManager::InitAudioEffectChainManager(const std::vector<EffectChain> &ef
 
 void HpaeManager::SetOutputDeviceSink(int32_t device, const std::string &sinkName)
 {
-    auto request = [this, device, sinkName]() {
-        HpaePolicyManager::GetInstance().SetOutputDeviceSink(device, sinkName);
+    ScheduleReportData(getpid(), gettid(), "audio_server");
+    HpaePolicyManager::GetInstance().SetOutputDeviceSink(device, sinkName);
+    UnscheduleReportData(getpid(), gettid(), "audio_server");
+    auto request = [this, sinkName]() {
         std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(sinkName);
-        CHECK_AND_RETURN_LOG(rendererManager, "can not find sink[%{public}s] in rendererManagerMap_", sinkName.c_str());
+        CHECK_AND_RETURN_LOG(rendererManager, "can not find sink[%{public}s] in rendererManagerMap_",
+            GetEncryptStr(sinkName).c_str());
         rendererManager->RefreshProcessClusterByDevice();
     };
     SendRequest(request, __func__);
@@ -2127,8 +2224,10 @@ void HpaeManager::SetOutputDeviceSink(int32_t device, const std::string &sinkNam
 
 int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatializationState)
 {
-    auto request = [spatializationState]() {
+    auto request = [this, spatializationState]() {
         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
+        adaptiveSpatialRenderingEnabled_ = spatializationState.adaptiveSpatialRenderingEnabled;
+        UpdateBypassSpatializationForStereo(bypassSpatializationForStereo_);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -2245,10 +2344,13 @@ void HpaeManager::UpdateParamExtra(const std::string &mainkey, const std::string
     SendRequest(request, __func__);
 }
 
-void HpaeManager::HandleRendererManager(const std::string &sinkName, const HpaeStreamInfo &streamInfo)
+bool HpaeManager::HandleRendererManager(const std::string &sinkName, const HpaeStreamInfo &streamInfo)
 {
     auto rendererManager = SafeGetMap(rendererManagerMap_, sinkName);
-    CHECK_AND_RETURN_LOG(rendererManager, "can not find sink[%{public}s] in rendererManagerMap_", sinkName.c_str());
+    CHECK_AND_RETURN_RET_LOG(rendererManager, false,
+        "can not find sink[%{public}s] in rendererManagerMap_", GetEncryptStr(sinkName).c_str());
+    CHECK_AND_RETURN_RET_LOG(rendererManager->IsInit(), false, "sink[%{public}s] is not init",
+        GetEncryptStr(sinkName).c_str());
     rendererManager->CreateStream(streamInfo);
     if (streamInfo.streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
         rendererIdSinkNameMap_[streamInfo.sessionId] = sinkName;
@@ -2257,6 +2359,7 @@ void HpaeManager::HandleRendererManager(const std::string &sinkName, const HpaeS
         capturerIdSourceNameMap_[streamInfo.sessionId] = sinkName;
         capturerIdStreamInfoMap_[streamInfo.sessionId] = {streamInfo, HPAE_SESSION_NEW};
     }
+    return true;
 }
 
 void HpaeManager::CreateStreamForCapInner(const HpaeStreamInfo &streamInfo)
@@ -2266,7 +2369,8 @@ void HpaeManager::CreateStreamForCapInner(const HpaeStreamInfo &streamInfo)
         return;
     }
     std::string deviceName = streamInfo.deviceName;
-    HandleRendererManager(deviceName, streamInfo);
+    bool isCreate = HandleRendererManager(deviceName, streamInfo);
+    CHECK_AND_RETURN(isCreate);
     AddStreamToCollection(streamInfo, deviceName);
     return;
 }
@@ -2391,7 +2495,7 @@ void HpaeManager::NotifyAccountsChanged()
     }
     std::string value = HpaePolicyManager::GetInstance().GetAudioParameter("primary", AudioParamKey::PARAM_KEY_STATE,
         "source_type_live_aec_supported");
-    HILOG_COMM_INFO("live_aec_supported: %{public}s", value.c_str());
+    HILOG_COMM_INFO("[IsAcousticEchoCancelerSupported]live_aec_supported: %{public}s", value.c_str());
     if (value == "true") {
         return true;
     }
@@ -2403,7 +2507,7 @@ void HpaeManager::LoadEffectLive()
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = ERROR;
     if (!settingProvider.CheckOsAccountReady()) {
-        HILOG_COMM_INFO("OS account not ready");
+        HILOG_COMM_INFO("[LoadEffectLive]OS account not ready");
     } else {
         std::string configValue;
         ret = settingProvider.GetStringValue("live_effect_enable", configValue, "system");
@@ -2414,7 +2518,7 @@ void HpaeManager::LoadEffectLive()
     }
     std::string state = HpaePolicyManager::GetInstance().GetAudioParameter(
         "primary", AudioParamKey::PARAM_KEY_STATE, "live_effect_supported");
-    HILOG_COMM_INFO("EffectLive %{public}s", effectLiveState_.c_str());
+    HILOG_COMM_INFO("[LoadEffectLive]EffectLive %{public}s", effectLiveState_.c_str());
     if (state != "true") {
         effectLiveState_ = "NoSupport";
         return;
@@ -2449,7 +2553,7 @@ bool HpaeManager::SetEffectLiveParameter(const std::vector<std::pair<std::string
     effectLiveState_ = paramValue;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     if (!settingProvider.CheckOsAccountReady()) {
-        HILOG_COMM_INFO("OS account not ready");
+        HILOG_COMM_INFO("[SetEffectLiveParameter]OS account not ready");
         return false;
     }
 
@@ -2532,22 +2636,255 @@ void HpaeManager::DeleteStreamVolumeToEffect(const std::string stringSessionID)
     SendRequest(request, __func__);
 }
 
+bool HpaeManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout)
+{
+    return HpaePolicyManager::GetInstance().IsChannelLayoutSupportedForDspEffect(channelLayout);
+}
+
 // interfaces for injector
 void HpaeManager::UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo)
-{}
+{
+    auto request = [this, sinkPortIndex, audioPortInfo] {
+        CHECK_AND_RETURN_LOG(sinkIdSinkNameMap_.find(sinkPortIndex) != sinkIdSinkNameMap_.end(),
+            "sinkPortIndex[%{public}u] not exit", sinkPortIndex);
+        std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+        auto rendererManager = SafeGetMap(rendererManagerMap_, sinkIdSinkNameMap_[sinkPortIndex]);
+        CHECK_AND_RETURN_LOG(rendererManager, "sink[%{public}s] is in wrong state",
+            GetEncryptStr(sinkIdSinkNameMap_[sinkPortIndex]).c_str());
+        HpaeSinkInfo sinkInfo;
+        int32_t ret = TransModuleInfoToHpaeSinkInfo(audioPortInfo, sinkInfo);
+        sinkInfo.auxSinkEnable = auxSinkEnable_;
+        if (ret != SUCCESS) {
+            return;
+        }
+        auto sinkOutputNode = SafeGetMap(sinkVirtualOutputNodeMap_, sinkPortIndex);
+        CHECK_AND_RETURN_LOG(sinkOutputNode, "reload injector failed, sinkOutputNode is null");
+        HpaeNodeInfo nodeInfo;
+        TransSinkInfoToNodeInfo(sinkInfo, rendererManager, nodeInfo);
+        sinkOutputNode->ReloadNode(nodeInfo);
+        rendererManager->ReloadRenderManager(sinkInfo, false);
+    };
+    SendRequest(request, __func__);
+}
 
 void HpaeManager::AddCaptureInjector(
     const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType)
-{}
+{
+    auto request = [this, sinkPortIndex, sourcePortIndex, sourceType] {
+        AUDIO_INFO_LOG("add injection from sink[%{public}u] to source[%{public}u]", sinkPortIndex, sourcePortIndex);
+        CHECK_AND_RETURN_LOG(sinkIdSinkNameMap_.find(sinkPortIndex) != sinkIdSinkNameMap_.end(),
+            "sinkPortIndex[%{public}u] not exit", sinkPortIndex);
+        std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+        auto rendererManager = SafeGetMap(rendererManagerMap_, sinkIdSinkNameMap_[sinkPortIndex]);
+        CHECK_AND_RETURN_LOG(rendererManager, "sink[%{public}s] is in wrong state",
+            sinkIdSinkNameMap_[sinkPortIndex].c_str());
+        CHECK_AND_RETURN_LOG(sourceIdSourceNameMap_.find(sourcePortIndex) != sourceIdSourceNameMap_.end(),
+            "sourcePortIndex[%{public}u] not exit", sourcePortIndex);
+        auto capturerManager = SafeGetMap(capturerManagerMap_, sourceIdSourceNameMap_[sourcePortIndex]);
+        CHECK_AND_RETURN_LOG(capturerManager, "source[%{public}s] is in wrong state",
+            sourceIdSourceNameMap_[sourcePortIndex].c_str());
+        capturerManager->AddCaptureInjector(sinkVirtualOutputNodeMap_[sinkPortIndex], sourceType);
+    };
+    SendRequest(request, __func__);
+}
 
 void HpaeManager::RemoveCaptureInjector(
     const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType)
-{}
+{
+    auto request = [this, sinkPortIndex, sourcePortIndex, sourceType] {
+        AUDIO_INFO_LOG("remove injection from sink[%{public}u] to source[%{public}u]", sinkPortIndex, sourcePortIndex);
+        CHECK_AND_RETURN_LOG(sinkIdSinkNameMap_.find(sinkPortIndex) != sinkIdSinkNameMap_.end(),
+            "sinkPortIndex[%{public}u] not exit", sinkPortIndex);
+        std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+        auto rendererManager = SafeGetMap(rendererManagerMap_, sinkIdSinkNameMap_[sinkPortIndex]);
+        CHECK_AND_RETURN_LOG(rendererManager, "sink[%{public}s] is in wrong state",
+            GetEncryptStr(sinkIdSinkNameMap_[sinkPortIndex]).c_str());
+        CHECK_AND_RETURN_LOG(sourceIdSourceNameMap_.find(sourcePortIndex) != sourceIdSourceNameMap_.end(),
+            "sourcePortIndex[%{public}u] not exit", sourcePortIndex);
+        auto capturerManager = SafeGetMap(capturerManagerMap_, sourceIdSourceNameMap_[sourcePortIndex]);
+        CHECK_AND_RETURN_LOG(capturerManager, "source[%{public}s] is in wrong state",
+            sourceIdSourceNameMap_[sourcePortIndex].c_str());
+        capturerManager->RemoveCaptureInjector(sinkVirtualOutputNodeMap_[sinkPortIndex], sourceType);
+    };
+    SendRequest(request, __func__);
+}
 
 int32_t HpaeManager::PeekAudioData(
     const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo)
 {
+    std::lock_guard<std::mutex> lock(sinkVirtualOutputNodeMapMutex_);
+    auto sinkVirtualOutputNode = SafeGetMap(sinkVirtualOutputNodeMap_, sinkPortIndex);
+    CHECK_AND_RETURN_RET_LOG(sinkVirtualOutputNode != nullptr, ERROR_INVALID_PARAM,
+        "sinkPort[%{public}u] not exit", sinkPortIndex);
+    return sinkVirtualOutputNode->PeekAudioData(buffer, bufferSize, streamInfo);
+}
+
+void HpaeManager::DeleteRendererManager(const std::string &name)
+{
+    if (name == VIRTUAL_INJECTOR) {
+        sinkVirtualOutputNodeMap_.erase(sinkNameSinkIdMap_[name]);
+    }
+    rendererManagerMap_.erase(name);
+    sinkIdSinkNameMap_.erase(sinkNameSinkIdMap_[name]);
+    sinkNameSinkIdMap_.erase(name);
+}
+
+void HpaeManager::DeleteCaptureManager(const std::string &name)
+{
+    capturerManagerMap_.erase(name);
+    sourceIdSourceNameMap_.erase(sourceNameSourceIdMap_[name]);
+    sourceNameSourceIdMap_.erase(name);
+}
+
+void HpaeManager::DeleteAudioport(const std::string &name)
+{
+    if (sinkNameSinkIdMap_.find(name) != sinkNameSinkIdMap_.end()) {
+        DeleteRendererManager(name);
+    } else if (sourceNameSourceIdMap_.find(name) != sourceNameSourceIdMap_.end()) {
+        DeleteCaptureManager(name);
+    }
+}
+
+std::vector<HpaeCaptureMoveInfo> HpaeManager::GetUsedMoveInfos(std::vector<HpaeCaptureMoveInfo> &moveInfos)
+{
+    std::vector<HpaeCaptureMoveInfo> results;
+    results.reserve(moveInfos.size());
+    for (HpaeCaptureMoveInfo &moveInfo : moveInfos) {
+        uint32_t sessionId = moveInfo.sessionId;
+        if (movingIds_.find(sessionId) != movingIds_.end()) {
+            if (movingIds_[sessionId] == HPAE_SESSION_RELEASED) {
+                capturerIdSourceNameMap_.erase(sessionId);
+                capturerIdStreamInfoMap_.erase(sessionId);
+                movingIds_.erase(sessionId);
+                continue;
+            }
+            if (movingIds_[sessionId] != capturerIdStreamInfoMap_[sessionId].state) {
+                moveInfo.sessionInfo.state = movingIds_[sessionId];
+            }
+            movingIds_.erase(sessionId);
+        }
+        results.emplace_back(moveInfo);
+    }
+    return results;
+}
+
+std::vector<uint32_t> HpaeManager::GetAllRenderSession(const std::string &name)
+{
+    std::vector<uint32_t> sessionIds;
+    sessionIds.reserve(rendererIdSinkNameMap_.size());
+    for (const auto &renderIdMap : rendererIdSinkNameMap_) {
+        if (renderIdMap.second == name &&
+            rendererIdStreamInfoMap_.find(renderIdMap.first) != rendererIdStreamInfoMap_.end() &&
+            rendererIdStreamInfoMap_[renderIdMap.first].streamInfo.isMoveAble) {
+            sessionIds.emplace_back(renderIdMap.first);
+            movingIds_.emplace(renderIdMap.first, rendererIdStreamInfoMap_[renderIdMap.first].state);
+        }
+    }
+    return sessionIds;
+}
+
+std::vector<uint32_t> HpaeManager::GetAllCaptureSession(const std::string &name)
+{
+    std::vector<uint32_t> sessionIds;
+    sessionIds.reserve(capturerIdSourceNameMap_.size());
+    for (const auto &captureIdMap : capturerIdSourceNameMap_) {
+        if (captureIdMap.second == name &&
+            capturerIdStreamInfoMap_.find(captureIdMap.first) != capturerIdStreamInfoMap_.end()) {
+            sessionIds.emplace_back(captureIdMap.first);
+            movingIds_.emplace(captureIdMap.first, capturerIdStreamInfoMap_[captureIdMap.first].state);
+        }
+    }
+    return sessionIds;
+}
+
+void HpaeManager::UpdateCollaborativeProductId(const std::string &productId)
+{
+    auto request = [productId]() {
+        HpaePolicyManager::GetInstance().UpdateCollaborativeProductId(productId);
+    };
+
+    SendRequest(request, __func__);
+}
+
+void HpaeManager::LoadCollaborationConfig()
+{
+    auto request = []() {
+        HpaePolicyManager::GetInstance().LoadCollaborationConfig();
+    };
+
+    SendRequest(request, __func__);
+}
+
+std::shared_ptr<IHpaeRendererManager> HpaeManager::GetAuxiliaryRendererManager()
+{
+    std::shared_ptr<IHpaeRendererManager> btSpkManager = GetRendererManagerByName(BT_SINK_NAME);
+    std::shared_ptr<IHpaeRendererManager> usbSpkManager = GetRendererManagerByName(USB_SINK_NAME);
+    CHECK_AND_RETURN_RET(usbSpkManager != nullptr, btSpkManager);
+    CHECK_AND_RETURN_RET(btSpkManager != nullptr, usbSpkManager);
+    
+    bool isBtRunning = btSpkManager->IsRunning();
+    bool isUsbRunning = usbSpkManager->IsRunning();
+    CHECK_AND_RETURN_RET_LOG(isUsbRunning, btSpkManager, "get bt, usb not running");
+    CHECK_AND_RETURN_RET_LOG(isBtRunning, usbSpkManager, "get usb, usb running but bt not running");
+    AUDIO_INFO_LOG("get bt, both bt and usb are running");
+    return btSpkManager;
+}
+
+int32_t HpaeManager::SetAuxiliarySinkEnable(bool isEnabled)
+{
+    AUDIO_INFO_LOG("set to isEnabled:[%{public}s]", isEnabled ? "true" : "false");
+    auxSinkEnable_ = isEnabled;
+    
+    auto request = [this, isEnabled]() {
+        std::shared_ptr<IHpaeRendererManager> rendererManager = GetAuxiliaryRendererManager();
+        CHECK_AND_RETURN_LOG(rendererManager != nullptr, "can not find bt_speaker and usb_speaker");
+        rendererManager->SetAuxiliarySinkEnable(isEnabled);
+    };
+    SendRequest(request, __func__);
     return SUCCESS;
+}
+
+void HpaeManager::TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId)
+{
+    auto request = [this, streamClassType, sessionId]() {
+        AUDIO_INFO_LOG("Trigger apps uid update sessionId: %{public}u streamClassType:%{public}d",
+            sessionId, streamClassType);
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
+            rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
+            AUDIO_INFO_LOG("renderer apps uid update sessionId: %{public}u deviceName:%s",
+                sessionId, rendererIdSinkNameMap_[sessionId].c_str());
+            CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, rendererIdSinkNameMap_[sessionId]),
+                "cannot find device:%s", rendererIdSinkNameMap_[sessionId].c_str());
+            rendererManagerMap_[rendererIdSinkNameMap_[sessionId]]->TriggerAppsUidUpdate(sessionId);
+        } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+                   capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
+            AUDIO_INFO_LOG("capturer apps uid update sessionId: %{public}u deviceName:%s",
+                sessionId, capturerIdSourceNameMap_[sessionId].c_str());
+            CHECK_AND_RETURN_LOG(SafeGetMap(capturerManagerMap_, capturerIdSourceNameMap_[sessionId]),
+                "cannot find device:%{public}s", capturerIdSourceNameMap_[sessionId].c_str());
+            capturerManagerMap_[capturerIdSourceNameMap_[sessionId]]->TriggerAppsUidUpdate(sessionId);
+        } else {
+            AUDIO_WARNING_LOG("Can not find sessionId streamClassType  %{public}d, sessionId %{public}u",
+                streamClassType, sessionId);
+        }
+    };
+    SendRequest(request, __func__);
+}
+
+void HpaeManager::UpdateBypassSpatializationForStereo(bool bypass)
+{
+    bypassSpatializationForStereo_ = bypass;
+    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
+    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass && adaptiveSpatialRenderingEnabled_);
+}
+ 
+void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
+{
+    AUDIO_INFO_LOG("HpaeManager::HandleBypassSpatializationForStereo %{public}d", bypass);
+    auto request = [this, bypass]() {
+        UpdateBypassSpatializationForStereo(bypass);
+    };
+    SendRequest(request, __func__);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

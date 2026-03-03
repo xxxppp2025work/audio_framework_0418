@@ -37,7 +37,18 @@ AudioVolumeParser::AudioVolumeParser()
         {"ACCESSIBILITY", STREAM_ACCESSIBILITY},
         {"ULTRASONIC", STREAM_ULTRASONIC},
         {"SYSTEM", STREAM_SYSTEM},
-        {"APP", STREAM_APP}
+        {"APP", STREAM_APP},
+        {"SPEECH", STREAM_SPEECH},
+        {"VOICE_MESSAGE", STREAM_VOICE_MESSAGE},
+        {"VOICE_RING", STREAM_VOICE_RING},
+        {"NOTIFICATION", STREAM_NOTIFICATION},
+        {"GAME", STREAM_GAME},
+        {"MOVIE", STREAM_MOVIE},
+        {"NAVIGATION", STREAM_NAVIGATION},
+#ifdef MULTI_ALARM_LEVEL
+        {"ANNOUNCEMENT", STREAM_ANNOUNCEMENT},
+        {"EMERGENCY", STREAM_EMERGENCY}
+#endif
     };
 
     audioDeviceMap_ = {
@@ -76,7 +87,7 @@ int32_t AudioVolumeParser::ParseVolumeConfig(const char *path, StreamVolumeInfoM
     }
 
     while (curNode->IsNodeValid()) {
-        if (curNode->CompareName("volume_type")) {
+        if (curNode->CompareName("volume_type") || curNode->CompareName("volume_fix")) {
             ParseStreamInfos(curNode->GetCopyNode(), streamVolumeInfoMap);
             break;
         } else {
@@ -183,6 +194,11 @@ void AudioVolumeParser::ParseStreamInfos(std::shared_ptr<AudioXmlNode> curNode,
                 streamVolumeInfoMap[streamVolInfo->streamType] = streamVolInfo;
             }
         }
+        if (curNode->CompareName("volume_fix")) {
+            if (ParseVolumeFixInfo(curNode->GetCopyNode()) == AUDIO_OK) {
+                AUDIO_DEBUG_LOG("Parse VolumeFix:%{public}d ", VolumeUtils::IsVolumeFixEnable());
+            }
+        }
         curNode->MoveToNext();
     }
 }
@@ -222,6 +238,57 @@ int32_t AudioVolumeParser::ParseStreamVolumeInfoAttr(std::shared_ptr<AudioXmlNod
     AUDIO_DEBUG_LOG("defaultidx: %{public}d", streamVolInfo->defaultLevel);
 
     return AUDIO_OK;
+}
+
+int32_t AudioVolumeParser::ParseVolumeFixInfo(std::shared_ptr<AudioXmlNode> curNode)
+{
+    AUDIO_DEBUG_LOG("AudioVolumeParse::ParseVolumeFixInfo");
+    std::string pValueStr;
+    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("type", pValueStr) == SUCCESS,
+        ERR_INVALID_PARAM, "invalid type parameter");
+    std::string volumeFix;
+    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("enable", volumeFix) == SUCCESS,
+        ERR_INVALID_PARAM, "invalid enable parameter");
+    if (pValueStr == "VOLUME_FIX_ENABLE" && volumeFix == "1") {
+        VolumeUtils::SetVolumeFixEnable(true);
+        AUDIO_INFO_LOG("VolumeFix is enable");
+        // volumeFixEnable for volume 0 return 1, not mute
+        return ERR_NOT_SUPPORTED;
+    }
+    if (pValueStr == "LOWER_VOLUME_IN_CALL" && volumeFix == "1") {
+        ParseLowerVolumeInfo(curNode);
+    }
+    return AUDIO_OK;
+}
+
+void AudioVolumeParser::ParseLowerVolumeInfo(const std::shared_ptr<AudioXmlNode> &curNode)
+{
+    CHECK_AND_RETURN_LOG(curNode != nullptr, "curNode is nullptr");
+    auto child = curNode->GetChildrenNode();
+    while (child && child->IsNodeValid()) {
+        auto volumeInfo = std::make_shared<LowerVolumeInfo>();
+        if (child->CompareName("volume_type") && volumeInfo) {
+            std::string value;
+            child->GetProp("type", value);
+            if (audioStreamMap_.count(value) == 0) {
+                AUDIO_ERR_LOG("invalid type:%{public}s", value.c_str());
+                child->MoveToNext();
+                continue;
+            }
+            volumeInfo->streamType = audioStreamMap_[value];
+            child->GetProp("decibel", value);
+            StringConverterFloat(value, volumeInfo->duckedDb);
+            AUDIO_INFO_LOG("streamType: %{public}d, duckedDb: %{public}f",
+                volumeInfo->streamType, volumeInfo->duckedDb);
+            lowerVolumeInfos_[volumeInfo->streamType] = volumeInfo;
+        }
+        child->MoveToNext();
+    }
+}
+
+LowerVolumeInfoMap AudioVolumeParser::GetLowerVolumeInfoCfg()
+{
+    return lowerVolumeInfos_;
 }
 
 void AudioVolumeParser::ParseDeviceVolumeInfos(std::shared_ptr<AudioXmlNode> curNode,

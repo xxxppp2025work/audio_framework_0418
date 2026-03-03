@@ -51,7 +51,11 @@ static std::map<StreamUsage, std::string> USAGE_TO_STRING_MAP = {
     {STREAM_USAGE_VIDEO_COMMUNICATION, "VIDEO_COMMUNICATION"},
     {STREAM_USAGE_RANGING, "RANGING"},
     {STREAM_USAGE_VOICE_CALL_ASSISTANT, "VOICE_CALL_ASSISTANT"},
-    {STREAM_USAGE_VOICE_MODEM_COMMUNICATION, "VOICE_MODEM_COMMUNICATION"}
+    {STREAM_USAGE_VOICE_MODEM_COMMUNICATION, "VOICE_MODEM_COMMUNICATION"},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_USAGE_ANNOUNCEMENT, "ANNOUNCEMENT"},
+    {STREAM_USAGE_EMERGENCY, "EMERGENCY"},
+#endif
 };
 }
 
@@ -92,8 +96,8 @@ std::string ProcessConfig::DumpInnerCapConfig(const AudioPlaybackCaptureConfig &
             break;
     }
     temp << " " << config.filterOptions.pids.size() << " pids { ";
-    for (size_t i = 0; i < config.filterOptions.pids.size(); i++) {
-        temp << config.filterOptions.pids[i] << " ";
+    for (size_t j = 0; j < config.filterOptions.pids.size(); j++) {
+        temp << config.filterOptions.pids[j] << " ";
     }
     temp << "}";
     // silentCapture will not be dumped.

@@ -42,8 +42,8 @@ enum VADeviceType {
 
 struct VAAudioStreamProperty : public Parcelable {
     AudioEncodingType encoding_;
-    int32_t sampleRate_;
-    int32_t samplesPerCycle_;
+    uint32_t sampleRate_;
+    uint32_t samplesPerCycle_;
     AudioSampleFormat sampleFormat_;
     AudioChannelLayout channelLayout_;
 
@@ -52,8 +52,8 @@ struct VAAudioStreamProperty : public Parcelable {
     bool Marshalling(Parcel &parcel) const override
     {
         return parcel.WriteInt32(static_cast<int32_t>(encoding_)) &&
-            parcel.WriteInt32(sampleRate_) &&
-            parcel.WriteInt32(samplesPerCycle_) &&
+            parcel.WriteUint32(sampleRate_) &&
+            parcel.WriteUint32(samplesPerCycle_) &&
             parcel.WriteInt32(static_cast<uint8_t>(sampleFormat_)) &&
             parcel.WriteUint64(static_cast<uint64_t>(channelLayout_));
     }
@@ -61,8 +61,8 @@ struct VAAudioStreamProperty : public Parcelable {
     void UnmarshallingSelf(Parcel& parcel)
     {
         encoding_ = static_cast<AudioEncodingType>(parcel.ReadInt32());
-        sampleRate_ = parcel.ReadInt32();
-        samplesPerCycle_ = parcel.ReadInt32();
+        sampleRate_ = parcel.ReadUint32();
+        samplesPerCycle_ = parcel.ReadUint32();
         sampleFormat_ = static_cast<AudioSampleFormat>(parcel.ReadUint8());
         channelLayout_ = static_cast<AudioChannelLayout>(parcel.ReadUint64());
     }
@@ -170,9 +170,9 @@ struct VAInputStreamAttribute : public Parcelable {
 
 struct VASharedMemInfo : public Parcelable {
     int dataFd_;
-    int dataMemCapacity_;
+    uint32_t dataMemCapacity_;
     int statusFd_;
-    int statusMemCapacity_;
+    uint32_t statusMemCapacity_;
 
     VASharedMemInfo() = default;
 
@@ -180,18 +180,18 @@ struct VASharedMemInfo : public Parcelable {
     {
         MessageParcel &msgParcel = static_cast<MessageParcel &>(parcel);
         return msgParcel.WriteFileDescriptor(dataFd_) &&
-               msgParcel.WriteInt32(dataMemCapacity_) &&
+               msgParcel.WriteUint32(dataMemCapacity_) &&
                msgParcel.WriteFileDescriptor(statusFd_) &&
-               msgParcel.WriteInt32(statusMemCapacity_);
+               msgParcel.WriteUint32(statusMemCapacity_);
     }
 
     void UnmarshallingSelf(Parcel &parcel)
     {
         MessageParcel &msgParcel = static_cast<MessageParcel &>(parcel);
         dataFd_ = msgParcel.ReadFileDescriptor();
-        dataMemCapacity_ = msgParcel.ReadInt32();
+        dataMemCapacity_ = msgParcel.ReadUint32();
         statusFd_ = msgParcel.ReadFileDescriptor();
-        statusMemCapacity_ = msgParcel.ReadInt32();
+        statusMemCapacity_ = msgParcel.ReadUint32();
     }
 
     static VASharedMemInfo *Unmarshalling(Parcel &parcel)

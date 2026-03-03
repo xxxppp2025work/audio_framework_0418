@@ -21,9 +21,11 @@
 #include "i_stream.h"
 #include "audio_stream_info.h"
 #include "i_hpae_soft_link.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
+typedef std::chrono::high_resolution_clock::time_point TimePoint;
 class IWriteCallback {
 public:
     virtual int32_t OnWriteData(size_t length) = 0;
@@ -34,6 +36,8 @@ public:
 class IStreamCallback {
 public:
     virtual int32_t OnStreamData(AudioCallBackStreamInfo& callBackStremInfo) = 0;
+    virtual bool OnQueryUnderrun() { return false; };
+    virtual void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos){};
 };
 
 class IRendererStream : public IStream {
@@ -57,12 +61,13 @@ public:
     virtual int32_t GetMinimumBufferSize(size_t &minBufferSize) const = 0;
     virtual void GetByteSizePerFrame(size_t &byteSizePerFrame) const = 0;
     virtual void GetSpanSizePerFrame(size_t &spanSizeInFrame) const = 0;
+    virtual void AbortCallback(int32_t abortTimes) = 0;
 
     virtual int32_t SetOffloadMode(int32_t state, bool isAppBack) = 0;
     virtual int32_t UnsetOffloadMode() = 0;
     virtual int32_t GetOffloadApproximatelyCacheTime(uint64_t &timestamp, uint64_t &paWriteIndex,
         uint64_t &cacheTimeDsp, uint64_t &cacheTimePa) = 0;
-    virtual int32_t OffloadSetVolume(float volume) = 0;
+    virtual int32_t OffloadSetVolume() = 0;
     virtual int32_t SetOffloadDataCallbackState(int32_t state) = 0;
     virtual size_t GetWritableSize() = 0;
     virtual int32_t UpdateSpatializationState(bool spatializationEnabled, bool headTrackingEnabled) = 0;
@@ -75,6 +80,14 @@ public:
     virtual int32_t SetSpeed(float speed) = 0;
     virtual int32_t SetLoudnessGain(float loudnessGain) = 0;
     virtual void BlockStream() noexcept = 0;
+    virtual void SetSendDataEnabled(bool enabled) = 0;
+
+    virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) = 0;
+    virtual int32_t RegisterSinkLatencyFetcher(const std::function<int32_t (uint32_t &)> &fetcher)
+    {
+        return ERR_NOT_SUPPORTED;
+    }
+    virtual void TriggerAppsUidUpdate() { return; }
 };
 
 struct CaptureInfo {

@@ -58,12 +58,33 @@ public:
     int32_t SetSinkState(StreamManagerState sinkState);
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
     uint32_t GetLatency();
+    void NotifyStreamChangeToSink(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
+    int32_t SetAuxiliarySinkEnable(bool isEnabled);
+    void CheckAndSetCollDelayForRenderFrameFailed();
+    void SetCollaborationState(bool collaborationState);
+
 private:
     void HandleRemoteTiming();
     void HandlePaPower(HpaePcmBuffer *pcmBuffer);
     void HandleHapticParam(uint64_t syncTime);
+    bool ReadDataAndConvertFormat();
     InputPort<HpaePcmBuffer *> inputStream_;
-    std::vector<char> renderFrameData_;
+    std::vector<char, AlignedAllocator<char, 16>> renderFrameData_; // 16 for alignment in byte
+    
+    // only for auxiliarysink
+    int32_t GetAuxiliarySink(const std::string &deviceClass);
+    int32_t AuxiliarySinkInit();
+    int32_t AuxiliarySinkDeInit();
+    void RenderFrameForAuxiliarySink();
+    void UpdateAuxiliarySinkState(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state);
+    std::shared_ptr<IAudioRenderSink> auxiliarySink_ = nullptr;
+    std::atomic<bool> auxSinkEnable_ = false;
+    StreamManagerState auxSinkState_ = STREAM_MANAGER_NEW;
+    std::unordered_map<uint32_t, StreamUsage> sessionsWithAuxSinkInvalidFilter_;
+    std::unordered_map<uint32_t, StreamUsage> sessionsWithAuxSinkValidFilter_;
+    
     std::vector<float> interleveData_;
     std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;
     uint32_t renderId_ = HDI_INVALID_ID;
@@ -74,14 +95,20 @@ private:
     int64_t silenceDataUs_ = 0;
     bool isOpenPaPower_ = true;
     bool isDisplayPaPowerState_ = false;
+    uint32_t streamRunningNum_ = 0;
     bool isSyncIdSet_ = false;
     int32_t syncId_ = -1;
     uint32_t latency_ = 0;
     uint64_t renderFrameTimes_ = 0;
+    size_t outputSize_ = 0;
+    size_t currentSize_ = 0;
+    size_t renderSize_ = 0;
     HighResolutionTimer periodTimer_;
 #ifdef ENABLE_HOOK_PCM
     HighResolutionTimer intervalTimer_;
 #endif
+    std::atomic<size_t> collRenderFrameFailedCount_ = 0;
+    std::atomic<bool> collaborationState_ = false;
 };
 
 }  // namespace HPAE

@@ -24,7 +24,7 @@
 #include <thread>
 
 #include "audio_errors.h"
-#include "audio_common_log.h"
+#include "audio_engine_log.h"
 #include "audio_info.h"
 #include "audio_utils.h"
 #include <set>
@@ -68,13 +68,13 @@ int32_t ProAudioServiceAdapterImpl::ReloadAudioPort(const std::string &audioPort
     AUDIO_PRERELEASE_LOGI("Enter");
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::ReloadAudioPort", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] ReloadAudioPort timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     Trace trace("ReloadAudioPort");
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishReloadAudioPort_ = false;
     IHpaeManager::GetHpaeManager().ReloadAudioPort(audioModuleInfo);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishReloadAudioPort_;  // will be true when got notified.
     });
@@ -82,6 +82,7 @@ int32_t ProAudioServiceAdapterImpl::ReloadAudioPort(const std::string &audioPort
         AUDIO_ERR_LOG("Timeout");
         return ERROR;
     }
+    AUDIO_INFO_LOG("Leave");
     return AudioPortIndex_;
 }
 
@@ -90,13 +91,13 @@ int32_t ProAudioServiceAdapterImpl::OpenAudioPort(string audioPortName, const Au
     AUDIO_PRERELEASE_LOGI("Enter.");
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::OpenAudioPort", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] OpenAudioPort timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    lock_guard<mutex> lock(lock_);
     Trace trace("OpenAudioPort");
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishOpenAudioPort_ = false;
     IHpaeManager::GetHpaeManager().OpenAudioPort(audioModuleInfo);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishOpenAudioPort_;  // will be true when got notified.
     });
@@ -104,6 +105,7 @@ int32_t ProAudioServiceAdapterImpl::OpenAudioPort(string audioPortName, const Au
         AUDIO_ERR_LOG("Timeout");
         return ERROR;
     }
+    AUDIO_INFO_LOG("Leave");
     return AudioPortIndex_;
 }
 
@@ -116,14 +118,13 @@ int32_t ProAudioServiceAdapterImpl::CloseAudioPort(int32_t audioHandleIndex)
     AUDIO_INFO_LOG("AudioHandleIndex:%{public}d", audioHandleIndex);
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::CloseAudioPort", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] CloseAudioPort timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     Trace trace("CloseAudioPort");
     lock_guard<mutex> lock(lock_);
-
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishCloseAudioPort_ = false;
     IHpaeManager::GetHpaeManager().CloseAudioPort(audioHandleIndex);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishCloseAudioPort_;  // will be true when got notified.
     });
@@ -132,15 +133,25 @@ int32_t ProAudioServiceAdapterImpl::CloseAudioPort(int32_t audioHandleIndex)
         return ERROR;
     }
 
+    AUDIO_INFO_LOG("Leave");
     return SUCCESS;
 }
 
 int32_t ProAudioServiceAdapterImpl::SuspendAudioDevice(string &audioPortName, bool isSuspend)
 {
-    lock_guard<mutex> lock(lock_);
     Trace trace("SuspendAudioDevice");
+    lock_guard<mutex> lock(lock_);
     AUDIO_INFO_LOG("[%{public}s] : [%{public}d]", audioPortName.c_str(), isSuspend);
     IHpaeManager::GetHpaeManager().SuspendAudioDevice(audioPortName, isSuspend);
+    return SUCCESS;
+}
+
+int32_t ProAudioServiceAdapterImpl::StopAudioPort(const std::string &audioPortName)
+{
+    Trace trace("StopAudioPort");
+    lock_guard<mutex> lock(lock_);
+    AUDIO_INFO_LOG("StopAudioPort [%{public}s]", audioPortName.c_str());
+    IHpaeManager::GetHpaeManager().StopAudioPort(audioPortName);
     return SUCCESS;
 }
 
@@ -149,14 +160,14 @@ bool ProAudioServiceAdapterImpl::SetSinkMute(const std::string &sinkName, bool i
     AUDIO_INFO_LOG("[%{public}s] : [%{public}d] isSync [%{public}d]", sinkName.c_str(), isMute, isSync);
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::SetSinkMute", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] SetSinkMute timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    lock_guard<mutex> lock(lock_);
     Trace trace("SetSinkMute:" + sinkName + "isMute:" + std::to_string(isMute));
+    lock_guard<mutex> lock(lock_);
     if (isSync) {
+        std::unique_lock<std::mutex> waitLock(callbackMutex_);
         isFinishSetSinkMute_ = false;
         IHpaeManager::GetHpaeManager().SetSinkMute(sinkName, isMute, isSync);
-        std::unique_lock<std::mutex> waitLock(callbackMutex_);
         bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
             return isFinishSetSinkMute_;  // will be true when got notified.
         });
@@ -167,13 +178,14 @@ bool ProAudioServiceAdapterImpl::SetSinkMute(const std::string &sinkName, bool i
     } else {
         IHpaeManager::GetHpaeManager().SetSinkMute(sinkName, isMute, isSync);
     }
+    AUDIO_INFO_LOG("Leave");
     return SUCCESS;
 }
 
 int32_t ProAudioServiceAdapterImpl::SetDefaultSink(string name)
 {
-    lock_guard<mutex> lock(lock_);
     Trace trace("SetDefaultSink:" + name);
+    lock_guard<mutex> lock(lock_);
     IHpaeManager::GetHpaeManager().SetDefaultSink(name);
     AUDIO_INFO_LOG("[%{public}s]", name.c_str());
     return SUCCESS;
@@ -181,10 +193,10 @@ int32_t ProAudioServiceAdapterImpl::SetDefaultSink(string name)
 
 int32_t ProAudioServiceAdapterImpl::SetDefaultSource(string name)
 {
-    lock_guard<mutex> lock(lock_);
     Trace trace("SetDefaultSource:" + name);
+    lock_guard<mutex> lock(lock_);
     IHpaeManager::GetHpaeManager().SetDefaultSource(name);
-    AUDIO_INFO_LOG("[%{public}s]", name.c_str());
+    AUDIO_INFO_LOG("[%{public}s]", GetEncryptStr(name).c_str());
     return SUCCESS;
 }
 
@@ -193,13 +205,13 @@ std::vector<SinkInfo> ProAudioServiceAdapterImpl::GetAllSinks()
     AUDIO_INFO_LOG("Enter");
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::GetAllSinks", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] GetAllSinks timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    lock_guard<mutex> lock(lock_);
     Trace trace("GetAllSinks");
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAllSinks_ = false;
     IHpaeManager::GetHpaeManager().GetAllSinks();
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAllSinks_;  // will be true when got notified.
     });
@@ -207,13 +219,14 @@ std::vector<SinkInfo> ProAudioServiceAdapterImpl::GetAllSinks()
         AUDIO_ERR_LOG("Timeout");
         sinks_.clear();
     }
+    AUDIO_INFO_LOG("Leave");
     return sinks_;
 }
 
 std::vector<uint32_t> ProAudioServiceAdapterImpl::GetTargetSinks(std::string adapterName)
 {
-    std::vector<SinkInfo> sinkInfos = GetAllSinks();
     Trace trace("GetTargetSinks:" + adapterName);
+    std::vector<SinkInfo> sinkInfos = GetAllSinks();
     std::vector<uint32_t> targetSinkIds = {};
     for (size_t i = 0; i < sinkInfos.size(); i++) {
         if (sinkInfos[i].adapterName == adapterName) {
@@ -234,19 +247,17 @@ int32_t ProAudioServiceAdapterImpl::MoveSinkInputByIndexOrName(
     uint32_t sinkInputId, uint32_t sinkIndex, std::string sinkName)
 {
     AUDIO_INFO_LOG("sinkInputId %{public}d, sinkIndex %{public}d, sinkName %{public}s",
-        sinkInputId,
-        sinkIndex,
-        sinkName.c_str());
+        sinkInputId, sinkIndex, GetEncryptStr(sinkName).c_str());
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::MoveSinkInputByIndexOrName", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] MoveSinkInputByIndexOrName timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    lock_guard<mutex> lock(lock_);
     Trace trace("MoveSinkInputByIndexOrName: " + std::to_string(sinkInputId) + " index:" + std::to_string(sinkIndex) +
                 " sink:" + sinkName);
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishMoveSinkInputByIndexOrName_ = false;
     IHpaeManager::GetHpaeManager().MoveSinkInputByIndexOrName(sinkInputId, sinkIndex, sinkName);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishMoveSinkInputByIndexOrName_;  // will be true when got notified.
     });
@@ -267,14 +278,14 @@ int32_t ProAudioServiceAdapterImpl::MoveSourceOutputByIndexOrName(
         sourceName.c_str());
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::MoveSourceOutputByIndexOrName", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] MoveSourceOutputByIndexOrName timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    lock_guard<mutex> lock(lock_);
     Trace trace("MoveSourceOutputByIndexOrName: " + std::to_string(sourceOutputId) +
                 " index:" + std::to_string(sourceIndex) + " source:" + sourceName);
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishMoveSourceOutputByIndexOrName_ = false;
     IHpaeManager::GetHpaeManager().MoveSourceOutputByIndexOrName(sourceOutputId, sourceIndex, sourceName);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishMoveSourceOutputByIndexOrName_;  // will be true when got notified.
     });
@@ -289,10 +300,10 @@ int32_t ProAudioServiceAdapterImpl::SetSourceOutputMute(int32_t uid, bool setMut
 {
     AUDIO_INFO_LOG("Uid %{public}d, setMute %{public}d", uid, setMute);
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishSetSourceOutputMute_ = false;
     SourceOutputMuteStreamSet_ = 0;
     IHpaeManager::GetHpaeManager().SetSourceOutputMute(uid, setMute);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishSetSourceOutputMute_;  // will be true when got notified.
     });
@@ -300,6 +311,26 @@ int32_t ProAudioServiceAdapterImpl::SetSourceOutputMute(int32_t uid, bool setMut
         AUDIO_ERR_LOG("Timeout");
         return ERROR;
     }
+    AUDIO_INFO_LOG("Leave");
+    return SourceOutputMuteStreamSet_;
+}
+
+int32_t ProAudioServiceAdapterImpl::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
+{
+    AUDIO_INFO_LOG("sessionId %{public}d, setMute %{public}d", sessionId, setMute);
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    isFinishSetSourceOutputMute_ = false;
+    SourceOutputMuteStreamSet_ = 0;
+    IHpaeManager::GetHpaeManager().SetSourceOutputMuteByStreamId(sessionId, setMute);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishSetSourceOutputMute_;  // will be true when got notified.
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("Timeout");
+        return ERROR;
+    }
+    AUDIO_INFO_LOG("Leave");
     return SourceOutputMuteStreamSet_;
 }
 
@@ -308,12 +339,12 @@ std::vector<SinkInput> ProAudioServiceAdapterImpl::GetAllSinkInputs()
     AUDIO_INFO_LOG("Enter");
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::GetAllSinkInputs", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] GetAllSinkInputs timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAllSinkInputs_ = false;
     IHpaeManager::GetHpaeManager().GetAllSinkInputs();
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAllSinkInputs_;  // will be true when got notified.
     });
@@ -321,6 +352,7 @@ std::vector<SinkInput> ProAudioServiceAdapterImpl::GetAllSinkInputs()
         AUDIO_ERR_LOG("Timeout");
         sinkInputs_.clear();
     }
+    AUDIO_INFO_LOG("Leave");
     return sinkInputs_;
 }
 
@@ -329,12 +361,12 @@ std::vector<SourceOutput> ProAudioServiceAdapterImpl::GetAllSourceOutputs()
     AUDIO_INFO_LOG("Enter");
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::GetAllSourceOutputs", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
-            AUDIO_ERR_LOG("[xcollie] Timeout");
+            AUDIO_ERR_LOG("[xcollie] GetAllSourceOutputs timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAllSourceOutputs_ = false;
     IHpaeManager::GetHpaeManager().GetAllSourceOutputs();
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAllSourceOutputs_;  // will be true when got notified.
     });
@@ -342,6 +374,7 @@ std::vector<SourceOutput> ProAudioServiceAdapterImpl::GetAllSourceOutputs()
         AUDIO_ERR_LOG("Timeout");
         sourceOutputs_.clear();
     }
+    AUDIO_INFO_LOG("Leave");
     return sourceOutputs_;
 }
 
@@ -354,9 +387,9 @@ int32_t ProAudioServiceAdapterImpl::GetAudioEffectProperty(AudioEffectPropertyAr
 {
     AUDIO_INFO_LOG("Enter");
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAudioEffectPropertyV3_ = false;
     IHpaeManager::GetHpaeManager().GetAudioEffectProperty(propertyArray);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAudioEffectPropertyV3_;
     });
@@ -370,9 +403,9 @@ int32_t ProAudioServiceAdapterImpl::GetAudioEffectProperty(AudioEffectPropertyAr
 {
     AUDIO_INFO_LOG("Enter");
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAudioEffectProperty_ = false;
     IHpaeManager::GetHpaeManager().GetAudioEffectProperty(propertyArray);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAudioEffectProperty_;
     });
@@ -387,9 +420,9 @@ int32_t ProAudioServiceAdapterImpl::GetAudioEnhanceProperty(AudioEffectPropertyA
 {
     AUDIO_INFO_LOG("Enter");
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAudioEnhancePropertyV3_ = false;
     IHpaeManager::GetHpaeManager().GetAudioEnhanceProperty(propertyArray);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAudioEnhancePropertyV3_;
     });
@@ -404,9 +437,9 @@ int32_t ProAudioServiceAdapterImpl::GetAudioEnhanceProperty(AudioEnhanceProperty
 {
     AUDIO_INFO_LOG("Enter");
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishGetAudioEnhanceProperty_ = false;
     IHpaeManager::GetHpaeManager().GetAudioEnhanceProperty(propertyArray);
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetAudioEnhanceProperty_;
     });
@@ -559,6 +592,57 @@ int32_t ProAudioServiceAdapterImpl::SetSystemVolumeToEffect(AudioStreamType stre
     lock_guard<mutex> lock(lock_);
     IHpaeManager::GetHpaeManager().SetEffectSystemVolume(streamType, volume);
     return SUCCESS;
+}
+
+bool ProAudioServiceAdapterImpl::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout)
+{
+    lock_guard<mutex> lock(lock_);
+    return IHpaeManager::GetHpaeManager().IsChannelLayoutSupportedForDspEffect(channelLayout);
+}
+
+void ProAudioServiceAdapterImpl::AddCaptureInjector(const uint32_t &sinkPortIndex,
+    const uint32_t &sourcePortIndex, const SourceType &sourceType)
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().AddCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
+}
+
+void ProAudioServiceAdapterImpl::RemoveCaptureInjector(const uint32_t &sinkPortIndex,
+    const uint32_t &sourcePortIndex, const SourceType &sourceType)
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().RemoveCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
+}
+
+void ProAudioServiceAdapterImpl::UpdateAudioPortInfo(const uint32_t &sinkPortIndex,
+    const AudioModuleInfo &audioPortInfo)
+{
+    AUDIO_PRERELEASE_LOGI("Injector::Enter UpdateAudioPortInfo.");
+    AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::UpdateAudioPortInfo", HPAE_SERVICE_IMPL_TIMEOUT,
+        [](void *) {
+            AUDIO_ERR_LOG("[xcollie] Timeout");
+        }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    isFinishOpenAudioPort_ = false;
+    IHpaeManager::GetHpaeManager().UpdateAudioPortInfo(sinkPortIndex, audioPortInfo);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishOpenAudioPort_;  // will be true when got notified.
+    });
+    CHECK_AND_RETURN_LOG(stopWaiting, "TimeOut");
+    AUDIO_INFO_LOG("Injector::UpdateAudioPortInfo finish.");
+}
+
+void ProAudioServiceAdapterImpl::UpdateCollaborativeProductId(const std::string &productId)
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().UpdateCollaborativeProductId(productId);
+}
+
+void ProAudioServiceAdapterImpl::LoadCollaborationConfig()
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().LoadCollaborationConfig();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

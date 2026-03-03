@@ -25,7 +25,7 @@ namespace AudioStandard {
 namespace HPAE {
 class HpaeOutputCluster : public IHpaeOutputCluster {
 public:
-    HpaeOutputCluster(HpaeNodeInfo &nodeInfo);
+    HpaeOutputCluster(HpaeNodeInfo nodeInfo);
     virtual ~HpaeOutputCluster();
     void DoProcess() override;
     bool Reset() override;
@@ -51,7 +51,13 @@ public:
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) override;
     int32_t SetPriPaPower(void) override;
     int32_t SetSyncId(int32_t syncId) override;
-    uint32_t GetLatency() override;
+    uint32_t GetHdiLatency() override;
+    uint64_t GetLatency(HpaeProcessorType sceneType) override;
+    void NotifyStreamChangeToSink(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID) override;
+    int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
+    void SetCollaborationState(bool collaborationState) override;
+
 private:
     std::shared_ptr<HpaeMixerNode> mixerNode_ = nullptr;
     std::shared_ptr<HpaeSinkOutputNode> hpaeSinkOutputNode_ = nullptr;

@@ -59,6 +59,18 @@ private:
     std::shared_ptr<AudioCapturerReadCallback> captureCallback_ = nullptr;
 };
 
+class FastStaticFirstFrameCallbackImpl : public AudioFirstFrameCallback {
+public:
+    FastStaticFirstFrameCallbackImpl(const std::shared_ptr<AudioRendererFirstFrameWritingCallback> &callback,
+        IAudioStream &audioStream) : staticFirstFrameCallback_(callback), audioStreamImpl_(audioStream) {};
+    virtual ~FastStaticFirstFrameCallbackImpl() = default;
+
+    void OnFirstFrameWriting() override;
+private:
+    std::shared_ptr<AudioRendererFirstFrameWritingCallback> staticFirstFrameCallback_ = nullptr;
+    IAudioStream &audioStreamImpl_;
+};
+
 class FastAudioStream : public IAudioStream,  public IHandler,
     public std::enable_shared_from_this<FastAudioStream>{
 public:
@@ -66,8 +78,12 @@ public:
     virtual ~FastAudioStream();
 
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
+    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    void SetPlaybackCaptureStartStateCallback(
+        const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
 
     int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override;
+    int32_t SetInMainThreadState(bool isInMainThread) override;
     void SetRendererInfo(const AudioRendererInfo &rendererInfo) override;
     void GetRendererInfo(AudioRendererInfo &rendererInfo) override;
     void SetCapturerInfo(const AudioCapturerInfo &capturerInfo) override;
@@ -88,6 +104,7 @@ public:
     int32_t SetLoudnessGain(float loudnessGain) override;
     float GetLoudnessGain() override;
     int32_t SetMute(bool mute, StateChangeCmdType cmdType) override;
+    int32_t SetBackMute(bool backMute) override;
     bool GetMute() override;
     int32_t SetSourceDuration(int64_t duration) override;
     float GetVolume() override;
@@ -96,6 +113,7 @@ public:
     int32_t SetRenderRate(AudioRendererRate renderRate) override;
     AudioRendererRate GetRenderRate() override;
     int32_t SetStreamCallback(const std::shared_ptr<AudioStreamCallback> &callback) override;
+    int32_t GetKeepRunning(bool &keepRunning) const override;
 
     void InitCallbackHandler();
     void SafeSendCallbackEvent(uint32_t eventCode, int64_t data);
@@ -117,7 +135,7 @@ public:
     int32_t GetBufQueueState(BufferQueueState &bufState) override;
     int32_t Enqueue(const BufferDesc &bufDesc) override;
     int32_t Clear() override;
-    void SetPreferredFrameSize(int32_t frameSize) override;
+    void SetPreferredFrameSize(int32_t frameSize, bool isRecreate = false) override;
     void UpdateLatencyTimestamp(std::string &timestamp, bool isRenderer) override;
     int32_t SetLowPowerVolume(float volume) override;
     float GetLowPowerVolume() override;
@@ -157,6 +175,9 @@ public:
     uint32_t GetOverflowCount() override;
     void SetUnderflowCount(uint32_t underflowCount) override;
     void SetOverflowCount(uint32_t overflowCount) override;
+
+    int32_t RegisterRemoteDiedCallback(const std::shared_ptr<RemoteDiedCallback> &callback) override;
+    int32_t UnregisterRemoteDiedCallback() override;
 
     void SetRendererPositionCallback(int64_t markPosition, const std::shared_ptr<RendererPositionCallback> &callback)
         override;
@@ -217,12 +238,23 @@ public:
     void ResetFirstFrameState() override;
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
     bool IsRestoreNeeded() override;
+    int32_t SetRebuildFlag() override;
+    void SetStaticBufferInfo(StaticBufferInfo staticBufferInfo) override;
+    int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
+    int32_t SetStaticTriggerRecreateCallback(std::function<void()> sendStaticRecreateFunc) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
+    const std::string GetBundleName() override;
+    void SetBundleName(std::string &name) override;
+
+    bool ResetStaticPlayPosition() override;
 
 private:
     void UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &registerTrackerInfo);
     int32_t InitializeAudioProcessConfig(AudioProcessConfig &config, const AudioStreamParams &info);
     int32_t SetCallbacksWhenRestore();
     void RegisterThreadPriorityOnStart(StateChangeCmdType cmdType);
+    bool IsDataCallbackSet() const;
 
     AudioStreamType eStreamType_;
     AudioMode eMode_;
@@ -251,6 +283,7 @@ private:
     bool silentModeAndMixWithOthers_ = false;
     DeviceType defaultOutputDevice_ = DEVICE_TYPE_NONE;
     StateChangeCmdType muteCmd_ = CMD_FROM_CLIENT;
+    bool backMute_ = false;
 
     std::mutex streamCbMutex_;
     std::weak_ptr<AudioStreamCallback> streamCallback_;
@@ -271,6 +304,14 @@ private:
     int32_t callbackLoopTid_ = -1;
     std::mutex callbackLoopTidMutex_;
     std::condition_variable callbackLoopTidCv_;
+    std::string logTag_ = "[Playback]";
+
+    // for static audio renderer
+    StaticBufferInfo staticBufferInfo_;
+    std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
+    std::shared_ptr<AudioFirstFrameCallback> procFirstFrameClientCb_ = nullptr;
+
+    std::string bundleName = "";
 
     enum {
         STATE_CHANGE_EVENT = 0

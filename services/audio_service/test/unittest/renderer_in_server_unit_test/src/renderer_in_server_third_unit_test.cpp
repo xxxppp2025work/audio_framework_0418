@@ -25,6 +25,10 @@ const uint64_t TEST_FRAMEPOS = 123456;
 const uint64_t TEST_TIMESTAMP = 111111;
 const float IN_VOLUME_RANGE = 0.5f;
 const uint32_t TEST_BUFLENGTH = 10;
+const int32_t TEST_DUP_OFFLOAD_LEN = 7000; // 7000 -> 7000ms
+const int32_t TEST_DUP_COMMON_LEN = 440; // 400 -> 440ms
+const int32_t TEST_DUP_DEFAULT_LEN = 20; // 20 -> 20ms
+static const size_t TEST_MAX_INNERCAP_BUFFER_SIZE = 16 * 1024 * 1024;
 
 static std::shared_ptr<IStreamListener> stateListener;
 static std::shared_ptr<StreamListenerHolder> streamListenerHolder = std::make_shared<StreamListenerHolder>();
@@ -55,7 +59,7 @@ void RendererInServerThirdUnitTest::SetUp(void)
     processConfig.deviceType = DEVICE_TYPE_WIRED_HEADSET;
     processConfig.streamInfo = testStreamInfo;
     processConfig.streamType = STREAM_MUSIC;
-    processConfig.rendererInfo.pipeType = PIPE_TYPE_DIRECT_MUSIC;
+    processConfig.rendererInfo.pipeType = PIPE_TYPE_OUT_DIRECT_NORMAL;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_VOIP_DIRECT;
     streamListener = streamListenerHolder;
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
@@ -175,6 +179,24 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerOnStatusUpdate_005, Test
 }
 
 /**
+ * @tc.name  : Test OnStatusUpdate API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerOnStatusUpdate_006
+ * @tc.desc  : Test RendererInServerOnStatusUpdate.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerOnStatusUpdate_006, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    RendererInServer rendererInServer(processConfig, stateListener);
+    rendererInServer.OnCheckActiveMusicTime("Started");
+    EXPECT_EQ(processConfig.rendererInfo.pipeType, PIPE_TYPE_UNKNOWN);
+    processConfig.rendererInfo.pipeType = PIPE_TYPE_OUT_OFFLOAD;
+    RendererInServer rendererInServer1(processConfig, stateListener);
+    rendererInServer1.OnCheckActiveMusicTime("Started");
+    EXPECT_EQ(processConfig.rendererInfo.pipeType, PIPE_TYPE_OUT_OFFLOAD);
+}
+
+/**
  * @tc.name  : Test WriteMuteDataSysEvent API
  * @tc.type  : FUNC
  * @tc.number: RendererInServerWriteMuteDataSysEvent_001
@@ -274,37 +296,37 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetLowPowerVolume_001, T
 }
 
 /**
- * @tc.name  : Test InitDualToneStream API
+ * @tc.name  : Test EnableDualTone API
  * @tc.type  : FUNC
- * @tc.number: RendererInServerInitDualToneStream_001
- * @tc.desc  : Test InitDualToneStream interface, Set status_ is I_STATUS_STARTED.
+ * @tc.number: RendererInServerEnableDualTone_001
+ * @tc.desc  : Test EnableDualTone interface, Set status_ is I_STATUS_STARTED.
  */
-HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInitDualToneStream_001, TestSize.Level1)
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerEnableDualTone_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, rendererInServer);
 
     rendererInServer->status_ = I_STATUS_STARTED;
     
     rendererInServer->Init();
-    int32_t ret = rendererInServer->InitDualToneStream("Speaker");
+    int32_t ret = rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
- * @tc.name  : Test InitDualToneStream API
+ * @tc.name  : Test EnableDualTone API
  * @tc.type  : FUNC
- * @tc.number: RendererInServerInitDualToneStream_002
- * @tc.desc  : Test InitDualToneStream interface, Set dualToneStream_ is nullptr.
+ * @tc.number: RendererInServerEnableDualTone_002
+ * @tc.desc  : Test EnableDualTone interface, Set dualToneStream_ is nullptr.
  */
-HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInitDualToneStream_002, TestSize.Level1)
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerEnableDualTone_002, TestSize.Level1)
 {
     EXPECT_NE(nullptr, rendererInServer);
 
     rendererInServer->status_ = I_STATUS_STARTED;
     rendererInServer->dualToneStream_ = nullptr;
     rendererInServer->Init();
-    int32_t ret = rendererInServer->InitDualToneStream("Speaker");
+    int32_t ret = rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -324,7 +346,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerDump_001, TestSize.Level
     rendererInServer->managerType_ = PLAYBACK;
     rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
 
-    EXPECT_FALSE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(rendererInServer->Dump(dump));
 }
 
 /**
@@ -473,6 +495,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerCreateDupBufferInner_001
     EXPECT_NE(nullptr, rendererInServer);
 
     int32_t innerCapId = 0;
+    rendererInServer->dupTotalSizeInFrame_ = TEST_MAX_INNERCAP_BUFFER_SIZE;
     int32_t ret = rendererInServer->CreateDupBufferInner(innerCapId);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1000,10 +1023,12 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInnerCaptureEnqueueBuffe
     CaptureInfo captureInfo;
     int32_t innerCapId = 1;
     
-    rendererInServer->renderEmptyCountForInnerCap_ = 1;
+    rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId] = 1;
     rendererInServer->spanSizeInByte_ = 10;
     rendererInServer->InnerCaptureEnqueueBuffer(bufferDesc, captureInfo, innerCapId);
-    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCap_, 0);
+    rendererInServer->InnerCaptureEnqueueBuffer(bufferDesc, captureInfo, innerCapId);
+    rendererInServer->InnerCaptureEnqueueBuffer(bufferDesc, captureInfo, innerCapId);
+    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId], 0);
 }
 
 /**
@@ -1024,10 +1049,10 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInnerCaptureEnqueueBuffe
     CaptureInfo captureInfo;
     int32_t innerCapId = 1;
     
-    rendererInServer->renderEmptyCountForInnerCap_ = 0;
+    rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId] = 0;
     rendererInServer->spanSizeInByte_ = 10;
     rendererInServer->InnerCaptureEnqueueBuffer(bufferDesc, captureInfo, innerCapId);
-    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCap_, 0);
+    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId], 0);
 }
 
 /**
@@ -1051,7 +1076,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInnerCaptureOtherStream_
     int32_t innerCapId = 1;
 
     rendererInServer->InnerCaptureOtherStream(bufferDesc, captureInfo, innerCapId);
-    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCap_, 0);
+    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId], 0);
 }
 
 /**
@@ -1074,7 +1099,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInnerCaptureOtherStream_
     int32_t innerCapId = 1;
 
     rendererInServer->InnerCaptureOtherStream(bufferDesc, captureInfo, innerCapId);
-    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCap_, 0);
+    EXPECT_EQ(rendererInServer->renderEmptyCountForInnerCapToInnerCapIdMap_[innerCapId], 0);
 }
 
 /**
@@ -1474,7 +1499,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_001, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = DIRECT_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1498,7 +1525,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_002, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = VOIP_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1522,7 +1551,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_003, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = EAC3_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1546,7 +1577,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_004, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = RECORDER;
     
     ret = rendererInServer->Pause();
@@ -1567,7 +1600,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerStop_001, TestSize.Level
     int32_t ret = rendererInServer->Init();
     rendererInServer->standByEnable_ = true;
     rendererInServer->InitDupStream(1);
-    rendererInServer->InitDualToneStream("Speaker");
+    rendererInServer->EnableDualTone("Speaker");
     rendererInServer->playerDfx_ = 0;
 
     ret = rendererInServer->Stop();
@@ -1588,7 +1621,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerStop_002, TestSize.Level
     int32_t ret = rendererInServer->Init();
     rendererInServer->standByEnable_ = true;
     rendererInServer->InitDupStream(1);
-    rendererInServer->InitDualToneStream("Speaker");
+    rendererInServer->EnableDualTone("Speaker");
     rendererInServer->managerType_ = DIRECT_PLAYBACK;
 
     ret = rendererInServer->Stop();
@@ -1609,7 +1642,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerStop_003, TestSize.Level
     int32_t ret = rendererInServer->Init();
     rendererInServer->standByEnable_ = true;
     rendererInServer->InitDupStream(1);
-    rendererInServer->InitDualToneStream("Speaker");
+    rendererInServer->EnableDualTone("Speaker");
     rendererInServer->managerType_ = EAC3_PLAYBACK;
 
     ret = rendererInServer->Stop();
@@ -1630,7 +1663,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerStop_004, TestSize.Level
     int32_t ret = rendererInServer->Init();
     rendererInServer->standByEnable_ = true;
     rendererInServer->InitDupStream(1);
-    rendererInServer->InitDualToneStream("Speaker");
+    rendererInServer->EnableDualTone("Speaker");
     rendererInServer->managerType_ = RECORDER;
 
     ret = rendererInServer->Stop();
@@ -1766,7 +1799,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerInitDupStream_005, TestS
 HWTEST_F(RendererInServerThirdUnitTest, OnStatusUpdate_001, TestSize.Level1)
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
-    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX);
+    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
     EXPECT_NE(nullptr, streamCallbacks);
 
     streamCallbacks->OnStatusUpdate(IOperation::OPERATION_STARTED);
@@ -1783,13 +1816,17 @@ HWTEST_F(RendererInServerThirdUnitTest, OnStatusUpdate_001, TestSize.Level1)
 HWTEST_F(RendererInServerThirdUnitTest, OnWriteData_001, TestSize.Level1)
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
-    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX);
+    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
     EXPECT_NE(nullptr, streamCallbacks);
 
     streamCallbacks->OnStatusUpdate(IOperation::OPERATION_STARTED);
     int8_t inputData[10] = {0};
     size_t requestDataLen = 10;
+    streamCallbacks->isFirstWriteDataFlag_ = false;
     EXPECT_EQ(streamCallbacks->OnWriteData(inputData, requestDataLen), SUCCESS);
+
+    streamCallbacks->isFirstWriteDataFlag_ = true;
+    EXPECT_EQ(streamCallbacks->OnWriteData(inputData, requestDataLen), ERROR);
 }
 
 /**
@@ -1801,14 +1838,18 @@ HWTEST_F(RendererInServerThirdUnitTest, OnWriteData_001, TestSize.Level1)
 HWTEST_F(RendererInServerThirdUnitTest, OnWriteData_002, TestSize.Level1)
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
-    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX);
+    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
     EXPECT_NE(nullptr, streamCallbacks);
 
     streamCallbacks->OnStatusUpdate(IOperation::OPERATION_STARTED);
     int8_t inputData[10] = {0};
     size_t requestDataLen = 10;
     streamCallbacks->recoveryAntiShakeBufferCount_ = 1;
+    streamCallbacks->isFirstWriteDataFlag_ = false;
     EXPECT_EQ(streamCallbacks->OnWriteData(inputData, requestDataLen), SUCCESS);
+
+    streamCallbacks->isFirstWriteDataFlag_ = true;
+    EXPECT_EQ(streamCallbacks->OnWriteData(inputData, requestDataLen), ERROR);
 }
 
 /**
@@ -1820,7 +1861,7 @@ HWTEST_F(RendererInServerThirdUnitTest, OnWriteData_002, TestSize.Level1)
 HWTEST_F(RendererInServerThirdUnitTest, GetAvailableSize_001, TestSize.Level1)
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
-    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX);
+    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
     EXPECT_NE(nullptr, streamCallbacks);
     
     size_t length = 0;
@@ -2002,7 +2043,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_001, TestS
 
     float duckFactor = 0.2f;
     rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2017,7 +2058,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_002, TestS
     EXPECT_NE(nullptr, rendererInServer);
 
     float duckFactor = -0.2f;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -2032,8 +2073,888 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_003, TestS
     EXPECT_NE(nullptr, rendererInServer);
 
     float duckFactor = 2.0f;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_NE(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_001
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->SetTarget(NORMAL_PLAYBACK, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_002
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_003
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->status_ = I_STATUS_IDLE;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+
+    rendererInServer->status_ = I_STATUS_INVALID;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_004
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_004, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->status_ = I_STATUS_PAUSED;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+
+    rendererInServer->status_ = I_STATUS_INVALID;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_005
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_005, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->status_ = I_STATUS_STOPPED;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+
+    rendererInServer->status_ = I_STATUS_INVALID;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SetTarget API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerSetTarget_006
+ * @tc.desc  : wzwzwz
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetTarget_006, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->lastTarget_ = NORMAL_PLAYBACK;
+    rendererInServer->status_ = I_STATUS_INVALID;
+    rendererInServer->SetTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE, ret);
+    EXPECT_EQ(SUCCESS, ret);
+
+    rendererInServer->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    rendererInServer->status_ = I_STATUS_INVALID;
+    rendererInServer->SetTarget(NORMAL_PLAYBACK, ret);
+    EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
+}
+
+/**
+ * @tc.name  : Test WriteDupBufferInner API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerWriteDupBufferInner_003
+ * @tc.desc  : test writeDupBufferInner interface in injector mode
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerWriteDupBufferInner_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_GAME;
+    auto server = std::make_shared<RendererInServer>(processConfig, stateListener);
+    ASSERT_TRUE(server != nullptr);
+
+    CaptureInfo captureInfo;
+    captureInfo.isInnerCapEnabled = true;
+    captureInfo.dupStream = nullptr;
+    int32_t innerCapId = 1;
+    uint32_t streamIndex = 0;
+    auto streamCallbacks = std::make_shared<StreamCallbacks>(streamIndex, server);
+    server->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    server->innerCapIdToDupStreamCallbackMap_.insert({innerCapId, streamCallbacks});
+    int32_t length = 10000;
+    server->innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() = AudioRingCache::Create(length);
+    
+    auto buffer = std::make_unique<uint8_t []>(length);
+    BufferDesc emptyBufferDesc = {buffer.get(), length, length};
+    memset_s(emptyBufferDesc.buffer, emptyBufferDesc.bufLength, 1, emptyBufferDesc.bufLength);
+    EXPECT_EQ(uint8_t(buffer[0]), 1);
+    EXPECT_EQ(server->WriteDupBufferInner(emptyBufferDesc, innerCapId), SUCCESS);
+
+    BufferWrap bufferWrap = {buffer.get(), length};
+    server->innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer()->Dequeue(bufferWrap);
+    EXPECT_EQ(uint8_t(buffer[0]), 0);
+}
+
+/**
+ * @tc.name  : Test WaitForDataConnection API
+ * @tc.type  : FUNC
+ * @tc.number: WaitForDataConnection
+ * @tc.desc  : Test WaitForDataConnection
+ */
+HWTEST_F(RendererInServerThirdUnitTest, WaitForDataConnection_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+
+    rendererInServer->WaitForDataConnection();
+    rendererInServer->OnDataLinkConnectionUpdate(IOperation::OPERATION_DATA_LINK_CONNECTING);
+    EXPECT_EQ(rendererInServer->isDataLinkConnected_, false);
+
+    rendererInServer->WaitForDataConnection();
+    rendererInServer->OnDataLinkConnectionUpdate(IOperation::OPERATION_DATA_LINK_CONNECTED);
+    EXPECT_EQ(rendererInServer->isDataLinkConnected_, true);
+}
+
+/**
+ * @tc.name  : Test UpdateStreamInfo API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerUpdateStreamInfo_001
+ * @tc.desc  : test UpdateStreamInfo
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerUpdateStreamInfo_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    ASSERT_EQ(SUCCESS, ret);
+    rendererInServer->UpdateStreamInfo();
+    EXPECT_GT(rendererInServer->checkCount_, 0);
+
+    uint32_t checkCount = rendererInServer->checkCount_;
+    rendererInServer->UpdateStreamInfo();
+
+    EXPECT_EQ(checkCount + 1, rendererInServer->checkCount_);
+}
+
+/**
+ * @tc.name  : Test Init API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerInit_001
+ * @tc.desc  : Test Init API when managerType_ is VOIP_PLAYBACK.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_Voip_StandbyCheck_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    rendererInServer->managerType_ = VOIP_PLAYBACK;
+    int32_t ret = rendererInServer->Init();
+    ASSERT_EQ(SUCCESS, ret);
+    rendererInServer->standByEnable_ = true;
+    rendererInServer->PauseDirectStream();
+    EXPECT_EQ(true, rendererInServer->standByEnable_);
+}
+
+/**
+ * @tc.name  : Test standbycheck API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServer_Direct_StandbyCheck_001
+ * @tc.desc  : Test standbycheck API when managerType_ is Direct_PLAYBACK.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_Direct_StandbyCheck_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_DIRECT);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    ASSERT_EQ(SUCCESS, ret);
+    rendererInServer->standByEnable_ = true;
+    rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    rendererInServer->PauseDirectStream();
+    EXPECT_EQ(true, rendererInServer->standByEnable_);
+
+    rendererInServer->managerType_ = EAC3_PLAYBACK;
+    rendererInServer->PauseDirectStream();
+    EXPECT_EQ(true, rendererInServer->standByEnable_);
+
+    rendererInServer->managerType_ = VOIP_PLAYBACK;
+    rendererInServer->PauseDirectStream();
+    EXPECT_EQ(true, rendererInServer->standByEnable_);
+
+    rendererInServer->managerType_ = PLAYBACK;
+    rendererInServer->PauseDirectStream();
+    EXPECT_EQ(true, rendererInServer->standByEnable_);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProcessor API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProcessor_001
+ * @tc.desc  : Test AudioStaticBufferProcessor createInstance
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProcessor_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    std::shared_ptr<AudioStaticBufferProcessor> bufferProcessorTest =
+        AudioStaticBufferProcessor::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(bufferProcessorTest != nullptr);
+    bufferProcessorTest = AudioStaticBufferProcessor::CreateInstance(testStreamInfo, nullptr);
+    ASSERT_TRUE(bufferProcessorTest == nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProcessor API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProcessor_002
+ * @tc.desc  : Test AudioStaticBufferProcessor processBuffer
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProcessor_002, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    std::shared_ptr<AudioStaticBufferProcessor> bufferProcessorTest =
+        AudioStaticBufferProcessor::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(bufferProcessorTest != nullptr);
+    bufferProcessorTest->ProcessBuffer(RENDER_RATE_HALF);
+    EXPECT_EQ(bufferProcessorTest->ProcessBuffer(RENDER_RATE_NORMAL), SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProcessor API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProcessor_003
+ * @tc.desc  : Test AudioStaticBufferProcessor processBuffer
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProcessor_003, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    std::shared_ptr<AudioStaticBufferProcessor> bufferProcessorTest =
+        AudioStaticBufferProcessor::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(bufferProcessorTest != nullptr);
+    bufferProcessorTest->ProcessBuffer(RENDER_RATE_HALF);
+    EXPECT_EQ(bufferProcessorTest->ProcessBuffer(RENDER_RATE_HALF), SUCCESS);
+    EXPECT_EQ(bufferProcessorTest->ProcessBuffer(RENDER_RATE_NORMAL), SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProcessor API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProcessor_004
+ * @tc.desc  : Test AudioStaticBufferProcessor processBuffer
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProcessor_004, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    std::shared_ptr<AudioStaticBufferProcessor> bufferProcessorTest =
+        AudioStaticBufferProcessor::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(bufferProcessorTest != nullptr);
+    uint8_t *dataBase = nullptr;
+    size_t dataSize = 0;
+
+    bufferProcessorTest->speedBuffer_ = nullptr;
+    bufferProcessorTest->speedBufferSize_ = 0;
+    bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
+
+    bufferProcessorTest->speedBuffer_ = nullptr;
+    bufferProcessorTest->speedBufferSize_ = 100;
+    bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
+
+    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);
+    bufferProcessorTest->speedBufferSize_ = 0;
+    bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
+
+    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);
+    bufferProcessorTest->speedBufferSize_ = 100;
+    bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
+    EXPECT_TRUE(dataBase != nullptr && dataSize != 0);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_001
+ * @tc.desc  : Test AudioStaticBufferProvider GetDataFromStaticBuffer
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_001, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(100, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    int8_t *inputData = new int8_t[10];
+    uint8_t *processedData = new uint8_t[10];
+    size_t dataSize = 10;
+
+    staticBufferProviderTest->processedBuffer_ = processedData;
+    staticBufferProviderTest->processedBufferSize_ = dataSize;
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    EXPECT_EQ(staticBufferProviderTest->GetDataFromStaticBuffer(inputData, dataSize), ERR_OPERATION_FAILED);
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 2;
+    EXPECT_EQ(staticBufferProviderTest->GetDataFromStaticBuffer(inputData, dataSize), ERR_OPERATION_FAILED);
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 2;
+    buffer->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    buffer->basicBufferInfo_->streamStatus.store(StreamStatus::STREAM_PAUSED);
+    EXPECT_EQ(staticBufferProviderTest->GetDataFromStaticBuffer(inputData, dataSize), ERR_OPERATION_FAILED);
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 2;
+    buffer->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    buffer->basicBufferInfo_->streamStatus.store(StreamStatus::STREAM_RUNNING);
+    EXPECT_EQ(staticBufferProviderTest->GetDataFromStaticBuffer(inputData, dataSize), ERR_OPERATION_FAILED);
+
+    delete[] inputData;
+    delete[] processedData;
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_002
+ * @tc.desc  : Test AudioStaticBufferProvider GetDataFromStaticBuffer
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_002, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    int8_t *inputData = new int8_t[10];
+    uint8_t *processedData = new uint8_t[10];
+    size_t dataSize = 10;
+
+    staticBufferProviderTest->processedBuffer_ = processedData;
+    staticBufferProviderTest->processedBufferSize_ = dataSize;
+
+    buffer->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    buffer->basicBufferInfo_->streamStatus.store(StreamStatus::STREAM_RUNNING);
+    EXPECT_NE(staticBufferProviderTest->GetDataFromStaticBuffer(inputData, dataSize), SUCCESS);
+
+    delete[] inputData;
+    delete[] processedData;
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_004
+ * @tc.desc  : Test AudioStaticBufferProvider CheckIsValid
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_004, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+    int8_t *inputData = nullptr;
+
+    size_t offset = 10;
+    size_t requestDataLen = 10;
+    size_t remainSize = 0;
+    EXPECT_EQ(staticBufferProviderTest->CheckIsValid(inputData, offset, requestDataLen, remainSize), SUCCESS);
+
+    offset = 10;
+    requestDataLen = 99;
+    remainSize = 0;
+    EXPECT_EQ(
+        staticBufferProviderTest->CheckIsValid(inputData, offset, requestDataLen, remainSize), ERR_OPERATION_FAILED);
+    
+    offset = 10;
+    requestDataLen = 10;
+    remainSize = 99;
+    EXPECT_EQ(
+        staticBufferProviderTest->CheckIsValid(inputData, offset, requestDataLen, remainSize), ERR_OPERATION_FAILED);
+
+    offset = 10;
+    requestDataLen = 99;
+    remainSize = 99;
+    EXPECT_EQ(
+        staticBufferProviderTest->CheckIsValid(inputData, offset, requestDataLen, remainSize), ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_005
+ * @tc.desc  : Test AudioStaticBufferProvider IncreaseCurrentLoopTimes
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_005, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    staticBufferProviderTest->currentLoopTimes_ = LLONG_MAX;
+    EXPECT_NE(staticBufferProviderTest->IncreaseCurrentLoopTimes(), SUCCESS);
+
+    staticBufferProviderTest->currentLoopTimes_ = 10;
+    staticBufferProviderTest->totalLoopTimes_ = -1;
+    EXPECT_EQ(staticBufferProviderTest->IncreaseCurrentLoopTimes(), SUCCESS);
+
+    staticBufferProviderTest->currentLoopTimes_ = 10;
+    staticBufferProviderTest->totalLoopTimes_ = 9;
+    EXPECT_NE(staticBufferProviderTest->IncreaseCurrentLoopTimes(), SUCCESS);
+
+    staticBufferProviderTest->currentLoopTimes_ = 10;
+    staticBufferProviderTest->totalLoopTimes_ = 99;
+    EXPECT_EQ(staticBufferProviderTest->IncreaseCurrentLoopTimes(), SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_006
+ * @tc.desc  : Test AudioStaticBufferProvider ProcessFadeInOutIfNeed
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_006, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    int8_t *inputData = new int8_t[10];
+    size_t dataSize = 10;
+    staticBufferProviderTest->processedBufferSize_ = dataSize;
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
+    staticBufferProviderTest->needFadeOut_ = true;
+    staticBufferProviderTest->needFadeIn_ = false;
+    staticBufferProviderTest->ProcessFadeInOutIfNeed(inputData, dataSize);
+    EXPECT_FALSE(staticBufferProviderTest->needFadeOut_);
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = false;
+    staticBufferProviderTest->needFadeOut_ = false;
+    staticBufferProviderTest->needFadeIn_ = true;
+    staticBufferProviderTest->ProcessFadeInOutIfNeed(inputData, dataSize);
+    EXPECT_FALSE(staticBufferProviderTest->needFadeIn_);
+
+    delete[] inputData;
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_007
+ * @tc.desc  : Test AudioStaticBufferProvider RefreshBufferStatus
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_007, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = false;
+    staticBufferProviderTest->needFadeOut_ = true;
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
+    staticBufferProviderTest->needFadeOut_ = false;
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
+    staticBufferProviderTest->needFadeOut_ = true;
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_TRUE(staticBufferProviderTest->delayRefreshBufferStatus_);
+
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
+    staticBufferProviderTest->needFadeOut_ = false;
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_008
+ * @tc.desc  : Test AudioStaticBufferProvider needProvideData
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_008, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = false;
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = true;
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = false;
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = true;
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = false;
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_IDEL);
+    staticBufferProviderTest->sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+}
+
+/**
+ * @tc.name  : Test AudioStaticBufferProvider API
+ * @tc.type  : FUNC
+ * @tc.number: AudioStaticBufferProvider_009
+ * @tc.desc  : Test AudioStaticBufferProvider needProvideData
+ */
+HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_009, TestSize.Level1)
+{
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    ASSERT_TRUE(staticBufferProviderTest != nullptr);
+
+    staticBufferProviderTest->currentLoopTimes_ = 0;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
+    staticBufferProviderTest->playFinished_ = false;
+    staticBufferProviderTest->sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_RUNNING);
+    staticBufferProviderTest->needFadeOut_ = false;
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_RUNNING);
+    staticBufferProviderTest->needFadeOut_ = true;
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_IDEL);
+    staticBufferProviderTest->needFadeOut_ = false;
+    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_IDEL);
+    staticBufferProviderTest->needFadeOut_ = true;
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->needFadeOut_ = false;
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_PAUSING);
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->needFadeOut_ = false;
+    staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_STOPPING);
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+}
+
+/**
+ * @tc.name  : Test Stop API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServer_MarkStaticFadeOut_001
+ * @tc.desc  : Test RendererInServer_MarkStaticFadeOut_001.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_MarkStaticFadeOut_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo1(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    rendererInServer->staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo1, buffer);
+    ASSERT_TRUE(rendererInServer->staticBufferProvider_ != nullptr);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(false);
+    EXPECT_TRUE(rendererInServer->staticBufferProvider_->needFadeOut_);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(false);
+    EXPECT_FALSE(rendererInServer->staticBufferProvider_->needFadeOut_);
+}
+
+/**
+ * @tc.name  : Test Stop API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServer_MarkStaticFadeOut_002
+ * @tc.desc  : Test RendererInServer_MarkStaticFadeOut_002.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_MarkStaticFadeOut_002, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo1(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    rendererInServer->staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo1, buffer);
+    ASSERT_TRUE(rendererInServer->staticBufferProvider_ != nullptr);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(false);
+    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(true);
+    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(false);
+    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
+
+    rendererInServer->staticBufferProvider_->needFadeOut_ = false;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
+    rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
+    rendererInServer->MarkStaticFadeOut(true);
+    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
+}
+
+/**
+ * @tc.name  : Test GetAvailableSize API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerGetAvailableSize_static
+ * @tc.desc  : Test GetAvailableSize in static.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerGetAvailableSize_static_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    size_t length = 0;
+    EXPECT_EQ(rendererInServer->GetAvailableSize(length), SUCCESS);
+}
+
+/**
+ * @tc.name  : Test Stop API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServer_static_Stop_001
+ * @tc.desc  : Test RendererInServer_static_Stop_001.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_static_Stop_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    rendererInServer->standByEnable_ = false;
+
+    ret = rendererInServer->Stop();
+    EXPECT_NE(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test ConfigServerBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerConfigServerBuffer_001
+ * @tc.desc  : Test ConfigServerBuffer when audioServerBuffer_ is not nullptr.
+ */
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerConfigServerBuffer_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    processConfig.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    ret = rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test SelectModeAndWriteData API
+ * @tc.type  : FUNC
+ * @tc.number: SelectModeAndWriteData_001
+ * @tc.desc  : Test SelectModeAndWriteData_001
+ */
+HWTEST_F(RendererInServerThirdUnitTest, SelectModeAndWriteData_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    processConfig.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    processConfig.rendererInfo.isStatic = true;
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    ret = rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(SUCCESS, ret);
+
+    int8_t *inputData = nullptr;
+    size_t requestDataLen = 0;
+    ret = rendererInServer->SelectModeAndWriteData(inputData, requestDataLen);
+    EXPECT_NE(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test ReConfigDupStreamCallback API
+ * @tc.type  : FUNC
+ * @tc.number: ReConfigDupStreamCallback_001
+ * @tc.desc  : Test ReConfigDupStreamCallback_001
+ */
+HWTEST_F(RendererInServerThirdUnitTest, ReConfigDupStreamCallback_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    ret = rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(SUCCESS, ret);
+
+    int32_t innerCapId = 1;
+    uint32_t dupStreamIndex = 1;
+    size_t dupTotalSizeInFrameTest = 1;
+    size_t dupSpanSizeInFrameTest = 1;
+    size_t dupByteSizePerFrameTest = 1;
+    rendererInServer->innerCapIdToDupStreamCallbackMap_[innerCapId] =
+        std::make_shared<StreamCallbacks>(dupStreamIndex, rendererInServer);
+    rendererInServer->innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() =
+        AudioRingCache::Create(dupTotalSizeInFrameTest * dupByteSizePerFrameTest);
+    rendererInServer->offloadEnable_ = true;
+    rendererInServer->dupTotalSizeInFrame_ = dupTotalSizeInFrameTest;
+    rendererInServer->dupSpanSizeInFrame_ = dupSpanSizeInFrameTest;
+    rendererInServer->dupByteSizePerFrame_ = dupByteSizePerFrameTest;
+
+    rendererInServer->ReConfigDupStreamCallback();
+    EXPECT_EQ(rendererInServer->dupTotalSizeInFrame_, dupSpanSizeInFrameTest *
+        (TEST_DUP_OFFLOAD_LEN / TEST_DUP_DEFAULT_LEN));
+
+    rendererInServer->offloadEnable_ = false;
+    rendererInServer->dupSpanSizeInFrame_ = dupSpanSizeInFrameTest;
+    rendererInServer->ReConfigDupStreamCallback();
+    EXPECT_EQ(rendererInServer->dupTotalSizeInFrame_, dupSpanSizeInFrameTest *
+        (TEST_DUP_COMMON_LEN / TEST_DUP_DEFAULT_LEN));
+    rendererInServer->ReConfigDupStreamCallback();
+    EXPECT_EQ(rendererInServer->dupTotalSizeInFrame_, dupSpanSizeInFrameTest *
+        (TEST_DUP_COMMON_LEN / TEST_DUP_DEFAULT_LEN));
+    
+    rendererInServer->dupSpanSizeInFrame_ = TEST_MAX_INNERCAP_BUFFER_SIZE;
+    rendererInServer->ReConfigDupStreamCallback();
+    EXPECT_EQ(rendererInServer->dupTotalSizeInFrame_, TEST_MAX_INNERCAP_BUFFER_SIZE / dupByteSizePerFrameTest);
 }
 } // namespace AudioStandard
 } // namespace OHOS

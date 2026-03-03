@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -32,6 +32,8 @@ namespace AudioStandard {
 static const int32_t MAX_STREAM_DESCRIPTORS_SIZE = 1003;
 static const uint32_t TEST_SET_ROUTE = AUDIO_OUTPUT_FLAG_NORMAL;
 static std::string testBundleName = "testBundleName";
+static int32_t MEDIA_SERVICE_UID = 1013;
+static int32_t TEST_SERVICE_UID = 10;
 
 class AudioStreamDescriptorUnitTest : public ::testing::Test {
 public:
@@ -196,6 +198,21 @@ HWTEST_F(AudioStreamDescriptorUnitTest, RendererDevice_002, TestSize.Level4)
 }
 
 /**
+ * @tc.name   : AudioStreamDescriptor_RendererDevice_003
+ * @tc.number : RendererDevice_003
+ * @tc.desc   : Test device funcs error branches by renderer AudioStreamDescriptor instance
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, RendererDevice_003, TestSize.Level4)
+{
+    testRendererStream_->AddNewDevice(nullptr);
+    EXPECT_EQ(nullptr, testRendererStream_->GetMainNewDeviceDesc());
+
+    auto device = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    testRendererStream_->AddNewDevice(device);
+    EXPECT_NE(nullptr, testRendererStream_->GetMainNewDeviceDesc());
+}
+
+/**
  * @tc.name   : AudioStreamDescriptor_Dump_001
  * @tc.number : Dump_001
  * @tc.desc   : Test dump funcs by renderer AudioStreamDescriptor instance
@@ -236,7 +253,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, DeviceString_001, TestSize.Level3)
  */
 HWTEST_F(AudioStreamDescriptorUnitTest, BundleName_001, TestSize.Level3)
 {
-    testRendererStream_->SetBunduleName(testBundleName);
+    testRendererStream_->SetBundleName(testBundleName);
     EXPECT_EQ(testBundleName, testRendererStream_->GetBundleName());
 }
 
@@ -296,5 +313,286 @@ HWTEST_F(AudioStreamDescriptorUnitTest, IsSamePidUid_001, TestSize.Level1)
     EXPECT_TRUE(ret);
 }
 
+/**
+ * @tc.name   : Test GetRealUid
+ * @tc.number : GetRealUid_001
+ * @tc.desc   : Test GetRealUid
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, GetRealUid_001, TestSize.Level4)
+{
+    AudioStreamDescriptor audioStreamDescriptor;
+    audioStreamDescriptor.callerUid_ = MEDIA_SERVICE_UID;
+    audioStreamDescriptor.appInfo_.appUid = TEST_SERVICE_UID;
+
+    auto ret = audioStreamDescriptor.GetRealUid();
+    EXPECT_EQ(ret, TEST_SERVICE_UID);
+
+    audioStreamDescriptor.callerUid_ = TEST_SERVICE_UID;
+    ret = audioStreamDescriptor.GetRealUid();
+    EXPECT_EQ(ret, TEST_SERVICE_UID);
+}
+
+/**
+ * @tc.name   : AudioStreamDescriptor_IsMediaScene_001
+ * @tc.number : IsMediaScene_001
+ * @tc.desc   : Test IsMediaScene() with various streamUsage values
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, IsMediaScene_001, TestSize.Level2)
+{
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    EXPECT_TRUE(testRendererStream_->IsMediaScene());
+
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_MOVIE;
+    EXPECT_TRUE(testRendererStream_->IsMediaScene());
+
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_GAME;
+    EXPECT_TRUE(testRendererStream_->IsMediaScene());
+
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_AUDIOBOOK;
+    EXPECT_TRUE(testRendererStream_->IsMediaScene());
+
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_NOTIFICATION;
+    EXPECT_FALSE(testRendererStream_->IsMediaScene());
+
+    testRendererStream_->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
+    EXPECT_FALSE(testRendererStream_->IsMediaScene());
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: GetUltraFastFlag_001
+ * @tc.desc  : Test AudioStreamDescriptor::GetUltraFastFlag with default value
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, GetUltraFastFlag_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // Default value should be ULTRA_NONE
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: ResetUltraFastFlag_001
+ * @tc.desc  : Test AudioStreamDescriptor::ResetUltraFastFlag
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, ResetUltraFastFlag_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // First set some flags
+    streamDesc.SetUltraFastRequested(true);
+    streamDesc.SetUltraFastImplemented(true);
+
+    // Verify flags are set
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+    EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
+
+    // Reset flags
+    streamDesc.ResetUltraFastFlag();
+
+    // Verify all flags are cleared
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+    EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
+    EXPECT_EQ(streamDesc.GetUltraFastFlag(), ULTRA_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetUltraFastRequested_001
+ * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested true
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // Set requested flag to true
+    streamDesc.SetUltraFastRequested(true);
+
+    // Verify requested flag is set
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+    EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
+
+    // Verify combined flag
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_REQUESTED);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetUltraFastRequested_002
+ * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested false
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_002, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // First set requested flag to true
+    streamDesc.SetUltraFastRequested(true);
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+
+    // Now set requested flag to false
+    streamDesc.SetUltraFastRequested(false);
+
+    // Verify requested flag is cleared
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+    EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
+
+    // Verify combined flag
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetUltraFastRequested_003
+ * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested with existing implemented flag
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_003, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // First set implemented flag
+    streamDesc.SetUltraFastImplemented(true);
+    EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+
+    // Now set requested flag to true
+    streamDesc.SetUltraFastRequested(true);
+
+    // Verify both flags are set
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+    EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
+
+    // Verify combined flag
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_REQUESTED | ULTRA_IMPLEMENTED);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetUltraFastImplemented_001
+ * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastImplemented true
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // Set implemented flag to true
+    streamDesc.SetUltraFastImplemented(true);
+
+    // Verify implemented flag is set
+    EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+
+    // Verify combined flag
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_IMPLEMENTED);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetUltraFastImplemented_002
+ * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastImplemented with existing requested flag
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_002, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // First set requested flag
+    streamDesc.SetUltraFastRequested(true);
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+    EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
+
+    // Now set implemented flag to true
+    streamDesc.SetUltraFastImplemented(true);
+
+    // Verify both flags are set
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+    EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
+
+    // Verify combined flag
+    uint32_t flag = streamDesc.GetUltraFastFlag();
+    EXPECT_EQ(flag, ULTRA_REQUESTED | ULTRA_IMPLEMENTED);
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: IsUltraFastRequested_001
+ * @tc.desc  : Test AudioStreamDescriptor::IsUltraFastRequested various states
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, IsUltraFastRequested_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    // Initially should be false
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+
+    // Set requested flag
+    streamDesc.SetUltraFastRequested(true);
+    EXPECT_TRUE(streamDesc.IsUltraFastRequested());
+
+    // Clear requested flag
+    streamDesc.SetUltraFastRequested(false);
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+
+    // Test with only implemented flag set
+    streamDesc.SetUltraFastImplemented(true);
+    EXPECT_FALSE(streamDesc.IsUltraFastRequested());
+}
+
+/**
+ * @tc.name   : AudioStreamDescriptorUnitTest_DumpRendererStreamAttrs_NoFast_001
+ * @tc.number : DumpRendererStreamAttrs_NoFast_001
+ * @tc.desc   : Test DumpRendererStreamAttrs when stream is not fast
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, DumpRendererStreamAttrs_NoFast_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testRendererStream_->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    testRendererStream_->SetUltraFastRequested(true);
+    dumpStr.clear();
+    testRendererStream_->Dump(dumpStr);
+    EXPECT_EQ(std::string::npos, dumpStr.find("UltralFastStream"));
+}
+
+/**
+ * @tc.name   : AudioStreamDescriptorUnitTest_DumpRendererStreamAttrs_FastTrue_001
+ * @tc.number : DumpRendererStreamAttrs_FastTrue_001
+ * @tc.desc   : Test DumpRendererStreamAttrs when route is fast and ultraFast flag is true
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, DumpRendererStreamAttrs_FastTrue_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testRendererStream_->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    testRendererStream_->SetUltraFastRequested(true);
+    dumpStr.clear();
+    testRendererStream_->Dump(dumpStr);
+    EXPECT_NE(std::string::npos, dumpStr.find("UltralFastStream: 1"));
+}
+
+/**
+ * @tc.name   : AudioStreamDescriptorUnitTest_DumpRendererStreamAttrs_FastFalse_001
+ * @tc.number : DumpRendererStreamAttrs_FastFalse_001
+ * @tc.desc   : Test DumpRendererStreamAttrs when route is fast and ultraFast flag is false
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, DumpRendererStreamAttrs_FastFalse_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testRendererStream_->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    testRendererStream_->SetUltraFastRequested(false);
+    dumpStr.clear();
+    testRendererStream_->Dump(dumpStr);
+    EXPECT_NE(std::string::npos, dumpStr.find("UltralFastStream: 0"));
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -42,6 +42,7 @@ ohos_shared_library("audio_definitions") {
   sources = [
     "../../../services/audio_policy/server/domain/device/src/audio_device_descriptor.cpp",
     "./src/audio_pipe_info.cpp",
+    "./src/audio_stream_common.cpp",
     "./src/audio_stream_descriptor.cpp",
   ]
 
@@ -59,10 +60,6 @@ ohos_shared_library("audio_definitions") {
     defines += [ "AUDIO_BUILD_VARIANT_USER" ]
   } else if (build_variant == "root") {
     defines += [ "AUDIO_BUILD_VARIANT_ROOT" ]
-  }
-
-  if (audio_framework_feature_detect_soundbox) {
-    defines += [ "DETECT_SOUNDBOX" ]
   }
 
   subsystem_name = "multimedia"

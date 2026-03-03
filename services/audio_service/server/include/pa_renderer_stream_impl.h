@@ -18,6 +18,7 @@
 
 #ifdef SUPPORT_OLD_ENGINE
 #include <pulse/pulseaudio.h>
+#include <atomic>
 #include <mutex>
 #include "i_renderer_stream.h"
 
@@ -59,7 +60,7 @@ public:
     int32_t UnsetOffloadMode() override;
     int32_t GetOffloadApproximatelyCacheTime(uint64_t &timestamp, uint64_t &paWriteIndex,
         uint64_t &cacheTimeDsp, uint64_t &cacheTimePa) override;
-    int32_t OffloadSetVolume(float volume) override;
+    int32_t OffloadSetVolume() override;
     int32_t SetOffloadDataCallbackState(int32_t state) override;
     size_t GetWritableSize() override;
     int32_t UpdateMaxLength(uint32_t maxLength) override;
@@ -73,6 +74,7 @@ public:
     int32_t SetClientVolume(float clientVolume) override;
     int32_t SetLoudnessGain(float loudnessGain) override;
     void BlockStream() noexcept override;
+    void SetSendDataEnabled(bool enabled) override;
 
 private:
     static void PAStreamWriteCb(pa_stream *stream, size_t length, void *userdata);
@@ -149,6 +151,7 @@ private:
     bool initEffectFlag_ = true;
     bool isDoFadeOut = false;
     std::atomic<bool> isReleased_ = false;
+    std::atomic<bool> sendDataEnabled_ = true;
 
     static inline std::atomic<int32_t> bufferNullCount_ = 0;
 

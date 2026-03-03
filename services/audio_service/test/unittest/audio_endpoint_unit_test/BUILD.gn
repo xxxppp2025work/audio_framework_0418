@@ -16,10 +16,11 @@ import("//build/test.gni")
 import("../../../../../config.gni")
 
 module_output_path = "audio_framework/audio_framework_route/audio_endpoint"
+audio_framework_root = "../../../../.."
 
 ohos_unittest("audio_endpoint_unit_test") {
   testonly = true
-  module_out_path = module_output_path
+  module_out_path = "audio_framework/audio_route_lowLatency/audio_endpoint"
 
   cflags = [ "-fno-access-control" ]
 
@@ -79,13 +80,31 @@ ohos_unittest("audio_endpoint_unit_test") {
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
   }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
+  }
 }
 
 ohos_unittest("audio_endpoint_plus_unit_test") {
   testonly = true
-  module_out_path = module_output_path
+  module_out_path = "audio_framework/audio_route_lowLatency/audio_endpoint"
 
   cflags = [ "-fno-access-control" ]
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = false
+    boundary_sanitize = true
+    debug = false
+    integer_overflow = true
+    ubsan = false
+    blocklist = "${audio_framework_root}/cfi_blocklist.txt"
+  }
 
   sources = [ "./src/audio_endpoint_plus_unit_test.cpp" ]
 
@@ -120,6 +139,9 @@ ohos_unittest("audio_endpoint_plus_unit_test") {
     "../../../../../frameworks/native/playbackcapturer:playback_capturer",
     "../../../../../frameworks/native/audioclock:audio_clock",
     "../../../../../services/audio_service:audio_client",
+    "../../../../../services/audio_service:audio_engine_manager",
+    "../../../../../services/audio_service:audio_policy_manager",
+    "../../../../../services/audio_service:audio_stream_client",
     "../../../../../services/audio_service:audio_common",
     "../../../../../services/audio_service:audio_service",
     "../../../../audio_service:audio_process_service_static",
@@ -158,5 +180,13 @@ ohos_unittest("audio_endpoint_plus_unit_test") {
 
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
   }
 }

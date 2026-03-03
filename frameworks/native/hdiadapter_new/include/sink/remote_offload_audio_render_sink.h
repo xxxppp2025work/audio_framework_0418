@@ -35,6 +35,17 @@ typedef OHOS::HDI::DistributedAudio::Audio::V1_0::AudioSampleAttributes RemoteAu
 typedef OHOS::HDI::DistributedAudio::Audio::V1_0::AudioDeviceDescriptor RemoteAudioDeviceDescriptor;
 typedef OHOS::HDI::DistributedAudio::Audio::V1_0::AudioCallbackType RemoteAudioCallbackType;
 
+enum RemoteOffloadTimestampTag {
+    GET_HDI_LATENCY,
+    GET_LATENCY,
+    GET_HDI_PRESENTATION_POSITION,
+    ESTIMATE_RENDER_POSITION,
+    GET_RENDER_POSITION_INNER,
+    CALC_HDI_POSITION,
+    ADD_HDI_LATENCY,
+    TIMESTAMP_TAG_NUM,
+};
+
 class RemoteOffloadAudioRenderSink;
 
 class RemoteOffloadHdiCallbackImpl final : public RemoteIAudioCallback {
@@ -55,7 +66,8 @@ struct RemoteOffloadHdiCallback {
     std::function<void(const RenderCallbackType type)> serviceCallback_;
 };
 
-class RemoteOffloadAudioRenderSink : public IAudioRenderSink, public IDeviceManagerCallback {
+class RemoteOffloadAudioRenderSink : public IAudioRenderSink, public IDeviceManagerCallback,
+    public std::enable_shared_from_this<RemoteOffloadAudioRenderSink> {
     friend class RemoteOffloadHdiCallbackImpl;
 public:
     explicit RemoteOffloadAudioRenderSink(const std::string &deviceNetworkId);
@@ -72,15 +84,12 @@ public:
     int32_t Flush(void) override;
     int32_t Reset(void) override;
     int32_t RenderFrame(char &data, uint64_t len, uint64_t &writeLen) override;
-    int64_t GetVolumeDataCount(void) override;
-
-    int32_t SuspendRenderSink(void) override;
-    int32_t RestoreRenderSink(void) override;
+    int32_t GetVolumeDataCount(int64_t &volumeData) override;
 
     void SetAudioParameter(const AudioParamKey key, const std::string &condition, const std::string &value) override;
-    std::string GetAudioParameter(const AudioParamKey key, const std::string &condition) override;
 
     int32_t SetVolume(float left, float right) override;
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override;
     int32_t GetVolume(float &left, float &right) override;
 
     int32_t GetLatency(uint32_t &latency) override;
@@ -92,16 +101,6 @@ public:
     int32_t SetSinkMuteForSwitchDevice(bool mute) final;
     void SetSpeed(float speed) override;
 
-    int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) override;
-    int32_t GetAudioScene(void) override;
-
-    int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
-    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
-    void ResetActiveDeviceForDisconnect(DeviceType device) override;
-
-    int32_t SetPaPower(int32_t flag) override;
-    int32_t SetPriPaPower(void) override;
-
     int32_t UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
 
@@ -111,6 +110,8 @@ public:
     int32_t SetOffloadRenderCallbackType(RenderCallbackType type) override;
     int32_t LockOffloadRunningLock(void) override;
     int32_t UnLockOffloadRunningLock(void) override;
+
+    void SetInvalidState(void) override;
 
     void DumpInfo(std::string &dumpString) override;
 
@@ -122,8 +123,6 @@ public:
     int32_t ForceRefreshPresentationPosition(uint64_t &frames, uint64_t &hdiFrames, int64_t &timeSec,
         int64_t &timeNanoSec) override;
 
-    void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
-
 private:
     static uint32_t PcmFormatToBit(AudioSampleFormat format);
     static RemoteAudioFormat ConvertToHdiFormat(AudioSampleFormat format);
@@ -131,7 +130,6 @@ private:
     void InitDeviceDesc(RemoteAudioDeviceDescriptor &deviceDesc);
     int32_t CreateRender(void);
     void InitLatencyMeasurement(void);
-    void DeInitLatencyMeasurement(void);
     void CheckLatencySignal(uint8_t *data, size_t len);
     void CheckUpdateState(char *data, uint64_t len);
     int32_t SetVolumeInner(float left, float right);
@@ -144,6 +142,8 @@ private:
     void CalcHdiPosition(uint64_t frames, int64_t timeSec, int64_t timeNanoSec);
     void FlushResetPosition();
     int32_t EstimateRenderPosition();
+    int32_t FlushInner(void);
+    bool IsValidState();
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -154,6 +154,7 @@ private:
     static constexpr uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 10;
     static constexpr int32_t HALF_FACTOR = 2;
     static constexpr size_t OFFLOAD_DFX_SPLIT = 2;
+    static constexpr int64_t LOG_TIME_INTERVAL_NS = 1000000000;
 #ifdef FEATURE_POWER_MANAGER
     static constexpr const char *RUNNING_LOCK_NAME = "AudioRemoteOffloadBackgroundPlay";
     static constexpr int32_t RUNNING_LOCK_TIMEOUTMS_LASTING = -1;
@@ -161,17 +162,16 @@ private:
 
     const std::string deviceNetworkId_ = "";
     IAudioSinkAttr attr_ = {};
-    SinkCallbackWrapper callback_ = {};
     struct RemoteOffloadHdiCallback hdiCallback_ = {};
     std::atomic<bool> sinkInited_ = false;
     std::atomic<bool> renderInited_ = false;
     std::atomic<bool> started_ = false;
     std::atomic<bool> paused_ = false;
     std::atomic<bool> isFlushing_ = false;
-    bool isNeedRestart_ = false;
+    std::atomic<bool> validState_ = true;
     float leftVolume_ = DEFAULT_VOLUME_LEVEL;
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;
-    uint32_t hdiRenderId_ = 0;
+    uint32_t hdiRenderId_ = HDI_INVALID_ID;
     sptr<RemoteIAudioRender> audioRender_ = nullptr;
     // for signal detect
     std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
@@ -184,12 +184,12 @@ private:
     bool startUpdate_ = false;
     int renderFrameNum_ = 0;
     // for device switch
-    std::mutex switchDeviceMutex_;
     int32_t muteCount_ = 0;
     std::atomic<bool> switchDeviceMute_ = false;
     // for dfx log
     std::string logUtilsTag_ = "RemoteOffloadSink";
     mutable int64_t volumeDataCount_ = 0;
+    std::atomic<int64_t> lastLogTimestampArr_[TIMESTAMP_TAG_NUM];
 #ifdef FEATURE_POWER_MANAGER
     std::shared_ptr<AudioRunningLock> runningLock_;
     bool runningLocked_ = false;
@@ -197,7 +197,7 @@ private:
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
     uint64_t renderPos_ = 0;
-    std::mutex sinkMutex_;
+
     // sample count (before scaling to one times speed)
     uint64_t lastHdiFramesUS_ = 0;
     // sample count (after scaling to one times speed)
@@ -220,6 +220,7 @@ private:
     int64_t lastSystemTimeNS_ = 0;
     int64_t lastHdiTimeSec_ = 0;
     int64_t lastHdiTimeNanoSec_ = 0;
+    std::unordered_set<int32_t> appsUid_;
 };
 
 } // namespace AudioStandard

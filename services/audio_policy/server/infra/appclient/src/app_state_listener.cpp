@@ -31,7 +31,10 @@
 #include "audio_bundle_manager.h"
 #include "audio_stream_monitor.h"
 #include "audio_session_service.h"
+#include "audio_usr_select_manager.h"
 
+#undef LOG_DOMAIN
+#define LOG_DOMAIN 0xD002B83
 
 namespace OHOS {
 namespace AudioStandard {
@@ -95,6 +98,7 @@ void AppStateListener::HandleBackgroundAppStateChange(int32_t pid, int32_t uid, 
     auto appState = pos->second;
 
     AudioBackgroundManager::GetInstance().NotifyAppStateChange(uid, pid, appState);
+    AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateAppIsBackState(uid, appState);
 }
 }
 }

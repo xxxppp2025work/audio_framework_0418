@@ -26,6 +26,7 @@ group("audio_server_src_unittest_packages") {
 }
 
 module_output_path = "audio_framework/audio_framework_policy/audio_policy"
+audio_framework_root = "../../../../.."
 
 ohos_unittest("audio_policy_manager_listener_unit_test") {
   module_out_path = module_output_path
@@ -45,6 +46,16 @@ ohos_unittest("audio_policy_manager_listener_unit_test") {
 
   cflags_cc = cflags
   cflags_cc += [ "-fno-access-control" ]
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = false
+    boundary_sanitize = true
+    debug = false
+    integer_overflow = true
+    ubsan = false
+    blocklist = "${audio_framework_root}/cfi_blocklist.txt"
+  }
 
   external_deps = [
     "ability_base:session_info",
@@ -67,7 +78,7 @@ ohos_unittest("audio_policy_manager_listener_unit_test") {
     "data_share:datashare_common",
     "data_share:datashare_consumer",
     "distributed_notification_service:ans_innerkits",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "eventhandler:libeventhandler",
     "googletest:gmock",
     "hdf_core:libhdf_host",
@@ -97,6 +108,9 @@ ohos_unittest("audio_policy_manager_listener_unit_test") {
     "../../../../audio_policy:audio_policy_client",
     "../../../../audio_policy:audio_policy_service_static",
     "../../../../audio_service:audio_client",
+    "../../../../audio_service:audio_engine_manager",
+    "../../../../audio_service:audio_policy_manager",
+    "../../../../audio_service:audio_stream_client",
     "../../../../audio_service:audio_common",
   ]
 }
@@ -120,6 +134,16 @@ ohos_unittest("audio_spatialization_state_change_listener_unit_test") {
   cflags_cc = cflags
   cflags_cc += [ "-fno-access-control" ]
 
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = false
+    boundary_sanitize = true
+    debug = false
+    integer_overflow = true
+    ubsan = false
+    blocklist = "${audio_framework_root}/cfi_blocklist.txt"
+  }
+
   external_deps = [
     "ability_base:session_info",
     "ability_base:want",
@@ -141,7 +165,7 @@ ohos_unittest("audio_spatialization_state_change_listener_unit_test") {
     "data_share:datashare_common",
     "data_share:datashare_consumer",
     "distributed_notification_service:ans_innerkits",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "eventhandler:libeventhandler",
     "googletest:gmock",
     "hdf_core:libhdf_host",
@@ -165,12 +189,18 @@ ohos_unittest("audio_spatialization_state_change_listener_unit_test") {
     "samgr:samgr_proxy",
   ]
 
-  sources = [ "./src/audio_spatialization_state_change_listener_unit_test.cpp" ]
+  sources = [
+    "./src/audio_spatialization_state_change_listener_unit_test.cpp",
+    "../../../../../services/audio_policy/server/src/audio_spatialization_state_change_listener.cpp",
+  ]
 
   deps = [
     "../../../../audio_policy:audio_policy_client",
     "../../../../audio_policy:audio_policy_service_static",
     "../../../../audio_service:audio_client",
+    "../../../../audio_service:audio_engine_manager",
+    "../../../../audio_service:audio_policy_manager",
+    "../../../../audio_service:audio_stream_client",
     "../../../../audio_service:audio_common",
   ]
 }

@@ -152,10 +152,8 @@ public:
 
     static OHAudioSessionManager* GetInstance()
     {
-        if (!ohAudioSessionManager_) {
-            ohAudioSessionManager_ = new OHAudioSessionManager();
-        }
-        return ohAudioSessionManager_;
+        static OHAudioSessionManager ohAudioSessionManager;
+        return &ohAudioSessionManager;
     }
 
     OH_AudioCommon_Result ActivateAudioSession(const AudioSessionStrategy &strategy);
@@ -163,6 +161,8 @@ public:
     OH_AudioCommon_Result DeactivateAudioSession();
 
     bool IsAudioSessionActivated();
+
+    bool IsOtherMediaPlaying();
 
     OH_AudioDeviceDescriptorArray *GetAvailableDevices(AudioDeviceUsage deviceUsage);
     OH_AudioCommon_Result SelectMediaInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
@@ -193,11 +193,10 @@ public:
         OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
     OH_AudioCommon_Result UnsetAudioSessionCurrentDeviceChangeCallback(
         OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
+    OH_AudioCommon_Result EnableMuteSuggestionWhenMixWithOthers(bool enable);
 
 private:
     OHAudioSessionManager();
-    
-    static OHAudioSessionManager *ohAudioSessionManager_;
 
     AudioSessionManager *audioSessionManager_ = AudioSessionManager::GetInstance();
     AudioSystemManager *audioMngr_ = AudioSystemManager::GetInstance();
@@ -207,7 +206,7 @@ private:
     std::map<OH_AudioSession_CurrentOutputDeviceChangedCallback,
         std::shared_ptr<OHAudioSessionDeviceCallback>> sessionDeviceCallbacks_;
     std::map<OH_AudioSession_AvailableDeviceChangedCallback,
-        std::shared_ptr<OHAudioAvailableDeviceCallback>> availebleDeviceCallbacks_;
+        std::shared_ptr<OHAudioAvailableDeviceCallback>> availableDeviceCallbacks_;
     std::map<OH_AudioSession_CurrentInputDeviceChangedCallback,
         std::shared_ptr<OHAudioSessionInputDeviceCallback>> sessionInputDeviceCallbacks_;
 
@@ -216,8 +215,6 @@ private:
     std::mutex availableDeviceCbMutex_;
     std::mutex sessionInputDeviceCbMutex_;
 };
-
-OHAudioSessionManager* OHAudioSessionManager::ohAudioSessionManager_ = nullptr;
 
 } // namespace AudioStandard
 } // namespace OHOS

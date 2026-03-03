@@ -139,10 +139,10 @@ static const std::vector<BluetoothOffloadState>flags = {
 };
 static const std::vector<AudioPipeType>pipeTypes = {
     PIPE_TYPE_UNKNOWN,
-    PIPE_TYPE_NORMAL_OUT,
-    PIPE_TYPE_NORMAL_IN,
-    PIPE_TYPE_OFFLOAD,
-    PIPE_TYPE_MULTICHANNEL
+    PIPE_TYPE_OUT_NORMAL,
+    PIPE_TYPE_IN_NORMAL,
+    PIPE_TYPE_OUT_OFFLOAD,
+    PIPE_TYPE_OUT_MULTICHANNEL
 };
 static const std::vector<Media::MediaMonitor::PreferredType>preferredTypes = {
     Media::MediaMonitor::MEDIA_RENDER,
@@ -272,40 +272,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, AudioPolicyServiceTest_Prepare001, TestSize
 
     // Call OnServiceConnected for HDI_SERVICE_INDEX
     GetServerPtr()->audioPolicyService_.OnServiceConnected(HDI_SERVICE_INDEX);
-}
-
-/**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: AudioPolicyServiceTest_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, AudioPolicyServiceTest_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest AudioPolicyServiceTest_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    // DeviceTest
-    AudioDeviceDescriptor audioDeviceDescriptor;
-    audioDeviceDescriptor.deviceName_ = "dummyName";
-    audioDeviceDescriptor.macAddress_ = "11:22:33:44:55:66";
-    for (const auto& deviceType : deviceTypes) {
-        AUDIO_INFO_LOG("AudioPolicyServiceTest_001 deviceType:%{public}d, TEST_SESSIONID:%{public}d",
-            static_cast<uint32_t>(deviceType), TEST_SESSIONID);
-        audioDeviceDescriptor.deviceType_ = deviceType;
-        for (const auto& isConnected : isConnecteds) {
-            AUDIO_INFO_LOG("AudioPolicyServiceTest_001 isConnected:%{public}d", static_cast<uint32_t>(isConnected));
-            GetServerPtr()->audioPolicyService_.audioDeviceStatus_.hasModulesLoaded = true;
-            GetServerPtr()->audioPolicyService_.OnPnpDeviceStatusUpdated(audioDeviceDescriptor, isConnected);
-        }
-        GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForA2dpDeviceOut();
-        GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->GetA2dpOffloadCodecAndSendToDsp();
-        GetServerPtr()->audioPolicyService_.audioMicrophoneDescriptor_.UpdateAudioCapturerMicrophoneDescriptor(
-            deviceType);
-        // AccountTest
-        GetServerPtr()->audioPolicyService_.NotifyAccountsChanged(TEST_SESSIONID);
-        // SafeVolumeTest
-        GetServerPtr()->audioPolicyService_.audioVolumeManager_.SetDeviceSafeVolumeStatus();
-        GetServerPtr()->audioVolumeManager_.DisableSafeMediaVolume();
-    }
 }
 
 /**
@@ -651,62 +617,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDevice_003, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test MoveToRemoteOutputDevice.
-* @tc.number: MoveToRemoteOutputDevice_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, MoveToRemoteOutputDevice_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest MoveToRemoteOutputDevice_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    SinkInput sinkInput = {};
-    sinkInput.streamId = 123;
-    sinkInput.streamType = STREAM_MUSIC;
-    sinkInput.uid = getuid();
-    sinkInput.pid = getpid();
-    vector<SinkInput> sinkInputs;
-    sinkInputs.push_back(sinkInput);
-
-    std::shared_ptr<AudioDeviceDescriptor> remoteDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, remoteDeviceDescriptor) << "remoteDeviceDescriptor is nullptr.";
-    remoteDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    remoteDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    remoteDeviceDescriptor->networkId_ = std::string(LOCAL_NETWORK_ID) + "xyz";
-
-    int32_t result = GetServerPtr()->audioPolicyService_.audioDeviceCommon_.MoveToRemoteOutputDevice(
-        sinkInputs, remoteDeviceDescriptor);
-    EXPECT_EQ(ERR_INVALID_PARAM, result);
-}
-
-/**
-* @tc.name  : Test MoveToRemoteOutputDevice.
-* @tc.number: MoveToRemoteOutputDevice_002
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, MoveToRemoteOutputDevice_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest MoveToRemoteOutputDevice_002 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    SinkInput sinkInput = {};
-    sinkInput.streamId = 123;
-    sinkInput.streamType = STREAM_MUSIC;
-    sinkInput.uid = getuid();
-    sinkInput.pid = getpid();
-    vector<SinkInput> sinkInputs;
-    sinkInputs.push_back(sinkInput);
-
-    std::shared_ptr<AudioDeviceDescriptor> remoteDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, remoteDeviceDescriptor) << "remoteDeviceDescriptor is nullptr.";
-    remoteDeviceDescriptor->deviceType_ = DEVICE_TYPE_MIC;
-    remoteDeviceDescriptor->deviceRole_ = DeviceRole::INPUT_DEVICE;
-    remoteDeviceDescriptor->networkId_ = std::string(LOCAL_NETWORK_ID) + "xyz";;
-
-    int32_t result = GetServerPtr()->audioPolicyService_.audioDeviceCommon_.MoveToRemoteOutputDevice(
-        sinkInputs, remoteDeviceDescriptor);
-    EXPECT_EQ(ERR_INVALID_PARAM, result);
-}
-
-/**
 * @tc.name  : Test SetCaptureDeviceForUsage.
 * @tc.number: SetCaptureDeviceForUsage_001
 * @tc.desc  : Test AudioPolicyService interfaces.
@@ -810,15 +720,15 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetSinkPortName_001, TestSize.Level1)
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
     AUDIO_INFO_LOG("AudioPolicyServiceUnitTest GetSinkPortName_001 aaa");
     AUDIO_INFO_LOG("AudioPolicyServiceUnitTest GetSinkPortName_001 bbb");
-    pipeType = PIPE_TYPE_OFFLOAD;
+    pipeType = PIPE_TYPE_OUT_OFFLOAD;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(OFFLOAD_PRIMARY_SPEAKER, retPortName);
 
-    pipeType = PIPE_TYPE_MULTICHANNEL;
+    pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(MCH_PRIMARY_SPEAKER, retPortName);
 
-    pipeType = PIPE_TYPE_DIRECT_MUSIC;
+    pipeType = PIPE_TYPE_OUT_DIRECT_NORMAL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
 
@@ -828,19 +738,19 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetSinkPortName_001, TestSize.Level1)
 
     // case 2 InternalDeviceType::DEVICE_TYPE_EARPIECE
     deviceType = DEVICE_TYPE_EARPIECE;
-    pipeType = PIPE_TYPE_OFFLOAD;
+    pipeType = PIPE_TYPE_OUT_OFFLOAD;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(OFFLOAD_PRIMARY_SPEAKER, retPortName);
 
     // case 3 InternalDeviceType::DEVICE_TYPE_SPEAKER
     deviceType = DEVICE_TYPE_SPEAKER;
-    pipeType = PIPE_TYPE_MULTICHANNEL;
+    pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(MCH_PRIMARY_SPEAKER, retPortName);
 
     // case 4 InternalDeviceType::DEVICE_TYPE_WIRED_HEADSET
     deviceType = DEVICE_TYPE_WIRED_HEADSET;
-    pipeType = PIPE_TYPE_NORMAL_IN;
+    pipeType = PIPE_TYPE_IN_NORMAL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
 }
@@ -860,19 +770,19 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetSinkPortName_002, TestSize.Level1)
 
     // case 5 InternalDeviceType::DEVICE_TYPE_WIRED_HEADPHONES
     deviceType = DEVICE_TYPE_WIRED_HEADPHONES;
-    pipeType = PIPE_TYPE_OFFLOAD;
+    pipeType = PIPE_TYPE_OUT_OFFLOAD;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(OFFLOAD_PRIMARY_SPEAKER, retPortName);
 
     // case 6 InternalDeviceType::DEVICE_TYPE_USB_HEADSET
     deviceType = DEVICE_TYPE_USB_HEADSET;
-    pipeType = PIPE_TYPE_MULTICHANNEL;
+    pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(MCH_PRIMARY_SPEAKER, retPortName);
 
     // case 7 InternalDeviceType::DEVICE_TYPE_BLUETOOTH_SCO
     deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
-    pipeType = PIPE_TYPE_NORMAL_IN;
+    pipeType = PIPE_TYPE_IN_NORMAL;
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
     // case 8 InternalDeviceType::DEVICE_TYPE_USB_ARM_HEADSET
@@ -914,26 +824,14 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetSinkPortName_003, TestSize.Level1)
     InternalDeviceType deviceType = DEVICE_TYPE_NONE;
     AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
     string retPortName = "";
-    bool isEnable = false;
 
     // case 13 InternalDeviceType::DEVICE_TYPE_HDMI
     deviceType = DEVICE_TYPE_HDMI;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateDefaultAdapter(isEnable);
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
 
-    isEnable = true;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateDefaultAdapter(isEnable);
-    retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
-    EXPECT_EQ(DP_SINK, retPortName);
-
     // case 14 InternalDeviceType::DEVICE_TYPE_LINE_DIGITAL
     deviceType = DEVICE_TYPE_LINE_DIGITAL;
-    retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
-    EXPECT_EQ(DP_SINK, retPortName);
-
-    isEnable = false;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateDefaultAdapter(isEnable);
     retPortName = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType, pipeType);
     EXPECT_EQ(PRIMARY_SPEAKER, retPortName);
 }
@@ -1066,12 +964,12 @@ HWTEST_F(AudioPolicyServiceUnitTest, SetWakeUpAudioCapturer_001, TestSize.Level1
 
     GetServerPtr()->audioPolicyService_.audioConfigManager_.isAdapterInfoMap_.store(false);
     GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateRouteSupport(false);
-    int32_t ret = GetServerPtr()->audioPolicyService_.audioCapturerSession_.SetWakeUpAudioCapturer(capturerOptions);
+    int32_t ret = AudioCoreService::GetCoreService()->SetWakeUpAudioCapturer(capturerOptions);
     EXPECT_EQ(ERROR, ret);
 
     GetServerPtr()->audioPolicyService_.audioConfigManager_.isAdapterInfoMap_.store(true);
     GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateRouteSupport(true);
-    ret = GetServerPtr()->audioPolicyService_.audioCapturerSession_.SetWakeUpAudioCapturer(capturerOptions);
+    ret = AudioCoreService::GetCoreService()->SetWakeUpAudioCapturer(capturerOptions);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1391,10 +1289,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, HandleLocalDeviceConnected_001, TestSize.Le
     ret = GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleLocalDeviceConnected(updatedDesc);
     EXPECT_EQ(SUCCESS, ret);
 
-    updatedDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    ret = GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleLocalDeviceConnected(updatedDesc);
-    EXPECT_EQ(SUCCESS, ret);
-
     updatedDesc.deviceType_ = DEVICE_TYPE_MIC;
     ret = GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleLocalDeviceConnected(updatedDesc);
     EXPECT_EQ(SUCCESS, ret);
@@ -1445,7 +1339,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, HandleLocalDeviceConnected_002, TestSize.Le
 
     updatedDesc.deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
     ret = GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleLocalDeviceConnected(updatedDesc);
-    EXPECT_EQ(ERROR, ret);
+    EXPECT_EQ(SUCCESS, ret);
 
     updatedDesc.deviceType_ = DEVICE_TYPE_MAX;
     ret = GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleLocalDeviceConnected(updatedDesc);
@@ -1676,7 +1570,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnCapturerSessionAdded_001, TestSize.Level1
     sessionInfo.rate = RATE;
     sessionInfo.channels = CHANNELS;
 
-    GetServerPtr()->audioPolicyService_.audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_INVALID;
+    AudioCoreService::GetCoreService()->normalSourceOpened_ = SOURCE_TYPE_INVALID;
 
     // dummy data
     AudioAdapterInfo adapterInfo = {};
@@ -1691,24 +1585,24 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnCapturerSessionAdded_001, TestSize.Level1
     adapterInfo.pipeInfos_ = pipeInfos_;
 
     int32_t ret = SUCCESS;
-    GetServerPtr()->audioPolicyService_.audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_VOICE_CALL;
-    ret = GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionAdded(TEST_SESSIONID,
+    AudioCoreService::GetCoreService()->normalSourceOpened_ = SOURCE_TYPE_VOICE_CALL;
+    ret = AudioCoreService::GetCoreService()->OnCapturerSessionAdded(TEST_SESSIONID,
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
 
     GetServerPtr()->audioPolicyService_.audioConnectedDevice_.connectedDevices_.clear();
     sessionInfo.sourceType = SOURCE_TYPE_REMOTE_CAST;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionAdded(TEST_SESSIONID,
+    AudioCoreService::GetCoreService()->OnCapturerSessionAdded(TEST_SESSIONID,
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
 
     sessionInfo.sourceType = SOURCE_TYPE_WAKEUP;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionAdded(TEST_SESSIONID,
+    AudioCoreService::GetCoreService()->OnCapturerSessionAdded(TEST_SESSIONID,
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
 
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionIdisRemovedSet_.insert(TEST_SESSIONID);
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionAdded(TEST_SESSIONID,
+    AudioCoreService::GetCoreService()->capturerSessionIdisRemovedSet_.insert(TEST_SESSIONID);
+    AudioCoreService::GetCoreService()->OnCapturerSessionAdded(TEST_SESSIONID,
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1722,49 +1616,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnCapturerSessionRemoved_001, TestSize.Leve
 {
     AUDIO_INFO_LOG("AudioPolicyServiceUnitTest OnCapturerSessionRemoved_001 start");
     ASSERT_NE(nullptr, GetServerPtr());
-
-    // clear sessionWithSpecialSourceType_ and sessionWithNormalSourceType_
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithSpecialSourceType_.clear();
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_.clear();
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    // dummy sessionWithSpecialSourceType_
-    SessionInfo sessionInfo;
-    sessionInfo.sourceType = SOURCE_TYPE_REMOTE_CAST;
-    sessionInfo.rate = RATE;
-    sessionInfo.channels = CHANNELS;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithSpecialSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    sessionInfo.sourceType = SOURCE_TYPE_WAKEUP;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithSpecialSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    // dummy sessionWithNormalSourceType_
-    sessionInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    sessionInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    sessionInfo.sourceType = SOURCE_TYPE_WAKEUP;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
-
-    sessionInfo.sourceType = SOURCE_TYPE_WAKEUP;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_[TEST_SESSIONID] =
-        sessionInfo;
-    sessionInfo.sourceType = SOURCE_TYPE_MIC;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionWithNormalSourceType_[TEST_SESSIONID + 1] =
-        sessionInfo;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(TEST_SESSIONID);
+    AudioCoreService::GetCoreService()->OnCapturerSessionRemoved(TEST_SESSIONID);
 }
 
 /**
@@ -1784,8 +1636,8 @@ HWTEST_F(AudioPolicyServiceUnitTest, LoadInnerCapturerSink_001, TestSize.Level1)
     std::string moduleName = INNER_CAPTURER_SINK_LEGACY;
     for (const auto& audioSampleFormat : audioSampleFormats) {
         streamInfo.format = audioSampleFormat;
-        GetServerPtr()->audioPolicyService_.audioCapturerSession_.LoadInnerCapturerSink(moduleName, streamInfo);
-        GetServerPtr()->audioPolicyService_.audioCapturerSession_.UnloadInnerCapturerSink(moduleName);
+        AudioCoreService::GetCoreService()->LoadInnerCapturerSink(moduleName, streamInfo);
+        AudioCoreService::GetCoreService()->UnloadInnerCapturerSink(moduleName);
     }
 }
 
@@ -2278,7 +2130,8 @@ HWTEST_F(AudioPolicyServiceUnitTest, SetSystemVolumeLevel_001, TestSize.Level1)
 
     int32_t volumeLevel = 1;
     for (const auto& audioStreamType : audioStreamTypes) {
-        GetServerPtr()->audioVolumeManager_.SetSystemVolumeLevel(audioStreamType, volumeLevel);
+        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+        GetServerPtr()->audioVolumeManager_.SetSystemVolumeLevel(audioStreamType, volumeLevel, deviceDesc);
         GetServerPtr()->SetSystemVolumeLevel(audioStreamType, volumeLevel, 0, 0);
         GetServerPtr()->SetSystemVolumeLevel(audioStreamType, volumeLevel, 1, 0);
         GetServerPtr()->audioPolicyService_.audioVolumeManager_.SetVoiceCallVolume(volumeLevel);
@@ -2379,29 +2232,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetNetworkIdByGroupId_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test MoveToNewOutputDevice.
-* @tc.number: MoveToNewOutputDevice_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, MoveToNewOutputDevice_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest MoveToNewOutputDevice_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescs;
-    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
-    deviceDescs.push_back(deviceDesc);
-    std::vector<SinkInput> sinkInputs;
-    AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-
-    GetServerPtr()->audioPolicyService_.audioDeviceCommon_.MoveToNewOutputDevice(rendererChangeInfo, deviceDescs,
-        sinkInputs, reason);
-    EXPECT_EQ(DEVICE_TYPE_SPEAKER, rendererChangeInfo->outputDeviceInfo.deviceType_);
-}
-
-/**
 * @tc.name  : Test IsFastFromA2dpToA2dp.
 * @tc.number: IsFastFromA2dpToA2dp_001
 * @tc.desc  : Test AudioPolicyService interfaces.
@@ -2440,51 +2270,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, IsFastFromA2dpToA2dp_002, TestSize.Level1)
     bool ret = GetServerPtr()->audioPolicyService_.audioDeviceCommon_.IsFastFromA2dpToA2dp(audioDeviceDescriptor,
         rendererChangeInfo, reason);
     EXPECT_TRUE(ret);
-}
-
-/**
- * @tc.name  : Test GetDefaultAdapterEnable.
- * @tc.number: GetDefaultAdapterEnable_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceUnitTest, GetDefaultAdapterEnable_001, TestSize.Level1)
-{
-    auto server = GetServerUtil::GetServerPtr();
-    bool isEnable = true;
-    server->audioPolicyService_.audioConfigManager_.OnUpdateDefaultAdapter(isEnable);
-    bool ret = server->audioPolicyService_.audioConfigManager_.GetDefaultAdapterEnable();
-    EXPECT_EQ(ret, true);
-
-    isEnable = false;
-    server->audioPolicyService_.audioConfigManager_.OnUpdateDefaultAdapter(isEnable);
-    ret = server->audioPolicyService_.audioConfigManager_.GetDefaultAdapterEnable();
-    EXPECT_EQ(ret, false);
-}
-
-/**
- * @tc.name  : Test GetDeviceClassInfo.
- * @tc.number: GetDeviceClassInfo_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceUnitTest, GetDeviceClassInfo_001, TestSize.Level1)
-{
-    auto server = GetServerUtil::GetServerPtr();
-    bool ret = server->audioPolicyService_.audioConfigManager_.Init();
-    EXPECT_EQ(ret, false);
-
-    std::unordered_map<ClassType, std::list<AudioModuleInfo>> deviceClassInfo = {};
-    server->audioPolicyService_.audioConfigManager_.GetDeviceClassInfo(deviceClassInfo);
-    bool isEnable = server->audioPolicyService_.audioConfigManager_.GetDefaultAdapterEnable();
-    for (auto [classType, moduleInfo] : deviceClassInfo) {
-        for (auto module : moduleInfo) {
-            std::string defaultAdapterEnable = module.defaultAdapterEnable;
-            if (isEnable) {
-                EXPECT_EQ(defaultAdapterEnable, "1");
-            } else {
-                EXPECT_EQ(defaultAdapterEnable, "");
-            }
-        }
-    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
