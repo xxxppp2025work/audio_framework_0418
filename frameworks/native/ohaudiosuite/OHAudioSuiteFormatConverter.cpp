@@ -344,7 +344,7 @@ OH_AudioConverter_Result OHAudioConverter::ValidateFormats(
     return AUDIOCONVERTER_SUCCESS;
 }
 
-OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData()
+OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldStopProcessing)
 {
     const void* inputDataPtr = nullptr;
     OH_AudioConverter_InputStatus inputStatus;
@@ -359,10 +359,12 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData()
     }
 
     if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
+        *shouldStopProcessing = true;
         return AUDIOCONVERTER_SUCCESS;
     }
 
     if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+        *shouldStopProcessing = true;
         return AUDIOCONVERTER_SUCCESS;
     }
 
@@ -372,11 +374,12 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData()
             static_cast<const uint8_t*>(inputDataPtr) + inputSize);
     }
 
+    *shouldStopProcessing = false;
     return AUDIOCONVERTER_SUCCESS;
 }
 
 OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
-    int32_t inputBytesPerFrame, int32_t* minBytesForIntMs, int32_t* alignedCachedSize)
+    int32_t inputBytesPerFrame, int32_t* minBytesForIntMs, int32_t* alignedCachedSize, bool* shouldStopProcessing)
 {
     int32_t cachedSize = static_cast<int32_t>(cachedInputData_.size());
 
@@ -404,21 +407,24 @@ OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
             cachedInputData_.insert(cachedInputData_.end(), paddingSize, 0);
             *alignedCachedSize = *minBytesForIntMs;
             AUDIO_DEBUG_LOG("Process: padding %{public}d bytes for final data to meet int ms", paddingSize);
+            *shouldStopProcessing = false;
         } else {
             AUDIO_ERR_LOG("OHAudioConverter::Process552");
             AUDIO_DEBUG_LOG("Process: waiting for more data, cachedSize=%{public}d, minBytesForIntMs=%{public}d",
                           cachedSize, *minBytesForIntMs);
+            *shouldStopProcessing = true;
             return AUDIOCONVERTER_SUCCESS;
         }
     }
 
     AUDIO_ERR_LOG("OHAudioConverter::Process550");
+    *shouldStopProcessing = false;
     return AUDIOCONVERTER_SUCCESS;
 }
 
 OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
     int32_t inputBytesPerFrame, int32_t maxOutputFrames, int32_t outputBytesPerFrame,
-    int32_t minBytesForIntMs, int32_t alignedCachedSize, int32_t* alignedProcessableBytes)
+    int32_t minBytesForIntMs, int32_t alignedCachedSize, int32_t* alignedProcessableBytes, bool* shouldStopProcessing)
 {
     double sampleRateRatio = static_cast<double>(inputFormat_.sampleRate) /
                             static_cast<double>(outputFormat_.sampleRate);
@@ -436,6 +442,18 @@ OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
     if (inputFormat_.sampleRate == SAMPLE_RATE_11025 || outputFormat_.sampleRate == SAMPLE_RATE_11025) {
         *alignedProcessableBytes = std::min(minBytesForIntMs, maxProcessableBytes);
     }
+
+    if (*alignedProcessableBytes == 0) {
+        AUDIO_DEBUG_LOG("Process: output capacity too small, maxProcessableBytes=%{public}d, minBytesForIntMs=%{public}d",
+                      maxProcessableBytes, minBytesForIntMs);
+        *shouldStopProcessing = true;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    AUDIO_ERR_LOG("OHAudioConverter::Process574%{public}d", *alignedProcessableBytes);
+    *shouldStopProcessing = false;
+    return AUDIOCONVERTER_SUCCESS;
+}
 
     if (*alignedProcessableBytes == 0) {
         AUDIO_DEBUG_LOG("Process: output capacity too small, maxProcessableBytes=%{public}d, minBytesForIntMs=%{public}d",
@@ -509,6 +527,40 @@ OH_AudioConverter_Result OHAudioConverter::ValidateAndCopyOutputData(
     return AUDIOCONVERTER_SUCCESS;
 }
 
+OH_AudioConverter_Result OHAudioConverter::CheckAndProcessInputData(
+    int32_t inputBytesPerFrame, int32_t* minBytesForIntMs, int32_t* alignedCachedSize,
+    int32_t* alignedProcessableBytes, int32_t maxOutputFrames, int32_t outputBytesPerFrame,
+    bool* shouldStopProcessing)
+{
+    OH_AudioConverter_Result ret = ReadAndCacheInputData(shouldStopProcessing);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+    if (*shouldStopProcessing) {
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    ret = CalculateMinBytesForIntMsInternal(inputBytesPerFrame, minBytesForIntMs, alignedCachedSize, shouldStopProcessing);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+    if (*shouldStopProcessing) {
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    ret = CalculateProcessableBytesInternal(inputBytesPerFrame, maxOutputFrames,
+                                        outputBytesPerFrame, *minBytesForIntMs,
+                                        *alignedCachedSize, alignedProcessableBytes, shouldStopProcessing);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+    if (*shouldStopProcessing) {
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    return AUDIOCONVERTER_SUCCESS;
+}
+
 OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     void* audioData, int32_t outputCapacity, int32_t* outputSize,
     int32_t outputBytesPerFrame, int32_t maxOutputFrames)
@@ -521,24 +573,18 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
         return ret;
     }
 
-    ret = ReadAndCacheInputData();
-    if (ret != AUDIOCONVERTER_SUCCESS) {
-        return ret;
-    }
-
+    bool shouldStopProcessing = false;
     int32_t minBytesForIntMs = 0;
     int32_t alignedCachedSize = 0;
-    ret = CalculateMinBytesForIntMsInternal(inputBytesPerFrame, &minBytesForIntMs, &alignedCachedSize);
+    int32_t alignedProcessableBytes = 0;
+    ret = CheckAndProcessInputData(inputBytesPerFrame, &minBytesForIntMs, &alignedCachedSize,
+                                &alignedProcessableBytes, maxOutputFrames, outputBytesPerFrame, &shouldStopProcessing);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
     }
-
-    int32_t alignedProcessableBytes = 0;
-    ret = CalculateProcessableBytesInternal(inputBytesPerFrame, maxOutputFrames,
-                                        outputBytesPerFrame, minBytesForIntMs,
-                                        alignedCachedSize, &alignedProcessableBytes);
-    if (ret != AUDIOCONVERTER_SUCCESS) {
-        return ret;
+    if (shouldStopProcessing) {
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
     }
 
     int32_t framesToProcess = alignedProcessableBytes / inputBytesPerFrame;
