@@ -1169,6 +1169,7 @@ void AudioInterruptService::ResetNonInterruptControl(AudioInterrupt audioInterru
 AudioInterruptResult AudioInterruptService::DeactivateAudioInterrupt(const int32_t zoneId,
                                                                      const AudioInterrupt &audioInterrupt)
 {
+    const auto deactivateStartTime = std::chrono::steady_clock::now();
     AudioXCollie audioXCollie("AudioInterruptService::DeactivateAudioInterrupt", INTERRUPT_SERVICE_TIMEOUT,
         [](void *) {
             AUDIO_ERR_LOG("DeactivateAudioInterrupt timeout");
@@ -1192,7 +1193,10 @@ AudioInterruptResult AudioInterruptService::DeactivateAudioInterrupt(const int32
         interruptDfx_->CheckInterruptEvent(currAudioInterrupt.streamId);
     }
     RemoveStreamIdSuggestionRecord(currAudioInterrupt.streamId);
+    const auto internalDeactivateStartTime = std::chrono::steady_clock::now();
     DeactivateAudioInterruptInternal(zoneId, currAudioInterrupt);
+    const auto internalDeactivateCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - internalDeactivateStartTime).count();
 
     if (HasAudioSessionFakeInterrupt(zoneId, currAudioInterrupt.pid)) {
         result.targetAudioScene = GetHighestPriorityAudioScene(zoneId);
@@ -1202,6 +1206,12 @@ AudioInterruptResult AudioInterruptService::DeactivateAudioInterrupt(const int32
             UpdateAudioSceneFromInterrupt(result.targetAudioScene, DEACTIVATE_AUDIO_INTERRUPT, zoneId, false);
     }
     GameRecogSetParam(GetClientTypeByStreamId(incomingStreamId), incomingSourceType, false);
+    const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - deactivateStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][InterruptService] zoneId %{public}d streamId %{public}u sourceType %{public}d"
+        " stage DeactivateInternal cost %{public}lld ms needSetScene %{public}d total %{public}lld ms",
+        zoneId, currAudioInterrupt.streamId, incomingSourceType, static_cast<long long>(internalDeactivateCostMs),
+        static_cast<int32_t>(result.needSetAudioScene), static_cast<long long>(totalCostMs));
 
     return result;
 }

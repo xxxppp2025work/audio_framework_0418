@@ -205,6 +205,13 @@ void CapturerInServer::OnStatusUpdate(IOperation operation)
             break;
         case OPERATION_STOPPED:
             status_ = I_STATUS_STOPPED;
+            {
+                int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                int64_t stopCallbackCostMs = nowMs - stopRequestTimeMs_.load();
+                AUDIO_INFO_LOG("[StopPerf][Server] streamIndex %{public}u stage StopCallback cost %{public}lld ms",
+                    streamIndex_, static_cast<long long>(stopCallbackCostMs));
+            }
             stateListener->OnOperationHandled(STOP_STREAM, 0);
             HandleOperationStopped(CAPTURER_STAGE_STOP_OK);
             break;
@@ -764,9 +771,16 @@ int32_t CapturerInServer::Stop()
     AudioXCollie audioXCollie(
         "CapturerInServer::Stop", RELEASE_TIMEOUT_IN_SEC, nullptr, nullptr,
             AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    const auto stopStartTime = std::chrono::steady_clock::now();
+    stopRequestTimeMs_.store(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
     std::unique_lock<std::mutex> lock(statusLock_);
     if (status_ != I_STATUS_STARTED && status_ != I_STATUS_PAUSED) {
         AUDIO_ERR_LOG("failed, Illegal state: %{public}u", status_.load());
+        AUDIO_ERR_LOG("[StopPerf][Server] streamIndex %{public}u illegal state %{public}u after %{public}lld ms",
+            streamIndex_, status_.load(),
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - stopStartTime).count()));
         return ERR_ILLEGAL_STATE;
     }
     status_ = I_STATUS_STOPPING;
@@ -778,12 +792,25 @@ int32_t CapturerInServer::Stop()
         TurnOffMicIndicator(CAPTURER_STOPPED);
     }
 
+    const auto streamStopStartTime = std::chrono::steady_clock::now();
     int ret = stream_->Stop();
+    const auto streamStopCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - streamStopStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Server] streamIndex %{public}u stage CapturerStreamStop cost %{public}lld ms"
+        " ret %{public}d", streamIndex_, static_cast<long long>(streamStopCostMs), ret);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Stop stream failed, reason: %{public}d", ret);
+    const auto postHandlingStartTime = std::chrono::steady_clock::now();
     CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_STOP);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     CaptureConcurrentCheck(streamIndex_);
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_STOP, false);
+    const auto postHandlingCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - postHandlingStartTime).count();
+    const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - stopStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Server] streamIndex %{public}u stage PostStopHandling cost %{public}lld ms"
+        " total %{public}lld ms", streamIndex_, static_cast<long long>(postHandlingCostMs),
+        static_cast<long long>(totalCostMs));
     return SUCCESS;
 }
 // LCOV_EXCL_STOP

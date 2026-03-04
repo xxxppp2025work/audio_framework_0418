@@ -910,6 +910,7 @@ bool AudioCapturerPrivate::Pause() const
 
 int32_t AudioCapturerPrivate::StopImpl() const
 {
+    const auto stopStartTime = std::chrono::steady_clock::now();
     std::unique_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(capturerMutex_);
@@ -919,14 +920,35 @@ int32_t AudioCapturerPrivate::StopImpl() const
     CHECK_AND_RETURN_RET_LOG(!isSwitching_, ERR_ILLEGAL_STATE, "Operation failed, in switching");
 
     WriteOverflowEvent();
+    const auto deactivateStartTime = std::chrono::steady_clock::now();
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
+    const auto deactivateCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - deactivateStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Capturer] sessionId %{public}u stage DeactivateAudioInterrupt cost %{public}lld ms"
+        " ret %{public}d", sessionID_, static_cast<long long>(deactivateCostMs), ret);
     if (ret != 0) {
         AUDIO_WARNING_LOG("AudioCapturer: DeactivateAudioInterrupt Failed");
     }
 
-    CHECK_AND_RETURN_RET(isVoiceCallCapturer_ != true, SUCCESS);
+    if (isVoiceCallCapturer_) {
+        const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - stopStartTime).count();
+        AUDIO_INFO_LOG("[StopPerf][Capturer] sessionId %{public}u stage VoiceCallSkipStopAudioStream"
+            " total %{public}lld ms", sessionID_, static_cast<long long>(totalCostMs));
+        return SUCCESS;
+    }
 
-    return audioStream_->StopAudioStream() ? SUCCESS : ERROR;
+    const auto streamStopStartTime = std::chrono::steady_clock::now();
+    bool stopRet = audioStream_->StopAudioStream();
+    const auto streamStopCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - streamStopStartTime).count();
+    const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - stopStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Capturer] sessionId %{public}u stage StopAudioStream cost %{public}lld ms"
+        " ret %{public}d total %{public}lld ms", sessionID_,
+        static_cast<long long>(streamStopCostMs), static_cast<int32_t>(stopRet),
+        static_cast<long long>(totalCostMs));
+    return stopRet ? SUCCESS : ERROR;
 }
 
 bool AudioCapturerPrivate::Flush() const

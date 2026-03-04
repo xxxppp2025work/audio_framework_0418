@@ -138,6 +138,7 @@ private:
 
     int64_t lastStartTime_{};
     int64_t lastStopTime_{};
+    std::atomic<int64_t> stopRequestTimeMs_ = 0;
     std::unique_ptr<RecorderDfxWriter> recorderDfx_;
 
     uint64_t curProcessPos_ = 0;

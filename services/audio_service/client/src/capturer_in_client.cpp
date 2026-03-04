@@ -1249,18 +1249,32 @@ bool CapturerInClientInner::StopAudioStream()
 {
     Trace trace("CapturerInClientInner::StopAudioStream " + std::to_string(sessionId_));
     AUDIO_INFO_LOG("Stop begin for sessionId %{public}d uid: %{public}d", sessionId_, clientUid_);
+    const auto stopStartTime = std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ == STOPPED) {
         AUDIO_INFO_LOG("Capturer in client is already stopped");
+        AUDIO_INFO_LOG("[StopPerf][Client] sessionId %{public}d already stopped, total %{public}lld ms",
+            sessionId_,
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - stopStartTime).count()));
         return true;
     }
     if ((state_ != RUNNING) && (state_ != PAUSED)) {
         AUDIO_ERR_LOG("Stop failed. Illegal state:%{public}u", state_.load());
+        AUDIO_ERR_LOG("[StopPerf][Client] sessionId %{public}d illegal state %{public}u after %{public}lld ms",
+            sessionId_, state_.load(),
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - stopStartTime).count()));
         return false;
     }
 
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
+    const auto ipcStopStartTime = std::chrono::steady_clock::now();
     int32_t ret = ipcStream_->Stop();
+    const auto ipcStopCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - ipcStopStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Client] sessionId %{public}d stage IpcStreamStop cost %{public}lld ms ret %{public}d",
+        sessionId_, static_cast<long long>(ipcStopCostMs), ret);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Stop call server failed:%{public}u", ret);
         return false;
@@ -1273,15 +1287,25 @@ bool CapturerInClientInner::StopAudioStream()
     }
 
     std::unique_lock<std::mutex> waitLock(callServerMutex_);
+    const auto waitStartTime = std::chrono::steady_clock::now();
     bool stopWaiting = callServerCV_.wait_for(waitLock,
         std::chrono::milliseconds(OPERATION_TIMEOUT_FOR_STOP_IN_MS), [this] {
             return notifiedOperation_ == STOP_STREAM; // will be false when got notified.
         });
+    const auto waitCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - waitStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][Client] sessionId %{public}d stage WaitStopCallback cost %{public}lld ms"
+        " timeoutLimit %{public}d ms stopWaiting %{public}d operation %{public}d result %{public}" PRId64,
+        sessionId_, static_cast<long long>(waitCostMs), OPERATION_TIMEOUT_FOR_STOP_IN_MS,
+        static_cast<int32_t>(stopWaiting), static_cast<int32_t>(notifiedOperation_), notifiedResult_);
 
     if (notifiedOperation_ != STOP_STREAM || notifiedResult_ != SUCCESS) {
         AUDIO_ERR_LOG("Stop failed: %{public}s Operation:%{public}d result:%{public}" PRId64".",
             (!stopWaiting ? "timeout" : "no timeout"), notifiedOperation_, notifiedResult_);
         state_ = INVALID;
+        AUDIO_ERR_LOG("[StopPerf][Client] sessionId %{public}d stop failed total %{public}lld ms", sessionId_,
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - stopStartTime).count()));
         return false;
     }
     waitLock.unlock();
@@ -1292,6 +1316,9 @@ bool CapturerInClientInner::StopAudioStream()
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
 
     AUDIO_INFO_LOG("Stop SUCCESS, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("[StopPerf][Client] sessionId %{public}d stop success total %{public}lld ms", sessionId_,
+        static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - stopStartTime).count()));
     UpdateTracker("STOPPED");
     return true;
 }

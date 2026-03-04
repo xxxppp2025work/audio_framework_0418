@@ -2947,12 +2947,19 @@ int32_t AudioPolicyServer::SetAppSilentOnDisplay(const int32_t displayId)
 }
 int32_t AudioPolicyServer::DeactivateAudioInterrupt(const AudioInterrupt &audioInterrupt, int32_t zoneID)
 {
+    const auto deactivateStartTime = std::chrono::steady_clock::now();
     if (interruptService_ != nullptr) {
         int32_t zoneId = AudioZoneService::GetInstance().FindAudioZone(audioInterrupt.uid,
             audioInterrupt.streamUsage);
         StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(audioInterrupt.uid,
             audioInterrupt.streamId);
-        return UpdateAudioSceneAfterDeactivateInterrupt(zoneId, audioInterrupt);
+        int32_t ret = UpdateAudioSceneAfterDeactivateInterrupt(zoneId, audioInterrupt);
+        const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - deactivateStartTime).count();
+        AUDIO_INFO_LOG("[StopPerf][PolicyServer] uid %{public}d streamId %{public}u zoneId %{public}d"
+            " DeactivateAudioInterrupt total %{public}lld ms ret %{public}d",
+            audioInterrupt.uid, audioInterrupt.streamId, zoneId, static_cast<long long>(totalCostMs), ret);
+        return ret;
     }
     return ERR_UNKNOWN;
 }
@@ -2960,10 +2967,34 @@ int32_t AudioPolicyServer::DeactivateAudioInterrupt(const AudioInterrupt &audioI
 int32_t AudioPolicyServer::UpdateAudioSceneAfterDeactivateInterrupt(int32_t zoneId,
     const AudioInterrupt &audioInterrupt)
 {
+    const auto updateStartTime = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(focusUpdateMutex_);
+    const auto zoneDeactivateStartTime = std::chrono::steady_clock::now();
     AudioInterruptResult result = AudioZoneService::GetInstance().DeactivateAudioInterrupt(zoneId, audioInterrupt);
-    CHECK_AND_RETURN_RET(result.needSetAudioScene, result.retCode);
+    const auto zoneDeactivateCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - zoneDeactivateStartTime).count();
+    if (!result.needSetAudioScene) {
+        const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - updateStartTime).count();
+        AUDIO_INFO_LOG("[StopPerf][PolicyServer] uid %{public}d streamId %{public}u zoneId %{public}d"
+            " stage ZoneDeactivate cost %{public}lld ms needSetScene %{public}d total %{public}lld ms ret %{public}d",
+            audioInterrupt.uid, audioInterrupt.streamId, zoneId,
+            static_cast<long long>(zoneDeactivateCostMs), static_cast<int32_t>(result.needSetAudioScene),
+            static_cast<long long>(totalCostMs), result.retCode);
+        return result.retCode;
+    }
+    const auto setSceneStartTime = std::chrono::steady_clock::now();
     SetAudioSceneInternal(result.targetAudioScene, result.ownerUid, result.ownerPid);
+    const auto setSceneCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - setSceneStartTime).count();
+    const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - updateStartTime).count();
+    AUDIO_INFO_LOG("[StopPerf][PolicyServer] uid %{public}d streamId %{public}u zoneId %{public}d"
+        " stage ZoneDeactivate cost %{public}lld ms stage SetAudioScene cost %{public}lld ms"
+        " needSetScene %{public}d total %{public}lld ms ret %{public}d",
+        audioInterrupt.uid, audioInterrupt.streamId, zoneId,
+        static_cast<long long>(zoneDeactivateCostMs), static_cast<long long>(setSceneCostMs),
+        static_cast<int32_t>(result.needSetAudioScene), static_cast<long long>(totalCostMs), result.retCode);
     return result.retCode;
 }
 

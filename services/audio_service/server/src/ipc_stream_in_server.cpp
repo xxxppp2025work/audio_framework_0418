@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <cinttypes>
+#include <chrono>
 
 #include "ipc_stream_in_server.h"
 #include "audio_service_log.h"
@@ -221,16 +222,27 @@ int32_t IpcStreamInServer::Pause()
 
 int32_t IpcStreamInServer::Stop()
 {
+    const auto stopStartTime = std::chrono::steady_clock::now();
     {
         std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_START] = nullptr;
     }
 
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
-        return rendererInServer_->Stop();
+        int32_t ret = rendererInServer_->Stop();
+        const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - stopStartTime).count();
+        AUDIO_INFO_LOG("[StopPerf][IpcStreamInServer] mode playback total %{public}lld ms ret %{public}d",
+            static_cast<long long>(totalCostMs), ret);
+        return ret;
     }
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
-        return capturerInServer_->Stop();
+        int32_t ret = capturerInServer_->Stop();
+        const auto totalCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - stopStartTime).count();
+        AUDIO_INFO_LOG("[StopPerf][IpcStreamInServer] mode record total %{public}lld ms ret %{public}d",
+            static_cast<long long>(totalCostMs), ret);
+        return ret;
     }
     AUDIO_ERR_LOG("Stop failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
     return ERR_OPERATION_FAILED;
