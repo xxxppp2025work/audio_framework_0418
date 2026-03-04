@@ -128,6 +128,13 @@ bool IsBTWearDetectionEnable(const BluetoothRemoteDevice &device)
     return (wearEnabledAbility == WEAR_ENABLED && isWearSupported);
 }
 
+int32_t GetProfileStatus(const BluetoothRemoteDevice &device, uint8_t &a2dpState, uint8_t &hfpState)
+{
+    int32_t ret = BluetoothAudioManager::GetInstance().GetProfileStatus(device, a2dpState, hfpState);
+    AUDIO_INFO_LOG("return value: %{public}d, a2dpState: %{public}d, hfpState: %{public}d", ret, a2dpState, hfpState);
+    return ret;
+}
+
 DeviceCategory GetDeviceCategory(const BluetoothRemoteDevice &device, DeviceCategory defaultValue = CATEGORY_DEFAULT)
 {
     int cod = DEFAULT_COD;
@@ -246,6 +253,13 @@ AudioDeviceDescriptor MediaBluetoothDeviceManager::HandleConnectDeviceInner(cons
             AddDeviceInConfigVector(device, privacyDevices_);
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
+    }
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    if(GetProfileStatus(device, a2dpState, hfpState) == SUCCESS && a2dpState != 1) {
+        desc.isEnable_ = false;
+    } else {
+        desc.isEnable_ = true;
     }
     return desc;
 }
@@ -834,6 +848,13 @@ AudioDeviceDescriptor HfpBluetoothDeviceManager::HandleConnectDeviceInner(const 
             AddDeviceInConfigVector(device, privacyDevices_);
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
+    }
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    if(GetProfileStatus(device, a2dpState, hfpState) == SUCCESS && hfpState != 1) {
+        desc.isEnable_ = false;
+    } else {
+        desc.isEnable_ = true;
     }
     return desc;
 }
