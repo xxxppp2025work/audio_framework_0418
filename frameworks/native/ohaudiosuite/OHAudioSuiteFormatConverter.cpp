@@ -360,7 +360,7 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
 
     if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
         *shouldStopProcessing = true;
-        return AUDIOCONVERTER_SUCCESS;
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
     }
 
     if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
@@ -378,13 +378,12 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
     return AUDIOCONVERTER_SUCCESS;
 }
 
-OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
-    const MinBytesCalculationParams& params,
-    int32_t* minBytesForIntMs, int32_t* alignedCachedSize, bool* shouldStopProcessing)
+OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(int32_t inputBytesPerFrame,
+    int32_t *minBytesForIntMs, int32_t *alignedCachedSize, bool *shouldStopProcessing, int32_t outputCapacity)
 {
     int32_t cachedSize = static_cast<int32_t>(cachedInputData_.size());
 
-    int64_t inputBytesPerSec = static_cast<int64_t>(inputFormat_.sampleRate) * params.inputBytesPerFrame;
+    int64_t inputBytesPerSec = static_cast<int64_t>(inputFormat_.sampleRate) * inputBytesPerFrame;
 
     int64_t gcd = std::gcd(static_cast<int64_t>(inputFormat_.sampleRate),
                              static_cast<int64_t>(outputFormat_.sampleRate));
@@ -411,7 +410,7 @@ OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
             *shouldStopProcessing = false;
         } else {
             AUDIO_ERR_LOG("OHAudioConverter::Process552");
-            AUDIO_DEBUG_LOG("Process: waiting for more data, cachedSize=%{{public}}d, minBytesForIntMs=%{public}d",
+            AUDIO_DEBUG_LOG("Process: waiting for more data, cachedSize=%{public}d, minBytesForIntMs=%{public}d",
                           cachedSize, *minBytesForIntMs);
             *shouldStopProcessing = true;
             return AUDIOCONVERTER_SUCCESS;
@@ -420,14 +419,11 @@ OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
 
     AUDIO_ERR_LOG("OHAudioConverter::Process550");
 
-    int32_t outputBytesPerSec = static_cast<int32_t>(outputFormat_.sampleRate) * params.outputBytesPerFrame;
-    int32_t requiredOutputBytes = static_cast<int32_t>(outputBytesPerSec * minTimeMs / 1000);
-
-    AUDIO_ERR_LOG("OHAudioConverter::Process551 %{public}d %{public}d", requiredOutputBytes, params.maxOutputFrames * params.outputBytesPerFrame);
-
-    if (requiredOutputBytes > params.maxOutputFrames * params.outputBytesPerFrame) {
+    int32_t outputSampleSize = AudioSuiteUtil::GetSampleSize(outputFormat_.sampleFormat);
+    int32_t outputBytesPerFrame = outputSampleSize * outputFormat_.channelCount;
+    if (minTimeMs * (outputFormat_.sampleRate / 1000) * outputBytesPerFrame > outputCapacity) {
         AUDIO_ERR_LOG("Process failed: output capacity too small, required=%{public}d bytes, capacity=%{public}d bytes",
-                      requiredOutputBytes, params.maxOutputFrames * params.outputBytesPerFrame);
+                      minTimeMs * (outputFormat_.sampleRate / 1000) * outputBytesPerFrame, outputCapacity);
         return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
     }
 
@@ -436,8 +432,7 @@ OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(
 }
 
 OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
-    const ProcessableBytesCalculationParams& params,
-    int32_t* alignedProcessableBytes, bool* shouldStopProcessing)
+    const ProcessableBytesCalculationParams& params, int32_t* alignedProcessableBytes, bool* shouldStopProcessing)
 {
     double sampleRateRatio = static_cast<double>(inputFormat_.sampleRate) /
                             static_cast<double>(outputFormat_.sampleRate);
@@ -452,9 +447,15 @@ OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
 
     *alignedProcessableBytes = (maxProcessableBytes / params.minBytesForIntMs) * params.minBytesForIntMs;
 
+    if (inputFormat_.sampleRate == SAMPLE_RATE_11025 || outputFormat_.sampleRate == SAMPLE_RATE_11025) {
+        *alignedProcessableBytes = std::min(params.minBytesForIntMs, maxProcessableBytes);
+    }
+
     if (*alignedProcessableBytes == 0) {
-        AUDIO_DEBUG_LOG("Process: output capacity too small, maxProcessableBytes=%{public}d, minBytesForIntMs=%{public}d",
-                      maxProcessableBytes, params.minBytesForIntMs);
+        AUDIO_DEBUG_LOG(
+            "Process: output capacity too small, maxProcessableBytes=%{public}d, minBytesForIntMs=%{public}d",
+            maxProcessableBytes,
+            params.minBytesForIntMs);
         *shouldStopProcessing = true;
         return AUDIOCONVERTER_SUCCESS;
     }
@@ -493,8 +494,7 @@ OH_AudioConverter_Result OHAudioConverter::WrapAndConvertInputData(
 }
 
 OH_AudioConverter_Result OHAudioConverter::ValidateAndCopyOutputData(
-    const OutputCopyParams& params,
-    AudioSuite::AudioSuitePcmBuffer* convertedBuffer)
+    const OutputCopyParams& params, AudioSuite::AudioSuitePcmBuffer* convertedBuffer)
 {
     int32_t outputDataSize = convertedBuffer->GetDataSize();
 
@@ -526,8 +526,7 @@ OH_AudioConverter_Result OHAudioConverter::ValidateAndCopyOutputData(
 }
 
 OH_AudioConverter_Result OHAudioConverter::CheckAndProcessInputData(
-    const InputProcessParams& params,
-    int32_t* minBytesForIntMs, int32_t* alignedCachedSize,
+    const InputProcessParams& params, int32_t* minBytesForIntMs, int32_t* alignedCachedSize,
     int32_t* alignedProcessableBytes, bool* shouldStopProcessing)
 {
     OH_AudioConverter_Result ret = ReadAndCacheInputData(shouldStopProcessing);
@@ -538,11 +537,8 @@ OH_AudioConverter_Result OHAudioConverter::CheckAndProcessInputData(
         return AUDIOCONVERTER_SUCCESS;
     }
 
-    MinBytesCalculationParams minBytesParams = {
-        params.inputBytesPerFrame, params.outputBytesPerFrame, params.maxOutputFrames
-    };
-    ret = CalculateMinBytesForIntMsInternal(minBytesParams,
-                                           minBytesForIntMs, alignedCachedSize, shouldStopProcessing);
+    ret = CalculateMinBytesForIntMsInternal(
+        params.inputBytesPerFrame, minBytesForIntMs, alignedCachedSize, shouldStopProcessing, params.outputCapacity);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
     }
@@ -554,8 +550,7 @@ OH_AudioConverter_Result OHAudioConverter::CheckAndProcessInputData(
         params.inputBytesPerFrame, params.maxOutputFrames,
         params.outputBytesPerFrame, *minBytesForIntMs, *alignedCachedSize
     };
-    ret = CalculateProcessableBytesInternal(processableParams,
-                                        alignedProcessableBytes, shouldStopProcessing);
+    ret = CalculateProcessableBytesInternal(processableParams, alignedProcessableBytes, shouldStopProcessing);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
     }
@@ -582,11 +577,9 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     int32_t minBytesForIntMs = 0;
     int32_t alignedCachedSize = 0;
     int32_t alignedProcessableBytes = 0;
-    InputProcessParams inputParams = {
-        inputBytesPerFrame, maxOutputFrames, outputBytesPerFrame
-    };
-    ret = CheckAndProcessInputData(inputParams, &minBytesForIntMs, &alignedCachedSize,
-                                &alignedProcessableBytes, &shouldStopProcessing);
+    InputProcessParams inputParams ={inputBytesPerFrame, maxOutputFrames, outputBytesPerFrame, outputCapacity};
+    ret = CheckAndProcessInputData(inputParams, &minBytesForIntMs, &alignedCachedSize, &alignedProcessableBytes, 
+        &shouldStopProcessing);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
     }
@@ -607,8 +600,7 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     }
 
     OutputCopyParams outputParams = {
-        audioData, outputCapacity, outputSize, processableSize, framesToProcess
-    };
+        audioData, outputCapacity, outputSize, processableSize, framesToProcess};
     ret = ValidateAndCopyOutputData(outputParams, &convertedBuffer);
 
     return ret;
