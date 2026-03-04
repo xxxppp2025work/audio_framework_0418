@@ -446,7 +446,6 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
-
     UpdateBufferTimeStamp(dstBuffer.bufLength);
     audioStreamChecker_->RecordNormalFrame();
     AUDIO_ERR_LOG("YJCtest return2 OnReadData0");
