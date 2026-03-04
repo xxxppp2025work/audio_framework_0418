@@ -247,6 +247,7 @@ AudioDeviceDescriptor MediaBluetoothDeviceManager::HandleConnectDeviceInner(cons
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
     }
+    desc.isEnable_ = IsBTDeviceStateEnable(device) ? true : false;
     return desc;
 }
 
@@ -279,6 +280,15 @@ void MediaBluetoothDeviceManager::HandleConnectFailedInner(const std::string &ma
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "HandleConnectFailedInner, device observer is null");
     g_deviceObserver->OnConnectFailed(desc);
+}
+
+bool MediaBluetoothDeviceManager::IsBTDeviceStateEnable(const BluetoothRemoteDevice &device)
+{
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    int32_t ret = BluetoothAudioManager::GetInstance().GetProfileStatus(device, a2dpState, hfpState);
+    AUDIO_INFO_LOG("return value: %{public}d, a2dpState: %{public}d, hfpState: %{public}d", ret, a2dpState, hfpState);
+    return (ret == SUCCESS && a2dpState != 1) ? false : true;
 }
 
 void MediaBluetoothDeviceManager::HandleWearDevice(const BluetoothRemoteDevice &device)
@@ -835,6 +845,7 @@ AudioDeviceDescriptor HfpBluetoothDeviceManager::HandleConnectDeviceInner(const 
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
     }
+    desc.isEnable_ = IsBTDeviceStateEnable(device) ? true : false;
     return desc;
 }
 
@@ -867,6 +878,15 @@ void HfpBluetoothDeviceManager::HandleConnectFailedInner(const std::string &macA
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "HandleConnectFailedInner, device observer is null");
     g_deviceObserver->OnConnectFailed(desc);
+}
+
+bool HfpBluetoothDeviceManager::IsBTDeviceStateEnable(const BluetoothRemoteDevice &device)
+{
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    int32_t ret = BluetoothAudioManager::GetInstance().GetProfileStatus(device, a2dpState, hfpState);
+    AUDIO_INFO_LOG("return value: %{public}d, a2dpState: %{public}d, hfpState: %{public}d", ret, a2dpState, hfpState);
+    return (ret == SUCCESS && hfpState != 1) ? false : true;
 }
 
 void HfpBluetoothDeviceManager::HandleWearDevice(const BluetoothRemoteDevice &device)
