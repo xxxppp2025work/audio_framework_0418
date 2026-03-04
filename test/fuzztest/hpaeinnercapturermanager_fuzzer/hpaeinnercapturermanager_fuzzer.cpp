@@ -20,12 +20,14 @@
 #include <memory>
 #include <queue>
 #include <string>
+#include <limits>
 #undef private
 #include "audio_info.h"
 #include "audio_stream_info.h"
 #include "audio_ec_info.h"
 #include "hpae_inner_capturer_manager.h"
 #include "i_hpae_renderer_manager.h"
+#include "i_stream.h"
 #include "audio_engine_log.h"
 
 using namespace std;
@@ -117,7 +119,7 @@ int32_t ReadDataCb::OnStreamData(AudioCallBackCapturerStreamInfo &callBackStream
 }
 
 template<class T>
-void RoundVal(T &roundVal, const std::vector<T>& list)
+void RoundVal(T& roundVal, const std::vector<T>& list)
 {
     if (GetData<bool>()) {
         roundVal = GetData<T>();
@@ -673,7 +675,352 @@ void OnFadeDoneFuzzTest()
     hpaeInnerCapturerManager->DeInit();
 }
 
-typedef void (*TestFuncs[14])();
+void AddAllNodesToSinkFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs;
+    uint32_t nodeCount = GetData<uint32_t>() % 10;
+    for (uint32_t i = 0; i < nodeCount; i++) {
+        HpaeNodeInfo nodeInfo;
+        nodeInfo.sessionId = GetData<uint32_t>();
+        nodeInfo.channels = STEREO;
+        nodeInfo.format = SAMPLE_S16LE;
+        nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
+        nodeInfo.samplingRate = SAMPLE_RATE_48000;
+        nodeInfo.sceneType = HPAE_SCENE_EFFECT_NONE;
+        nodeInfo.deviceClass = DEFAULT_TEST_DEVICE_CLASS;
+        nodeInfo.deviceNetId = DEFAULT_TEST_DEVICE_NETWORKID;
+        auto node = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+        sinkInputs.push_back(node);
+    }
+
+    bool isConnect = GetData<bool>();
+    hpaeInnerCapturerManager->AddAllNodesToSink(sinkInputs, isConnect);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void MoveAllStreamToNewSinkInnerFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    std::string sinkName;
+    uint32_t strLen = GetData<uint32_t>() % 100;
+    for (uint32_t i = 0; i < strLen; i++) {
+        sinkName += static_cast<char>(GetData<uint8_t>());
+    }
+
+    std::vector<uint32_t> sessionIds;
+    uint32_t idCount = GetData<uint32_t>() % 5;
+    for (uint32_t i = 0; i < idCount; i++) {
+        sessionIds.push_back(GetData<uint32_t>());
+    }
+
+    MoveSessionType moveType = GetData<MoveSessionType>();
+    hpaeInnerCapturerManager->MoveAllStreamToNewSinkInner(sinkName, sessionIds, moveType);
+    hpaeInnerCapturerManager->DeInit(true);
+}
+
+void DeactivateThreadFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    hpaeInnerCapturerManager->DeactivateThread();
+    hpaeInnerCapturerManager->DeactivateThread();
+}
+
+void DeInitFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    bool isMoveDefault = GetData<bool>();
+    hpaeInnerCapturerManager->DeInit(isMoveDefault);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void PauseFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    hpaeInnerCapturerManager->Pause(sessionId);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t boundarySessionIds[] = {0, std::numeric_limits<uint32_t>::max()};
+    for (uint32_t testSessionId : boundarySessionIds) {
+        hpaeInnerCapturerManager->Pause(testSessionId);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void DrainFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    hpaeInnerCapturerManager->Drain(sessionId);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t boundarySessionIds[] = {0, std::numeric_limits<uint32_t>::max()};
+    for (uint32_t testSessionId : boundarySessionIds) {
+        hpaeInnerCapturerManager->Drain(testSessionId);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void StopFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    hpaeInnerCapturerManager->Stop(sessionId);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t boundarySessionIds[] = {0, std::numeric_limits<uint32_t>::max()};
+    for (uint32_t testSessionId : boundarySessionIds) {
+        hpaeInnerCapturerManager->Stop(testSessionId);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void StopManagerFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    hpaeInnerCapturerManager->StopManager();
+    hpaeInnerCapturerManager->StopManager();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void OnDisConnectProcessClusterFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+
+    HpaeProcessorType sceneType = GetData<HpaeProcessorType>();
+    hpaeInnerCapturerManager->OnDisConnectProcessCluster(sceneType);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetSessionStateForRendererFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    HpaeSessionState renderState = GetData<HpaeSessionState>();
+    hpaeInnerCapturerManager->SetSessionStateForRenderer(sessionId, renderState);
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetLoudnessGainFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    float loudnessGain = GetData<float>();
+    hpaeInnerCapturerManager->SetLoudnessGain(sessionId, loudnessGain);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetLoudnessGainBoundaryFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+    float boundaryGains[] = {
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::lowest(),
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity()
+    };
+
+    for (float gain : boundaryGains) {
+        hpaeInnerCapturerManager->SetLoudnessGain(sessionId, gain);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetOffloadPolicyFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    int32_t state = GetData<int32_t>();
+    hpaeInnerCapturerManager->SetOffloadPolicy(sessionId, state);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    int32_t boundaryStates[] = {
+        std::numeric_limits<int32_t>::min(),
+        -1,
+        0,
+        1,
+        std::numeric_limits<int32_t>::max()
+    };
+    for (int32_t testState : boundaryStates) {
+        hpaeInnerCapturerManager->SetOffloadPolicy(sessionId, testState);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetSpeedFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    float speed = GetData<float>();
+    hpaeInnerCapturerManager->SetSpeed(sessionId, speed);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetSpeedBoundaryFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+    float boundarySpeeds[] = {
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::lowest(),
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity(),
+        0.0f,
+        -1.0f
+    };
+
+    for (float speed : boundarySpeeds) {
+        hpaeInnerCapturerManager->SetSpeed(sessionId, speed);
+        WaitForMsgProcessing(hpaeInnerCapturerManager);
+    }
+
+    hpaeInnerCapturerManager->Release(sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+void SetSessionFadeFuzzTest()
+{
+    HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
+    auto hpaeInnerCapturerManager = std::make_shared<HPAE::HpaeInnerCapturerManager>(sinkInfo);
+    hpaeInnerCapturerManager->Init();
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
+    hpaeInnerCapturerManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(hpaeInnerCapturerManager);
+
+    uint32_t sessionId = GetData<uint32_t>();
+    IOperation operation = GetData<IOperation>();
+    hpaeInnerCapturerManager->SetSessionFade(sessionId, operation);
+    hpaeInnerCapturerManager->Release(streamInfo.sessionId);
+    hpaeInnerCapturerManager->DeInit();
+}
+
+typedef void (*TestFuncs[29])();
 
 TestFuncs g_testFuncs = {
     HpaeInnerCapturerManagerFuzzTest1,
@@ -690,6 +1037,22 @@ TestFuncs g_testFuncs = {
     MoveAllStreamFuzzTest,
     OnNodeStatusUpdateFuzzTest,
     OnFadeDoneFuzzTest,
+    AddAllNodesToSinkFuzzTest,
+    MoveAllStreamToNewSinkInnerFuzzTest,
+    DeactivateThreadFuzzTest,
+    DeInitFuzzTest,
+    PauseFuzzTest,
+    DrainFuzzTest,
+    StopFuzzTest,
+    StopManagerFuzzTest,
+    OnDisConnectProcessClusterFuzzTest,
+    SetSessionStateForRendererFuzzTest,
+    SetLoudnessGainFuzzTest,
+    SetLoudnessGainBoundaryFuzzTest,
+    SetOffloadPolicyFuzzTest,
+    SetSpeedFuzzTest,
+    SetSpeedBoundaryFuzzTest,
+    SetSessionFadeFuzzTest,
 };
 
 bool FuzzTest(const uint8_t *rawData, size_t size)

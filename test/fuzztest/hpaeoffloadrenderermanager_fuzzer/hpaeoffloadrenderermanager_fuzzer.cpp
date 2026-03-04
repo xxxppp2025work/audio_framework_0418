@@ -26,6 +26,7 @@
 #include <chrono>
 #include <atomic>
 #include <limits>
+#include <unordered_set>
 
 #include "audio_info.h"
 #include "audio_stream_info.h"
@@ -1941,10 +1942,6 @@ void HpaeOffloadRendererManagerZeroFrameLengthFuzzTest()
     offloadRendererManager->DeInit();
 }
 
-// ============================================================================
-// Round 2 Critical Fix Tests - Unprotected curNode_ Access After Destruction
-// ============================================================================
-
 void HpaeOffloadRendererManagerCurNodeUseAfterFreeFuzzTest()
 {
     // CRITICAL: Test OnNodeStatusUpdate(), OnRewindAndFlush(), OnNotifyHdiData()
@@ -1994,10 +1991,6 @@ void HpaeOffloadRendererManagerCurNodeUseAfterFreeFuzzTest()
     offloadRendererManager->DeInit();
 }
 
-// ============================================================================
-// Round 2 Critical Fix Tests - SetSpeed With Null sinkOutputNode
-// ============================================================================
-
 void HpaeOffloadRendererManagerSetSpeedNullSinkOutputFuzzTest()
 {
     // CRITICAL: Test SetSpeed when sinkOutputNode_ is nullptr.
@@ -2041,10 +2034,6 @@ void HpaeOffloadRendererManagerSetSpeedNullSinkOutputFuzzTest()
     // This tests the null check at line 806
     offloadRendererManager->SetSpeed(sessionId, FAST_PLAYBACK_SPEED);
 }
-
-// ============================================================================
-// Round 2 Critical Fix Tests - RegisterWriteCallback With Invalid SessionId
-// ============================================================================
 
 void HpaeOffloadRendererManagerRegisterCallbackInvalidSessionFuzzTest()
 {
@@ -2096,10 +2085,6 @@ void HpaeOffloadRendererManagerRegisterCallbackInvalidSessionFuzzTest()
 
     offloadRendererManager->DeInit();
 }
-
-// ============================================================================
-// Round 2 Critical Fix Tests - Integer Overflow in historyFrameCount
-// ============================================================================
 
 void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
 {
@@ -2172,10 +2157,6 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     offloadRendererManager->DeInit();
 }
 
-// ============================================================================
-// Round 2 Critical Fix Tests - Combined Edge Cases
-// ============================================================================
-
 void HpaeOffloadRendererManagerCombinedCriticalEdgeCasesFuzzTest()
 {
     // Combine multiple critical edge cases in one test
@@ -2229,6 +2210,421 @@ void HpaeOffloadRendererManagerCombinedCriticalEdgeCasesFuzzTest()
 
     // Try SetSpeed after destruction
     offloadRendererManager->SetSpeed(sessionId, NORMAL_PLAYBACK_SPEED);
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerRemoveNodeFromMapFuzzTest()
+{
+    // Tests RemoveNodeFromMap code path via DestroyStream
+    // Source lines 90-108: Tests edge cases in map erasure and curNode_ null
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create multiple streams to populate sinkInputNodeMap_
+    std::vector<uint32_t> sessionIds;
+    for (size_t i = 0; i < MAX_STREAM_COUNT; i++) {
+        HpaeStreamInfo streamInfo;
+        InitRenderStreamInfo(streamInfo);
+        streamInfo.sessionId = TEST_STREAM_SESSION_ID + i * SESSION_ID_OFFSET_1;
+        offloadRendererManager->CreateStream(streamInfo);
+        sessionIds.push_back(streamInfo.sessionId);
+    }
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test removing nodes with boundary sessionId values
+    uint32_t boundarySessionIds[] = {0, 1, UINT32_MAX, UINT32_MAX - 1};
+    for (uint32_t testSessionId : boundarySessionIds) {
+        offloadRendererManager->DestroyStream(testSessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    // Destroy actual streams to trigger RemoveNodeFromMap for curNode_
+    for (uint32_t sessionId : sessionIds) {
+        offloadRendererManager->DestroyStream(sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerSetCurrentNodeFuzzTest()
+{
+    // Tests SetCurrentNode code path via DestroyStream
+    // Source lines 110-126: Tests node selection from empty/full map
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create stream, then destroy it - triggers SetCurrentNode
+    HpaeStreamInfo streamInfo;
+    InitRenderStreamInfo(streamInfo);
+    offloadRendererManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+    offloadRendererManager->DestroyStream(sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create multiple streams and destroy curNode_ to test SetCurrentNode logic
+    std::vector<uint32_t> sessionIds;
+    for (size_t i = 0; i < MAX_STREAM_COUNT; i++) {
+        HpaeStreamInfo streamInfo2;
+        InitRenderStreamInfo(streamInfo2);
+        streamInfo2.sessionId = TEST_STREAM_SESSION_ID + SESSION_ID_OFFSET_1 + i;
+        offloadRendererManager->CreateStream(streamInfo2);
+        sessionIds.push_back(streamInfo2.sessionId);
+    }
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Start one stream to set curNode_
+    if (!sessionIds.empty()) {
+        offloadRendererManager->Start(sessionIds[0]);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        // Destroy curNode_ to trigger SetCurrentNode selection from remaining
+        offloadRendererManager->DestroyStream(sessionIds[0]);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerAddSingleNodeToSinkFuzzTest()
+{
+    // Tests AddSingleNodeToSink code path via AddNodeToSink
+    // Source lines 128-158: Tests node addition with different states
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test adding node with fuzzed parameters and extreme values
+    HpaeNodeInfo nodeInfo;
+    InitNodeInfo(nodeInfo);
+    nodeInfo.sessionId = GetData<uint32_t>();
+    nodeInfo.sceneType = GetData<HpaeProcessorType>();
+    nodeInfo.streamType = GetData<AudioStreamType>();
+
+    // Test extreme values for customSampleRate
+    constexpr size_t EXTREME_SAMPLE_RATE_COUNT = 5;
+    uint32_t extremeSampleRates[] = {
+        0,
+        SAMPLE_RATE_48000,
+        96000,
+        192000,
+        UINT32_MAX
+    };
+    uint32_t sampleRateIdx = GetData<uint32_t>() % EXTREME_SAMPLE_RATE_COUNT;
+    nodeInfo.customSampleRate = extremeSampleRates[sampleRateIdx];
+
+    auto node = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    offloadRendererManager->AddNodeToSink(node);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test with different node states - track used sessionIds to prevent duplicates
+    std::unordered_set<uint32_t> usedSessionIds;
+    for (int i = 0; i < MAX_TEST_ITERATIONS; i++) {
+        HpaeNodeInfo nodeInfo2;
+        InitNodeInfo(nodeInfo2);
+        nodeInfo2.sessionId = GetData<uint32_t>();
+
+        if (usedSessionIds.count(nodeInfo2.sessionId) > 0) {
+            continue;
+        }
+        usedSessionIds.insert(nodeInfo2.sessionId);
+        auto node2 = std::make_shared<HpaeSinkInputNode>(nodeInfo2);
+        offloadRendererManager->AddNodeToSink(node2);
+    }
+    WaitForMsgProcessing(offloadRendererManager);
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerCreateOffloadNodesFuzzTest()
+{
+    // Tests CreateOffloadNodes code path via CreateStream
+    // Source lines 221-240: Tests node creation with curNode_ boundary
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test creating streams with different parameters
+    for (int i = 0; i < MAX_TEST_ITERATIONS; i++) {
+        HpaeStreamInfo streamInfo;
+        InitRenderStreamInfo(streamInfo);
+        streamInfo.sessionId = GetData<uint32_t>();
+        streamInfo.customSampleRate = GetData<uint32_t>();
+        if (streamInfo.customSampleRate == 0) {
+            streamInfo.customSampleRate = SAMPLE_RATE_48000;
+        }
+        streamInfo.frameLen = GetData<uint32_t>();
+        if (streamInfo.frameLen == 0) {
+            streamInfo.frameLen = FRAME_LENGTH_960;
+        }
+
+        offloadRendererManager->CreateStream(streamInfo);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        offloadRendererManager->Start(streamInfo.sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerDestroyOffloadNodesFuzzTest()
+{
+    // Tests DestroyOffloadNodes code path via DestroyStream
+    // Source lines 242-255: Tests node destruction with null checks
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create and start stream to create offload nodes
+    HpaeStreamInfo streamInfo;
+    InitRenderStreamInfo(streamInfo);
+    offloadRendererManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    offloadRendererManager->Start(streamInfo.sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+
+    // Destroy stream - triggers DestroyOffloadNodes
+    offloadRendererManager->DestroyStream(sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Try again to test null curNode_ handling with same sessionId
+    offloadRendererManager->DestroyStream(sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test with different sessionId to verify no crash when curNode_ is nullptr
+    offloadRendererManager->DestroyStream(UINT32_MAX);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerConnectInputSessionFuzzTest()
+{
+    // Tests ConnectInputSession code path via Start
+    // Source lines 257-277: Tests session connection state handling
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create and start stream to trigger connection
+    HpaeStreamInfo streamInfo;
+    InitRenderStreamInfo(streamInfo);
+    offloadRendererManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test Start with different speeds including boundary values
+    float testSpeeds[] = {
+        GetData<float>(),
+        GetData<float>(),
+        0.0f,
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity(),
+        10.0f
+    };
+
+    for (float speed : testSpeeds) {
+        offloadRendererManager->SetSpeed(streamInfo.sessionId, speed);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        offloadRendererManager->Start(streamInfo.sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        offloadRendererManager->Stop(streamInfo.sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerDisConnectInputSessionFuzzTest()
+{
+    // Tests DisConnectInputSession code path via Pause/Stop
+    // Source lines 296-307: Tests session disconnection state handling
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create and start stream
+    HpaeStreamInfo streamInfo;
+    InitRenderStreamInfo(streamInfo);
+    offloadRendererManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    offloadRendererManager->Start(streamInfo.sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+
+    // Test rapid pause/stop cycles to trigger disconnection
+    for (int i = 0; i < MAX_TEST_ITERATIONS; i++) {
+        offloadRendererManager->Pause(sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        offloadRendererManager->Start(sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        offloadRendererManager->Stop(sessionId);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerMoveAllStreamToNewSinkFuzzTest()
+{
+    // Tests MoveAllStreamToNewSink code path via MoveAllStream
+    // Source lines 393-424: Tests stream migration edge cases
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test with empty sessionIds vector first
+    std::vector<uint32_t> emptySessionIds;
+    MoveSessionType moveTypes[] = {MOVE_SINGLE, MOVE_ALL, MOVE_PREFER, MOVE_DEFAULT};
+    for (MoveSessionType moveType : moveTypes) {
+        if (moveType >= MOVE_SINGLE && moveType <= MOVE_DEFAULT) {
+            offloadRendererManager->MoveAllStream("test_sink", emptySessionIds, moveType);
+            WaitForMsgProcessing(offloadRendererManager);
+        }
+    }
+
+    // Create multiple streams
+    std::vector<uint32_t> sessionIds;
+    for (size_t i = 0; i < MAX_STREAM_COUNT; i++) {
+        HpaeStreamInfo streamInfo;
+        InitRenderStreamInfo(streamInfo);
+        streamInfo.sessionId = TEST_STREAM_SESSION_ID + i * SESSION_ID_OFFSET_1;
+        offloadRendererManager->CreateStream(streamInfo);
+        sessionIds.push_back(streamInfo.sessionId);
+    }
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Test MoveAllStream with different parameters
+    std::string testSinkNames[] = {
+        GetFuzzString(FUZZ_STRING_SHORT_LENGTH),
+        GetFuzzString(FUZZ_STRING_SHORT_LENGTH),
+        ""
+    };
+
+    for (const std::string& sinkName : testSinkNames) {
+        for (MoveSessionType moveType : moveTypes) {
+            if (moveType >= MOVE_SINGLE && moveType <= MOVE_DEFAULT) {
+                offloadRendererManager->MoveAllStream(sinkName, sessionIds, moveType);
+                WaitForMsgProcessing(offloadRendererManager);
+            }
+        }
+    }
+
+    offloadRendererManager->DeInit();
+}
+
+void HpaeOffloadRendererManagerMoveStreamSingleFuzzTest()
+{
+    // Tests MoveStream single stream operation edge cases
+    // Source lines 442-476: Tests single stream move with boundary conditions
+
+    HpaeSinkInfo sinkInfo;
+    InitHpaeSinkInfo(sinkInfo);
+    auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    if (offloadRendererManager == nullptr) {
+        return;
+    }
+    offloadRendererManager->Init();
+    WaitForMsgProcessing(offloadRendererManager);
+
+    // Create stream
+    HpaeStreamInfo streamInfo;
+    InitRenderStreamInfo(streamInfo);
+    offloadRendererManager->CreateStream(streamInfo);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    uint32_t sessionId = streamInfo.sessionId;
+
+    // Test MoveStream with various sink names including special characters
+    std::string sinkNames[] = {
+        "",
+        GetFuzzString(FUZZ_STRING_SHORT_LENGTH),
+        GetFuzzString(FUZZ_STRING_VERY_LONG_DEVICE_NAME),
+        "test_sink_with_underscores",
+        "sink-with-dashes",
+        "sink@special#chars$!",
+        "test/sink/path",
+        "sink\nwith\twhitespace"
+    };
+
+    for (const std::string& sinkName : sinkNames) {
+        offloadRendererManager->MoveStream(sessionId, sinkName);
+        WaitForMsgProcessing(offloadRendererManager);
+
+        // Move invalid sessionId
+        offloadRendererManager->MoveStream(UINT32_MAX, sinkName);
+        WaitForMsgProcessing(offloadRendererManager);
+    }
+
+    // Test moving running stream
+    offloadRendererManager->Start(sessionId);
+    WaitForMsgProcessing(offloadRendererManager);
+
+    offloadRendererManager->MoveStream(sessionId, "test_sink");
+    WaitForMsgProcessing(offloadRendererManager);
 
     offloadRendererManager->DeInit();
 }
@@ -2311,6 +2707,16 @@ TestFuncs g_testFuncs[] = {
     HpaeOffloadRendererManagerRegisterCallbackInvalidSessionFuzzTest,
     HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest,
     HpaeOffloadRendererManagerCombinedCriticalEdgeCasesFuzzTest,
+    // Incremental Tests - Private Method Coverage via Public APIs
+    HpaeOffloadRendererManagerRemoveNodeFromMapFuzzTest,
+    HpaeOffloadRendererManagerSetCurrentNodeFuzzTest,
+    HpaeOffloadRendererManagerAddSingleNodeToSinkFuzzTest,
+    HpaeOffloadRendererManagerCreateOffloadNodesFuzzTest,
+    HpaeOffloadRendererManagerDestroyOffloadNodesFuzzTest,
+    HpaeOffloadRendererManagerConnectInputSessionFuzzTest,
+    HpaeOffloadRendererManagerDisConnectInputSessionFuzzTest,
+    HpaeOffloadRendererManagerMoveAllStreamToNewSinkFuzzTest,
+    HpaeOffloadRendererManagerMoveStreamSingleFuzzTest,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)

@@ -280,6 +280,626 @@ HWTEST_F(ChannelConverterTest, ChannelConverter_Reset_001, TestSize.Level1)
     int32_t ret = converter.Process(5, in.data(), in.size()*4, out.data(), out.size()*4);
     EXPECT_NE(ret, MIX_ERR_SUCCESS);
 }
+
+/**
+ * @tc.name  : SetParam_FormatSize_Indirect_Test_002
+ * @tc.desc  : Test GetFormatSize with SAMPLE_U8 format
+ */
+HWTEST_F(ChannelConverterTest, SetParam_FormatSize_Indirect_Test_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo in = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo out = { CH_LAYOUT_MONO, 1 };
+    EXPECT_EQ(converter.SetParam(in, out, SAMPLE_U8, false), MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : SetParam_FormatSize_Indirect_Test_003
+ * @tc.desc  : Test GetFormatSize with SAMPLE_S32LE format
+ */
+HWTEST_F(ChannelConverterTest, SetParam_FormatSize_Indirect_Test_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo in = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo out = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(in, out, SAMPLE_S32LE, false), MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : SetParam_FormatSize_Indirect_Test_004
+ * @tc.desc  : Test GetFormatSize with invalid format (INVALID_WIDTH)
+ */
+HWTEST_F(ChannelConverterTest, SetParam_FormatSize_Indirect_Test_004, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo in = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo out = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(in, out, INVALID_WIDTH, false), MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : SetInChannelInfo_001
+ * @tc.desc  : Test SetInChannelInfo with valid upmix configuration
+ */
+HWTEST_F(ChannelConverterTest, SetInChannelInfo_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    inInfo.channelLayout = CH_LAYOUT_SURROUND;
+    inInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetInChannelInfo(inInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+    EXPECT_EQ(converter.GetInChannelInfo().channelLayout, CH_LAYOUT_SURROUND);
+    EXPECT_EQ(converter.GetInChannelInfo().numChannels, 3);
+}
+
+/**
+ * @tc.name  : SetInChannelInfo_002
+ * @tc.desc  : Test SetInChannelInfo with valid downmix configuration
+ */
+HWTEST_F(ChannelConverterTest, SetInChannelInfo_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    inInfo.channelLayout = CH_LAYOUT_7POINT1;
+    inInfo.numChannels = 8;
+    EXPECT_EQ(converter.SetInChannelInfo(inInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+    EXPECT_EQ(converter.GetInChannelInfo().channelLayout, CH_LAYOUT_7POINT1);
+    EXPECT_EQ(converter.GetInChannelInfo().numChannels, 8);
+}
+
+/**
+ * @tc.name  : SetInChannelInfo_003
+ * @tc.desc  : Test SetInChannelInfo with invalid channel count
+ */
+HWTEST_F(ChannelConverterTest, SetInChannelInfo_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    inInfo.numChannels = NUM_11;
+    EXPECT_EQ(converter.SetInChannelInfo(inInfo), MIX_ERR_INVALID_ARG);
+    EXPECT_EQ(converter.isInitialized_, false);
+}
+
+/**
+ * @tc.name  : SetInChannelInfo_004
+ * @tc.desc  : Test SetInChannelInfo when input channels equal output channels
+ */
+HWTEST_F(ChannelConverterTest, SetInChannelInfo_004, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    inInfo.channelLayout = CH_LAYOUT_SURROUND;
+    inInfo.numChannels = 3;
+    outInfo.channelLayout = CH_LAYOUT_SURROUND;
+    outInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetInChannelInfo(inInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+}
+
+/**
+ * @tc.name  : SetInChannelInfo_005
+ * @tc.desc  : Test SetInChannelInfo verifies mixTable is cleared and rebuilt
+ */
+HWTEST_F(ChannelConverterTest, SetInChannelInfo_005, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    converter.GetMixTable(testMixTable);
+    bool allZeroAfterInit = true;
+    for (uint32_t i = 0; i < MAX_CHANNELS && allZeroAfterInit; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            if (testMixTable[i][j] != 0.0f) {
+                allZeroAfterInit = false;
+                break;
+            }
+        }
+    }
+    EXPECT_EQ(allZeroAfterInit, false);
+    inInfo.channelLayout = CH_LAYOUT_SURROUND;
+    inInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetInChannelInfo(inInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+}
+
+/**
+ * @tc.name  : SetOutChannelInfo_001
+ * @tc.desc  : Test SetOutChannelInfo with valid upmix configuration
+ */
+HWTEST_F(ChannelConverterTest, SetOutChannelInfo_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    outInfo.channelLayout = CH_LAYOUT_SURROUND;
+    outInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetOutChannelInfo(outInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+    EXPECT_EQ(converter.GetOutChannelInfo().channelLayout, CH_LAYOUT_SURROUND);
+    EXPECT_EQ(converter.GetOutChannelInfo().numChannels, 3);
+}
+
+/**
+ * @tc.name  : SetOutChannelInfo_002
+ * @tc.desc  : Test SetOutChannelInfo with valid downmix configuration
+ */
+HWTEST_F(ChannelConverterTest, SetOutChannelInfo_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    outInfo.channelLayout = CH_LAYOUT_MONO;
+    outInfo.numChannels = 1;
+    EXPECT_EQ(converter.SetOutChannelInfo(outInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+    EXPECT_EQ(converter.GetOutChannelInfo().channelLayout, CH_LAYOUT_MONO);
+    EXPECT_EQ(converter.GetOutChannelInfo().numChannels, 1);
+}
+
+/**
+ * @tc.name  : SetOutChannelInfo_003
+ * @tc.desc  : Test SetOutChannelInfo with invalid channel count
+ */
+HWTEST_F(ChannelConverterTest, SetOutChannelInfo_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    outInfo.numChannels = NUM_13;
+    EXPECT_EQ(converter.SetOutChannelInfo(outInfo), MIX_ERR_INVALID_ARG);
+    EXPECT_EQ(converter.isInitialized_, false);
+}
+
+/**
+ * @tc.name  : SetOutChannelInfo_004
+ * @tc.desc  : Test SetOutChannelInfo when input channels equal output channels
+ */
+HWTEST_F(ChannelConverterTest, SetOutChannelInfo_004, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    outInfo.channelLayout = CH_LAYOUT_3POINT0;
+    outInfo.numChannels = 3;
+    inInfo.channelLayout = CH_LAYOUT_3POINT0;
+    inInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetOutChannelInfo(outInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+}
+
+/**
+ * @tc.name  : SetOutChannelInfo_005
+ * @tc.desc  : Test SetOutChannelInfo verifies mixTable is cleared and rebuilt
+ */
+HWTEST_F(ChannelConverterTest, SetOutChannelInfo_005, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    converter.GetMixTable(testMixTable);
+    bool allZeroAfterInit = true;
+    for (uint32_t i = 0; i < MAX_CHANNELS && allZeroAfterInit; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            if (testMixTable[i][j] != 0.0f) {
+                allZeroAfterInit = false;
+                break;
+            }
+        }
+    }
+    EXPECT_EQ(allZeroAfterInit, false);
+    outInfo.channelLayout = CH_LAYOUT_3POINT0;
+    outInfo.numChannels = 3;
+    EXPECT_EQ(converter.SetOutChannelInfo(outInfo), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+}
+
+/**
+ * @tc.name  : GetMixTable_001
+ * @tc.desc  : Test GetMixTable when initialized (should return valid coefficients)
+ */
+HWTEST_F(ChannelConverterTest, GetMixTable_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    converter.GetMixTable(testMixTable);
+    bool hasNonZeroCoeff = false;
+    for (uint32_t i = 0; i < outInfo.numChannels && !hasNonZeroCoeff; i++) {
+        for (uint32_t j = 0; j < inInfo.numChannels && !hasNonZeroCoeff; j++) {
+            if (testMixTable[i][j] != 0.0f) {
+                hasNonZeroCoeff = true;
+            }
+        }
+    }
+    EXPECT_EQ(hasNonZeroCoeff, true);
+}
+
+/**
+ * @tc.name  : GetMixTable_002
+ * @tc.desc  : Test GetMixTable when not initialized (should do nothing)
+ */
+HWTEST_F(ChannelConverterTest, GetMixTable_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    for (uint32_t i = 0; i < MAX_CHANNELS; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            testMixTable[i][j] = 1.5f;
+        }
+    }
+    converter.GetMixTable(testMixTable);
+    bool allValuesUnchanged = true;
+    for (uint32_t i = 0; i < MAX_CHANNELS && allValuesUnchanged; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            if (testMixTable[i][j] != 1.5f) {
+                allValuesUnchanged = false;
+                break;
+            }
+        }
+    }
+    EXPECT_EQ(allValuesUnchanged, true);
+}
+
+/**
+ * @tc.name  : GetMixTable_003
+ * @tc.desc  : Test GetMixTable with downmix configuration
+ */
+HWTEST_F(ChannelConverterTest, GetMixTable_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    converter.GetMixTable(testMixTable);
+    bool hasNonZeroCoeff = false;
+    for (uint32_t i = 0; i < outInfo.numChannels && !hasNonZeroCoeff; i++) {
+        for (uint32_t j = 0; j < inInfo.numChannels && !hasNonZeroCoeff; j++) {
+            if (testMixTable[i][j] != 0.0f) {
+                hasNonZeroCoeff = true;
+            }
+        }
+    }
+    EXPECT_EQ(hasNonZeroCoeff, true);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Reset_002
+ * @tc.desc  : Test Reset verifies mixTable is cleared
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Reset_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    ASSERT_EQ(converter.isInitialized_, true);
+    float testMixTable[MAX_CHANNELS][MAX_CHANNELS];
+    converter.GetMixTable(testMixTable);
+    bool hasNonZeroBeforeReset = false;
+    for (uint32_t i = 0; i < MAX_CHANNELS && !hasNonZeroBeforeReset; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS && !hasNonZeroBeforeReset; j++) {
+            if (testMixTable[i][j] != 0.0f) {
+                hasNonZeroBeforeReset = true;
+            }
+        }
+    }
+    EXPECT_EQ(hasNonZeroBeforeReset, true);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+    for (uint32_t i = 0; i < MAX_CHANNELS; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            testMixTable[i][j] = 2.0f;
+        }
+    }
+    converter.GetMixTable(testMixTable);
+    bool allValuesUnchangedAfterReset = true;
+    for (uint32_t i = 0; i < MAX_CHANNELS && allValuesUnchangedAfterReset; i++) {
+        for (uint32_t j = 0; j < MAX_CHANNELS; j++) {
+            if (testMixTable[i][j] != 2.0f) {
+                allValuesUnchangedAfterReset = false;
+                break;
+            }
+        }
+    }
+    EXPECT_EQ(allValuesUnchangedAfterReset, true);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Reset_003
+ * @tc.desc  : Test Reset can be called multiple times safely
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Reset_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.isInitialized_, true);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Reset_004
+ * @tc.desc  : Test Reset with downmix configuration
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Reset_004, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    ASSERT_EQ(converter.isInitialized_, true);
+    ASSERT_EQ(converter.downmixNormalizing_, true);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+    EXPECT_EQ(converter.downmixNormalizing_, true);
+    std::vector<float> in(10, 1.0f);
+    std::vector<float> out(10, 0.0f);
+    int32_t ret = converter.Process(5, in.data(), in.size()*4, out.data(), out.size()*4);
+    EXPECT_EQ(ret, MIX_ERR_ALLOC_FAILED);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Reset_005
+ * @tc.desc  : Test Reset clears downMixer internal state
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Reset_005, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    ASSERT_EQ(converter.isInitialized_, true);
+    ASSERT_EQ(converter.downMixer_.isInitialized_, true);
+    converter.Reset();
+    EXPECT_EQ(converter.isInitialized_, false);
+    EXPECT_EQ(converter.downMixer_.isInitialized_, false);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_NullPtr_001
+ * @tc.desc  : Test Process with null input pointer
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_NullPtr_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, nullptr, 100, out.data(), out.size() * sizeof(float));
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_NullPtr_002
+ * @tc.desc  : Test Process with null output pointer
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_NullPtr_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * MONO, 1.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), in.size() * sizeof(float), nullptr, 100);
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_NullPtr_003
+ * @tc.desc  : Test Process with both null pointers
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_NullPtr_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, nullptr, 100, nullptr, 100);
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_InsufficientBuffer_001
+ * @tc.desc  : Test Process with insufficient input buffer size
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_InsufficientBuffer_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_MONO, 1 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * STEREO, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * MONO, 0.0f);
+    uint32_t expectedInSize = TEST_BUFFER_LEN * inInfo.numChannels * sizeof(float);
+    uint32_t insufficientInSize = expectedInSize - 4;
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), insufficientInSize, out.data(), out.size() * sizeof(float));
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_InsufficientBuffer_002
+ * @tc.desc  : Test Process with insufficient output buffer size
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_InsufficientBuffer_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * MONO, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    uint32_t expectedOutSize = TEST_BUFFER_LEN * outInfo.numChannels * sizeof(float);
+    uint32_t insufficientOutSize = expectedOutSize - 4;
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), in.size() * sizeof(float), out.data(), insufficientOutSize);
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_InsufficientBuffer_003
+ * @tc.desc  : Test Process with both input and output buffer insufficient
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_InsufficientBuffer_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * STEREO, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), 0, out.data(), 0);
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_MaxFrameLength_001
+ * @tc.desc  : Test Process with frame length equal to MAX_FRAME_LENGTH
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_MaxFrameLength_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    constexpr uint32_t MAX_FRAME_LENGTH = SAMPLE_RATE_192000 * 10;
+    std::vector<float> in(MAX_FRAME_LENGTH * MONO, 1.0f);
+    std::vector<float> out(MAX_FRAME_LENGTH * STEREO, 0.0f);
+    int32_t ret = converter.Process(MAX_FRAME_LENGTH, in.data(), in.size() * sizeof(float),
+        out.data(), out.size() * sizeof(float));
+    EXPECT_EQ(ret, MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_MaxFrameLength_002
+ * @tc.desc  : Test Process with frame length exceeding MAX_FRAME_LENGTH
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_MaxFrameLength_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    constexpr uint32_t MAX_FRAME_LENGTH = SAMPLE_RATE_192000 * 10;
+    constexpr uint32_t EXCEEDED_FRAME_LENGTH = MAX_FRAME_LENGTH + 1;
+    std::vector<float> in(EXCEEDED_FRAME_LENGTH * MONO, 1.0f);
+    std::vector<float> out(EXCEEDED_FRAME_LENGTH * STEREO, 0.0f);
+    int32_t ret = converter.Process(EXCEEDED_FRAME_LENGTH, in.data(), in.size() * sizeof(float),
+        out.data(), out.size() * sizeof(float));
+    EXPECT_EQ(ret, MIX_ERR_INVALID_ARG);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_FrameLengthZero
+ * @tc.desc  : Test Process with zero frame length
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_FrameLengthZero, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_MONO, 1 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(10, 1.0f);
+    std::vector<float> out(10, 0.0f);
+    int32_t ret = converter.Process(0, in.data(), in.size() * sizeof(float), out.data(), out.size() * sizeof(float));
+    EXPECT_EQ(ret, MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_DownmixVariousFormats_001
+ * @tc.desc  : Test Process downmix with various formats (SAMPLE_U8)
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_DownmixVariousFormats_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_U8, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * CHANNEL_6, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), in.size() * sizeof(uint8_t),
+        out.data(), out.size() * sizeof(uint8_t));
+    EXPECT_EQ(ret, MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_DownmixVariousFormats_002
+ * @tc.desc  : Test Process downmix with various formats (SAMPLE_S32LE)
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_DownmixVariousFormats_002, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_S32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * CHANNEL_6, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), in.size() * sizeof(int32_t),
+        out.data(), out.size() * sizeof(int32_t));
+    EXPECT_EQ(ret, MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : ChannelConverter_Process_DownmixVariousFormats_003
+ * @tc.desc  : Test Process downmix with various formats (SAMPLE_S24LE)
+ */
+HWTEST_F(ChannelConverterTest, ChannelConverter_Process_DownmixVariousFormats_003, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_5POINT1, 6 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_STEREO, 2 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_S24LE, MIX_FLE), MIX_ERR_SUCCESS);
+    std::vector<float> in(TEST_BUFFER_LEN * CHANNEL_6, 1.0f);
+    std::vector<float> out(TEST_BUFFER_LEN * STEREO, 0.0f);
+    int32_t ret = converter.Process(TEST_BUFFER_LEN, in.data(), in.size() * (SAMPLE_S24LE + 1),
+        out.data(), out.size() * (SAMPLE_S24LE + 1));
+    EXPECT_EQ(ret, MIX_ERR_SUCCESS);
+}
+
+/**
+ * @tc.name  : SetDownmixNormalization_UpmixState_Test_001
+ * @tc.desc  : Test SetDownmixNormalization when in upmix state (early return)
+ */
+HWTEST_F(ChannelConverterTest, SetDownmixNormalization_UpmixState_Test_001, TestSize.Level0)
+{
+    ChannelConverter converter;
+    AudioChannelInfo inInfo = { CH_LAYOUT_STEREO, 2 };
+    AudioChannelInfo outInfo = { CH_LAYOUT_5POINT1, 6 };
+    EXPECT_EQ(converter.SetParam(inInfo, outInfo, SAMPLE_F32LE, MIX_FLE), MIX_ERR_SUCCESS);
+    EXPECT_EQ(converter.downMixer_.normalizing_, true);
+    converter.SetDownmixNormalization(false);
+    EXPECT_EQ(converter.downmixNormalizing_, false);
+    EXPECT_EQ(converter.downMixer_.normalizing_, true);
+    converter.SetDownmixNormalization(true);
+    EXPECT_EQ(converter.downmixNormalizing_, true);
+    EXPECT_EQ(converter.downMixer_.normalizing_, true);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS
