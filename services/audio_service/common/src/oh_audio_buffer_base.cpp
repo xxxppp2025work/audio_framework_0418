@@ -728,11 +728,11 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
 
     basicBufferInfo_->curWriteFrame.store(writeFrame);
     AUDIO_ERR_LOG("yjc step4 SetCurWriteFrame");
-    AUDIO_ERR_LOG("yjc return1 SetCurWriteFrame");
     CHECK_AND_RETURN_RET(wakeFutex, SUCCESS);
+    AUDIO_ERR_LOG("yjc return1 SetCurWriteFrame");
 
     WakeFutexIfNeed();
-
+    AUDIO_ERR_LOG("yjc return3 SetCurWriteFrame");
     return SUCCESS;
 }
 
