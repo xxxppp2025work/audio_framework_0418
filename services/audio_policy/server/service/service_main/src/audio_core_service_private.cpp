@@ -254,6 +254,8 @@ void AudioCoreService::NotifyRouteUpdate(const std::vector<std::shared_ptr<Audio
 int32_t AudioCoreService::FetchRendererPipesAndExecute(
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs, const AudioStreamDeviceChangeReasonExt reason)
 {
+    Trace trace("AudioCoreService::FetchRendererPipesAndExecute");
+    WatchTimeout guard("AudioCoreService::FetchRendererPipesAndExecute");
     for (std::shared_ptr<AudioStreamDescriptor> streamDesc : streamDescs) {
         UpdatePlaybackStreamFlag(streamDesc, false);
     }
@@ -282,6 +284,7 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
     pipeManager_->UpdateRendererPipeInfos(pipeInfos);
     RemoveUnusedPipe();
     NotifyRouteUpdate(streamDescs);
+    guard.CheckCurrTimeout();
     return SUCCESS;
 }
 
@@ -1062,6 +1065,7 @@ void AudioCoreService::ProcessOutputPipeNew(std::shared_ptr<AudioPipeInfo> pipeI
 void AudioCoreService::ProcessOutputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag,
     const AudioStreamDeviceChangeReasonExt reason)
 {
+    Trace trace("AudioCoreService::ProcessOutputPipeUpdate");
     for (auto &desc : pipeInfo->streamDescriptors_) {
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
