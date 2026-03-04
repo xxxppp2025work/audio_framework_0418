@@ -437,7 +437,6 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
             static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength);
     }
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
-    AUDIO_ERR_LOG("Y2:%{public}lu", nextWriteFrame);
     AUDIO_ERR_LOG("Y1:%{public}d", (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
