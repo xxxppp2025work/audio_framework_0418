@@ -1663,5 +1663,212 @@ HWTEST(ProRendererStreamImplUnitTest, SetStreamIndex_001, TestSize.Level0)
     rendererStreamImpl->SetStreamIndex(index);
     EXPECT_EQ(rendererStreamImpl->streamIndex_, index);
 }
+
+/**
+* @tc.name  : Test GetDirectSampleRate with VoIP 16000
+* @tc.type  : FUNC
+* @tc.number: GetDirectSampleRate_003
+*/
+HWTEST(ProRendererStreamImplUnitTest, GetDirectSampleRate_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->processConfig_.streamType = STREAM_VOICE_CALL;
+    AudioSamplingRate sampleRate = SAMPLE_RATE_8000;
+
+    AudioSamplingRate ret = rendererStreamImpl->GetDirectSampleRate(sampleRate);
+    EXPECT_EQ(ret, SAMPLE_RATE_16000);
+}
+
+/**
+* @tc.name  : Test GetDirectFormat with isDirect true
+* @tc.type  : FUNC
+* @tc.number: GetDirectFormat_003
+*/
+HWTEST(ProRendererStreamImplUnitTest, GetDirectFormat_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->isDirect_ = true;
+    
+    AudioSampleFormat format = SAMPLE_S16LE;
+    AudioSampleFormat ret = rendererStreamImpl->GetDirectFormat(format);
+    EXPECT_EQ(ret, SAMPLE_S32LE);
+    
+    format = SAMPLE_F32LE;
+    ret = rendererStreamImpl->GetDirectFormat(format);
+    EXPECT_EQ(ret, SAMPLE_S32LE);
+}
+
+/**
+* @tc.name  : Test InitParams with invalid status
+* @tc.type  : FUNC
+* @tc.number: InitParams_004
+*/
+HWTEST(ProRendererStreamImplUnitTest, InitParams_004, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = false;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    
+    rendererStreamImpl->status_ = I_STATUS_STARTED;
+    int32_t ret = rendererStreamImpl->InitParams();
+    EXPECT_EQ(ret, ERR_ILLEGAL_STATE);
+}
+
+/**
+* @tc.name  : Test Start with invalid status
+* @tc.type  : FUNC
+* @tc.number: Start_003
+*/
+HWTEST(ProRendererStreamImplUnitTest, Start_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->status_ = I_STATUS_INVALID;
+    
+    int32_t ret = rendererStreamImpl->Start();
+    EXPECT_EQ(ret, ERR_ILLEGAL_STATE);
+}
+
+/**
+* @tc.name  : Test Pause with non-started status
+* @tc.type  : FUNC
+* @tc.number: Pause_003
+*/
+HWTEST(ProRendererStreamImplUnitTest, Pause_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->status_ = I_STATUS_IDLE;
+    rendererStreamImpl->isFirstFrame_ = false;
+    
+    int32_t ret = rendererStreamImpl->Pause();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test Peek with sendDataEnabled false
+* @tc.type  : FUNC
+* @tc.number: Peek_004
+*/
+HWTEST(ProRendererStreamImplUnitTest, Peek_004, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->isBlock_ = false;
+    rendererStreamImpl->SetSendDataEnabled(false);
+    
+    std::vector<char> audioBuffer;
+    int32_t index = 0;
+    int32_t ret = rendererStreamImpl->Peek(&audioBuffer, index);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+}
+
+/**
+* @tc.name  : Test Peek with underrun callback
+* @tc.type  : FUNC
+* @tc.number: Peek_005
+*/
+HWTEST(ProRendererStreamImplUnitTest, Peek_005, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->isBlock_ = false;
+    rendererStreamImpl->SetSendDataEnabled(true);
+    
+    class MockWriteCallback : public IWriteCallback {
+    public:
+        int32_t OnWriteData(size_t length) override
+        {
+            return ERR_RENDERER_IN_SERVER_UNDERRUN;
+        }
+    };
+    
+    auto mockCallback = std::make_shared<MockWriteCallback>();
+    rendererStreamImpl->writeCallback_ = mockCallback;
+    
+    std::vector<char> audioBuffer;
+    int32_t index = 0;
+    rendererStreamImpl->Peek(&audioBuffer, index);
+}
+
+/**
+* @tc.name  : Test Peek with error callback
+* @tc.type  : FUNC
+* @tc.number: Peek_006
+*/
+HWTEST(ProRendererStreamImplUnitTest, Peek_006, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    rendererStreamImpl->isBlock_ = false;
+    rendererStreamImpl->SetSendDataEnabled(true);
+    
+    class MockWriteCallback : public IWriteCallback {
+    public:
+        int32_t OnWriteData(size_t length) override
+        {
+            return ERR_WRITE_BUFFER;
+        }
+    };
+    
+    auto mockCallback = std::make_shared<MockWriteCallback>();
+    rendererStreamImpl->writeCallback_ = mockCallback;
+    
+    std::vector<char> audioBuffer;
+    int32_t index = 0;
+    int32_t ret = rendererStreamImpl->Peek(&audioBuffer, index);
+    EXPECT_EQ(ret, ERR_WRITE_BUFFER);
+}
+
+/**
+* @tc.name  : Test GetLatencyWithFlag with hardware flag
+* @tc.type  : FUNC
+* @tc.number: GetLatencyWithFlag_001
+*/
+HWTEST(ProRendererStreamImplUnitTest, GetLatencyWithFlag_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    
+    uint64_t latency = 0;
+    int32_t ret = rendererStreamImpl->GetLatencyWithFlag(latency, LATENCY_FLAG_HARDWARE);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test RegisterSinkLatencyFetcher with null fetcher
+* @tc.type  : FUNC
+* @tc.number: RegisterSinkLatencyFetcher_001
+*/
+HWTEST(ProRendererStreamImplUnitTest, RegisterSinkLatencyFetcher_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = InitProcessConfig();
+    bool isDirect = true;
+    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
+        std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
+    
+    std::function<int32_t(uint32_t&)> nullFetcher = nullptr;
+    int32_t ret = rendererStreamImpl->RegisterSinkLatencyFetcher(nullFetcher);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
 } // namespace AudioStandard
 } // namespace OHOS

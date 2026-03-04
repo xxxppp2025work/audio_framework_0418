@@ -742,5 +742,173 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_018, TestSize.Level1)
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S24LE), 3u);
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S32LE), sizeof(int32_t));
 }
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_019
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_019
+ * @tc.desc  : Test StandbySleep with fwkSyncTime_ == 0
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_019, TestSize.Level1)
+{
+    playbackEngine_->fwkSyncTime_ = 0;
+    playbackEngine_->writeCount_ = 10;
+    playbackEngine_->StandbySleep();
+    EXPECT_EQ(playbackEngine_->fwkSyncTime_, 0);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_020
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_020
+ * @tc.desc  : Test StandbySleep with non-zero fwkSyncTime_
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_020, TestSize.Level1)
+{
+    playbackEngine_->fwkSyncTime_ = 1000000000ULL;
+    playbackEngine_->writeCount_ = 10;
+    playbackEngine_->StandbySleep();
+    EXPECT_GT(playbackEngine_->fwkSyncTime_, 0);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_021
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_021
+ * @tc.desc  : Test Init with device type change and existing sink
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_021, TestSize.Level1)
+{
+    AudioDeviceDescriptor deviceDesc1(AudioDeviceDescriptor::DEVICE_INFO);
+    deviceDesc1.deviceType_ = DEVICE_TYPE_SPEAKER;
+    playbackEngine_->Init(deviceDesc1, false);
+    
+    AudioDeviceDescriptor deviceDesc2(AudioDeviceDescriptor::DEVICE_INFO);
+    deviceDesc2.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    playbackEngine_->Init(deviceDesc2, true);
+    EXPECT_EQ(playbackEngine_->device_.deviceType_, DEVICE_TYPE_BLUETOOTH_A2DP);
+    EXPECT_TRUE(playbackEngine_->isVoip_);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_022
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_022
+ * @tc.desc  : Test GetLatency with valid sink and successful GetLatency call
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_022, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    auto stream = std::make_shared<ProRendererStreamImpl>(config, false);
+    stream->InitParams();
+    stream->SetStreamIndex(101);
+    playbackEngine_->AddRenderer(stream);
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
+    
+    playbackEngine_->isStart_ = true;
+    playbackEngine_->latency_ = 0;
+    uint64_t latency = playbackEngine_->GetLatency();
+    EXPECT_GE(latency, 0);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_023
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_023
+ * @tc.desc  : Test PollAndWrite with Peek returning negative result
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_023, TestSize.Level1)
+{
+    AudioProcessConfig config;
+    config.appInfo.appUid = 10001;
+    config.streamInfo.channels = STEREO;
+    config.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    config.streamInfo.format = SAMPLE_S16LE;
+    config.streamInfo.encoding = ENCODING_AUDIOVIVID;
+    
+    auto stream = std::make_shared<ProRendererStreamImpl>(config, false);
+    stream->InitParams();
+    stream->SetStreamIndex(101);
+    
+    playbackEngine_->AddRenderer(stream);
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
+    
+    uint32_t initialWriteCount = playbackEngine_->writeCount_;
+    playbackEngine_->PollAndWrite();
+    EXPECT_EQ(playbackEngine_->writeCount_, initialWriteCount);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_024
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_024
+ * @tc.desc  : Test AdjustVolume with volume change
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_024, TestSize.Level1)
+{
+    AudioProcessConfig config;
+    config.streamType = STREAM_MUSIC;
+    auto stream = std::make_shared<ProRendererStreamImpl>(config, false);
+    stream->SetStreamIndex(101);
+    playbackEngine_->stream_ = stream;
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
+    playbackEngine_->firstSetVolume_ = false;
+    
+    playbackEngine_->AdjustVolume();
+    EXPECT_FALSE(playbackEngine_->firstSetVolume_);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_025
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_025
+ * @tc.desc  : Test InitSink with stream info change
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_025, TestSize.Level1)
+{
+    AudioStreamInfo streamInfo;
+    streamInfo.channels = CHANNEL_2;
+    streamInfo.samplingRate = SAMPLE_RATE_48000;
+    streamInfo.format = SAMPLE_S16LE;
+    streamInfo.channelLayout = CH_LAYOUT_STEREO;
+    
+    playbackEngine_->isInit_ = true;
+    playbackEngine_->uChannel_ = CHANNEL_8;
+    playbackEngine_->uSampleRate_ = SAMPLE_RATE_44100;
+    playbackEngine_->uformat_ = SAMPLE_S32LE;
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
+    
+    int32_t ret = playbackEngine_->InitSink(streamInfo);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+ /**
+ * @tc.name  : CabinPlayBackEngine_026
+ * @tc.type  : FUNC
+ * @tc.number: CabinPlayBackEngine_026
+ * @tc.desc  : Test InitSink with same stream info
+ */
+HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_026, TestSize.Level1)
+{
+    AudioStreamInfo streamInfo;
+    streamInfo.channels = CHANNEL_8;
+    streamInfo.samplingRate = SAMPLE_RATE_48000;
+    streamInfo.format = SAMPLE_S16LE;
+    streamInfo.channelLayout = CH_LAYOUT_7POINT1;
+    
+    playbackEngine_->isInit_ = true;
+    playbackEngine_->uChannel_ = CHANNEL_8;
+    playbackEngine_->uSampleRate_ = SAMPLE_RATE_48000;
+    playbackEngine_->uformat_ = SAMPLE_S16LE;
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
+    
+    int32_t ret = playbackEngine_->InitSink(streamInfo);
+    EXPECT_EQ(ret, SUCCESS);
+}
 }
 }

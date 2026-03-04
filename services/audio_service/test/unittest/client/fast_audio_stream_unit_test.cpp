@@ -2167,5 +2167,270 @@ HWTEST_F(FastSystemStreamUnitTest, CheckRestoreStatus_static_001, TestSize.Level
     status = fastAudioStream->CheckRestoreStatus();
     EXPECT_NE(status, RESTORING);
 }
+
+/**
+ * @tc.name  : Test InitializeAudioProcessConfig with invalid mode
+ * @tc.type  : FUNC
+ * @tc.number: InitializeAudioProcessConfig_003
+ * @tc.desc  : Test InitializeAudioProcessConfig with invalid eMode_
+ */
+HWTEST_F(FastSystemStreamUnitTest, InitializeAudioProcessConfig_003, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    AudioProcessConfig config;
+    AudioStreamParams info;
+    fastAudioStream->eMode_ = static_cast<AudioMode>(-1);
+    auto result = fastAudioStream->InitializeAudioProcessConfig(config, info);
+    EXPECT_EQ(result, ERR_INVALID_OPERATION);
+}
+
+/**
+ * @tc.name  : Test GetAudioTime with invalid base
+ * @tc.type  : FUNC
+ * @tc.number: GetAudioTime_001
+ * @tc.desc  : Test GetAudioTime with invalid base
+ */
+HWTEST_F(FastSystemStreamUnitTest, GetAudioTime_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    
+    Timestamp timestamp;
+    Timestamp::Timestampbase base = Timestamp::Timestampbase::BOOTTIME;
+    bool result = fastAudioStream->GetAudioTime(timestamp, base);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test GetLatencyWithFlag with engine flag
+ * @tc.type  : FUNC
+ * @tc.number: GetLatencyWithFlag_001
+ * @tc.desc  : Test GetLatencyWithFlag with engine flag
+ */
+HWTEST_F(FastSystemStreamUnitTest, GetLatencyWithFlag_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    uint64_t latency = 0;
+    int32_t ret = fastAudioStream->GetLatencyWithFlag(latency, LATENCY_FLAG_ENGINE);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_GT(latency, 0);
+}
+
+/**
+ * @tc.name  : Test SetRenderRate with invalid rate
+ * @tc.type  : FUNC
+ * @tc.number: SetRenderRate_001
+ * @tc.desc  : Test SetRenderRate with invalid rate
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetRenderRate_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    int32_t res = fastAudioStream->SetRenderRate(RENDER_RATE_DOUBLE);
+    EXPECT_EQ(res, ERR_INVALID_OPERATION);
+}
+
+/**
+ * @tc.name  : Test SetRenderMode with invalid mode
+ * @tc.type  : FUNC
+ * @tc.number: SetRenderMode_002
+ * @tc.desc  : Test SetRenderMode with invalid mode
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetRenderMode_002, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    int32_t res = fastAudioStream->SetRenderMode(RENDER_MODE_NORMAL_NORMAL);
+    EXPECT_EQ(res, ERR_INVALID_OPERATION);
+}
+
+/**
+ * @tc.name  : Test SetCaptureMode with invalid mode
+ * @tc.type  : FUNC
+ * @tc.number: SetCaptureMode_001
+ * @tc.desc  : Test SetCaptureMode with invalid mode
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetCaptureMode_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    int32_t res = fastAudioStream->SetCaptureMode(CAPTURE_MODE_CALLBACK);
+    EXPECT_EQ(res, ERR_INVALID_OPERATION);
+}
+
+/**
+ * @tc.name  : Test SetCaptureMode with invalid eMode
+ * @tc.type  : FUNC
+ * @tc.number: SetCaptureMode_002
+ * @tc.desc  : Test SetCaptureMode with invalid eMode
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetCaptureMode_002, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    
+    int32_t res = fastAudioStream->SetCaptureMode(CAPTURE_MODE_NORMAL);
+    EXPECT_EQ(res, ERR_INVALID_OPERATION);
+}
+
+/**
+ * @tc.name  : Test StartAudioStream with invalid state
+ * @tc.type  : FUNC
+ * @tc.number: StartAudioStream_001
+ * @tc.desc  : Test StartAudioStream with invalid state
+ */
+HWTEST_F(FastSystemStreamUnitTest, StartAudioStream_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->state_ = NEW;
+    
+    bool result = fastAudioStream->StartAudioStream();
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test StartAudioStream with null processClient
+ * @tc.type  : FUNC
+ * @tc.number: StartAudioStream_002
+ * @tc.desc  : Test StartAudioStream with null processClient
+ */
+HWTEST_F(FastSystemStreamUnitTest, StartAudioStream_002, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->state_ = PREPARED;
+    fastAudioStream->processClient_ = nullptr;
+    
+    bool result = fastAudioStream->StartAudioStream();
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test PauseAudioStream with invalid state
+ * @tc.type  : FUNC
+ * @tc.number: PauseAudioStream_001
+ * @tc.desc  : Test PauseAudioStream with invalid state
+ */
+HWTEST_F(FastSystemStreamUnitTest, PauseAudioStream_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->state_ = STOPPED;
+    
+    bool result = fastAudioStream->PauseAudioStream();
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test StopAudioStream with invalid state
+ * @tc.type  : FUNC
+ * @tc.number: StopAudioStream_001
+ * @tc.desc  : Test StopAudioStream with invalid state
+ */
+HWTEST_F(FastSystemStreamUnitTest, StopAudioStream_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->state_ = NEW;
+    
+    bool result = fastAudioStream->StopAudioStream();
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test ReleaseAudioStream with released state
+ * @tc.type  : FUNC
+ * @tc.number: ReleaseAudioStream_001
+ * @tc.desc  : Test ReleaseAudioStream with released state
+ */
+HWTEST_F(FastSystemStreamUnitTest, ReleaseAudioStream_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->state_ = RELEASED;
+    
+    bool result = fastAudioStream->ReleaseAudioStream();
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test GetAudioTimestampInfo with false GetAudioTime
+ * @tc.type  : FUNC
+ * @tc.number: GetAudioTimestampInfo_001
+ * @tc.desc  : Test GetAudioTimestampInfo with false GetAudioTime
+ */
+HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    
+    Timestamp timestamp;
+    Timestamp::Timestampbase base = Timestamp::Timestampbase::BOOTTIME;
+    int32_t ret = fastAudioStream->GetAudioTimestampInfo(timestamp, base);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetCallbacksWhenRestore with invalid mode
+ * @tc.type  : FUNC
+ * @tc.number: SetCallbacksWhenRestore_001
+ * @tc.desc  : Test SetCallbacksWhenRestore with invalid mode
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetCallbacksWhenRestore_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->eMode_ = static_cast<AudioMode>(-1);
+    
+    int32_t ret = fastAudioStream->SetCallbacksWhenRestore();
+    EXPECT_EQ(ret, ERROR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test ResetStaticPlayPosition with non-static mode
+ * @tc.type  : FUNC
+ * @tc.number: ResetStaticPlayPosition_001
+ * @tc.desc  : Test ResetStaticPlayPosition with non-static mode
+ */
+HWTEST_F(FastSystemStreamUnitTest, ResetStaticPlayPosition_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    std::shared_ptr<FastAudioStream> fastAudioStream;
+    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    fastAudioStream->processClient_ = mockProcessClient_;
+    fastAudioStream->rendererInfo_.isStatic = false;
+    
+    bool result = fastAudioStream->ResetStaticPlayPosition();
+    EXPECT_FALSE(result);
+}
 } // namespace AudioStandard
 } // namespace OHOS

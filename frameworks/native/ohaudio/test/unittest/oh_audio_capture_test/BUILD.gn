@@ -57,7 +57,16 @@ ohos_unittest("audio_oh_capture_unit_test") {
     ":audio_ohaudio_config",
   ]
 
-  sources = [ "src/oh_audio_capture_unit_test.cpp" ]
+  sources = [
+    "src/oh_audio_capture_unit_test.cpp",
+    "src/oh_audio_capture_unit_test_coverage.cpp"
+  ]
+
+  deps = [
+    "../../../../audiocapturer:audio_capturer",
+    "../../../../ohaudio:ohaudio",
+    "../../../../audioutils:audio_utils",
+  ]
 
   deps = [
     "../../../../audiocapturer:audio_capturer",
