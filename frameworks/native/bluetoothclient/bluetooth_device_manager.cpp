@@ -35,6 +35,8 @@ const int A2DP_DEFAULT_SELECTION = -1;
 const int HFP_DEFAULT_SELECTION = -1;
 const int USER_SELECTION = 1;
 const uint16_t VENDOR_HW = 637;
+const int A2DP_STATUS_ENABLE = 1;
+const int HFP_STATUS_ENABLE = 1;
 const std::map<std::pair<int, int>, DeviceCategory> bluetoothDeviceCategoryMap_ = {
     {std::make_pair(BluetoothDevice::MAJOR_AUDIO_VIDEO, BluetoothDevice::AUDIO_VIDEO_HEADPHONES), BT_HEADPHONE},
     {std::make_pair(BluetoothDevice::MAJOR_AUDIO_VIDEO, BluetoothDevice::AUDIO_VIDEO_WEARABLE_HEADSET), BT_GLASSES},
@@ -247,6 +249,7 @@ AudioDeviceDescriptor MediaBluetoothDeviceManager::HandleConnectDeviceInner(cons
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
     }
+    desc.isEnable_ = IsBTDeviceStateEnable(device) ? true : false;
     return desc;
 }
 
@@ -279,6 +282,15 @@ void MediaBluetoothDeviceManager::HandleConnectFailedInner(const std::string &ma
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "HandleConnectFailedInner, device observer is null");
     g_deviceObserver->OnConnectFailed(desc);
+}
+
+bool MediaBluetoothDeviceManager::IsBTDeviceStateEnable(const BluetoothRemoteDevice &device)
+{
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    bool ret = BluetoothAudioManager::GetInstance().GetProfileStatus(device, a2dpState, hfpState);
+    AUDIO_INFO_LOG("return value: %{public}d, a2dpState: %{public}d, hfpState: %{public}d", ret, a2dpState, hfpState);
+    return (ret && a2dpState != A2DP_STATUS_ENABLE) ? false : true;
 }
 
 void MediaBluetoothDeviceManager::HandleWearDevice(const BluetoothRemoteDevice &device)
@@ -835,6 +847,7 @@ AudioDeviceDescriptor HfpBluetoothDeviceManager::HandleConnectDeviceInner(const 
             desc.deviceCategory_ = BT_HEADPHONE;
             break;
     }
+    desc.isEnable_ = IsBTDeviceStateEnable(device) ? true : false;
     return desc;
 }
 
@@ -867,6 +880,15 @@ void HfpBluetoothDeviceManager::HandleConnectFailedInner(const std::string &macA
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "HandleConnectFailedInner, device observer is null");
     g_deviceObserver->OnConnectFailed(desc);
+}
+
+bool HfpBluetoothDeviceManager::IsBTDeviceStateEnable(const BluetoothRemoteDevice &device)
+{
+    uint8_t a2dpState;
+    uint8_t hfpState;
+    bool ret = BluetoothAudioManager::GetInstance().GetProfileStatus(device, a2dpState, hfpState);
+    AUDIO_INFO_LOG("return value: %{public}d, a2dpState: %{public}d, hfpState: %{public}d", ret, a2dpState, hfpState);
+    return (ret && hfpState != HFP_STATUS_ENABLE) ? false : true;
 }
 
 void HfpBluetoothDeviceManager::HandleWearDevice(const BluetoothRemoteDevice &device)

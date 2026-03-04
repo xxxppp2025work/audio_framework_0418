@@ -77,6 +77,7 @@ private:
     static void HandleUpdateDeviceCategory(const BluetoothRemoteDevice &device);
     static AudioStandard::AudioDeviceDescriptor HandleConnectDeviceInner(const BluetoothRemoteDevice &device);
     static void HandleConnectFailedInner(const std::string &macAddress);
+    static bool IsBTDeviceStateEnable(const BluetoothRemoteDevice &device);
 };
 
 class A2dpInBluetoothDeviceManager {
@@ -159,6 +160,7 @@ private:
     static void OnDeviceEnableUpdated(const BluetoothRemoteDevice &device,
         AudioStandard::AudioDeviceDescriptor &desc);
     static void HandleConnectFailedInner(const std::string &macAddress);
+    static bool IsBTDeviceStateEnable(const BluetoothRemoteDevice &device);
 
     static std::map<std::string, BluetoothRemoteDevice> hfpBluetoothDeviceMap_;
     static std::map<std::string, BluetoothDeviceAction> wearDetectionStateMap_;
