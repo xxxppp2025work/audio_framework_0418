@@ -87,6 +87,7 @@ void AudioPipeManager::RemoveAudioPipeInfo(AudioIOHandle id)
 void AudioPipeManager::UpdateAudioPipeInfo(std::shared_ptr<AudioPipeInfo> newPipe)
 {
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    AUDIO_INFO_LOG("UpdateAudioPipeInfo");
     for (auto iter = curPipeList_.begin(); iter != curPipeList_.end(); iter++) {
         if (IsSamePipe(newPipe, *iter)) {
             Assign(*iter, newPipe);
