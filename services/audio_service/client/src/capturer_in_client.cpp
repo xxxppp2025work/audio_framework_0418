@@ -14,7 +14,7 @@
  */
 #ifndef FAST_AUDIO_STREAM_H
 #define FAST_AUDIO_STREAM_H
-x
+
 #ifndef LOG_TAG
 #define LOG_TAG "CapturerInClientInner"
 #endif
@@ -1475,6 +1475,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             readSize += result.size;
         }
         uint64_t availableSizeInFrame = clientBuffer_->GetCurWriteFrame() - clientBuffer_->GetCurReadFrame();
+        AUDIO_ERR_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
         AUDIO_DEBUG_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
         if (availableSizeInFrame > 0) { // If OHAudioBuffer has data
             BufferDesc currentOHBuffer_ = {};
