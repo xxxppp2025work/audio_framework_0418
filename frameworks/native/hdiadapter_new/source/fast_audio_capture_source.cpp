@@ -432,7 +432,7 @@ void FastAudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &p
     param.startThreshold = 0;
     param.stopThreshold = INT_MAX;
     int silenceThreTest = 4096;
- 	param.silenceThreshold = silenceThreTest;
+    param.silenceThreshold = silenceThreTest;
 
     param.sourceType = static_cast<int32_t>(ConvertToHDIAudioInputType(attr_.sourceType));
     param.type = attr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST ? AUDIO_MMAP_VOIP : AUDIO_MMAP_NOIRQ; // enable mmap!
