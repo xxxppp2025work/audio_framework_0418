@@ -31,6 +31,34 @@
 namespace OHOS {
 namespace AudioStandard {
 
+struct MinBytesCalculationParams {
+    int32_t inputBytesPerFrame;
+    int32_t outputBytesPerFrame;
+    int32_t maxOutputFrames;
+};
+
+struct ProcessableBytesCalculationParams {
+    int32_t inputBytesPerFrame;
+    int32_t maxOutputFrames;
+    int32_t outputBytesPerFrame;
+    int32_t minBytesForIntMs;
+    int32_t alignedCachedSize;
+};
+
+struct OutputCopyParams {
+    void* audioData;
+    int32_t outputCapacity;
+    int32_t* outputSize;
+    int32_t processableSize;
+    int32_t framesToProcess;
+};
+
+struct InputProcessParams {
+    int32_t inputBytesPerFrame;
+    int32_t maxOutputFrames;
+    int32_t outputBytesPerFrame;
+};
+
 class OHAudioConverter {
 public:
     OHAudioConverter() = default;
@@ -69,23 +97,19 @@ private:
     OH_AudioConverter_Result ValidateFormats(int32_t inputBytesPerFrame,
         int32_t outputBytesPerFrame);
     OH_AudioConverter_Result ReadAndCacheInputData(bool* shouldStopProcessing);
-    OH_AudioConverter_Result CalculateMinBytesForIntMsInternal(int32_t inputBytesPerFrame,
+    OH_AudioConverter_Result CalculateMinBytesForIntMsInternal(const MinBytesCalculationParams& params,
         int32_t* minBytesForIntMs, int32_t* alignedCachedSize, bool* shouldStopProcessing);
-    OH_AudioConverter_Result CalculateProcessableBytesInternal(int32_t inputBytesPerFrame,
-        int32_t maxOutputFrames, int32_t outputBytesPerFrame,
-        int32_t minBytesForIntMs, int32_t alignedCachedSize,
+    OH_AudioConverter_Result CalculateProcessableBytesInternal(const ProcessableBytesCalculationParams& params,
         int32_t* alignedProcessableBytes, bool* shouldStopProcessing);
     OH_AudioConverter_Result WrapAndConvertInputData(int32_t processableSize,
         AudioSuite::AudioSuitePcmBuffer* outConvertedBuffer);
-    OH_AudioConverter_Result ValidateAndCopyOutputData(void* audioData,
-        int32_t outputCapacity, int32_t* outputSize,
-        int32_t processableSize, int32_t framesToProcess,
+    OH_AudioConverter_Result ValidateAndCopyOutputData(const OutputCopyParams& params,
         AudioSuite::AudioSuitePcmBuffer* convertedBuffer);
     OH_AudioConverter_Result ProcessConversion(void* audioData, int32_t outputCapacity,
         int32_t* outputSize, int32_t outputBytesPerFrame, int32_t maxOutputFrames);
-    OH_AudioConverter_Result CheckAndProcessInputData(int32_t inputBytesPerFrame,
+    OH_AudioConverter_Result CheckAndProcessInputData(const InputProcessParams& params,
         int32_t* minBytesForIntMs, int32_t* alignedCachedSize, int32_t* alignedProcessableBytes,
-        int32_t maxOutputFrames, int32_t outputBytesPerFrame, bool* shouldStopProcessing);
+        bool* shouldStopProcessing);
 
     std::unique_ptr<AudioSuite::AudioSuiteFormatConversion> formatConversion_;
 
