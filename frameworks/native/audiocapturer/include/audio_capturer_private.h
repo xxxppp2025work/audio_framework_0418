@@ -66,6 +66,10 @@ public:
     AudioCaptureMode GetCaptureMode()const override;
     int32_t SetCapturerReadCallback(const std::shared_ptr<AudioCapturerReadCallback> &callback) override;
     int32_t GetBufferDesc(BufferDesc &bufDesc) override;
+    int32_t GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize) override;
+    int32_t DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc) override;
     int32_t Enqueue(const BufferDesc &bufDesc) override;
     int32_t Clear()const override;
     int32_t GetBufQueueState(BufferQueueState &bufState)const override;
@@ -141,6 +145,12 @@ public:
         audioStreamParams.ecChannels = params.audioEcChannel;
         audioStreamParams.ecEncoding = params.audioEcEncoding;
         audioStreamParams.ecChannelLayout = params.ecChannelLayout;
+
+        audioStreamParams.micInFormat = params.audioMicInSampleFormat;
+        audioStreamParams.micInSamplingRate = params.micInSamplingRate;
+        audioStreamParams.micInChannels = params.audioMicInChannel;
+        audioStreamParams.micInEncoding = params.audioMicInEncoding;
+        audioStreamParams.micInChannelLayout = params.micInChannelLayout;
 
         return audioStreamParams;
     }
