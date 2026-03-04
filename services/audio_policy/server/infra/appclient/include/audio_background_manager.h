@@ -63,6 +63,7 @@ public:
     void HandleFreezeStateChange(const int32_t pid, bool isFreeze);
     void WriteBackTaskChangeSysEvent(int32_t pid, bool hasBackTask, bool isAdd);
     void WriteAvSessionChangeSysEvent(int32_t pid, bool hasSession, bool isAdd);
+    void WriteIsSystemAppChangeSysEvent(int32_t pid, bool isSystemApp, bool isAdd);
     void RecoveryAppState();
     bool IsAppInBackState(int32_t pid);
 

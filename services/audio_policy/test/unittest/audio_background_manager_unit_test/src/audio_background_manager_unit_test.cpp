@@ -1317,6 +1317,7 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_052, TestSize.Leve
     AppState appState;
     appState.hasSession = true;
     appState.hasBackTask = true;
+    appState.isSystem = true;
 
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMapWithoutUid(pid_1, appState);
@@ -1327,19 +1328,23 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_052, TestSize.Leve
 
     audioBackgroundManagerTest_->WriteAvSessionChangeSysEvent(pid_1, appState.hasSession, true);
     audioBackgroundManagerTest_->WriteBackTaskChangeSysEvent(pid_1, appState.hasBackTask, true);
+    audioBackgroundManagerTest_->WriteIsSystemAppChangeSysEvent(pid_1, appState.isSystem, true);
 
     int32_t pid_2 = 1;
     audioBackgroundManagerTest_->WriteAvSessionChangeSysEvent(pid_2, appState.hasSession, true);
     audioBackgroundManagerTest_->WriteBackTaskChangeSysEvent(pid_2, appState.hasBackTask, true);
+    audioBackgroundManagerTest_->WriteIsSystemAppChangeSysEvent(pid_2, appState.isSystem, true);
 
     int32_t pid_3 = 2;
     audioBackgroundManagerTest_->WriteBackTaskChangeSysEvent(pid_3, appState.hasBackTask, true);
+    audioBackgroundManagerTest_->WriteIsSystemAppChangeSysEvent(pid_3, appState.isSystem, true);
     usleep(1000);
 
     audioBackgroundManagerTest_->RecoveryAppState();
     AppState state = audioBackgroundManagerTest_->appStatesMap_[pid_2];
     EXPECT_EQ(state.hasSession, true);
     EXPECT_EQ(state.hasBackTask, true);
+    EXPECT_EQ(state.isSystem, true);
 
     setuid(selfUid);
 }
