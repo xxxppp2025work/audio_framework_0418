@@ -14,7 +14,7 @@
  */
 #ifndef FAST_AUDIO_STREAM_H
 #define FAST_AUDIO_STREAM_H
-
+x
 #ifndef LOG_TAG
 #define LOG_TAG "CapturerInClientInner"
 #endif

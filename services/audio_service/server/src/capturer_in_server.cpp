@@ -39,7 +39,7 @@
 #include "call_manager_client.h"
 #endif
 #include "app_mgr_client.h"
-
+x
 namespace OHOS {
 namespace AudioStandard {
 const char* CAPTURE_SERVER_PLAYBACK_PERMISSION = "ohos.permission.CAPTURE_PLAYBACK";
