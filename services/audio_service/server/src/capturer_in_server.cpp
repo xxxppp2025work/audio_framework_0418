@@ -414,7 +414,6 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         "RingCache write invalid size %{public}zu", result.size);
 
     BufferDesc srcBuffer = {reinterpret_cast<uint8_t *>(outputData), requestDataLen, 0};
-
     ringCache_->Enqueue({srcBuffer.buffer, srcBuffer.bufLength});
     result = ringCache_->GetReadableSize();
     if (result.ret != OPERATION_SUCCESS || result.size < spanSizeInBytes_) {
@@ -440,7 +439,6 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         AudioCacheMgr::GetInstance().CacheData(dumpFileName_,
             static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength);
     }
-
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
     AUDIO_ERR_LOG("YJCtest step OnReadData0:%{public}lu",
             nextWriteFrame);
