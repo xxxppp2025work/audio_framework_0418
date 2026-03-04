@@ -810,7 +810,6 @@ int32_t RendererInServer::WriteData()
         }
         return ERR_OPERATION_FAILED;
     }
-
     if ((processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
             (processConfig_.streamInfo.encoding == ENCODING_AUDIOVIVID)) {
         int32_t ret = Write3DAModeData(currentReadFrame, currentWriteFrame);
@@ -819,7 +818,6 @@ int32_t RendererInServer::WriteData()
         lastWriteTime_ = ClockTime::GetCurNano();
         return SUCCESS;
     }
-
     RingBufferWrapper ringBufferDesc; // will be changed in GetReadbuffer
     if (audioServerBuffer_->GetAllReadableBufferFromPosFrame(currentReadFrame, ringBufferDesc) == SUCCESS) {
         ringBufferDesc.dataLength = std::min(ringBufferDesc.dataLength, spanSizeInByte_);
@@ -835,7 +833,6 @@ int32_t RendererInServer::WriteData()
                 DoFadingOut(ringBufferDesc);
             }
         }
-
         BufferDesc bufferDesc = PrepareOutputBuffer(ringBufferDesc);
         stream_->EnqueueBuffer(bufferDesc);
         if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
@@ -844,7 +841,6 @@ int32_t RendererInServer::WriteData()
                 static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
         }
         OtherStreamEnqueue(bufferDesc);
-
         WriteMuteDataSysEvent(bufferDesc);
         ringBufferDesc.SetBuffersValueWithSpecifyDataLen(0); // clear is needed for reuse.
         // Client may write the buffer immediately after SetCurReadFrame, so put memset_s before it!

@@ -418,8 +418,8 @@ void ProRendererStreamImpl::WriteToSinkBuffer(const BufferDesc &bufferDesc, uint
                 return;
             }
             if (sinkBuffer_[writeIndex].size() < totalSize) {
-                AUDIO_ERR_LOG("sinkBuffer size too small for 3DA! index: %{public}u, need=%{public}zu, have=%{public}zu",
-                writeIndex, totalSize, sinkBuffer_[writeIndex].size());
+                AUDIO_ERR_LOG("sinkBuffer size too small for 3DA! index: %{public}u, need=%{public}zu,"
+                    "have=%{public}zu", writeIndex, totalSize, sinkBuffer_[writeIndex].size());
                 return;
             }
 
