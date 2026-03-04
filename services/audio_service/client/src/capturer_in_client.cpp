@@ -1491,14 +1491,11 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
                 AUDIO_ERR_LOG("HandleCapturerRead return");
                 return readSize; // Return buffer immediately
             }
-            // wait for server read some data
             constexpr auto timeoutInNano = std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS)).count();
             FutexCode futexRet = clientBuffer_->WaitFor(timeoutInNano, [this] {
-                AUDIO_ERR_LOG("yjctest HandleCapturerRead step0 %{public}lu clientBuffer_->GetCurWriteFrame()",
-                    (clientBuffer_->GetCurWriteFrame()));
- 	            AUDIO_ERR_LOG("yjctest HandleCapturerRead step01 %{public}lu clientBuffer_->GetCurReadFrame()",
-                    (clientBuffer_->GetCurReadFrame()))
+                AUDIO_ERR_LOG("yjcgw0", (clientBuffer_->GetCurWriteFrame()));
+ 	            AUDIO_ERR_LOG("yjcgw1)", (clientBuffer_->GetCurReadFrame()))
                 return clientBuffer_->GetCurWriteFrame() > clientBuffer_->GetCurReadFrame() || state_ != RUNNING;
             });
             CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "State is not running");
