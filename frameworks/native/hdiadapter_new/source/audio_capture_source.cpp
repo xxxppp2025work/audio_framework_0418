@@ -987,7 +987,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
     }
     param.stopThreshold = INT_MAX;
     int silenceThreTest = 4096;
- 	param.silenceThreshold = silenceThreTest;
+    param.silenceThreshold = silenceThreTest;
     param.sourceType = SOURCE_TYPE_MIC;
 
     param.sampleRate = attr_.sampleRate;
