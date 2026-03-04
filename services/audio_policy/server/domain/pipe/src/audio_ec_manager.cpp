@@ -219,10 +219,13 @@ void AudioEcManager::UpdateModuleInfoForPrimary(AudioModuleInfo &moduleInfo, Pip
 void AudioEcManager::UpdateStreamCommonInfo(AudioModuleInfo &moduleInfo, PipeStreamPropInfo &targetInfo,
     SourceType sourceType)
 {
+    shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(sourceType, -1);	
     if (!isEcFeatureEnable_) {
         UpdateModuleInfoForPrimary(moduleInfo, targetInfo);
+	if (inputDesc != nullptr) {
+            moduleInfo.deviceType = std::to_string(static_cast<int32_t>(inputDesc->deviceType_));
+	}
     } else {
-        shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(sourceType, -1);
         if (inputDesc != nullptr && inputDesc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
             moduleInfo.deviceType = std::to_string(static_cast<int32_t>(DEVICE_TYPE_USB_ARM_HEADSET));
             moduleInfo.macAddress = inputDesc->macAddress_;
