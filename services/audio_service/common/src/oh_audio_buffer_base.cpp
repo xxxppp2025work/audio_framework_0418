@@ -701,8 +701,8 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
 {
     uint64_t basePos = basicBufferInfo_->basePosInFrame.load();
     uint64_t oldWritePos = basicBufferInfo_->curWriteFrame.load();
-    AUDIO_ERR_LOG("yjc return0 SetCurWriteFrame");
     if (writeFrame == oldWritePos) {
+        AUDIO_ERR_LOG("yjc return0 SetCurWriteFrame");
         return SUCCESS;
     }
 
