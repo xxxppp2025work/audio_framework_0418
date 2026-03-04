@@ -1658,3 +1658,9 @@ OH_AudioConverter_Result OHAudioConverter::Process(
     *shouldStopProcessing = false;
     return AUDIOCONVERTER_SUCCESS;
 }
+
+
+CalculateMinBytesForIntMsInternal	6	4	使用 MinBytesCalculationParams 结构体
+CalculateProcessableBytesInternal	7	3	使用 ProcessableBytesCalculationParams 结构体
+ValidateAndCopyOutputData	6	2	使用 OutputCopyParams 结构体
+CheckAndProcessInputData	7	5	使用 InputProcessParams 结构体
