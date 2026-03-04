@@ -337,6 +337,7 @@ void CapturerInServer::ReadData(size_t length)
     if (IsReadDataOverFlow(length, currentWriteFrame, stateListener)) {
         UpdateBufferTimeStamp(length);
         RecordOverflowStatus(true);
+        AUDIO_ERR_LOG("YJCtest return0 OnReadData0");
         return;
     }
     RecordOverflowStatus(false);
@@ -347,6 +348,7 @@ void CapturerInServer::ReadData(size_t length)
     ringCache_->Enqueue({srcBuffer.buffer, srcBuffer.bufLength});
     result = ringCache_->GetReadableSize();
     if (result.ret != OPERATION_SUCCESS || result.size < spanSizeInBytes_) {
+        AUDIO_ERR_LOG("YJCtest return1 OnReadData0");
         stream_->EnqueueBuffer(srcBuffer);
         return;
     }
@@ -440,11 +442,16 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     }
 
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
+    AUDIO_ERR_LOG("YJCtest step OnReadData0:%{public}lu",
+            nextWriteFrame);
+ 	AUDIO_ERR_LOG("YJCtest step OnReadData1:%{public}d",
+            (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
 
     UpdateBufferTimeStamp(dstBuffer.bufLength);
     audioStreamChecker_->RecordNormalFrame();
+    AUDIO_ERR_LOG("YJCtest return2 OnReadData0");
     return SUCCESS;
 }
 // LCOV_EXCL_STOP

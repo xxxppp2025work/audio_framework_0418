@@ -701,6 +701,7 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
 {
     uint64_t basePos = basicBufferInfo_->basePosInFrame.load();
     uint64_t oldWritePos = basicBufferInfo_->curWriteFrame.load();
+    AUDIO_ERR_LOG("yjc return0 SetCurWriteFrame");
     if (writeFrame == oldWritePos) {
         return SUCCESS;
     }
@@ -710,7 +711,7 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
             oldWritePos, basePos));
     CHECK_AND_CALL_FUNC_RETURN_RET(writeFrame > oldWritePos, ERR_INVALID_PARAM,
         HILOG_COMM_ERROR("[SetCurWriteFrame]Too small writeFrame:%{public}" PRIu64".", writeFrame));
-
+    AUDIO_ERR_LOG("yjc step1 SetCurWriteFrame");
     uint64_t deltaToBase = writeFrame - basePos; // writeFrame % spanSizeInFrame_ --> 0
 
     // check new pos in range: base ~ base + 2*total
@@ -719,13 +720,15 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
 
     // check new pos in (read + cache) range: read ~ read + totalSize - 1*spanSize
     uint64_t curRead = basicBufferInfo_->curReadFrame.load();
+    AUDIO_ERR_LOG("yjc step3 SetCurWriteFrame");
     CHECK_AND_CALL_FUNC_RETURN_RET(writeFrame >= curRead && writeFrame - curRead <= totalSizeInFrame_,
         ERR_INVALID_PARAM,
         HILOG_COMM_ERROR("[SetCurWriteFrame]Invalid writeFrame %{public}" PRIu64" out of cache range, "
             "curRead %{public}" PRIu64".", writeFrame, curRead));
 
     basicBufferInfo_->curWriteFrame.store(writeFrame);
-
+    AUDIO_ERR_LOG("yjc step4 SetCurWriteFrame");
+    AUDIO_ERR_LOG("yjc return1 SetCurWriteFrame");
     CHECK_AND_RETURN_RET(wakeFutex, SUCCESS);
 
     WakeFutexIfNeed();

@@ -77,6 +77,7 @@ public:
             && rendererInfo.Marshalling(parcel)
             && parcel.WriteInt32(static_cast<int32_t>(rendererStateTemp))
             && outputDeviceInfo.Marshalling(parcel);
+            && parcel.
     }
 
     void UnmarshallingSelf(Parcel &parcel)
