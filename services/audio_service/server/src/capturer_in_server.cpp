@@ -441,9 +441,9 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     }
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
     AUDIO_ERR_LOG("YJCtest step OnReadData0:%{public}lu",
-            nextWriteFrame);
+        nextWriteFrame);
  	AUDIO_ERR_LOG("YJCtest step OnReadData1:%{public}d",
-            (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
+        (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
 
