@@ -1710,7 +1710,7 @@ int32_t AudioEffectChainManager::CreateAudioEffectChainDynamicInner(const std::s
             HILOG_COMM_INFO("[CreateAudioEffectChainDynamicInner]effect chain %{public}s still exist, "
                 "current count: %{public}d, default count: %{public}d",
                 sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey],
- 	            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
+                sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
             return SUCCESS;
         }
     }
@@ -1773,7 +1773,7 @@ int32_t AudioEffectChainManager::ReleaseAudioEffectChainDynamicInner(const std::
         }
         AUDIO_INFO_LOG("effect chain %{public}s still exist, current count: %{public}d, default count: %{public}d",
             sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey],
- 	        sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
         return SUCCESS;
     }
     int32_t ret = CheckAndReleaseCommonEffectChain(sceneType);
