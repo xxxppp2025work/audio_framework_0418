@@ -1496,9 +1496,9 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
                 std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS)).count();
             FutexCode futexRet = clientBuffer_->WaitFor(timeoutInNano, [this] {
                 AUDIO_ERR_LOG("yjctest HandleCapturerRead step0 %{public}lu clientBuffer_->GetCurWriteFrame()",
-                        (clientBuffer_->GetCurWriteFrame()));
+                    (clientBuffer_->GetCurWriteFrame()));
  	            AUDIO_ERR_LOG("yjctest HandleCapturerRead step01 %{public}lu clientBuffer_->GetCurReadFrame()",
-                        (clientBuffer_->GetCurReadFrame()))
+                    (clientBuffer_->GetCurReadFrame()))
                 return clientBuffer_->GetCurWriteFrame() > clientBuffer_->GetCurReadFrame() || state_ != RUNNING;
             });
             CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "State is not running");
