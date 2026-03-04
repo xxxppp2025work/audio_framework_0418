@@ -412,14 +412,12 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     OptResult result = ringCache_->GetWritableSize();
     CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERR_READ_FAILED,
         "RingCache write invalid size %{public}zu", result.size);
-
     BufferDesc srcBuffer = {reinterpret_cast<uint8_t *>(outputData), requestDataLen, 0};
     ringCache_->Enqueue({srcBuffer.buffer, srcBuffer.bufLength});
     result = ringCache_->GetReadableSize();
     if (result.ret != OPERATION_SUCCESS || result.size < spanSizeInBytes_) {
         return SUCCESS;
     }
-
     BufferDesc dstBuffer = {nullptr, 0, 0};
     uint64_t curWritePos = audioServerBuffer_->GetCurWriteFrame();
     CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetWriteBuffer(curWritePos, dstBuffer) >= 0, ERR_READ_FAILED,
@@ -428,7 +426,6 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         LEGACY_MUTE_CAP) || muteFlag_) {
         dstBuffer.buffer = dischargeBuffer_.get(); // discharge valid data.
     }
-
     if (muteFlag_) {
         memset_s(static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength, 0, dstBuffer.bufLength);
     }
@@ -440,10 +437,8 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
             static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength);
     }
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
-    AUDIO_ERR_LOG("YJCtest step OnReadData0:%{public}lu",
-        nextWriteFrame);
- 	AUDIO_ERR_LOG("YJCtest step OnReadData1:%{public}d",
-        (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
+    AUDIO_ERR_LOG("Y2:%{public}lu", nextWriteFrame);
+    AUDIO_ERR_LOG("Y1:%{public}d", (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
     UpdateBufferTimeStamp(dstBuffer.bufLength);
