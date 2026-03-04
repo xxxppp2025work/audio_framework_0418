@@ -487,13 +487,10 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         AudioCacheMgr::GetInstance().CacheData(dumpFileName_,
             static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength);
     }
-
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
-    AUDIO_ERR_LOG("YOnReadData0:%{public}lu", nextWriteFrame);
     AUDIO_ERR_LOG("YOnReadData1:%{public}d",  (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
-
     UpdateBufferTimeStamp(dstBuffer.bufLength);
     audioStreamChecker_->RecordNormalFrame();
     AUDIO_ERR_LOG("YJCtest return2 OnReadData0");
