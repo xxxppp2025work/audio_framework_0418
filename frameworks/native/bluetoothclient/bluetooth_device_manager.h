@@ -31,6 +31,7 @@ int32_t RegisterDeviceObserver(AudioStandard::IDeviceStatusObserver &observer);
 void UnregisterDeviceObserver();
 void SendUserSelectionEvent(AudioStandard::DeviceType devType, const std::string &macAddress, int32_t eventType);
 bool IsBTWearDetectionEnable(const BluetoothRemoteDevice &device);
+int32_t GetProfileStatus(const BluetoothRemoteDevice &device, uint8_t &a2dpState, uint8_t &hfpState);
 
 class MediaBluetoothDeviceManager {
 public:
