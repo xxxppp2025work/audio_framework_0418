@@ -1476,8 +1476,8 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "Dequeue failed %{public}d", result.ret);
             readSize += result.size;
         }
-        AUDIO_ERR_LOG("yj00 %{public}lu", (clientBuffer_->GetCurWriteFrame()));
-        AUDIO_ERR_LOG("yj01 %{public}lu", (clientBuffer_->GetCurReadFrame()));
+        AUDIO_ERR_LOG("yj00 %{public}llu", (clientBuffer_->GetCurWriteFrame()));
+        AUDIO_ERR_LOG("yj01 %{public}llu", (clientBuffer_->GetCurReadFrame()));
         uint64_t availableSizeInFrame = clientBuffer_->GetCurWriteFrame() - clientBuffer_->GetCurReadFrame();
         AUDIO_ERR_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
         AUDIO_DEBUG_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
