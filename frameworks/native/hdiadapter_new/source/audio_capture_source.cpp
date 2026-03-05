@@ -367,7 +367,9 @@ int32_t AudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uin
 
     int64_t stamp = ClockTime::GetCurNano();
     uint32_t frameLen = static_cast<uint32_t>(requestBytes);
+    AUDIO_ERR_LOG("yjcctart");
     int32_t ret = audioCapture_->CaptureFrame(audioCapture_, reinterpret_cast<int8_t *>(frame), &frameLen, &replyBytes);
+    AUDIO_ERR_LOG("frameLenyjc, ret: %{public}d", frameLen);
     CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_READ_FAILED, "fail, ret: %{public}x", ret);
     if (audioSrcClock_ != nullptr && audioSrcClock_->GetFrameCnt() == 0) {
         audioSrcClock_->SetFirstTimestampFromHdi(GetFirstTimeStampFromAlgo(adapterNameCase_));
