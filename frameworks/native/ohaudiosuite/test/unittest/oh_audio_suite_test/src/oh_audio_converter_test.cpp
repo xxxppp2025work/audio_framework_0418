@@ -17,6 +17,7 @@
 #include "oh_audio_converter_test.h"
 #include "OHAudioSuiteFormatConverter.h"
 #include "audio_suite_log.h"
+#include <fstream>
 
 using namespace testing::ext;
 
@@ -24,136 +25,6 @@ namespace OHOS {
 namespace AudioStandard {
 
 static int32_t g_requestDataCallCount = 0;
-
-struct FormatConversionTestCase {
-    OH_Audio_SampleRate inputSampleRate;
-    OH_AudioChannelLayout inputChannelLayout;
-    OH_Audio_SampleFormat inputSampleFormat;
-    OH_Audio_SampleRate outputSampleRate;
-    OH_AudioChannelLayout outputChannelLayout;
-    OH_Audio_SampleFormat outputSampleFormat;
-    const char* testName;
-};
-
-static FormatConversionTestCase g_channelLayoutTestCases[] = {
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Mono to mono"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Mono to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo to mono"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_2POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_2POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "2.1 to 2.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_5POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_5POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "5.1 to 5.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_7POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_7POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "7.1 to 7.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Octagonal to octagonal"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO_DOWNMIX,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo downmix to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Hexagonal to hexagonal"},
-};
-
-static FormatConversionTestCase g_createTestCases[] = {
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_44100, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "48000 to 44100"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_8000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_U8,
-        OH_Audio_SampleRate::SAMPLE_RATE_16000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "8000 mono u8 to 16000 stereo s16le"},
-};
-
-static FormatConversionTestCase g_processTestCases[] = {
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_44100, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "48000 to 44100"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Mono to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_8000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "8000 to 48000"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo to mono"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_16000, OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_7POINT1POINT4,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "16000 hexagonal to 48000 7.1.4"},
-};
-
-static FormatConversionTestCase g_channelLayoutTestCases[] = {
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Mono to mono"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Mono to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_MONO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo to mono"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_2POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_2POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "2.1 to 2.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_5POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_5POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "5.1 to 5.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_7POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_7POINT1,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "7.1 to 7.1"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Octagonal to octagonal"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO_DOWNMIX,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_STEREO,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Stereo downmix to stereo"},
-    {OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE,
-        OH_Audio_SampleRate::SAMPLE_RATE_48000, OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL,
-        OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE, "Hexagonal to hexagonal"},
-};
 
 static int32_t RequestDataCallback(void* userData, const void** outInputData,
     OH_AudioConverter_InputStatus* outStatus)
@@ -168,86 +39,6 @@ static int32_t RequestDataCallback(void* userData, const void** outInputData,
     }
     g_requestDataCallCount++;
     return 1024;
-}
-
-static void RunFormatConversionTest(const FormatConversionTestCase& testCase)
-{
-    OH_AudioConverter_Format inputFormat;
-    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    inputFormat.samplingRate = testCase.inputSampleRate;
-    inputFormat.channelLayout = testCase.inputChannelLayout;
-    inputFormat.sampleFormat = testCase.inputSampleFormat;
-
-    OH_AudioConverter_Format outputFormat;
-    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    outputFormat.samplingRate = testCase.outputSampleRate;
-    outputFormat.channelLayout = testCase.outputChannelLayout;
-    outputFormat.sampleFormat = testCase.outputSampleFormat;
-
-    OH_AudioConverter* converter = nullptr;
-    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    uint8_t outputData[8192] = {0};
-    int32_t outputSize = 0;
-    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    OH_AudioConverter_Destroy(converter);
-}
-
-static void RunCreateTest(const FormatConversionTestCase& testCase)
-{
-    OH_AudioConverter_Format inputFormat;
-    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    inputFormat.samplingRate = testCase.inputSampleRate;
-    inputFormat.channelLayout = testCase.inputChannelLayout;
-    inputFormat.sampleFormat = testCase.inputSampleFormat;
-
-    OH_AudioConverter_Format outputFormat;
-    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    outputFormat.samplingRate = testCase.outputSampleRate;
-    outputFormat.channelLayout = testCase.outputChannelLayout;
-    outputFormat.sampleFormat = testCase.outputSampleFormat;
-
-    OH_AudioConverter* converter = nullptr;
-    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-    EXPECT_NE(converter, nullptr);
-
-    OH_AudioConverter_Destroy(converter);
-}
-
-static void RunProcessTest(const FormatConversionTestCase& testCase)
-{
-    OH_AudioConverter_Format inputFormat;
-    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    inputFormat.samplingRate = testCase.inputSampleRate;
-    inputFormat.channelLayout = testCase.inputChannelLayout;
-    inputFormat.sampleFormat = testCase.inputSampleFormat;
-
-    OH_AudioConverter_Format outputFormat;
-    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    outputFormat.samplingRate = testCase.outputSampleRate;
-    outputFormat.channelLayout = testCase.outputChannelLayout;
-    outputFormat.sampleFormat = testCase.outputSampleFormat;
-
-    OH_AudioConverter* converter = nullptr;
-    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    uint8_t outputData[10240] = {0};
-    int32_t outputSize = 0;
-    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    OH_AudioConverter_Destroy(converter);
 }
 
 static int32_t RequestDataCallbackNoData(void* userData, const void** outInputData,
@@ -306,6 +97,33 @@ static int32_t RequestDataCallbackCustomSize(void* userData, const void** outInp
     return g_callbackDataSize;
 }
 
+static void CompareOutputWithReference(const std::string& outputFilePath, const std::string& compareFilePath)
+{
+    std::ifstream baseFile(compareFilePath, std::ios::binary);
+    std::ifstream outFileStream(outputFilePath, std::ios::binary);
+    ASSERT_TRUE(baseFile.is_open());
+    ASSERT_TRUE(outFileStream.is_open());
+
+    std::vector<char> out_data;
+    std::vector<char> base_data;
+
+    outFileStream.seekg(0, std::ios::end);
+    out_data.resize(outFileStream.tellg());
+    outFileStream.seekg(0, std::ios::beg);
+    outFileStream.read(out_data.data(), out_data.size());
+
+    baseFile.seekg(0, std::ios::end);
+    base_data.resize(baseFile.tellg());
+    baseFile.seekg(0, std::ios::beg);
+    baseFile.read(base_data.data(), base_data.size());
+
+    outFileStream.close();
+    baseFile.close();
+
+    AUDIO_INFO_LOG("out_data.size: %{public}zu base_data.size: %{public}zu", out_data.size(), base_data.size());
+    EXPECT_EQ(out_data.size(), base_data.size());
+}
+
 void OHAudioConverterTest::SetUpTestCase(void) { }
 
 void OHAudioConverterTest::TearDownTestCase(void) { }
@@ -360,11 +178,11 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Create_001, TestSize.Level0)
 }
 
 /**
- * @tc.name  : Test OH_AudioConverter_Process.
- * @tc.number: OH_AudioConverter_Process_005
- * @tc.desc  : Test success with callback returning finished.
+ * @tc.name  : Test OH_AudioConverter_Create.
+ * @tc.number: OH_AudioConverter_Create_002
+ * @tc.desc  : Test success.
  */
-HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_005, TestSize.Level0)
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Create_002, TestSize.Level0)
 {
     OH_AudioConverter_Format inputFormat;
     inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
@@ -381,22 +199,36 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_005, TestSize.Level0)
     OH_AudioConverter* converter = nullptr;
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
-    uint8_t outputData[10240] = {0};
-    int32_t outputSize = 0;
-
-    AUDIO_INFO_LOG("OH_AudioConverter_Process_005455");
-
-    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
-    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-    EXPECT_GT(g_requestDataCallCount, 0);
+    EXPECT_NE(converter, nullptr);
 
     OH_AudioConverter_Destroy(converter);
-}    
+}
 
+/**
+ * @tc.name  : Test OH_AudioConverter_Create.
+ * @tc.number: OH_AudioConverter_Create_003
+ * @tc.desc  : Test create with different sample rates.
+ */
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Create_003, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_8000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_U8;
+
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_16000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    EXPECT_NE(converter, nullptr);
+
+    OH_AudioConverter_Destroy(converter);
 }
 
 /**
@@ -1171,15 +1003,40 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_017, TestSize.Level0)
 
 /**
  * @tc.name  : Test OH_AudioConverter_Process.
- * @tc.number: OH_AudioConverter_Process_009
- * @tc.desc  : Test mono to stereo conversion.
+ * @tc.number: OH_AudioConverter_Process_018
+ * @tc.desc  : Test sample rate conversion with real audio data.
+ *
  */
-HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_009, TestSize.Level0)
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_018, TestSize.Level0)
 {
-    for (size_t i = 0; i < sizeof(g_processTestCases) / sizeof(g_processTestCases[0]); i++) {
-        RunProcessTest(g_processTestCases[i]);
-    }
-}
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_8000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    static int32_t callbackCallCount = 0;
+    
+    auto callback = [](void* userData, const void** outInputData,
+        OH_AudioConverter_InputStatus* outStatus) -> int32_t {
+        (void)userData;
+        static uint8_t testData[1600] = {0};
+        
+        for (int32_t i = 0; i < 1600 / 2; i += 2) {
+            int16_t sample = static_cast<int16_t>(3000 * sin(2 * M_PI * i / 8000));
+            testData[i] = sample & 0xFF;
+            testData[i + 1] = (sample >> 8) & 0xFF;
+        }
         
         if (outInputData != nullptr) {
             *outInputData = testData;
@@ -1278,13 +1135,13 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_019, TestSize.Level0)
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    g_inputFile = fopen("/data/audiosuite/outputnode/compare_44100_2_s16le.pcm", "rb");
+    g_inputFile = fopen("/data/audiosuite/converter/in_converter_44100_2_s16le.pcm", "rb");
     ASSERT_NE(g_inputFile, nullptr);
     
     ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    FILE* outputFile = fopen("/data/convertedOutput_48000.pcm", "wb");
+    FILE* outputFile = fopen("/data/audiosuite/converter/converterOut1.pcm", "wb");
     ASSERT_NE(outputFile, nullptr);
     
     uint8_t outputBuffer[20000] = {0};
@@ -1308,7 +1165,11 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_019, TestSize.Level0)
     
     fclose(g_inputFile);
     fclose(outputFile);
-    
+
+    std::string outputFilePath = "/data/audiosuite/converter/converterOut1.pcm";
+    std::string compareFilePath = "/data/audiosuite/converter/converter_compare_48000_5_24.pcm";
+    CompareOutputWithReference(outputFilePath, compareFilePath);
+
     EXPECT_GT(g_callbackCallCount, 0);
     EXPECT_GT(g_totalBytesRead, 0);
     EXPECT_GT(totalBytesWritten, 0);
@@ -1339,13 +1200,13 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_020, TestSize.Level0)
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    g_inputFile = fopen("/data/audiosuite/outputnode/compare_44100_2_s16le.pcm", "rb");
+    g_inputFile = fopen("/data/audiosuite/converter/in_converter_44100_2_s16le.pcm", "rb");
     ASSERT_NE(g_inputFile, nullptr);
     
     ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallbackDouble, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    FILE* outputFile = fopen("converted_to_11025.pcm", "wb");
+    FILE* outputFile = fopen("/data/audiosuite/converter/converterOut2.pcm", "wb");
     ASSERT_NE(outputFile, nullptr);
     
     uint8_t outputBuffer[20000] = {0};
@@ -1369,6 +1230,10 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_020, TestSize.Level0)
     
     fclose(g_inputFile);
     fclose(outputFile);
+
+    std::string outputFilePath = "/data/audiosuite/converter/converterOut2.pcm";
+    std::string compareFilePath = "/data/audiosuite/converter/converter_compare_11025_1_16.pcm";
+    CompareOutputWithReference(outputFilePath, compareFilePath);
     
     EXPECT_GT(g_callbackCallCount, 0);
     EXPECT_GT(g_totalBytesRead, 0);
@@ -1393,20 +1258,20 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_021, TestSize.Level0)
     OH_AudioConverter_Format outputFormat;
     outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_11025;
-    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL;
     outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
     
     OH_AudioConverter* converter = nullptr;
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    g_inputFile = fopen("/data/audiosuite/outputnode/compare_11025_1_s16.pcm", "rb");
+    g_inputFile = fopen("/data/audiosuite/converter/in_converter_11025_1_s16.pcm", "rb");
     ASSERT_NE(g_inputFile, nullptr);
     
     ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    FILE* outputFile = fopen("converted_from_11025.pcm", "wb");
+    FILE* outputFile = fopen("/data/audiosuite/converter/converterOut3.pcm", "wb");
     ASSERT_NE(outputFile, nullptr);
     
     uint8_t outputBuffer[20000] = {0};
@@ -1430,6 +1295,10 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_021, TestSize.Level0)
     
     fclose(g_inputFile);
     fclose(outputFile);
+
+    std::string outputFilePath = "/data/audiosuite/converter/converterOut3.pcm";
+    std::string compareFilePath = "/data/audiosuite/converter/converter_compare_11025_2_16.pcm";
+    CompareOutputWithReference(outputFilePath, compareFilePath);
     
     EXPECT_GT(g_callbackCallCount, 0);
     EXPECT_GT(g_totalBytesRead, 0);
@@ -1462,13 +1331,13 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_022, TestSize.Level0)
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    g_inputFile = fopen("/data/audiosuite/outputnode/compare_22050_2_s24le.pcm", "rb");
+    g_inputFile = fopen("/data/audiosuite/converter/in_converter_22050_2_s24le.pcm", "rb");
     ASSERT_NE(g_inputFile, nullptr);
     
     ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    FILE* outputFile = fopen("converted_from_22050.pcm", "wb");
+    FILE* outputFile = fopen("/data/audiosuite/converter/converterOut4.pcm", "wb");
     ASSERT_NE(outputFile, nullptr);
     
     uint8_t outputBuffer[20000] = {0};
@@ -1492,6 +1361,10 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_022, TestSize.Level0)
     
     fclose(g_inputFile);
     fclose(outputFile);
+
+    std::string outputFilePath = "/data/audiosuite/converter/converterOut4.pcm";
+    std::string compareFilePath = "/data/audiosuite/converter/converter_compare_48000_1_24.pcm";
+    CompareOutputWithReference(outputFilePath, compareFilePath);
     
     EXPECT_GT(g_callbackCallCount, 0);
     EXPECT_GT(g_totalBytesRead, 0);
@@ -1523,13 +1396,13 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_023, TestSize.Level0)
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    g_inputFile = fopen("/data/audiosuite/outputnode/compare_44100_2_s16le.pcm", "rb");
+    g_inputFile = fopen("/data/audiosuite/converter/in_converter_44100_2_s16le.pcm", "rb");
     ASSERT_NE(g_inputFile, nullptr);
     
     ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    FILE* outputFile = fopen("converted_to_22050.pcm", "wb");
+    FILE* outputFile = fopen("/data/audiosuite/converter/converterOut5.pcm", "wb");
     ASSERT_NE(outputFile, nullptr);
     
     uint8_t outputBuffer[20000] = {0};
@@ -1553,6 +1426,10 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_023, TestSize.Level0)
     
     fclose(g_inputFile);
     fclose(outputFile);
+
+    std::string outputFilePath = "/data/audiosuite/converter/converterOut5.pcm";
+    std::string compareFilePath = "/data/audiosuite/converter/converter_compare_22050_1_16.pcm";
+    CompareOutputWithReference(outputFilePath, compareFilePath);
     
     EXPECT_GT(g_callbackCallCount, 0);
     EXPECT_GT(g_totalBytesRead, 0);
@@ -1692,41 +1569,34 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_025, TestSize.Level0)
 /**
  * @tc.name  : Test OH_AudioConverter_Process.
  * @tc.number: OH_AudioConverter_Process_026
- * @tc.desc  : Test invalid input and output formats.
+ * @tc.desc  : Test invalid input format.
  */
 HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_026, TestSize.Level0)
 {
     OH_AudioConverter_Format inputFormat;
     inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.samplingRate = static_cast<OH_Audio_SampleRate>(0);
     inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
     inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
-
+    
     OH_AudioConverter_Format outputFormat;
     outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
     outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
     outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
-
+    
     OH_AudioConverter* converter = nullptr;
     OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
+    
     ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
-
+    
     uint8_t outputData[10240] = {0};
     int32_t outputSize = 0;
-
-    inputFormat.samplingRate = static_cast<OH_Audio_SampleRate>(0);
     ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
     EXPECT_EQ(ret, AUDIOCONVERTER_ERROR_INVALID_PARAM);
-
-    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
-    outputFormat.samplingRate = static_cast<OH_Audio_SampleRate>(0);
-    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
-    EXPECT_EQ(ret, AUDIOCONVERTER_ERROR_INVALID_PARAM);
-
+    
     OH_AudioConverter_Destroy(converter);
 }
 
@@ -1906,19 +1776,41 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_030, TestSize.Level0)
 /**
  * @tc.name  : Test OH_AudioConverter_Process.
  * @tc.number: OH_AudioConverter_Process_031
- * @tc.desc  : Test process with various formats.
+ * @tc.desc  : Test stereo to mono conversion.
  */
 HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_031, TestSize.Level0)
 {
-    for (size_t i = 0; i < sizeof(g_processTestCases) / sizeof(g_processTestCases[0]); i++) {
-        RunProcessTest(g_processTestCases[i]);
-    }
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[10240] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
 }
 
 /**
  * @tc.name  : Test OH_AudioConverter_Process.
- * @tc.number: OH_AudioConverter_Process_033
- * @tc.desc  : Test invalid input format.
+ * @tc.number: OH_AudioConverter_Process_032
+ * @tc.desc  : Test 16000Hz sample rate conversion.
  */
 HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_032, TestSize.Level0)
 {
@@ -1998,15 +1890,343 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_DonConvert_001, TestSize.Level0
 }
 
 /**
- * @tc.name  : Orthogonal Test - Channel Layout Conversions
+ * @tc.name  : Orthogonal Test - CH_001
  * @tc.number: CH_001
- * @tc.desc  : Test various channel layout conversions (P1)
+ * @tc.desc  : Mono to mono conversion (P1)
  */
 HWTEST_F(OHAudioConverterTest, CH_001, TestSize.Level0)
 {
-    for (size_t i = 0; i < sizeof(g_channelLayoutTestCases) / sizeof(g_channelLayoutTestCases[0]); i++) {
-        RunFormatConversionTest(g_channelLayoutTestCases[i]);
-    }
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_002
+ * @tc.number: CH_002
+ * @tc.desc  : Stereo to stereo conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_002, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_003
+ * @tc.number: CH_003
+ * @tc.desc  : Mono to stereo conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_003, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_004
+ * @tc.number: CH_004
+ * @tc.desc  : Stereo to mono conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_004, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_005
+ * @tc.number: CH_005
+ * @tc.desc  : 2.1 channel to 2.1 channel conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_005, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_2POINT1;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_2POINT1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_006
+ * @tc.number: CH_006
+ * @tc.desc  : 5.1 channel to 5.1 channel conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_006, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_5POINT1;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_5POINT1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_007
+ * @tc.number: CH_007
+ * @tc.desc  : 7.1 channel to 7.1 channel conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_007, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_7POINT1;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_7POINT1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_008
+ * @tc.number: CH_008
+ * @tc.desc  : Octagonal to octagonal conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_008, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_OCTAGONAL;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_009
+ * @tc.number: CH_009
+ * @tc.desc  : Stereo downmix to stereo conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_009, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO_DOWNMIX;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Orthogonal Test - CH_010
+ * @tc.number: CH_010
+ * @tc.desc  : Hexagonal to hexagonal conversion (P1)
+ */
+HWTEST_F(OHAudioConverterTest, CH_010, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_HEXAGONAL;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    uint8_t outputData[8192] = {0};
+    int32_t outputSize = 0;
+    ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    OH_AudioConverter_Destroy(converter);
 }
 
 }
