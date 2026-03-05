@@ -139,7 +139,6 @@ public:
     void SetFastStatusChangeCallback(const std::shared_ptr<AudioRendererFastStatusChangeCallback> &callback) override;
 
     void GetAudioInterrupt(AudioInterrupt &audioInterrupt);
-    void SetAudioInterrupt(const AudioInterrupt &audioInterrupt);
 
     bool IsOffloadEnable() override;
 
@@ -327,6 +326,7 @@ private:
     bool isSwitchStreamSt_ = false;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
+    std::atomic<State> audioInterruptState_ = INVALID;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {
