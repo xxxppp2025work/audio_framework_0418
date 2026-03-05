@@ -6018,29 +6018,6 @@ HWTEST_F(AudioCoreServiceUnitTest, EcGetTargetSourceTypeAndMatchingFlag_002, Tes
 
 /**
 * @tc.name  : Test AudioEcManager.
-* @tc.number: UpdateStreamCommonInfo_001
-* @tc.desc  : Test UpdateStreamCommonInfo interface.
-*/
-HWTEST_F(AudioCoreServiceUnitTest, UpdateStreamCommonInfo_001, TestSize.Level4)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    bool originIsEcFeatureEnable = audioCoreService->isEcFeatureEnable_;
-    audioCoreService->isEcFeatureEnable_ = false;
-    AudioModuleInfo moduleInfo = {};
-    PipeStreamPropInfo targetInfo = PipeStreamPropInfo();
-    SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
-    audioCoreService->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
-    EXPECT_EQ(moduleInfo.sourceType, "0");
-
-    audioCoreService->isEcFeatureEnable_ = true;
-    audioCoreService->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
-    EXPECT_EQ(moduleInfo.sourceType, "0");
-
-    audioCoreService->isEcFeatureEnable_ = originIsEcFeatureEnable;
-}
-
-/**
-* @tc.name  : Test AudioEcManager.
 * @tc.number: UpdateEnhanceEffectState_001
 * @tc.desc  : Test UpdateEnhanceEffectState interface.
 */

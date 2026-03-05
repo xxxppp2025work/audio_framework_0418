@@ -4304,6 +4304,5 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateOutputRoute_001, TestSize.Level1)
     audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
     audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
     audioCoreService->pipeManager_->RemoveAudioPipeInfo(pipeInfo);
-}
 } // namespace AudioStandard
 } // namespace OHOS
