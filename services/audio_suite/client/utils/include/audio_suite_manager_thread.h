@@ -35,6 +35,8 @@ public:
     void DeactivateThread();
     void Run();
     void Notify();
+    int32_t CreateDdlGroup();
+    void SetWorkGroupId(int32_t workGroupId);
     bool IsRunning() const
     {
         return running_.load();
@@ -45,12 +47,18 @@ public:
     }
 
 private:
+    void ReleaseDdlGroup();
+    void AddDdlThread();
+    void RemoveDdlThread();
+    void Start();
+    void Stop();
     std::atomic<bool> running_ = false;
     std::atomic<bool> recvSignal_ = false;
     IAudioSuiteManagerThread *m_audioSuiteManager = nullptr;
     std::condition_variable condition_;
     std::mutex mutex_;
     std::thread thread_;
+    int32_t workGroupId_ = -1;
 };
 
 }  // namespace AudioSuite
