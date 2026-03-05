@@ -26,10 +26,15 @@
 #include "audio_suite_log.h"
 #include "audio_schedule.h"
 #include "audio_suite_engine.h"
+#include "audio_system_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+
+static constexpr int32_t FRAME_DURATION_MS = 20;  // 20 ms, frame duration ms
+static constexpr int32_t DDL_MIN_MS = 20;   // 20 ms, lowwer limit of deadlinetime param
+static constexpr int32_t DDL_MAX_MS = 100;  // 100 ms, upper limit of deadlinetime param
 
 AudioSuiteManagerThread::~AudioSuiteManagerThread()
 {
@@ -48,8 +53,10 @@ void AudioSuiteManagerThread::ActivateThread(IAudioSuiteManagerThread *audioSuit
 
 void AudioSuiteManagerThread::Run()
 {
+    AddThread();
     ScheduleThreadInServer(getpid(), gettid());
     while (running_.load() && m_audioSuiteManager != nullptr) {
+        Start();
         {
             bool isProcessing = m_audioSuiteManager->IsMsgProcessing();
             std::unique_lock<std::mutex> lock(mutex_);
@@ -60,8 +67,10 @@ void AudioSuiteManagerThread::Run()
         }
         m_audioSuiteManager->HandleMsg();
         recvSignal_.store(false);
+        Stop();
     }
     UnscheduleThreadInServer(getpid(), gettid());
+    RemoveThread();
 }
 
 void AudioSuiteManagerThread::Notify()
@@ -78,7 +87,63 @@ void AudioSuiteManagerThread::DeactivateThread()
     if (thread_.joinable()) {
         thread_.join();
     }
+    ReleaseGroup();
     AUDIO_INFO_LOG("DeactivateThread finish.");
+}
+
+void AudioSuiteManagerThread::CreateGroup()
+{
+    CHECK_AND_RETURN_RET_LOG(AudioSystemManager::GetInstance() != nullptr, workGroupId_,
+        "AudioSystemManager::GetInstance() failed!");
+    workGroupId_ = AudioSystemManager::GetInstance().CreateAudioWorkgroup();
+    CHECK_AND_RETURN_LOG(workGroupId_ > 0, "CreateAudioWorkgroup failed.");
+    AUDIO_INFO_LOG("CreateAudioWorkgroup success, group id:%{public}d", workGroupId_);
+}
+
+void AudioSuiteManagerThread::ReleaseGroup()
+{
+    CHECK_AND_RETURN_LOG(AudioSystemManager::GetInstance() != nullptr, "AudioSystemManager::GetInstance() failed!");
+    AudioSystemManager::GetInstance().ReleaseAudioWorkgroup(workGroupId_);
+    workGroupId_ = -1;
+    AUDIO_INFO_LOG("ReleaseAudioWorkgroup, group id:%{public}d", workGroupId_);
+}
+
+void AudioSuiteManagerThread::AddThread()
+{
+    CHECK_AND_RETURN_LOG(AudioSystemManager::GetInstance() != nullptr, "AudioSystemManager::GetInstance() failed!");
+    CHECK_AND_RETURN_LOG(workGroupId_ > 0, "workgroup id is invalid.");
+    int32_t ret = AudioSystemManager::GetInstance().AddThreadToGroup(workGroupId_, gettid());
+    AUDIO_INFO_LOG("Add current pipeline thread %{public}d to group %{public}d", gettid(), workGroupId_);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "AddThreadToGroup failed.");
+}
+
+void AudioSuiteManagerThread::RemoveThread()
+{
+    CHECK_AND_RETURN_LOG(AudioSystemManager::GetInstance() != nullptr, "AudioSystemManager::GetInstance() failed!");
+    AudioSystemManager::GetInstance().RemoveThreadFromGroup(workGroupId_, gettid());
+    AUDIO_INFO_LOG("Remove thread %{public}d from group %{public}d", gettid(), workGroupId_);
+}
+
+void AudioSuiteManagerThread::Start(int32_t frameDurationMS)
+{
+    uint64_t startTime = 0;
+    CHECK_AND_RETURN_LOG(AudioSystemManager::GetInstance() != nullptr, "AudioSystemManager::GetInstance() failed!");
+    uint64_t deadlineTime = static_cast<uint64_t>(std::clamp(FRAME_DURATION_MS, DDL_MIN_MS, DDL_MAX_MS));
+    std::unordered_map<int32_t, bool> threads{{gettid(), true}};
+    bool needUpdatePrio = true;
+    AudioSystemManager::GetInstance().StartGroup(workGroupId_, startTime, deadlineTime,
+        threads, needUpdatePrio);
+}
+
+void AudioSuiteManagerThread::Stop()
+{
+    CHECK_AND_RETURN_LOG(AudioSystemManager::GetInstance() != nullptr, "AudioSystemManager::GetInstance() failed!");
+    AudioSystemManager::GetInstance()->StopGroup(workGroupId_);
+}
+
+void AudioSuiteManagerThread::SetWorkGroupId(int32_t workGroupId)
+{
+    workGroupId_ = workGroupId;
 }
 
 }  // namespace AudioSuite
