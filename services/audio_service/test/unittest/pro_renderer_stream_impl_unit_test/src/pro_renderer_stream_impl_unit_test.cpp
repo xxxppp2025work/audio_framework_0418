@@ -1796,6 +1796,15 @@ HWTEST(ProRendererStreamImplUnitTest, Peek_005, TestSize.Level1)
         {
             return ERR_RENDERER_IN_SERVER_UNDERRUN;
         }
+        int32_t OnWriteData(int8_t *inputData, size_t requestDataLen) override
+        {
+            return ERR_RENDERER_IN_SERVER_UNDERRUN;
+        }
+        int32_t GetAvailableSize(size_t &length) override
+        {
+            length = 0;
+            return SUCCESS;
+        }
     };
     
     auto mockCallback = std::make_shared<MockWriteCallback>();
@@ -1825,6 +1834,15 @@ HWTEST(ProRendererStreamImplUnitTest, Peek_006, TestSize.Level1)
         int32_t OnWriteData(size_t length) override
         {
             return ERR_WRITE_BUFFER;
+        }
+        int32_t OnWriteData(int8_t *inputData, size_t requestDataLen) override
+        {
+            return ERR_WRITE_BUFFER;
+        }
+        int32_t GetAvailableSize(size_t &length) override
+        {
+            length = 0;
+            return SUCCESS;
         }
     };
     

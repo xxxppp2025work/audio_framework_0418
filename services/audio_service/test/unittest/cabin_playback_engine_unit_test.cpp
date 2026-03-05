@@ -730,12 +730,12 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_017, TestSize.Level1)
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
- /**
- * @tc.name  : Test CabinPlayabackEngine API
- * @tc.type  : FUNC
- * @tc.number: CabinPlayabackEngine_018
- * @tc.desc  : Validate internal helper functions for format and bit depth conversion
- */
+  /**
+   * @tc.name  : Test CabinPlayabackEngine API
+   * @tc.type  : FUNC
+   * @tc.number: CabinPlayabackEngine_018
+   * @tc.desc  : Validate internal helper functions for format and bit depth conversion
+   */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_018, TestSize.Level1)
 {
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S16LE), sizeof(int16_t));
@@ -870,7 +870,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_024, TestSize.Level1)
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_025, TestSize.Level1)
 {
     AudioStreamInfo streamInfo;
-    streamInfo.channels = CHANNEL_2;
+    streamInfo.channels = STEREO;
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.channelLayout = CH_LAYOUT_STEREO;

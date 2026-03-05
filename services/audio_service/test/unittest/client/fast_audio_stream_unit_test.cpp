@@ -2190,10 +2190,10 @@ HWTEST_F(FastSystemStreamUnitTest, InitializeAudioProcessConfig_003, TestSize.Le
 /**
  * @tc.name  : Test GetAudioTime with invalid base
  * @tc.type  : FUNC
- * @tc.number: GetAudioTime_001
+ * @tc.number: GetAudioTime_002
  * @tc.desc  : Test GetAudioTime with invalid base
  */
-HWTEST_F(FastSystemStreamUnitTest, GetAudioTime_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, GetAudioTime_002, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
@@ -2227,10 +2227,10 @@ HWTEST_F(FastSystemStreamUnitTest, GetLatencyWithFlag_001, TestSize.Level1)
 /**
  * @tc.name  : Test SetRenderRate with invalid rate
  * @tc.type  : FUNC
- * @tc.number: SetRenderRate_001
+ * @tc.number: SetRenderRate_002
  * @tc.desc  : Test SetRenderRate with invalid rate
  */
-HWTEST_F(FastSystemStreamUnitTest, SetRenderRate_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, SetRenderRate_002, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
@@ -2243,10 +2243,10 @@ HWTEST_F(FastSystemStreamUnitTest, SetRenderRate_001, TestSize.Level1)
 /**
  * @tc.name  : Test SetRenderMode with invalid mode
  * @tc.type  : FUNC
- * @tc.number: SetRenderMode_002
+ * @tc.number: SetRenderMode_003
  * @tc.desc  : Test SetRenderMode with invalid mode
  */
-HWTEST_F(FastSystemStreamUnitTest, SetRenderMode_002, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, SetRenderMode_003, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
@@ -2381,10 +2381,10 @@ HWTEST_F(FastSystemStreamUnitTest, ReleaseAudioStream_001, TestSize.Level1)
 /**
  * @tc.name  : Test GetAudioTimestampInfo with false GetAudioTime
  * @tc.type  : FUNC
- * @tc.number: GetAudioTimestampInfo_001
+ * @tc.number: GetAudioTimestampInfo_005
  * @tc.desc  : Test GetAudioTimestampInfo with false GetAudioTime
  */
-HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_005, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
@@ -2400,10 +2400,10 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_001, TestSize.Level1)
 /**
  * @tc.name  : Test SetCallbacksWhenRestore with invalid mode
  * @tc.type  : FUNC
- * @tc.number: SetCallbacksWhenRestore_001
+ * @tc.number: SetCallbacksWhenRestore_003
  * @tc.desc  : Test SetCallbacksWhenRestore with invalid mode
  */
-HWTEST_F(FastSystemStreamUnitTest, SetCallbacksWhenRestore_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, SetCallbacksWhenRestore_003, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
