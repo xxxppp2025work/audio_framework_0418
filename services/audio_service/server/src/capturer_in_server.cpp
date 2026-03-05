@@ -410,11 +410,16 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     RecordOverflowStatus(false);
     Trace trace("CapturerInServer::ReadData:" + std::to_string(currentWriteFrame));
     OptResult result = ringCache_->GetWritableSize();
+    AUDIO_INFO_LOG("yjct1 %{public}u", result.ret);
+    AUDIO_INFO_LOG("yjct2 %{public}zu", result.size);
     CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERR_READ_FAILED,
         "RingCache write invalid size %{public}zu", result.size);
     BufferDesc srcBuffer = {reinterpret_cast<uint8_t *>(outputData), requestDataLen, 0};
     ringCache_->Enqueue({srcBuffer.buffer, srcBuffer.bufLength});
     result = ringCache_->GetReadableSize();
+    AUDIO_INFO_LOG("yjct3 %{public}u", result.ret);
+    AUDIO_INFO_LOG("yjct4 %{public}zu", result.size);
+    AUDIO_INFO_LOG("yjct5 %{public}zu", spanSizeInBytes_);
     if (result.ret != OPERATION_SUCCESS || result.size < spanSizeInBytes_) {
         return SUCCESS;
     }
@@ -440,6 +445,8 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     AUDIO_ERR_LOG("Y1:%{public}d", (audioServerBuffer_->SetCurWriteFrame(nextWriteFrame)));
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
+    AUDIO_INFO_LOG("yjcre %{public}lu", nextWriteFrame);
+    AUDIO_INFO_LOG("yjcre2 %{public}lu", currentWriteFrame);
     UpdateBufferTimeStamp(dstBuffer.bufLength);
     audioStreamChecker_->RecordNormalFrame();
     AUDIO_ERR_LOG("YJCtest return2 OnReadData0");
