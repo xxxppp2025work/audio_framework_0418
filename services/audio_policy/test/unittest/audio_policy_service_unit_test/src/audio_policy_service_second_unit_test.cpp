@@ -1354,5 +1354,45 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, SetSystemVolumeDegree_004, TestSize.Leve
     EXPECT_EQ(volumeDegree2 - volumeDegree1 + 1, success);
 }
 
+/**
+* @tc.name  : Test UpdateStreamCommonInfo with device type.
+* @tc.number: UpdateStreamCommonInfo_002
+* @tc.desc  : Test UpdateStreamCommonInfo with device type setting.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, UpdateStreamCommonInfo_002, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    AudioModuleInfo moduleInfo;
+    PipeStreamPropInfo targetInfo;
+    SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
+
+    server->audioPolicyService_.ecEnableState_ = true;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+
+    server->audioPolicyService_.ecEnableState_ = false;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+}
+
+/**
+* @tc.name  : Test UpdateStreamCommonInfo with device type.
+* @tc.number: UpdateStreamCommonInfo_003
+* @tc.desc  : Test UpdateStreamCommonInfo with different source types.
+*/
+HWTEST_F(AudioPolicyServiceExtUnitTest, UpdateStreamCommonInfo_003, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    ASSERT_TRUE(server != nullptr);
+    AudioModuleInfo moduleInfo;
+    PipeStreamPropInfo targetInfo;
+    SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
+
+    server->audioPolicyService_.ecEnableState_ = true;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+
+    server->audioPolicyService_.ecEnableState_ = false;
+    AudioCoreService::GetCoreService()->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

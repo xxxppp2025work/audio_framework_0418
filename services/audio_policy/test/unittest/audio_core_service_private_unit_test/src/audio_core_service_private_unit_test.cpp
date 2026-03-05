@@ -4305,5 +4305,74 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateOutputRoute_001, TestSize.Level1)
     audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
     audioCoreService->pipeManager_->RemoveAudioPipeInfo(pipeInfo);
 }
+
+/**
+* @tc.name  : Test UpdateStreamCommonInfo with device type.
+* @tc.number: UpdateStreamCommonInfo_DeviceType_001
+* @tc.desc  : Test UpdateStreamCommonInfo with device type setting when ec disabled.
+*/
+HWTEST_F(AudioCoreServicePrivateTest, UpdateStreamCommonInfo_DeviceType_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    bool originIsEcFeatureEnable = audioCoreService->isEcFeatureEnable_;
+    audioCoreService->isEcFeatureEnable_ = false;
+
+    AudioModuleInfo moduleInfo = {};
+    PipeStreamPropInfo targetInfo = PipeStreamPropInfo();
+    SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
+
+    audioCoreService->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+    EXPECT_EQ(moduleInfo.sourceType, "0");
+
+    audioCoreService->isEcFeatureEnable_ = originIsEcFeatureEnable;
+}
+
+/**
+* @tc.name  : Test UpdateStreamCommonInfo with device type.
+* @tc.number: UpdateStreamCommonInfo_DeviceType_002
+* @tc.desc  : Test UpdateStreamCommonInfo with device type setting when ec enabled.
+*/
+HWTEST_F(AudioCoreServicePrivateTest, UpdateStreamCommonInfo_DeviceType_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    bool originIsEcFeatureEnable = audioCoreService->isEcFeatureEnable_;
+    audioCoreService->isEcFeatureEnable_ = true;
+
+    AudioModuleInfo moduleInfo = {};
+    PipeStreamPropInfo targetInfo = PipeStreamPropInfo();
+    SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
+
+    audioCoreService->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+    EXPECT_EQ(moduleInfo.sourceType, "0");
+
+    audioCoreService->isEcFeatureEnable_ = originIsEcFeatureEnable;
+}
+
+/**
+* @tc.name  : Test UpdateStreamCommonInfo with device type.
+* @tc.number: UpdateStreamCommonInfo_DeviceType_003
+* @tc.desc  : Test UpdateStreamCommonInfo with different source types.
+*/
+HWTEST_F(AudioCoreServicePrivateTest, UpdateStreamCommonInfo_DeviceType_003, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    bool originIsEcFeatureEnable = audioCoreService->isEcFeatureEnable_;
+    audioCoreService->isEcFeatureEnable_ = false;
+
+    AudioModuleInfo moduleInfo = {};
+    PipeStreamPropInfo targetInfo = PipeStreamPropInfo();
+    SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
+
+    audioCoreService->UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
+    EXPECT_EQ(moduleInfo.sourceType, "7");
+
+    audioCoreService->isEcFeatureEnable_ = originIsEcFeatureEnable;
+}
 } // namespace AudioStandard
 } // namespace OHOS
