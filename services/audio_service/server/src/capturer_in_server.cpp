@@ -442,11 +442,11 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
             static_cast<void *>(dstBuffer.buffer), dstBuffer.bufLength);
     }
     uint64_t nextWriteFrame = currentWriteFrame + spanSizeInFrame_;
-    AUDIO_ERR_LOG("Y1:%{public}lu", nextWriteFrame);
+    AUDIO_ERR_LOG("Y1:%{public}llu", nextWriteFrame);
     audioServerBuffer_->SetCurWriteFrame(nextWriteFrame);
     audioServerBuffer_->SetHandleInfo(currentWriteFrame, ClockTime::GetCurNano());
-    AUDIO_INFO_LOG("yjcre %{public}lu", nextWriteFrame);
-    AUDIO_INFO_LOG("yjcre2 %{public}lu", currentWriteFrame);
+    AUDIO_INFO_LOG("yjcre %{public}llu", nextWriteFrame);
+    AUDIO_INFO_LOG("yjcre2 %{public}llu", currentWriteFrame);
     UpdateBufferTimeStamp(dstBuffer.bufLength);
     audioStreamChecker_->RecordNormalFrame();
     AUDIO_ERR_LOG("YJCtest return2 OnReadData0");
