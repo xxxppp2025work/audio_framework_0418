@@ -73,6 +73,11 @@ static void UpdateMicInEcModuleInfo(const std::shared_ptr<AudioStreamDescriptor>
 
     if (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW) {
         moduleInfo.openMicRef = "1";
+        moduleInfo.micInRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+        moduleInfo.micInChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+        if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {
+            moduleInfo.micInFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+        }
         moduleInfo.micRefRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
         moduleInfo.micRefChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
         if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {

@@ -164,6 +164,11 @@ static long StringToNum(const std::string &str)
     return num;
 }
 
+static const std::string &GetMicInFieldOrFallback(const std::string &micInValue, const std::string &micRefValue)
+{
+    return !micInValue.empty() ? micInValue : micRefValue;
+}
+
 AudioPipeType ConvertDeviceClassToPipe(const std::string &deviceClass)
 {
     auto item = g_deviceClassToPipeMap.find(deviceClass);
@@ -391,9 +396,14 @@ int32_t TransModuleInfoToHpaeSourceInfo(const AudioModuleInfo &audioModuleInfo, 
     sourceInfo.ecFrameLen = FRAME_LEN_20MS * (sourceInfo.ecSamplingRate / MS_PER_SECOND);
 
     sourceInfo.micRef = static_cast<HpaeMicRefSwitch>(StringToNum(audioModuleInfo.openMicRef));
-    sourceInfo.micRefSamplingRate = static_cast<AudioSamplingRate>(StringToNum(audioModuleInfo.micRefRate));
-    sourceInfo.micRefFormat = TransFormatFromStringToEnum(audioModuleInfo.micRefFormat);
-    sourceInfo.micRefChannels = static_cast<AudioChannel>(StringToNum(audioModuleInfo.micRefChannels));
+    const std::string &micInRate = GetMicInFieldOrFallback(audioModuleInfo.micInRate, audioModuleInfo.micRefRate);
+    const std::string &micInFormat =
+        GetMicInFieldOrFallback(audioModuleInfo.micInFormat, audioModuleInfo.micRefFormat);
+    const std::string &micInChannels =
+        GetMicInFieldOrFallback(audioModuleInfo.micInChannels, audioModuleInfo.micRefChannels);
+    sourceInfo.micRefSamplingRate = static_cast<AudioSamplingRate>(StringToNum(micInRate));
+    sourceInfo.micRefFormat = TransFormatFromStringToEnum(micInFormat);
+    sourceInfo.micRefChannels = static_cast<AudioChannel>(StringToNum(micInChannels));
     sourceInfo.openMicSpeaker = static_cast<uint32_t>(StringToNum(audioModuleInfo.OpenMicSpeaker));
     sourceInfo.micRefFrameLen = FRAME_LEN_20MS * (sourceInfo.micRefSamplingRate / MS_PER_SECOND);
     return SUCCESS;

@@ -969,6 +969,64 @@ HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_062, TestSize.Level0)
     invalidSourceInfo2.frameLen = 38401;
     EXPECT_EQ(CheckSourceInfoFramelen(invalidSourceInfo2), ERROR);
 }
+
+/**
+ * @tc.name: TestHpaeNodeCommon_063
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_063
+ * @tc.desc: Test TransModuleInfoToHpaeSourceInfo prefers micIn* when both micIn* and micRef* exist
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_063, TestSize.Level0)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.format = "s16";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "1";
+    moduleInfo.bufferSize = "1920";
+    moduleInfo.sourceType = std::to_string(SOURCE_TYPE_VOICE_RECOGNITION);
+    moduleInfo.openMicRef = "1";
+
+    moduleInfo.micInRate = "16000";
+    moduleInfo.micInFormat = "s24";
+    moduleInfo.micInChannels = "4";
+
+    moduleInfo.micRefRate = "8000";
+    moduleInfo.micRefFormat = "s16";
+    moduleInfo.micRefChannels = "2";
+
+    HpaeSourceInfo sourceInfo;
+    EXPECT_EQ(TransModuleInfoToHpaeSourceInfo(moduleInfo, sourceInfo), SUCCESS);
+    EXPECT_EQ(sourceInfo.micRefSamplingRate, SAMPLE_RATE_16000);
+    EXPECT_EQ(sourceInfo.micRefFormat, SAMPLE_S24LE);
+    EXPECT_EQ(sourceInfo.micRefChannels, CHANNEL_4);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_064
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_064
+ * @tc.desc: Test TransModuleInfoToHpaeSourceInfo falls back to micRef* when micIn* is empty
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_064, TestSize.Level0)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.format = "s16";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "1";
+    moduleInfo.bufferSize = "1920";
+    moduleInfo.sourceType = std::to_string(SOURCE_TYPE_VOICE_RECOGNITION);
+    moduleInfo.openMicRef = "1";
+
+    moduleInfo.micRefRate = "48000";
+    moduleInfo.micRefFormat = "s16";
+    moduleInfo.micRefChannels = "4";
+
+    HpaeSourceInfo sourceInfo;
+    EXPECT_EQ(TransModuleInfoToHpaeSourceInfo(moduleInfo, sourceInfo), SUCCESS);
+    EXPECT_EQ(sourceInfo.micRefSamplingRate, SAMPLE_RATE_48000);
+    EXPECT_EQ(sourceInfo.micRefFormat, SAMPLE_S16LE);
+    EXPECT_EQ(sourceInfo.micRefChannels, CHANNEL_4);
+}
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS

@@ -975,6 +975,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_007, TestSize.Le
     audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
 
     EXPECT_EQ(info.moduleInfo_.openMicRef, "1");
+    EXPECT_EQ(info.moduleInfo_.micInRate, "48000");
+    EXPECT_EQ(info.moduleInfo_.micInChannels, "4");
+    EXPECT_EQ(info.moduleInfo_.micInFormat, "s16");
     EXPECT_EQ(info.moduleInfo_.micRefRate, "48000");
     EXPECT_EQ(info.moduleInfo_.micRefChannels, "4");
     EXPECT_EQ(info.moduleInfo_.micRefFormat, "s16");
