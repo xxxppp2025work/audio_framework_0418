@@ -1013,7 +1013,9 @@ bool AudioRendererPrivate::GetStartStreamResult(StateChangeCmdType cmdType)
         HILOG_COMM_ERROR("[GetStartStreamResult]Start audio stream failed");
         std::lock_guard<std::mutex> lock(silentModeAndMixWithOthersMutex_);
         if (!audioStream_->GetSilentModeAndMixWithOthers()) {
+            std::unique_lock<std::mutex> stateLock(audioStateChangeInterruptMutex_);
             int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
+            stateLock.unlock();
             if (ret != 0) {
                 AUDIO_WARNING_LOG("DeactivateAudioInterrupt Failed");
             }
@@ -1411,7 +1413,9 @@ int32_t AudioRendererPrivate::PauseImpl(StateChangeCmdType cmdType)
     }
 
     // When user is intentionally pausing, deactivate to remove from audioFocusInfoList_
+    std::unique_lock<std::mutex> stateLock(audioStateChangeInterruptMutex_);
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
+    stateLock.unlock();
     if (ret != 0) {
         AUDIO_ERR_LOG("DeactivateAudioInterrupt Failed");
     }
@@ -1444,7 +1448,9 @@ int32_t AudioRendererPrivate::StopImpl()
     if (result) {
         state_ = RENDERER_STOPPED;
     }
+    std::unique_lock<std::mutex> stateLock(audioStateChangeInterruptMutex_);
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
+    stateLock.unlock();
     if (ret != 0) {
         AUDIO_WARNING_LOG("DeactivateAudioInterrupt Failed");
     }
@@ -1488,7 +1494,9 @@ int32_t AudioRendererPrivate::ReleaseImpl()
     bool result = audioStream_->ReleaseAudioStream();
 
     // If Stop call was skipped, Release to take care of Deactivation
+    std::unique_lock<std::mutex> stateLock(audioStateChangeInterruptMutex_);
     (void)AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
+    stateLock.unlock();
 
     // Unregister the callaback in policy server
     (void)AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(sessionID_);
@@ -1882,10 +1890,7 @@ void AudioStreamCallbackRenderer::OnStateChange(const State state, const StateCh
     auto renderState = static_cast<RendererState>(state);
     cb->OnStateChange(renderState, cmdType);
 
-    AudioInterrupt audioInterrupt;
-    rendererObj->GetAudioInterrupt(audioInterrupt);
-    audioInterrupt.state = state;
-    rendererObj->SetAudioInterrupt(audioInterrupt);
+    rendererObj->UpdateInterruptState(state);
 }
 
 std::vector<AudioSampleFormat> AudioRenderer::GetSupportedFormats()
@@ -2654,9 +2659,10 @@ void AudioRendererPrivate::GetAudioInterrupt(AudioInterrupt &audioInterrupt)
     audioInterrupt = audioInterrupt_;
 }
 
-void AudioRendererPrivate::SetAudioInterrupt(const AudioInterrupt &audioInterrupt)
+void AudioRendererPrivate::UpdateInterruptState(int32_t state)
 {
-    audioInterrupt_ = audioInterrupt;
+    std::unique_lock<std::mutex> stateLock(audioStateChangeInterruptMutex_);
+    audioInterrupt_.state = state;
 }
 
 // Only called AudioRendererPrivate::Stop(), with AudioRendererPrivate::rendererMutex_ held.

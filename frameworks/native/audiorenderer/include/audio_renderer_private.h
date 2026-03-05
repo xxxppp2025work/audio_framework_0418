@@ -327,6 +327,7 @@ private:
     bool isSwitchStreamSt_ = false;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
+    std::mutex audioStateChangeInterruptMutex_;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {
