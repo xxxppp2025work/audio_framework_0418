@@ -1845,8 +1845,10 @@ void AudioServer::ResetRecordConfig(AudioProcessConfig &config,
             config.innerCapMode = MODERN_INNER_CAP;
         } else if (config.callerUid == MEDIA_SERVICE_UID || config.callerUid == VASSISTANT_UID ||
             filterConfig.isModernInnerCapturer) {
+            AUDIO_INFO_LOG("yjcinner0");
             config.innerCapMode = MODERN_INNER_CAP;
         } else if (GetHapBuildApiVersion(config.callerUid) >= MODERN_INNER_API_VERSION) { // check build api-version
+            AUDIO_INFO_LOG("yjcinner1");
             config.innerCapMode = LEGACY_MUTE_CAP;
         }
         AUDIO_INFO_LOG("callerUid %{public}d, innerCapMode %{public}d", config.callerUid, config.innerCapMode);
@@ -1855,6 +1857,7 @@ void AudioServer::ResetRecordConfig(AudioProcessConfig &config,
     }
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     if (config.callerUid == ROOT_UID) {
+        AUDIO_INFO_LOG("yjcinner2");
         config.innerCapMode = MODERN_INNER_CAP;
     }
 #endif
