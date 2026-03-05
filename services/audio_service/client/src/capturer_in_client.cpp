@@ -1460,7 +1460,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
 {
     Trace trace("CapturerInClientInner::HandleCapturerRead " + std::to_string(userSize));
     while (readSize < userSize) {
-        AUDIO_DEBUG_LOG("readSize %{public}zu < userSize %{public}zu", readSize, userSize);
+        AUDIO_INFO_LOG("readSize %{public}zu < userSize %{public}zu", readSize, userSize);
         OptResult result = ringCache_->GetReadableSize();
         CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "GetReadableSize err %{public}d", result.ret);
         size_t readableSize = std::min(result.size, userSize - readSize);
@@ -1468,6 +1468,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             result = ringCache_->Dequeue({&buffer + (readSize), readableSize});
             CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "DequeueCache err %{public}d", result.ret);
             readSize += readableSize;
+            AUDIO_ERR_LOG("yjc return0");
             return readSize; // data size
         }
         if (result.size != 0) {
@@ -1475,6 +1476,8 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "Dequeue failed %{public}d", result.ret);
             readSize += result.size;
         }
+        AUDIO_ERR_LOG("yj00 %{public}lu", (clientBuffer_->GetCurWriteFrame()));
+        AUDIO_ERR_LOG("yj01 %{public}lu", (clientBuffer_->GetCurReadFrame()));
         uint64_t availableSizeInFrame = clientBuffer_->GetCurWriteFrame() - clientBuffer_->GetCurReadFrame();
         AUDIO_ERR_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
         AUDIO_DEBUG_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
