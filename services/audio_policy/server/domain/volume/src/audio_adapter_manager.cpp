@@ -52,6 +52,12 @@ static const std::vector<DeviceType> VOLUME_GROUP_TYPE_LIST = {
     DEVICE_TYPE_WIRED_HEADSET
 };
 
+static const std::vector<DeviceType> CONNECT_DEVICE_TYPE_LIST = {
+    DEVICE_TYPE_BLUETOOTH_A2DP,
+    DEVICE_TYPE_WIRED_HEADSET,
+    DEVICE_TYPE_NEARLINK
+};
+
 static const std::vector<std::string> SYSTEM_SOUND_KEY_LIST = {
     // all keys for system sound uri
     "ringtone_for_sim_card_0",
@@ -2584,7 +2590,7 @@ void AudioAdapterManager::InitSafeStatus(bool isFirstBoot)
 {
     if (isFirstBoot) {
         AUDIO_INFO_LOG("Wrote default safe status to KvStore");
-        for (auto &deviceType : VOLUME_GROUP_TYPE_LIST) {
+        for (auto &deviceType : CONNECT_DEVICE_TYPE_LIST) {
             // Adapt to safe volume upgrade scenarios
             if (!volumeDataMaintainer_.GetSafeStatus(DEVICE_TYPE_WIRED_HEADSET, safeStatus_) &&
                 (deviceType == DEVICE_TYPE_WIRED_HEADSET)) {
@@ -2610,7 +2616,7 @@ void AudioAdapterManager::InitSafeTime(bool isFirstBoot)
 {
     if (isFirstBoot) {
         AUDIO_INFO_LOG("Wrote default safe status to KvStore");
-        for (auto &deviceType : VOLUME_GROUP_TYPE_LIST) {
+        for (auto &deviceType : CONNECT_DEVICE_TYPE_LIST) {
             if (!volumeDataMaintainer_.GetSafeVolumeTime(DEVICE_TYPE_WIRED_HEADSET, safeActiveTime_) &&
                 (deviceType == DEVICE_TYPE_WIRED_HEADSET)) {
                 volumeDataMaintainer_.SaveSafeVolumeTime(DEVICE_TYPE_WIRED_HEADSET, 0);
