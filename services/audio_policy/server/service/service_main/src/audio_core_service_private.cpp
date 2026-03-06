@@ -3118,27 +3118,6 @@ void AudioCoreService::FetchOutputDevicesForDescs(const std::shared_ptr<AudioStr
     audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDevicesForDescs");
 }
 
-void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<AudioDeviceDescriptor> devDesc)
-{
-    CHECK_AND_RETURN(result != SUCCESS);
-    if (result == REMOTE_USER_TERMINATED) {
-        auto deviceDescriptor = make_shared<AudioDeviceDescriptor>(devDesc);
-        AUDIO_INFO_LOG("Set connect state to SUSPEND_CONNECTED");
-        deviceDescriptor->connectState_ = SUSPEND_CONNECTED;
-        deviceDescriptor->deviceType_ = DEVICE_TYPE_NEARLINK;
-        GetEventEntry()->OnDeviceInfoUpdated(*deviceDescriptor, CONNECTSTATE_UPDATE);
-        deviceDescriptor->deviceType_ = DEVICE_TYPE_NEARLINK_IN;
-        GetEventEntry()->OnDeviceInfoUpdated(*deviceDescriptor, CONNECTSTATE_UPDATE);
-    } else if (result == DUAL_CONNECTION_FAILURE) {
-        devDesc->deviceUsage_ = static_cast<DeviceUsage>(static_cast<uint32_t>(devDesc->deviceUsage_) &
-            ~static_cast<uint32_t>(DeviceUsage::VOICE));
-        GetEventEntry()->OnDeviceInfoUpdated(*devDesc, USAGE_UPDATE);
-    } else {
-        devDesc->exceptionFlag_ = true;
-        GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
-    }
-}
-
 bool AudioCoreService::HandleRingToNonRingSceneChange(AudioScene lastAudioScene, AudioScene audioScene)
 {
     bool ret = false;

@@ -40,6 +40,12 @@ group("audio_policy_unittest_packages") {
     ":audio_core_service_unit_test",
     ":audio_core_service_utils_unit_test",
     ":audio_device_common_unit_test",
+    ":audio_device_factory_unit_test",
+    ":audio_a2dp_device_behavior_unit_test",
+    ":audio_sco_device_behavior_unit_test",
+    ":audio_sle_device_behavior_unit_test",
+    ":audio_arm_device_behavior_unit_test",
+    ":audio_hearing_aid_device_behavior_unit_test",
     ":audio_device_lock_unit_test",
     ":audio_device_status_unit_test",
     ":audio_effect_config_parser_test",
@@ -6795,4 +6801,246 @@ ohos_unittest("va_device_manager_test") {
   if (bluetooth_part_enable == true) {
     external_deps += [ "bluetooth:btframework" ]
   }
+}
+
+ohos_unittest("audio_device_factory_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_device_factory_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/a2dp",
+    "../server/domain/device/src/sco",
+    "../server/domain/device/src/sle",
+    "../server/domain/device/src/pnp",
+    "../server/domain/device/src/hearing_aid",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  external_deps = [
+    "bluetooth:btframework",
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_device_factory_unit_test/src/audio_device_factory_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+
+  defines = [ "BLUETOOTH_ENABLE" ]
+}
+
+ohos_unittest("audio_a2dp_device_behavior_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_a2dp_device_behavior_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/a2dp",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  external_deps = [
+    "bluetooth:btframework",
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_a2dp_device_behavior_unit_test/src/audio_a2dp_device_behavior_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+
+  defines = [ "BLUETOOTH_ENABLE" ]
+}
+
+ohos_unittest("audio_sco_device_behavior_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_sco_device_behavior_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/sco",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  external_deps = [
+    "bluetooth:btframework",
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_sco_device_behavior_unit_test/src/audio_sco_device_behavior_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+
+  defines = [ "BLUETOOTH_ENABLE" ]
+}
+
+ohos_unittest("audio_sle_device_behavior_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_sle_device_behavior_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/sle",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  external_deps = [
+    "bluetooth:btframework",
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_sle_device_behavior_unit_test/src/audio_sle_device_behavior_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+
+  defines = [ "BLUETOOTH_ENABLE" ]
+}
+
+ohos_unittest("audio_arm_device_behavior_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_arm_device_behavior_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/pnp",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  # ARM 设备无蓝牙依赖
+  external_deps = [
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_arm_device_behavior_unit_test/src/audio_arm_device_behavior_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+}
+
+ohos_unittest("audio_hearing_aid_device_behavior_unit_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "./unittest/audio_hearing_aid_device_behavior_unit_test/include",
+    "../server/domain/device/include",
+    "../server/domain/device/src/hearing_aid",
+  ]
+
+  use_exceptions = true
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-fno-access-control",
+  ]
+
+  external_deps = [
+    "bluetooth:btframework",
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "kv_store:distributeddata_inner",
+    "os_account:os_account_innerkits",
+    "power_manager:powermgr_client",
+  ]
+
+  sources = [ "./unittest/audio_hearing_aid_device_behavior_unit_test/src/audio_hearing_aid_device_behavior_unit_test.cpp" ]
+
+  deps = [
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+    "../../audio_policy:audio_policy_service_static",
+  ]
+
+  defines = [ "BLUETOOTH_ENABLE" ]
 }
