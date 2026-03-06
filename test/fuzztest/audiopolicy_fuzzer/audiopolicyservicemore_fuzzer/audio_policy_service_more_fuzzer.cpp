@@ -302,7 +302,7 @@ void AudioPolicyServiceTestII(FuzzedDataProvider& fdp)
 {
     int32_t volumeLevel = GetData<int32_t>();
     bool isA2dpDevice = GetData<bool>();
-    GetServerPtr()->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
+    GetServerPtr()->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, DEVICE_TYPE_BLUETOOTH_A2DP);
     AudioStreamInfo audioStreamInfo = {};
     audioStreamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
     audioStreamInfo.encoding = AudioEncodingType::ENCODING_PCM;

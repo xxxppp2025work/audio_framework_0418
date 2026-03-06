@@ -295,19 +295,19 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, DealWithSafeVolume_001, TestSize.Level1)
 {
     auto server = GetServerUtil::GetServerPtr();
     int32_t volumeLevel = 8;
-    bool isA2dpDevice = true;
     server->audioPolicyService_.audioVolumeManager_.audioActiveDevice_.currentActiveDevice_.deviceType_ =
         DEVICE_TYPE_BLUETOOTH_A2DP;
-    int32_t volumeLevelRet
-        = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
+    int32_t volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.
+        DealWithSafeVolume(volumeLevel, DEVICE_TYPE_BLUETOOTH_A2DP);
     EXPECT_EQ(volumeLevelRet, 15);
 
-    isA2dpDevice = false;
-    volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
+    volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel,
+        DEVICE_TYPE_WIRED_HEADSET);
     EXPECT_EQ(volumeLevelRet, 15);
 
     volumeLevel = 11;
-    volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel, isA2dpDevice);
+    volumeLevelRet = server->audioPolicyService_.audioVolumeManager_.DealWithSafeVolume(volumeLevel,
+        DEVICE_TYPE_WIRED_HEADSET);
     EXPECT_EQ(volumeLevelRet, 15);
 }
 

@@ -645,17 +645,17 @@ int32_t AudioVolumeManager::SelectDealSafeVolume(AudioStreamType streamType, int
                     sVolumeLevel = audioPolicyManager_.GetSafeVolumeLevel();
                     AUDIO_INFO_LOG("Btfirstboot set volume use safe volume");
                 } else {
-                    sVolumeLevel = DealWithSafeVolume(volumeLevel, true);
+                    sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_BLUETOOTH_A2DP);
                 }
                 break;
             case DEVICE_TYPE_WIRED_HEADSET:
             case DEVICE_TYPE_WIRED_HEADPHONES:
             case DEVICE_TYPE_USB_HEADSET:
             case DEVICE_TYPE_USB_ARM_HEADSET:
-                sVolumeLevel = DealWithSafeVolume(volumeLevel, false);
+                sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_WIRED_HEADSET);
                 break;
             case DEVICE_TYPE_NEARLINK:
-                sVolumeLevel = DealWithSafeVolume(volumeLevel, false);
+                sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_NEARLINK);
                 break;
             default:
                 AUDIO_INFO_LOG("unsupport safe volume:%{public}d", curOutputDeviceType);
@@ -680,7 +680,7 @@ int32_t AudioVolumeManager::SetA2dpDeviceVolume(const std::string &macAddress, c
     int32_t sVolumeLevel = volumeLevel;
     if (volumeLevel > audioPolicyManager_.GetSafeVolumeLevel()) {
         if (internalCall) {
-            sVolumeLevel = DealWithSafeVolume(volumeLevel, true);
+            sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_BLUETOOTH_A2DP);
         } else {
             sVolumeLevel = HandleAbsBluetoothVolume(macAddress, volumeLevel);
         }
@@ -723,7 +723,7 @@ int32_t AudioVolumeManager::HandleAbsBluetoothVolume(const std::string &macAddre
             SleAudioDeviceManager::GetInstance().SetDeviceAbsVolume(macAddress, streamType, sVolumeLevel);
         }
     } else {
-        sVolumeLevel = DealWithSafeVolume(volumeLevel, true);
+        sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_BLUETOOTH_A2DP);
         if (sVolumeLevel != volumeLevel) {
             if (!isNearlinkDevice) {
                 Bluetooth::AudioA2dpManager::SetDeviceAbsVolume(macAddress, sVolumeLevel);
@@ -746,7 +746,7 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
     if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC) {
         if (volumeLevel > audioPolicyManager_.GetSafeVolumeLevel()) {
             if (internalCall) {
-                sVolumeLevel = DealWithSafeVolume(volumeLevel, true);
+                sVolumeLevel = DealWithSafeVolume(volumeLevel, DEVICE_TYPE_NEARLINK);
             } else {
                 sVolumeLevel = HandleAbsBluetoothVolume(macAddress, volumeLevel, true, streamType);
             }
@@ -853,12 +853,13 @@ void AudioVolumeManager::CancelSafeVolumeNotificationWhenSwitchDevice()
     }
 }
 
-int32_t AudioVolumeManager::DealWithSafeVolume(const int32_t volumeLevel, bool isBtDevice)
+int32_t AudioVolumeManager::DealWithSafeVolume(const int32_t volumeLevel, DeviceType deviceType)
 {
     DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
     bool isDealSafeVolumeForCurDevice = curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP ||
         curOutputDeviceType == DEVICE_TYPE_NEARLINK ? true : false;
-    if (isBtDevice && isDealSafeVolumeForCurDevice) {
+    if ((deviceType == DEVICE_TYPE_BLUETOOTH_A2DP || deviceType == DEVICE_TYPE_NEARLINK) &&
+        isDealSafeVolumeForCurDevice) {
         DeviceCategory curOutputDeviceCategory = audioPolicyManager_.GetCurrentOutputDeviceCategory();
         AUDIO_INFO_LOG("bluetooth Category:%{public}d", curOutputDeviceCategory);
         if (curOutputDeviceCategory == BT_SOUNDBOX || curOutputDeviceCategory == BT_CAR) {
@@ -870,16 +871,16 @@ int32_t AudioVolumeManager::DealWithSafeVolume(const int32_t volumeLevel, bool i
     safeStatusBt_ = audioPolicyManager_.GetCurrentDeviceSafeStatus(DEVICE_TYPE_BLUETOOTH_A2DP);
     safeStatus_ = audioPolicyManager_.GetCurrentDeviceSafeStatus(DEVICE_TYPE_WIRED_HEADSET);
     safeStatusSle_ = audioPolicyManager_.GetCurrentDeviceSafeStatus(DEVICE_TYPE_NEARLINK);
-    if ((safeStatusBt_ == SAFE_INACTIVE && isBtDevice) ||
-        (safeStatus_ == SAFE_INACTIVE && !isBtDevice) ||
-        (safeStatusSle_ == SAFE_INACTIVE && !isBtDevice)) {
+    if ((safeStatusBt_ == SAFE_INACTIVE && deviceType == DEVICE_TYPE_BLUETOOTH_A2DP) ||
+        (safeStatus_ == SAFE_INACTIVE && deviceType == DEVICE_TYPE_WIRED_HEADSET) ||
+        (safeStatusSle_ == SAFE_INACTIVE && deviceType == DEVICE_TYPE_NEARLINK)) {
         CreateCheckMusicActiveThread();
         return sVolumeLevel;
     }
 
-    if ((isBtDevice && safeStatusBt_ == SAFE_ACTIVE) ||
-        (!isBtDevice && safeStatus_ == SAFE_ACTIVE) ||
-        (!isBtDevice && safeStatusSle_ == SAFE_ACTIVE)) {
+    if ((deviceType == DEVICE_TYPE_BLUETOOTH_A2DP && safeStatusBt_ == SAFE_ACTIVE) ||
+        (deviceType == DEVICE_TYPE_WIRED_HEADSET && safeStatus_ == SAFE_ACTIVE) ||
+        (deviceType == DEVICE_TYPE_NEARLINK && safeStatusSle_ == SAFE_ACTIVE)) {
         sVolumeLevel = audioPolicyManager_.GetSafeVolumeLevel();
         if (restoreNIsShowing_) {
             CancelSafeVolumeNotification(RESTORE_VOLUME_NOTIFICATION_ID);
