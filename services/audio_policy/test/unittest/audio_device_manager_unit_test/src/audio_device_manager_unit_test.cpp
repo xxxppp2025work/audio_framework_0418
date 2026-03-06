@@ -639,6 +639,7 @@ HWTEST_F(AudioDeviceManagerUnitTest, AudioDeviceManagerUnitTest_020, TestSize.Le
     shared_ptr<AudioDeviceDescriptor> desc2 = audioDeviceManager.GetCommRenderDefaultDevice(STREAM_USAGE_ULTRASONIC);
     shared_ptr<AudioDeviceDescriptor> desc3 = make_shared<AudioDeviceDescriptor>(audioDeviceManager.earpiece_);
     EXPECT_TRUE(desc2->IsSameDeviceDesc(*desc3));
+    desc1 = audioDeviceManager.GetCommRenderDefaultDevice(STREAM_USAGE_VIDEO_COMMUNICATION);
     desc3 = make_shared<AudioDeviceDescriptor>(audioDeviceManager.speaker_);
     EXPECT_TRUE(desc1->IsSameDeviceDesc(*desc3));
 }
