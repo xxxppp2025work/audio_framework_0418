@@ -61,12 +61,6 @@ enum HdiSetParamCommandCode {
     HDI_SYSTEMLOAD_STATE = 18,
 };
 
-enum AudioEarphoneProduct : int32_t {
-    EARPHONE_PRODUCT_NONE = 0,
-    EARPHONE_PRODUCT_DOVE = 1,
-    EARPHONE_PRODUCT_ROBIN = 2,
-};
-
 enum AudioTwsMode : int32_t {
     TWS_MODE_DEFAULT = 0,
     TWS_MODE_LISTEN = 1,

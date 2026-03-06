@@ -41,19 +41,21 @@ public:
     AudioCollaborationManager();
     ~AudioCollaborationManager();
     static AudioCollaborationManager *GetInstance();
-    void UpdateCollaborativeProductId(const std::string &productId);
+    int32_t UpdateCollaborativeProductId(const std::string &productId);
     void LoadCollaborationConfig();
     int32_t GetCollaborationLatency();
 
 private:
     void updateLatencyInner();
     void LoadCollaborationConfigInner();
+    void ConfigureLatencyParseInner(std::shared_ptr<AudioXmlNode> secondNode, std::string productId);
     std::mutex collaborationMutex_;
     int32_t latencyMs_ = 0;
     std::string productId_ = "default";
     AudioTwsMode twsMode_ = TWS_MODE_DEFAULT;
-    AudioEarphoneProduct earphoneProduct_ = EARPHONE_PRODUCT_NONE;
     std::unordered_map<std::string, std::map<AudioTwsMode, int32_t>> collaborativeLatencyConfig_;
+    std::unordered_map<std::string, std::string> collaborativeEarphoneNameConfig_;
+    std::unordered_map<std::string, int32_t> collaborativeEarphoneProductConfig_;
 };
 
 }  // namespace AudioStandard

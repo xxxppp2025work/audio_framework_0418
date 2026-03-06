@@ -36,11 +36,6 @@ static std::map<std::string, AudioTwsMode> twsModeMap = {
     {"hitws", TWS_MODE_HITWS},
 };
 
-static std::map<std::string, AudioEarphoneProduct> productIdToEarphoneMap = {
-    {"00014B", EARPHONE_PRODUCT_DOVE},
-    {"000167", EARPHONE_PRODUCT_ROBIN},
-};
-
 enum XML_ERROR {
     XML_PARSE_ERROR = 1 << 5,
     XML_PARSE_NOWARNING = 1 << 6,
@@ -62,22 +57,26 @@ AudioCollaborationManager *AudioCollaborationManager::GetInstance()
     return &audioCollaborationManager;
 }
 
-void AudioCollaborationManager::UpdateCollaborativeProductId(const std::string &productId)
+int32_t AudioCollaborationManager::UpdateCollaborativeProductId(const std::string &productId)
 {
     std::lock_guard<std::mutex> lock(collaborationMutex_);
     auto pos = productId.find('_');
     std::string temProductId = (pos == std::string::npos) ? productId : productId.substr(0, pos);
-    CHECK_AND_RETURN_LOG(productId_ != temProductId, "same productId, return.");
-    productId_ = temProductId;
-    if (productIdToEarphoneMap.find(productId_) != productIdToEarphoneMap.end()) {
-        earphoneProduct_ = productIdToEarphoneMap[productId_];
-    } else {
-        AUDIO_INFO_LOG("productId no found in productIdToEarphoneMap");
+    if (productId_ == temProductId) {
+        return SUCCESS;
     }
+    int32_t earphoneProduct = 0;
+    if (collaborativeEarphoneProductConfig_.find(temProductId) != collaborativeEarphoneProductConfig_.end()) {
+        earphoneProduct = collaborativeEarphoneProductConfig_[temProductId];
+    } else {
+        AUDIO_INFO_LOG("productId %{public}s no found in collaborativeEarphoneProductConfig_", temProductId.c_str());
+        return ERROR;
+    }
+    productId_ = temProductId;
     updateLatencyInner();
-    AudioEffectChainManager::GetInstance()->UpdateEarphoneProduct(earphoneProduct_);
+    AudioEffectChainManager::GetInstance()->UpdateEarphoneProduct(earphoneProduct);
     AUDIO_INFO_LOG("productId: %{public}s, earphoneProduct: %{public}d, latencyMs: %{public}d",
-        productId_.c_str(), earphoneProduct_, latencyMs_);
+        productId_.c_str(), earphoneProduct, latencyMs_);
 }
 
 void AudioCollaborationManager::LoadCollaborationConfig()
@@ -86,6 +85,16 @@ void AudioCollaborationManager::LoadCollaborationConfig()
     AUDIO_INFO_LOG("begin loadCollaborationConfig");
     collaborativeLatencyConfig_.clear();
     LoadCollaborationConfigInner();
+
+    for (auto iter1 : collaborativeEarphoneNameConfig_) {
+        AUDIO_INFO_LOG("productId: %{public}s, name: %{public}s",
+            iter1.first.c_str(), iter1.second.c_str());
+    }
+
+    for (auto iter1 : collaborativeEarphoneProductConfig_) {
+        AUDIO_INFO_LOG("productId: %{public}s, type: %{public}d",
+            iter1.first.c_str(), iter1.second);
+    }
 
     for (auto iter1 : collaborativeLatencyConfig_) {
         for (auto iter2 : iter1.second) {
@@ -106,49 +115,60 @@ void AudioCollaborationManager::LoadCollaborationConfigInner()
 
     firstNode->MoveToChildren();
     while (firstNode->IsNodeValid()) {
-        if (!firstNode->IsElementNode()) {
+        std::string productId;
+        std::string earphoneType;
+        std::string earphoneName;
+        if (!firstNode->IsElementNode() || !firstNode->CompareName("product") ||
+            firstNode->GetProp("id", productId) != SUCCESS || firstNode->GetProp("product", earphoneType) != SUCCESS ||
+            firstNode->GetProp("name", earphoneName) != SUCCESS) {
+            AUDIO_ERR_LOG("product node without id or product or name");
             firstNode->MoveToNext();
             continue;
         }
         
-        if (!firstNode->CompareName("product")) {
+        
+        try {
+            collaborativeEarphoneProductConfig_[productId] = std:stoi(earphoneType);
+        } catch (const std::invalid_argument&e || const std::out_of_range&e) {
+            AUDIO_ERR_LOG("invalid earphoneType:%{public}s", earphoneType.c_str());
             firstNode->MoveToNext();
             continue;
         }
-        std::string productId;
-        if (firstNode->GetProp("name", productId) != SUCCESS) {
-            AUDIO_ERR_LOG("product node without name");
-            firstNode->MoveToNext();
-            continue;
-        }
-        auto &modeMap = collaborativeLatencyConfig_[productId];
+
+        collaborativeEarphoneNameConfig_[productId] = earphoneName;
+        
         std::shared_ptr<AudioXmlNode> secondNode = firstNode->GetCopyNode();
         secondNode->MoveToChildren();
+        ConfigureLatencyParseInner(secondNode, productId);
+        firstNode->MoveToNext();
+    }
+}
 
-        while (secondNode->IsNodeValid()) {
-            if (!secondNode->IsElementNode()) {
-                secondNode->MoveToNext();
-                continue;
-            }
-
-            if (!secondNode->CompareName("tws_mode")) {
-                secondNode->MoveToNext();
-                continue;
-            }
-            std::string twsMode;
-            std::string latency;
-            if ((secondNode->GetProp("name", twsMode) != SUCCESS) ||
-                (secondNode->GetProp("latency_ms", latency) != SUCCESS)) {
-                AUDIO_ERR_LOG("twsMode node without name or latency");
-                secondNode->MoveToNext();
-                continue;
-            }
-
-            modeMap.insert_or_assign(twsModeMap[twsMode], std::stoi(latency));
+void AudioCollaborationManager::ConfigureLatencyParseInner(std::shared_ptr<AudioXmlNode> secondNode,
+                                                            std::string productId) 
+{
+    auto &modeMap = collaborativeLatencyConfig_[productId];
+    while (secondNode->IsNodeValid()) {
+        if (!secondNode->IsElementNode() || !secondNode->CompareName("tws_mode")) {
             secondNode->MoveToNext();
+            continue;
         }
 
-        firstNode->MoveToNext();
+        std::string twsMode;
+        std::string latency;
+        if ((secondNode->GetProp("name", twsMode) != SUCCESS) ||
+            (secondNode->GetProp("latency_ms", latency) != SUCCESS)) {
+            AUDIO_ERR_LOG("twsMode node without name or latency");
+            secondNode->MoveToNext();
+            continue;
+        }
+
+        try {
+            modeMap.insert_or_assign(twsModeMap[twsMode], std::stoi(latency));
+        } catch (const std::invalid_argument&e || const std::out_of_range&e) {
+            AUDIO_ERR_LOG("invalid lantency:%{public}s", latency.c_str());
+        }
+        secondNode->MoveToNext();
     }
 }
 

@@ -56,12 +56,13 @@ void AudioCollaborationManagerUnitTest::TearDown(void) {}
 HWTEST(AudioCollaborationManagerUnitTest, updateCollaborativeProductId_001, TestSize.Level1)
 {
     std::string productId = "11_123456";
-
-    AudioCollaborationManager::GetInstance()->UpdateCollaborativeProductId(productId);
-    EXPECT_EQ(AudioCollaborationManager::GetInstance()->productId_, "11");
+    AudioCollaborationManager::GetInstance()->collaborativeEarphoneProductConfig_ = {{"00014B", 1}, {"000167", 2}};
+    int32_t ret = AudioCollaborationManager::GetInstance()->UpdateCollaborativeProductId(productId);
+    EXPECT_EQ(EEROR, ret);
 
     productId = "00014B_07_4113";
     AudioCollaborationManager::GetInstance()->UpdateCollaborativeProductId(productId);
+    EXPECT_EQ(SUCCESS, ret);
     EXPECT_EQ(AudioCollaborationManager::GetInstance()->productId_, "00014B");
 }
 

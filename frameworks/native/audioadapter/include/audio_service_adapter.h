@@ -277,9 +277,9 @@ public:
     /**
      * @brief update Collaborative ProductId
      *
-     * @return {@link true} if support, {@link false} otherwise
+     * @return int32_t the result.
      */
-    virtual void UpdateCollaborativeProductId(const std::string &productId) = 0;
+    virtual int32_t UpdateCollaborativeProductId(const std::string &productId) = 0;
 
     /**
      * @brief Load Collaboration Config
