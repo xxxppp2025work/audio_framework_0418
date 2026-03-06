@@ -999,8 +999,9 @@ AudioDeviceDescriptor AudioService::GetDeviceInfoForProcess(const AudioProcessCo
         deviceInfo, streamInfo, isUltraFast, isReloadProcess);
     if (ret == SUCCESS) {
         AUDIO_INFO_LOG("Get DeviceInfo from policy: deviceType:%{public}d, supportLowLatency:%{public}s"
-            " a2dpOffloadFlag:%{public}d", deviceInfo.deviceType_, (deviceInfo.isLowLatencyDevice_ ? "true" : "false"),
-            deviceInfo.a2dpOffloadFlag_);
+            " a2dpOffloadFlag:%{public}d, isUltraFast: %{public}s", deviceInfo.deviceType_,
+            (deviceInfo.isLowLatencyDevice_ ? "true" : "false"), deviceInfo.a2dpOffloadFlag_,
+            (isUltraFast ? "true" : "false"));
         if (AudioStreamCommon::IsVoipMmap(config.rendererInfo.streamUsage, config.capturerInfo.sourceType)) {
             if (config.streamInfo.samplingRate <= SAMPLE_RATE_16000) {
                 AUDIO_INFO_LOG("VoIP 16K");
