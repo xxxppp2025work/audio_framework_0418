@@ -149,6 +149,7 @@ struct HpaeSourceInfo {
     SourceType sourceType = SOURCE_TYPE_INVALID;
     std::string filePath;
     std::string deviceName;
+    uint32_t bufferSize = 0;
     size_t frameLen = 0;
     AudioSamplingRate samplingRate = SAMPLE_RATE_8000;
     AudioSampleFormat format = INVALID_WIDTH;

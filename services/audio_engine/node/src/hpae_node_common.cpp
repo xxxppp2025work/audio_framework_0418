@@ -371,6 +371,7 @@ int32_t TransModuleInfoToHpaeSourceInfo(const AudioModuleInfo &audioModuleInfo, 
     sourceInfo.sourceType = static_cast<SourceType>(StringToNum(audioModuleInfo.sourceType));
     sourceInfo.filePath = audioModuleInfo.fileName;
     int32_t bufferSize = static_cast<int32_t>(StringToNum(audioModuleInfo.bufferSize));
+    sourceInfo.bufferSize = static_cast<uint32_t>(bufferSize);
     sourceInfo.channels = static_cast<AudioChannel>(StringToNum(audioModuleInfo.channels));
     sourceInfo.format = TransFormatFromStringToEnum(audioModuleInfo.format);
     CHECK_AND_RETURN_RET_LOG(sourceInfo.channels != CHANNEL_UNKNOW && sourceInfo.format != INVALID_WIDTH, ERROR,

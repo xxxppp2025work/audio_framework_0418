@@ -600,6 +600,7 @@ int32_t HpaeCapturerManager::PrepareCapturerMicRef(HpaeNodeInfo &micRefNodeInfo)
 void HpaeCapturerManager::CreateSourceAttr(IAudioSourceAttr &attr)
 {
     attr.adapterName = sourceInfo_.adapterName;
+    attr.bufferSize = sourceInfo_.bufferSize;
     attr.sampleRate = sourceInfo_.samplingRate;
     attr.channel = sourceInfo_.channels;
     attr.format = sourceInfo_.format;
