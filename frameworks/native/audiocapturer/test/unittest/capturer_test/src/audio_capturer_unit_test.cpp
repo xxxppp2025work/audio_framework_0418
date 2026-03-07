@@ -2306,6 +2306,29 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_SwitchToTargetStream_003, TestSize.
 }
 
 /**
+* @tc.name  : InitSwitchInfo_ShouldKeepCapturerFlag_WhenCapturerFlagIsMMAP
+* @tc.number: InitSwitchInfo_001
+* @tc.desc  : InitSwitchInfo should use capturer member flags instead of old stream switch info.
+*/
+HWTEST(AudioCapturerUnitTest, InitSwitchInfo_ShouldKeepCapturerFlag_WhenCapturerFlagIsMMAP, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    shared_ptr<AudioCapturerPrivate> audioCapturer =
+        std::make_shared<AudioCapturerPrivate>(STREAM_MUSIC, appInfo, true);
+    ASSERT_NE(nullptr, audioCapturer);
+
+    audioCapturer->capturerInfo_.capturerFlags = AUDIO_FLAG_MMAP;
+    audioCapturer->capturerInfo_.originalFlag = AUDIO_FLAG_MMAP;
+    audioCapturer->capturerInfo_.pipeType = PIPE_TYPE_IN_LOWLATENCY;
+    IAudioStream::SwitchInfo switchInfo;
+    audioCapturer->InitSwitchInfo(switchInfo);
+
+    EXPECT_EQ(switchInfo.capturerInfo.capturerFlags, AUDIO_FLAG_MMAP);
+    EXPECT_EQ(switchInfo.capturerInfo.originalFlag, AUDIO_FLAG_MMAP);
+    EXPECT_EQ(switchInfo.capturerInfo.pipeType, PIPE_TYPE_IN_LOWLATENCY);
+}
+
+/**
 * @tc.name  : Test CheckSignalData.
 * @tc.number: CheckSignalData
 * @tc.desc  : Test CheckSignalData.

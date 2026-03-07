@@ -1516,8 +1516,15 @@ void AudioCapturerPrivate::InitSwitchInfo(IAudioStream::SwitchInfo &switchInfo)
 {
     audioStream_->GetSwitchInfo(switchInfo);
 
+    // Keep requested capturer routing flags during recreate. Old stream switch info may have
+    // been downgraded to normal and should not overwrite current capturer settings.
+    switchInfo.capturerInfo.capturerFlags = capturerInfo_.capturerFlags;
+    switchInfo.capturerInfo.originalFlag = capturerInfo_.originalFlag;
+    switchInfo.capturerInfo.pipeType = capturerInfo_.pipeType;
     switchInfo.captureMode = audioCaptureMode_;
     switchInfo.params.originalSessionId = sessionID_;
+    AUDIO_INFO_LOG("capturerInfo_.capturerFlags: %{public}d, originalFlag: %{public}d",
+        capturerInfo_.capturerFlags, capturerInfo_.originalFlag);
     return;
 }
 
@@ -1562,9 +1569,9 @@ bool AudioCapturerPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "CreateCapturerClient failed");
 
     targetClass = DecideStreamClassAndUpdateCapturerInfo(flag);
-    if (targetClass == IAudioStream::VOIP_STREAM) {
-        switchInfo.capturerInfo.originalFlag = AUDIO_FLAG_VOIP_FAST;
-    }
+    switchInfo.capturerInfo.capturerFlags = capturerInfo_.capturerFlags;
+    switchInfo.capturerInfo.originalFlag = capturerInfo_.originalFlag;
+    switchInfo.capturerInfo.pipeType = capturerInfo_.pipeType;
     std::shared_ptr<IAudioStream> newAudioStream = IAudioStream::GetRecordStream(targetClass, switchInfo.params,
         switchInfo.eStreamType, appInfo_.appUid);
     CHECK_AND_RETURN_RET_LOG(newAudioStream != nullptr, false, "GetRecordStream failed.");
