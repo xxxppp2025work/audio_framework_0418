@@ -89,15 +89,6 @@ void FlushDfxMsgFuzzTest(FuzzedDataProvider& fdp)
     dfxCollector.FlushDfxMsg(index, appUid);
 }
 
-void GetDfxIndexesFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioInterruptDfxCollector dfxCollector;
-    uint32_t index = 0;
-    std::list<InterruptDfxInfo> dfxInfoList;
-    dfxCollector.dfxInfos_[index] = dfxInfoList;
-    dfxCollector.GetDfxIndexes(index);
-}
-
 void WriteEffectMsgFuzzTest(FuzzedDataProvider& fdp)
 {
     InterruptDfxBuilder dfxBuilder;
@@ -109,13 +100,13 @@ void WriteEffectMsgFuzzTest(FuzzedDataProvider& fdp)
     dfxBuilder.WriteEffectMsg(appstate, bundleName, audioInterrupt, hintType);
 }
 
-void WriteInfoMsgFuzzTest(FuzzedDataProvider& fdp)
+void GetDfxIndexesFuzzTest(FuzzedDataProvider& fdp)
 {
-    InterruptDfxBuilder dfxBuilder;
-    AudioInterrupt audioInterrupt;
-    AudioSessionStrategy strategy;
-    InterruptRole interruptType = INTERRUPT_ROLE_DEFAULT;
-    dfxBuilder.WriteInfoMsg(audioInterrupt, strategy, interruptType);
+    AudioInterruptDfxCollector dfxCollector;
+    uint32_t index = 0;
+    std::list<InterruptDfxInfo> dfxInfoList;
+    dfxCollector.dfxInfos_[index] = dfxInfoList;
+    dfxCollector.GetDfxIndexes(index);
 }
 
 void WriteActionMsgFuzzTest(FuzzedDataProvider& fdp)
@@ -127,6 +118,15 @@ void WriteActionMsgFuzzTest(FuzzedDataProvider& fdp)
     dfxBuilder.WriteActionMsg(infoIndex, effectIdx, stage);
 }
 
+void WriteInfoMsgFuzzTest(FuzzedDataProvider& fdp)
+{
+    InterruptDfxBuilder dfxBuilder;
+    AudioInterrupt audioInterrupt;
+    AudioSessionStrategy strategy;
+    InterruptRole interruptType = INTERRUPT_ROLE_DEFAULT;
+    dfxBuilder.WriteInfoMsg(audioInterrupt, strategy, interruptType);
+}
+
 void GetFloatValueFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
@@ -136,6 +136,13 @@ void GetFloatValueFuzzTest(FuzzedDataProvider& fdp)
     settingProvider.GetFloatValue(key, value, tableType);
 }
 
+void IsValidKeyFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    std::string key = "test";
+    settingProvider.IsValidKey(key);
+}
+
 void SetDataShareReadyFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
@@ -143,11 +150,11 @@ void SetDataShareReadyFuzzTest(FuzzedDataProvider& fdp)
     settingProvider.SetDataShareReady(isDataShareReady);
 }
 
-void IsValidKeyFuzzTest(FuzzedDataProvider& fdp)
+void ParseJsonArrayFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
-    std::string key = "test";
-    settingProvider.IsValidKey(key);
+    std::string input = "{'aa':'bb'}";
+    settingProvider.ParseJsonArray(input);
 }
 
 void ParseFirstOfKeyFuzzTest(FuzzedDataProvider& fdp)
@@ -157,13 +164,6 @@ void ParseFirstOfKeyFuzzTest(FuzzedDataProvider& fdp)
     size_t len = 1;
     std::string input = "test";
     settingProvider.ParseFirstOfKey(pos, len, input);
-}
-
-void ParseJsonArrayFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
-    std::string input = "{'aa':'bb'}";
-    settingProvider.ParseJsonArray(input);
 }
 
 void ParseSecondOfValueFuzzTest(FuzzedDataProvider& fdp)

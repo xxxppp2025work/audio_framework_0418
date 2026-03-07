@@ -79,18 +79,18 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void UnmarshallingFuzzTest(FuzzedDataProvider& fdp)
-{
-    InterruptGroupInfo interruptGroupInfo;
-    Parcel in;
-    interruptGroupInfo.Unmarshalling(in);
-}
-
 void MarshallingFuzzTest(FuzzedDataProvider& fdp)
 {
     InterruptGroupInfo interruptGroupInfo;
     Parcel parcel;
     interruptGroupInfo.Marshalling(parcel);
+}
+
+void UnmarshallingFuzzTest(FuzzedDataProvider& fdp)
+{
+    InterruptGroupInfo interruptGroupInfo;
+    Parcel in;
+    interruptGroupInfo.Unmarshalling(in);
 }
 
 void Test(FuzzedDataProvider& fdp)
