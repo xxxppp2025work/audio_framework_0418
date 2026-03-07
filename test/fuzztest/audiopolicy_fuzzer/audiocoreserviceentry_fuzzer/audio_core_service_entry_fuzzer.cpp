@@ -73,35 +73,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-vector<StreamUsage> StreamUsageVec = {
-    STREAM_USAGE_INVALID,
-    STREAM_USAGE_UNKNOWN,
-    STREAM_USAGE_MEDIA,
-    STREAM_USAGE_MUSIC,
-    STREAM_USAGE_VOICE_COMMUNICATION,
-    STREAM_USAGE_VOICE_ASSISTANT,
-    STREAM_USAGE_ALARM,
-    STREAM_USAGE_VOICE_MESSAGE,
-    STREAM_USAGE_NOTIFICATION_RINGTONE,
-    STREAM_USAGE_RINGTONE,
-    STREAM_USAGE_NOTIFICATION,
-    STREAM_USAGE_ACCESSIBILITY,
-    STREAM_USAGE_SYSTEM,
-    STREAM_USAGE_MOVIE,
-    STREAM_USAGE_GAME,
-    STREAM_USAGE_AUDIOBOOK,
-    STREAM_USAGE_NAVIGATION,
-    STREAM_USAGE_DTMF,
-    STREAM_USAGE_ENFORCED_TONE,
-    STREAM_USAGE_ULTRASONIC,
-    STREAM_USAGE_VIDEO_COMMUNICATION,
-    STREAM_USAGE_RANGING,
-    STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
-    STREAM_USAGE_VOICE_RINGTONE,
-    STREAM_USAGE_VOICE_CALL_ASSISTANT,
-    STREAM_USAGE_MAX,
-};
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -132,12 +103,48 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
+vector<StreamUsage> StreamUsageVec = {
+    STREAM_USAGE_INVALID,
+    STREAM_USAGE_UNKNOWN,
+    STREAM_USAGE_MEDIA,
+    STREAM_USAGE_MUSIC,
+    STREAM_USAGE_VOICE_COMMUNICATION,
+    STREAM_USAGE_VOICE_ASSISTANT,
+    STREAM_USAGE_ALARM,
+    STREAM_USAGE_VOICE_MESSAGE,
+    STREAM_USAGE_NOTIFICATION_RINGTONE,
+    STREAM_USAGE_RINGTONE,
+    STREAM_USAGE_NOTIFICATION,
+    STREAM_USAGE_ACCESSIBILITY,
+    STREAM_USAGE_SYSTEM,
+    STREAM_USAGE_MOVIE,
+    STREAM_USAGE_GAME,
+    STREAM_USAGE_AUDIOBOOK,
+    STREAM_USAGE_NAVIGATION,
+    STREAM_USAGE_DTMF,
+    STREAM_USAGE_ENFORCED_TONE,
+    STREAM_USAGE_ULTRASONIC,
+    STREAM_USAGE_VIDEO_COMMUNICATION,
+    STREAM_USAGE_RANGING,
+    STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
+    STREAM_USAGE_VOICE_RINGTONE,
+    STREAM_USAGE_VOICE_CALL_ASSISTANT,
+    STREAM_USAGE_MAX,
+};
+
 void UpdateSessionOperationFuzzTest(FuzzedDataProvider& fdp)
 {
     uint32_t sessionId = 0;
     constexpr int32_t operationCount = static_cast<int32_t>(SessionOperation::SESSION_OPERATION_RELEASE) + 1;
     SessionOperation operation = static_cast<SessionOperation>(GetData<uint8_t>() % operationCount);
     eventEntry->UpdateSessionOperation(sessionId, operation);
+}
+
+void OnServiceConnectedFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t serviceIndexCount = static_cast<int32_t>(AudioServiceIndex::AUDIO_SERVICE_INDEX) + 1;
+    AudioServiceIndex serviceIndex = static_cast<AudioServiceIndex>(GetData<uint8_t>() % serviceIndexCount);
+    eventEntry->OnServiceConnected(serviceIndex);
 }
 
 void OnServiceDisconnectedFuzzTest(FuzzedDataProvider& fdp)
@@ -147,11 +154,13 @@ void OnServiceDisconnectedFuzzTest(FuzzedDataProvider& fdp)
     eventEntry->OnServiceDisconnected(serviceIndex);
 }
 
-void OnServiceConnectedFuzzTest(FuzzedDataProvider& fdp)
+void CreateRendererClientFuzzTest(FuzzedDataProvider& fdp)
 {
-    int32_t serviceIndexCount = static_cast<int32_t>(AudioServiceIndex::AUDIO_SERVICE_INDEX) + 1;
-    AudioServiceIndex serviceIndex = static_cast<AudioServiceIndex>(GetData<uint8_t>() % serviceIndexCount);
-    eventEntry->OnServiceConnected(serviceIndex);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    uint32_t audioFlag = 0;
+    uint32_t sessionId = 0;
+    std::string networkId = "";
+    eventEntry->CreateRendererClient(streamDesc, audioFlag, sessionId, networkId);
 }
 
 void CreateCapturerClientFuzzTest(FuzzedDataProvider& fdp)
@@ -173,13 +182,10 @@ void SetDefaultOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
     eventEntry->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
 }
 
-void CreateRendererClientFuzzTest(FuzzedDataProvider& fdp)
+void GetModuleNameBySessionIdFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    uint32_t audioFlag = 0;
     uint32_t sessionId = 0;
-    std::string networkId = "";
-    eventEntry->CreateRendererClient(streamDesc, audioFlag, sessionId, networkId);
+    eventEntry->GetModuleNameBySessionId(sessionId);
 }
 
 void GetProcessDeviceInfoBySessionIdFuzzTest(FuzzedDataProvider& fdp)
@@ -191,22 +197,9 @@ void GetProcessDeviceInfoBySessionIdFuzzTest(FuzzedDataProvider& fdp)
     auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast);
 }
 
-void GetModuleNameBySessionIdFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint32_t sessionId = 0;
-    eventEntry->GetModuleNameBySessionId(sessionId);
-}
-
 void GenerateSessionIdFuzzTest(FuzzedDataProvider& fdp)
 {
     auto ret = eventEntry->GenerateSessionId();
-}
-
-void SetAudioSceneFuzzTest(FuzzedDataProvider& fdp)
-{
-    int32_t audioSceneCount = static_cast<int32_t>(AudioScene::AUDIO_SCENE_MAX - AudioScene::AUDIO_SCENE_INVALID) + 1;
-    AudioScene audioScene = static_cast<AudioScene>(GetData<uint8_t>() % audioSceneCount - 1);
-    eventEntry->SetAudioScene(audioScene);
 }
 
 void OnDeviceInfoUpdatedFuzzTest(FuzzedDataProvider& fdp)
@@ -219,27 +212,18 @@ void OnDeviceInfoUpdatedFuzzTest(FuzzedDataProvider& fdp)
     eventEntry->OnDeviceInfoUpdated(desc, command);
 }
 
+void SetAudioSceneFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t audioSceneCount = static_cast<int32_t>(AudioScene::AUDIO_SCENE_MAX - AudioScene::AUDIO_SCENE_INVALID) + 1;
+    AudioScene audioScene = static_cast<AudioScene>(GetData<uint8_t>() % audioSceneCount - 1);
+    eventEntry->SetAudioScene(audioScene);
+}
+
 void OnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioDeviceDescriptor desc;
     bool isConnected = GetData<uint32_t>() % NUM_2;
     eventEntry->OnDeviceStatusUpdated(desc, isConnected);
-}
-
-void OnPnpDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioDeviceDescriptor desc;
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    desc.deviceType_ = DeviceTypeVec[deviceTypeCount];
-    bool isConnected = GetData<uint32_t>() % NUM_2;
-    eventEntry->OnPnpDeviceStatusUpdated(desc, isConnected);
-}
-
-void AudioCoreServiceEventEntryLoadSplitModuleFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::string splitArgs = "splitArgs";
-    std::string networkId = "networkId";
-    eventEntry->LoadSplitModule(splitArgs, networkId);
 }
 
 void OnMicrophoneBlockedUpdateFuzzTest(FuzzedDataProvider& fdp)
@@ -251,6 +235,14 @@ void OnMicrophoneBlockedUpdateFuzzTest(FuzzedDataProvider& fdp)
     eventEntry->OnMicrophoneBlockedUpdate(deviceType, status);
 }
 
+void OnPnpDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceDescriptor desc;
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    desc.deviceType_ = DeviceTypeVec[deviceTypeCount];
+    bool isConnected = GetData<uint32_t>() % NUM_2;
+    eventEntry->OnPnpDeviceStatusUpdated(desc, isConnected);
+}
 
 void AudioCoreServiceEventEntryReloadCaptureSessionFuzzTest(FuzzedDataProvider& fdp)
 {
@@ -260,12 +252,11 @@ void AudioCoreServiceEventEntryReloadCaptureSessionFuzzTest(FuzzedDataProvider& 
     eventEntry->ReloadCaptureSession(sessionId, operation);
 }
 
-void AudioCoreServiceEventEntryIsArmUsbDeviceFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServiceEventEntryLoadSplitModuleFuzzTest(FuzzedDataProvider& fdp)
 {
-    AudioDeviceDescriptor deviceDesc;
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    deviceDesc.deviceType_ = DeviceTypeVec[deviceTypeCount];
-    eventEntry->IsArmUsbDevice(deviceDesc);
+    std::string splitArgs = "splitArgs";
+    std::string networkId = "networkId";
+    eventEntry->LoadSplitModule(splitArgs, networkId);
 }
 
 void AudioCoreServiceEventEntryOnDeviceConfigurationChangedFuzzTest(FuzzedDataProvider& fdp)
@@ -301,10 +292,26 @@ void AudioCoreServiceEventEntryOnForcedDeviceSelectedFuzzTest(FuzzedDataProvider
     AudioDeviceStatus::GetInstance().OnPrivacyDeviceSelected(devType, macAddress);
 }
 
+void AudioCoreServiceEventEntryIsArmUsbDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceDescriptor deviceDesc;
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    deviceDesc.deviceType_ = DeviceTypeVec[deviceTypeCount];
+    eventEntry->IsArmUsbDevice(deviceDesc);
+}
+
 void AudioCoreServiceEventEntryGetDevicesFuzzTest(FuzzedDataProvider& fdp)
 {
     DeviceFlag deviceFlag = DeviceFlag::NONE_DEVICES_FLAG;
     eventEntry->GetDevices(deviceFlag);
+}
+
+void AudioCoreServiceEventEntrySetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
+{
+    InternalDeviceType deviceType = DEVICE_TYPE_EARPIECE;
+    bool active = true;
+    int32_t uid = GetData<uint32_t>() % NUM_2;
+    eventEntry->SetDeviceActive(deviceType, active, uid);
 }
 
 void AudioCoreServiceEventEntryGetPreferredOutputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
@@ -316,12 +323,12 @@ void AudioCoreServiceEventEntryGetPreferredOutputDeviceDescriptorsFuzzTest(Fuzze
     eventEntry->GetPreferredOutputDeviceDescriptors(rendererInfo, networkId);
 }
 
-void AudioCoreServiceEventEntrySetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServiceEventEntryGetPreferredInputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
 {
-    InternalDeviceType deviceType = DEVICE_TYPE_EARPIECE;
-    bool active = true;
-    int32_t uid = GetData<uint32_t>() % NUM_2;
-    eventEntry->SetDeviceActive(deviceType, active, uid);
+    AudioCapturerInfo capturerInfo;
+    capturerInfo.sourceType = SOURCE_TYPE_INVALID;
+    std::string networkId = "networkId";
+    eventEntry->GetPreferredInputDeviceDescriptors(capturerInfo, INVALID_UID, networkId);
 }
 
 void AudioCoreServiceEventEntryGetActiveBluetoothDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -338,12 +345,13 @@ void AudioCoreServiceEventEntrySetCallDeviceActiveFuzzTest(FuzzedDataProvider& f
     eventEntry->SetCallDeviceActive(deviceType, active, address, uid);
 }
 
-void AudioCoreServiceEventEntryGetPreferredInputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServiceEventEntryRegisterTrackerFuzzTest(FuzzedDataProvider& fdp)
 {
-    AudioCapturerInfo capturerInfo;
-    capturerInfo.sourceType = SOURCE_TYPE_INVALID;
-    std::string networkId = "networkId";
-    eventEntry->GetPreferredInputDeviceDescriptors(capturerInfo, INVALID_UID, networkId);
+    AudioMode mode = AudioMode::AUDIO_MODE_PLAYBACK;
+    AudioStreamChangeInfo streamChangeInfo;
+    sptr<IRemoteObject> object = nullptr;
+    int32_t apiVersion = GetData<uint32_t>() % NUM_2;
+    eventEntry->RegisterTracker(mode, streamChangeInfo, object, apiVersion);
 }
 
 void AudioCoreServiceEventEntryUpdateTrackerFuzzTest(FuzzedDataProvider& fdp)
@@ -360,18 +368,15 @@ void AudioCoreServiceEventEntryRegisteredTrackerClientDiedFuzzTest(FuzzedDataPro
     eventEntry->RegisteredTrackerClientDied(uid, pid);
 }
 
-void AudioCoreServiceEventEntryRegisterTrackerFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioMode mode = AudioMode::AUDIO_MODE_PLAYBACK;
-    AudioStreamChangeInfo streamChangeInfo;
-    sptr<IRemoteObject> object = nullptr;
-    int32_t apiVersion = GetData<uint32_t>() % NUM_2;
-    eventEntry->RegisterTracker(mode, streamChangeInfo, object, apiVersion);
-}
-
 void AudioCoreServiceEventEntryGetAvailableMicrophonesFuzzTest(FuzzedDataProvider& fdp)
 {
     eventEntry->GetAvailableMicrophones();
+}
+
+void AudioCoreServiceEventEntryGetAudioCapturerMicrophoneDescriptorsFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t sessionId = 0;
+    eventEntry->GetAudioCapturerMicrophoneDescriptors(sessionId);
 }
 
 void AudioCoreServiceEventEntryOnReceiveUpdateDeviceNameEventFuzzTest(FuzzedDataProvider& fdp)
@@ -381,10 +386,22 @@ void AudioCoreServiceEventEntryOnReceiveUpdateDeviceNameEventFuzzTest(FuzzedData
     eventEntry->OnReceiveUpdateDeviceNameEvent(macAddress, deviceName);
 }
 
-void AudioCoreServiceEventEntryGetAudioCapturerMicrophoneDescriptorsFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServiceEventEntrySelectOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
-    int32_t sessionId = 0;
-    eventEntry->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
+    audioRendererFilter->uid = GetData<uint32_t>() % NUM_2;
+    audioRendererFilter->rendererInfo.contentType = ContentType::CONTENT_TYPE_MUSIC;
+    audioRendererFilter->rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
+    audioRendererFilter->rendererInfo.rendererFlags = 0;
+    audioRendererFilter->streamId = 0;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc;
+    std::shared_ptr<AudioDeviceDescriptor> audioDevDesc = std::make_shared<AudioDeviceDescriptor>();
+    audioDevDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    audioDevDesc->networkId_ = LOCAL_NETWORK_ID;
+    audioDevDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    audioDevDesc->macAddress_ = "00:00:00:00:00:00";
+    selectedDesc.push_back(audioDevDesc);
+    eventEntry->SelectOutputDevice(audioRendererFilter, selectedDesc);
 }
 
 void AudioCoreServiceEventEntrySelectInputDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -410,31 +427,20 @@ void AudioCoreServiceEventEntryGetCurrentRendererChangeInfosFuzzTest(FuzzedDataP
     eventEntry->GetCurrentRendererChangeInfos(audioRendererChangeInfos, hasBTPermission, hasSystemPermission);
 }
 
-void AudioCoreServiceEventEntrySelectOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    audioRendererFilter->uid = GetData<uint32_t>() % NUM_2;
-    audioRendererFilter->rendererInfo.contentType = ContentType::CONTENT_TYPE_MUSIC;
-    audioRendererFilter->rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
-    audioRendererFilter->rendererInfo.rendererFlags = 0;
-    audioRendererFilter->streamId = 0;
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc;
-    std::shared_ptr<AudioDeviceDescriptor> audioDevDesc = std::make_shared<AudioDeviceDescriptor>();
-    audioDevDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    audioDevDesc->networkId_ = LOCAL_NETWORK_ID;
-    audioDevDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    audioDevDesc->macAddress_ = "00:00:00:00:00:00";
-    selectedDesc.push_back(audioDevDesc);
-    eventEntry->SelectOutputDevice(audioRendererFilter, selectedDesc);
-}
-
-
 void AudioCoreServiceEventEntryGetCurrentCapturerChangeInfosFuzzTest(FuzzedDataProvider& fdp)
 {
     vector<shared_ptr<AudioCapturerChangeInfo>> audioCapturerChangeInfos;
     bool hasBTPermission = true;
     bool hasSystemPermission = true;
     eventEntry->GetCurrentCapturerChangeInfos(audioCapturerChangeInfos, hasBTPermission, hasSystemPermission);
+}
+
+void AudioCoreServiceEventEntryNotifyRemoteRenderStateFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::string networkId = "LocalDevice";
+    std::string condition = "";
+    std::string value = "";
+    eventEntry->NotifyRemoteRenderState(networkId, condition, value);
 }
 
 void AudioCoreServiceEventEntryOnCapturerSessionAddedFuzzTest(FuzzedDataProvider& fdp)
@@ -448,23 +454,10 @@ void AudioCoreServiceEventEntryOnCapturerSessionAddedFuzzTest(FuzzedDataProvider
     eventEntry->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
 }
 
-void AudioCoreServiceEventEntryNotifyRemoteRenderStateFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::string networkId = "LocalDevice";
-    std::string condition = "";
-    std::string value = "";
-    eventEntry->NotifyRemoteRenderState(networkId, condition, value);
-}
-
 void AudioCoreServiceEventEntryOnCapturerSessionRemovedFuzzTest(FuzzedDataProvider& fdp)
 {
     uint64_t sessionID = 0;
     eventEntry->OnCapturerSessionRemoved(sessionID);
-}
-
-void AudioCoreServiceEventEntryGetVolumeGroupInfosFuzzTest(FuzzedDataProvider& fdp)
-{
-    eventEntry->GetVolumeGroupInfos();
 }
 
 void AudioCoreServiceEventEntryTriggerFetchDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -473,6 +466,11 @@ void AudioCoreServiceEventEntryTriggerFetchDeviceFuzzTest(FuzzedDataProvider& fd
     AudioStreamDeviceChangeReasonExt reason(extEnum);
     audioCoreService->Init();
     eventEntry->TriggerFetchDevice(reason);
+}
+
+void AudioCoreServiceEventEntryGetVolumeGroupInfosFuzzTest(FuzzedDataProvider& fdp)
+{
+    eventEntry->GetVolumeGroupInfos();
 }
 
 void AudioCoreServiceEventEntryExcludeOutputDevicesFuzzTest(FuzzedDataProvider& fdp)
@@ -489,12 +487,6 @@ void AudioCoreServiceEventEntryExcludeOutputDevicesFuzzTest(FuzzedDataProvider& 
     eventEntry->ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
 }
 
-void AudioCoreServiceEventEntryGetExcludedDevicesFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioDeviceUsage audioDevUsage = MEDIA_OUTPUT_DEVICES;
-    eventEntry->GetExcludedDevices(audioDevUsage);
-}
-
 void AudioCoreServiceEventEntryUnexcludeOutputDevicesFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioDeviceUsage audioDevUsage = MEDIA_OUTPUT_DEVICES;
@@ -507,6 +499,12 @@ void AudioCoreServiceEventEntryUnexcludeOutputDevicesFuzzTest(FuzzedDataProvider
     audioDeviceDescriptors.push_back(audioDevDesc);
     audioCoreService->Init();
     eventEntry->UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+}
+
+void AudioCoreServiceEventEntryGetExcludedDevicesFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceUsage audioDevUsage = MEDIA_OUTPUT_DEVICES;
+    eventEntry->GetExcludedDevices(audioDevUsage);
 }
 
 void AudioCoreServiceEventEntrySetSessionDefaultOutputDeviceFuzzTest(FuzzedDataProvider& fdp)

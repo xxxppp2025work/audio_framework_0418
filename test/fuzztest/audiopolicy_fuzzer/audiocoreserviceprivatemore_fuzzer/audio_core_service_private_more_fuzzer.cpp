@@ -74,28 +74,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-vector<AudioFlag> AudioFlagVec = {
-    AUDIO_FLAG_NONE,
-    AUDIO_OUTPUT_FLAG_NORMAL,
-    AUDIO_OUTPUT_FLAG_DIRECT,
-    AUDIO_OUTPUT_FLAG_HD,
-    AUDIO_OUTPUT_FLAG_MULTICHANNEL,
-    AUDIO_OUTPUT_FLAG_LOWPOWER,
-    AUDIO_OUTPUT_FLAG_FAST,
-    AUDIO_OUTPUT_FLAG_VOIP,
-    AUDIO_OUTPUT_FLAG_VOIP_FAST,
-    AUDIO_OUTPUT_FLAG_HWDECODING,
-    AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD,
-    AUDIO_INPUT_FLAG_NORMAL,
-    AUDIO_INPUT_FLAG_FAST,
-    AUDIO_INPUT_FLAG_VOIP,
-    AUDIO_INPUT_FLAG_VOIP_FAST,
-    AUDIO_INPUT_FLAG_WAKEUP,
-    AUDIO_INPUT_FLAG_AI,
-    AUDIO_INPUT_FLAG_ULTRASONIC,
-    AUDIO_FLAG_MAX,
-};
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -126,11 +104,26 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
-const vector<DeviceRole> g_testDeviceRoles = {
-    DEVICE_ROLE_NONE,
-    INPUT_DEVICE,
-    OUTPUT_DEVICE,
-    DEVICE_ROLE_MAX,
+vector<AudioFlag> AudioFlagVec = {
+    AUDIO_FLAG_NONE,
+    AUDIO_OUTPUT_FLAG_NORMAL,
+    AUDIO_OUTPUT_FLAG_DIRECT,
+    AUDIO_OUTPUT_FLAG_HD,
+    AUDIO_OUTPUT_FLAG_MULTICHANNEL,
+    AUDIO_OUTPUT_FLAG_LOWPOWER,
+    AUDIO_OUTPUT_FLAG_FAST,
+    AUDIO_OUTPUT_FLAG_VOIP,
+    AUDIO_OUTPUT_FLAG_VOIP_FAST,
+    AUDIO_OUTPUT_FLAG_HWDECODING,
+    AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD,
+    AUDIO_INPUT_FLAG_NORMAL,
+    AUDIO_INPUT_FLAG_FAST,
+    AUDIO_INPUT_FLAG_VOIP,
+    AUDIO_INPUT_FLAG_VOIP_FAST,
+    AUDIO_INPUT_FLAG_WAKEUP,
+    AUDIO_INPUT_FLAG_AI,
+    AUDIO_INPUT_FLAG_ULTRASONIC,
+    AUDIO_FLAG_MAX,
 };
 
 const vector<SourceType> g_testSourceTypes = {
@@ -154,6 +147,13 @@ const vector<SourceType> g_testSourceTypes = {
     SOURCE_TYPE_MAX,
 };
 
+const vector<DeviceRole> g_testDeviceRoles = {
+    DEVICE_ROLE_NONE,
+    INPUT_DEVICE,
+    OUTPUT_DEVICE,
+    DEVICE_ROLE_MAX,
+};
+
 vector<AudioStreamStatus> AudioStreamStatusVec = {
     STREAM_STATUS_NEW,
     STREAM_STATUS_STARTED,
@@ -172,21 +172,6 @@ void GetFastControlParamFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->GetFastControlParam();
 }
 
-void TriggerRecreateRendererStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
-{
-    shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->callerPid_ = 0;
-    streamDesc->sessionId_ = 0;
-    streamDesc->routeFlag_ = GetData<int32_t>() % NUM_2;
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = GetData<AudioStreamDeviceChangeReasonExt::ExtEnum>();
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-    auto audioCoreService = AudioCoreService::GetCoreService();
-    std::shared_ptr<AudioPolicyServerHandler> handler = std::make_shared<AudioPolicyServerHandler>();
-    CHECK_AND_RETURN(handler != nullptr);
-    audioCoreService->SetCallbackHandler(handler);
-    audioCoreService->TriggerRecreateRendererStreamCallback(streamDesc, reason);
-}
-
 void NeedRehandleA2DPDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto desc = std::make_shared<AudioDeviceDescriptor>();
@@ -201,21 +186,19 @@ void NeedRehandleA2DPDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->NeedRehandleA2DPDevice(desc);
 }
 
-void ProcessOutputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
+void TriggerRecreateRendererStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
-    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
-    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
-    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
-    uint32_t flag = 0;
+    shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->callerPid_ = 0;
+    streamDesc->sessionId_ = 0;
+    streamDesc->routeFlag_ = GetData<int32_t>() % NUM_2;
     AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = GetData<AudioStreamDeviceChangeReasonExt::ExtEnum>();
     AudioStreamDeviceChangeReasonExt reason(extEnum);
-    audioCoreService->pipeManager_ = std::make_shared<AudioPipeManager>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
-    audioCoreService->ProcessOutputPipeUpdate(pipeInfo, flag, reason);
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    std::shared_ptr<AudioPolicyServerHandler> handler = std::make_shared<AudioPolicyServerHandler>();
+    CHECK_AND_RETURN(handler != nullptr);
+    audioCoreService->SetCallbackHandler(handler);
+    audioCoreService->TriggerRecreateRendererStreamCallback(streamDesc, reason);
 }
 
 void TriggerRecreateCapturerStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
@@ -236,7 +219,7 @@ void TriggerRecreateCapturerStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
     SwitchStreamUtil::RemoveAllRecordBySessionId(streamDesc->sessionId_);
 }
 
-void ProcessInputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
+void ProcessOutputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
@@ -245,10 +228,12 @@ void ProcessInputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
     audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
     pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
     uint32_t flag = 0;
+    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = GetData<AudioStreamDeviceChangeReasonExt::ExtEnum>();
+    AudioStreamDeviceChangeReasonExt reason(extEnum);
     audioCoreService->pipeManager_ = std::make_shared<AudioPipeManager>();
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
-    audioCoreService->ProcessInputPipeUpdate(pipeInfo, flag);
+    audioCoreService->ProcessOutputPipeUpdate(pipeInfo, flag, reason);
 }
 
 void ProcessInputPipeNewFuzzTest(FuzzedDataProvider& fdp)
@@ -268,16 +253,19 @@ void ProcessInputPipeNewFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->ProcessInputPipeNew(pipeInfo, flag);
 }
 
-void MoveToNewInputDeviceFuzzTest(FuzzedDataProvider& fdp)
+void ProcessInputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
+    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
+    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
+    uint32_t flag = 0;
+    audioCoreService->pipeManager_ = std::make_shared<AudioPipeManager>();
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    streamDesc->oldDeviceDescs_.push_back(audioDeviceDescriptor);
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor2 = std::make_shared<AudioDeviceDescriptor>();
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor2);
-    std::vector<SourceOutput> sourceOutputs = audioCoreService->GetSourceOutputs();
-    audioCoreService->MoveToNewInputDevice(streamDesc, sourceOutputs);
+    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    audioCoreService->ProcessInputPipeUpdate(pipeInfo, flag);
 }
 
 void SwitchActiveA2dpDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -297,6 +285,32 @@ void SwitchActiveA2dpDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->SwitchActiveA2dpDevice(deviceDescriptor);
 }
 
+void MoveToNewInputDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    streamDesc->oldDeviceDescs_.push_back(audioDeviceDescriptor);
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor2 = std::make_shared<AudioDeviceDescriptor>();
+    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor2);
+    std::vector<SourceOutput> sourceOutputs = audioCoreService->GetSourceOutputs();
+    audioCoreService->MoveToNewInputDevice(streamDesc, sourceOutputs);
+}
+
+void IsNewDevicePlaybackSupportedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    newDeviceDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
+    streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
+    int32_t encodingCount =
+        static_cast<int32_t>(AudioEncodingType::ENCODING_EAC3 - AudioEncodingType::ENCODING_INVALID) + 1;
+    streamDesc->streamInfo_.encoding = static_cast<AudioEncodingType>(GetData<uint8_t>() % encodingCount - 1);
+    audioCoreService->IsNewDevicePlaybackSupported(streamDesc);
+}
+
 void AudioCoreServicePrivatePrepareMoveAttrsFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -314,20 +328,6 @@ void AudioCoreServicePrivatePrepareMoveAttrsFuzzTest(FuzzedDataProvider& fdp)
     DeviceType oldDeviceType;
     audioCoreService->PrepareMoveAttrs(audioStreamDescriptor,
         oldDeviceType, isNeedTriggerCallback, oldSinkName, reason);
-}
-
-void IsNewDevicePlaybackSupportedFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    newDeviceDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
-    streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
-    int32_t encodingCount =
-        static_cast<int32_t>(AudioEncodingType::ENCODING_EAC3 - AudioEncodingType::ENCODING_INVALID) + 1;
-    streamDesc->streamInfo_.encoding = static_cast<AudioEncodingType>(GetData<uint8_t>() % encodingCount - 1);
-    audioCoreService->IsNewDevicePlaybackSupported(streamDesc);
 }
 
 void AudioCoreServicePrivateMuteSinkPortForSwitchDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -357,15 +357,6 @@ void AudioCoreServicePrivateSetVoiceCallMuteForSwitchDeviceFuzzTest(FuzzedDataPr
     audioCoreService->IsSceneRequireMuteAndSleep();
 }
 
-void AudioCoreServicePrivateMuteSinkPortLogicFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    const std::string oldSinkName = OFFLOAD_PRIMARY_SPEAKER;
-    const std::string newSinkName = OFFLOAD_PRIMARY_SPEAKER;
-    AudioStreamDeviceChangeReasonExt reason;
-    audioCoreService->MuteSinkPortLogic(oldSinkName, newSinkName, reason);
-}
-
 void AudioCoreServicePrivateMuteSinkPortFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -381,11 +372,13 @@ void AudioCoreServicePrivateMuteSinkPortFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->MuteSinkPort(oldSinkName, newSinkName, reason);
 }
 
-void AudioCoreServicePrivateOnAudioSceneChangeFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServicePrivateMuteSinkPortLogicFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
-    AudioScene audioScene = AudioScene::AUDIO_SCENE_DEFAULT;
-    audioCoreService->OnAudioSceneChange(audioScene);
+    const std::string oldSinkName = OFFLOAD_PRIMARY_SPEAKER;
+    const std::string newSinkName = OFFLOAD_PRIMARY_SPEAKER;
+    AudioStreamDeviceChangeReasonExt reason;
+    audioCoreService->MuteSinkPortLogic(oldSinkName, newSinkName, reason);
 }
 
 void AudioCoreServicePrivateActivateOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -402,6 +395,13 @@ void AudioCoreServicePrivateActivateOutputDeviceFuzzTest(FuzzedDataProvider& fdp
     audioStreamDescriptor->oldDeviceDescs_.push_back(audioDeviceDescriptor1);
     AudioStreamDeviceChangeReasonExt reason;
     audioCoreService->ActivateOutputDevice(audioStreamDescriptor, reason);
+}
+
+void AudioCoreServicePrivateOnAudioSceneChangeFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    AudioScene audioScene = AudioScene::AUDIO_SCENE_DEFAULT;
+    audioCoreService->OnAudioSceneChange(audioScene);
 }
 
 void AudioCoreServicePrivateHandleOutputStreamInRunningFuzzTest(FuzzedDataProvider& fdp)
@@ -422,6 +422,22 @@ void AudioCoreServicePrivateHandleOutputStreamInRunningFuzzTest(FuzzedDataProvid
     audioCoreService->HandleOutputStreamInRunning(audioStreamDescriptor, reason);
 }
 
+void AudioCoreServicePrivateHandleInputStreamInRunningFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    audioCoreService->pipeManager_ = std::make_shared<AudioPipeManager>();
+    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
+    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor1 = std::make_shared<AudioDeviceDescriptor>();
+    audioStreamDescriptor->oldDeviceDescs_.push_back(audioDeviceDescriptor1);
+    audioCoreService->HandleInputStreamInRunning(audioStreamDescriptor);
+    audioStreamDescriptor->streamStatus_ = STREAM_STATUS_STARTED;
+    audioCoreService->HandleInputStreamInRunning(audioStreamDescriptor);
+}
+
 void AudioCoreServicePrivateHandleDualStartClientFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -437,22 +453,6 @@ void AudioCoreServicePrivateHandleDualStartClientFuzzTest(FuzzedDataProvider& fd
     std::vector<std::pair<DeviceType, DeviceFlag>> activeDevices;
     activeDevices.push_back({DEVICE_TYPE_ACCESSORY, OUTPUT_DEVICES_FLAG});
     audioCoreService->HandleDualStartClient(activeDevices, audioStreamDescriptor);
-}
-
-void AudioCoreServicePrivateHandleInputStreamInRunningFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    audioCoreService->pipeManager_ = std::make_shared<AudioPipeManager>();
-    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
-    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor1 = std::make_shared<AudioDeviceDescriptor>();
-    audioStreamDescriptor->oldDeviceDescs_.push_back(audioDeviceDescriptor1);
-    audioCoreService->HandleInputStreamInRunning(audioStreamDescriptor);
-    audioStreamDescriptor->streamStatus_ = STREAM_STATUS_STARTED;
-    audioCoreService->HandleInputStreamInRunning(audioStreamDescriptor);
 }
 
 void AudioCoreServicePrivateSelectA2dpTypeFuzzTest(FuzzedDataProvider& fdp)
@@ -471,22 +471,6 @@ void AudioCoreServicePrivateSelectA2dpTypeFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->SelectA2dpType(audioStreamDescriptor, isCreateProcess);
 }
 
-void AudioCoreServicePrivateSwitchActiveHearingAidDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    if (audioCoreService == nullptr || audioDeviceDescriptor == nullptr) {
-        return;
-    }
-    std::vector<std::string> insertList = {"00:00:00:00:00:00", "abc"};
-    uint32_t insertListCount = GetData<uint32_t>() % insertList.size();
-    audioDeviceDescriptor->macAddress_ = insertList[insertListCount];
-    A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
-    audioCoreService->audioA2dpDevice_.connectedHearingAidDeviceMap_.insert({audioDeviceDescriptor->macAddress_,
-        a2dpDeviceConfigInfo});
-    audioCoreService->SwitchActiveHearingAidDevice(audioDeviceDescriptor);
-}
-
 void AudioCoreServicePrivateActivateNearlinkDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -503,23 +487,20 @@ void AudioCoreServicePrivateActivateNearlinkDeviceFuzzTest(FuzzedDataProvider& f
     audioCoreService->ActivateNearlinkDevice(audioStreamDescriptor, reason);
 }
 
-void AudioCoreServicePrivateUpdateOffloadStateFuzzTest(FuzzedDataProvider& fdp)
+void AudioCoreServicePrivateSwitchActiveHearingAidDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
-    if (audioCoreService == nullptr || pipeInfo == nullptr) {
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    if (audioCoreService == nullptr || audioDeviceDescriptor == nullptr) {
         return;
     }
-    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    if (audioStreamDescriptor == nullptr) {
-        return;
-    }
-    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
-    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
-    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
-    pipeInfo->moduleInfo_.name = OFFLOAD_PRIMARY_SPEAKER;
-    pipeInfo->moduleInfo_.className = "remote_offload";
-    audioCoreService->UpdateOffloadState(pipeInfo);
+    std::vector<std::string> insertList = {"00:00:00:00:00:00", "abc"};
+    uint32_t insertListCount = GetData<uint32_t>() % insertList.size();
+    audioDeviceDescriptor->macAddress_ = insertList[insertListCount];
+    A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
+    audioCoreService->audioA2dpDevice_.connectedHearingAidDeviceMap_.insert({audioDeviceDescriptor->macAddress_,
+        a2dpDeviceConfigInfo});
+    audioCoreService->SwitchActiveHearingAidDevice(audioDeviceDescriptor);
 }
 
 void AudioCoreServiceUpdateModemRouteFuzzTest(FuzzedDataProvider& fdp)
@@ -550,6 +531,49 @@ void AudioCoreServiceUpdateModemRouteFuzzTest(FuzzedDataProvider& fdp)
     }
     audioCoreService->pipeManager_->modemCommunicationIdMap_.insert(std::make_pair(0, streamDesc));
     audioCoreService->UpdateModemRoute(descs);
+}
+
+void AudioCoreServicePrivateUpdateOffloadStateFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    if (audioCoreService == nullptr || pipeInfo == nullptr) {
+        return;
+    }
+    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    if (audioStreamDescriptor == nullptr) {
+        return;
+    }
+    int32_t streamActionCount = static_cast<int32_t>(AudioStreamAction::AUDIO_STREAM_ACTION_RECREATE) + 1;
+    audioStreamDescriptor->streamAction_ = static_cast<AudioStreamAction>(GetData<uint8_t>() % streamActionCount);
+    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
+    pipeInfo->moduleInfo_.name = OFFLOAD_PRIMARY_SPEAKER;
+    pipeInfo->moduleInfo_.className = "remote_offload";
+    audioCoreService->UpdateOffloadState(pipeInfo);
+}
+
+void AudioCoreServicePrivateNotifyRouteUpdateFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    if (audioCoreService == nullptr) {
+        return;
+    }
+    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    if (audioStreamDescriptor == nullptr) {
+        return;
+    }
+    audioStreamDescriptor->newDeviceDescs_.clear();
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    if (audioDeviceDescriptor == nullptr) {
+        return;
+    }
+    std::vector<std::string> networkIdList = {"abc", "networkId"};
+    uint32_t roleListCount = GetData<uint32_t>() % networkIdList.size();
+    audioDeviceDescriptor->networkId_ = networkIdList[roleListCount];
+    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
+    streamDescs.push_back(audioStreamDescriptor);
+    audioCoreService->NotifyRouteUpdate(streamDescs);
 }
 
 void AudioCoreServicePrivateFetchRendererPipesAndExecuteFuzzTest2(FuzzedDataProvider& fdp)
@@ -588,30 +612,6 @@ void AudioCoreServicePrivateFetchRendererPipesAndExecuteFuzzTest2(FuzzedDataProv
         return;
     }
     audioCoreService->FetchRendererPipesAndExecute(streamDescs, reason);
-}
-
-void AudioCoreServicePrivateNotifyRouteUpdateFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    if (audioCoreService == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    if (audioStreamDescriptor == nullptr) {
-        return;
-    }
-    audioStreamDescriptor->newDeviceDescs_.clear();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    if (audioDeviceDescriptor == nullptr) {
-        return;
-    }
-    std::vector<std::string> networkIdList = {"abc", "networkId"};
-    uint32_t roleListCount = GetData<uint32_t>() % networkIdList.size();
-    audioDeviceDescriptor->networkId_ = networkIdList[roleListCount];
-    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    streamDescs.push_back(audioStreamDescriptor);
-    audioCoreService->NotifyRouteUpdate(streamDescs);
 }
 
 void AudioCoreServicePrivateUpdateRemoteOffloadModuleNameFuzzTest(FuzzedDataProvider& fdp)
@@ -653,16 +653,6 @@ void AudioCoreServicePrivateSetWakeUpAudioCapturerFromAudioServerFuzzTest(Fuzzed
     audioCoreService->SetWakeUpAudioCapturerFromAudioServer(config);
 }
 
-void AudioCoreServicePrivateLogCapturerConcurrentResultFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    if (audioCoreService == nullptr) {
-        return;
-    }
-    auto result = std::make_unique<struct ConcurrentCaptureDfxResult>();
-    audioCoreService->LogCapturerConcurrentResult(result);
-}
-
 void AudioCoreServicePrivateWriteCapturerConcurrentEventFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -671,6 +661,16 @@ void AudioCoreServicePrivateWriteCapturerConcurrentEventFuzzTest(FuzzedDataProvi
     }
     auto result = std::make_unique<struct ConcurrentCaptureDfxResult>();
     audioCoreService->WriteCapturerConcurrentEvent(result);
+}
+
+void AudioCoreServicePrivateLogCapturerConcurrentResultFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    if (audioCoreService == nullptr) {
+        return;
+    }
+    auto result = std::make_unique<struct ConcurrentCaptureDfxResult>();
+    audioCoreService->LogCapturerConcurrentResult(result);
 }
 
 void AudioCoreServicePrivateWriteCapturerConcurrentMsgFuzzTest(FuzzedDataProvider& fdp)
@@ -695,18 +695,6 @@ void AudioCoreServicePrivateWriteCapturerConcurrentMsgFuzzTest(FuzzedDataProvide
     audioCoreService->WriteCapturerConcurrentMsg(audioStreamDescriptor, result);
 }
 
-void AudioCoreServicePrivateIsFastAllowedFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    if (audioCoreService == nullptr) {
-        return;
-    }
-    std::vector<std::string> bundleNameList = {"abc", "bundleName"};
-    uint32_t count = GetData<uint32_t>() % bundleNameList.size();
-    std::string bundleName = bundleNameList[count];
-    audioCoreService->IsFastAllowed(bundleName);
-}
-
 void AudioCoreServicePrivateLoadHearingAidModuleFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -722,6 +710,18 @@ void AudioCoreServicePrivateLoadHearingAidModuleFuzzTest(FuzzedDataProvider& fdp
     std::string sinkName = "sinkName";
     SourceType sourceType = g_testSourceTypes[GetData<uint32_t>() % g_testSourceTypes.size()];
     audioCoreService->LoadHearingAidModule(deviceType, audioStreamInfo, networkId, sinkName, sourceType);
+}
+
+void AudioCoreServicePrivateIsFastAllowedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    if (audioCoreService == nullptr) {
+        return;
+    }
+    std::vector<std::string> bundleNameList = {"abc", "bundleName"};
+    uint32_t count = GetData<uint32_t>() % bundleNameList.size();
+    std::string bundleName = bundleNameList[count];
+    audioCoreService->IsFastAllowed(bundleName);
 }
 
 void AudioCoreServicePrivateSetDefaultOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -755,6 +755,27 @@ void AudioCoreServicePrivateSetDefaultOutputDeviceFuzzTest(FuzzedDataProvider& f
     audioCoreService->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning, skipForce);
 }
 
+void AudioCoreServicePrivateIsHeadsetToSpkOrEpFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    if (audioCoreService == nullptr) {
+        return;
+    }
+    std::shared_ptr<AudioDeviceDescriptor> oldDesc = std::make_shared<AudioDeviceDescriptor>();
+    if (oldDesc == nullptr) {
+        return;
+    }
+    std::shared_ptr<AudioDeviceDescriptor> newDesc = std::make_shared<AudioDeviceDescriptor>();
+    if (newDesc == nullptr) {
+        return;
+    }
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    oldDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
+    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    newDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
+    audioCoreService->IsHeadsetToSpkOrEp(oldDesc, newDesc);
+}
+
 void AudioCoreServicePrivateSleepForSwitchDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -786,39 +807,6 @@ void AudioCoreServicePrivateSleepForSwitchDeviceFuzzTest(FuzzedDataProvider& fdp
     audioCoreService->SleepForSwitchDevice(streamDesc, reason);
 }
 
-void AudioCoreServicePrivateIsHeadsetToSpkOrEpFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    if (audioCoreService == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioDeviceDescriptor> oldDesc = std::make_shared<AudioDeviceDescriptor>();
-    if (oldDesc == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioDeviceDescriptor> newDesc = std::make_shared<AudioDeviceDescriptor>();
-    if (newDesc == nullptr) {
-        return;
-    }
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    oldDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
-    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    newDesc->deviceType_ = DeviceTypeVec[deviceTypeCount];
-    audioCoreService->IsHeadsetToSpkOrEp(oldDesc, newDesc);
-}
-
-void AudioCoreServicePrivateUpdateRouteForCollaborationFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    if (audioCoreService == nullptr) {
-        return;
-    }
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    InternalDeviceType deviceType = DeviceTypeVec[deviceTypeCount];
-    AudioCollaborativeService::GetAudioCollaborativeService().isCollaborativeStateEnabled_ = true;
-    audioCoreService->UpdateRouteForCollaboration(deviceType);
-}
-
 void AudioCoreServicePrivateResetNearlinkDeviceStateFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -845,6 +833,18 @@ void AudioCoreServicePrivateResetNearlinkDeviceStateFuzzTest(FuzzedDataProvider&
     audioCoreService->audioActiveDevice_.currentActiveInputDevice_.macAddress_ = insertList[insertListCount];
     
     audioCoreService->ResetNearlinkDeviceState(deviceDesc);
+}
+
+void AudioCoreServicePrivateUpdateRouteForCollaborationFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    if (audioCoreService == nullptr) {
+        return;
+    }
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    InternalDeviceType deviceType = DeviceTypeVec[deviceTypeCount];
+    AudioCollaborativeService::GetAudioCollaborativeService().isCollaborativeStateEnabled_ = true;
+    audioCoreService->UpdateRouteForCollaboration(deviceType);
 }
 
 void Test(FuzzedDataProvider& fdp)
