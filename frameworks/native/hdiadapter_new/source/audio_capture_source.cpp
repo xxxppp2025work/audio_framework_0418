@@ -219,9 +219,14 @@ int32_t AudioCaptureSource::Start(void)
 
     InitLatencyMeasurement();
     InitRunningLock();
-
+    std::string dumpFilePrefix = halName_;
+#ifdef MULTI_BUS_ENABLE
+    if (!address_.empty()) {
+        dumpFilePrefix = address_;
+    }
+#endif
     // eg: primary_source_0_20240527202236189_44100_2_1.pcm
-    dumpFileName_ = halName_ + "_source_" + std::to_string(attr_.sourceType) + "_" + GetTime() + "_" +
+    dumpFileName_ = dumpFilePrefix + "_source_" + std::to_string(attr_.sourceType) + "_" + GetTime() + "_" +
         std::to_string(attr_.sampleRate) + "_" + std::to_string(attr_.channel) + "_" +
         std::to_string(attr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
@@ -988,7 +993,8 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
     }
     param.stopThreshold = INT_MAX;
-    param.silenceThreshold = AUDIO_BUFFER_SIZE;
+    int silenceThreTest = 4096;
+    param.silenceThreshold = silenceThreTest;
     param.sourceType = SOURCE_TYPE_MIC;
 
     param.sampleRate = attr_.sampleRate;
@@ -1000,7 +1006,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         AUDIO_WARNING_LOG("channelLayout is ot suitable for channelCount, convert channel to channelLayout");
         param.channelLayout = GetChannelLayoutByChannelCount(attr_.channel);
     }
-    param.silenceThreshold = attr_.bufferSize;
+    param.silenceThreshold = silenceThreTest;
     param.frameSize = param.format * param.channelCount;
     if (param.frameSize != 0) {
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
