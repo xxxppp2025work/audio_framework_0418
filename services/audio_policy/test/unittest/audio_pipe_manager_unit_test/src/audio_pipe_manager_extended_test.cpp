@@ -223,7 +223,7 @@ HWTEST_F(AudioPipeManagerExtendedUnitTest, AudioPipeManager_009, TestSize.Level4
     EXPECT_TRUE(pipeInfo->streamDescriptors_.empty());
 }
 
-/**
+/**xx
  * @tc.name: AudioPipeManager_HasRunningStream_001
  * @tc.desc: Test HasRunningStream when curPipeList_ is empty
  * @tc.type: FUNC
