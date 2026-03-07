@@ -71,6 +71,154 @@ static void ReConfigSink(std::shared_ptr<AudioEndpointInner> audioEndpoint,
     audioEndpoint->Config(endpointConfig);
 }
 
+class MockRenderSinkForConfig : public IAudioRenderSink {
+public:
+    int32_t Init(const IAudioSinkAttr &attr) override
+    {
+        initCount_++;
+        lastAttr_ = attr;
+        inited_ = initToInited_;
+        return initRet_;
+    }
+
+    void DeInit(void) override
+    {
+        deInitCount_++;
+        inited_ = false;
+    }
+
+    bool IsInited(void) override
+    {
+        return inited_;
+    }
+
+    int32_t Start(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t Stop(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t Resume(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t Pause(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t Flush(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t Reset(void) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t RenderFrame(char &data, uint64_t len, uint64_t &writeLen) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t GetVolumeDataCount(int64_t &volumeData) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t SetVolume(float left, float right) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t GetVolume(float &left, float &right) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t GetLatency(uint32_t &latency) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t GetTransactionId(uint64_t &transactionId) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) override
+    {
+        return SUCCESS;
+    }
+
+    float GetMaxAmplitude(void) override
+    {
+        return 0.0f;
+    }
+
+    void SetAudioMonoState(bool audioMono) override {}
+    void SetAudioBalanceValue(float audioBalance) override {}
+
+    int32_t UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size) override
+    {
+        return SUCCESS;
+    }
+
+    int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) override
+    {
+        return SUCCESS;
+    }
+
+    void DumpInfo(std::string &dumpString) override {}
+
+    int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
+        uint32_t &byteSizePerFrame, uint32_t &syncInfoSize) override
+    {
+        fd = -1;
+        totalSizeInframe = 0;
+        spanSizeInframe = 0;
+        byteSizePerFrame = 0;
+        syncInfoSize = 0;
+        return SUCCESS;
+    }
+
+    int32_t initRet_ = SUCCESS;
+    bool inited_ = true;
+    bool initToInited_ = true;
+    int32_t initCount_ = 0;
+    int32_t deInitCount_ = 0;
+    IAudioSinkAttr lastAttr_ = {};
+};
+
+static AudioEndpointConfig CreateOutputEndpointConfigForConfigTest(DeviceType deviceType)
+{
+    AudioEndpointConfig endpointConfig = {};
+    endpointConfig.deviceInfo = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
+    endpointConfig.deviceInfo.deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    endpointConfig.deviceInfo.deviceType_ = deviceType;
+    endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
+    endpointConfig.streamInfo = {
+        static_cast<AudioSamplingRate>(0), ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO
+    };
+    endpointConfig.adapterName = "";
+    endpointConfig.audioMode = AUDIO_MODE_PLAYBACK;
+    endpointConfig.streamType = STREAM_MUSIC;
+    endpointConfig.isUltraFast = false;
+    endpointConfig.isLoopback = false;
+    return endpointConfig;
+}
+
 static std::shared_ptr<AudioEndpointInner> CreateEndpointInner(AudioEndpoint::EndpointType type, uint64_t id,
     const AudioProcessConfig &clientConfig, const AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo)
 {
@@ -566,6 +714,66 @@ HWTEST_F(AudioEndpointUnitTest, GetFastSink_001, TestSize.Level1)
     deviceInfo.a2dpOffloadFlag_ = A2DP_OFFLOAD;
     ret = audioEndpointInner->GetFastSink(deviceInfo, AudioEndpoint::TYPE_INVALID);
     EXPECT_EQ(nullptr, ret);
+}
+
+/*
+ * @tc.name  : Test Config API
+ * @tc.type  : FUNC
+ * @tc.number: Config_001
+ * @tc.desc  : sink is inited and non usb-arm, should not DeInit/Init in Config.
+ */
+HWTEST_F(AudioEndpointUnitTest, Config_001, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP, 123, AUDIO_MODE_PLAYBACK);
+    ASSERT_NE(audioEndpointInner, nullptr);
+    audioEndpointInner->dstAudioBuffer_ = OHAudioBuffer::CreateFromLocal(192, 48, 4, AUDIO_SERVER_ONLY);
+    ASSERT_NE(audioEndpointInner->dstAudioBuffer_, nullptr);
+
+    AudioEndpointConfig endpointConfig = CreateOutputEndpointConfigForConfigTest(DEVICE_TYPE_SPEAKER);
+    uint32_t preRenderId = manager.GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_DEFAULT, true);
+    ASSERT_NE(preRenderId, HDI_INVALID_ID);
+    auto mockSink = std::make_shared<MockRenderSinkForConfig>();
+    manager.renderSinks_[preRenderId].sink_ = mockSink;
+
+    bool result = audioEndpointInner->Config(endpointConfig);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(mockSink->deInitCount_, 0);
+    EXPECT_EQ(mockSink->initCount_, 0);
+
+    AudioEndpointSinkAdapter::GetInstance()->RemoveOperation(audioEndpointInner->fastRenderId_);
+    manager.ReleaseId(audioEndpointInner->fastRenderId_);
+    manager.ReleaseId(preRenderId);
+}
+
+/*
+ * @tc.name  : Test Config API
+ * @tc.type  : FUNC
+ * @tc.number: Config_002
+ * @tc.desc  : sink is inited and usb-arm, should DeInit and Init in Config.
+ */
+HWTEST_F(AudioEndpointUnitTest, Config_002, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP, 123, AUDIO_MODE_PLAYBACK);
+    ASSERT_NE(audioEndpointInner, nullptr);
+    audioEndpointInner->dstAudioBuffer_ = OHAudioBuffer::CreateFromLocal(192, 48, 4, AUDIO_SERVER_ONLY);
+    ASSERT_NE(audioEndpointInner->dstAudioBuffer_, nullptr);
+
+    AudioEndpointConfig endpointConfig = CreateOutputEndpointConfigForConfigTest(DEVICE_TYPE_USB_ARM_HEADSET);
+    uint32_t preRenderId = manager.GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_USB, true);
+    ASSERT_NE(preRenderId, HDI_INVALID_ID);
+    auto mockSink = std::make_shared<MockRenderSinkForConfig>();
+    manager.renderSinks_[preRenderId].sink_ = mockSink;
+
+    bool result = audioEndpointInner->Config(endpointConfig);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(mockSink->deInitCount_, 1);
+    EXPECT_EQ(mockSink->initCount_, 1);
+
+    AudioEndpointSinkAdapter::GetInstance()->RemoveOperation(audioEndpointInner->fastRenderId_);
+    manager.ReleaseId(audioEndpointInner->fastRenderId_);
+    manager.ReleaseId(preRenderId);
 }
 
 /*
