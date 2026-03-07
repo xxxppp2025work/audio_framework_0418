@@ -170,6 +170,42 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
 };
 
+static bool IsOutputStreamStarted(const std::shared_ptr<IAudioRenderSink> &sink)
+{
+    if (sink == nullptr) {
+        return false;
+    }
+    auto pipeInfo = sink->GetOutputPipeInfo();
+    if (pipeInfo == nullptr || pipeInfo->GetStatus() != PIPE_STATUS_RUNNING) {
+        return false;
+    }
+    auto streams = pipeInfo->GetStreams();
+    for (const auto &stream : streams) {
+        if (stream.second.state_ == RENDERER_RUNNING) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool IsInputStreamStarted(const std::shared_ptr<IAudioCaptureSource> &source)
+{
+    if (source == nullptr) {
+        return false;
+    }
+    auto pipeInfo = source->GetInputPipeInfo();
+    if (pipeInfo == nullptr || pipeInfo->GetStatus() != PIPE_STATUS_RUNNING) {
+        return false;
+    }
+    auto streams = pipeInfo->GetStreams();
+    for (const auto &stream : streams) {
+        if (stream.second.state_ == CAPTURER_RUNNING) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const std::set<std::string> ASR_FORBIDDEN_KEYS = {
     "asr_aec_mode",
     "ASR_AEC",
@@ -2847,7 +2883,7 @@ int32_t AudioServer::GetMaxAmplitude(bool isOutputDevice, const std::string &dev
     if (isOutputDevice) {
         uint32_t renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass);
         sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-        if (sink != nullptr) {
+        if (sink != nullptr && IsOutputStreamStarted(sink)) {
             float normalMaxAmplitude = sink->GetMaxAmplitude();
             maxAmplitude = (normalMaxAmplitude > fastMaxAmplitude) ? normalMaxAmplitude : fastMaxAmplitude;
         }
@@ -2855,7 +2891,7 @@ int32_t AudioServer::GetMaxAmplitude(bool isOutputDevice, const std::string &dev
         uint32_t sourceId = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(deviceClass,
             static_cast<SourceType>(sourceType));
         source = HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
-        if (source != nullptr) {
+        if (source != nullptr && IsInputStreamStarted(source)) {
             float normalMaxAmplitude = source->GetMaxAmplitude();
             maxAmplitude = (normalMaxAmplitude > fastMaxAmplitude) ? normalMaxAmplitude : fastMaxAmplitude;
         }
