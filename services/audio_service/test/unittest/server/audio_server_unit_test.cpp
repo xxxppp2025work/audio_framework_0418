@@ -21,6 +21,8 @@
 #include "system_ability_definition.h"
 #include "audio_service_types.h"
 #include "audio_system_load_listener.h"
+#include "audio_utils.h"
+#include "bluetooth_audio_render_sink.h"
 
 using namespace testing::ext;
 
@@ -995,6 +997,29 @@ HWTEST(AudioServerUnitTest, AudioParameterValueCheck_014, TestSize.Level1)
     value = "Asr_Aec_Mode=1";
     boolResult = audioServer->AudioParameterValueCheck(key, value);
     EXPECT_TRUE(boolResult);
+}
+
+/**
+ * @tc.name  : Test CheckAndPreStoreA2dpParam API
+ * @tc.type  : FUNC
+ * @tc.number: CheckAndPreStoreA2dpParam_001
+ * @tc.desc  : Test CheckAndPreStoreA2dpParam interface.
+ */
+HWTEST(AudioServerUnitTest, CheckAndPreStoreA2dpParam_001, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioServerUnitTest CheckAndPreStoreA2dpParam_001 start");
+    int32_t systemAbilityId = 100;
+    sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(systemAbilityId, true);
+    ASSERT_TRUE(audioServer != nullptr);
+    std::shared_ptr<IAudioRenderSink> btSink = nullptr;
+    EXPECT_FALSE(audioServer->CheckAndPreStoreA2dpParam(btSink, AudioParamKey::A2DP_SUSPEND_STATE, "test"));
+    auto outSink = std::make_shared<BluetoothAudioRenderSink>();
+
+    outSink->sinkInited_ = false;
+    btSink = outSink;
+    EXPECT_FALSE(audioServer->CheckAndPreStoreA2dpParam(btSink, AudioParamKey::A2DP_SUSPEND_STATE, "test"));
+    outSink->sinkInited_ = true;
+    EXPECT_TRUE(audioServer->CheckAndPreStoreA2dpParam(btSink, AudioParamKey::A2DP_SUSPEND_STATE, "test"));
 }
 
 } // namespace AudioStandard
