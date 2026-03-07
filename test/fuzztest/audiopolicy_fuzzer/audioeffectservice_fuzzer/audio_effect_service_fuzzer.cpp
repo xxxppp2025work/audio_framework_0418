@@ -89,6 +89,16 @@ T GetData()
     return object;
 }
 
+void AudioEffectServiceFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
+    if (audioEffectService == nullptr) {
+        return;
+    }
+    audioEffectService->EffectServiceInit();
+    audioEffectService->BuildAvailableAEConfig();
+}
+
 void AudioEffectServiceGetAvailableEffectsFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
@@ -100,14 +110,15 @@ void AudioEffectServiceGetAvailableEffectsFuzzTest(FuzzedDataProvider& fdp)
     audioEffectService->GetAvailableEffects(availableEffects);
 }
 
-void AudioEffectServiceFuzzTest(FuzzedDataProvider& fdp)
+void AudioEffectServiceGetOriginalEffectConfigFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr) {
         return;
     }
-    audioEffectService->EffectServiceInit();
-    audioEffectService->BuildAvailableAEConfig();
+
+    OriginalEffectConfig oriEffectConfig;
+    audioEffectService->GetOriginalEffectConfig(oriEffectConfig);
 }
 
 void AudioEffectServiceUpdateAvailableEffectsFuzzTest(FuzzedDataProvider& fdp)
@@ -121,15 +132,15 @@ void AudioEffectServiceUpdateAvailableEffectsFuzzTest(FuzzedDataProvider& fdp)
     audioEffectService->UpdateAvailableEffects(newAvailableEffects);
 }
 
-void AudioEffectServiceGetOriginalEffectConfigFuzzTest(FuzzedDataProvider& fdp)
+void AudioEffectServiceQueryEffectManagerSceneModeFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr) {
         return;
     }
 
-    OriginalEffectConfig oriEffectConfig;
-    audioEffectService->GetOriginalEffectConfig(oriEffectConfig);
+    SupportedEffectConfig supportedEffectConfig;
+    audioEffectService->QueryEffectManagerSceneMode(supportedEffectConfig);
 }
 
 void AudioEffectServiceGetSupportedEffectConfigFuzzTest(FuzzedDataProvider& fdp)
@@ -155,15 +166,24 @@ void AudioEffectServiceSetMasterSinkAvailableFuzzTest(FuzzedDataProvider& fdp)
     audioEffectService->CanLoadEffectSinks();
 }
 
-void AudioEffectServiceQueryEffectManagerSceneModeFuzzTest(FuzzedDataProvider& fdp)
+void AudioEffectServiceConstructEffectChainModeFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr) {
         return;
     }
 
-    SupportedEffectConfig supportedEffectConfig;
-    audioEffectService->QueryEffectManagerSceneMode(supportedEffectConfig);
+    Device device1;
+    Device device2;
+    device2.chain = "chain";
+    device2.type = "DEVICE_TYPE_DEFAULT";
+    StreamEffectMode mode;
+    mode.mode = "mode";
+    mode.devicePort.push_back(device1);
+    mode.devicePort.push_back(device2);
+    std::string sceneType = "sceneType";
+    EffectChainManagerParam effectChainMgrParam;
+    audioEffectService->ConstructEffectChainMode(mode, sceneType, effectChainMgrParam);
 }
 
 void AudioEffectServiceConstructEffectChainManagerParamFuzzTest(FuzzedDataProvider& fdp)
@@ -190,26 +210,6 @@ void AudioEffectServiceConstructEffectChainManagerParamFuzzTest(FuzzedDataProvid
     audioEffectService->ConstructEffectChainManagerParam(effectChainManagerParam);
 }
 
-void AudioEffectServiceConstructEffectChainModeFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
-    if (audioEffectService == nullptr) {
-        return;
-    }
-
-    Device device1;
-    Device device2;
-    device2.chain = "chain";
-    device2.type = "DEVICE_TYPE_DEFAULT";
-    StreamEffectMode mode;
-    mode.mode = "mode";
-    mode.devicePort.push_back(device1);
-    mode.devicePort.push_back(device2);
-    std::string sceneType = "sceneType";
-    EffectChainManagerParam effectChainMgrParam;
-    audioEffectService->ConstructEffectChainMode(mode, sceneType, effectChainMgrParam);
-}
-
 void AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest(FuzzedDataProvider& fdp)
 {
     static const vector<ScenePriority> testScenePriorities = {
@@ -234,18 +234,6 @@ void AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest(FuzzedDataProvi
     audioEffectService->ConstructEnhanceChainManagerParam(effectChainManagerParam);
 }
 
-void AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
-    if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
-        return;
-    }
-
-    std::set<std::pair<std::string, std::string>> mergedSet;
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
-    audioEffectService->AddSupportedAudioEffectPropertyByDevice(deviceType, mergedSet);
-}
-
 void AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
@@ -259,6 +247,18 @@ void AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest(FuzzedDataProvi
     device2PropertySet.insert({"DEVICE_TYPE_DEFAULT", device2Property});
     DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
     audioEffectService->AddSupportedPropertyByDeviceInner(deviceType, mergedSet, device2PropertySet);
+}
+
+void AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
+    if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
+        return;
+    }
+
+    std::set<std::pair<std::string, std::string>> mergedSet;
+    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    audioEffectService->AddSupportedAudioEffectPropertyByDevice(deviceType, mergedSet);
 }
 
 void AudioEffectServiceAddSupportedAudioEnhancePropertyByDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -289,24 +289,6 @@ void AudioEffectServiceUpdateUnavailableEffectChainsFuzzTest(FuzzedDataProvider&
     audioEffectService->UpdateUnavailableEffectChains(availableLayout, processNew);
 }
 
-void AudioEffectServiceUpdateAvailableAEConfigFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
-    if (audioEffectService == nullptr) {
-        return;
-    }
-    OriginalEffectConfig aeConfig;
-    SceneMappingItem sceneMappingItem;
-    PreStreamScene preStreamScene;
-    preStreamScene.stream = "SCENE_VOIP_UP";
-    preStreamScene.mode.push_back("ENHANCE_NONE");
-    aeConfig.preProcess.defaultScenes.push_back(preStreamScene);
-    aeConfig.preProcess.priorScenes.push_back(preStreamScene);
-    aeConfig.preProcess.normalScenes.push_back(preStreamScene);
-    aeConfig.postProcess.sceneMap.push_back(sceneMappingItem);
-    audioEffectService->UpdateAvailableAEConfig(aeConfig);
-}
-
 void AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
@@ -326,6 +308,24 @@ void AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest(FuzzedDataProvider&
     device2PropertySet.insert({"test", deviceSet});
     audioEffectService->supportedEffectConfig_.effectChains.push_back(effectChain);
     audioEffectService->UpdateSupportedEffectProperty(device, device2PropertySet);
+}
+
+void AudioEffectServiceUpdateAvailableAEConfigFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
+    if (audioEffectService == nullptr) {
+        return;
+    }
+    OriginalEffectConfig aeConfig;
+    SceneMappingItem sceneMappingItem;
+    PreStreamScene preStreamScene;
+    preStreamScene.stream = "SCENE_VOIP_UP";
+    preStreamScene.mode.push_back("ENHANCE_NONE");
+    aeConfig.preProcess.defaultScenes.push_back(preStreamScene);
+    aeConfig.preProcess.priorScenes.push_back(preStreamScene);
+    aeConfig.preProcess.normalScenes.push_back(preStreamScene);
+    aeConfig.postProcess.sceneMap.push_back(sceneMappingItem);
+    audioEffectService->UpdateAvailableAEConfig(aeConfig);
 }
 
 void Test(FuzzedDataProvider& fdp)

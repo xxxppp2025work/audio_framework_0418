@@ -28,18 +28,6 @@ FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 
 typedef void (*TestFuncs)();
 
-void ClientTrackerCallbackListenerGetSingleStreamVolumeImplFuzzTest(FuzzedDataProvider& fdp)
-{
-    sptr<IRemoteObject> object;
-    sptr<IStandardClientTracker> listener = iface_cast<IStandardClientTracker>(object);
-    std::shared_ptr<ClientTrackerCallbackListener> callback = std::make_shared<ClientTrackerCallbackListener>(listener);
-    CHECK_AND_RETURN(callback != nullptr);
-    float volume = g_fuzzUtils.GetData<float>();
-    callback->SetLowPowerVolumeImpl(volume);
-    callback->GetLowPowerVolumeImpl(volume);
-    callback->GetSingleStreamVolumeImpl(volume);
-}
-
 void ClientTrackerCallbackListenerMuteStreamImplFuzzTest(FuzzedDataProvider& fdp)
 {
     sptr<IRemoteObject> object;
@@ -53,10 +41,16 @@ void ClientTrackerCallbackListenerMuteStreamImplFuzzTest(FuzzedDataProvider& fdp
     callback->ResumeStreamImpl(streamSetStateEventInternal);
 }
 
-void AudioClientTrackerCallbackServiceUnsetClientTrackerCallbackFuzzTest(FuzzedDataProvider& fdp)
+void ClientTrackerCallbackListenerGetSingleStreamVolumeImplFuzzTest(FuzzedDataProvider& fdp)
 {
-    AudioClientTrackerCallbackService service;
-    service.UnsetClientTrackerCallback();
+    sptr<IRemoteObject> object;
+    sptr<IStandardClientTracker> listener = iface_cast<IStandardClientTracker>(object);
+    std::shared_ptr<ClientTrackerCallbackListener> callback = std::make_shared<ClientTrackerCallbackListener>(listener);
+    CHECK_AND_RETURN(callback != nullptr);
+    float volume = g_fuzzUtils.GetData<float>();
+    callback->SetLowPowerVolumeImpl(volume);
+    callback->GetLowPowerVolumeImpl(volume);
+    callback->GetSingleStreamVolumeImpl(volume);
 }
 
 void ClientTrackerCallbackListenerSetOffloadModeImplFuzzTest(FuzzedDataProvider& fdp)
@@ -70,11 +64,10 @@ void ClientTrackerCallbackListenerSetOffloadModeImplFuzzTest(FuzzedDataProvider&
     callback->SetOffloadModeImpl(state, isAppBack);
 }
 
-void AudioClientTrackerCallbackServicePausedStreamImplFuzzTest(FuzzedDataProvider& fdp)
+void AudioClientTrackerCallbackServiceUnsetClientTrackerCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioClientTrackerCallbackService service;
-    StreamSetStateEventInternal streamSetStateEventInternal;
-    service.PausedStreamImpl(streamSetStateEventInternal);
+    service.UnsetClientTrackerCallback();
 }
 
 void AudioClientTrackerCallbackServiceMuteStreamImplFuzzTest(FuzzedDataProvider& fdp)
@@ -83,6 +76,13 @@ void AudioClientTrackerCallbackServiceMuteStreamImplFuzzTest(FuzzedDataProvider&
     StreamSetStateEventInternal streamSetStateEventInternal;
     service.MuteStreamImpl(streamSetStateEventInternal);
     service.UnmuteStreamImpl(streamSetStateEventInternal);
+}
+
+void AudioClientTrackerCallbackServicePausedStreamImplFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioClientTrackerCallbackService service;
+    StreamSetStateEventInternal streamSetStateEventInternal;
+    service.PausedStreamImpl(streamSetStateEventInternal);
 }
 
 void AudioClientTrackerCallbackServiceSetLowPowerVolumeImplFuzzTest(FuzzedDataProvider& fdp)
@@ -99,6 +99,14 @@ void AudioClientTrackerCallbackServiceResumeStreamImplFuzzTest(FuzzedDataProvide
     service.ResumeStreamImpl(streamSetStateEventInternal);
 }
 
+void AudioClientTrackerCallbackServiceSetOffloadModeImplFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioClientTrackerCallbackService service;
+    int32_t state = g_fuzzUtils.GetData<int32_t>();
+    bool isAppBack = g_fuzzUtils.GetData<bool>();
+    service.SetOffloadModeImpl(state, isAppBack);
+}
+
 void AudioClientTrackerCallbackServiceGetSingleStreamVolumeImplFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioClientTrackerCallbackService service;
@@ -106,14 +114,6 @@ void AudioClientTrackerCallbackServiceGetSingleStreamVolumeImplFuzzTest(FuzzedDa
     service.UnsetOffloadModeImpl();
     service.GetLowPowerVolumeImpl(volume);
     service.GetSingleStreamVolumeImpl(volume);
-}
-
-void AudioClientTrackerCallbackServiceSetOffloadModeImplFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioClientTrackerCallbackService service;
-    int32_t state = g_fuzzUtils.GetData<int32_t>();
-    bool isAppBack = g_fuzzUtils.GetData<bool>();
-    service.SetOffloadModeImpl(state, isAppBack);
 }
 
 void Test(FuzzedDataProvider& fdp)

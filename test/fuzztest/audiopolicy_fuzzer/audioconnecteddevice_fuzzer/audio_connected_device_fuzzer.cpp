@@ -75,13 +75,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-vector<DeviceRole> DeviceRoleVec = {
-    DEVICE_ROLE_NONE,
-    INPUT_DEVICE,
-    OUTPUT_DEVICE,
-    DEVICE_ROLE_MAX,
-};
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -112,6 +105,13 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
+vector<DeviceRole> DeviceRoleVec = {
+    DEVICE_ROLE_NONE,
+    INPUT_DEVICE,
+    OUTPUT_DEVICE,
+    DEVICE_ROLE_MAX,
+};
+
 const vector<DeviceFlag> DeviceFlagVec = {
     NONE_DEVICES_FLAG,
     OUTPUT_DEVICES_FLAG,
@@ -123,6 +123,17 @@ const vector<DeviceFlag> DeviceFlagVec = {
     ALL_L_D_DEVICES_FLAG,
     DEVICE_FLAG_MAX,
 };
+
+void IsConnectedOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
+    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    DeviceRole deviceRole = DeviceRoleVec[deviceRoleCount];
+    auto desc = make_shared<AudioDeviceDescriptor>(deviceType, deviceRole);
+    AudioConnectedDevice::GetInstance().connectedDevices_.push_back(desc);
+    AudioConnectedDevice::GetInstance().IsConnectedOutputDevice(desc);
+}
 
 void CheckExistOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
@@ -136,15 +147,15 @@ void CheckExistOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->CheckExistOutputDevice(DeviceTypeVec[deviceTypeCount], macAddress);
 }
 
-void IsConnectedOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
+void CheckExistInputDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
+    auto audioConnectedDevice = std::make_shared<AudioConnectedDevice>();
     uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
     uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    DeviceRole deviceRole = DeviceRoleVec[deviceRoleCount];
-    auto desc = make_shared<AudioDeviceDescriptor>(deviceType, deviceRole);
-    AudioConnectedDevice::GetInstance().connectedDevices_.push_back(desc);
-    AudioConnectedDevice::GetInstance().IsConnectedOutputDevice(desc);
+    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
+    audioConnectedDevice->connectedDevices_.push_back(desc);
+    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    audioConnectedDevice->CheckExistInputDevice(DeviceTypeVec[deviceTypeCount]);
 }
 
 void GetConnectedDeviceByTypeFuzzTest(FuzzedDataProvider& fdp)
@@ -158,25 +169,6 @@ void GetConnectedDeviceByTypeFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->connectedDevices_.push_back(desc);
     deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
     audioConnectedDevice->GetConnectedDeviceByType(networkId, DeviceTypeVec[deviceTypeCount]);
-}
-
-void CheckExistInputDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioConnectedDevice = std::make_shared<AudioConnectedDevice>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
-    audioConnectedDevice->connectedDevices_.push_back(desc);
-    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    audioConnectedDevice->CheckExistInputDevice(DeviceTypeVec[deviceTypeCount]);
-}
-
-void GetUsbDeviceDescriptorFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::string address = "test";
-    auto audioConnectedDevice = std::make_shared<AudioConnectedDevice>();
-    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    audioConnectedDevice->GetUsbDeviceDescriptor(address, DeviceRoleVec[deviceRoleCount]);
 }
 
 void UpdateConnectDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -196,16 +188,12 @@ void UpdateConnectDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->UpdateConnectDevice(DeviceTypeVec[deviceTypeCount], macAddress, deviceName, streamInfo);
 }
 
-void CheckDeviceConnectedFuzzTest(FuzzedDataProvider& fdp)
+void GetUsbDeviceDescriptorFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string selectedDevice = "test";
+    std::string address = "test";
     auto audioConnectedDevice = std::make_shared<AudioConnectedDevice>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
     uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
-    desc->networkId_ = selectedDevice;
-    audioConnectedDevice->connectedDevices_.push_back(desc);
-    audioConnectedDevice->CheckDeviceConnected(selectedDevice);
+    audioConnectedDevice->GetUsbDeviceDescriptor(address, DeviceRoleVec[deviceRoleCount]);
 }
 
 void UpdateSpatializationSupportedFuzzTest(FuzzedDataProvider& fdp)
@@ -240,6 +228,17 @@ void UpdateSpatializationSupportedFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->UpdateSpatializationSupported(encryAddress, spatializationSupported);
 }
 
+void CheckDeviceConnectedFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::string selectedDevice = "test";
+    auto audioConnectedDevice = std::make_shared<AudioConnectedDevice>();
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
+    desc->networkId_ = selectedDevice;
+    audioConnectedDevice->connectedDevices_.push_back(desc);
+    audioConnectedDevice->CheckDeviceConnected(selectedDevice);
+}
 
 void HasArmFuzzTest(FuzzedDataProvider& fdp)
 {
@@ -250,19 +249,6 @@ void HasArmFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->connectedDevices_.push_back(desc);
     deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
     audioConnectedDevice->HasArm(DeviceRoleVec[deviceRoleCount]);
-}
-
-void IsArmDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    string address = "test";
-    auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
-    desc->macAddress_ = address;
-    audioConnectedDevice->connectedDevices_.push_back(desc);
-    deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    bool result = audioConnectedDevice->IsArmDevice(address, DeviceRoleVec[deviceRoleCount]);
 }
 
 void HasHifiFuzzTest(FuzzedDataProvider& fdp)
@@ -276,17 +262,17 @@ void HasHifiFuzzTest(FuzzedDataProvider& fdp)
     bool result = audioConnectedDevice->HasHifi(DeviceRoleVec[deviceRoleCount]);
 }
 
-void AudioConnectedDeviceDelConnectedDeviceFuzzTest(FuzzedDataProvider& fdp)
+void IsArmDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
+    string address = "test";
     auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
-    if (audioConnectedDevice == nullptr || DeviceTypeVec.size() == 0) {
-        return;
-    }
-    std::string networkId = "testNetworkId";
-    DeviceType deviceType = DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
-    std::string macAddress = "testMacAddress";
-    audioConnectedDevice->DelConnectedDevice(networkId, deviceType, macAddress);
-    audioConnectedDevice->DelConnectedDevice(networkId, deviceType);
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    auto desc = make_shared<AudioDeviceDescriptor>(DeviceTypeVec[deviceTypeCount], DeviceRoleVec[deviceRoleCount]);
+    desc->macAddress_ = address;
+    audioConnectedDevice->connectedDevices_.push_back(desc);
+    deviceRoleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    bool result = audioConnectedDevice->IsArmDevice(address, DeviceRoleVec[deviceRoleCount]);
 }
 
 void AudioConnectedDeviceGetAllConnectedDeviceByTypeFuzzTest(FuzzedDataProvider& fdp)
@@ -305,18 +291,17 @@ void AudioConnectedDeviceGetAllConnectedDeviceByTypeFuzzTest(FuzzedDataProvider&
     audioConnectedDevice->GetAllConnectedDeviceByType(networkId, deviceType, macAddress, deviceRole, descForCb);
 }
 
-void AudioConnectedDeviceUpdateDmDeviceMapFuzzTest(FuzzedDataProvider& fdp)
+void AudioConnectedDeviceDelConnectedDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
-    if (audioConnectedDevice == nullptr) {
+    if (audioConnectedDevice == nullptr || DeviceTypeVec.size() == 0) {
         return;
     }
-
-    DmDevice dmDevice;
-    dmDevice.deviceName_ = "testDeviceName";
-    dmDevice.networkId_ = "testNetworkId";
-    bool isConnect = GetData<uint32_t>() % NUM_2;
-    audioConnectedDevice->UpdateDmDeviceMap(std::move(dmDevice), isConnect);
+    std::string networkId = "testNetworkId";
+    DeviceType deviceType = DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
+    std::string macAddress = "testMacAddress";
+    audioConnectedDevice->DelConnectedDevice(networkId, deviceType, macAddress);
+    audioConnectedDevice->DelConnectedDevice(networkId, deviceType);
 }
 
 void AudioConnectedDeviceSetDisplayNameFuzzTest(FuzzedDataProvider& fdp)
@@ -337,6 +322,20 @@ void AudioConnectedDeviceSetDisplayNameFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->SetDisplayName(deviceName, isLocalDevice);
     std::string macAddress = "testMacAddress";
     audioConnectedDevice->SetDisplayName(macAddress, deviceName);
+}
+
+void AudioConnectedDeviceUpdateDmDeviceMapFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
+    if (audioConnectedDevice == nullptr) {
+        return;
+    }
+
+    DmDevice dmDevice;
+    dmDevice.deviceName_ = "testDeviceName";
+    dmDevice.networkId_ = "testNetworkId";
+    bool isConnect = GetData<uint32_t>() % NUM_2;
+    audioConnectedDevice->UpdateDmDeviceMap(std::move(dmDevice), isConnect);
 }
 
 void AudioConnectedDeviceUpdateDeviceDesc4DmDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -367,6 +366,18 @@ void AudioConnectedDeviceGetDevicesInnerFuzzTest(FuzzedDataProvider& fdp)
     audioConnectedDevice->GetDevicesInner(deviceFlag);
 }
 
+void AudioConnectedDeviceFindConnectedHeadsetFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
+    if (audioConnectedDevice == nullptr) {
+        return;
+    }
+
+    std::shared_ptr<AudioDeviceDescriptor> audioConnectedDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    audioConnectedDevice->connectedDevices_.push_back(audioConnectedDeviceDesc);
+    audioConnectedDevice->FindConnectedHeadset();
+}
+
 void AudioConnectedDeviceGetDevicesForGroupFuzzTest(FuzzedDataProvider& fdp)
 {
     static const vector<GroupType> testGroupType = {
@@ -383,18 +394,6 @@ void AudioConnectedDeviceGetDevicesForGroupFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioDeviceDescriptor> audioConnectedDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
     audioConnectedDevice->connectedDevices_.push_back(audioConnectedDeviceDesc);
     audioConnectedDevice->GetDevicesForGroup(type, groupId);
-}
-
-void AudioConnectedDeviceFindConnectedHeadsetFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioConnectedDevice = make_shared<AudioConnectedDevice>();
-    if (audioConnectedDevice == nullptr) {
-        return;
-    }
-
-    std::shared_ptr<AudioDeviceDescriptor> audioConnectedDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    audioConnectedDevice->connectedDevices_.push_back(audioConnectedDeviceDesc);
-    audioConnectedDevice->FindConnectedHeadset();
 }
 
 void AudioConnectedDeviceRegisterNameMonitorHelperFuzzTest(FuzzedDataProvider& fdp)

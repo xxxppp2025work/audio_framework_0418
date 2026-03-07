@@ -78,6 +78,27 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
+vector<SourceType> SourceTypeVec = {
+    SOURCE_TYPE_INVALID,
+    SOURCE_TYPE_MIC,
+    SOURCE_TYPE_VOICE_RECOGNITION,
+    SOURCE_TYPE_PLAYBACK_CAPTURE,
+    SOURCE_TYPE_WAKEUP,
+    SOURCE_TYPE_VOICE_CALL,
+    SOURCE_TYPE_VOICE_COMMUNICATION,
+    SOURCE_TYPE_ULTRASONIC,
+    SOURCE_TYPE_VIRTUAL_CAPTURE,
+    SOURCE_TYPE_VOICE_MESSAGE,
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_VOICE_TRANSCRIPTION,
+    SOURCE_TYPE_CAMCORDER,
+    SOURCE_TYPE_UNPROCESSED,
+    SOURCE_TYPE_EC,
+    SOURCE_TYPE_MIC_REF,
+    SOURCE_TYPE_LIVE,
+    SOURCE_TYPE_MAX,
+};
+
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -108,27 +129,6 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
-vector<SourceType> SourceTypeVec = {
-    SOURCE_TYPE_INVALID,
-    SOURCE_TYPE_MIC,
-    SOURCE_TYPE_VOICE_RECOGNITION,
-    SOURCE_TYPE_PLAYBACK_CAPTURE,
-    SOURCE_TYPE_WAKEUP,
-    SOURCE_TYPE_VOICE_CALL,
-    SOURCE_TYPE_VOICE_COMMUNICATION,
-    SOURCE_TYPE_ULTRASONIC,
-    SOURCE_TYPE_VIRTUAL_CAPTURE,
-    SOURCE_TYPE_VOICE_MESSAGE,
-    SOURCE_TYPE_REMOTE_CAST,
-    SOURCE_TYPE_VOICE_TRANSCRIPTION,
-    SOURCE_TYPE_CAMCORDER,
-    SOURCE_TYPE_UNPROCESSED,
-    SOURCE_TYPE_EC,
-    SOURCE_TYPE_MIC_REF,
-    SOURCE_TYPE_LIVE,
-    SOURCE_TYPE_MAX,
-};
-
 const vector<AudioDeviceUsage> AudioDeviceUsageVec = {
     MEDIA_OUTPUT_DEVICES,
     MEDIA_INPUT_DEVICES,
@@ -155,20 +155,6 @@ void RegisterTrackerFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void HandleAudioCaptureStateFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    int32_t modeCount = static_cast<int32_t>(AudioMode::AUDIO_MODE_RECORD) + 1;
-    AudioMode mode = static_cast<AudioMode>(GetData<uint8_t>() % modeCount);
-    AudioStreamChangeInfo streamChangeInfo;
-    int32_t capturerStateCount = static_cast<int32_t>(CapturerState::CAPTURER_PAUSED) + 1;
-    streamChangeInfo.audioCapturerChangeInfo.capturerState =
-        static_cast<CapturerState>(GetData<uint8_t>() % capturerStateCount);
-    uint32_t sourceTypeCount = GetData<uint32_t>() % SourceTypeVec.size();
-    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SourceTypeVec[sourceTypeCount];
-    OnStop();
-}
-
 void SendA2dpConnectedWhileRunningFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
@@ -180,11 +166,17 @@ void SendA2dpConnectedWhileRunningFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void RegisteredTrackerClientDiedFuzzTest(FuzzedDataProvider& fdp)
+void HandleAudioCaptureStateFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    int32_t uidCount = static_cast<int32_t>(AudioPipeType::PIPE_TYPE_OUT_VOIP) + 1;
-    pid_t uid = static_cast<pid_t>(GetData<uint8_t>() % uidCount);
+    int32_t modeCount = static_cast<int32_t>(AudioMode::AUDIO_MODE_RECORD) + 1;
+    AudioMode mode = static_cast<AudioMode>(GetData<uint8_t>() % modeCount);
+    AudioStreamChangeInfo streamChangeInfo;
+    int32_t capturerStateCount = static_cast<int32_t>(CapturerState::CAPTURER_PAUSED) + 1;
+    streamChangeInfo.audioCapturerChangeInfo.capturerState =
+        static_cast<CapturerState>(GetData<uint8_t>() % capturerStateCount);
+    uint32_t sourceTypeCount = GetData<uint32_t>() % SourceTypeVec.size();
+    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SourceTypeVec[sourceTypeCount];
     OnStop();
 }
 
@@ -201,14 +193,11 @@ void UpdateTrackerFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void GetCurrentRendererChangeInfosFuzzTest(FuzzedDataProvider& fdp)
+void RegisteredTrackerClientDiedFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos = {
-        std::make_shared<AudioRendererChangeInfo>()
-    };
-    bool hasBTPermission = GetData<uint32_t>() % NUM_2;
-    bool hasSystemPermission = GetData<uint32_t>() % NUM_2;
+    int32_t uidCount = static_cast<int32_t>(AudioPipeType::PIPE_TYPE_OUT_VOIP) + 1;
+    pid_t uid = static_cast<pid_t>(GetData<uint8_t>() % uidCount);
     OnStop();
 }
 
@@ -225,6 +214,17 @@ void OnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void GetCurrentRendererChangeInfosFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos = {
+        std::make_shared<AudioRendererChangeInfo>()
+    };
+    bool hasBTPermission = GetData<uint32_t>() % NUM_2;
+    bool hasSystemPermission = GetData<uint32_t>() % NUM_2;
+    OnStop();
+}
+
 void GetVolumeGroupInfosFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
@@ -237,18 +237,6 @@ void SetAudioSceneFuzzTest(FuzzedDataProvider& fdp)
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
     int32_t audioSceneCount = static_cast<int32_t>(AudioScene::AUDIO_SCENE_MAX - AudioScene::AUDIO_SCENE_INVALID) + 1;
     AudioScene audioScene = static_cast<AudioScene>(GetData<uint8_t>() % audioSceneCount - 1);
-    OnStop();
-}
-
-void AudioDeviceLockGetPreferredOutputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    if (audioDeviceLock == nullptr) {
-        return;
-    }
-    AudioRendererInfo rendererInfo;
-    std::string networkId = "test_network_id";
-    audioDeviceLock->GetPreferredOutputDeviceDescriptors(rendererInfo, networkId);
     OnStop();
 }
 
@@ -274,6 +262,18 @@ void AudioDeviceLockGetDevicesFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void AudioDeviceLockGetPreferredOutputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
+    if (audioDeviceLock == nullptr) {
+        return;
+    }
+    AudioRendererInfo rendererInfo;
+    std::string networkId = "test_network_id";
+    audioDeviceLock->GetPreferredOutputDeviceDescriptors(rendererInfo, networkId);
+    OnStop();
+}
+
 void AudioDeviceLockGetPreferredInputDeviceDescriptorsFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
@@ -283,6 +283,18 @@ void AudioDeviceLockGetPreferredInputDeviceDescriptorsFuzzTest(FuzzedDataProvide
     AudioCapturerInfo captureInfo;
     std::string networkId = "test_network_id";
     audioDeviceLock->GetPreferredInputDeviceDescriptors(captureInfo, networkId);
+    OnStop();
+}
+
+void AudioDeviceLockUpdateAppVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
+    if (audioDeviceLock == nullptr) {
+        return;
+    }
+    int32_t appUid = GetData<int32_t>();
+    int32_t volume = GetData<int32_t>();
+    audioDeviceLock->UpdateAppVolume(appUid, volume);
     OnStop();
 }
 
@@ -305,18 +317,6 @@ void AudioDeviceLockOnDeviceInfoUpdatedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void AudioDeviceLockUpdateAppVolumeFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    if (audioDeviceLock == nullptr) {
-        return;
-    }
-    int32_t appUid = GetData<int32_t>();
-    int32_t volume = GetData<int32_t>();
-    audioDeviceLock->UpdateAppVolume(appUid, volume);
-    OnStop();
-}
-
 void AudioDeviceLockOnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
@@ -327,6 +327,18 @@ void AudioDeviceLockOnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
     DStatusInfo statusInfo;
     bool isStop = GetData<uint32_t>() % NUM_2;
     audioDeviceLock->OnDeviceStatusUpdated(statusInfo, isStop);
+    OnStop();
+}
+
+void AudioDeviceLockGetExcludedDevicesFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
+    if (audioDeviceLock == nullptr || AudioDeviceUsageVec.size() == 0) {
+        return;
+    }
+
+    AudioDeviceUsage audioDevUsage = AudioDeviceUsageVec[GetData<uint32_t>() % AudioDeviceUsageVec.size()];
+    audioDeviceLock->GetExcludedDevices(audioDevUsage);
     OnStop();
 }
 
@@ -353,18 +365,6 @@ void AudioDeviceLockUpdateSpatializationSupportedFuzzTest(FuzzedDataProvider& fd
     std::string macAddress = "test_mac_address";
     bool support = GetData<uint32_t>() % NUM_2;
     audioDeviceLock->UpdateSpatializationSupported(macAddress, support);
-    OnStop();
-}
-
-void AudioDeviceLockGetExcludedDevicesFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioDeviceLock = std::make_shared<AudioDeviceLock>();
-    if (audioDeviceLock == nullptr || AudioDeviceUsageVec.size() == 0) {
-        return;
-    }
-
-    AudioDeviceUsage audioDevUsage = AudioDeviceUsageVec[GetData<uint32_t>() % AudioDeviceUsageVec.size()];
-    audioDeviceLock->GetExcludedDevices(audioDevUsage);
     OnStop();
 }
 

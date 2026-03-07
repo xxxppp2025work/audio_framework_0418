@@ -74,11 +74,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void OnStop()
-{
-    Bluetooth::BluetoothHost::GetDefaultHost().Close();
-}
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -109,15 +104,9 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
-void OffloadStopPlayingFuzzTest(FuzzedDataProvider& fdp)
+void OnStop()
 {
-    manager->Init();
-    constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
-    BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
-    manager->SetA2dpOffloadFlag(state);
-    std::vector<int32_t> sessionIds = {1, 2, 3};
-    manager->OffloadStopPlaying(sessionIds);
-    OnStop();
+    Bluetooth::BluetoothHost::GetDefaultHost().Close();
 }
 
 void OffloadStartPlayingFuzzTest(FuzzedDataProvider& fdp)
@@ -136,6 +125,17 @@ void OffloadStartPlayingFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void OffloadStopPlayingFuzzTest(FuzzedDataProvider& fdp)
+{
+    manager->Init();
+    constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
+    BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
+    manager->SetA2dpOffloadFlag(state);
+    std::vector<int32_t> sessionIds = {1, 2, 3};
+    manager->OffloadStopPlaying(sessionIds);
+    OnStop();
+}
+
 void HandleA2dpDeviceOutOffloadFuzzTest(FuzzedDataProvider& fdp)
 {
     manager->Init();
@@ -148,6 +148,28 @@ void HandleA2dpDeviceOutOffloadFuzzTest(FuzzedDataProvider& fdp)
     deviceDescriptor.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     std::vector<int32_t> allRunningSessions = {1};
     manager->HandleA2dpDeviceOutOffload(a2dpOffloadFlag, allRunningSessions);
+    OnStop();
+}
+
+void HandleA2dpDeviceInOffloadFuzzTest(FuzzedDataProvider& fdp)
+{
+    manager->Init();
+    constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
+    BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
+    manager->SetA2dpOffloadFlag(state);
+    AudioDeviceDescriptor deviceDescriptor;
+    deviceDescriptor.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    manager->audioActiveDevice_.SetCurrentOutputDevice(deviceDescriptor);
+    constexpr int32_t currentOffloadConnectionStateCount =
+        static_cast<int32_t>(A2dpOffloadConnectionState::CONNECTION_STATUS_TIMEOUT) + 1;
+    A2dpOffloadConnectionState currentOffloadConnectionState =
+        static_cast<A2dpOffloadConnectionState>(GetData<int32_t>() % currentOffloadConnectionStateCount);
+    manager->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
+    constexpr int32_t a2dpOffloadFlagCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
+    BluetoothOffloadState a2dpOffloadFlag =
+        static_cast<BluetoothOffloadState>(GetData<int32_t>() % a2dpOffloadFlagCount);
+    std::vector<int32_t> allRunningSessions = {1};
+    manager->HandleA2dpDeviceInOffload(a2dpOffloadFlag, allRunningSessions);
     OnStop();
 }
 
@@ -173,28 +195,6 @@ void OnA2dpPlayingStateChangedFuzzTest(FuzzedDataProvider& fdp)
         static_cast<A2dpOffloadConnectionState>(GetData<uint8_t>() % currentOffloadConnectionStateCount);
     manager->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
     manager->OnA2dpPlayingStateChanged(deviceAddress, playingState);
-    OnStop();
-}
-
-void HandleA2dpDeviceInOffloadFuzzTest(FuzzedDataProvider& fdp)
-{
-    manager->Init();
-    constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
-    BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
-    manager->SetA2dpOffloadFlag(state);
-    AudioDeviceDescriptor deviceDescriptor;
-    deviceDescriptor.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    manager->audioActiveDevice_.SetCurrentOutputDevice(deviceDescriptor);
-    constexpr int32_t currentOffloadConnectionStateCount =
-        static_cast<int32_t>(A2dpOffloadConnectionState::CONNECTION_STATUS_TIMEOUT) + 1;
-    A2dpOffloadConnectionState currentOffloadConnectionState =
-        static_cast<A2dpOffloadConnectionState>(GetData<int32_t>() % currentOffloadConnectionStateCount);
-    manager->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
-    constexpr int32_t a2dpOffloadFlagCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
-    BluetoothOffloadState a2dpOffloadFlag =
-        static_cast<BluetoothOffloadState>(GetData<int32_t>() % a2dpOffloadFlagCount);
-    std::vector<int32_t> allRunningSessions = {1};
-    manager->HandleA2dpDeviceInOffload(a2dpOffloadFlag, allRunningSessions);
     OnStop();
 }
 

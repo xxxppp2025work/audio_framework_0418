@@ -88,12 +88,6 @@ void GetEcChannelsFuzzTest(FuzzedDataProvider& fdp)
     ecManager.GetEcChannels(halName, outModuleInfo);
 }
 
-void CloseNormalSourceFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.CloseNormalSource();
-}
-
 void GetEcFormatFuzzTest(FuzzedDataProvider& fdp)
 {
     std::vector<const char*> deviceList = {
@@ -111,13 +105,10 @@ void GetEcFormatFuzzTest(FuzzedDataProvider& fdp)
     ecManager.GetEcFormat(halName, outModuleInfo);
 }
 
-void UpdatePrimaryMicModuleInfoFuzzTest(FuzzedDataProvider& fdp)
+void CloseNormalSourceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    SourceType source = g_fuzzUtils.GetData<SourceType>();
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
-    CHECK_AND_RETURN(pipeInfo != nullptr);
-    ecManager.UpdatePrimaryMicModuleInfo(pipeInfo, source);
+    ecManager.CloseNormalSource();
 }
 
 void UpdateEnhanceEffectStateFuzzTest(FuzzedDataProvider& fdp)
@@ -127,16 +118,13 @@ void UpdateEnhanceEffectStateFuzzTest(FuzzedDataProvider& fdp)
     ecManager.UpdateEnhanceEffectState(source);
 }
 
-void GetPipeNameByDeviceForEcFuzzTest(FuzzedDataProvider& fdp)
+void UpdatePrimaryMicModuleInfoFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::vector<string> roleList = {
-        "source",
-        "role_source",
-    };
-    size_t index = g_fuzzUtils.GetData<size_t>() % roleList.size();
-    DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetPipeNameByDeviceForEc(roleList[index], deviceType);
+    SourceType source = g_fuzzUtils.GetData<SourceType>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    ecManager.UpdatePrimaryMicModuleInfo(pipeInfo, source);
 }
 
 void UpdateStreamCommonInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -151,12 +139,16 @@ void UpdateStreamCommonInfoFuzzTest(FuzzedDataProvider& fdp)
     ecManager.UpdateStreamCommonInfo(moduleInfo, targetInfo, sourceType);
 }
 
-void GetEcTypeFuzzTest(FuzzedDataProvider& fdp)
+void GetPipeNameByDeviceForEcFuzzTest(FuzzedDataProvider& fdp)
 {
-    DeviceType inputDevice = g_fuzzUtils.GetData<DeviceType>();
-    DeviceType outputDevice = g_fuzzUtils.GetData<DeviceType>();
+    std::vector<string> roleList = {
+        "source",
+        "role_source",
+    };
+    size_t index = g_fuzzUtils.GetData<size_t>() % roleList.size();
+    DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetEcType(inputDevice, outputDevice);
+    ecManager.GetPipeNameByDeviceForEc(roleList[index], deviceType);
 }
 
 void GetPipeInfoByDeviceTypeForEcFuzzTest(FuzzedDataProvider& fdp)
@@ -173,14 +165,12 @@ void GetPipeInfoByDeviceTypeForEcFuzzTest(FuzzedDataProvider& fdp)
     ecManager.GetPipeInfoByDeviceTypeForEc(roleList[index], deviceType, pipeInfo);
 }
 
-void ShouldOpenMicRefFuzzTest(FuzzedDataProvider& fdp)
+void GetEcTypeFuzzTest(FuzzedDataProvider& fdp)
 {
+    DeviceType inputDevice = g_fuzzUtils.GetData<DeviceType>();
+    DeviceType outputDevice = g_fuzzUtils.GetData<DeviceType>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    SourceType source = g_fuzzUtils.GetData<SourceType>();
-    int32_t ecEnableState = 0;
-    int32_t micRefEnableState = g_fuzzUtils.GetData<bool>();
-    ecManager.Init(ecEnableState, micRefEnableState);
-    ecManager.ShouldOpenMicRef(source);
+    ecManager.GetEcType(inputDevice, outputDevice);
 }
 
 void UpdateAudioEcInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -192,6 +182,16 @@ void UpdateAudioEcInfoFuzzTest(FuzzedDataProvider& fdp)
     int32_t micRefEnableState = 0;
     ecManager.Init(ecEnableState, micRefEnableState);
     ecManager.UpdateAudioEcInfo(inputDevice, outputDevice);
+}
+
+void ShouldOpenMicRefFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    SourceType source = g_fuzzUtils.GetData<SourceType>();
+    int32_t ecEnableState = 0;
+    int32_t micRefEnableState = g_fuzzUtils.GetData<bool>();
+    ecManager.Init(ecEnableState, micRefEnableState);
+    ecManager.ShouldOpenMicRef(source);
 }
 
 void GetAudioEcInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -210,14 +210,6 @@ void PresetArmIdleInputFuzzTest(FuzzedDataProvider& fdp)
     ecManager.PresetArmIdleInput(deviceDesc);
 }
 
-void CloseUsbArmDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioDeviceDescriptor device;
-    device.deviceRole_ = g_fuzzUtils.GetData<DeviceRole>();
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.CloseUsbArmDevice(device);
-}
-
 void ActivateArmDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
@@ -225,6 +217,14 @@ void ActivateArmDeviceFuzzTest(FuzzedDataProvider& fdp)
     ecManager.Init(ecEnableState, 0);
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
     ecManager.ActivateArmDevice(deviceDesc);
+}
+
+void CloseUsbArmDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceDescriptor device;
+    device.deviceRole_ = g_fuzzUtils.GetData<DeviceRole>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.CloseUsbArmDevice(device);
 }
 
 void UpdateArmModuleInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -248,13 +248,6 @@ void UpdateArmModuleInfoFuzzTest(FuzzedDataProvider& fdp)
     ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo);
 }
 
-void ReloadSourceForSessionFuzzTest(FuzzedDataProvider& fdp)
-{
-    SessionInfo sessionInfo;
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.ReloadSourceForSession(sessionInfo);
-}
-
 void GetTargetSourceTypeAndMatchingFlagFuzzTest(FuzzedDataProvider& fdp)
 {
     SourceType source = g_fuzzUtils.GetData<SourceType>();
@@ -262,6 +255,13 @@ void GetTargetSourceTypeAndMatchingFlagFuzzTest(FuzzedDataProvider& fdp)
     bool useMatchingPropInfo = g_fuzzUtils.GetData<bool>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     ecManager.GetTargetSourceTypeAndMatchingFlag(source, targetSource, useMatchingPropInfo);
+}
+
+void ReloadSourceForSessionFuzzTest(FuzzedDataProvider& fdp)
+{
+    SessionInfo sessionInfo;
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.ReloadSourceForSession(sessionInfo);
 }
 
 void FetchTargetInfoForSessionAddFuzzTest(FuzzedDataProvider& fdp)
@@ -287,17 +287,17 @@ void FetchTargetInfoForSessionAddFuzzTest(FuzzedDataProvider& fdp)
     ecManager.FetchTargetInfoForSessionAdd(sessionInfo, targetInfo, targetSourceType);
 }
 
-void GetSourceOpenedFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetSourceOpened();
-}
-
 void SetDpSinkModuleInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioModuleInfo moduleInfo;
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     ecManager.SetDpSinkModuleInfo(moduleInfo);
+}
+
+void GetSourceOpenedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetSourceOpened();
 }
 
 void GetMicRefFeatureEnableFuzzTest(FuzzedDataProvider& fdp)
@@ -318,12 +318,6 @@ void GetHalNameForDeviceFuzzTest(FuzzedDataProvider& fdp)
     ecManager.GetHalNameForDevice(roleList[index], deviceType);
 }
 
-void GetOpenedNormalSourceSessionIdFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetOpenedNormalSourceSessionId();
-}
-
 void PrepareNormalSourceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
@@ -332,6 +326,12 @@ void PrepareNormalSourceFuzzTest(FuzzedDataProvider& fdp)
     CHECK_AND_RETURN(streamDesc != nullptr);
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     ecManager.PrepareNormalSource(pipeInfo, streamDesc);
+}
+
+void GetOpenedNormalSourceSessionIdFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetOpenedNormalSourceSessionId();
 }
 
 void ReloadNormalSourceFuzzTest(FuzzedDataProvider& fdp)
