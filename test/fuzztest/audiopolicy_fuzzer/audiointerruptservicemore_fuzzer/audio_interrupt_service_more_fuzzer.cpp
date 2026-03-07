@@ -108,6 +108,17 @@ void AudioFuzzTestGetPermission()
     }
 }
 
+void MoreFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    interruptService->GetAudioServerProxy();
+    interruptService->WriteServiceStartupError();
+
+    int32_t pid = GetData<int32_t>();
+    interruptService->OnSessionTimeout(pid);
+    interruptService->HandleSessionTimeOutEvent(pid);
+}
+
 void AddAudioSessionFuzzTest(FuzzedDataProvider& fdp)
 {
     int32_t sessionStrategy = 0;
@@ -126,24 +137,6 @@ void AddAudioSessionFuzzTest(FuzzedDataProvider& fdp)
     interruptService->CanMixForActiveSession(incomingInterrupt, activeInterrupt, focusEntry);
     interruptService->IsIncomingStreamLowPriority(focusEntry);
     interruptService->IsActiveStreamLowPriority(focusEntry);
-}
-
-void MoreFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    interruptService->GetAudioServerProxy();
-    interruptService->WriteServiceStartupError();
-
-    int32_t pid = GetData<int32_t>();
-    interruptService->OnSessionTimeout(pid);
-    interruptService->HandleSessionTimeOutEvent(pid);
-}
-
-void ClearAudioFocusInfoListOnAccountsChangedFuzzTest(FuzzedDataProvider& fdp)
-{
-    int id = GetData<int>();
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    interruptService->ClearAudioFocusInfoListOnAccountsChanged(id, 1);
 }
 
 void AddSetAudioManagerInterruptCallbackFuzzTest(FuzzedDataProvider& fdp)
@@ -165,6 +158,14 @@ void AddSetAudioManagerInterruptCallbackFuzzTest(FuzzedDataProvider& fdp)
     uint32_t uid = GetData<uint32_t>();
     interruptService->SetAudioInterruptCallback(zoneId, sessionId, object, uid);
 }
+
+void ClearAudioFocusInfoListOnAccountsChangedFuzzTest(FuzzedDataProvider& fdp)
+{
+    int id = GetData<int>();
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    interruptService->ClearAudioFocusInfoListOnAccountsChanged(id, 1);
+}
+
 
 void Test(FuzzedDataProvider& fdp)
 {

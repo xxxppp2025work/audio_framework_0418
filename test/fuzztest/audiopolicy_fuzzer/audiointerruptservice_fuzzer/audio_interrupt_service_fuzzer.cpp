@@ -96,6 +96,23 @@ void SetCallbackHandlerFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->SetCallbackHandler(handler);
 }
 
+void SetAudioManagerInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    
+    MessageParcel data;
+    data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
+    data.WriteBuffer(rawData, size);
+    data.RewindRead(0);
+
+    sptr<IRemoteObject> object = data.ReadRemoteObject();
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+
+    interruptService->SetAudioManagerInterruptCallback(object);
+}
+
 void ActivateAudioInterruptFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -113,21 +130,21 @@ void ActivateAudioInterruptFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->ActivateAudioInterrupt(zoneId, audioInterrupt);
 }
 
-void SetAudioManagerInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
+void DeactivateAudioInterruptFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
         return;
     }
     
-    MessageParcel data;
-    data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
-    data.WriteBuffer(rawData, size);
-    data.RewindRead(0);
-
-    sptr<IRemoteObject> object = data.ReadRemoteObject();
     std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
 
-    interruptService->SetAudioManagerInterruptCallback(object);
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    audioInterrupt.contentType = *reinterpret_cast<const ContentType *>(rawData);
+    audioInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
+    audioInterrupt.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
+
+    interruptService->DeactivateAudioInterrupt(zoneId, audioInterrupt);
 }
 
 void CreateAudioInterruptZoneFuzzTest(const uint8_t *rawData, size_t size)
@@ -150,23 +167,6 @@ void CreateAudioInterruptZoneFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->CreateAudioInterruptZone(zoneId, context);
 }
 
-void DeactivateAudioInterruptFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    audioInterrupt.contentType = *reinterpret_cast<const ContentType *>(rawData);
-    audioInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
-    audioInterrupt.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
-
-    interruptService->DeactivateAudioInterrupt(zoneId, audioInterrupt);
-}
-
 void ReleaseAudioInterruptZoneFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -183,19 +183,6 @@ void ReleaseAudioInterruptZoneFuzzTest(const uint8_t *rawData, size_t size)
     };
 
     interruptService->ReleaseAudioInterruptZone(zoneId, getZoneFunc);
-}
-
-void GetStreamInFocusFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-
-    interruptService->GetStreamInFocus(zoneId);
 }
 
 void RemoveAudioInterruptZonePidsFuzzTest(const uint8_t *rawData, size_t size)
@@ -221,6 +208,19 @@ void RemoveAudioInterruptZonePidsFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->MigrateAudioInterruptZone(zoneId, getZoneFunc);
 }
 
+void GetStreamInFocusFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+
+    interruptService->GetStreamInFocus(zoneId);
+}
+
 void GetSessionInfoInFocusFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -236,23 +236,6 @@ void GetSessionInfoInFocusFuzzTest(const uint8_t *rawData, size_t size)
     audioInterrupt.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
 
     interruptService->GetSessionInfoInFocus(audioInterrupt, zoneId);
-}
-
-void RequestAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-
-    int32_t clientId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    audioInterrupt.contentType = *reinterpret_cast<const ContentType *>(rawData);
-    audioInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
-    audioInterrupt.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
-
-    interruptService->RequestAudioFocus(clientId, audioInterrupt);
 }
 
 void DispatchInterruptEventWithStreamIdFuzzTest(const uint8_t *rawData, size_t size)
@@ -271,6 +254,23 @@ void DispatchInterruptEventWithStreamIdFuzzTest(const uint8_t *rawData, size_t s
     interruptEvent.duckVolume = 0;
 
     interruptService->DispatchInterruptEventWithStreamId(sessionId, interruptEvent);
+}
+
+void RequestAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+
+    int32_t clientId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    audioInterrupt.contentType = *reinterpret_cast<const ContentType *>(rawData);
+    audioInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
+    audioInterrupt.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
+
+    interruptService->RequestAudioFocus(clientId, audioInterrupt);
 }
 
 void AbandonAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
@@ -348,6 +348,24 @@ void AddAudioInterruptZonePidsFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->MigrateAudioInterruptZone(zoneId, getZoneFunc);
 }
 
+void UpdateAudioSceneFromInterruptFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    MessageParcel data;
+    data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
+    data.WriteBuffer(rawData, size);
+    data.RewindRead(0);
+    AudioScene audioScene = *reinterpret_cast<const AudioScene *>(rawData);
+    AudioInterruptChangeType changeType = *reinterpret_cast<const AudioInterruptChangeType *>(rawData);
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+
+    interruptService->UpdateAudioSceneFromInterrupt(audioScene, changeType);
+}
+
 void AudioInterruptServiceActivateAudioSessionFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -366,22 +384,20 @@ void AudioInterruptServiceActivateAudioSessionFuzzTest(const uint8_t *rawData, s
     interruptService->ActivateAudioSession(zoneId, callerPid, strategy);
 }
 
-void UpdateAudioSceneFromInterruptFuzzTest(const uint8_t *rawData, size_t size)
+void AudioInterruptServiceIsSessionNeedToFetchOutputDeviceFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
         return;
     }
 
-    MessageParcel data;
-    data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
-    data.WriteBuffer(rawData, size);
-    data.RewindRead(0);
-    AudioScene audioScene = *reinterpret_cast<const AudioScene *>(rawData);
-    AudioInterruptChangeType changeType = *reinterpret_cast<const AudioInterruptChangeType *>(rawData);
-
     std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
 
-    interruptService->UpdateAudioSceneFromInterrupt(audioScene, changeType);
+    int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
+    AudioSessionServiceBuilder(interruptService, callerPid);
+    interruptService->sessionService_.IsSessionNeedToFetchOutputDevice(callerPid);
 }
 
 void AudioInterruptServiceSetAudioSessionSceneFuzzTest(const uint8_t *rawData, size_t size)
@@ -401,22 +417,6 @@ void AudioInterruptServiceSetAudioSessionSceneFuzzTest(const uint8_t *rawData, s
     interruptService->SetAudioSessionScene(callerPid, scene);
 }
 
-void AudioInterruptServiceIsSessionNeedToFetchOutputDeviceFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-
-    int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
-    AudioSessionServiceBuilder(interruptService, callerPid);
-    interruptService->sessionService_.IsSessionNeedToFetchOutputDevice(callerPid);
-}
-
 void AudioInterruptServiceAddActiveInterruptToSessionFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -431,22 +431,6 @@ void AudioInterruptServiceAddActiveInterruptToSessionFuzzTest(const uint8_t *raw
     int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
     AudioSessionServiceBuilder(interruptService, callerPid);
     interruptService->AddActiveInterruptToSession(callerPid);
-}
-
-void AudioInterruptServiceRemovePlaceholderInterruptForSessionFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
-    AudioSessionServiceBuilder(interruptService, callerPid);
-    bool isSessionTimeout = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
-    interruptService->RemovePlaceholderInterruptForSession(callerPid, isSessionTimeout);
 }
 
 void AudioInterruptServiceDeactivateAudioSessionFuzzTest(const uint8_t *rawData, size_t size)
@@ -467,6 +451,22 @@ void AudioInterruptServiceDeactivateAudioSessionFuzzTest(const uint8_t *rawData,
     interruptService->DeactivateAudioSession(zoneId, callerPid);
 }
 
+void AudioInterruptServiceRemovePlaceholderInterruptForSessionFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
+    AudioSessionServiceBuilder(interruptService, callerPid);
+    bool isSessionTimeout = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    interruptService->RemovePlaceholderInterruptForSession(callerPid, isSessionTimeout);
+}
+
 void AudioInterruptServiceIsAudioSessionActivatedFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -481,27 +481,6 @@ void AudioInterruptServiceIsAudioSessionActivatedFuzzTest(const uint8_t *rawData
     int32_t callerPid = *reinterpret_cast<const int32_t *>(rawData);
     AudioSessionServiceBuilder(interruptService, callerPid);
     interruptService->IsAudioSessionActivated(callerPid);
-}
-
-void AudioInterruptServiceCanMixForSessionFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    AudioInterrupt incomingInterrupt;
-    AudioInterrupt activeInterrupt;
-    incomingInterrupt.audioFocusType.sourceType = SOURCE_TYPE_MIC;
-    activeInterrupt.audioFocusType.sourceType = SOURCE_TYPE_MIC;
-    activeInterrupt.audioFocusType.streamType = STREAM_DEFAULT;
-    incomingInterrupt.audioFocusType.streamType = STREAM_DEFAULT;
-    AudioFocusEntry focusEntry;
-    focusEntry.isReject = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
-    interruptService->CanMixForSession(incomingInterrupt, activeInterrupt, focusEntry);
 }
 
 void AudioInterruptServiceIsCanMixInterruptFuzzTest(const uint8_t *rawData, size_t size)
@@ -532,6 +511,27 @@ void AudioInterruptServiceIsCanMixInterruptFuzzTest(const uint8_t *rawData, size
     }
 
     interruptService->IsCanMixInterrupt(incomingInterrupt, activeInterrupt);
+}
+
+void AudioInterruptServiceCanMixForSessionFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    AudioInterrupt incomingInterrupt;
+    AudioInterrupt activeInterrupt;
+    incomingInterrupt.audioFocusType.sourceType = SOURCE_TYPE_MIC;
+    activeInterrupt.audioFocusType.sourceType = SOURCE_TYPE_MIC;
+    activeInterrupt.audioFocusType.streamType = STREAM_DEFAULT;
+    incomingInterrupt.audioFocusType.streamType = STREAM_DEFAULT;
+    AudioFocusEntry focusEntry;
+    focusEntry.isReject = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    interruptService->CanMixForSession(incomingInterrupt, activeInterrupt, focusEntry);
 }
 
 void AudioInterruptServiceCanMixForIncomingSessionFuzzTest(const uint8_t *rawData, size_t size)
@@ -579,21 +579,6 @@ void AudioInterruptServiceIsIncomingStreamLowPriorityFuzzTest(const uint8_t *raw
     interruptService->IsIncomingStreamLowPriority(focusEntry);
 }
 
-void AudioInterruptServiceUnsetAudioManagerInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioPolicyServerHandler> handler = DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
-    interruptService->SetCallbackHandler(handler);
-    interruptService->UnsetAudioManagerInterruptCallback();
-}
-
 void AudioInterruptServiceIsActiveStreamLowPriorityFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -615,7 +600,7 @@ void AudioInterruptServiceIsActiveStreamLowPriorityFuzzTest(const uint8_t *rawDa
     interruptService->IsActiveStreamLowPriority(focusEntry);
 }
 
-void AudioInterruptServiceAbandonAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
+void AudioInterruptServiceUnsetAudioManagerInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
         return;
@@ -625,10 +610,9 @@ void AudioInterruptServiceAbandonAudioFocusFuzzTest(const uint8_t *rawData, size
     if (interruptService == nullptr) {
         return;
     }
-    int32_t clientId = *reinterpret_cast<const int32_t *>(rawData);
-    interruptService->clientOnFocus_ = clientId;
-    AudioInterrupt audioInterrupt;
-    interruptService->AbandonAudioFocus(clientId, audioInterrupt);
+    std::shared_ptr<AudioPolicyServerHandler> handler = DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
+    interruptService->SetCallbackHandler(handler);
+    interruptService->UnsetAudioManagerInterruptCallback();
 }
 
 void AudioInterruptServiceRequestAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
@@ -650,6 +634,22 @@ void AudioInterruptServiceRequestAudioFocusFuzzTest(const uint8_t *rawData, size
     AudioInterrupt audioInterrupt;
 
     interruptService->RequestAudioFocus(clientId, audioInterrupt);
+}
+
+void AudioInterruptServiceAbandonAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    int32_t clientId = *reinterpret_cast<const int32_t *>(rawData);
+    interruptService->clientOnFocus_ = clientId;
+    AudioInterrupt audioInterrupt;
+    interruptService->AbandonAudioFocus(clientId, audioInterrupt);
 }
 
 void AudioInterruptServiceUnsetAudioInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
@@ -692,6 +692,23 @@ void AudioInterruptServiceAudioInterruptIsActiveInFocusListFuzzTest(const uint8_
     interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
 
     interruptService->AudioInterruptIsActiveInFocusList(zoneId, incomingStreamId);
+}
+
+void AudioInterruptServiceHandleAppStreamTypeFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    AudioInterrupt audioInterrupt;
+    audioInterrupt.pid = *reinterpret_cast<const int32_t *>(rawData);
+
+    AudioSessionServiceBuilder(interruptService, audioInterrupt.pid);
+    interruptService->HandleAppStreamType(0, audioInterrupt);
 }
 
 void AudioInterruptServiceActivateAudioInterruptFuzzTest(const uint8_t *rawData, size_t size)
@@ -746,23 +763,6 @@ void AudioInterruptServicePrintLogsOfFocusStrategyBaseMusicFuzzTest(const uint8_
     interruptService->PrintLogsOfFocusStrategyBaseMusic(audioInterrupt);
 }
 
-void AudioInterruptServiceHandleAppStreamTypeFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    AudioInterrupt audioInterrupt;
-    audioInterrupt.pid = *reinterpret_cast<const int32_t *>(rawData);
-
-    AudioSessionServiceBuilder(interruptService, audioInterrupt.pid);
-    interruptService->HandleAppStreamType(0, audioInterrupt);
-}
-
 void AudioInterruptServiceClearAudioFocusInfoListFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -801,6 +801,25 @@ void AudioInterruptServiceActivatePreemptModeFuzzTest(const uint8_t *rawData, si
     interruptService->DeactivatePreemptMode();
 }
 
+void AudioInterruptServiceInjectInterruptToAudioZoneFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
+    if (interruptService == nullptr || zone == nullptr) {
+        return;
+    }
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
+    AudioFocusList interrupts;
+    interrupts.emplace_back(audioFocusInfo);
+    interruptService->InjectInterruptToAudioZone(zoneId, interrupts);
+}
+
 void AudioInterruptServiceGetAudioFocusInfoListFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -821,25 +840,6 @@ void AudioInterruptServiceGetAudioFocusInfoListFuzzTest(const uint8_t *rawData, 
     interruptService->GetAudioFocusInfoList(zoneId, deviceTag, interrupts);
 }
 
-void AudioInterruptServiceInjectInterruptToAudioZoneFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
-    if (interruptService == nullptr || zone == nullptr) {
-        return;
-    }
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
-    AudioFocusList interrupts;
-    interrupts.emplace_back(audioFocusInfo);
-    interruptService->InjectInterruptToAudioZone(zoneId, interrupts);
-}
-
 void AudioInterruptServiceGetStreamInFocusByUidFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -858,6 +858,27 @@ void AudioInterruptServiceGetStreamInFocusByUidFuzzTest(const uint8_t *rawData, 
     zone->audioFocusInfoList.emplace_back(audioFocusInfo);
     interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
     interruptService->GetStreamInFocusByUid(uid, zoneId);
+}
+
+void AudioInterruptServiceGetSessionInfoInFocusFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
+    if (interruptService == nullptr || zone == nullptr) {
+        return;
+    }
+    int32_t uid = *reinterpret_cast<const int32_t *>(rawData);
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
+    zone->audioFocusInfoList.emplace_back(audioFocusInfo);
+    interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
+    AudioInterrupt interrupt;
+    interruptService->GetSessionInfoInFocus(interrupt, zoneId);
 }
 
 void AudioInterruptServiceIsSameAppInShareModeFuzzTest(const uint8_t *rawData, size_t size)
@@ -891,27 +912,6 @@ void AudioInterruptServiceIsSameAppInShareModeFuzzTest(const uint8_t *rawData, s
     interruptService->IsSameAppInShareMode(incomingInterrupt, activeInterrupt);
 }
 
-void AudioInterruptServiceGetSessionInfoInFocusFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
-    if (interruptService == nullptr || zone == nullptr) {
-        return;
-    }
-    int32_t uid = *reinterpret_cast<const int32_t *>(rawData);
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
-    zone->audioFocusInfoList.emplace_back(audioFocusInfo);
-    interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
-    AudioInterrupt interrupt;
-    interruptService->GetSessionInfoInFocus(interrupt, zoneId);
-}
-
 void AudioInterruptServiceUpdateHintTypeForExistingSessionFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -937,28 +937,6 @@ void AudioInterruptServiceUpdateHintTypeForExistingSessionFuzzTest(const uint8_t
     interruptService->UpdateHintTypeForExistingSession(incomingInterrupt, focusEntry);
 }
 
-void AudioInterruptServiceProcessActiveInterruptFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    std::shared_ptr<AudioInterruptZone> audioInterruptZone = make_shared<AudioInterruptZone>();
-    if (interruptService == nullptr || audioInterruptZone == nullptr) {
-        return;
-    }
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    audioInterrupt.pid = zoneId;
-    audioInterrupt.isAudioSessionInterrupt = *reinterpret_cast<const bool *>(rawData);
-    interruptService->zonesMap_.insert({zoneId, audioInterruptZone});
-    audioInterruptZone->audioFocusInfoList.push_back(
-        {audioInterrupt, *reinterpret_cast<const AudioFocuState *>(rawData)});
-    interruptService->policyServer_ = nullptr;
-    interruptService->ProcessActiveInterrupt(zoneId, audioInterrupt);
-}
-
 void AudioInterruptServiceProcessRemoteInterruptFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -980,6 +958,28 @@ void AudioInterruptServiceProcessRemoteInterruptFuzzTest(const uint8_t *rawData,
     interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
     std::set<int32_t> sessionIds;
     interruptService->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+}
+
+void AudioInterruptServiceProcessActiveInterruptFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    std::shared_ptr<AudioInterruptZone> audioInterruptZone = make_shared<AudioInterruptZone>();
+    if (interruptService == nullptr || audioInterruptZone == nullptr) {
+        return;
+    }
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    audioInterrupt.pid = zoneId;
+    audioInterrupt.isAudioSessionInterrupt = *reinterpret_cast<const bool *>(rawData);
+    interruptService->zonesMap_.insert({zoneId, audioInterruptZone});
+    audioInterruptZone->audioFocusInfoList.push_back(
+        {audioInterrupt, *reinterpret_cast<const AudioFocuState *>(rawData)});
+    interruptService->policyServer_ = nullptr;
+    interruptService->ProcessActiveInterrupt(zoneId, audioInterrupt);
 }
 
 void AudioInterruptServiceHandleLowPriorityEventFuzzTest(const uint8_t *rawData, size_t size)
@@ -1005,6 +1005,24 @@ void AudioInterruptServiceHandleLowPriorityEventFuzzTest(const uint8_t *rawData,
     interruptService->HandleLowPriorityEvent(pid, streamId);
 }
 
+void AudioInterruptServiceSendActiveInterruptEventFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
+    InterruptEventInternal interruptEvent;
+    interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
+    AudioInterrupt incomingInterrupt;
+    AudioInterrupt activeInterrupt;
+    interruptService->SendActiveInterruptEvent(streamId, interruptEvent, incomingInterrupt, activeInterrupt);
+}
+
 void AudioInterruptServiceAudioFocusInfoListRemovalConditionFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -1024,24 +1042,6 @@ void AudioInterruptServiceAudioFocusInfoListRemovalConditionFuzzTest(const uint8
     std::pair<AudioInterrupt, AudioFocuState> audioInterruptPair = std::make_pair(audioInterrupt, audioFocusState);
 
     interruptService->AudioFocusInfoListRemovalCondition(audioInterrupt, audioInterruptPair);
-}
-
-void AudioInterruptServiceSendActiveInterruptEventFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
-    InterruptEventInternal interruptEvent;
-    interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
-    AudioInterrupt incomingInterrupt;
-    AudioInterrupt activeInterrupt;
-    interruptService->SendActiveInterruptEvent(streamId, interruptEvent, incomingInterrupt, activeInterrupt);
 }
 
 void AudioInterruptServiceIsMediaStreamFuzzTest(const uint8_t *rawData, size_t size)
@@ -1100,28 +1100,6 @@ void AudioInterruptServiceIsMicSourceFuzzTest(const uint8_t *rawData, size_t siz
     interruptService->IsMicSource(sourceType);
 }
 
-void AudioInterruptServiceProcessFocusEntryFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
-    if (interruptService == nullptr || zone == nullptr) {
-        return;
-    }
-    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    AudioInterrupt audioInterrupt;
-    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
-    zone->audioFocusInfoList.emplace_back(audioFocusInfo);
-    interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
-
-    AudioInterrupt incomingInterrupt;
-    incomingInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
-    interruptService->ProcessFocusEntry(zoneId, incomingInterrupt);
-}
-
 void AudioInterruptServiceFocusEntryContinueFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -1150,6 +1128,28 @@ void AudioInterruptServiceFocusEntryContinueFuzzTest(const uint8_t *rawData, siz
     interruptService->FocusEntryContinue(iterActive, focusEntry, incomingInterrupt);
 }
 
+void AudioInterruptServiceProcessFocusEntryFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
+    if (interruptService == nullptr || zone == nullptr) {
+        return;
+    }
+    int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
+    AudioInterrupt audioInterrupt;
+    pair<AudioInterrupt, AudioFocuState> audioFocusInfo = std::make_pair(audioInterrupt, AudioFocuState::MUTED);
+    zone->audioFocusInfoList.emplace_back(audioFocusInfo);
+    interruptService->zonesMap_.insert(std::make_pair(zoneId, zone));
+
+    AudioInterrupt incomingInterrupt;
+    incomingInterrupt.streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
+    interruptService->ProcessFocusEntry(zoneId, incomingInterrupt);
+}
+
 void GetHighestPriorityAudioSceneFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -1176,6 +1176,18 @@ void GetStreamTypePriorityFuzzTest(const uint8_t *rawData, size_t size)
     interruptService->GetStreamTypePriority(streamType);
 }
  
+void DeactivatePreemptModeFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    interruptService->DeactivatePreemptMode();
+}
+ 
 void IsCapturerFocusAvailableFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -1189,18 +1201,6 @@ void IsCapturerFocusAvailableFuzzTest(const uint8_t *rawData, size_t size)
     uint32_t zoneId = *reinterpret_cast<const uint32_t *>(rawData);
     AudioCapturerInfo capturerInfo;
     interruptService->IsCapturerFocusAvailable(zoneId, capturerInfo);
-}
-
-void DeactivatePreemptModeFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    interruptService->DeactivatePreemptMode();
 }
  
 void ClearAudioFocusBySessionIDFuzzTest(const uint8_t *rawData, size_t size)
@@ -1245,6 +1245,24 @@ void DeactivateAudioSessionFakeInterruptFuzzTest(const uint8_t *rawData, size_t 
     interruptService->DeactivateAudioSessionFakeInterrupt(zoneId, callerPid);
 }
  
+void SetSessionMuteStateFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    bool insert = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    if (interruptService == nullptr) {
+        return;
+    }
+    interruptService->SetSessionMuteState(sessionId, insert, muteFlag);
+}
+ 
 void SetLatestMuteStateFuzzTest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -1277,24 +1295,6 @@ void UpdateMuteAudioFocusStrategyFuzzTest(const uint8_t *rawData, size_t size)
     AudioFocusEntry focusEntry;
     focusEntry.hintType = INTERRUPT_HINT_DUCK;
     interruptService->UpdateMuteAudioFocusStrategy(currentInterrupt, incomingInterrupt, focusEntry);
-}
-
-void SetSessionMuteStateFuzzTest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
-    if (interruptService == nullptr) {
-        return;
-    }
-    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
-    bool insert = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
-    bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
-    if (interruptService == nullptr) {
-        return;
-    }
-    interruptService->SetSessionMuteState(sessionId, insert, muteFlag);
 }
  
 void ReportRecordGetFocusFailFuzzTest(const uint8_t *rawData, size_t size)
