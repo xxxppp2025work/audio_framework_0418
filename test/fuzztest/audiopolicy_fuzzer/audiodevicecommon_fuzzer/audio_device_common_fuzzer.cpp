@@ -85,11 +85,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void OnStop()
-{
-    Bluetooth::BluetoothHost::GetDefaultHost().Close();
-}
-
 const vector<AudioStreamType> AudioStreamTypeVec = {
     STREAM_DEFAULT,
     STREAM_VOICE_CALL,
@@ -125,6 +120,11 @@ const vector<AudioStreamType> AudioStreamTypeVec = {
     STREAM_ALL,
 };
 
+void OnStop()
+{
+    Bluetooth::BluetoothHost::GetDefaultHost().Close();
+}
+
 void FilterSourceOutputsFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -147,18 +147,6 @@ void IsRingOverPlaybackFuzzTest()
     AudioMode mode = GetData<AudioMode>();
     RendererState state = GetData<RendererState>();
     audioDeviceCommon.IsRingOverPlayback(mode, state);
-    OnStop();
-}
-
-void GetPreferredInputStreamTypeInnerFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    SourceType sourceType = GetData<SourceType>();
-    DeviceType deviceType = GetData<DeviceType>();
-    int32_t flags = GetData<int32_t>();
-    std::string networkId = "abc";
-    AudioSamplingRate samplingRate = GetData<AudioSamplingRate>();
-    audioDeviceCommon.GetPreferredInputStreamTypeInner(sourceType, deviceType, flags, networkId, samplingRate);
     OnStop();
 }
 
@@ -185,18 +173,15 @@ void GetPreferredInputDeviceDescInnerFuzzTest()
     OnStop();
 }
 
-void UpdateConnectedDevicesWhenDisconnectingFuzzTest()
+void GetPreferredInputStreamTypeInnerFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    AudioDeviceDescriptor updatedDesc;
-    updatedDesc.deviceType_ = GetData<DeviceType>();
-    updatedDesc.deviceRole_ = GetData<DeviceRole>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(audioDeviceDescriptorSptr != nullptr);
-    audioDeviceDescriptorSptr->deviceType_ = GetData<DeviceType>();
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptorSptrVector;
-    audioDeviceDescriptorSptrVector.push_back(audioDeviceDescriptorSptr);
-    audioDeviceCommon.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, audioDeviceDescriptorSptrVector);
+    SourceType sourceType = GetData<SourceType>();
+    DeviceType deviceType = GetData<DeviceType>();
+    int32_t flags = GetData<int32_t>();
+    std::string networkId = "abc";
+    AudioSamplingRate samplingRate = GetData<AudioSamplingRate>();
+    audioDeviceCommon.GetPreferredInputStreamTypeInner(sourceType, deviceType, flags, networkId, samplingRate);
     OnStop();
 }
 
@@ -233,18 +218,18 @@ void ClearPreferredDevicesFuzzTest()
     OnStop();
 }
 
-void GetDeviceDescriptorInnerFuzzTest()
+void UpdateConnectedDevicesWhenDisconnectingFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    VolumeUtils::SetPCVolumeEnable(true);
-    audioDeviceCommon.isFirstScreenOn_ = GetData<bool>();
-    std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = std::make_shared<AudioRendererChangeInfo>();
-    CHECK_AND_RETURN(rendererChangeInfo != nullptr);
-    vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
-        audioDeviceCommon.GetDeviceDescriptorInner(rendererChangeInfo);
-    rendererChangeInfo->rendererInfo.streamUsage = GetData<StreamUsage>();
-    rendererChangeInfo->clientUID = 0;
-    audioDeviceCommon.GetDeviceDescriptorInner(rendererChangeInfo);
+    AudioDeviceDescriptor updatedDesc;
+    updatedDesc.deviceType_ = GetData<DeviceType>();
+    updatedDesc.deviceRole_ = GetData<DeviceRole>();
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(audioDeviceDescriptorSptr != nullptr);
+    audioDeviceDescriptorSptr->deviceType_ = GetData<DeviceType>();
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptorSptrVector;
+    audioDeviceDescriptorSptrVector.push_back(audioDeviceDescriptorSptr);
+    audioDeviceCommon.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, audioDeviceDescriptorSptrVector);
     OnStop();
 }
 
@@ -261,6 +246,21 @@ void IsFastFromA2dpToA2dpFuzzTest()
     rendererChangeInfo->outputDeviceInfo.deviceId_ = GetData<bool>();
     desc->deviceId_ = GetData<bool>();
     audioDeviceCommon.IsFastFromA2dpToA2dp(desc, rendererChangeInfo, reason);
+    OnStop();
+}
+
+void GetDeviceDescriptorInnerFuzzTest()
+{
+    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
+    VolumeUtils::SetPCVolumeEnable(true);
+    audioDeviceCommon.isFirstScreenOn_ = GetData<bool>();
+    std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = std::make_shared<AudioRendererChangeInfo>();
+    CHECK_AND_RETURN(rendererChangeInfo != nullptr);
+    vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
+        audioDeviceCommon.GetDeviceDescriptorInner(rendererChangeInfo);
+    rendererChangeInfo->rendererInfo.streamUsage = GetData<StreamUsage>();
+    rendererChangeInfo->clientUID = 0;
+    audioDeviceCommon.GetDeviceDescriptorInner(rendererChangeInfo);
     OnStop();
 }
 
@@ -308,6 +308,15 @@ void IsRingDualToneOnPrimarySpeakerFuzzTest()
     OnStop();
 }
 
+void ClearRingMuteWhenCallStartFuzzTest()
+{
+    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
+    bool pre = GetData<bool>();
+    bool after = GetData<bool>();
+    audioDeviceCommon.ClearRingMuteWhenCallStart(pre, after);
+    OnStop();
+}
+
 void ScoInputDeviceFetchedForRecongnitionFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -315,15 +324,6 @@ void ScoInputDeviceFetchedForRecongnitionFuzzTest()
     std::string address = "";
     ConnectState connectState = GetData<ConnectState>();
     audioDeviceCommon.ScoInputDeviceFetchedForRecongnition(handleFlag, address, connectState);
-    OnStop();
-}
-
-void ClearRingMuteWhenCallStartFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    bool pre = GetData<bool>();
-    bool after = GetData<bool>();
-    audioDeviceCommon.ClearRingMuteWhenCallStart(pre, after);
     OnStop();
 }
 
@@ -344,14 +344,6 @@ void HasLowLatencyCapabilityFuzzTest()
     OnStop();
 }
 
-void IsDeviceConnectedFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(audioDeviceDescriptorSptr != nullptr);
-    audioDeviceCommon.IsDeviceConnected(audioDeviceDescriptorSptr);
-}
-
 void GetSpatialDeviceTypeFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -370,10 +362,12 @@ void GetSpatialDeviceTypeFuzzTest()
     OnStop();
 }
 
-void GetSourceOutputsFuzzTest()
+void IsDeviceConnectedFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.GetSourceOutputs();
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(audioDeviceDescriptorSptr != nullptr);
+    audioDeviceCommon.IsDeviceConnected(audioDeviceDescriptorSptr);
 }
 
 void IsSameDeviceFuzzTest()
@@ -399,6 +393,12 @@ void IsSameDeviceFuzzTest()
     OnStop();
 }
 
+void GetSourceOutputsFuzzTest()
+{
+    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
+    audioDeviceCommon.GetSourceOutputs();
+}
+
 void ClientDiedDisconnectScoNormalFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -421,19 +421,6 @@ void GetA2dpModuleInfoFuzzTest()
     OnStop();
 }
 
-void ReloadA2dpAudioPortFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    AudioModuleInfo moduleInfo;
-    DeviceType deviceType = GetData<DeviceType>();
-    AudioStreamInfo audioStreamInfo;
-    std::string networkID = "";
-    std::string sinkName = "";
-    SourceType sourceType = GetData<SourceType>();
-    audioDeviceCommon.ReloadA2dpAudioPort(moduleInfo, deviceType, audioStreamInfo, networkID, sinkName, sourceType);
-    OnStop();
-}
-
 void LoadA2dpModuleFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -449,6 +436,19 @@ void LoadA2dpModuleFuzzTest()
     audioDeviceCommon.audioConfigManager_.deviceClassInfo_.insert({classType, moduleInfoList});
     audioDeviceCommon.LoadA2dpModule(deviceType, audioStreamInfo, networkID, sinkName, sourceType);
     audioDeviceCommon.audioConfigManager_.deviceClassInfo_.clear();
+    OnStop();
+}
+
+void ReloadA2dpAudioPortFuzzTest()
+{
+    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
+    AudioModuleInfo moduleInfo;
+    DeviceType deviceType = GetData<DeviceType>();
+    AudioStreamInfo audioStreamInfo;
+    std::string networkID = "";
+    std::string sinkName = "";
+    SourceType sourceType = GetData<SourceType>();
+    audioDeviceCommon.ReloadA2dpAudioPort(moduleInfo, deviceType, audioStreamInfo, networkID, sinkName, sourceType);
     OnStop();
 }
 
@@ -499,22 +499,6 @@ void AudioDeviceCommonOpenRemoteAudioDeviceFuzzTest()
     OnStop();
 }
 
-void AudioDeviceCommonDeviceParamsCheckFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-    DeviceRole targetRole = GetData<DeviceRole>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(audioDeviceDescriptor != nullptr);
-    audioDeviceDescriptor->deviceType_ = GetData<DeviceType>();
-    audioDeviceDescriptor->deviceRole_ = GetData<DeviceRole>();
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
-    audioDeviceDescriptors.push_back(audioDeviceDescriptor);
-
-    audioDeviceCommon.DeviceParamsCheck(targetRole, audioDeviceDescriptors);
-    OnStop();
-}
-
 void AudioDeviceCommonIsSameDeviceFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -545,6 +529,22 @@ void NeedClearPreferredMediaRendererFuzzTest()
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> fetched = {preferred, updated};
     DeviceUsage usage = GetData<DeviceUsage>();
     audioDeviceCommon.NeedClearPreferredMediaRenderer(preferred, updated, fetched, usage);
+}
+
+void AudioDeviceCommonDeviceParamsCheckFuzzTest()
+{
+    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
+    audioDeviceCommon.DeInit();
+    DeviceRole targetRole = GetData<DeviceRole>();
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(audioDeviceDescriptor != nullptr);
+    audioDeviceDescriptor->deviceType_ = GetData<DeviceType>();
+    audioDeviceDescriptor->deviceRole_ = GetData<DeviceRole>();
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+    audioDeviceDescriptors.push_back(audioDeviceDescriptor);
+
+    audioDeviceCommon.DeviceParamsCheck(targetRole, audioDeviceDescriptors);
+    OnStop();
 }
 
 TestFuncs g_testFuncs[] = {

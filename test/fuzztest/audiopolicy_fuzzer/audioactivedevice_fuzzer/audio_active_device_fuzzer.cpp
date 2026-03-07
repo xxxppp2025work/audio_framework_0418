@@ -76,13 +76,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-vector<DeviceRole> DeviceRoleVec = {
-    DEVICE_ROLE_NONE,
-    INPUT_DEVICE,
-    OUTPUT_DEVICE,
-    DEVICE_ROLE_MAX,
-};
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -113,6 +106,23 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
+vector<DeviceRole> DeviceRoleVec = {
+    DEVICE_ROLE_NONE,
+    INPUT_DEVICE,
+    OUTPUT_DEVICE,
+    DEVICE_ROLE_MAX,
+};
+
+vector<AudioDeviceUsage> AudioDeviceUsageVec = {
+    MEDIA_OUTPUT_DEVICES,
+    MEDIA_INPUT_DEVICES,
+    ALL_MEDIA_DEVICES,
+    CALL_OUTPUT_DEVICES,
+    CALL_INPUT_DEVICES,
+    ALL_CALL_DEVICES,
+    D_ALL_DEVICES,
+};
+
 const vector<SourceType> g_testSourceTypes = {
     SOURCE_TYPE_INVALID,
     SOURCE_TYPE_MIC,
@@ -134,16 +144,6 @@ const vector<SourceType> g_testSourceTypes = {
     SOURCE_TYPE_MAX,
 };
 
-vector<AudioDeviceUsage> AudioDeviceUsageVec = {
-    MEDIA_OUTPUT_DEVICES,
-    MEDIA_INPUT_DEVICES,
-    ALL_MEDIA_DEVICES,
-    CALL_OUTPUT_DEVICES,
-    CALL_INPUT_DEVICES,
-    ALL_CALL_DEVICES,
-    D_ALL_DEVICES,
-};
-
 void OnStop()
 {
     Bluetooth::BluetoothHost::GetDefaultHost().Close();
@@ -155,6 +155,14 @@ void GetActiveA2dpDeviceStreamInfoFuzzTest(FuzzedDataProvider& fdp)
     uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
     DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
     audioActiveDevice->GetActiveA2dpDeviceStreamInfo(deviceType, streamInfo);
+    OnStop();
+}
+
+void GetMaxAmplitudeFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t deviceId = AudioActiveDevice::GetInstance().GetCurrentInputDevice().deviceId_;
+    AudioInterrupt audioInterrupt;
+    audioActiveDevice->GetMaxAmplitude(deviceId, audioInterrupt);
     OnStop();
 }
 
@@ -174,11 +182,16 @@ void UpdateDeviceFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void GetMaxAmplitudeFuzzTest(FuzzedDataProvider& fdp)
+void HandleActiveBtFuzzTest(FuzzedDataProvider& fdp)
 {
-    int32_t deviceId = AudioActiveDevice::GetInstance().GetCurrentInputDevice().deviceId_;
-    AudioInterrupt audioInterrupt;
-    audioActiveDevice->GetMaxAmplitude(deviceId, audioInterrupt);
+    std::string macAddress = "test";
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    AudioDeviceDescriptor deviceDescriptor;
+    deviceDescriptor.deviceType_ = DeviceTypeVec[deviceTypeCount];
+    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
+    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
+    audioActiveDevice->HandleActiveBt(deviceType, macAddress);
     OnStop();
 }
 
@@ -210,16 +223,16 @@ void SetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void HandleActiveBtFuzzTest(FuzzedDataProvider& fdp)
+void SetCallDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string macAddress = "test";
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    AudioDeviceDescriptor deviceDescriptor;
-    deviceDescriptor.deviceType_ = DeviceTypeVec[deviceTypeCount];
-    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
-    deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
-    audioActiveDevice->HandleActiveBt(deviceType, macAddress);
+    uint32_t usageCount = GetData<uint32_t>() % AudioDeviceUsageVec.size();
+    AudioDeviceUsage usage = AudioDeviceUsageVec[usageCount];
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices =
+        AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(usage);
+    for (const auto &desc : callDevices) {
+        bool active = GetData<uint32_t>() % NUM_2;
+        audioActiveDevice->SetCallDeviceActive(desc->deviceType_, active, desc->macAddress_);
+    }
     OnStop();
 }
 
@@ -232,19 +245,6 @@ void IsDirectSupportedDeviceFuzzTest(FuzzedDataProvider& fdp)
     AudioDeviceDescriptor audioDeviceDescriptor(deviceType, role);
     audioActiveDevice->SetCurrentOutputDevice(audioDeviceDescriptor);
     audioActiveDevice->IsDirectSupportedDevice();
-    OnStop();
-}
-
-void SetCallDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint32_t usageCount = GetData<uint32_t>() % AudioDeviceUsageVec.size();
-    AudioDeviceUsage usage = AudioDeviceUsageVec[usageCount];
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices =
-        AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(usage);
-    for (const auto &desc : callDevices) {
-        bool active = GetData<uint32_t>() % NUM_2;
-        audioActiveDevice->SetCallDeviceActive(desc->deviceType_, active, desc->macAddress_);
-    }
     OnStop();
 }
 
@@ -262,6 +262,16 @@ void IsDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void AudioActiveDeviceGetCurrentOutputDeviceCategoryFuzzTest(FuzzedDataProvider& fdp)
+{
+    if (audioActiveDevice == nullptr) {
+        return;
+    }
+    audioActiveDevice->GetCurrentInputDeviceMacAddr();
+    audioActiveDevice->GetCurrentOutputDeviceCategory();
+    OnStop();
+}
+
 void AudioActiveDeviceNotifyUserSelectionEventToBtFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
@@ -273,16 +283,6 @@ void AudioActiveDeviceNotifyUserSelectionEventToBtFuzzTest(FuzzedDataProvider& f
         DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
     StreamUsage streamUsage = STREAM_USAGE_ALARM;
     audioActiveDevice->NotifyUserSelectionEventToBt(audioDeviceDescriptor, streamUsage);
-    OnStop();
-}
-
-void AudioActiveDeviceGetCurrentOutputDeviceCategoryFuzzTest(FuzzedDataProvider& fdp)
-{
-    if (audioActiveDevice == nullptr) {
-        return;
-    }
-    audioActiveDevice->GetCurrentInputDeviceMacAddr();
-    audioActiveDevice->GetCurrentOutputDeviceCategory();
     OnStop();
 }
 
@@ -299,18 +299,6 @@ void AudioActiveDeviceNotifyUserDisSelectionEventToBtFuzzTest(FuzzedDataProvider
     OnStop();
 }
 
-void AudioActiveDeviceSetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
-{
-    if (audioActiveDevice == nullptr || DeviceTypeVec.size() == 0) {
-        return;
-    }
-    DeviceType deviceType = DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
-    bool active = GetData<uint32_t>() % NUM_2;
-    int32_t uid = GetData<int32_t>();
-    audioActiveDevice->SetDeviceActive(deviceType, active, uid);
-    OnStop();
-}
-
 void AudioActiveDeviceNotifyUserSelectionEventForInputFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
@@ -323,6 +311,18 @@ void AudioActiveDeviceNotifyUserSelectionEventForInputFuzzTest(FuzzedDataProvide
         DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
     SourceType sourceType = g_testSourceTypes[GetData<uint32_t>() % g_testSourceTypes.size()];
     audioActiveDevice->NotifyUserSelectionEventForInput(audioDeviceDescriptor, sourceType);
+    OnStop();
+}
+
+void AudioActiveDeviceSetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)
+{
+    if (audioActiveDevice == nullptr || DeviceTypeVec.size() == 0) {
+        return;
+    }
+    DeviceType deviceType = DeviceTypeVec[GetData<uint32_t>() % DeviceTypeVec.size()];
+    bool active = GetData<uint32_t>() % NUM_2;
+    int32_t uid = GetData<int32_t>();
+    audioActiveDevice->SetDeviceActive(deviceType, active, uid);
     OnStop();
 }
 
@@ -479,13 +479,6 @@ void AudioDeviceDescriptorSetClientInfoFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void AudioDeviceDescriptorGetKeyFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioDeviceDescriptor deviceDescriptor;
-    deviceDescriptor.GetKey();
-    OnStop();
-}
-
 void AudioDeviceDescriptorFixApiCompatibilityFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioDeviceDescriptor deviceDescriptor;
@@ -500,6 +493,12 @@ void AudioDeviceDescriptorFixApiCompatibilityFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void AudioDeviceDescriptorGetKeyFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceDescriptor deviceDescriptor;
+    deviceDescriptor.GetKey();
+    OnStop();
+}
 
 void Test(FuzzedDataProvider& fdp)
 {

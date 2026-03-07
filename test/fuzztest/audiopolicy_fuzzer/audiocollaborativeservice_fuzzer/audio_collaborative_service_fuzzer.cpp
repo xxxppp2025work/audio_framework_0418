@@ -31,6 +31,18 @@ static const std::string AUDIO_COLLABORATIVE_SERVICE_LABEL = "COLLABORATIVE";
 static const std::string BLUETOOTH_EFFECT_CHAIN_NAME = "EFFECTCHAIN_COLLABORATIVE";
 typedef void (*TestPtr)();
 
+void AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
+    std::vector<std::string> applyVec;
+    EffectChain effectChain(BLUETOOTH_EFFECT_CHAIN_NAME, applyVec, AUDIO_COLLABORATIVE_SERVICE_LABEL);
+    std::vector<EffectChain> effectChains;
+    effectChains.push_back(effectChain);
+    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
+    audioCollaborativeService.Init(effectChains);
+    audioCollaborativeService.IsCollaborativePlaybackSupported();
+}
+
 void AudioCollaborativeServiceUpdateCurrentDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
@@ -50,16 +62,12 @@ void AudioCollaborativeServiceUpdateCurrentDeviceFuzzTest(FuzzedDataProvider& fd
     audioCollaborativeService.UpdateCurrentDevice(selectedAudioDevice);
 }
 
-void AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest(FuzzedDataProvider& fdp)
+void AudioCollaborativeServiceSetCollaborativePlaybackEnabledForDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
-    std::vector<std::string> applyVec;
-    EffectChain effectChain(BLUETOOTH_EFFECT_CHAIN_NAME, applyVec, AUDIO_COLLABORATIVE_SERVICE_LABEL);
-    std::vector<EffectChain> effectChains;
-    effectChains.push_back(effectChain);
-    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
-    audioCollaborativeService.Init(effectChains);
-    audioCollaborativeService.IsCollaborativePlaybackSupported();
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    bool enabled = g_fuzzUtils.GetData<bool>();
+    audioCollaborativeService.SetCollaborativePlaybackEnabledForDevice(selectedAudioDevice, enabled);
 }
 
 void AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -81,21 +89,6 @@ void AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest(Fu
     audioCollaborativeService.IsCollaborativePlaybackEnabledForDevice(selectedAudioDevice);
 }
 
-void AudioCollaborativeServiceSetCollaborativePlaybackEnabledForDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
-    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
-    bool enabled = g_fuzzUtils.GetData<bool>();
-    audioCollaborativeService.SetCollaborativePlaybackEnabledForDevice(selectedAudioDevice, enabled);
-}
-
-void AudioCollaborativeServiceIsCollaborativePlaybackSupportedSimpleFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
-    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
-    bool result = audioCollaborativeService.IsCollaborativePlaybackSupported();
-}
-
 void AudioCollaborativeServiceUpdateCollaborativeStateRealFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
@@ -110,6 +103,13 @@ void AudioCollaborativeServiceUpdateCollaborativeStateRealFuzzTest(FuzzedDataPro
         audioCollaborativeService.addressToCollaborativeEnabledMap_.clear();
     }
     audioCollaborativeService.UpdateCollaborativeStateReal();
+}
+
+void AudioCollaborativeServiceIsCollaborativePlaybackSupportedSimpleFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
+    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
+    bool result = audioCollaborativeService.IsCollaborativePlaybackSupported();
 }
 
 void Test(FuzzedDataProvider& fdp)
