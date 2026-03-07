@@ -385,9 +385,6 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
         AUDIO_INFO_LOG("Generate session id %{public}u for stream", sessionId);
     }
 
-    pipeManager_->RemoveSwitchStream(sessionId);
-    streamDesc->SetFutureRoute(AUDIO_FLAG_NONE);
-
     ClientTypeManager::GetInstance()->GetAndSaveClientType(GetRealUid(streamDesc),
         AudioBundleManager::GetBundleNameFromUid(GetRealUid(streamDesc)));
 
@@ -421,6 +418,10 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
     networkId = streamDesc->newDeviceDescs_.front()->networkId_;
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
     AddSessionId(sessionId);
+
+    pipeManager_->RemoveSwitchStream(sessionId);
+    streamDesc->SetFutureRoute(AUDIO_FLAG_NONE);
+
     return SUCCESS;
 }
 
@@ -1007,7 +1008,7 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
     return SUCCESS;
 }
 
-int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg opMsg)
+int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg opMsg, bool needRemoveFromMap)
 {
     if (pipeManager_->IsModemCommunicationIdExist(sessionId)) {
         AUDIO_INFO_LOG("Modem communication, sessionId %{public}u", sessionId);
@@ -1038,6 +1039,11 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
         }
         ReloadCaptureSession(sessionId, SESSION_OPERATION_RELEASE);
     }
+
+    if (needRemoveFromMap) {
+        pipeManager_->RemoveSwitchStream(sessionId);
+    }
+
     return SUCCESS;
 }
 
@@ -1404,7 +1410,9 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetExclude
 int32_t AudioCoreService::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
-    return audioRecoveryDevice_.ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    int32_t result = audioRecoveryDevice_.ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    DeactivateA2dpAfterExclude(audioDeviceDescriptors, pipeManager_->GetAllOutputStreamDescs());
+    return result;
 }
 
 int32_t AudioCoreService::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
@@ -1971,6 +1979,7 @@ int32_t AudioCoreService::CaptureConcurrentCheck(uint32_t sessionId)
         return ERR_NOT_SUPPORTED;
     }
 
+    streamDesc->stateStartTimeStamp_ = ClockTime::GetCurNano();
     auto dfxResult = std::make_unique<struct ConcurrentCaptureDfxResult>();
     if (!WriteCapturerConcurrentMsg(streamDesc, dfxResult)) {
         return ERR_INVALID_HANDLE;
