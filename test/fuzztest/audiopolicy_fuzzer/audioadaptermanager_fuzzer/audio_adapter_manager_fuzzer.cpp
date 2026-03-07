@@ -26,36 +26,6 @@ FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 const int32_t NUM_2 = 2;
 typedef void (*TestPtr)();
 
-const vector<DeviceType> g_testDeviceTypes = {
-    DEVICE_TYPE_NONE,
-    DEVICE_TYPE_INVALID,
-    DEVICE_TYPE_EARPIECE,
-    DEVICE_TYPE_SPEAKER,
-    DEVICE_TYPE_WIRED_HEADSET,
-    DEVICE_TYPE_WIRED_HEADPHONES,
-    DEVICE_TYPE_BLUETOOTH_SCO,
-    DEVICE_TYPE_BLUETOOTH_A2DP,
-    DEVICE_TYPE_BLUETOOTH_A2DP_IN,
-    DEVICE_TYPE_MIC,
-    DEVICE_TYPE_WAKEUP,
-    DEVICE_TYPE_USB_HEADSET,
-    DEVICE_TYPE_DP,
-    DEVICE_TYPE_REMOTE_CAST,
-    DEVICE_TYPE_USB_DEVICE,
-    DEVICE_TYPE_ACCESSORY,
-    DEVICE_TYPE_REMOTE_DAUDIO,
-    DEVICE_TYPE_HDMI,
-    DEVICE_TYPE_LINE_DIGITAL,
-    DEVICE_TYPE_NEARLINK,
-    DEVICE_TYPE_NEARLINK_IN,
-    DEVICE_TYPE_FILE_SINK,
-    DEVICE_TYPE_FILE_SOURCE,
-    DEVICE_TYPE_EXTERN_CABLE,
-    DEVICE_TYPE_DEFAULT,
-    DEVICE_TYPE_USB_ARM_HEADSET,
-    DEVICE_TYPE_MAX,
-};
-
 const vector<AudioStreamType> g_testAudioStreamTypes = {
     STREAM_DEFAULT,
     STREAM_VOICE_CALL,
@@ -91,6 +61,36 @@ const vector<AudioStreamType> g_testAudioStreamTypes = {
     STREAM_ALL,
 };
 
+const vector<DeviceType> g_testDeviceTypes = {
+    DEVICE_TYPE_NONE,
+    DEVICE_TYPE_INVALID,
+    DEVICE_TYPE_EARPIECE,
+    DEVICE_TYPE_SPEAKER,
+    DEVICE_TYPE_WIRED_HEADSET,
+    DEVICE_TYPE_WIRED_HEADPHONES,
+    DEVICE_TYPE_BLUETOOTH_SCO,
+    DEVICE_TYPE_BLUETOOTH_A2DP,
+    DEVICE_TYPE_BLUETOOTH_A2DP_IN,
+    DEVICE_TYPE_MIC,
+    DEVICE_TYPE_WAKEUP,
+    DEVICE_TYPE_USB_HEADSET,
+    DEVICE_TYPE_DP,
+    DEVICE_TYPE_REMOTE_CAST,
+    DEVICE_TYPE_USB_DEVICE,
+    DEVICE_TYPE_ACCESSORY,
+    DEVICE_TYPE_REMOTE_DAUDIO,
+    DEVICE_TYPE_HDMI,
+    DEVICE_TYPE_LINE_DIGITAL,
+    DEVICE_TYPE_NEARLINK,
+    DEVICE_TYPE_NEARLINK_IN,
+    DEVICE_TYPE_FILE_SINK,
+    DEVICE_TYPE_FILE_SOURCE,
+    DEVICE_TYPE_EXTERN_CABLE,
+    DEVICE_TYPE_DEFAULT,
+    DEVICE_TYPE_USB_ARM_HEADSET,
+    DEVICE_TYPE_MAX,
+};
+
 const vector<StreamUsage> g_testStreamUsages = {
     STREAM_USAGE_INVALID,
     STREAM_USAGE_UNKNOWN,
@@ -120,6 +120,14 @@ const vector<StreamUsage> g_testStreamUsages = {
     STREAM_USAGE_MAX,
 };
 
+void AudioVolumeManagerIsAppVolumeMuteFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t appUid = g_fuzzUtils.GetData<int32_t>();
+    bool owned = g_fuzzUtils.GetData<bool>();
+    bool isMute = false;
+    AudioAdapterManager::GetInstance().IsAppVolumeMute(appUid, owned, isMute);
+}
+
 void AudioVolumeManagerSaveSpecifiedDeviceVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
@@ -135,12 +143,13 @@ void AudioVolumeManagerSaveSpecifiedDeviceVolumeFuzzTest(FuzzedDataProvider& fdp
     audioAdapterManager->SaveSpecifiedDeviceVolume(streamType, volumeLevel, deviceType);
 }
 
-void AudioVolumeManagerIsAppVolumeMuteFuzzTest(FuzzedDataProvider& fdp)
+void AudioVolumeManagerHandleStreamMuteStatusFuzzTest(FuzzedDataProvider& fdp)
 {
-    int32_t appUid = g_fuzzUtils.GetData<int32_t>();
-    bool owned = g_fuzzUtils.GetData<bool>();
-    bool isMute = false;
-    AudioAdapterManager::GetInstance().IsAppVolumeMute(appUid, owned, isMute);
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    AudioStreamType streamType = g_testAudioStreamTypes[index % g_testAudioStreamTypes.size()];
+    bool mute = g_fuzzUtils.GetData<bool>();
+    DeviceType deviceType = g_testDeviceTypes[index % g_testDeviceTypes.size()];
+    AudioAdapterManager::GetInstance().HandleStreamMuteStatus(streamType, mute, deviceType);
 }
 
 void AudioVolumeManagerKvDataFuzzTest(FuzzedDataProvider& fdp)
@@ -162,24 +171,6 @@ void AudioVolumeManagerKvDataFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->GetVolumeKeyForKvStore(deviceType, streamType);
 }
 
-void AudioVolumeManagerHandleStreamMuteStatusFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    AudioStreamType streamType = g_testAudioStreamTypes[index % g_testAudioStreamTypes.size()];
-    bool mute = g_fuzzUtils.GetData<bool>();
-    DeviceType deviceType = g_testDeviceTypes[index % g_testDeviceTypes.size()];
-    AudioAdapterManager::GetInstance().HandleStreamMuteStatus(streamType, mute, deviceType);
-}
-
-void AudioVolumeManagerUpdateSafeVolumeByS4FuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
-    CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->Init();
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    audioAdapterManager->UpdateSafeVolumeByS4();
-}
-
 void AudioVolumeManagerSaveRingtoneVolumeToLocalFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
@@ -192,19 +183,13 @@ void AudioVolumeManagerSaveRingtoneVolumeToLocalFuzzTest(FuzzedDataProvider& fdp
     audioAdapterManager->SaveRingtoneVolumeToLocal(desc, volumeType, volumeLevel);
 }
 
-void AudioVolumeManagerSaveRingerModeInfoFuzzTest(FuzzedDataProvider& fdp)
+void AudioVolumeManagerUpdateSafeVolumeByS4FuzzTest(FuzzedDataProvider& fdp)
 {
-    vector<AudioRingerMode> testAudioRingerModers = {
-        RINGER_MODE_SILENT,
-        RINGER_MODE_VIBRATE,
-        RINGER_MODE_NORMAL,
-    };
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    AudioRingerMode ringMode = testAudioRingerModers[index % testAudioRingerModers.size()];
-
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->SaveRingerModeInfo(ringMode, "test", "invocationTimeTest");
+    audioAdapterManager->Init();
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    audioAdapterManager->UpdateSafeVolumeByS4();
 }
 
 void AudioVolumeManagerSelectDeviceFuzzTest(FuzzedDataProvider& fdp)
@@ -224,12 +209,19 @@ void AudioVolumeManagerSelectDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->SelectDevice(deviceRole, deviceType, "test");
 }
 
-void AudioVolumeManagerNotifyAccountsChangedFuzzTest(FuzzedDataProvider& fdp)
+void AudioVolumeManagerSaveRingerModeInfoFuzzTest(FuzzedDataProvider& fdp)
 {
-    int id =  g_fuzzUtils.GetData<int>();
+    vector<AudioRingerMode> testAudioRingerModers = {
+        RINGER_MODE_SILENT,
+        RINGER_MODE_VIBRATE,
+        RINGER_MODE_NORMAL,
+    };
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    AudioRingerMode ringMode = testAudioRingerModers[index % testAudioRingerModers.size()];
+
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->NotifyAccountsChanged(id);
+    audioAdapterManager->SaveRingerModeInfo(ringMode, "test", "invocationTimeTest");
 }
 
 void AudioVolumeManagerOpenNotPaAudioPortFuzzTest(FuzzedDataProvider& fdp)
@@ -251,14 +243,12 @@ void AudioVolumeManagerOpenNotPaAudioPortFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->OpenNotPaAudioPort(pipeInfo, paIndex);
 }
 
-void AudioVolumeManagerUpdateVolumeForLowLatencyFuzzTest(FuzzedDataProvider& fdp)
+void AudioVolumeManagerNotifyAccountsChangedFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    int id =  g_fuzzUtils.GetData<int>();
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    auto desc = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(desc != nullptr);
-    audioAdapterManager->UpdateVolumeForLowLatency(desc, g_testAudioStreamTypes[index % g_testAudioStreamTypes.size()]);
+    audioAdapterManager->NotifyAccountsChanged(id);
 }
 
 void AudioVolumeManagerSafeVolumeDumpFuzzTest(FuzzedDataProvider& fdp)
@@ -268,6 +258,16 @@ void AudioVolumeManagerSafeVolumeDumpFuzzTest(FuzzedDataProvider& fdp)
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
     audioAdapterManager->isSafeBoot_ = g_fuzzUtils.GetData<bool>();
     audioAdapterManager->SafeVolumeDump(dumpString);
+}
+
+void AudioVolumeManagerUpdateVolumeForLowLatencyFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    CHECK_AND_RETURN(audioAdapterManager != nullptr);
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(desc != nullptr);
+    audioAdapterManager->UpdateVolumeForLowLatency(desc, g_testAudioStreamTypes[index % g_testAudioStreamTypes.size()]);
 }
 
 void AudioVolumeManagerUpdateSinkArgsFuzzTest(FuzzedDataProvider& fdp)
@@ -288,6 +288,14 @@ void AudioVolumeManagerUpdateSinkArgsFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->UpdateSinkArgs(info, ret);
 }
 
+void AudioVolumeManagerUpdateSafeVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    CHECK_AND_RETURN(audioAdapterManager != nullptr);
+    audioAdapterManager->UpdateSafeVolume();
+}
+
 void AudioVolumeManagerInitVolumeMapFuzzTest(FuzzedDataProvider& fdp)
 {
     bool isFirstBoot = g_fuzzUtils.GetData<bool>();
@@ -304,14 +312,6 @@ void AudioVolumeManagerInitRingerModeFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->isNeedCopyRingerModeData_ = !isFirstBoot;
     audioAdapterManager->ReInitKVStore();
     audioAdapterManager->InitRingerMode(isFirstBoot);
-}
-
-void AudioVolumeManagerUpdateSafeVolumeFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
-    CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->UpdateSafeVolume();
 }
 
 void AudioVolumeManagerInitMuteStatusMapFuzzTest(FuzzedDataProvider& fdp)
@@ -357,22 +357,6 @@ void AudioVolumeManagerCloneMuteStatusMapFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->CloneMuteStatusMap();
 }
 
-void AudioVolumeManagerSafeTimeFuzzTest(FuzzedDataProvider& fdp)
-{
-    bool isFirstBoot = g_fuzzUtils.GetData<bool>();
-    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
-    CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->InitSafeTime(isFirstBoot);
-    audioAdapterManager->safeActiveTime_ = g_fuzzUtils.GetData<int64_t>();
-    audioAdapterManager->safeActiveBtTime_ = g_fuzzUtils.GetData<int64_t>() / NUM_2;
-    audioAdapterManager->ConvertSafeTime();
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    int64_t time = g_fuzzUtils.GetData<int64_t>();
-    DeviceType deviceType = g_testDeviceTypes[index % g_testDeviceTypes.size()];
-    audioAdapterManager->SetDeviceSafeTime(deviceType, time);
-    audioAdapterManager->GetCurentDeviceSafeTime(deviceType);
-}
-
 void AudioVolumeManagerSafeStatusFuzzTest(FuzzedDataProvider& fdp)
 {
     static const vector<SafeStatus> testSafeStatus = {
@@ -391,18 +375,20 @@ void AudioVolumeManagerSafeStatusFuzzTest(FuzzedDataProvider& fdp)
     audioAdapterManager->GetCurrentDeviceSafeStatus(deviceType);
 }
 
-void AudioVolumeManagerHandleRingerModeFuzzTest(FuzzedDataProvider& fdp)
+void AudioVolumeManagerSafeTimeFuzzTest(FuzzedDataProvider& fdp)
 {
-    vector<AudioRingerMode> testAudioRingerModers = {
-        RINGER_MODE_SILENT,
-        RINGER_MODE_VIBRATE,
-        RINGER_MODE_NORMAL,
-    };
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
-    AudioRingerMode ringMode = testAudioRingerModers[index % testAudioRingerModers.size()];
+    bool isFirstBoot = g_fuzzUtils.GetData<bool>();
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    audioAdapterManager->HandleRingerMode(ringMode);
+    audioAdapterManager->InitSafeTime(isFirstBoot);
+    audioAdapterManager->safeActiveTime_ = g_fuzzUtils.GetData<int64_t>();
+    audioAdapterManager->safeActiveBtTime_ = g_fuzzUtils.GetData<int64_t>() / NUM_2;
+    audioAdapterManager->ConvertSafeTime();
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    int64_t time = g_fuzzUtils.GetData<int64_t>();
+    DeviceType deviceType = g_testDeviceTypes[index % g_testDeviceTypes.size()];
+    audioAdapterManager->SetDeviceSafeTime(deviceType, time);
+    audioAdapterManager->GetCurentDeviceSafeTime(deviceType);
 }
 
 void AudioVolumeManagerUpdateVolumeMapIndexFuzzTest(FuzzedDataProvider& fdp)
@@ -436,6 +422,20 @@ void AudioVolumeManagerUpdateVolumeMapIndexFuzzTest(FuzzedDataProvider& fdp)
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
     audioAdapterManager->streamVolumeInfos_.insert({streamVolumeInfoPtr->streamType, streamVolumeInfoPtr});
     audioAdapterManager->UpdateVolumeMapIndex();
+}
+
+void AudioVolumeManagerHandleRingerModeFuzzTest(FuzzedDataProvider& fdp)
+{
+    vector<AudioRingerMode> testAudioRingerModers = {
+        RINGER_MODE_SILENT,
+        RINGER_MODE_VIBRATE,
+        RINGER_MODE_NORMAL,
+    };
+    uint32_t index = g_fuzzUtils.GetData<uint32_t>();
+    AudioRingerMode ringMode = testAudioRingerModers[index % testAudioRingerModers.size()];
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    CHECK_AND_RETURN(audioAdapterManager != nullptr);
+    audioAdapterManager->HandleRingerMode(ringMode);
 }
 
 void AudioVolumeManagerInitializeFuzzTest(FuzzedDataProvider& fdp)

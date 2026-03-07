@@ -90,6 +90,24 @@ void AudioInterruptZoneManagerForceStopAudioFocusInZoneFuzzTest(FuzzedDataProvid
     audioInterruptZoneManager->ForceStopAudioFocusInZone(zoneId, interrupt);
 }
 
+void AudioInterruptZoneManagerForceStopAllAudioFocusInZoneFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioInterruptZoneManager = std::make_shared<AudioInterruptZoneManager>();
+    std::shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
+    if (audioInterruptZoneManager == nullptr || zone == nullptr) {
+        return;
+    }
+    AudioInterruptService service;
+    audioInterruptZoneManager->service_ = &service;
+    AudioInterrupt interrupt;
+    AudioFocuState state = ACTIVE;
+    AudioFocuState stateByGetData = g_fuzzUtils.GetData<AudioFocuState>();
+    zone->audioFocusInfoList.push_back(std::make_pair(interrupt, state));
+    zone->audioFocusInfoList.push_back(std::make_pair(interrupt, stateByGetData));
+
+    audioInterruptZoneManager->ForceStopAllAudioFocusInZone(zone);
+}
+
 void AudioInterruptZoneManagerInjectInterruptToAudioZoneFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioInterruptZoneManager = std::make_shared<AudioInterruptZoneManager>();
@@ -109,24 +127,6 @@ void AudioInterruptZoneManagerInjectInterruptToAudioZoneFuzzTest(FuzzedDataProvi
     AudioFocusList interrupts;
     interrupts.push_back(std::make_pair(interrupt, stateByGetData));
     audioInterruptZoneManager->InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
-}
-
-void AudioInterruptZoneManagerForceStopAllAudioFocusInZoneFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioInterruptZoneManager = std::make_shared<AudioInterruptZoneManager>();
-    std::shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
-    if (audioInterruptZoneManager == nullptr || zone == nullptr) {
-        return;
-    }
-    AudioInterruptService service;
-    audioInterruptZoneManager->service_ = &service;
-    AudioInterrupt interrupt;
-    AudioFocuState state = ACTIVE;
-    AudioFocuState stateByGetData = g_fuzzUtils.GetData<AudioFocuState>();
-    zone->audioFocusInfoList.push_back(std::make_pair(interrupt, state));
-    zone->audioFocusInfoList.push_back(std::make_pair(interrupt, stateByGetData));
-
-    audioInterruptZoneManager->ForceStopAllAudioFocusInZone(zone);
 }
 
 void AudioInterruptZoneManagerQueryAudioFocusFromZoneFuzzTest(FuzzedDataProvider& fdp)

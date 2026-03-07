@@ -41,21 +41,6 @@ public:
 
     DECLARE_INTERFACE_DESCRIPTOR(u"RemoteObjectFuzzTestStub");
 };
-void AudioBackgroundManagerNotifySessionStateChangeFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioBackgroundManager &audioBackgroundManagerTest = AudioBackgroundManager::GetInstance();
-    int32_t uid = g_fuzzUtils.GetData<int32_t>();
-    int32_t pid = g_fuzzUtils.GetData<int32_t>();
-    bool hasSession = g_fuzzUtils.GetData<bool>();
-    AppState appState;
-    audioBackgroundManagerTest.appStatesMap_.clear();
-    audioBackgroundManagerTest.appStatesMap_.insert({pid, appState});
-    bool isClear = g_fuzzUtils.GetData<bool>();
-    if (isClear) {
-        audioBackgroundManagerTest.appStatesMap_.clear();
-    }
-    audioBackgroundManagerTest.NotifySessionStateChange(uid, pid, hasSession);
-}
 
 void AudioBackgroundManagerNotifyBackgroundTaskStateChangeFuzzTest(FuzzedDataProvider& fdp)
 {
@@ -73,18 +58,20 @@ void AudioBackgroundManagerNotifyBackgroundTaskStateChangeFuzzTest(FuzzedDataPro
     audioBackgroundManagerTest.NotifyBackgroundTaskStateChange(uid, pid, hasBackgroundTask);
 }
 
-void AudioBackgroundManagerNotifyFreezeStateChangeFuzzTest(FuzzedDataProvider& fdp)
+void AudioBackgroundManagerNotifySessionStateChangeFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioBackgroundManager &audioBackgroundManagerTest = AudioBackgroundManager::GetInstance();
+    int32_t uid = g_fuzzUtils.GetData<int32_t>();
     int32_t pid = g_fuzzUtils.GetData<int32_t>();
-    bool isFreeze = g_fuzzUtils.GetData<bool>();
-    std::set<int32_t> pidList;
-    pidList.insert(pid);
-    pidList.insert(g_fuzzUtils.GetData<int32_t>());
+    bool hasSession = g_fuzzUtils.GetData<bool>();
     AppState appState;
     audioBackgroundManagerTest.appStatesMap_.clear();
     audioBackgroundManagerTest.appStatesMap_.insert({pid, appState});
-    audioBackgroundManagerTest.NotifyFreezeStateChange(pidList, isFreeze);
+    bool isClear = g_fuzzUtils.GetData<bool>();
+    if (isClear) {
+        audioBackgroundManagerTest.appStatesMap_.clear();
+    }
+    audioBackgroundManagerTest.NotifySessionStateChange(uid, pid, hasSession);
 }
 
 void AudioBackgroundManagerHandleSessionStateChangeFuzzTest(FuzzedDataProvider& fdp)
@@ -103,16 +90,18 @@ void AudioBackgroundManagerHandleSessionStateChangeFuzzTest(FuzzedDataProvider& 
     audioBackgroundManagerTest.HandleSessionStateChange(uid, pid, silentControl);
 }
 
-void AudioBackgroundManagerHandleFreezeStateChangeFuzzTest(FuzzedDataProvider& fdp)
+void AudioBackgroundManagerNotifyFreezeStateChangeFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioBackgroundManager &audioBackgroundManagerTest = AudioBackgroundManager::GetInstance();
     int32_t pid = g_fuzzUtils.GetData<int32_t>();
     bool isFreeze = g_fuzzUtils.GetData<bool>();
+    std::set<int32_t> pidList;
+    pidList.insert(pid);
+    pidList.insert(g_fuzzUtils.GetData<int32_t>());
     AppState appState;
-    appState.hasBackTask = g_fuzzUtils.GetData<bool>();
     audioBackgroundManagerTest.appStatesMap_.clear();
     audioBackgroundManagerTest.appStatesMap_.insert({pid, appState});
-    audioBackgroundManagerTest.HandleFreezeStateChange(pid, isFreeze);
+    audioBackgroundManagerTest.NotifyFreezeStateChange(pidList, isFreeze);
 }
 
 void AudioBackgroundManagerResetAllProxyFuzzTest(FuzzedDataProvider& fdp)
@@ -126,11 +115,16 @@ void AudioBackgroundManagerResetAllProxyFuzzTest(FuzzedDataProvider& fdp)
     audioBackgroundManagerTest.ResetAllProxy();
 }
 
-void AppStateListenerOnAppStateChangedFuzzTest(FuzzedDataProvider& fdp)
+void AudioBackgroundManagerHandleFreezeStateChangeFuzzTest(FuzzedDataProvider& fdp)
 {
-    AppStateListener appStateListener;
-    AppExecFwk::AppProcessData appProcessData;
-    appStateListener.OnAppStateChanged(appProcessData);
+    AudioBackgroundManager &audioBackgroundManagerTest = AudioBackgroundManager::GetInstance();
+    int32_t pid = g_fuzzUtils.GetData<int32_t>();
+    bool isFreeze = g_fuzzUtils.GetData<bool>();
+    AppState appState;
+    appState.hasBackTask = g_fuzzUtils.GetData<bool>();
+    audioBackgroundManagerTest.appStatesMap_.clear();
+    audioBackgroundManagerTest.appStatesMap_.insert({pid, appState});
+    audioBackgroundManagerTest.HandleFreezeStateChange(pid, isFreeze);
 }
 
 void AudioBackgroundManagerDeleteFromMapFuzzTest(FuzzedDataProvider& fdp)
@@ -146,6 +140,13 @@ void AudioBackgroundManagerDeleteFromMapFuzzTest(FuzzedDataProvider& fdp)
         audioBackgroundManagerTest.appStatesMap_.clear();
     }
     audioBackgroundManagerTest.DeleteFromMap(pid);
+}
+
+void AppStateListenerOnAppStateChangedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AppStateListener appStateListener;
+    AppExecFwk::AppProcessData appProcessData;
+    appStateListener.OnAppStateChanged(appProcessData);
 }
 
 void AppStateListenerHandleAppStateChangeFuzzTest(FuzzedDataProvider& fdp)

@@ -80,13 +80,6 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-vector<DeviceRole> DeviceRoleVec = {
-    DEVICE_ROLE_NONE,
-    INPUT_DEVICE,
-    OUTPUT_DEVICE,
-    DEVICE_ROLE_MAX,
-};
-
 vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_NONE,
     DEVICE_TYPE_INVALID,
@@ -117,6 +110,24 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
+vector<DeviceRole> DeviceRoleVec = {
+    DEVICE_ROLE_NONE,
+    INPUT_DEVICE,
+    OUTPUT_DEVICE,
+    DEVICE_ROLE_MAX,
+};
+
+vector<DeviceCategory> DeviceCategoryVec = {
+    CATEGORY_DEFAULT,
+    BT_HEADPHONE,
+    BT_SOUNDBOX,
+    BT_CAR,
+    BT_GLASSES,
+    BT_WATCH,
+    BT_HEARAID,
+    BT_UNWEAR_HEADPHONE,
+};
+
 vector<AudioPin> AudioPinVec = {
     AUDIO_PIN_NONE,
     AUDIO_PIN_OUT_SPEAKER,
@@ -145,17 +156,6 @@ vector<AudioPin> AudioPinVec = {
     AUDIO_PIN_IN_NEARLINK,
 };
 
-vector<DeviceCategory> DeviceCategoryVec = {
-    CATEGORY_DEFAULT,
-    BT_HEADPHONE,
-    BT_SOUNDBOX,
-    BT_CAR,
-    BT_GLASSES,
-    BT_WATCH,
-    BT_HEARAID,
-    BT_UNWEAR_HEADPHONE,
-};
-
 void OnStop()
 {
     Bluetooth::BluetoothHost::GetDefaultHost().Close();
@@ -181,6 +181,26 @@ void HandleArmUsbDeviceFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void RehandlePnpDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager = std::make_shared<AudioA2dpOffloadManager>();
+    std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler =
+        DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioA2dpOffloadManager->Init();
+    audioDeviceStatus.Init(audioA2dpOffloadManager, audioPolicyServerHandler);
+
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
+    uint32_t roleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    DeviceRole deviceRole = DeviceRoleVec[roleCount];
+    std::string address = "00:11:22:33:44:55";
+    audioDeviceStatus.RehandlePnpDevice(deviceType, deviceRole, address);
+
+    audioDeviceStatus.DeInit();
+    OnStop();
+}
+
 void NoNeedChangeUsbDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager = std::make_shared<AudioA2dpOffloadManager>();
@@ -197,7 +217,7 @@ void NoNeedChangeUsbDeviceFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void RehandlePnpDeviceFuzzTest(FuzzedDataProvider& fdp)
+void TriggerMicrophoneBlockedCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager = std::make_shared<AudioA2dpOffloadManager>();
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler =
@@ -206,12 +226,10 @@ void RehandlePnpDeviceFuzzTest(FuzzedDataProvider& fdp)
     audioA2dpOffloadManager->Init();
     audioDeviceStatus.Init(audioA2dpOffloadManager, audioPolicyServerHandler);
 
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
-    uint32_t roleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    DeviceRole deviceRole = DeviceRoleVec[roleCount];
-    std::string address = "00:11:22:33:44:55";
-    audioDeviceStatus.RehandlePnpDevice(deviceType, deviceRole, address);
+    vector<std::shared_ptr<AudioDeviceDescriptor>> desc;
+    int32_t statusCount = static_cast<int32_t>(DeviceBlockStatus::DEVICE_BLOCKED) + 1;
+    DeviceBlockStatus status = static_cast<DeviceBlockStatus>(GetData<uint8_t>() % statusCount);
+    audioDeviceStatus.TriggerMicrophoneBlockedCallback(desc, status);
 
     audioDeviceStatus.DeInit();
     OnStop();
@@ -247,35 +265,6 @@ void ReloadA2dpOffloadOnDeviceChangedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void TriggerMicrophoneBlockedCallbackFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager = std::make_shared<AudioA2dpOffloadManager>();
-    std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler =
-        DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioA2dpOffloadManager->Init();
-    audioDeviceStatus.Init(audioA2dpOffloadManager, audioPolicyServerHandler);
-
-    vector<std::shared_ptr<AudioDeviceDescriptor>> desc;
-    int32_t statusCount = static_cast<int32_t>(DeviceBlockStatus::DEVICE_BLOCKED) + 1;
-    DeviceBlockStatus status = static_cast<DeviceBlockStatus>(GetData<uint8_t>() % statusCount);
-    audioDeviceStatus.TriggerMicrophoneBlockedCallback(desc, status);
-
-    audioDeviceStatus.DeInit();
-    OnStop();
-}
-
-void OnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
-{
-    DStatusInfo statusInfo;
-    uint32_t hdiPinCount = GetData<uint32_t>() % AudioPinVec.size();
-    statusInfo.hdiPin = AudioPinVec[hdiPinCount];
-    statusInfo.macAddress = "00:11:22:33:44:55";
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.OnDeviceStatusUpdated(statusInfo, GetData<uint32_t>() % NUM_2);
-    OnStop();
-}
-
 void GetDeviceTypeFromPinFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager = std::make_shared<AudioA2dpOffloadManager>();
@@ -293,6 +282,17 @@ void GetDeviceTypeFromPinFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void OnDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
+{
+    DStatusInfo statusInfo;
+    uint32_t hdiPinCount = GetData<uint32_t>() % AudioPinVec.size();
+    statusInfo.hdiPin = AudioPinVec[hdiPinCount];
+    statusInfo.macAddress = "00:11:22:33:44:55";
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.OnDeviceStatusUpdated(statusInfo, GetData<uint32_t>() % NUM_2);
+    OnStop();
+}
+
 void HandleDistributedDeviceUpdateFuzzTest(FuzzedDataProvider& fdp)
 {
     DStatusInfo statusInfo;
@@ -305,23 +305,6 @@ void HandleDistributedDeviceUpdateFuzzTest(FuzzedDataProvider& fdp)
     statusInfo.isConnected = GetData<uint32_t>() % NUM_2;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     audioDeviceStatus.HandleDistributedDeviceUpdate(statusInfo, descForCb, reason);
-    OnStop();
-}
-
-void OnPreferredStateUpdatedFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioDeviceDescriptor desc;
-    int32_t updateCommandCount = static_cast<int32_t>(DeviceInfoUpdateCommand::EXCEPTION_FLAG_UPDATE -
-        DeviceInfoUpdateCommand::CATEGORY_UPDATE) + 1;
-    DeviceInfoUpdateCommand updateCommand =
-        static_cast<DeviceInfoUpdateCommand>(GetData<uint8_t>() % updateCommandCount + 1);
-    AudioStreamDeviceChangeReasonExt::ExtEnum oldDevice =
-        AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE;
-    AudioStreamDeviceChangeReasonExt reason(oldDevice);
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    uint32_t deviceCategoryCount = GetData<uint32_t>() % DeviceCategoryVec.size();
-    desc.deviceCategory_ = DeviceCategoryVec[deviceCategoryCount];
-    audioDeviceStatus.OnPreferredStateUpdated(desc, updateCommand, reason);
     OnStop();
 }
 
@@ -343,6 +326,23 @@ void UpdateDeviceListFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void OnPreferredStateUpdatedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioDeviceDescriptor desc;
+    int32_t updateCommandCount = static_cast<int32_t>(DeviceInfoUpdateCommand::EXCEPTION_FLAG_UPDATE -
+        DeviceInfoUpdateCommand::CATEGORY_UPDATE) + 1;
+    DeviceInfoUpdateCommand updateCommand =
+        static_cast<DeviceInfoUpdateCommand>(GetData<uint8_t>() % updateCommandCount + 1);
+    AudioStreamDeviceChangeReasonExt::ExtEnum oldDevice =
+        AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE;
+    AudioStreamDeviceChangeReasonExt reason(oldDevice);
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    uint32_t deviceCategoryCount = GetData<uint32_t>() % DeviceCategoryVec.size();
+    desc.deviceCategory_ = DeviceCategoryVec[deviceCategoryCount];
+    audioDeviceStatus.OnPreferredStateUpdated(desc, updateCommand, reason);
+    OnStop();
+}
+
 void CheckAndActiveHfpDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioDeviceDescriptor desc;
@@ -350,17 +350,6 @@ void CheckAndActiveHfpDeviceFuzzTest(FuzzedDataProvider& fdp)
     desc.deviceType_ = DeviceTypeVec[deviceTypeCount];
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
     audioDeviceStatus.CheckAndActiveHfpDevice(desc);
-    OnStop();
-}
-
-void TriggerDeviceChangedCallbackFuzzTest(FuzzedDataProvider& fdp)
-{
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptorSptrVector;
-    audioDeviceDescriptorSptrVector.push_back(audioDeviceDescriptorSptr);
-    bool isConnected = GetData<uint32_t>() % NUM_2;
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.TriggerDeviceChangedCallback(audioDeviceDescriptorSptrVector, isConnected);
     OnStop();
 }
 
@@ -373,6 +362,17 @@ void TriggerAvailableDeviceChangedCallbackFuzzTest(FuzzedDataProvider& fdp)
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
     audioDeviceStatus.DeInit();
     audioDeviceStatus.TriggerAvailableDeviceChangedCallback(audioDeviceDescriptorSptrVector, isConnected);
+    OnStop();
+}
+
+void TriggerDeviceChangedCallbackFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptorSptrVector;
+    audioDeviceDescriptorSptrVector.push_back(audioDeviceDescriptorSptr);
+    bool isConnected = GetData<uint32_t>() % NUM_2;
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.TriggerDeviceChangedCallback(audioDeviceDescriptorSptrVector, isConnected);
     OnStop();
 }
 
@@ -396,19 +396,6 @@ void HandleLocalDeviceConnectedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void HandleSpecialDeviceTypeFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
-    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
-    uint32_t roleCount = GetData<uint32_t>() % DeviceRoleVec.size();
-    DeviceRole deviceRole = DeviceRoleVec[roleCount];
-    std::string address = "00:11:22:33:44:55";
-    bool isConnected = GetData<uint32_t>() % NUM_2;
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.HandleSpecialDeviceType(deviceType, isConnected, address, deviceRole);
-    OnStop();
-}
-
 void HandleLocalDeviceDisconnectedFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioDeviceDescriptor updatedDesc;
@@ -419,14 +406,16 @@ void HandleLocalDeviceDisconnectedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
-void UpdateActiveA2dpDeviceWhenDisconnectingFuzzTest(FuzzedDataProvider& fdp)
+void HandleSpecialDeviceTypeFuzzTest(FuzzedDataProvider& fdp)
 {
+    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
+    uint32_t roleCount = GetData<uint32_t>() % DeviceRoleVec.size();
+    DeviceRole deviceRole = DeviceRoleVec[roleCount];
     std::string address = "00:11:22:33:44:55";
-    std::string device = address;
-    A2dpDeviceConfigInfo config;
+    bool isConnected = GetData<uint32_t>() % NUM_2;
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
-    audioDeviceStatus.UpdateActiveA2dpDeviceWhenDisconnecting(address);
+    audioDeviceStatus.HandleSpecialDeviceType(deviceType, isConnected, address, deviceRole);
     OnStop();
 }
 
@@ -445,6 +434,17 @@ void OnPnpDeviceStatusUpdatedFuzzTest(FuzzedDataProvider& fdp)
     OnStop();
 }
 
+void UpdateActiveA2dpDeviceWhenDisconnectingFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::string address = "00:11:22:33:44:55";
+    std::string device = address;
+    A2dpDeviceConfigInfo config;
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
+    audioDeviceStatus.UpdateActiveA2dpDeviceWhenDisconnecting(address);
+    OnStop();
+}
+
 void IsConfigurationUpdatedFuzzTest(FuzzedDataProvider& fdp)
 {
     uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
@@ -452,6 +452,21 @@ void IsConfigurationUpdatedFuzzTest(FuzzedDataProvider& fdp)
     AudioStreamInfo streamInfo;
     AudioDeviceStatus audioDeviceStatus;
     audioDeviceStatus.IsConfigurationUpdated(deviceType, streamInfo);
+    OnStop();
+}
+
+void OpenPortAndAddDeviceOnServiceConnectedFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    vector<string> moduleInfoNameList = {
+        "file_source",
+        "Built_in_mic",
+        "Speaker",
+    };
+    uint32_t moduleInfoNameCount = GetData<uint32_t>() % moduleInfoNameList.size();
+    moduleInfo.name = moduleInfoNameList[moduleInfoNameCount];
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    audioDeviceStatus.OpenPortAndAddDeviceOnServiceConnected(moduleInfo);
     OnStop();
 }
 
@@ -479,21 +494,6 @@ void OnForcedDeviceSelectedFuzzTest(FuzzedDataProvider& fdp)
     audioDeviceStatus.audioDeviceManager_.connectedDevices_.push_back(desc);
 
     audioDeviceStatus.OnForcedDeviceSelected(devType, macAddress);
-    OnStop();
-}
-
-void OpenPortAndAddDeviceOnServiceConnectedFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioModuleInfo moduleInfo;
-    vector<string> moduleInfoNameList = {
-        "file_source",
-        "Built_in_mic",
-        "Speaker",
-    };
-    uint32_t moduleInfoNameCount = GetData<uint32_t>() % moduleInfoNameList.size();
-    moduleInfo.name = moduleInfoNameList[moduleInfoNameCount];
-    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
-    audioDeviceStatus.OpenPortAndAddDeviceOnServiceConnected(moduleInfo);
     OnStop();
 }
 

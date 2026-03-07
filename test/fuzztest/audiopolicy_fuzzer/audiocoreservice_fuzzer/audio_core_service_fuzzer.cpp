@@ -209,6 +209,18 @@ void AudioCoreServiceNotifyRemoteRenderStateFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->NotifyRemoteRenderState(networkId, condition, value);
 }
 
+void AudioCoreServiceOnCapturerSessionAddedFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint64_t sessionID = 0;
+    SessionInfo sessionInfo;
+    sessionInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
+    sessionInfo.rate = GetData<uint32_t>() % NUM_2;
+    sessionInfo.channels = GetData<uint32_t>() % NUM_2;
+    AudioStreamInfo streamInfo;
+    audioCoreService->Init();
+    audioCoreService->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+}
+
 void AudioCoreServiceOnCapturerSessionRemovedFuzzTest(FuzzedDataProvider& fdp)
 {
     uint64_t sessionID = 0;
@@ -222,18 +234,6 @@ void AudioCoreServiceTriggerFetchDeviceFuzzTest(FuzzedDataProvider& fdp)
     AudioStreamDeviceChangeReasonExt reason(extEnum);
     audioCoreService->Init();
     audioCoreService->TriggerFetchDevice(reason);
-}
-
-void AudioCoreServiceOnCapturerSessionAddedFuzzTest(FuzzedDataProvider& fdp)
-{
-    uint64_t sessionID = 0;
-    SessionInfo sessionInfo;
-    sessionInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
-    sessionInfo.rate = GetData<uint32_t>() % NUM_2;
-    sessionInfo.channels = GetData<uint32_t>() % NUM_2;
-    AudioStreamInfo streamInfo;
-    audioCoreService->Init();
-    audioCoreService->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
 }
 
 void AudioCoreServiceSetAudioDeviceAnahsCallbackFuzzTest(FuzzedDataProvider& fdp)
