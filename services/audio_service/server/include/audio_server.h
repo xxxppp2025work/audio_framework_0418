@@ -373,6 +373,8 @@ private:
         const DeviceType& deviceType);
 
     void SetA2dpAudioParameter(const std::string &renderValue);
+    bool CheckAndPreStoreA2dpParam(std::shared_ptr<IAudioRenderSink> btSink,
+        AudioParamKey parmKey, const std::string &renderValue);
     bool VerifyClientPermission(const std::string &permissionName,
         Security::AccessToken::AccessTokenID tokenId = Security::AccessToken::INVALID_TOKENID);
     bool PermissionChecker(const AudioProcessConfig &config);
@@ -471,6 +473,7 @@ private:
     int32_t SetAudioBalanceStatus();
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
+    bool AudioParameterValueCheck(const std::string &key, const std::string &value);
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;
