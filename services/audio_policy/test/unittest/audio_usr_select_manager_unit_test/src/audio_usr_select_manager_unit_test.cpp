@@ -149,12 +149,12 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_JudgeFinalSelectDe
 HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_IsSourcePreferHighQuality_001, TestSize.Level1)
 {
     AudioUsrSelectManager &audioUsrSelectManager = AudioUsrSelectManager::GetAudioUsrSelectManager();
-    
+
     // Test high quality source types - should return true
     EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_MIC));
     EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_CAMCORDER));
     EXPECT_TRUE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_LIVE));
-    
+
     // Test non-high quality source types - should return false
     EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_INVALID));
     EXPECT_FALSE(audioUsrSelectManager.IsSourcePreferHighQuality(SourceType::SOURCE_TYPE_VOICE_RECOGNITION));

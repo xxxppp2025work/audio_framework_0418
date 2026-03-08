@@ -1367,8 +1367,9 @@ void AudioDeviceStatus::OnConnectFailed(AudioDeviceDescriptor &desc)
 {
     CHECK_AND_RETURN(AudioStateManager::GetAudioStateManager().IsPreferredDevice(desc));
     AudioStreamDeviceChangeReasonExt reason{AudioStreamDeviceChangeReasonExt::ExtEnum::SELECTED_DEVICE_CONNECT_FAILED};
-    AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnConnectFailed", reason);
-    AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("OnConnectFailed", reason);
+    auto coreService = AudioCoreService::GetCoreService();
+    coreService->FetchOutputDeviceAndRoute("OnConnectFailed", reason);
+    coreService->FetchInputDeviceAndRoute("OnConnectFailed", reason);
 
     CHECK_AND_RETURN(audioPolicyServerHandler_ != nullptr);
     audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
@@ -1836,7 +1837,7 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
         if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredMediaRenderDevice())) {
             return false;
         }
-        
+
         AudioDeviceDescriptor sco{DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE};
         sco.macAddress_ = desc.macAddress_;
         sco.networkId_ = desc.networkId_;
@@ -1853,7 +1854,7 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
         if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredCallRenderDevice())) {
             return false;
         }
-        
+
         AudioDeviceDescriptor a2dp{DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE};
         a2dp.macAddress_ = desc.macAddress_;
         a2dp.networkId_ = desc.networkId_;
@@ -1876,8 +1877,9 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
         }
 
         vector<shared_ptr<AudioDeviceDescriptor>> descs{make_shared<AudioDeviceDescriptor>(desc)};
-        AudioCoreService::GetCoreService()->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
-        AudioCoreService::GetCoreService()->ExcludeOutputDevices(CALL_OUTPUT_DEVICES, descs);
+        auto coreService = AudioCoreService::GetCoreService();
+        coreService->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
+        coreService->ExcludeOutputDevices(CALL_OUTPUT_DEVICES, descs);
         return true;
     }
 #endif
