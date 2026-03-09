@@ -161,6 +161,8 @@ void AudioUsageStrategyParser::ParserSourceTypeInfo(const std::string &strategyN
         ParserSourceTypes(buf, "CallCaptureRouters");
     } else if (strategyName == "VOICE_MESSAGE_CAPTURE") {
         ParserSourceTypes(buf, "VoiceMessages");
+    } else if (strategyName == "WALKIE_TALKIE_CAPTURE") {
+        ParserSourceTypes(buf, "WalkieTalkieCaptureRouters");
     }
 }
 } // namespace AudioStandard
