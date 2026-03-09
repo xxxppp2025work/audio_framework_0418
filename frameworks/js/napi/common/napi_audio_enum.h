@@ -115,6 +115,7 @@ public:
         TYPE_UNPROCESSED = 14,
         TYPE_LIVE = 17,
         TYPE_UNPROCESSED_VOICE_ASSISTANT = 19,
+        TYPE_WALKIE_TALKIE = 20,
     };
 
     enum AudioDataCallbackResult {
