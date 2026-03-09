@@ -22,6 +22,7 @@
 #include "microphone_descriptor.h"
 #include "timestamp.h"
 #include "audio_capturer_options.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -803,6 +804,12 @@ public:
     virtual int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) = 0;
 
     virtual int32_t SetInterruptStrategy(InterruptStrategy strategy) = 0;
+
+    virtual int32_t SetMuteHint(bool mute)
+    {
+        (void)mute;
+        return 0;
+    }
 
     virtual void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType)
     {

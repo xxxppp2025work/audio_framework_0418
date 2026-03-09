@@ -230,6 +230,35 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
+int32_t AudioPolicyService::SetCapturerMuteHint(uint32_t streamId, bool mute)
+{
+    // Collector API returns the current capturer snapshot, not incremental state-change deltas.
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+
+    auto iter = std::find_if(currentCapturerInfos.begin(), currentCapturerInfos.end(),
+        [streamId](const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) {
+            return capturerInfo != nullptr && capturerInfo->sessionId == static_cast<int32_t>(streamId);
+        });
+    CHECK_AND_RETURN_RET_LOG(iter != currentCapturerInfos.end(), ERR_INVALID_PARAM,
+        "streamId %{public}u not found", streamId);
+    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING, ERROR_ILLEGAL_STATE,
+        "streamId %{public}u is not running", streamId);
+
+    audioEffectService_.SetAppConfiguredCapturerMuteHint(streamId, mute);
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+    return SUCCESS;
+}
+
+void AudioPolicyService::ReEvaluateVoipBypassByAppMuteHint()
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+}
+
 int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
 {
     streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
