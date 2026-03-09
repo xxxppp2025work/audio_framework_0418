@@ -197,6 +197,8 @@ int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processCo
             deviceName = std::string(INNER_CAPTURER_SINK) + std::to_string(processConfig.innerCapId);
         } else if (processConfig.capturerInfo.sourceType == SOURCE_TYPE_REMOTE_CAST) {
             deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
+        } else if (processConfig.capturerInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
         }
         return PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
             processConfig.streamInfo, sessionId);
@@ -227,7 +229,8 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     SourceType &sourceType = processConfig.capturerInfo.sourceType;
     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
         sourceType != SOURCE_TYPE_REMOTE_CAST &&
-        sourceType != SOURCE_TYPE_WAKEUP) {
+        sourceType != SOURCE_TYPE_WAKEUP &&
+        sourceType != SOURCE_TYPE_WALKIE_TALKIE) {
         deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
     }
     if (deviceName == "") {

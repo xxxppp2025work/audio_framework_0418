@@ -44,7 +44,8 @@ inline const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_WAKEUP,
     SOURCE_TYPE_VIRTUAL_CAPTURE,
-    SOURCE_TYPE_REMOTE_CAST
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_WALKIE_TALKIE
 };
 
 const std::map<SourceType, AudioInputType> FWKTYPE_TO_HDITYPE_MAP = {
@@ -582,6 +583,9 @@ int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, Session
     } else if (sessionInfo.sourceType == SOURCE_TYPE_REMOTE_CAST) {
         HandleRemoteCastDevice(true, streamInfo);
         sessionWithSpecialSourceType_[sessionID] = sessionInfo;
+    } else if (sessionInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+        LoadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME, streamInfo);
+        sessionWithSpecialSourceType_[sessionID] = sessionInfo;
     } else {
         sessionWithSpecialSourceType_[sessionID] = sessionInfo;
     }
@@ -610,6 +614,8 @@ void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
     if (sessionWithSpecialSourceType_.count(sessionID) > 0) {
         if (sessionWithSpecialSourceType_[sessionID].sourceType == SOURCE_TYPE_REMOTE_CAST) {
             HandleRemoteCastDevice(false);
+        } else if (sessionWithSpecialSourceType_[sessionID].sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            UnloadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
         }
         sessionWithSpecialSourceType_.erase(sessionID);
         return;
