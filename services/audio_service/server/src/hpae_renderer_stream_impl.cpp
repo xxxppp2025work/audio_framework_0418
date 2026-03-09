@@ -148,8 +148,11 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
     // Register Callback
     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterStatusCallback is error");
-    ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
+    
+    if (!processConfig_.isWalkieTalkieStream) {
+        ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
+    }
     return SUCCESS;
 }
 
