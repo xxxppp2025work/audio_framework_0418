@@ -37,7 +37,7 @@ namespace HPAE {
 namespace {
 constexpr uint32_t DEFAULT_PAUSE_STREAM_TIME_IN_MS = 60; // 60ms
 static inline const std::unordered_set<SourceType> INNER_SOURCE_TYPE_SET = {
-    SOURCE_TYPE_PLAYBACK_CAPTURE, SOURCE_TYPE_REMOTE_CAST};
+    SOURCE_TYPE_PLAYBACK_CAPTURE, SOURCE_TYPE_REMOTE_CAST, SOURCE_TYPE_WALKIE_TALKIE};
 }  // namespace
 static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
@@ -1621,6 +1621,8 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
 
 bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &sessionId)
 {
+    AUDIO_INFO_LOG("ShouldNotSkipProcess: sessionId=%{public}u, streamType=%{public}d", sessionId, streamType);
+    
     if (streamType == HPAE_STREAM_CLASS_TYPE_PLAY) {
         CHECK_AND_RETURN_RET_LOG(rendererIdStreamInfoMap_.find(sessionId) != rendererIdStreamInfoMap_.end() &&
             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,

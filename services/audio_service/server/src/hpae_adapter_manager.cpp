@@ -197,6 +197,8 @@ int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processCo
             deviceName = std::string(INNER_CAPTURER_SINK) + std::to_string(processConfig.innerCapId);
         } else if (processConfig.capturerInfo.sourceType == SOURCE_TYPE_REMOTE_CAST) {
             deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
+        } else if (processConfig.capturerInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            deviceName = std::string(INNER_CAPTURER_SINK) + std::to_string(processConfig.innerCapId);
         }
         return PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
             processConfig.streamInfo, sessionId);

@@ -167,6 +167,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 static constexpr unsigned int GET_BUNDLE_TIME_OUT_SECONDS = 10;
@@ -193,6 +194,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
@@ -1835,6 +1837,10 @@ void AudioServer::ResetRecordConfig(AudioProcessConfig &config,
             config.innerCapMode = LEGACY_MUTE_CAP;
         }
         AUDIO_INFO_LOG("callerUid %{public}d, innerCapMode %{public}d", config.callerUid, config.innerCapMode);
+    } else if (config.capturerInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+        config.isInnerCapturer = true;
+        config.innerCapMode = MODERN_INNER_CAP;
+        AUDIO_INFO_LOG("WALKIE_TALKIE use modern inner capture");
     } else {
         config.isInnerCapturer = false;
     }
