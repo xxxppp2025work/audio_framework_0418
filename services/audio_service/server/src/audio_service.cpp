@@ -63,7 +63,8 @@ static inline const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_WAKEUP,
     SOURCE_TYPE_VIRTUAL_CAPTURE,
-    SOURCE_TYPE_REMOTE_CAST
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_WALKIE_TALKIE
 };
 static inline const std::unordered_set<AudioStreamType> workgroupSupportStreamTypeSet_ {
     STREAM_MUSIC,
