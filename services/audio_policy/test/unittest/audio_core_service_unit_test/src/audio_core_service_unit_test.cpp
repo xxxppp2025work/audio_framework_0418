@@ -6016,7 +6016,7 @@ HWTEST_F(AudioCoreServiceUnitTest, EcGetTargetSourceTypeAndMatchingFlag_002, Tes
     EXPECT_EQ(targetSource, SOURCE_TYPE_LIVE);
 }
 
-/**
+/** 
 * @tc.name  : Test AudioEcManager.
 * @tc.number: UpdateStreamCommonInfo_001
 * @tc.desc  : Test UpdateStreamCommonInfo interface.
