@@ -2329,6 +2329,29 @@ HWTEST(AudioCapturerUnitTest, InitSwitchInfo_ShouldKeepCapturerFlag_WhenCapturer
 }
 
 /**
+* @tc.name  : InitSwitchInfo_ShouldKeepCapturerFlag_WhenCapturerFlagIsVoipFast
+* @tc.number: InitSwitchInfo_002
+* @tc.desc  : InitSwitchInfo should keep VOIP_FAST flag/originalFlag during recreate.
+*/
+HWTEST(AudioCapturerUnitTest, InitSwitchInfo_ShouldKeepCapturerFlag_WhenCapturerFlagIsVoipFast, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    shared_ptr<AudioCapturerPrivate> audioCapturer =
+        std::make_shared<AudioCapturerPrivate>(STREAM_MUSIC, appInfo, true);
+    ASSERT_NE(nullptr, audioCapturer);
+
+    audioCapturer->capturerInfo_.capturerFlags = AUDIO_FLAG_VOIP_FAST;
+    audioCapturer->capturerInfo_.originalFlag = AUDIO_FLAG_VOIP_FAST;
+    audioCapturer->capturerInfo_.pipeType = PIPE_TYPE_IN_VOIP;
+    IAudioStream::SwitchInfo switchInfo;
+    audioCapturer->InitSwitchInfo(switchInfo);
+
+    EXPECT_EQ(switchInfo.capturerInfo.capturerFlags, AUDIO_FLAG_VOIP_FAST);
+    EXPECT_EQ(switchInfo.capturerInfo.originalFlag, AUDIO_FLAG_VOIP_FAST);
+    EXPECT_EQ(switchInfo.capturerInfo.pipeType, PIPE_TYPE_IN_VOIP);
+}
+
+/**
 * @tc.name  : Test CheckSignalData.
 * @tc.number: CheckSignalData
 * @tc.desc  : Test CheckSignalData.
