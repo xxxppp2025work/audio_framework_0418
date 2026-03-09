@@ -804,6 +804,8 @@ public:
 
     virtual int32_t SetInterruptStrategy(InterruptStrategy strategy) = 0;
 
+    virtual int32_t SetMuteHint(bool mute) = 0;
+
     virtual void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType)
     {
         (void)callbackType;
