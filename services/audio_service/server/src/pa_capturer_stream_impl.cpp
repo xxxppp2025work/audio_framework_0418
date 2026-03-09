@@ -72,9 +72,12 @@ int32_t PaCapturerStreamImpl::InitParams()
     PaLockGuard lock(mainloop_);
     pa_stream_set_moved_callback(paStream_, PAStreamMovedCb,
         reinterpret_cast<void *>(this)); // used to notify sink/source moved
-    pa_stream_set_read_callback(paStream_, PAStreamReadCb, reinterpret_cast<void *>(this));
-    pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
-    pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
+    
+    if (!processConfig_.isWalkieTalkieStream) {
+        pa_stream_set_read_callback(paStream_, PAStreamReadCb, reinterpret_cast<void *>(this));
+        pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
+        pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
+    }
 
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
         return ERR_ILLEGAL_STATE;
