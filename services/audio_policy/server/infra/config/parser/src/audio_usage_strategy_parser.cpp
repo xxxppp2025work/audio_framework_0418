@@ -114,13 +114,16 @@ std::vector<std::string> AudioUsageStrategyParser::split(const std::string &line
 void AudioUsageStrategyParser::ParserStreamUsage(const std::vector<std::string> &buf,
     const std::string &routerName)
 {
-    StreamUsage usage;
     for (auto &name : buf) {
         auto pos = streamUsageMap.find(name);
         if (pos != streamUsageMap.end()) {
-            usage = pos->second;
+            StreamUsage usage = pos->second;
+            renderConfigMap_[usage] = routerName;
+            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s, usage=%{public}d, routerName=%{public}s",
+                name.c_str(), usage, routerName.c_str());
+        } else {
+            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s NOT found in streamUsageMap", name.c_str());
         }
-        renderConfigMap_[usage] = routerName;
     }
 }
 
@@ -161,6 +164,8 @@ void AudioUsageStrategyParser::ParserSourceTypeInfo(const std::string &strategyN
         ParserSourceTypes(buf, "CallCaptureRouters");
     } else if (strategyName == "VOICE_MESSAGE_CAPTURE") {
         ParserSourceTypes(buf, "VoiceMessages");
+    } else if (strategyName == "WALKIE_TALKIE_CAPTURE") {
+        ParserSourceTypes(buf, "WalkieTalkieCaptureRouters");
     }
 }
 } // namespace AudioStandard
