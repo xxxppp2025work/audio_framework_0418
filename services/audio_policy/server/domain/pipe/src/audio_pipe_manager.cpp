@@ -253,8 +253,10 @@ std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
                 continue;
             }
             AUDIO_INFO_LOG("adapter name: %{public}s", pipeInfo->moduleInfo_.name.c_str());
-            return desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST ?
-                "RemoteCastInnerCapturer" : pipeInfo->moduleInfo_.name;
+            if (desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST) {
+                return "RemoteCastInnerCapturer";
+            }
+            return pipeInfo->moduleInfo_.name;
         }
     }
     AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
