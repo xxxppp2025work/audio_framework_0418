@@ -210,6 +210,7 @@ public:
     int32_t RestoreSession(uint32_t sessionID, const RestoreInfoIpc& restoreInfoIpc) override;
 
     int32_t SetRotationToEffect(uint32_t rotate) override;
+    int32_t HandleEnhanceByPass(uint32_t sessionId, bool bypass) override;
 
     int32_t UpdateSessionConnectionState(int32_t sessionID, int32_t state) override;
 
