@@ -98,6 +98,10 @@ public:
                 (const VolumeEvent& volumeEvent), (override));
     MOCK_METHOD(ErrCode, OnAudioSessionStateChanged,
                 (int32_t stateChangeHint), (override));
+    MOCK_METHOD(ErrCode, OnEnhancePreferredInputDeviceChange,
+                (const CurrentInputDeviceChangedEvent& deviceChangedEvent), (override));
+    MOCK_METHOD(ErrCode, OnEnhancePreferredOutputDeviceChange,
+                (const CurrentOutputDeviceChangedEvent& deviceChangedEvent), (override));
     MOCK_METHOD(ErrCode, OnAudioSessionCurrentDeviceChanged,
                 (const CurrentOutputDeviceChangedEvent& deviceChangedEvent), (override));
     MOCK_METHOD(ErrCode, OnAudioSessionCurrentInputDeviceChanged,

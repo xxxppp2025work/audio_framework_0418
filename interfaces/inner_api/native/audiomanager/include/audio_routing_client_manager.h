@@ -33,14 +33,22 @@ public:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     int32_t SetPreferredOutputDeviceChangeCallback(AudioRendererInfo rendererInfo,
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
+    int32_t SetAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
     int32_t UnsetPreferredOutputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback = nullptr);
+    int32_t UnsetAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback = nullptr);
     int32_t GetPreferredInputDeviceForCapturerInfo(AudioCapturerInfo captureInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     int32_t SetPreferredInputDeviceChangeCallback(AudioCapturerInfo capturerInfo,
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback);
+    int32_t SetAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback);
     int32_t UnsetPreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback = nullptr);
+    int32_t UnsetAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback = nullptr);
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAvailableDevices(AudioDeviceUsage usage);
     std::shared_ptr<AudioDeviceDescriptor> GetActiveBluetoothDevice();

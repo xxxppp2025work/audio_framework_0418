@@ -79,6 +79,14 @@ class ConcreteAudioPreferredInputDeviceChangeCallback : public AudioPreferredInp
     void OnPreferredInputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) override {}
 };
 
+class ConcreteAudioEnhancePreferredOutputDeviceChangeCallback : public AudioEnhancePreferredOutputDeviceChangeCallback {
+    void OnPreferredOutputDeviceUpdated(const CurrentOutputDeviceChangedEvent &deviceChangedEvent) override {}
+};
+
+class ConcreteAudioEnhancePreferredInputDeviceChangeCallback : public AudioEnhancePreferredInputDeviceChangeCallback {
+    void OnPreferredInputDeviceUpdated(const CurrentInputDeviceChangedEvent &deviceChangedEvent) override {}
+};
+
 class ConcreteAudioRendererStateChangeCallback : public AudioRendererStateChangeCallback {
     void OnRendererStateChange(
         const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos) override {}

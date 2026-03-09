@@ -66,6 +66,15 @@ int32_t AudioRoutingClientManager::SetPreferredOutputDeviceChangeCallback(AudioR
     return AudioPolicyManager::GetInstance().SetPreferredOutputDeviceChangeCallback(rendererInfo, callback, uid);
 }
 
+int32_t AudioRoutingClientManager::SetAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback, const int32_t uid)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    return AudioPolicyManager::GetInstance().SetAudioEnhancePreferredOutputDeviceChangeCallback(callback, uid);
+}
+
 int32_t AudioRoutingClientManager::SetPreferredInputDeviceChangeCallback(AudioCapturerInfo capturerInfo,
     const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback)
 {
@@ -75,6 +84,15 @@ int32_t AudioRoutingClientManager::SetPreferredInputDeviceChangeCallback(AudioCa
     return AudioPolicyManager::GetInstance().SetPreferredInputDeviceChangeCallback(capturerInfo, callback);
 }
 
+int32_t AudioRoutingClientManager::SetAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    return AudioPolicyManager::GetInstance().SetAudioEnhancePreferredInputDeviceChangeCallback(callback);
+}
+
 int32_t AudioRoutingClientManager::UnsetPreferredOutputDeviceChangeCallback(
     const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback)
 {
@@ -82,11 +100,25 @@ int32_t AudioRoutingClientManager::UnsetPreferredOutputDeviceChangeCallback(
     return AudioPolicyManager::GetInstance().UnsetPreferredOutputDeviceChangeCallback(callback);
 }
 
+int32_t AudioRoutingClientManager::UnsetAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    return AudioPolicyManager::GetInstance().UnsetAudioEnhancePreferredOutputDeviceChangeCallback(callback);
+}
+
 int32_t AudioRoutingClientManager::UnsetPreferredInputDeviceChangeCallback(
     const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("Entered %{public}s", __func__);
     return AudioPolicyManager::GetInstance().UnsetPreferredInputDeviceChangeCallback(callback);
+}
+
+int32_t AudioRoutingClientManager::UnsetAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    return AudioPolicyManager::GetInstance().UnsetAudioEnhancePreferredInputDeviceChangeCallback(callback);
 }
 
 std::vector<sptr<MicrophoneDescriptor>> AudioRoutingClientManager::GetAvailableMicrophones()

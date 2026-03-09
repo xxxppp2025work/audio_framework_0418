@@ -217,5 +217,31 @@ HWTEST_F(AudioPolicyClientHolderUnitTest, OnAdaptiveSpatialRenderingEnabledChang
     auto deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     clientHolder_->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
 }
+
+/**
+ * @tc.name  : Test OnEnhancePreferredOutputDeviceChange.
+ * @tc.number: AudioPolicyClientHolderTest_OnEnhancePreferredOutputDeviceChange_001
+ * @tc.desc  : Verify OnEnhancePreferredOutputDeviceChange forwards to ipc client.
+ */
+HWTEST_F(AudioPolicyClientHolderUnitTest, OnEnhancePreferredOutputDeviceChange_001, TestSize.Level4)
+{
+    EXPECT_CALL(*mockClient_, OnEnhancePreferredOutputDeviceChange(_)).WillOnce(Return(SUCCESS));
+    clientHolder_->audioPolicyClient_ = mockClient_;
+    CurrentOutputDeviceChangedEvent deviceChangedEvent;
+    clientHolder_->OnEnhancePreferredOutputDeviceChange(deviceChangedEvent);
+}
+
+/**
+ * @tc.name  : Test OnEnhancePreferredInputDeviceChange.
+ * @tc.number: AudioPolicyClientHolderTest_OnEnhancePreferredInputDeviceChange_001
+ * @tc.desc  : Verify OnEnhancePreferredInputDeviceChange forwards to ipc client.
+ */
+HWTEST_F(AudioPolicyClientHolderUnitTest, OnEnhancePreferredInputDeviceChange_001, TestSize.Level4)
+{
+    EXPECT_CALL(*mockClient_, OnEnhancePreferredInputDeviceChange(_)).WillOnce(Return(SUCCESS));
+    clientHolder_->audioPolicyClient_ = mockClient_;
+    CurrentInputDeviceChangedEvent deviceChangedEvent;
+    clientHolder_->OnEnhancePreferredInputDeviceChange(deviceChangedEvent);
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -437,6 +437,60 @@ int32_t AudioPolicyManager::SetPreferredInputDeviceChangeCallback(const AudioCap
     return SUCCESS;
 }
 
+int32_t AudioPolicyManager::SetAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback, const int32_t uid)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::SetAudioEnhancePreferredOutputDeviceChangeCallback");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddAudioEnhancePreferredOutputDeviceChangeCallback(callback);
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize();
+        if (enhanceCbSize == 1) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::SetAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::SetAudioEnhancePreferredInputDeviceChangeCallback");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddAudioEnhancePreferredInputDeviceChangeCallback(callback);
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredInputDeviceChangeCallbackSize();
+        if (enhanceCbSize == 1) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyManager::UnsetPreferredOutputDeviceChangeCallback(
     const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback)
 {
@@ -444,7 +498,26 @@ int32_t AudioPolicyManager::UnsetPreferredOutputDeviceChangeCallback(
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemovePreferredOutputDeviceChangeCallback(callback);
-        if (audioPolicyClientStubCB_->GetPreferredOutputDeviceChangeCallbackSize() == 0) {
+        size_t normalCbSize = audioPolicyClientStubCB_->GetPreferredOutputDeviceChangeCallbackSize();
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize();
+        if (normalCbSize + enhanceCbSize == 0) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE, false, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnsetAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::UnsetAudioEnhancePreferredOutputDeviceChangeCallback");
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveAudioEnhancePreferredOutputDeviceChangeCallback(callback);
+        size_t normalCbSize = audioPolicyClientStubCB_->GetPreferredOutputDeviceChangeCallbackSize();
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize();
+        if (normalCbSize + enhanceCbSize == 0) {
             callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE, false, false);
         }
@@ -459,7 +532,26 @@ int32_t AudioPolicyManager::UnsetPreferredInputDeviceChangeCallback(
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemovePreferredInputDeviceChangeCallback(callback);
-        if (audioPolicyClientStubCB_->GetPreferredInputDeviceChangeCallbackSize() == 0) {
+        size_t normalCbSize = audioPolicyClientStubCB_->GetPreferredInputDeviceChangeCallbackSize();
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredInputDeviceChangeCallbackSize();
+        if (normalCbSize + enhanceCbSize == 0) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnsetAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::UnsetAudioEnhancePreferredInputDeviceChangeCallback");
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveAudioEnhancePreferredInputDeviceChangeCallback(callback);
+        size_t normalCbSize = audioPolicyClientStubCB_->GetPreferredInputDeviceChangeCallbackSize();
+        size_t enhanceCbSize = audioPolicyClientStubCB_->GetAudioEnhancePreferredInputDeviceChangeCallbackSize();
+        if (normalCbSize + enhanceCbSize == 0) {
             callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE, false);
         }

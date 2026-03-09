@@ -413,18 +413,32 @@ bool AudioPolicyServerHandler::SendInterruptEventWithClientIdCallback(const Inte
     return ret;
 }
 
-bool AudioPolicyServerHandler::SendPreferredOutputDeviceUpdated()
+bool AudioPolicyServerHandler::SendPreferredOutputDeviceUpdated(
+    const AudioStreamDeviceChangeReason changeReason, int32_t callerPid)
 {
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->reason_ = changeReason;
+    eventContextObj->callerPid_ = callerPid;
+
     lock_guard<mutex> runnerlock(runnerMutex_);
-    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::PREFERRED_OUTPUT_DEVICE_UPDATED));
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::PREFERRED_OUTPUT_DEVICE_UPDATED, eventContextObj));
     CHECK_AND_RETURN_RET_LOG(ret, ret, "SendPreferredOutputDeviceUpdated event failed");
     return ret;
 }
 
-bool AudioPolicyServerHandler::SendPreferredInputDeviceUpdated()
+bool AudioPolicyServerHandler::SendPreferredInputDeviceUpdated(
+    const AudioStreamDeviceChangeReason changeReason, int32_t callerPid)
 {
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->reason_ = changeReason;
+    eventContextObj->callerPid_ = callerPid;
+
     lock_guard<mutex> runnerlock(runnerMutex_);
-    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::PREFERRED_INPUT_DEVICE_UPDATED));
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
+        EventAudioServerCmd::PREFERRED_INPUT_DEVICE_UPDATED, eventContextObj));
     CHECK_AND_RETURN_RET_LOG(ret, ret, "SendPreferredInputDeviceUpdated event failed");
     return ret;
 }
@@ -1379,6 +1393,72 @@ void AudioPolicyServerHandler::HandlePreferredInputDeviceUpdated()
     }
 }
 
+void AudioPolicyServerHandler::HandleEnhancePreferredOutputDeviceUpdated(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        int32_t clientPid = it->first;
+        if ((eventContextObj->callerPid_ != -1) && (clientPid != eventContextObj->callerPid_)) {
+            continue;
+        }
+        std::vector<AudioRendererFilter> rendererFilterList = GetCallbackRendererInfoList(clientPid);
+        for (auto rendererFilter : rendererFilterList) {
+            auto deviceDescs = AudioPolicyService::GetAudioPolicyService().GetPreferredOutputDeviceDescInner(
+                rendererFilter.rendererInfo, LOCAL_NETWORK_ID, rendererFilter.uid);
+            ValidatePreferredOutputDeviceCallback(clientPid, deviceDescs);
+            for (auto &desc : deviceDescs) {
+                CHECK_AND_CONTINUE(desc != nullptr);
+                desc->descriptorType_ = AudioDeviceDescriptor::AUDIO_DEVICE_DESCRIPTOR;
+            }
+            if (!(it->second->hasBTPermission_)) {
+                AudioPolicyService::GetAudioPolicyService().UpdateDescWhenNoBTPermission(deviceDescs);
+            }
+            if (clientCallbacksMap_.count(clientPid) > 0 &&
+                clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE) > 0 &&
+                clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE]) {
+                CurrentOutputDeviceChangedEvent deviceChangedEvent;
+                deviceChangedEvent.devices = deviceDescs;
+                deviceChangedEvent.changeReason = eventContextObj->reason_;
+                deviceChangedEvent.recommendedAction = OutputDeviceChangeRecommendedAction::RECOMMEND_TO_CONTINUE;
+                it->second->OnEnhancePreferredOutputDeviceChange(deviceChangedEvent);
+            }
+        }
+    }
+}
+
+void AudioPolicyServerHandler::HandleEnhancePreferredInputDeviceUpdated(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        int32_t clientPid = it->first;
+        if ((eventContextObj->callerPid_ != -1) && (clientPid != eventContextObj->callerPid_)) {
+            continue;
+        }
+        std::vector<AudioCapturerInfo> capturerInfoList = GetCallbackCapturerInfoList(clientPid);
+        for (auto capturerInfo : capturerInfoList) {
+            auto deviceDescs = AudioCoreService::GetCoreService()->GetPreferredInputDeviceDescInner(
+                capturerInfo, pidUidMap_[it->first], LOCAL_NETWORK_ID);
+            if (!(it->second->hasBTPermission_)) {
+                AudioPolicyService::GetAudioPolicyService().UpdateDescWhenNoBTPermission(deviceDescs);
+            }
+            if (clientCallbacksMap_.count(clientPid) > 0 &&
+                clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE) > 0 &&
+                clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE]) {
+                CurrentInputDeviceChangedEvent deviceChangedEvent;
+                deviceChangedEvent.devices = deviceDescs;
+                deviceChangedEvent.changeReason = eventContextObj->reason_;
+                it->second->OnEnhancePreferredInputDeviceChange(deviceChangedEvent);
+            }
+        }
+    }
+}
+
 void AudioPolicyServerHandler::HandleDistributedRoutingRoleChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
@@ -1893,9 +1973,11 @@ void AudioPolicyServerHandler::HandleServiceEvent(const uint32_t &eventId,
             break;
         case EventAudioServerCmd::PREFERRED_OUTPUT_DEVICE_UPDATED:
             HandlePreferredOutputDeviceUpdated();
+            HandleEnhancePreferredOutputDeviceUpdated(event);
             break;
         case EventAudioServerCmd::PREFERRED_INPUT_DEVICE_UPDATED:
             HandlePreferredInputDeviceUpdated();
+            HandleEnhancePreferredInputDeviceUpdated(event);
             break;
         case EventAudioServerCmd::AVAILABLE_AUDIO_DEVICE_CHANGE:
             HandleAvailableDeviceChange(event);
@@ -1975,7 +2057,7 @@ void AudioPolicyServerHandler::HandleOtherServiceEvent(const uint32_t &eventId,
         case EventAudioServerCmd::VOLUME_DEGREE_EVENT:
             HandleVolumeDegreeEvent(event);
             break;
-        default:
+                default:
             break;
     }
 }
