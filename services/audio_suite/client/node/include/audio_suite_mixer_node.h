@@ -18,6 +18,7 @@
 
 #include "audio_suite_process_node.h"
 #include "audio_limiter.h"
+#include "thread_pool.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -25,7 +26,7 @@ namespace AudioSuite {
 
 class AudioSuiteMixerNode : public AudioSuiteProcessNode {
 public:
-    AudioSuiteMixerNode();
+    AudioSuiteMixerNode(uint32_t threadCount);
     virtual ~AudioSuiteMixerNode();
 
     void SetAudioNodeFormat(AudioFormat audioFormat) override;
@@ -33,13 +34,25 @@ public:
     int32_t DeInit() override;
 
 protected:
-    AudioSuitePcmBuffer *SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
+    std::vector<AudioSuitePcmBuffer *> SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
+    void ReadProcessNodePreOutputData() override;
 
 private:
+    struct PullResult {
+        std::vector<AudioSuitePcmBuffer *> data;
+        std::shared_ptr<AudioNode> preNode;
+        bool isFinished {true};
+        bool ok {false};
+    };
+
+    std::unique_ptr<ThreadPool> pullThreadPool_;
     int32_t InitAudioLimiter();
     std::unique_ptr<AudioLimiter> limiter_ = nullptr;
     AudioSuitePcmBuffer tmpOutput_;
-    AudioSuitePcmBuffer mixerOutput_;
+    void StopPullPool();
+    std::vector<std::future<PullResult>> SubmitPullTasks();
+    bool CollectPullResults(std::vector<AudioSuitePcmBuffer*>& preOutputs,
+        std::vector<std::future<PullResult>>& futures);
 };
 
 }  // namespace AudioSuite

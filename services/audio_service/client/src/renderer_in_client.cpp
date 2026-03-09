@@ -53,6 +53,7 @@
 
 #include "media_monitor_manager.h"
 #include "istandard_audio_service.h"
+#include "app_bundle_manager.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -139,7 +140,6 @@ void RendererInClientInner::RegisterTracker(const std::shared_ptr<AudioClientTra
         registerTrackerInfo.rendererInfo = rendererInfo_;
         registerTrackerInfo.capturerInfo = capturerInfo_;
         registerTrackerInfo.channelCount = curStreamParams_.channels;
-        registerTrackerInfo.streamInfo = clientConfig_.streamInfo;
 
         audioStreamTracker_->RegisterTracker(registerTrackerInfo, proxyObj);
         streamTrackerRegistered_ = true;
@@ -275,16 +275,16 @@ int32_t RendererInClientInner::InitIpcStream()
     CHECK_AND_CALL_FUNC_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
         HILOG_COMM_ERROR("[InitIpcStream]Create failed, can not get service."));
     int32_t errorCode = 0;
-    sptr<IRemoteObject> ipcProxy = nullptr;
+    ipcProxy_ = nullptr;
     AudioPlaybackCaptureConfig playbackConfig = {};
-    gasp->CreateAudioProcess(config, errorCode, playbackConfig, ipcProxy);
+    gasp->CreateAudioProcess(config, errorCode, playbackConfig, ipcProxy_);
     for (int32_t retrycount = 0; (errorCode == ERR_RETRY_IN_CLIENT) && (retrycount < MAX_RETRY_COUNT); retrycount++) {
         AUDIO_WARNING_LOG("retry in client");
         std::this_thread::sleep_for(std::chrono::milliseconds(RETRY_WAIT_TIME_MS));
-        gasp->CreateAudioProcess(config, errorCode, playbackConfig, ipcProxy);
+        gasp->CreateAudioProcess(config, errorCode, playbackConfig, ipcProxy_);
     }
-    CHECK_AND_RETURN_RET_LOG(ipcProxy != nullptr, ERR_OPERATION_FAILED, "failed with null ipcProxy.");
-    ipcStream_ = iface_cast<IIpcStream>(ipcProxy);
+    CHECK_AND_RETURN_RET_LOG(ipcProxy_ != nullptr, ERR_OPERATION_FAILED, "failed with null ipcProxy.");
+    ipcStream_ = iface_cast<IIpcStream>(ipcProxy_);
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_OPERATION_FAILED, "failed when iface_cast.");
 
     // in plan next: old listener_ is destoried here, will server receive dieth notify?
@@ -326,8 +326,17 @@ void RendererInClientInner::SetCacheSize(uint32_t cacheSizeInFrame)
         AUDIO_ERR_LOG("failed: spanSizeInFrame is invalid");
         return;
     }
+    if (ipcStream_ == nullptr) {
+        AUDIO_ERR_LOG("failed: ipcStream_ is null");
+        return;
+    }
     // 20 -> 40, 93 -> 120
-    uint32_t cacheCount = (cacheSizeInFrame + spanSizeInFrame_ - 1) / spanSizeInFrame_ + 1;
+    uint32_t cacheCount = 0;
+    int32_t ret = ipcStream_->CalculateCacheCount(cacheSizeInFrame, cacheCount);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("CalculateCacheCount failed: %{public}d", ret);
+        cacheCount = (cacheSizeInFrame + spanSizeInFrame_ - 1) / spanSizeInFrame_ + 1;
+    }
     cacheSizeInFrame_ = cacheCount * spanSizeInFrame_;
     AUDIO_INFO_LOG("cacheCount:%{public}d cacheSizeInFrame:%{public}d", cacheCount, cacheSizeInFrame_.load());
 }
@@ -353,7 +362,7 @@ void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
             sizePerFrameInByte_;
     }
     if (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT &&
-        AudioSystemManager::GetInstance()->GetSelfBundleName() == "com.tencent.wechat") {
+        AppBundleManager::GetSelfBundleName() == "com.tencent.wechat") {
         AUDIO_INFO_LOG("Change duration for voip direct, %{public}" PRIu64 " to %{public}d",
             bufferDurationInUs, WECHAT_BUFFER_DURATION_IN_US);
         bufferDurationInUs = WECHAT_BUFFER_DURATION_IN_US;
@@ -429,12 +438,71 @@ int32_t RendererInClientInner::WriteRawBuffer(BufferDesc &bufferDesc)
     return ret;
 }
 
+int32_t RendererInClientInner::Write3DADirectBuffer(BufferDesc &bufferDesc)
+{
+    Trace trace("RendererInClient::Write3DADirectBuffer PCM:" +
+        std::to_string(bufferDesc.bufLength) + " Meta:" +
+        std::to_string(bufferDesc.metaLength));
+
+    CHECK_AND_RETURN_RET_LOG(bufferDesc.dataLength != 0 &&
+        bufferDesc.metaBuffer != nullptr, ERR_INVALID_PARAM,
+        "3DA: Invalid buffer, dataLength=%{public}zu, metaBuffer=%{public}p",
+        bufferDesc.dataLength, bufferDesc.metaBuffer);
+
+    CHECK_AND_RETURN_RET(CallStartWhenInStandby() == SUCCESS, ERR_OPERATION_FAILED);
+    FirstFrameProcess();
+
+    uint64_t writePos = clientBuffer_->GetCurWriteFrame();
+
+    if (gServerProxy_ == nullptr) {
+        cbThreadReleased_ = true;
+        Trace waitTrace("RendererInClient::WaitServerRestart");
+        usleep(WAIT_FOR_NEXT_CB);
+        return ERR_WRITE_BUFFER;
+    }
+
+    size_t blockSize = bufferDesc.bufLength + bufferDesc.metaLength;
+    uint8_t *dataBase = clientBuffer_->GetDataBase();
+    CHECK_AND_RETURN_RET_LOG(dataBase != nullptr, ERR_OPERATION_FAILED,
+        "3DA: GetDataBase returned NULL! writePos=%{public}" PRIu64, writePos);
+
+    // Calculate offset in circular buffer
+    size_t pcmOffset = writePos % clientBuffer_->GetDataSize();
+    size_t metaOffset = pcmOffset + bufferDesc.bufLength;
+    CHECK_AND_RETURN_RET_LOG(pcmOffset + bufferDesc.bufLength <= clientBuffer_->GetDataSize(),
+        ERR_OPERATION_FAILED, "3DA: PCM out of bounds! offset=%{public}zu, size=%{public}zu, total=%{public}zu",
+        pcmOffset, bufferDesc.bufLength, clientBuffer_->GetDataSize());
+
+    memcpy_s(dataBase + pcmOffset, bufferDesc.bufLength, bufferDesc.buffer, bufferDesc.bufLength);
+    DumpFileUtil::WriteDumpFile(dumpOutFd_, static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
+
+    CHECK_AND_RETURN_RET_LOG(metaOffset + bufferDesc.metaLength <= clientBuffer_->GetDataSize(),
+        ERR_OPERATION_FAILED, "3DA: Metadata out of bounds! metaOffset=%{public}zu,"
+        "size=%{public}zu, total=%{public}zu",
+        metaOffset, bufferDesc.metaLength, clientBuffer_->GetDataSize());
+
+    memcpy_s(dataBase + metaOffset, bufferDesc.metaLength, bufferDesc.metaBuffer, bufferDesc.metaLength);
+    uint64_t newWriteFrame = writePos + blockSize;
+    clientBuffer_->SetCurWriteFrame(newWriteFrame, false);
+
+    return SUCCESS;
+}
+
 int32_t RendererInClientInner::ProcessWriteInner(BufferDesc &bufferDesc)
 {
     int32_t result = 0; // Ensure result with default value.
     if (isHWDecodingType_) {
         result = WriteRawBuffer(bufferDesc);
         return result;
+    }
+    if ((rendererInfo_.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
+        (curStreamParams_.encoding == ENCODING_AUDIOVIVID)) {
+        if (bufferDesc.dataLength != 0) {
+            result = Write3DADirectBuffer(bufferDesc);
+        } else {
+            AUDIO_WARNING_LOG("INVALID 3DA buffer");
+            usleep(WAIT_FOR_NEXT_CB);
+        }
     }
     if (curStreamParams_.encoding == ENCODING_AUDIOVIVID) {
         if (bufferDesc.dataLength != 0) {
@@ -638,30 +706,6 @@ void RendererInClientInner::DfxWriteInterval()
     }
 }
 
-void RendererInClientInner::WriteAudioVividDirect(uint8_t *pcmBuffer, size_t pcmBufferSize, uint8_t *metaBuffer,
-    size_t metaBufferSize)
-{
-    size_t totalLen = pcmBufferSize + metaBufferSize;
-    if (outPackedBuf_.size() < totalLen) {
-        outPackedBuf_.resize(totalLen);
-    }
-    auto error = memcpy_s(outPackedBuf_.data(), outPackedBuf_.size(), pcmBuffer, pcmBufferSize);
-    if (error != EOK) {
-        AUDIO_ERR_LOG("memcpy_s pcm failed");
-        return;
-    }
-    if (metaBuffer != nullptr  && metaBufferSize > 0) {
-        error = memcpy_s(outPackedBuf_.data() + pcmBufferSize, outPackedBuf_.size() - pcmBufferSize,
-            metaBuffer, metaBufferSize);
-        if (error != EOK) {
-            AUDIO_ERR_LOG("memcpy_s meta failed");
-            return;
-        }
-    }
-
-    outPackedLen_ = totalLen;
-}
-
 int32_t RendererInClientInner::WriteInner(uint8_t *pcmBuffer, size_t pcmBufferSize, uint8_t *metaBuffer,
     size_t metaBufferSize)
 {
@@ -673,15 +717,6 @@ int32_t RendererInClientInner::WriteInner(uint8_t *pcmBuffer, size_t pcmBufferSi
     CHECK_AND_RETURN_RET_LOG(converter_->CheckInputValid(bufDesc), ERR_INVALID_PARAM, "Write: Invalid input.");
 
     WriteMuteDataSysEvent(pcmBuffer, pcmBufferSize);
-
-    AUDIO_DEBUG_LOG("WriteInner with meta: pcmBuffer size: %{public}zu, metaBuffer size: %{public}zu",
-        pcmBufferSize, metaBufferSize);
-
-    AUDIO_INFO_LOG("renderer rendererFlags: %{public}u", rendererInfo_.rendererFlags);
-    if (rendererInfo_.rendererFlags == AUDIO_FLAG_3DA_DIRECT) {
-        WriteAudioVividDirect(pcmBuffer, pcmBufferSize, metaBuffer, metaBufferSize);
-        return WriteInner(outPackedBuf_.data(), outPackedLen_);
-    }
 
     converter_->Process(bufDesc);
     uint8_t *buffer;
@@ -705,6 +740,16 @@ void RendererInClientInner::FirstFrameProcess()
     if (!hasFirstFrameWrited_.exchange(true)) { OnFirstFrameWriting(); }
 }
 
+void RendererInClientInner::NotifyStreamSilentChange()
+{
+    CHECK_AND_RETURN(needNotifyStreamSilentChange_.load() && volumeDataCount_ > 0);
+    int64_t stamp = ClockTime::GetCurNano();
+    Trace trace("RendererInClientInner::NotifyStreamSilentChange " + std::to_string(sessionId_));
+    AudioPolicyManager::GetInstance().NotifyStreamSilentChange(sessionId_);
+    needNotifyStreamSilentChange_.store(false);
+    AUDIO_INFO_LOG("NotifyStreamSilentChange cost %{public}" PRId64 " ns", ClockTime::GetCurNano() - stamp);
+}
+
 int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize, bool speedCached,
     size_t oriBufferSize)
 {
@@ -724,9 +769,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
         FutexCode futexRes = FUTEX_OPERATION_FAILED;
         int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
         futexRes = clientBuffer_->WaitFor(static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
-            [this] () {
-                return (state_ != RUNNING) || CheckBufferNeedWrite();
-            });
+            [this] () { return (state_ != RUNNING) || CheckBufferNeedWrite(); });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());
         CHECK_AND_CALL_FUNC_RETURN_RET(futexRes != FUTEX_TIMEOUT, ERROR, HILOG_COMM_ERROR("[WriteCacheData]write data "
             "time out, mode is %{public}s", (offloadEnable_ ? "offload" : "normal")));
@@ -753,9 +796,10 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
     preWriteEndTime_ = ClockTime::GetCurNano() / AUDIO_US_PER_SECOND;
 
     CHECK_AND_RETURN_RET(ProcessVolume(), ERR_OPERATION_FAILED);
-    DumpFileUtil::WriteDumpFile(dumpOutFd_, static_cast<void *>(buffer), writtenSize);
     VolumeTools::DfxOperation({.buffer = buffer, .bufLength = writtenSize, .dataLength = writtenSize},
         clientConfig_.streamInfo, traceTag_, volumeDataCount_);
+    NotifyStreamSilentChange();
+    DumpFileUtil::WriteDumpFile(dumpOutFd_, static_cast<void *>(buffer), writtenSize);
 
     CHECK_AND_CALL_FUNC_RETURN_RET(ipcStream_ != nullptr, ERR_OPERATION_FAILED,
         HILOG_COMM_ERROR("[WriteCacheData]WriteCacheData failed, null ipcStream_."));
@@ -1162,6 +1206,7 @@ int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
     CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_STATIC, ERR_INCORRECT_MODE, "incorrect render mode");
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream_ is nullptr");
+    staticBufferInfo_.totalLoopTimes_ = bufferLoopTimes;
     ipcStream_->SetLoopTimes(bufferLoopTimes);
     return SUCCESS;
 }
@@ -1169,7 +1214,8 @@ int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
 bool RendererInClientInner::CheckStaticAndOperate()
 {
     if (rendererInfo_.isStatic) {
-        return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback();
+        return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback() ||
+            clientBuffer_->IsFirstFrame();
     } else {
         return CheckBufferNeedWrite();
     }
@@ -1207,14 +1253,6 @@ void RendererInClientInner::SetStaticBufferInfo(StaticBufferInfo staticBufferInf
 {
     CHECK_AND_RETURN_LOG(rendererInfo_.isStatic, "SetStaticBufferInfo not support!");
     staticBufferInfo_ = staticBufferInfo;
-}
-
-int32_t RendererInClientInner::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
-    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_STATIC, ERR_INCORRECT_MODE, "incorrect render mode");
-    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream_ is nullptr");
-    return ipcStream_->GetStaticBufferInfo(staticBufferInfo);
 }
 
 void RendererInClientInner::CheckFrozenStateInStaticMode()

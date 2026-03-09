@@ -181,12 +181,6 @@ void GetVolumeFuzzTest()
     GetAdaptorBlueToothSink()->GetVolume(left, right);
 }
 
-void GetTransactionIdFuzzTest()
-{
-    uint64_t transactionId = GetData<uint64_t>();
-    GetAdaptorBlueToothSink()->GetTransactionId(transactionId);
-}
-
 void StopFuzzTest()
 {
     GetAdaptorBlueToothSink()->Stop();
@@ -242,12 +236,6 @@ void SetPaPowerFuzzTest()
     GetAdaptorBlueToothSink()->SetPaPower(flag);
 }
 
-void ReleaseRenderIdFuzzTest()
-{
-    g_renderId = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_BLUETOOTH, HDI_ID_INFO_MMAP,
-        true);
-}
-
 typedef void (*TestFuncs[22])();
 
 TestFuncs g_testFuncs = {
@@ -262,7 +250,6 @@ TestFuncs g_testFuncs = {
     RegisterParameterCallbackFuzzTest,
     SetVolumeFuzzTest,
     GetVolumeFuzzTest,
-    GetTransactionIdFuzzTest,
     SuspendRenderSinkFuzzTest,
     RestoreRenderSinkFuzzTest,
     GetPresentationPositionFuzzTest,

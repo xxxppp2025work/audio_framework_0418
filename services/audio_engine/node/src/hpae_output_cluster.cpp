@@ -149,10 +149,9 @@ int32_t HpaeOutputCluster::GetConverterNodeCount()
     return sceneConverterMap_.size();
 }
 
-int32_t HpaeOutputCluster::GetInstance(const std::string &deviceClass, const std::string &deviceNetId,
-    const std::string &busAddress)
+int32_t HpaeOutputCluster::GetInstance(const std::string &deviceClass, const std::string &deviceNetId)
 {
-    return hpaeSinkOutputNode_->GetRenderSinkInstance(deviceClass, deviceNetId, busAddress);
+    return hpaeSinkOutputNode_->GetRenderSinkInstance(deviceClass, deviceNetId);
 }
 
 int32_t HpaeOutputCluster::Init(IAudioSinkAttr &attr)
@@ -269,6 +268,12 @@ int32_t HpaeOutputCluster::SetAuxiliarySinkEnable(bool isEnabled)
     CHECK_AND_RETURN_RET_LOG(hpaeSinkOutputNode_ != nullptr, ERROR,
         "sinkOutputNode is null");
     return hpaeSinkOutputNode_->SetAuxiliarySinkEnable(isEnabled);
+}
+
+void HpaeOutputCluster::SetCollaborationState(bool collaborationState)
+{
+    CHECK_AND_RETURN_LOG(hpaeSinkOutputNode_ != nullptr, "sinkOutputNode is null");
+    hpaeSinkOutputNode_->SetCollaborationState(collaborationState);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

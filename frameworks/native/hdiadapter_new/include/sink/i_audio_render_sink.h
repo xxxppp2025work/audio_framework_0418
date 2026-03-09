@@ -59,10 +59,10 @@ public:
     virtual std::string GetAudioParameter(const AudioParamKey key, const std::string &condition) { return ""; }
 
     virtual int32_t SetVolume(float left, float right) = 0;
+    virtual int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) = 0;
     virtual int32_t GetVolume(float &left, float &right) = 0;
 
     virtual int32_t GetLatency(uint32_t &latency) = 0;
-    virtual int32_t GetTransactionId(uint64_t &transactionId) = 0;
     virtual int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) = 0;
     virtual float GetMaxAmplitude(void) = 0;
     virtual void SetAudioMonoState(bool audioMono) = 0;
@@ -122,8 +122,6 @@ public:
 
     // primary extend function
     virtual int32_t SetDeviceConnectedFlag(bool flag) NOT_SUPPORT_RET
-    // for a2dp_offload connection state
-    virtual int32_t UpdatePrimaryConnectionState(uint32_t operation) NOT_SUPPORT_RET;
 
     virtual bool IsInA2dpOffload() {return false;}
 
@@ -140,8 +138,6 @@ public:
     virtual void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) {}
 
     virtual void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) {}
-
-    virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
 
     // Implement by self (begin)
     virtual void RegistCallback(uint32_t type, IAudioSinkCallback *callback);

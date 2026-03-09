@@ -76,7 +76,7 @@ ohos_shared_library("audio_utils") {
   ]
 
   if (sonic_enable == true) {
-    external_deps += [ "pulseaudio:sonic" ]
+    external_deps += [ "sonic:sonic" ]
   }
 
   defines = []
@@ -93,6 +93,10 @@ ohos_shared_library("audio_utils") {
 
   if (!audio_framework_feature_new_engine_flag) {
     defines += [ "SUPPORT_OLD_ENGINE" ]
+  }
+
+  if (audio_framework_feature_multi_alarm_level) {
+    defines += [ "MULTI_ALARM_LEVEL" ]
   }
 
   subsystem_name = "multimedia"

@@ -185,7 +185,7 @@ int32_t HdiAdapterManager::LoadAdapter(HdiDeviceManagerType type, const std::str
 
 void HdiAdapterManager::UnloadAdapter(HdiDeviceManagerType type, const std::string &adapterName, bool force)
 {
-    SetRemoteHdiInvalidState(type, force);
+    SetRemoteHdiInvalidState(type, adapterName, force);
     std::shared_ptr<IDeviceManager> deviceManager = GetDeviceManager(type);
     CHECK_AND_RETURN(deviceManager != nullptr);
     deviceManager->UnloadAdapter(adapterName, force);
@@ -420,16 +420,6 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     } else {
         AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_MONO);
     }
-
-    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {AudioParamKey::NONE, {"", ""}};
-    ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, param);
-    if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
-        sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
-        AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s",
-            param.first, param.second.first.c_str(), param.second.second.c_str());
-        sinkPrestoreInfo_.Erase(PRESTORE_INFO_AUDIO_BT_PARAM);
-        AUDIO_INFO_LOG("SetBluetoothSinkParam SUCCESS");
-    }
 }
 
 void HdiAdapterManager::ProcessIdUseCount(uint32_t id, bool isResident, bool tryCreate)
@@ -450,15 +440,15 @@ void HdiAdapterManager::ProcessIdUseCount(uint32_t id, bool isResident, bool try
     IncRefCount(id);
 }
 
-void HdiAdapterManager::SetRemoteHdiInvalidState(HdiDeviceManagerType type, bool force)
+void HdiAdapterManager::SetRemoteHdiInvalidState(HdiDeviceManagerType type, const std::string &networkId, bool force)
 {
     CHECK_AND_RETURN(type == HDI_DEVICE_MANAGER_TYPE_REMOTE && force);
-    auto limitFunc = [](uint32_t id) -> bool {
+    auto limitFunc = [networkId](uint32_t id) -> bool {
         std::string info = IdHandler::GetInstance().ParseInfo(id);
         if (IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE ||
             IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE_FAST ||
             IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE_OFFLOAD) {
-            return true;
+            return info == networkId;
         }
         return false;
     };

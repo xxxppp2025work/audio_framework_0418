@@ -42,6 +42,7 @@ static constexpr AudioSamplingRate SPACE_RENDER_ALGO_SAMPLE_RATE = SAMPLE_RATE_4
 static constexpr AudioSampleFormat SPACE_RENDER_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
 static constexpr AudioChannel SPACE_RENDER_ALGO_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout SPACE_RENDER_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
+static constexpr uint32_t NEED_DATA_LENGTH = 20;
 
 std::string g_fileNameOne = "/data/audiosuite/sr/48000_2_16.pcm";
 std::string g_outFilename = "/data/audiosuite/sr/out.pcm";
@@ -80,21 +81,26 @@ void DoSignalProcess(std::string inputFile, std::string outputFile,
     std::ofstream outProcessedFile(outputFile, std::ios::binary);
 
     node->Init();
+    int32_t ret = node->InitCacheLength(NEED_DATA_LENGTH);
+    EXPECT_EQ(ret, SUCCESS);
     node->SetOptions(name, value);
+
     AudioSuitePcmBuffer buffer(PcmBufferFormat{
         SPACE_RENDER_ALGO_SAMPLE_RATE, SPACE_RENDER_ALGO_CHANNEL_COUNT,
-          SPACE_RENDER_ALGO_CHANNEL_LAYOUT, SPACE_RENDER_ALGO_SAMPLE_FORMAT});
+          SPACE_RENDER_ALGO_CHANNEL_LAYOUT, SPACE_RENDER_ALGO_SAMPLE_FORMAT}, NEED_DATA_LENGTH);
     uint32_t dataSize = buffer.GetDataSize();
 
     std::vector<AudioSuitePcmBuffer *> inputs;
     bool exitLoop = false;
+    std::vector<AudioSuitePcmBuffer *> outPcmbuffer;
     while (!exitLoop) {
         file1.read(reinterpret_cast<char *>(buffer.GetPcmData()), dataSize);
         if (file1.eof()) {
             exitLoop = true;
         } else {
             inputs = {&buffer};
-            outProcessedFile.write(reinterpret_cast<const char *>((node->SignalProcess(inputs))->GetPcmData()),
+            outPcmbuffer = node->SignalProcess(inputs);
+            outProcessedFile.write(reinterpret_cast<const char *>(outPcmbuffer[0]->GetPcmData()),
                 dataSize);
             inputs.clear();
         }
@@ -195,9 +201,17 @@ HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderExtensionParams001, TestSize.Leve
  
 HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderSetParameterParams001, TestSize.Level0)
 {
+    int32_t ret = 0;
     auto node = std::make_shared<AudioSuiteSpaceRenderNode>();
     node->Init();
-    int32_t ret = node->SetOptions("test", "1,1,1");
+
+    ret = node->SetOptions("AudioSpaceRenderExtensionParams", "2,90");
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = node->SetOptions("AudioSpaceRenderRotationParams", "1,1,1,2,0");
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = node->SetOptions("test", "1,1,1");
     EXPECT_EQ(ret, ERROR);
 }
  
@@ -205,50 +219,50 @@ HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderGetParameterParams001, TestSize.L
 {
     std::string paramValue;
     int32_t ret;
- 
+  
     auto node = std::make_shared<AudioSuiteSpaceRenderNode>();
- 
+  
     ret = node->Init();
     EXPECT_EQ(SUCCESS, ret);
- 
+  
     ret = node->Init();
     EXPECT_EQ(ERROR, ret);
- 
+  
     node->SetOptions("AudioSpaceRenderPositionParams", "1,1,1");
     ret = node->GetOptions("AudioSpaceRenderPositionParams", paramValue);
     EXPECT_EQ(SUCCESS, ret);
     EXPECT_EQ('1', paramValue[0]);
- 
+  
     node->SetOptions("AudioSpaceRenderRotationParams", "1,1,1,2,0");
     ret = node->GetOptions("AudioSpaceRenderRotationParams", paramValue);
     EXPECT_EQ(SUCCESS, ret);
     EXPECT_EQ('1', paramValue[0]);
- 
+  
     node->SetOptions("AudioSpaceRenderExtensionParams", "2,90");
     ret = node->GetOptions("AudioSpaceRenderExtensionParams", paramValue);
     EXPECT_EQ(SUCCESS, ret);
     EXPECT_EQ('2', paramValue[0]);
- 
+  
     ret = node->GetOptions("test", paramValue);
     EXPECT_EQ(ret, ERROR);
- 
+  
     ret = node->DeInit();
     EXPECT_EQ(SUCCESS, ret);
- 
+  
     ret = node->DeInit();
     EXPECT_EQ(ERROR, ret);
 }
- 
-HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderDoProcess001, TestSize.Level0)
+
+HWTEST_F(AudioSuiteSpaceRenderTest, AudioSuiteSpaceRenderNodeInitTest, TestSize.Level0)
 {
-    std::shared_ptr<AudioSuiteSpaceRenderNode> node = std::make_shared<AudioSuiteSpaceRenderNode>();
- 
-    node->SetAudioNodeDataFinishedFlag(true);
-    int32_t ret = node->DoProcess();
-    EXPECT_EQ(SUCCESS, ret);
- 
-    node->SetAudioNodeDataFinishedFlag(false);
-    ret = node->DoProcess();
-    EXPECT_EQ(ERROR, ret);
+    auto node = std::make_shared<AudioSuiteSpaceRenderNode>();
+    node->isInit_ = true;
+    int32_t ret = node->Init();
+    EXPECT_EQ(ret, ERROR);
+
+    node->isInit_ = false;
+    ret = node->Init();
+    EXPECT_EQ(ret, SUCCESS);
 }
+  
 }  // namespace

@@ -60,20 +60,36 @@ AudioStreamDescriptor::AudioStreamDescriptor(
 {
 }
 
-AudioStreamDescriptor::AudioStreamDescriptor(const std::shared_ptr<AudioStreamDescriptor> &streamDescriptor)
+AudioStreamDescriptor::AudioStreamDescriptor(const std::shared_ptr<AudioStreamDescriptor> streamDescriptor)
 {
     CHECK_AND_RETURN_LOG(streamDescriptor != nullptr, "Error input parameter");
     for (auto &deviceDesc : streamDescriptor->newDeviceDescs_) {
         CHECK_AND_CONTINUE(deviceDesc != nullptr);
-        newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(deviceDesc));
+        newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(*deviceDesc));
     }
     for (auto &deviceDesc : streamDescriptor->oldDeviceDescs_) {
         CHECK_AND_CONTINUE(deviceDesc != nullptr);
-        oldDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(deviceDesc));
+        oldDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(*deviceDesc));
     }
-    streamStatus_ = streamDescriptor->streamStatus_;
+
+    streamInfo_ = streamDescriptor->streamInfo_;
+    audioMode_ = streamDescriptor->audioMode_;
+    audioFlag_ = streamDescriptor->audioFlag_;
+    routeFlag_ = streamDescriptor->routeFlag_;
+    oldRouteFlag_ = streamDescriptor->oldRouteFlag_;
+    createTimeStamp_ = streamDescriptor->createTimeStamp_;
+    startTimeStamp_ = streamDescriptor->startTimeStamp_;
+    stateStartTimeStamp_ = streamDescriptor->stateStartTimeStamp_;
+    rendererInfo_ = streamDescriptor->rendererInfo_;
+    capturerInfo_ = streamDescriptor->capturerInfo_;
+    appInfo_ = streamDescriptor->appInfo_;
     sessionId_ = streamDescriptor->sessionId_;
-    rendererInfo_.streamUsage = streamDescriptor->rendererInfo_.streamUsage;
+    callerUid_ = streamDescriptor->callerUid_;
+    callerPid_ = streamDescriptor->callerPid_;
+    streamStatus_ = streamDescriptor->streamStatus_;
+    streamAction_ = streamDescriptor->streamAction_;
+    bundleName_ = streamDescriptor->bundleName_;
+    ultraFastFlag_ = streamDescriptor->ultraFastFlag_;
 }
 
 void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
@@ -85,6 +101,7 @@ void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
     streamDesc.oldRouteFlag_ = oldRouteFlag_;
     streamDesc.createTimeStamp_ = createTimeStamp_;
     streamDesc.startTimeStamp_ = startTimeStamp_;
+    streamDesc.stateStartTimeStamp_ = stateStartTimeStamp_;
     streamDesc.rendererInfo_ = rendererInfo_;
     streamDesc.capturerInfo_ = capturerInfo_;
     streamDesc.appInfo_ = appInfo_;
@@ -96,7 +113,7 @@ void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
     streamDesc.oldDeviceDescs_ = oldDeviceDescs_;
     streamDesc.newDeviceDescs_ = newDeviceDescs_;
     streamDesc.bundleName_ = bundleName_;
-    streamDesc.ultraFastStream_ = ultraFastStream_;
+    streamDesc.ultraFastFlag_ = ultraFastFlag_;
 }
 
 bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
@@ -108,6 +125,7 @@ bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
         parcel.WriteUint32(oldRouteFlag_) &&
         parcel.WriteInt64(createTimeStamp_) &&
         parcel.WriteInt64(startTimeStamp_) &&
+        parcel.WriteInt64(stateStartTimeStamp_) &&
         rendererInfo_.Marshalling(parcel) &&
         capturerInfo_.Marshalling(parcel) &&
         parcel.WriteInt32(appInfo_.appUid) &&
@@ -123,7 +141,7 @@ bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
         WriteDeviceDescVectorToParcel(parcel, newDeviceDescs_) &&
         parcel.WriteInt32(oldOriginalFlag_) &&
         ecStreamInfo_.Marshalling(parcel) &&
-        parcel.WriteBool(ultraFastStream_);
+        parcel.WriteUint8(ultraFastFlag_);
 }
 
 AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
@@ -140,6 +158,7 @@ AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
     info->oldRouteFlag_ = static_cast<uint32_t>(parcel.ReadUint32());
     info->createTimeStamp_ = parcel.ReadInt64();
     info->startTimeStamp_ = parcel.ReadInt64();
+    info->stateStartTimeStamp_ = parcel.ReadInt64();
     info->rendererInfo_.UnmarshallingSelf(parcel);
     info->capturerInfo_.UnmarshallingSelf(parcel);
     info->appInfo_.appUid = parcel.ReadInt32();
@@ -155,7 +174,7 @@ AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
     info->UnmarshallingDeviceDescVector(parcel, info->newDeviceDescs_);
     info->oldOriginalFlag_ = parcel.ReadInt32();
     info->ecStreamInfo_.UnmarshallingSelf(parcel);
-    info->ultraFastStream_ = parcel.ReadBool();
+    info->ultraFastFlag_ = parcel.ReadUint8();
 
     return info;
 }
@@ -190,7 +209,7 @@ void AudioStreamDescriptor::UnmarshallingDeviceDescVector(
     }
 }
 
-void AudioStreamDescriptor::SetBundleName(std::string &bundleName)
+void AudioStreamDescriptor::SetBundleName(const std::string &bundleName)
 {
     AUDIO_INFO_LOG("Bundle name: %{public}s", bundleName.c_str());
     bundleName_ = bundleName;
@@ -228,6 +247,7 @@ void AudioStreamDescriptor::DumpCommonAttrs(std::string &dumpString)
         audioFlag_, routeFlag_, oldRouteFlag_);
     AppendFormat(dumpString, "    - CreateTimestamp: %" PRId64"\n", createTimeStamp_);
     AppendFormat(dumpString, "    - StartTimestamp: %" PRId64"\n", startTimeStamp_);
+    AppendFormat(dumpString, "    - StateStartTimestamp: %" PRId64"\n", stateStartTimeStamp_);
 }
 
 void AudioStreamDescriptor::DumpRendererStreamAttrs(std::string &dumpString)
@@ -238,7 +258,7 @@ void AudioStreamDescriptor::DumpRendererStreamAttrs(std::string &dumpString)
         rendererInfo_.originalFlag, rendererInfo_.rendererFlags);
     AppendFormat(dumpString, "    - OffloadAllowed: %d\n", rendererInfo_.isOffloadAllowed);
     if (routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
-        AppendFormat(dumpString, "    - UltralFastStream: %d\n", ultraFastStream_);
+        AppendFormat(dumpString, "    - UltraFastFlag: %u\n", ultraFastFlag_);
     }
 }
 

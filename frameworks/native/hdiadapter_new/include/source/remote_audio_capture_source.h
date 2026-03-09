@@ -54,7 +54,6 @@ public:
     int32_t SetMute(bool isMute) override;
     int32_t GetMute(bool &isMute) override;
 
-    uint64_t GetTransactionId(void) override;
     int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) override;
     float GetMaxAmplitude(void) override;
 
@@ -109,6 +108,7 @@ private:
     std::string logUtilsTag_ = "RemoteAudioSource";
     mutable int64_t volumeDataCount_ = 0;
     bool muteState_ = false;
+    std::unordered_set<int32_t> appsUid_;
 };
 
 } // namespace AudioStandard

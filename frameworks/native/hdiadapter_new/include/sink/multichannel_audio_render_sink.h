@@ -48,10 +48,10 @@ public:
     std::string GetAudioParameter(const AudioParamKey key, const std::string &condition) override;
 
     int32_t SetVolume(float left, float right) override;
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override;
     int32_t GetVolume(float &left, float &right) override;
 
     int32_t GetLatency(uint32_t &latency) override;
-    int32_t GetTransactionId(uint64_t &transactionId) override;
     int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) override;
     float GetMaxAmplitude(void) override;
     void SetAudioMonoState(bool audioMono) override;
@@ -133,7 +133,7 @@ private:
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
     DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
-    AudioScene currentAudioScene_ = AUDIO_SCENE_DEFAULT;
+    AudioScene currentAudioScene_ = AUDIO_SCENE_INVALID;
 
     // for device switch
     std::mutex switchDeviceMutex_;

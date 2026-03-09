@@ -187,12 +187,35 @@ void AudioPipeSelector::CheckFastStreamOverLimitToNormal(
     }
 }
 
+std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeSelector::UpdateStreamDescs(
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs,
+    const std::unordered_set<uint32_t> &originalStreamSessionIds)
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> result;
+
+    for (auto &streamDesc : streamDescs) {
+        CHECK_AND_CONTINUE(originalStreamSessionIds.find(streamDesc->sessionId_) !=
+            originalStreamSessionIds.end());
+        result.push_back(streamDesc);
+    }
+
+    return result;
+}
+
 // get each streamDesc's final routeFlag after concurrency
 void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
     CHECK_AND_RETURN_LOG(streamDescs.size() != 0, "streamDescs is empty!");
     SortStreamDescsByStartTime(streamDescs);
     streamDescs[0]->routeFlag_ = GetRouteFlagByStreamDesc(streamDescs[0]);
+
+    std::unordered_set<uint32_t> originalStreamSessionIds;
+    for (auto &streamDesc : streamDescs) {
+        originalStreamSessionIds.insert(streamDesc->sessionId_);
+    }
+
+    AudioPipeManager::GetPipeManager()->AddSwitchStreams(streamDescs);
+
     // Do not need to move stream, because stream actions are all decided in DecidePipesAndStreamAction(),
     // not in ProcessConcurrency().
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsMoveToNormal;
@@ -212,6 +235,8 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
     }
     ProcessModemCommunicationConcurrency(streamDescs, streamsMoveToNormal);
     CheckFastStreamOverLimitToNormal(streamDescs);
+
+    streamDescs = UpdateStreamDescs(streamDescs, originalStreamSessionIds);
 }
 
 #ifdef MULTI_BUS_ENABLE
@@ -220,12 +245,17 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
                                           const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
                                           std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeIter)
 {
-    auto findPipe = [&](std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
+    auto FindPipe = [&](std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
                 return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
     };
-    if (busAddresses.size() == 1) {
+    if (streamDesc->IsRecording()) {
+        std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
+        busPipeIter = FindPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+            return IsPipeMatch(streamDesc, newPipeInfo, streamDescAdapterName);
+        });
+    } else if (busAddresses.size() == 1) {
         // Vehicle system scenario enter.
-        busPipeIter = findPipe(newPipeInfoList, [&busAddresses](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+        busPipeIter = FindPipe(newPipeInfoList, [&busAddresses](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return newPipeInfo->moduleInfo_.name == busAddresses[0];
         });
     } else if (busAddresses.size() > 1) {
@@ -234,7 +264,7 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
         std::shared_ptr<AudioStreamDescriptor> tempDesc = streamDesc;
         configManager_.GetStreamPropInfo(tempDesc, streamPropInfo, busAddresses);
-        busPipeIter = findPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+        busPipeIter = FindPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return std::any_of(busAddresses.begin(), busAddresses.end(),
                                [&](const auto &busAddress) { return newPipeInfo->moduleInfo_.name == busAddress; }) &&
                    newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
@@ -303,7 +333,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
         GetStreamPropInfoWithBusSelector(streamDesc, streamPropInfo);
         if (newPipeIter != newPipeInfoList.end()) {
             MatchRemoteOffloadPipe(streamPropInfo, *newPipeIter, streamDesc);
-
+            MatchUltraFastPipe(*newPipeIter, streamDesc);
             (*newPipeIter)->streamDescriptors_.push_back(streamDesc);
             (*newPipeIter)->streamDescMap_[streamDesc->sessionId_] = streamDesc;
             continue;
@@ -418,21 +448,40 @@ void AudioPipeSelector::HandlePipeNotExist(std::vector<std::shared_ptr<AudioPipe
         streamDesc->routeFlag_);
 }
 
+void AudioPipeSelector::SortStreamByStatus(std::vector<std::pair<std::shared_ptr<AudioStreamDescriptor>,
+    std::shared_ptr<AudioPipeInfo>>> &streamList)
+{
+    sort(streamList.begin(), streamList.end(), [](const auto &a, const auto &b) {
+        bool aStatus = (a.first->streamStatus_ == STREAM_STATUS_STARTED);
+        bool bStatus = (b.first->streamStatus_ == STREAM_STATUS_STARTED);
+        if (aStatus != bStatus) {
+            return aStatus > bStatus;
+        }
+        return a.first->sessionId_ < b.first->sessionId_;
+    });
+}
+
 void AudioPipeSelector::ScanPipeListForStreamDesc(std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfoList,
     std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->routeFlag_ = GetRouteFlagByStreamDesc(streamDesc);
-    ProcessUltraFastWhenCreate(streamDesc);
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsMoveToNormal;
+
+    std::vector<std::pair<std::shared_ptr<AudioStreamDescriptor>, std::shared_ptr<AudioPipeInfo>>> streams;
+
     for (auto &pipeInfo : pipeInfoList) {
-        bool isUpdate = false;
         for (auto &streamDescInPipe : pipeInfo->streamDescriptors_) {
-            isUpdate = ProcessConcurrency(streamDescInPipe, streamDesc, streamsMoveToNormal);
-            JUDGE_AND_INFO_LOG(isUpdate == true, "isUpdate: %{public}d, action: %{public}d", isUpdate,
-                streamDescInPipe->streamAction_);
+            streams.emplace_back(streamDescInPipe, pipeInfo);
         }
+    }
+    SortStreamByStatus(streams);
+    
+    for (auto &[streamDescInPipe, pipeInfo] : streams) {
+        bool isUpdate = ProcessConcurrency(streamDescInPipe, streamDesc, streamsMoveToNormal);
+        JUDGE_AND_INFO_LOG(isUpdate == true, "isUpdate: %{public}d, action: %{public}d", isUpdate,
+            streamDescInPipe->streamAction_);
         if (isUpdate && pipeInfo->GetAction() != PIPE_ACTION_NEW) {
             pipeInfo->SetAction(PIPE_ACTION_UPDATE);
         }
@@ -549,21 +598,27 @@ void AudioPipeSelector::SetPipeTypeByStreamType(AudioPipeType &nowPipeType,
     }
 }
 
-void AudioPipeSelector::CheckIfConcedeExisting(ConcurrencyAction &action,
-    const std::shared_ptr<AudioStreamDescriptor> &existingStream,
+bool AudioPipeSelector::GetIncomingStreamPriority(const std::shared_ptr<AudioStreamDescriptor> &existingStream,
     const std::shared_ptr<AudioStreamDescriptor> &incomingStream)
 {
-    bool isIncomingStreamIsLoopback = incomingStream->capturerInfo_.isLoopback ||
-        incomingStream->rendererInfo_.isLoopback;
-    bool isConcedeExisting = action == CONCEDE_INCOMING && (existingStream->IsNoRunningOffload() ||
-        (existingStream->IsRouteOffload() && isIncomingStreamIsLoopback));
-    CHECK_AND_RETURN(isConcedeExisting);
-    action = CONCEDE_EXISTING;
+    // When two music streams need to be played on remote offload, select multi-channel audio source, or source with a
+ 	// higher sampling rate.
+    CHECK_AND_RETURN_RET(existingStream != nullptr && incomingStream != nullptr, false);
+    CHECK_AND_RETURN_RET(existingStream->IsRunningOffload() && incomingStream->IsRunningOffload(), false);
+    CHECK_AND_RETURN_RET(existingStream->IsDeviceRemote() && incomingStream->IsDeviceRemote(), false);
+
+    bool startTimePriority = incomingStream->startTimeStamp_ < existingStream->startTimeStamp_;
+    if (startTimePriority) {
+        return incomingStream->IsMultiChannelStream() || (!existingStream->IsMultiChannelStream() &&
+            incomingStream->GetSamplingRate() >= existingStream->GetSamplingRate());
+    }
+    return !existingStream->IsMultiChannelStream() && (incomingStream->IsMultiChannelStream() ||
+        incomingStream->GetSamplingRate() > existingStream->GetSamplingRate());
 }
 
-bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor> existingStream,
-    std::shared_ptr<AudioStreamDescriptor> incomingStream,
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove)
+ConcurrencyAction AudioPipeSelector::DetermineConcurrencyAction(
+    std::shared_ptr<AudioStreamDescriptor> &existingStream,
+    std::shared_ptr<AudioStreamDescriptor> &incomingStream)
 {
     AudioPipeType existingPipe = AudioConcurrencyService::GetInstance().GetPipeTypeByRouteFlag(
         existingStream->routeFlag_, existingStream->audioMode_);
@@ -573,9 +628,50 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     SetPipeTypeByStreamType(commingPipe, incomingStream);
     ConcurrencyAction action = AudioConcurrencyService::GetInstance().GetConcurrencyAction(existingPipe, commingPipe);
     action = IsSameAdapter(existingStream, incomingStream) ? action : PLAY_BOTH;
+    bool isIncomingStreamIsLoopback = incomingStream->capturerInfo_.isLoopback ||
+        incomingStream->rendererInfo_.isLoopback;
     // No running offload can not concede incoming special pipe
-    // incoming is loopback, concede offload
-    CheckIfConcedeExisting(action, existingStream, incomingStream);
+    // incoming is loopback, concede existing offload
+    // Two remote offload streams, concede the one with lower quality.
+    bool isConcedeExisting = action == CONCEDE_INCOMING &&
+        (existingStream->IsNoRunningOffload() ||
+        (existingStream->IsRouteOffload() && isIncomingStreamIsLoopback) ||
+        GetIncomingStreamPriority(existingStream, incomingStream));
+    CHECK_AND_RETURN_RET(isConcedeExisting, action);
+    action = CONCEDE_EXISTING;
+    return action;
+}
+
+void AudioPipeSelector::AdjustConcedeActionByStatus(std::shared_ptr<AudioStreamDescriptor> existingStream,
+    std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action)
+{
+    CHECK_AND_RETURN(action == CONCEDE_INCOMING || action == CONCEDE_EXISTING);
+    
+    std::shared_ptr<AudioStreamDescriptor> targetStream =
+        (action == CONCEDE_INCOMING) ? existingStream : incomingStream;
+
+    bool isStreamInSwitch = AudioPipeManager::GetPipeManager()->IsSwitchStreamExist(targetStream->sessionId_);
+    // Stream is in persistenly pasued state, unrelated to trigger recreation.
+    if (targetStream->streamStatus_ != STREAM_STATUS_STARTED && !isStreamInSwitch) {
+        action = (action == CONCEDE_EXISTING) ? CONCEDE_INCOMING : CONCEDE_EXISTING;
+        AUDIO_INFO_LOG("[AdjustConcedeActionByStatus] sessionId_: %{public}u, streamStatus_: %{public}u,"
+            " isStreamInSwitch: %{public}d, action: %{public}d", targetStream->sessionId_,
+            targetStream->streamStatus_, isStreamInSwitch, action);
+    }
+    // Stream requires triggerrecreate to normal pipe, pending execution.
+    if (isStreamInSwitch && targetStream->IsFutureRouteNormal()) {
+        action = (action == CONCEDE_EXISTING) ? CONCEDE_INCOMING : CONCEDE_EXISTING;
+        AUDIO_INFO_LOG("[AdjustConcedeActionByStatus] sessionId_: %{public}u, isStreamInSwitch: %{public}d,"
+            " futureRouteFlag: %{public}u, action: %{public}d", targetStream->sessionId_,
+            isStreamInSwitch, targetStream->futureRouteFlag_, action);
+    }
+}
+
+bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor> existingStream,
+    std::shared_ptr<AudioStreamDescriptor> incomingStream,
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove)
+{
+    ConcurrencyAction action = DetermineConcurrencyAction(existingStream, incomingStream);
 
     JUDGE_AND_INFO_LOG(action != PLAY_BOTH, "Action: %{public}u "
         "existingStream id: %{public}u, routeFlag: %{public}u; "
@@ -584,6 +680,8 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
         existingStream->GetSessionId(), existingStream->GetRoute(),
         incomingStream->GetSessionId(), incomingStream->GetRoute());
 
+    AdjustConcedeActionByStatus(existingStream, incomingStream, action);
+
     bool isUpdate = false;
     switch (action) {
         case PLAY_BOTH:
@@ -591,6 +689,8 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
         case CONCEDE_INCOMING:
             incomingStream->ResetToNormalRoute(false);
             SetOriginalFlagForcedNormalIfNeed(incomingStream);
+            existingStream->SetFutureRoute(AUDIO_FLAG_NONE);
+            incomingStream->SetFutureRoute(incomingStream->GetRoute());
             break;
         case CONCEDE_EXISTING:
             isUpdate = true;
@@ -604,6 +704,8 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
             // Set stream route flag to normal here so it will not affect later streams in loop
             existingStream->ResetToNormalRoute(true);
             SetOriginalFlagForcedNormalIfNeed(existingStream);
+            incomingStream->SetFutureRoute(AUDIO_FLAG_NONE);
+            existingStream->SetFutureRoute(existingStream->GetRoute());
             break;
         default:
             break;
@@ -693,8 +795,15 @@ void AudioPipeSelector::UpdateMouleInfoWitchDevice(const std::shared_ptr<AudioDe
     moduleInfo.macAddress = deviceDesc->macAddress_;
     if (deviceDesc->getType() == DEVICE_TYPE_USB_ARM_HEADSET) {
         CHECK_AND_RETURN_LOG(!deviceDesc->GetAudioStreamInfo().empty(), "audio streamInfo empty");
-        CHECK_AND_RETURN_LOG(!deviceDesc->GetAudioStreamInfo().back().samplingRate.empty(), "samplingRate set empty");
-        moduleInfo.rate = to_string(*(deviceDesc->GetAudioStreamInfo().back().samplingRate.begin()));
+        const DeviceStreamInfo deviceAudioStreamInfo = deviceDesc->GetAudioStreamInfo().back();
+
+        CHECK_AND_RETURN_LOG(!deviceAudioStreamInfo.samplingRate.empty(), "samplingRate set empty");
+        moduleInfo.rate = to_string(*(deviceAudioStreamInfo.samplingRate.begin()));
+
+        auto it = AudioDefinitionPolicyUtils::enumToFormatStr.find(deviceAudioStreamInfo.format);
+        CHECK_AND_RETURN_LOG(it != AudioDefinitionPolicyUtils::enumToFormatStr.end(),
+            "Not found %{public}u in enumToFormatStr", static_cast<uint32_t>(deviceAudioStreamInfo.format));
+        moduleInfo.format = it->second;
     }
 }
 
@@ -722,6 +831,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     info.moduleInfo_.lib = pipeInfoPtr->paProp_.lib_;
     info.moduleInfo_.role = pipeInfoPtr->paProp_.role_;
     info.moduleInfo_.name = pipeInfoPtr->paProp_.moduleName_;
+    info.moduleInfo_.busAddress = pipeInfoPtr->paProp_.busAddress_;
     info.moduleInfo_.adapterName = adapterInfoPtr->adapterName;
     info.moduleInfo_.className = adapterInfoPtr->adapterName;
     info.moduleInfo_.OpenMicSpeaker = configManager_.GetUpdateRouteSupport() ? "1" : "0";
@@ -747,7 +857,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     info.name_ = pipeInfoPtr->name_;
     info.InitAudioStreamInfo();
 
-    if (streamDesc->GetUltraFastFlag()) {
+    if (streamDesc->IsUltraFastRequested() && !AudioPipeManager::GetPipeManager()->HasRunningStream()) {
         info.SetUltraFastFlag(true);
     }
 }
@@ -859,7 +969,7 @@ bool AudioPipeSelector::IsNeedTempMoveToNormal(std::shared_ptr<AudioStreamDescri
 }
 
 bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &selectedPipeInfoList,
-    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo)
 {
     for (auto &pipeInfo : selectedPipeInfoList) {
@@ -891,6 +1001,7 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
             streamDesc->ResetToNormalRoute(false);
             return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
         }
+        MatchUltraFastPipe(pipeInfo, streamDesc);
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
         pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
@@ -912,6 +1023,14 @@ void AudioPipeSelector::MatchRemoteOffloadPipe(const std::shared_ptr<PipeStreamP
     AUDIO_INFO_LOG("existing mismatching remote offload pipe need to recreate to match music format");
     UpdatePipeInfoFromStreamProp(streamDesc, streamPropInfo, *pipeInfo);
     pipeInfo->pipeAction_ = PIPE_ACTION_RELOAD;
+}
+
+void AudioPipeSelector::MatchUltraFastPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo,
+    std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN(streamDesc != nullptr && pipeInfo != nullptr, "streamDesc or pipeInfo is nullptr");
+    CHECK_AND_RETURN(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->SetUltraFastImplemented(pipeInfo->GetUltraFastFlag());
 }
 
 bool AudioPipeSelector::IsPipeFormatMatch(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo,
@@ -964,6 +1083,9 @@ bool AudioPipeSelector::IsPipeMatch(const std::shared_ptr<AudioStreamDescriptor>
 
     // Use networkId to distinguish multiple remote devices that may exist
     auto deviceDesc = streamDesc->GetMainNewDeviceDesc();
+#ifdef MULTI_BUS_ENABLE
+    CHECK_AND_RETURN_RET(deviceDesc != nullptr && deviceDesc->macAddress_ != pipeInfo->moduleInfo_.busAddress, true);
+#endif
     CHECK_AND_RETURN_RET(deviceDesc != nullptr && deviceDesc->networkId_ != LOCAL_NETWORK_ID, true);
 
     return pipeInfo->IsSameNetworkId(deviceDesc->networkId_);
@@ -976,25 +1098,6 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #else
     return SUCCESS;
 #endif
-}
-
-void AudioPipeSelector::ProcessUltraFastWhenCreate(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
-{
-    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
-    CHECK_AND_RETURN(streamDesc->GetUltraFastFlag());
-    bool hasRunningStream = AudioPipeManager::GetPipeManager()->HasRunningStream();
-    if (hasRunningStream) {
-        AUDIO_INFO_LOG("Other stream is running, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
-        streamDesc->SetUltraFastFlag(false);
-        return;
-    }
-    bool hasFastOutputPipe = AudioPipeManager::GetPipeManager()->HasFastOutputPipe();
-    if (hasFastOutputPipe) {
-        AUDIO_INFO_LOG("Fast output pipe exists, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
-        streamDesc->SetUltraFastFlag(false);
-    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

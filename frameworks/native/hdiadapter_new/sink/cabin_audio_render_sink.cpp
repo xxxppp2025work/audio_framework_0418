@@ -180,6 +180,12 @@ int32_t CabinAudioRenderSink::SetVolume(float left, float right)
     return 0;
 }
 
+int32_t CabinAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("CabinAudioRenderSink::SetVolumeWithRamp in");
+    return SUCCESS;
+}
+
 int32_t CabinAudioRenderSink::GetVolume(float &left, float &right)
 {
     left = leftVolume_;
@@ -191,12 +197,6 @@ int32_t CabinAudioRenderSink::GetLatency(uint32_t &latency)
 {
     AUDIO_INFO_LOG("not support");
     return ERR_NOT_SUPPORTED;
-}
-
-int32_t CabinAudioRenderSink::GetTransactionId(uint64_t &transactionId)
-{
-    transactionId = GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_AUDIO_VIVID_3DA_DIRECT);
-    return SUCCESS;
 }
 
 int32_t CabinAudioRenderSink::GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec)

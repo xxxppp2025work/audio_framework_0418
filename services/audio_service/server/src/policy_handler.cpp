@@ -26,6 +26,8 @@
 #include "audio_utils.h"
 #include "audio_mute_factor_manager.h"
 
+#undef LOG_DOMAIN
+#define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
 namespace {
@@ -109,6 +111,14 @@ bool PolicyHandler::GetProcessDeviceInfo(const AudioProcessConfig &config, bool 
     return true;
 }
 
+bool PolicyHandler::GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName)
+{
+    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, false, "GetRemoteDeviceName failed with null provider!");
+    int32_t ret = iPolicyProvider_->GetRemoteDeviceName(deviceId, deviceName);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetRemoteDeviceName failed:%{public}d", ret);
+    return true;
+}
+
 bool PolicyHandler::InitVolumeMap()
 {
     CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, false, "InitVolumeMap failed with null provider!");
@@ -136,7 +146,7 @@ bool PolicyHandler::GetSharedVolume(AudioVolumeType streamType, DeviceType devic
         index >= IPolicyProvider::GetVolumeVectorSize()) {
         return false;
     }
-    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteFactor();
+    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
     vol.isMute = volumeVector_[index].isMute;
     vol.volumeFloat = volumeVector_[index].volumeFloat * mdmMuteFactor;
     vol.volumeInt = volumeVector_[index].volumeInt;

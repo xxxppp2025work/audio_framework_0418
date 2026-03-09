@@ -22,7 +22,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-
 CoreServiceProviderWrapper::~CoreServiceProviderWrapper()
 {
     coreServiceWorker_ = nullptr;
@@ -33,11 +32,12 @@ CoreServiceProviderWrapper::CoreServiceProviderWrapper(ICoreServiceProvider *cor
 {
 }
 
-int32_t CoreServiceProviderWrapper::UpdateSessionOperation(uint32_t sessionId, uint32_t operation, uint32_t opMsg)
+int32_t CoreServiceProviderWrapper::UpdateSessionOperation(uint32_t sessionId, uint32_t operation, uint32_t opMsg,
+    bool needRemoveFromMap)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
     return coreServiceWorker_->UpdateSessionOperation(sessionId, static_cast<SessionOperation>(operation),
-        static_cast<SessionOperationMsg>(opMsg));
+        static_cast<SessionOperationMsg>(opMsg), needRemoveFromMap);
 }
 
 int32_t CoreServiceProviderWrapper::ReloadCaptureSession(uint32_t sessionId, uint32_t operation)
@@ -98,6 +98,14 @@ int32_t CoreServiceProviderWrapper::GetPaIndexByPortName(const std::string &port
     return SUCCESS;
 }
 
+int32_t CoreServiceProviderWrapper::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
+                                                                 uint32_t &timeStamp, int32_t &ret)
+{
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
+    ret = coreServiceWorker_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
+    return SUCCESS;
+}
+
 int32_t CoreServiceProviderWrapper::SetRendererTarget(uint32_t target, uint32_t lastTarget,
     uint32_t sessionId, int32_t &ret)
 {
@@ -123,7 +131,7 @@ int32_t CoreServiceProviderWrapper::RemoveIdForInjector(uint32_t streamId)
 
 int32_t CoreServiceProviderWrapper::ReleaseCaptureInjector()
 {
-    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "Injector::coreServiceWorker_ is null");
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
     coreServiceWorker_->ReleaseCaptureInjector();
     return SUCCESS;
 }
@@ -132,14 +140,6 @@ int32_t CoreServiceProviderWrapper::RebuildCaptureInjector(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "Injector::coreServiceWorker_ is null");
     coreServiceWorker_->RebuildCaptureInjector(streamId);
-    return SUCCESS;
-}
-
-int32_t CoreServiceProviderWrapper::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
-                                                                 uint32_t &timeStamp, int32_t &ret)
-{
-    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    ret = coreServiceWorker_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
     return SUCCESS;
 }
 

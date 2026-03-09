@@ -51,10 +51,10 @@ public:
 
     void SetSpeed(float speed) override;
     int32_t SetVolume(float left, float right) override;
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override;
     int32_t GetVolume(float &left, float &right) override;
 
     int32_t GetLatency(uint32_t &latency) override;
-    int32_t GetTransactionId(uint64_t &transactionId) override;
     int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) override;
     float GetMaxAmplitude(void) override;
     void SetAudioMonoState(bool audioMono) override;
@@ -97,7 +97,6 @@ private:
     float rightBalanceCoef_ = 1.0f;
     // for dfx log
     std::string logUtilsTag_ = "AudioVivid3DASink";
-
     int32_t direct3DATestFlag = 0;
 
 #ifdef FEATURE_POWER_MANAGER

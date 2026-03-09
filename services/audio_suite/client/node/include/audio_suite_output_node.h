@@ -18,7 +18,6 @@
 
 #include <vector>
 #include "audio_suite_node.h"
-#include "audio_suite_channel.h"
 #include "audio_suite_pcm_buffer.h"
 
 namespace OHOS {
@@ -35,7 +34,7 @@ public:
     int32_t Connect(const std::shared_ptr<AudioNode> &preNode) override;
     int32_t DisConnect(const std::shared_ptr<AudioNode> &preNode) override;
 
-    virtual int32_t DoProcess() override;
+    virtual int32_t DoProcess(uint32_t needDataLength) override;
     int32_t DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished);
     int32_t DoProcess(uint8_t **audioDataArray, int32_t arraySize,
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag);
@@ -50,8 +49,8 @@ private:
     void ClearCacheBuffer();
     int32_t GetCacheBufferDataLen();
     uint8_t *GetCacheBufferData(size_t idx);
-    InputPort<AudioSuitePcmBuffer *> inputStream_;
     int32_t preNodeOutputNum_ = 0;
+    uint32_t needDataLength_ = 0;
 
     // for cache buffer
     std::vector<AudioSuitePcmBuffer *> outputs_;

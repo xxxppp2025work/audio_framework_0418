@@ -42,7 +42,7 @@ DirectAudioRenderSink::~DirectAudioRenderSink()
         testThread_.join();
     }
 }
- 
+
 int32_t DirectAudioRenderSink::Init(const IAudioSinkAttr &attr)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
@@ -119,7 +119,7 @@ void DirectAudioRenderSink::StartTestThread(void)
         }
     });
 }
- 
+
 int32_t DirectAudioRenderSink::Stop(void)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
@@ -161,7 +161,7 @@ int32_t DirectAudioRenderSink::Pause(void)
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Pause(audioRender_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Pause fail:%{public}d", ret);
-    started_ = false;
+
     return SUCCESS;
 }
 
@@ -200,7 +200,7 @@ int32_t DirectAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
         int64_t stamp = ClockTime::GetCurNano();
         CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
         CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
-    
+
         Trace trace("DirectAudioRenderSink::RenderFrame");
         int32_t ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data),
             static_cast<uint32_t>(len), &writeLen);
@@ -225,7 +225,7 @@ int32_t DirectAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
 int32_t DirectAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
     AUDIO_WARNING_LOG("not supported");
-    return 0;
+    return ERR_NOT_SUPPORTED;
 }
 
 void DirectAudioRenderSink::SetSpeed(float speed)
@@ -246,6 +246,12 @@ int32_t DirectAudioRenderSink::SetVolume(float left, float right)
     return ret;
 }
 
+int32_t DirectAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("DirectAudioRenderSink::SetVolumeWithRamp in");
+    return SUCCESS;
+}
+
 int32_t DirectAudioRenderSink::GetVolume(float &left, float &right)
 {
     left = leftVolume_;
@@ -257,12 +263,6 @@ int32_t DirectAudioRenderSink::GetLatency(uint32_t &latency)
 {
     AUDIO_INFO_LOG("not support");
     return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::GetTransactionId(uint64_t &transactionId)
-{
-    transactionId = GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_HWDECODING);
-    return SUCCESS;
 }
 
 int32_t DirectAudioRenderSink::GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec)

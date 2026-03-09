@@ -218,16 +218,14 @@ void HpaeSinkOutputNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuff
 #endif
 }
 
-int32_t HpaeSinkOutputNode::GetRenderSinkInstance(const std::string &deviceClass, const std::string &deviceNetId,
-    const std::string &busAddress)
+int32_t HpaeSinkOutputNode::GetRenderSinkInstance(const std::string &deviceClass, const std::string &deviceNetId)
 {
-    std::string info = HDI_ID_INFO_DEFAULT;
-    if (!busAddress.empty()) {
-        info = busAddress;
-    } else if (!deviceNetId.empty()) {
-        info = deviceNetId;
+    if (deviceNetId.empty()) {
+        renderId_ = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, HDI_ID_INFO_DEFAULT, true);
+    } else {
+        renderId_ = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, deviceNetId, true);
     }
-    renderId_ = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, info, true);
+
     audioRendererSink_ = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
     if (audioRendererSink_ == nullptr) {
         AUDIO_ERR_LOG("get sink fail, deviceClass: %{public}s, deviceNetId: %{public}s, renderId_: %{public}u",
@@ -422,6 +420,7 @@ int32_t HpaeSinkOutputNode::RenderSinkStop(void)
     AUDIO_INFO_LOG("name %{public}s, RenderSinkStop Elapsed: %{public}" PRId64 " ms",
         sinkOutAttr_.adapterName.c_str(), interval);
 #endif
+
     return SUCCESS;
 }
 
@@ -509,6 +508,7 @@ void HpaeSinkOutputNode::HandlePaPower(HpaePcmBuffer *pcmBuffer)
     if (GetDeviceClass() != "primary") {
         return;
     }
+    CHECK_AND_RETURN(collaborationState_ == false);
     if (pcmBuffer->IsSilence() && streamRunningNum_ > 0) {
         if (!isDisplayPaPowerState_) {
             AUDIO_INFO_LOG("Timing begins, will close speaker after [%{public}" PRId64 "]s", WAIT_CLOSE_PA_TIME);
@@ -517,7 +517,7 @@ void HpaeSinkOutputNode::HandlePaPower(HpaePcmBuffer *pcmBuffer)
         silenceDataUs_ += static_cast<int64_t>(pcmBuffer->GetFrameLen()) * TIME_IN_US /
             static_cast<int64_t>(pcmBuffer->GetSampleRate());
         if (isOpenPaPower_ && silenceDataUs_ >= WAIT_CLOSE_PA_TIME * TIME_IN_US &&
-            audioRendererSink_->GetAudioScene() == 0) {
+            (audioRendererSink_->GetAudioScene() == 0 || audioRendererSink_->GetAudioScene() == -1)) {
             int32_t ret = audioRendererSink_->SetPaPower(false);
             isOpenPaPower_ = false;
             silenceDataUs_ = 0;
@@ -631,6 +631,12 @@ void HpaeSinkOutputNode::CheckAndSetCollDelayForRenderFrameFailed()
         CHECK_AND_RETURN_LOG(statusCallback != nullptr, "statusCallback is nullptr");
         statusCallback->SetCollDelayCount();
     }
+}
+
+void HpaeSinkOutputNode::SetCollaborationState(bool collaborationState)
+{
+    collaborationState_ = collaborationState;
+    AUDIO_INFO_LOG("collaborationState: %{public}d", collaborationState);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

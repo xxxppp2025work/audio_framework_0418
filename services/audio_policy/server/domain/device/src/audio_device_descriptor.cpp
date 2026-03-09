@@ -292,6 +292,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     dmDeviceInfo_ = deviceDescriptor.dmDeviceInfo_;
     volumeBehavior_ = deviceDescriptor.volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor.GetDeviceSupportMmap();
+    glassesWearCount_ = deviceDescriptor.glassesWearCount_;
 }
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
@@ -334,6 +335,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     dmDeviceInfo_ = deviceDescriptor->dmDeviceInfo_;
     volumeBehavior_ = deviceDescriptor->volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor->GetDeviceSupportMmap();
+    glassesWearCount_ = deviceDescriptor->glassesWearCount_;
 }
 
 DeviceType AudioDeviceDescriptor::getType() const
@@ -677,7 +679,8 @@ void AudioDeviceDescriptor::SetExtraDeviceInfo(const DStatusInfo &statusInfo, bo
     if (statusInfo.model == "hiplay") { model_ = "hiplay"; }
     networkId_ = statusInfo.networkId;
     dmDeviceType_ = statusInfo.dmDeviceType;
-    connectState_ = dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX ? VIRTUAL_CONNECTED : CONNECTED;
+    connectState_ = (dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX || dmDeviceType_ == DM_DEVICE_TYPE_MUSIC_HOST) ?
+        VIRTUAL_CONNECTED : CONNECTED;
     dmDeviceInfo_ = hasSystemPermission ? statusInfo.dmDeviceInfo : "";
 }
 

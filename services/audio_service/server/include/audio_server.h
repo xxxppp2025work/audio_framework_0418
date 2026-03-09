@@ -105,7 +105,6 @@ public:
     int32_t GetAudioParameter(const std::string &key, std::string& value) override;
     int32_t GetAudioParameter(const std::string& networkId, int32_t key,
         const std::string& condition, std::string& value) override;
-    int32_t GetTransactionId(int32_t deviceType, int32_t deviceRole, uint64_t& transactionId) override;
     int32_t UpdateActiveDeviceRoute(int32_t type, int32_t flag, int32_t a2dpOffloadFlag) override;
     int32_t UpdateActiveDevicesRoute(const std::vector<IntPair> &activeDevices,
         int32_t a2dpOffloadFlag, const std::string &deviceName,
@@ -142,6 +141,8 @@ public:
         int32_t deviceType) override;
 
     int32_t NotifyDeviceInfo(const std::string &networkId, bool connected) override;
+
+    int32_t NotifyTaskIdProxy(const std::string &taskId, bool connected) override;
 
     int32_t CheckRemoteDeviceState(const std::string& networkId, int32_t deviceRole, bool isStartDevice) override;
 
@@ -237,8 +238,6 @@ public:
     int32_t NotifySettingsDataReady() override;
 
     int32_t GetAllSinkInputs(std::vector<SinkInput> &sinkInputs) override;
-
-    int32_t SetDefaultAdapterEnable(bool isEnable) override;
 
     int32_t NotifyAudioPolicyReady() override;
 
@@ -373,6 +372,8 @@ private:
         const DeviceType& deviceType);
 
     void SetA2dpAudioParameter(const std::string &renderValue);
+    bool CheckAndPreStoreA2dpParam(std::shared_ptr<IAudioRenderSink> btSink,
+        AudioParamKey parmKey, const std::string &renderValue);
     bool VerifyClientPermission(const std::string &permissionName,
         Security::AccessToken::AccessTokenID tokenId = Security::AccessToken::INVALID_TOKENID);
     bool PermissionChecker(const AudioProcessConfig &config);
@@ -471,6 +472,7 @@ private:
     int32_t SetAudioBalanceStatus();
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
+    bool AudioParameterValueCheck(const std::string &key, const std::string &value);
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;
@@ -485,6 +487,7 @@ private:
 
     pthread_t m_paDaemonThread;
     AudioScene audioScene_ = AUDIO_SCENE_DEFAULT;
+    std::string playTaskId_ = "0"; // only use by homemusic
 
     bool isEarpiece_ = false;
     float audioBalanceValue_ = 0.0f;

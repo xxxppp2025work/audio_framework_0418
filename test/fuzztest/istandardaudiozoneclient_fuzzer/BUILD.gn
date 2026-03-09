@@ -45,7 +45,7 @@ ohos_fuzztest("IStandardAudioZoneClientFuzzTest") {
     "../../../frameworks/native/audioclock:audio_clock",
     "../../../frameworks/native/audioutils:audio_utils",
     "../../../frameworks/native/bluetoothclient:audio_bluetooth_client",
-    "../../../services/audio_engine:audio_engine_manager",
+    "../../../services/audio_engine:hpae_engine_manager",
     "../../../services/audio_engine:audio_engine_utils",
     "../../../services/audio_policy:audio_policy_service_static",
     "../../../services/audio_service:audio_common",
@@ -88,7 +88,7 @@ ohos_fuzztest("IStandardAudioZoneClientFuzzTest") {
     "samgr:samgr_proxy",
   ]
   if (sonic_enable == true) {
-    external_deps += [ "pulseaudio:sonic" ]
+    external_deps += [ "sonic:sonic" ]
   }
   if (accessibility_enable == true) {
     external_deps += [

@@ -59,10 +59,10 @@ public:
         (const AudioParamKey key, const std::string &condition), (override));
 
     MOCK_METHOD(int32_t, SetVolume, (float left, float right), (override));
+    MOCK_METHOD(int32_t, SetVolumeWithRamp, (float left, float right, uint32_t durationMs), (override));
     MOCK_METHOD(int32_t, GetVolume, (float &left, float &right), (override));
 
     MOCK_METHOD(int32_t, GetLatency, (uint32_t &latency), (override));
-    MOCK_METHOD(int32_t, GetTransactionId, (uint64_t &transactionId), (override));
     MOCK_METHOD(int32_t, GetPresentationPosition,
         (uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec), (override));
     MOCK_METHOD(float, GetMaxAmplitude, (), (override));
@@ -111,7 +111,6 @@ public:
 
     MOCK_METHOD(int32_t, SplitRenderFrame,
         (char &data, uint64_t len, uint64_t &writeLen, SplitStreamType splitStreamType), (override));
-    MOCK_METHOD(int32_t, UpdatePrimaryConnectionState, (uint32_t operation), (override));
     MOCK_METHOD(void, SetDmDeviceType, (uint16_t dmDeviceType, DeviceType deviceType), (override));
 
     MOCK_METHOD(void, DumpInfo, (std::string &dumpString), (override));
@@ -165,7 +164,6 @@ public:
     MOCK_METHOD(int32_t, GetVolume, (float &left, float &right), (override));
     MOCK_METHOD(int32_t, SetMute, (bool isMute), (override));
     MOCK_METHOD(int32_t, GetMute, (bool &isMute), (override));
-    MOCK_METHOD(uint64_t, GetTransactionId, (), (override));
     MOCK_METHOD(int32_t, GetPresentationPosition, (uint64_t &frames, int64_t &timeSec,
         int64_t &timeNanoSec), (override));
     MOCK_METHOD(float, GetMaxAmplitude, (), (override));

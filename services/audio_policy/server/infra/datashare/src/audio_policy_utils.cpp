@@ -362,7 +362,7 @@ std::string AudioPolicyUtils::GetSinkPortName(DeviceType deviceType, AudioPipeTy
             break;
         case DeviceType::DEVICE_TYPE_HDMI:
         case DeviceType::DEVICE_TYPE_LINE_DIGITAL:
-            portName = AudioPolicyConfigManager::GetInstance().GetDefaultAdapterEnable() ? DP_SINK : PRIMARY_SPEAKER;
+            portName = PRIMARY_SPEAKER;
             break;
         default:
             portName = GetNewSinkPortName(deviceType);
@@ -386,11 +386,6 @@ string AudioPolicyUtils::ConvertToHDIAudioFormat(AudioSampleFormat sampleFormat)
         default:
             return "";
     }
-}
-
-bool AudioPolicyUtils::IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t sessionId)
-{
-    return GetSinkName(desc, sessionId) == PRIMARY_SPEAKER;
 }
 
 std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int32_t sessionId)
@@ -427,9 +422,11 @@ std::string AudioPolicyUtils::GetSourcePortName(DeviceType deviceType, uint32_t 
 {
     std::string portName = PORT_NONE;
     switch (deviceType) {
-        case InternalDeviceType::DEVICE_TYPE_MIC:
-        case InternalDeviceType::DEVICE_TYPE_WIRED_HEADSET:
-        case InternalDeviceType::DEVICE_TYPE_NEARLINK_IN:
+        case DeviceType::DEVICE_TYPE_MIC:
+        case DeviceType::DEVICE_TYPE_USB_HEADSET:
+        case DeviceType::DEVICE_TYPE_WIRED_HEADSET:
+        case DeviceType::DEVICE_TYPE_BLUETOOTH_SCO:
+        case DeviceType::DEVICE_TYPE_NEARLINK_IN:
             portName = ResolvePrimaryMicPort(routeFlag);
             AUDIO_INFO_LOG("use %{public}s for devicetype: %{public}d", portName.c_str(), deviceType);
             break;
@@ -439,13 +436,13 @@ std::string AudioPolicyUtils::GetSourcePortName(DeviceType deviceType, uint32_t 
         case InternalDeviceType::DEVICE_TYPE_USB_ARM_HEADSET:
             portName = USB_MIC;
             break;
-        case InternalDeviceType::DEVICE_TYPE_WAKEUP:
+        case DeviceType::DEVICE_TYPE_WAKEUP:
             portName = PRIMARY_WAKEUP;
             break;
-        case InternalDeviceType::DEVICE_TYPE_FILE_SOURCE:
+        case DeviceType::DEVICE_TYPE_FILE_SOURCE:
             portName = FILE_SOURCE;
             break;
-        case InternalDeviceType::DEVICE_TYPE_BLUETOOTH_A2DP_IN:
+        case DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP_IN:
             portName = BLUETOOTH_MIC;
             break;
         case InternalDeviceType::DEVICE_TYPE_ACCESSORY:
@@ -606,6 +603,21 @@ void AudioPolicyUtils::UpdateDisplayNameForRemote(std::shared_ptr<AudioDeviceDes
         }
     };
 #endif
+}
+
+int32_t AudioPolicyUtils::GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName)
+{
+#ifdef FEATURE_DEVICE_MANAGER
+    std::shared_ptr<DistributedHardware::DmInitCallback> callback = std::make_shared<DeviceInitCallBack>();
+    int32_t ret = DistributedHardware::DeviceManager::GetInstance().InitDeviceManager(AUDIO_SERVICE_PKG, callback);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "init device failed");
+    DistributedHardware::DmDeviceInfo deviceInfo;
+    ret = DistributedHardware::DeviceManager::GetInstance().
+        GetDeviceInfo(AUDIO_SERVICE_PKG, deviceId, deviceInfo);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "get device info failed");
+    deviceName = deviceInfo.deviceName;
+#endif
+    return SUCCESS;
 }
 
 void AudioPolicyUtils::UpdateEffectDefaultSink(DeviceType deviceType)

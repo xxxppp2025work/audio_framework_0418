@@ -63,10 +63,10 @@ public:
     int32_t GetVolumeDataCount(int64_t &volumeData) override;
 
     int32_t SetVolume(float left, float right) override;
+    int32_t SetVolumeWithRamp(float left, float right, uint32_t durationMs) override;
     int32_t GetVolume(float &left, float &right) override;
 
     int32_t GetLatency(uint32_t &latency) override;
-    int32_t GetTransactionId(uint64_t &transactionId) override;
     int32_t GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) override;
     float GetMaxAmplitude(void) override;
     void SetAudioMonoState(bool audioMono) override;
@@ -164,7 +164,6 @@ private:
     // for dmsdp type and usage info
     std::unordered_map<SplitStreamType, AudioStreamType> streamTypeMap_;
     std::unordered_map<SplitStreamType, StreamUsage> streamUsageMap_;
-    bool appInfoNeedReset_ = false;
     std::unordered_set<int32_t> appsUid_;
 };
 

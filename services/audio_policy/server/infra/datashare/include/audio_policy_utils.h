@@ -71,6 +71,7 @@ public:
     void UpdateDisplayNameForRemote(std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     int32_t GetDeviceNameFromDataShareHelper(std::string &deviceName);
     void UpdateEffectDefaultSink(DeviceType deviceType);
+    int32_t GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName);
     std::shared_ptr<DataShare::DataShareHelper> CreateDataShareHelperInstance();
     AudioModuleInfo ConstructRemoteAudioModuleInfo(std::string networkId,
         DeviceRole deviceRole, DeviceType deviceType);
@@ -98,7 +99,6 @@ public:
     bool IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission);
 
     bool IsWirelessDevice(DeviceType deviceType);
-    bool IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t sessionId);
 
 private:
     AudioPolicyUtils() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),

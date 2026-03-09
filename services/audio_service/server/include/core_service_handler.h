@@ -38,7 +38,7 @@ public:
     int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation);
     uint32_t GetPaIndexByPortName(const std::string &portName);
     int32_t UpdateSessionOperation(uint32_t sessionId, SessionOperation operation,
-        SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT);
+        SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT, bool needRemoveFromMap = false);
     int32_t SetDefaultOutputDevice(
         const DeviceType defaultOutputDevice, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
         bool skipForce = false);
@@ -48,12 +48,12 @@ public:
         AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess);
     uint32_t GenerateSessionId();
     int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config);
+    int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp);
     int32_t SetRendererTarget(uint32_t target, uint32_t lastTarget, uint32_t sessionId);
     int32_t StartInjection(uint32_t sessionId);
     void RemoveIdForInjector(uint32_t sessionId);
     void ReleaseCaptureInjector();
     void RebuildCaptureInjector(uint32_t sessionId);
-    int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp);
     void OnCheckActiveMusicTime(const std::string &reason);
     int32_t CaptureConcurrentCheck(uint32_t sessionID);
 private:

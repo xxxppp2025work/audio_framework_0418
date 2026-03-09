@@ -100,7 +100,6 @@ struct HpaeStreamInfo {
     std::string deviceName;
     bool isMoveAble = true;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
-    AudioEncodingType encoding = AudioEncodingType::ENCODING_INVALID;
 };
 
 struct HpaeSinkInfo {
@@ -111,7 +110,6 @@ struct HpaeSinkInfo {
     std::string lib;
     std::string filePath;
     std::string deviceName;
-    std::string busAddress;
     size_t frameLen = 0;
     AudioSamplingRate samplingRate = SAMPLE_RATE_8000;
     AudioSampleFormat format = INVALID_WIDTH;
@@ -148,7 +146,7 @@ struct HpaeSourceInfo {
     std::string deviceClass;
     std::string adapterName;
     std::string sourceName;
-    SourceType sourceType;
+    SourceType sourceType = SOURCE_TYPE_INVALID;
     std::string filePath;
     std::string deviceName;
     size_t frameLen = 0;
@@ -171,6 +169,7 @@ struct HpaeSourceInfo {
     AudioChannel micRefChannels = CHANNEL_UNKNOW;
     uint32_t openMicSpeaker = 0;
     std::string macAddress = "";
+    std::string busAddress = "";
 };
 
 static inline int32_t GetSizeFromFormat(int32_t format)

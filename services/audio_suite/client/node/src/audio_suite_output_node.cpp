@@ -23,7 +23,6 @@
 #include "audio_suite_log.h"
 #include "audio_suite_node.h"
 #include "audio_suite_common.h"
-#include "audio_suite_channel.h"
 #include "audio_suite_pcm_buffer.h"
 #include "audio_suite_output_node.h"
 
@@ -33,18 +32,20 @@ namespace AudioSuite {
 
 static constexpr uint32_t DEFAULT_NODE_OUTPUT_NUM = 1;
 static constexpr uint32_t AUDIO_SEPARATION_NODE_OUTPUT_NUM = 2;
+const uint32_t DOUBLE_FRAME_NEED_LENGTH = 40;
+const uint32_t SINGLE_FRAME_NEED_LENGTH = 20;
 
 AudioOutputNode::AudioOutputNode(AudioFormat format)
     : AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format),
       preNodeOutputNum_(DEFAULT_NODE_OUTPUT_NUM)
 {
+    SetAudioNodeFormat(format);
     AUDIO_INFO_LOG("AudioOutputNode create nodeId is %{public}u.", GetAudioNodeId());
 }
 
 AudioOutputNode::~AudioOutputNode()
 {
     DeInit();
-    inputStream_.deInit();
     AUDIO_INFO_LOG("AudioOutputNode destroy nodeId: %{public}u.", GetAudioNodeId());
 }
 
@@ -52,6 +53,10 @@ void AudioOutputNode::SetAudioNodeFormat(AudioFormat audioFormat)
 {
     AUDIO_INFO_LOG("numChannels:%{public}u, sampleFormat:%{public}u, sampleRate:%{public}d, encodingType:%{public}d",
         audioFormat.audioChannelInfo.numChannels, audioFormat.format, audioFormat.rate, audioFormat.encodingType);
+    needDataLength_ = SINGLE_FRAME_NEED_LENGTH;
+    if (audioFormat.rate == AudioSamplingRate::SAMPLE_RATE_11025) {
+        needDataLength_ = DOUBLE_FRAME_NEED_LENGTH;
+    }
     AudioNode::SetAudioNodeFormat(audioFormat);
 }
 
@@ -62,7 +67,10 @@ int32_t AudioOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode)
         return ERR_INVALID_PARAM;
     }
 
-    inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
+     // Add upstream node to preNodes_
+    AddPreNode(preNode);
+    // Add this node to upstream's nextNodes_
+    preNode->AddNextNode(shared_from_this());
 
     if (preNode->GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) {
         preNodeOutputNum_ = AUDIO_SEPARATION_NODE_OUTPUT_NUM;
@@ -75,7 +83,10 @@ int32_t AudioOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode)
 
 int32_t AudioOutputNode::DisConnect(const std::shared_ptr<AudioNode> &preNode)
 {
-    inputStream_.DisConnect(preNode);
+    // Remove from preNodes_
+    RemovePreNode(preNode);
+    // Remove this node from upstream's nextNodes_
+    preNode->RemoveNextNode(shared_from_this());
     return SUCCESS;
 }
 
@@ -86,12 +97,14 @@ int32_t AudioOutputNode::Flush()
     return SUCCESS;
 }
 
-int32_t AudioOutputNode::DoProcess()
+int32_t AudioOutputNode::DoProcess(uint32_t needDataLength)
 {
-    std::vector<AudioSuitePcmBuffer *> &inputs = inputStream_.ReadPreOutputData(GetAudioNodeInPcmFormat(), true);
+    ReadPreNodeData(GetAudioNodeInPcmFormat(), true, needDataLength);
 
     outputs_.clear();
-    outputs_.insert(outputs_.end(), inputs.begin(), inputs.end());
+    for (auto* buffer : preNodeResult_) {
+        outputs_.push_back(buffer);
+    }
     CHECK_AND_RETURN_RET_LOG(outputs_.size() == static_cast<size_t>(preNodeOutputNum_), ERROR,
         "outputs size = %{public}zu not equals nodeOutputNum = %{public}d", outputs_.size(), preNodeOutputNum_);
 
@@ -99,7 +112,7 @@ int32_t AudioOutputNode::DoProcess()
         return output != nullptr;
     });
     CHECK_AND_RETURN_RET_LOG(allNonNull, ERROR, "Get pre node output data is nullptr.");
-    SetAudioNodeDataFinishedFlag(inputs[0]->GetIsFinished());
+    SetAudioNodeDataFinishedFlag(outputs_[0]->GetIsFinished());
     bufferUsedOffset_ = 0;
 
     return SUCCESS;
@@ -156,7 +169,7 @@ int32_t AudioOutputNode::DoProcess(uint8_t **audioDataArray, int32_t arraySize,
             return SUCCESS;
         }
 
-        CHECK_AND_RETURN_RET_LOG(DoProcess() == SUCCESS, ERROR, "Get data from pre node failed.");
+        CHECK_AND_RETURN_RET_LOG(DoProcess(needDataLength_) == SUCCESS, ERROR, "Get data from pre node failed.");
     } while (writeDataSize < requestFrameSize);
 
     AUDIO_ERR_LOG("write data failed, writeDataSize = %{public}d.", writeDataSize);

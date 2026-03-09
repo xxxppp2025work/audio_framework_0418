@@ -26,15 +26,15 @@
 #include "audio_dump_pcm.h"
 #include "volume_tools.h"
 #include "audio_schedule.h"
-#include "util/id_handler.h"
 #include "util/hdi_dfx_utils.h"
+#include "util/id_handler.h"
 #include "media_monitor_manager.h"
 #include "audio_enhance_chain_manager.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_monitor.h"
-#include "capturer_clock_manager.h"
 #include "audio_setting_provider.h"
+#include "capturer_clock_manager.h"
 #include "audio_utils.h"
 #include "audio_stream_enum.h"
 
@@ -219,9 +219,14 @@ int32_t AudioCaptureSource::Start(void)
 
     InitLatencyMeasurement();
     InitRunningLock();
-
+    std::string dumpFilePrefix = halName_;
+#ifdef MULTI_BUS_ENABLE
+    if (!address_.empty()) {
+        dumpFilePrefix = address_;
+    }
+#endif
     // eg: primary_source_0_20240527202236189_44100_2_1.pcm
-    dumpFileName_ = halName_ + "_source_" + std::to_string(attr_.sourceType) + "_" + GetTime() + "_" +
+    dumpFileName_ = dumpFilePrefix + "_source_" + std::to_string(attr_.sourceType) + "_" + GetTime() + "_" +
         std::to_string(attr_.sampleRate) + "_" + std::to_string(attr_.channel) + "_" +
         std::to_string(attr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
@@ -574,11 +579,6 @@ int32_t AudioCaptureSource::GetMute(bool &isMute)
     return SUCCESS;
 }
 
-uint64_t AudioCaptureSource::GetTransactionId(void)
-{
-    return reinterpret_cast<uint64_t>(audioCapture_);
-}
-
 int32_t AudioCaptureSource::GetPresentationPosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec)
 {
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
@@ -609,7 +609,7 @@ int32_t AudioCaptureSource::SetAudioScene(AudioScene audioScene, bool scoExclude
     AUDIO_INFO_LOG("scene: %{public}d, current scene : %{public}d, scoExcludeFlag: %{public}d",
         audioScene, currentAudioScene_, scoExcludeFlag);
 
-    if (audioScene != currentAudioScene_ && !scoExcludeFlag) {
+    if (!scoExcludeFlag && (audioScene != currentAudioScene_ || currentScoExcludeFlag_)) {
         struct AudioSceneDescriptor sceneDesc;
         InitSceneDesc(sceneDesc, audioScene);
 
@@ -617,6 +617,7 @@ int32_t AudioCaptureSource::SetAudioScene(AudioScene audioScene, bool scoExclude
         int32_t ret = audioCapture_->SelectScene(audioCapture_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
     }
+    currentScoExcludeFlag_ = scoExcludeFlag;
     if (audioScene != currentAudioScene_) {
         currentAudioScene_ = audioScene;
     }
@@ -715,10 +716,9 @@ uint64_t AudioCaptureSource::GetChannelLayoutByChannelCount(uint32_t channelCoun
     return channelLayout;
 }
 
-
 uint64_t AudioCaptureSource::GetChannelCountByChannelLayout(uint64_t channelLayout)
 {
-    AudioChannel channel = AudioChannel::CHANNEL_UNKNOW;
+    AudioChannel channel = AudioChannel::STEREO;
     AudioChannelLayout layout = static_cast<AudioChannelLayout>(channelLayout);
     if (MAP_LAYOUT_TO_CHANNEL.find(layout) != MAP_LAYOUT_TO_CHANNEL.end()) {
         return static_cast<uint64_t>(MAP_LAYOUT_TO_CHANNEL.at(layout));
@@ -988,7 +988,8 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
     }
     param.stopThreshold = INT_MAX;
-    param.silenceThreshold = AUDIO_BUFFER_SIZE;
+    int silenceThreTest = 4096;
+    param.silenceThreshold = silenceThreTest;
     param.sourceType = SOURCE_TYPE_MIC;
 
     param.sampleRate = attr_.sampleRate;
@@ -1000,7 +1001,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         AUDIO_WARNING_LOG("channelLayout is ot suitable for channelCount, convert channel to channelLayout");
         param.channelLayout = GetChannelLayoutByChannelCount(attr_.channel);
     }
-    param.silenceThreshold = attr_.bufferSize;
+    param.silenceThreshold = silenceThreTest;
     param.frameSize = param.format * param.channelCount;
     if (param.frameSize != 0) {
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
@@ -1142,7 +1143,6 @@ int32_t AudioCaptureSource::InitCapture(void)
         AUDIO_INFO_LOG("capture already inited");
         return SUCCESS;
     }
-    AUDIO_INFO_LOG("In, openMicL %{public}u, halName: %{public}s", openMic_, halName_.c_str());
     int32_t ret = CreateCapture();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create capture fail");
     if (openMic_) {
@@ -1326,10 +1326,14 @@ void AudioCaptureSource::CaptureThreadLoop(void)
 
 int32_t AudioCaptureSource::UpdateActiveDeviceWithoutLock(DeviceType inputDevice)
 {
-    AUDIO_INFO_LOG("current active device: %{public}d, inputDevice: %{public}d", currentActiveDevice_, inputDevice);
+    AUDIO_INFO_LOG("device: %{public}d, currentActiveDevice: %{public}d", inputDevice, currentActiveDevice_);
     if (currentActiveDevice_ == inputDevice) {
         AUDIO_INFO_LOG("input device not change, device: %{public}d, sourceType: %{public}d", inputDevice,
             attr_.sourceType);
+        return SUCCESS;
+    }
+    if (currentScoExcludeFlag_) {
+        AUDIO_INFO_LOG("currentScoExcludeFlag is true.");
         return SUCCESS;
     }
 

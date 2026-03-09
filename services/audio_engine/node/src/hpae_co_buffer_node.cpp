@@ -30,6 +30,8 @@ static constexpr int32_t MS_PER_SECOND = 1000;
 static constexpr int32_t DEFAULT_CO_LATENCY = 260;
 static constexpr int32_t DEFAULT_WAIT_COUNT = 10;
 static constexpr int32_t COLLABORATION_CHANNELS = 2;
+static constexpr float COLL_SMALL_SIGNAL_NUM = 1e-6;
+static constexpr int32_t DEFAULT_COLL_FRAME_LEN = 20; // 20 ms
 
 HpaeCoBufferNode::HpaeCoBufferNode()
     : HpaeNode(),
@@ -50,6 +52,10 @@ HpaeCoBufferNode::HpaeCoBufferNode()
     ringCache_ = AudioRingCache::Create(size);
     CHECK_AND_RETURN_LOG(ringCache_ != nullptr, "Create ring cache failed");
     waitCountThreshold_ = DEFAULT_WAIT_COUNT;
+
+    for (uint32_t i = 0; i < silenceData_.GetFrameLen() * silenceData_.GetChannelCount(); i++) {
+        silenceData_.GetPcmDataBuffer()[i] += COLL_SMALL_SIGNAL_NUM;
+    }
 }
 
 HpaeCoBufferNode::~HpaeCoBufferNode()
@@ -86,7 +92,11 @@ void HpaeCoBufferNode::DoProcess()
     std::unique_lock<std::mutex> lock(mutex_);
     
     // return if enqueue is not running
-    CHECK_AND_RETURN_LOG(enqueueRunning_, "Dequeue failed, Enqueue is not running");
+    if (enqueueRunning_ == false && isOutputClusterConnected_ == true) {
+        outputStream_.WriteDataToOutput(&silenceData_);
+        AUDIO_INFO_LOG("Dequeue failed, Enqueue is not running");
+        return;
+    }
     
     // process output buffer
     ProcessOutputFrameInner();
@@ -134,6 +144,7 @@ OutputPort<HpaePcmBuffer *> *HpaeCoBufferNode::GetOutputPort()
 
 void HpaeCoBufferNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     HpaeNodeInfo nodeInfo = preNode->GetNodeInfo();
     if (connectedProcessCluster_.find(nodeInfo.sceneType) == connectedProcessCluster_.end()) {
         connectedProcessCluster_.insert(nodeInfo.sceneType);
@@ -143,7 +154,6 @@ void HpaeCoBufferNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>
         inputStream_.Connect(shared_from_this(), preNode->GetOutputPort(), HPAE_BUFFER_TYPE_COBUFFER);
         HILOG_COMM_INFO("[Connect]HpaeCoBufferNode connect to preNode");
     }
-
     // reset status flag
     enqueueCount_ = 1;
     enqueueRunning_ = false;
@@ -235,13 +245,20 @@ void HpaeCoBufferNode::ProcessOutputFrameInner()
     if (result.size < requestDataLen) {
         AUDIO_WARNING_LOG("Insufficient data: %{public}zu < %{public}zu, outputting silence",
             result.size, requestDataLen);
+        if (isOutputClusterConnected_ == false) {
+            auto defaultRendererManagerCallBackTemp = defaultRendererManagerCallBack_.lock();
+            if (defaultRendererManagerCallBackTemp != nullptr) {
+                defaultRendererManagerCallBackTemp->OnDisConnectCoBufferWaitFadeOutDone();
+                AUDIO_INFO_LOG("finish write, OnDisConnectCoBufferWaitFadeOutDone");
+            }
+        }
         outputStream_.WriteDataToOutput(&silenceData_);
     } else {
         // read buffer
         BufferWrap bufferWrap = {reinterpret_cast<uint8_t *>(coBufferOut_.GetPcmDataBuffer()), requestDataLen};
         result = ringCache_->Dequeue(bufferWrap);
-        CHECK_AND_RETURN_LOG(result.ret == OPERATION_SUCCESS, "Dequeue data failed");
         if (result.ret != OPERATION_SUCCESS) {
+            AUDIO_INFO_LOG("Dequeue data failed");
             outputStream_.WriteDataToOutput(&silenceData_);
         } else {
             outputStream_.WriteDataToOutput(&coBufferOut_);
@@ -252,6 +269,9 @@ void HpaeCoBufferNode::ProcessOutputFrameInner()
 void HpaeCoBufferNode::SetOutputClusterConnected(bool isConnect)
 {
     isOutputClusterConnected_ = isConnect;
+    if (isOutputClusterConnected_ == false) {
+        FillSilenceFramesInner(DEFAULT_COLL_FRAME_LEN);
+    }
     HILOG_COMM_INFO("[SetOutputClusterConnected]HpaeCoBufferNode output cluster connected status: %{public}d",
         isConnect);
 }
@@ -264,8 +284,6 @@ bool HpaeCoBufferNode::IsOutputClusterConnected()
 void HpaeCoBufferNode::SetDelayCount(int32_t delayCount)
 {
     AUDIO_INFO_LOG("SetDelayCount: %{public}d", delayCount);
-    CHECK_AND_RETURN_LOG(ringCache_ != nullptr, "Ring cache is null");
-    ringCache_->ResetBuffer();
     // reset status flag
     enqueueCount_ = 0;
     waitCountThreshold_ = delayCount;
@@ -307,6 +325,11 @@ void HpaeCoBufferNode::ChangeLatencyByCollManager(int32_t &latency)
     AudioCollaborationManager *audioCollaborationManager = AudioCollaborationManager::GetInstance();
     CHECK_AND_RETURN_LOG(audioCollaborationManager != nullptr, "null audioCollaborationManager");
     latency = audioCollaborationManager->GetCollaborationLatency();
+}
+
+void HpaeCoBufferNode::SetDefaultRendererManagerCallBack(std::weak_ptr<INodeCallback> defaultRendererManagerCallBack)
+{
+    defaultRendererManagerCallBack_ = defaultRendererManagerCallBack;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

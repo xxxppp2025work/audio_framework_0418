@@ -369,6 +369,7 @@ enum CallbackChange : int32_t {
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
+    CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE,
     CALLBACK_MAX,
 };
 
@@ -431,6 +432,7 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
+    CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE,
 };
 
 static_assert((sizeof(CALLBACK_ENUMS) / sizeof(CallbackChange)) == static_cast<size_t>(CALLBACK_MAX),
@@ -546,6 +548,7 @@ struct A2dpDeviceConfigInfo {
     DeviceStreamInfo streamInfo;
     bool absVolumeSupport = false;
     int32_t volumeLevel = -1;
+    int32_t volumeDegree = -1;
     bool mute = false;
 };
 
@@ -635,6 +638,21 @@ enum AudioLoopbackEqualizerPreset {
     EQUALIZER_PRESET_BRIGHT = 3,
 };
 
+enum UltraFastFlags : uint32_t {
+    /**
+     * Client has not set the ultra fast flag, and the current stream is not using the server's ultra fast route(pipe).
+     */
+    ULTRA_NONE = 0,
+    /**
+     * Client has set the ultra fast flag
+     */
+    ULTRA_REQUESTED = 1 << 0,
+    /**
+     * Current stream is using the server's ultra fast route(pipe)
+     */
+    ULTRA_IMPLEMENTED = 1 << 1,
+};
+
 struct AudioRendererInfo : public Parcelable {
     ContentType contentType = CONTENT_TYPE_UNKNOWN;
     StreamUsage streamUsage = STREAM_USAGE_UNKNOWN;
@@ -667,7 +685,7 @@ struct AudioRendererInfo : public Parcelable {
     bool toneFlag = false;
     bool keepRunning = false;
     bool isStatic = false;
-    bool isUltraFast = false;
+    uint8_t ultraFastFlag = ULTRA_NONE;
 
     AudioRendererInfo() {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn, int32_t rendererFlagsIn)
@@ -1118,6 +1136,7 @@ struct AppInfo {
     uint32_t appTokenId { 0 };
     int32_t appPid { 0 };
     uint64_t appFullTokenId { 0 };
+    std::string deviceId {""};
 };
 
 struct BufferQueueState {
@@ -1297,7 +1316,6 @@ struct AudioRegisterTrackerInfo {
     AudioCapturerInfo capturerInfo;
     int32_t channelCount;
     uint32_t appTokenId;
-    AudioStreamInfo streamInfo;
     // callback for backMute status to renderChangeinfo
     bool backMute = false;
 };
@@ -1321,6 +1339,19 @@ enum StopAudioType {
 enum RecordErrorCode {
     RECORD_ERROR_GET_FOCUS_FAIL = 0,
     RECORD_ERROR_NO_FOCUS_CFG = 1,
+    RECORD_ERROR_NO_BG_PERMISSION = 2,
+};
+
+enum RecordUnderflowReason {
+    REASON_RECORDING_DEFAULT = 1 << 0,
+    REASON_RECORDING_IN_ARTTS_MAINTHREAD = 1 << 1,
+    REASON_RECORDING_BACKGROUND = 1 << 2,
+};
+
+enum RecordErrorType {
+    RECORD_ERROR_TYPE_INTERRUPT,
+    RECORD_ERROR_TYPE_START_FAIL,
+    RECORD_ERROR_TYPE_OVERFLOW,
 };
 
 // LEGACY_INNER_CAP: Called from hap build with api < 12, work normally.
@@ -1378,7 +1409,7 @@ struct AudioProcessConfig : public Parcelable {
 
     DeviceType deviceType = DEVICE_TYPE_INVALID;
 
-    bool isUltraFast = false;
+    uint32_t ultraFastFlag = false;
 
     bool isInnerCapturer = false;
 
@@ -1404,6 +1435,7 @@ struct AudioProcessConfig : public Parcelable {
         parcel.WriteUint32(appInfo.appTokenId);
         parcel.WriteInt32(appInfo.appPid);
         parcel.WriteUint64(appInfo.appFullTokenId);
+        parcel.WriteString(appInfo.deviceId);
 
         // AudioStreamInfo
         parcel.WriteInt32(streamInfo.samplingRate);
@@ -1438,7 +1470,7 @@ struct AudioProcessConfig : public Parcelable {
         parcel.WriteInt32(deviceType);
 
         // Renderer only
-        parcel.WriteBool(isUltraFast);
+        parcel.WriteUint32(ultraFastFlag);
 
         // Recorder only
         parcel.WriteBool(isInnerCapturer);
@@ -1467,6 +1499,7 @@ struct AudioProcessConfig : public Parcelable {
         config->appInfo.appTokenId = parcel.ReadUint32();
         config->appInfo.appPid = parcel.ReadInt32();
         config->appInfo.appFullTokenId = parcel.ReadUint64();
+        config->appInfo.deviceId = parcel.ReadString();
 
         // AudioStreamInfo
         config->streamInfo.samplingRate = static_cast<AudioSamplingRate>(parcel.ReadInt32());
@@ -1501,7 +1534,7 @@ struct AudioProcessConfig : public Parcelable {
         config->deviceType = static_cast<DeviceType>(parcel.ReadInt32());
 
         // Renderer only
-        config->isUltraFast = parcel.ReadBool();
+        config->ultraFastFlag = parcel.ReadUint32();
 
         // Recorder only
         config->isInnerCapturer = parcel.ReadBool();
@@ -1572,7 +1605,6 @@ struct Volume {
     bool isMute = false;
     float volumeFloat = 1.0f;
     uint32_t volumeInt = 0;
-    uint32_t volumeDegree = 0;
 };
 
 enum AppIsBackState {
@@ -1769,9 +1801,9 @@ public:
     virtual void OnAudioPolicyServiceDied() = 0;
 };
 
-class AudioStreamPolicyServiceDiedCallback {
+class RemoteDiedCallback {
 public:
-    virtual ~AudioStreamPolicyServiceDiedCallback() = default;
+    virtual ~RemoteDiedCallback() = default;
 
     /**
      * Called when audio policy service died.
@@ -1859,7 +1891,7 @@ enum DeviceGroup {
     DEVICE_GROUP_DP,
 };
 
-static const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
+static inline const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
     {DEVICE_TYPE_EARPIECE, DEVICE_GROUP_EARPIECE}, {DEVICE_TYPE_SPEAKER, DEVICE_GROUP_BUILT_IN},
     {DEVICE_TYPE_WIRED_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_USB_HEADSET, DEVICE_GROUP_WIRED},
     {DEVICE_TYPE_USB_ARM_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_BLUETOOTH_A2DP, DEVICE_GROUP_WIRELESS},
@@ -2252,6 +2284,22 @@ enum LatencyFlag : uint32_t {
     LATENCY_FLAG_SOFTWARE = 0X0FFFFFFF,
     LATENCY_FLAG_HARDWARE = 1U << 31,
     LATENCY_FLAG_ALL = 0XFFFFFFFF
+};
+
+struct AudioInterruptResult {
+    bool needSetAudioScene;
+    AudioScene targetAudioScene;
+    int32_t ownerUid;
+    int32_t ownerPid;
+    int32_t retCode;
+    AudioInterruptResult()
+        : needSetAudioScene(false),
+          targetAudioScene(AUDIO_SCENE_INVALID),
+          ownerUid(-1),
+          ownerPid(-1),
+          retCode(0)
+    {
+    }
 };
 } // namespace AudioStandard
 } // namespace OHOS

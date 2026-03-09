@@ -21,14 +21,13 @@
 #include "audio_device_info.h"
 #include "audio_device_descriptor.h"
 
-
 namespace OHOS {
 namespace AudioStandard {
 class ICoreServiceProvider {
 public:
     virtual int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation) = 0;
     virtual int32_t UpdateSessionOperation(uint32_t sessionId, SessionOperation operation,
-        SessionOperationMsg opMsg) = 0;
+        SessionOperationMsg opMsg, bool needRemoveFromMap) = 0;
     virtual uint32_t GetPaIndexByPortName(const std::string &portName) = 0;
     virtual int32_t SetDefaultOutputDevice(const DeviceType defaultOutputDevice,
         const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning, bool skipForce = false) = 0;
@@ -40,12 +39,12 @@ public:
     virtual int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config) = 0;
 
     virtual ~ICoreServiceProvider() = default;
+    virtual int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp) = 0;
     virtual int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t sessionId) = 0;
     virtual int32_t StartInjection(uint32_t sessionId) = 0;
     virtual void RemoveIdForInjector(uint32_t streamId) = 0;
     virtual void ReleaseCaptureInjector() = 0;
     virtual void RebuildCaptureInjector(uint32_t streamId) = 0;
-    virtual int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp) = 0;
     virtual void OnCheckActiveMusicTime(const std::string &reason) = 0;
     virtual int32_t CaptureConcurrentCheck(uint32_t sessionID) = 0;
 };
