@@ -259,6 +259,9 @@ public:
     AudioScene GetAudioSceneFromAllZones();
 
     int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
+    int32_t SetCapturerMuteHint(uint32_t streamId, bool mute);
+    int32_t SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute);
+    void ReEvaluateVoipBypassByAppMuteHint();
 private:
     AudioPolicyService()
         :audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
