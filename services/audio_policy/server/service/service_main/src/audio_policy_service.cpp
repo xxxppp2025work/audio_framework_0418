@@ -230,6 +230,14 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
+void AudioPolicyService::ReEvaluateVoipBypassByAppMuteHint()
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+}
+
 int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
 {
     streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
