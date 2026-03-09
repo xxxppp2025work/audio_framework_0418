@@ -313,7 +313,8 @@ bool AudioRouterCenter::IsConfigRouterStrategy(SourceType sourceType)
 {
     if (capturerConfigMap_[sourceType] == "RecordCaptureRouters" ||
         capturerConfigMap_[sourceType] == "CallCaptureRouters" ||
-        capturerConfigMap_[sourceType] == "VoiceMessages") {
+        capturerConfigMap_[sourceType] == "VoiceMessages" ||
+        capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
         return true;
     }
     return false;
@@ -341,6 +342,12 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
             return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
         } else {
             return FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, sessionID);
+        }
+    } else if (capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
+        if (audioScene != AUDIO_SCENE_DEFAULT) {
+            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
+        } else {
+            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, sessionID);
         }
     }
     return make_shared<AudioDeviceDescriptor>();

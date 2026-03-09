@@ -1035,7 +1035,8 @@ bool AudioPolicyConfigManager::SupportImplicitConversion(uint32_t routeFlag)
         (routeFlag & AUDIO_OUTPUT_FLAG_MULTICHANNEL) ||
         (routeFlag & AUDIO_OUTPUT_FLAG_LOWPOWER) ||
         (routeFlag & AUDIO_INPUT_FLAG_NORMAL) ||
-        (routeFlag & AUDIO_INPUT_FLAG_WAKEUP)) {
+        (routeFlag & AUDIO_INPUT_FLAG_WAKEUP) ||
+        (routeFlag & AUDIO_INPUT_FLAG_WALKIE_TALKIE)) {
         return true;
     }
     return false;
