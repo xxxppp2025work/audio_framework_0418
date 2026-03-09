@@ -84,11 +84,21 @@ public:
     int32_t RemovePreferredOutputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &cb = nullptr);
     size_t GetPreferredOutputDeviceChangeCallbackSize() const;
+    int32_t AddAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &cb);
+    int32_t RemoveAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &cb = nullptr);
+    size_t GetAudioEnhancePreferredOutputDeviceChangeCallbackSize() const;
     int32_t AddPreferredInputDeviceChangeCallback(const AudioCapturerInfo &capturerInfo,
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &cb);
     int32_t RemovePreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &cb = nullptr);
     size_t GetPreferredInputDeviceChangeCallbackSize() const;
+    int32_t AddAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &cb);
+    int32_t RemoveAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &cb = nullptr);
+    size_t GetAudioEnhancePreferredInputDeviceChangeCallbackSize() const;
     int32_t AddRendererStateChangeCallback(const std::shared_ptr<AudioRendererStateChangeCallback> &cb);
     int32_t RemoveRendererStateChangeCallback(
         const std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> &callbacks);
@@ -168,6 +178,10 @@ public:
     int32_t RemoveSpatialAudioSourceTypeChangeCallback();
     size_t GetCurrentSpatialAudioSourceTypeChangeCallbackSize() const;
 
+    int32_t OnEnhancePreferredInputDeviceChange(
+        const CurrentInputDeviceChangedEvent &deviceChangedEvent) override;
+    int32_t OnEnhancePreferredOutputDeviceChange(
+        const CurrentOutputDeviceChangedEvent &deviceChangedEvent) override;
     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
     int32_t OnRecreateCapturerStreamEvent(uint32_t sessionId, int32_t streamFlag,
@@ -267,8 +281,10 @@ private:
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
+    std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> audioEnhancePreferredOutputDeviceCallback_;
     std::unordered_map<SourceType,
         std::vector<std::shared_ptr<AudioPreferredInputDeviceChangeCallback>>> preferredInputDeviceCallbackMap_;
+    std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> audioEnhancePreferredInputDeviceCallback_;
 
     std::unordered_map<uint32_t,
         std::weak_ptr<DeviceChangeWithInfoCallback>> deviceChangeWithInfoCallbackMap_;

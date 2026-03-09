@@ -280,6 +280,20 @@ void AudioPolicyClientHolder::OnAudioSessionStateChanged(const AudioSessionState
     audioPolicyClient_->OnAudioSessionStateChanged(stateChangeHint);
 }
 
+void AudioPolicyClientHolder::OnEnhancePreferredInputDeviceChange(
+    const CurrentInputDeviceChangedEvent &deviceChangedEvent)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    audioPolicyClient_->OnEnhancePreferredInputDeviceChange(deviceChangedEvent);
+}
+
+void AudioPolicyClientHolder::OnEnhancePreferredOutputDeviceChange(
+    const CurrentOutputDeviceChangedEvent &deviceChangedEvent)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    audioPolicyClient_->OnEnhancePreferredOutputDeviceChange(deviceChangedEvent);
+}
+
 void AudioPolicyClientHolder::OnAudioSessionCurrentDeviceChanged(
     const CurrentOutputDeviceChangedEvent &deviceChangedEvent)
 {

@@ -192,8 +192,12 @@ public:
         const AudioInterrupt &audioInterrupt);
     bool SendInterruptEventWithClientIdCallback(const InterruptEventInternal &interruptEvent,
         const int32_t &clientId);
-    bool SendPreferredOutputDeviceUpdated();
-    bool SendPreferredInputDeviceUpdated();
+    bool SendPreferredOutputDeviceUpdated(
+        const AudioStreamDeviceChangeReason changeReason = AudioStreamDeviceChangeReason::UNKNOWN,
+        int32_t callerPid = -1);
+    bool SendPreferredInputDeviceUpdated(
+        const AudioStreamDeviceChangeReason changeReason = AudioStreamDeviceChangeReason::UNKNOWN,
+        int32_t callerPid = -1);
     bool SendDistributedRoutingRoleChange(const std::shared_ptr<AudioDeviceDescriptor> descriptor,
         const CastType &type);
     bool SendRendererInfoEvent(const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
@@ -263,6 +267,8 @@ private:
     void HandleInterruptEventWithClientId(const AppExecFwk::InnerEvent::Pointer &event);
     void HandlePreferredOutputDeviceUpdated();
     void HandlePreferredInputDeviceUpdated();
+    void HandleEnhancePreferredOutputDeviceUpdated(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleEnhancePreferredInputDeviceUpdated(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleDistributedRoutingRoleChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleAudioSessionDeviceChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleAudioSessionInputDeviceChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);

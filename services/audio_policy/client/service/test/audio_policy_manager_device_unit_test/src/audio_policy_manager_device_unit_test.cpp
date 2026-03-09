@@ -312,6 +312,154 @@ HWTEST(AudioPolicyManagerDevice, UnsetPreferredInputDeviceChangeCallback_003, Te
 
 /**
  * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetPreferredOutputDeviceChangeCallback_002.
+ * @tc.desc  : Test UnsetPreferredOutputDeviceChangeCallback when stub is nullptr.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetPreferredOutputDeviceChangeCallback_002, TestSize.Level1)
+{
+    auto audioPolicyManager = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager != nullptr);
+    audioPolicyManager->audioPolicyClientStubCB_ = nullptr;
+
+    int32_t ret = audioPolicyManager->UnsetPreferredOutputDeviceChangeCallback(
+        std::make_shared<AudioPreferredOutputDeviceChangeCallbackTest>());
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetPreferredInputDeviceChangeCallback_004.
+ * @tc.desc  : Test UnsetPreferredInputDeviceChangeCallback when stub is nullptr.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetPreferredInputDeviceChangeCallback_004, TestSize.Level1)
+{
+    auto audioPolicyManager = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager != nullptr);
+    audioPolicyManager->audioPolicyClientStubCB_ = nullptr;
+
+    int32_t ret = audioPolicyManager->UnsetPreferredInputDeviceChangeCallback(
+        std::make_shared<AudioPreferredInputDeviceChangeCallbackTest>());
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetPreferredOutputDeviceChangeCallback_003.
+ * @tc.desc  : Test branch of (normal + enhance) callback size.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetPreferredOutputDeviceChangeCallback_003, TestSize.Level1)
+{
+    auto audioPolicyManager = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager != nullptr);
+    audioPolicyManager->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
+    ASSERT_TRUE(audioPolicyManager->audioPolicyClientStubCB_ != nullptr);
+
+    auto &cbInfo = audioPolicyManager->callbackChangeInfos_[CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE];
+    cbInfo.isEnable = true;
+    int32_t ret = audioPolicyManager->UnsetPreferredOutputDeviceChangeCallback(nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(cbInfo.isEnable, false);
+
+    AudioRendererInfo rendererInfo;
+    rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    audioPolicyManager->audioPolicyClientStubCB_->AddAudioEnhancePreferredOutputDeviceChangeCallback(
+        rendererInfo, std::make_shared<AudioEnhancePreferredOutputDeviceChangeCallbackTest>());
+    cbInfo.isEnable = true;
+    ret = audioPolicyManager->UnsetPreferredOutputDeviceChangeCallback(nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(cbInfo.isEnable, true);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetPreferredInputDeviceChangeCallback_005.
+ * @tc.desc  : Test branch of (normal + enhance) callback size.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetPreferredInputDeviceChangeCallback_005, TestSize.Level1)
+{
+    auto audioPolicyManager = std::make_shared<AudioPolicyManager>();
+    ASSERT_TRUE(audioPolicyManager != nullptr);
+    audioPolicyManager->audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
+    ASSERT_TRUE(audioPolicyManager->audioPolicyClientStubCB_ != nullptr);
+
+    auto &cbInfo = audioPolicyManager->callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_CHANGE];
+    cbInfo.isEnable = true;
+    int32_t ret = audioPolicyManager->UnsetPreferredInputDeviceChangeCallback(nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(cbInfo.isEnable, false);
+
+    AudioCapturerInfo capturerInfo;
+    capturerInfo.sourceType = SOURCE_TYPE_MIC;
+    audioPolicyManager->audioPolicyClientStubCB_->AddAudioEnhancePreferredInputDeviceChangeCallback(
+        capturerInfo, std::make_shared<AudioEnhancePreferredInputDeviceChangeCallbackTest>());
+    cbInfo.isEnable = true;
+    ret = audioPolicyManager->UnsetPreferredInputDeviceChangeCallback(nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(cbInfo.isEnable, true);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: SetAudioEnhancePreferredOutputDeviceChangeCallback_001.
+ * @tc.desc  : Test SetAudioEnhancePreferredOutputDeviceChangeCallback with nullptr callback.
+ */
+HWTEST(AudioPolicyManagerDevice, SetAudioEnhancePreferredOutputDeviceChangeCallback_001, TestSize.Level1)
+{
+    auto &policyManager = AudioPolicyManager::GetInstance();
+    auto rendererInfo = AudioRendererInfo();
+    auto ret = policyManager.SetAudioEnhancePreferredOutputDeviceChangeCallback(rendererInfo, nullptr);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: SetAudioEnhancePreferredInputDeviceChangeCallback_001.
+ * @tc.desc  : Test SetAudioEnhancePreferredInputDeviceChangeCallback with nullptr callback.
+ */
+HWTEST(AudioPolicyManagerDevice, SetAudioEnhancePreferredInputDeviceChangeCallback_001, TestSize.Level1)
+{
+    auto &policyManager = AudioPolicyManager::GetInstance();
+    auto captureInfo = AudioCapturerInfo();
+    auto ret = policyManager.SetAudioEnhancePreferredInputDeviceChangeCallback(captureInfo, nullptr);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetAudioEnhancePreferredOutputDeviceChangeCallback_001.
+ * @tc.desc  : Test SetAudioEnhancePreferredOutputDeviceChangeCallback && UnsetAudioEnhancePreferredOutputDeviceChangeCallback.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetAudioEnhancePreferredOutputDeviceChangeCallback_001, TestSize.Level1)
+{
+    auto &policyManager = AudioPolicyManager::GetInstance();
+    auto rendererInfo = AudioRendererInfo();
+    int32_t ret = policyManager.SetAudioEnhancePreferredOutputDeviceChangeCallback(
+        rendererInfo, std::make_shared<AudioEnhancePreferredOutputDeviceChangeCallbackTest>());
+    EXPECT_NE(ret, ERR_INVALID_PARAM);
+    auto cb = std::make_shared<AudioEnhancePreferredOutputDeviceChangeCallbackTest>();
+    ret = policyManager.UnsetAudioEnhancePreferredOutputDeviceChangeCallback(cb);
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: UnsetAudioEnhancePreferredInputDeviceChangeCallback_001.
+ * @tc.desc  : Test SetAudioEnhancePreferredInputDeviceChangeCallback && UnsetAudioEnhancePreferredInputDeviceChangeCallback.
+ */
+HWTEST(AudioPolicyManagerDevice, UnsetAudioEnhancePreferredInputDeviceChangeCallback_001, TestSize.Level1)
+{
+    auto &policyManager = AudioPolicyManager::GetInstance();
+    auto captureInfo = AudioCapturerInfo();
+    int32_t ret = policyManager.SetAudioEnhancePreferredInputDeviceChangeCallback(
+        captureInfo, std::make_shared<AudioEnhancePreferredInputDeviceChangeCallbackTest>());
+    EXPECT_NE(ret, ERR_INVALID_PARAM);
+    ret = policyManager.UnsetAudioEnhancePreferredInputDeviceChangeCallback(
+        std::make_shared<AudioEnhancePreferredInputDeviceChangeCallbackTest>());
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
  * @tc.number: SetDeviceInfoUpdateCallback_001.
  * @tc.desc  : Test SetDeviceInfoUpdateCallback().
  */

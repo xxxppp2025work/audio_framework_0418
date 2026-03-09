@@ -972,6 +972,26 @@ int32_t AudioPolicyClientStubImpl::AddPreferredOutputDeviceChangeCallback(const 
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::AddAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(pOutputDeviceChangeMutex_);
+    audioEnhancePreferredOutputDeviceCallback_ = cb;
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnEnhancePreferredOutputDeviceChange(
+    const CurrentOutputDeviceChangedEvent &deviceChangedEvent)
+{
+    AUDIO_INFO_LOG("OnAudioSessionCurrentDeviceChanged in");
+    std::lock_guard<std::mutex> lockCbMap(pOutputDeviceChangeMutex_);
+    CHECK_AND_RETURN_RET_LOG(audioEnhancePreferredOutputDeviceCallback_ != nullptr,
+        ERR_CALLBACK_NOT_REGISTERED, "callback is nullptr");
+    audioEnhancePreferredOutputDeviceCallback_->OnPreferredOutputDeviceUpdated(deviceChangedEvent);
+
+    return SUCCESS;
+}
+
 int32_t AudioPolicyClientStubImpl::RemovePreferredOutputDeviceChangeCallback(
     const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &cb)
 {
@@ -989,10 +1009,24 @@ int32_t AudioPolicyClientStubImpl::RemovePreferredOutputDeviceChangeCallback(
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::RemoveAudioEnhancePreferredOutputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(pOutputDeviceChangeMutex_);
+    audioEnhancePreferredOutputDeviceCallback_ = nullptr;
+    return SUCCESS;
+}
+
 size_t AudioPolicyClientStubImpl::GetPreferredOutputDeviceChangeCallbackSize() const
 {
     std::lock_guard<std::mutex> lockCbMap(pOutputDeviceChangeMutex_);
     return preferredOutputDeviceCallbackMap_.size();
+}
+
+size_t AudioPolicyClientStubImpl::GetAudioEnhancePreferredOutputDeviceChangeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(pOutputDeviceChangeMutex_);
+    return audioEnhancePreferredOutputDeviceCallback_ == nullptr ? 0 : 1;
 }
 
 int32_t AudioPolicyClientStubImpl::OnPreferredOutputDeviceUpdated(const AudioRendererInfo &rendererInfo,
@@ -1007,7 +1041,7 @@ int32_t AudioPolicyClientStubImpl::OnPreferredOutputDeviceUpdated(const AudioRen
         ERR_CALLBACK_NOT_REGISTERED, "streamUsage not found");
     for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
         CHECK_AND_CONTINUE_LOG(iter != it->second.end() && (*iter) != nullptr, "iter is null");
-    (*iter)->OnPreferredOutputDeviceUpdated(desc);
+            (*iter)->OnPreferredOutputDeviceUpdated(desc);
     }
     return SUCCESS;
 }
@@ -1017,6 +1051,25 @@ int32_t AudioPolicyClientStubImpl::AddPreferredInputDeviceChangeCallback(const A
 {
     std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
     preferredInputDeviceCallbackMap_[capturerInfo.sourceType].push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
+    audioEnhancePreferredInputDeviceCallback_ = cb;
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnEnhancePreferredInputDeviceChange(
+    const CurrentInputDeviceChangedEvent &deviceChangedEvent)
+{
+    AUDIO_INFO_LOG("OnAudioSessionCurrentDeviceChanged in");
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
+    CHECK_AND_RETURN_RET_LOG(audioEnhancePreferredInputDeviceCallback_ != nullptr,
+        ERR_CALLBACK_NOT_REGISTERED, "callback is nullptr");
+    audioEnhancePreferredInputDeviceCallback_->OnPreferredInputDeviceUpdated(deviceChangedEvent);
     return SUCCESS;
 }
 
@@ -1037,10 +1090,24 @@ int32_t AudioPolicyClientStubImpl::RemovePreferredInputDeviceChangeCallback(
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::RemoveAudioEnhancePreferredInputDeviceChangeCallback(
+    const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
+    audioEnhancePreferredInputDeviceCallback_ = nullptr;
+    return SUCCESS;
+}
+
 size_t AudioPolicyClientStubImpl::GetPreferredInputDeviceChangeCallbackSize() const
 {
     std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
     return preferredInputDeviceCallbackMap_.size();
+}
+
+size_t AudioPolicyClientStubImpl::GetAudioEnhancePreferredInputDeviceChangeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceChangeMutex_);
+    return audioEnhancePreferredInputDeviceCallback_ == nullptr ? 0 : 1;
 }
 
 int32_t AudioPolicyClientStubImpl::OnPreferredInputDeviceUpdated(const AudioCapturerInfo &capturerInfo,
@@ -1055,7 +1122,7 @@ int32_t AudioPolicyClientStubImpl::OnPreferredInputDeviceUpdated(const AudioCapt
         ERR_CALLBACK_NOT_REGISTERED, "sourceType not found");
     for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
         CHECK_AND_CONTINUE_LOG(iter != it->second.end() && (*iter) != nullptr, "iter is null");
-        (*iter)->OnPreferredInputDeviceUpdated(desc);
+            (*iter)->OnPreferredInputDeviceUpdated(desc);
     }
     return SUCCESS;
 }
