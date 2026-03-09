@@ -1416,5 +1416,33 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleOtherServiceEvent_Test_001, TestS
     audioPolicyServerHandler_->HandleOtherServiceSecondEvent(eventId, event);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
 }
+
+/**
+ * @tc.name  : SendPreferredOutputDeviceUpdated_001
+ * @tc.number: SendPreferredOutputDeviceUpdated_001
+ * @tc.desc  : Test SendPreferredOutputDeviceUpdated with reason and caller pid.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, SendPreferredOutputDeviceUpdated_001, TestSize.Level1)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+    bool ret = audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated(
+        AudioStreamDeviceChangeReason::UNKNOWN, 1);
+    EXPECT_EQ(ret, true);
+}
+
+/**
+ * @tc.name  : SendPreferredInputDeviceUpdated_001
+ * @tc.number: SendPreferredInputDeviceUpdated_001
+ * @tc.desc  : Test SendPreferredInputDeviceUpdated with reason and caller pid.
+ */
+HWTEST(AudioPolicyServerHandlerUnitTest, SendPreferredInputDeviceUpdated_001, TestSize.Level1)
+{
+    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+    bool ret = audioPolicyServerHandler_->SendPreferredInputDeviceUpdated(
+        AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE, 1);
+    EXPECT_EQ(ret, true);
+}
 } // namespace AudioStandard
 } // namespace OHOS

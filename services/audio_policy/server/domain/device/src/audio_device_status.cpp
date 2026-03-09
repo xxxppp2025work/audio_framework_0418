@@ -1370,7 +1370,7 @@ void AudioDeviceStatus::OnConnectFailed(AudioDeviceDescriptor &desc)
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("OnConnectFailed", reason);
 
     CHECK_AND_RETURN(audioPolicyServerHandler_ != nullptr);
-    audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
+    audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated(AudioStreamDeviceChangeReason::UNKNOWN);
 }
 
 void AudioDeviceStatus::UpdateDeviceList(AudioDeviceDescriptor &updatedDesc,  bool isConnected,

@@ -1826,5 +1826,69 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_086, TestSize.Le
     audioPolicyClient->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
     EXPECT_NE(audioPolicyClient, nullptr);
 }
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_087
+* @tc.desc  : Test enhance preferred output callback add/get/remove.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_087, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioEnhancePreferredOutputDeviceChangeCallback>();
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize(), 0);
+    EXPECT_EQ(audioPolicyClient->AddAudioEnhancePreferredOutputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize(), 1);
+    EXPECT_EQ(audioPolicyClient->RemoveAudioEnhancePreferredOutputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredOutputDeviceChangeCallbackSize(), 0);
+}
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_088
+* @tc.desc  : Test OnEnhancePreferredOutputDeviceChange with callback empty and non-empty.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_088, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    CurrentOutputDeviceChangedEvent event;
+    EXPECT_EQ(audioPolicyClient->OnEnhancePreferredOutputDeviceChange(event), ERR_CALLBACK_NOT_REGISTERED);
+
+    auto cb = std::make_shared<ConcreteAudioEnhancePreferredOutputDeviceChangeCallback>();
+    EXPECT_EQ(audioPolicyClient->AddAudioEnhancePreferredOutputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->OnEnhancePreferredOutputDeviceChange(event), SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_089
+* @tc.desc  : Test enhance preferred input callback add/get/remove.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_089, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioEnhancePreferredInputDeviceChangeCallback>();
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredInputDeviceChangeCallbackSize(), 0);
+    EXPECT_EQ(audioPolicyClient->AddAudioEnhancePreferredInputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredInputDeviceChangeCallbackSize(), 1);
+    EXPECT_EQ(audioPolicyClient->RemoveAudioEnhancePreferredInputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->GetAudioEnhancePreferredInputDeviceChangeCallbackSize(), 0);
+}
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_090
+* @tc.desc  : Test OnEnhancePreferredInputDeviceChange with callback empty and non-empty.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_090, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    CurrentInputDeviceChangedEvent event;
+    EXPECT_EQ(audioPolicyClient->OnEnhancePreferredInputDeviceChange(event), ERR_CALLBACK_NOT_REGISTERED);
+
+    auto cb = std::make_shared<ConcreteAudioEnhancePreferredInputDeviceChangeCallback>();
+    EXPECT_EQ(audioPolicyClient->AddAudioEnhancePreferredInputDeviceChangeCallback(cb), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->OnEnhancePreferredInputDeviceChange(event), SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS

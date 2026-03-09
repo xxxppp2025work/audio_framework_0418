@@ -66,6 +66,8 @@ public:
     void OnStreamVolumeChange(StreamVolumeEvent streamVolumeEvent);
     void OnSystemVolumeChange(VolumeEvent volumeEvent);
     void OnAudioSessionStateChanged(const AudioSessionStateChangedEvent &stateChangedEvent);
+    void OnEnhancePreferredInputDeviceChange(const CurrentInputDeviceChangedEvent &deviceChangedEvent);
+    void OnEnhancePreferredOutputDeviceChange(const CurrentOutputDeviceChangedEvent &deviceChangedEvent);
     void OnAudioSessionCurrentDeviceChanged(const CurrentOutputDeviceChangedEvent &deviceChangedEvent);
     void OnAudioSessionCurrentInputDeviceChanged(const CurrentInputDeviceChangedEvent &deviceChangedEvent);
     void OnVolumeDegreeEvent(const VolumeEvent &volumeEvent);

@@ -40,6 +40,18 @@ public:
     virtual void OnPreferredOutputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) {}
 };
 
+class AudioEnhancePreferredInputDeviceChangeCallbackTest : public AudioEnhancePreferredInputDeviceChangeCallback {
+public:
+    virtual ~AudioEnhancePreferredInputDeviceChangeCallbackTest() = default;
+    virtual void OnPreferredInputDeviceUpdated(const CurrentInputDeviceChangedEvent &deviceChangedEvent) {}
+};
+
+class AudioEnhancePreferredOutputDeviceChangeCallbackTest : public AudioEnhancePreferredOutputDeviceChangeCallback {
+public:
+    virtual ~AudioEnhancePreferredOutputDeviceChangeCallbackTest() = default;
+    virtual void OnPreferredOutputDeviceUpdated(const CurrentOutputDeviceChangedEvent &deviceChangedEvent) {}
+};
+
 class PreferredDeviceSetCallbackTest : public PreferredDeviceSetCallback {
 public:
     virtual ~PreferredDeviceSetCallbackTest() = default;
