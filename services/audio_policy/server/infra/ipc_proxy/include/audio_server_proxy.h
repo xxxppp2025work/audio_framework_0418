@@ -65,6 +65,7 @@ public:
     void SetVoiceVolumeProxy(float volume);
     void UnsetOffloadModeProxy(uint32_t sessionId);
     void SetOffloadModeProxy(uint32_t sessionId, int32_t state, bool isAppBack);
+    void HandleEnhanceByPassProxy(const uint32_t &sessionId, bool bypass);
     void CheckHibernateStateProxy(bool hibernate);
     void RestoreSessionProxy(const uint32_t &sessionID, RestoreInfo RestoreInfo);
     int32_t GetAudioEnhancePropertyProxy(AudioEnhancePropertyArray &propertyArray,

@@ -98,6 +98,7 @@ interface IStandardAudioService {
     void UpdateEffectBtOffloadSupported([in] boolean isSupported);
     void SetSinkMuteForSwitchDevice([in] String devceClass, [in] int durationUs, [in] boolean mute);
     void SetRotationToEffect([in] unsigned int rotate);
+    void HandleEnhanceByPass([in] unsigned int sessionId, [in] boolean bypass);
     void UpdateSessionConnectionState([in] int sessionID, [in] int state);
     void SetNonInterruptMute([in] unsigned int sessionId, [in] boolean muteFlag);
     void RestoreSession([in] unsigned int sessionID, [in] RestoreInfoIpc restoreInfoIpc);

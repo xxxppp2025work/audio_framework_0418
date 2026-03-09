@@ -389,6 +389,22 @@ int32_t AudioServer::SetRotationToEffect(const uint32_t rotate)
     deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", value);
     return SUCCESS;
 }
+
+int32_t AudioServer::HandleEnhanceByPass(uint32_t sessionId, bool bypass)
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+        "handle enhance bypass refused for %{public}d", callingUid);
+
+    int32_t engineFlag = GetEngineFlag();
+    if (engineFlag == 1) {
+        HPAE::IHpaeManager::GetHpaeManager().HandleEnhanceByPass(sessionId, bypass);
+    } else {
+        AUDIO_INFO_LOG("old engine bypass path is unsupported, sessionId:%{public}u bypass:%{public}d",
+            sessionId, bypass);
+    }
+    return SUCCESS;
+}
 // LCOV_EXCL_STOP
 
 int32_t AudioServer::SetVolumeInfoForEnhanceChain(const AudioStreamType &streamType)
