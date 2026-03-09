@@ -23,6 +23,7 @@
 #include "audio_device_info.h"
 #include "audio_info.h"
 #include "audio_interrupt_info.h"
+#include "audio_session_device_info.h"
 #include "audio_stream_change_info.h"
 
 
@@ -146,6 +147,17 @@ public:
     virtual void OnPreferredOutputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) = 0;
 };
 
+class AudioEnhancePreferredOutputDeviceChangeCallback {
+public:
+    virtual ~AudioEnhancePreferredOutputDeviceChangeCallback() = default;
+    /**
+     * Called when the prefer output device changes for audio enhance client.
+     *
+     * @param CurrentOutputDeviceChangedEvent deviceChangedEvent.
+     */
+    virtual void OnPreferredOutputDeviceUpdated(const CurrentOutputDeviceChangedEvent &deviceChangedEvent) = 0;
+};
+
 class AudioPreferredInputDeviceChangeCallback {
     public:
     virtual ~AudioPreferredInputDeviceChangeCallback() = default;
@@ -155,6 +167,17 @@ class AudioPreferredInputDeviceChangeCallback {
      * @param vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptor.
      */
     virtual void OnPreferredInputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) = 0;
+};
+
+class AudioEnhancePreferredInputDeviceChangeCallback {
+public:
+    virtual ~AudioEnhancePreferredInputDeviceChangeCallback() = default;
+    /**
+     * Called when the prefer input device changes for audio enhance client.
+     *
+     * @param CurrentInputDeviceChangedEvent deviceChangedEvent.
+     */
+    virtual void OnPreferredInputDeviceUpdated(const CurrentInputDeviceChangedEvent &deviceChangedEvent) = 0;
 };
 
 // This callback is triggered when SetPreferredDevice() is called.

@@ -364,15 +364,23 @@ public:
 
     int32_t SetPreferredOutputDeviceChangeCallback(const AudioRendererInfo &rendererInfo,
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
+    int32_t SetAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
 
     int32_t SetPreferredInputDeviceChangeCallback(const AudioCapturerInfo &capturerInfo,
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback);
+    int32_t SetAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback, const int32_t uid = -1);
 
     int32_t UnsetPreferredOutputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback = nullptr);
+    int32_t UnsetAudioEnhancePreferredOutputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredOutputDeviceChangeCallback> &callback = nullptr);
 
     int32_t UnsetPreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback = nullptr);
+    int32_t UnsetAudioEnhancePreferredInputDeviceChangeCallback(
+        const std::shared_ptr<AudioEnhancePreferredInputDeviceChangeCallback> &callback = nullptr);
 
     int32_t GetAudioFocusInfoList(std::list<std::pair<AudioInterrupt, AudioFocuState>> &focusInfoList,
         const int32_t zoneID = 0);

@@ -316,7 +316,7 @@ void AudioCoreService::FetchOutputDupDevice(std::string caller, uint32_t session
     UpdateDupDeviceOutputRoute(streamDesc);
 
     if (audioPolicyServerHandler_ != nullptr && IsDupDeviceChange(streamDesc)) {
-        audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
+        audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated(AudioStreamDeviceChangeReason::UNKNOWN);
     }
 }
 
@@ -1673,7 +1673,7 @@ int32_t AudioCoreService::TriggerFetchDevice(AudioStreamDeviceChangeReasonExt re
 {
     FetchOutputDeviceAndRoute("TriggerFetchDevice", reason);
     if (audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
+        audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated(reason);
     }
     FetchInputDeviceAndRoute("TriggerFetchDevice", reason);
 
