@@ -29,6 +29,7 @@
 #include "hisysevent.h"
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
+#include "walkie_talkie_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -193,7 +194,7 @@ void AudioCoreService::FetchOutputDupDevice(std::string caller, uint32_t session
 }
 
 int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    uint32_t &audioFlag, uint32_t &sessionId, std::string &networkId)
+    uint32_t &audioFlag, uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "stream desc is nullptr");
     if (sessionId == 0) {
@@ -201,6 +202,83 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
         sessionId = streamDesc->sessionId_;
         AUDIO_INFO_LOG("Generate session id %{public}u for stream", sessionId);
     }
+
+    ClientTypeManager::GetInstance()->GetAndSaveClientType(GetRealUid(streamDesc),
+        AudioBundleManager::GetBundleNameFromUid(GetRealUid(streamDesc)));
+
+    UpdateStreamDevicesForCreate(streamDesc, "CreateRendererClient");
+    audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
+    // Modem stream need special process, because there are no real hdi output or input in fwk.
+    // Input also need to be handled because capturer won't be created, only has renderer.
+    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION &&
+        !streamDesc->rendererInfo_.toneFlag) {
+        AUDIO_INFO_LOG("Modem communication renderer create, sessionId %{public}u", sessionId);
+        audioFlag = AUDIO_FLAG_NORMAL;
+        AddSessionId(sessionId);
+        streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_MODEM_COMMUNICATION;
+        streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_MODEM_COMMUNICATION;
+        pipeManager_->AddModemCommunicationId(sessionId, streamDesc);
+        return SUCCESS;
+    }
+    CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0
+        && streamDesc->newDeviceDescs_.front() != nullptr, ERR_NULL_POINTER, "Invalid deviceDesc");
+
+    ActivateOutputDevice(streamDesc);
+
+    // Bluetooth may be inactive (paused ringtone stream at Speaker switches to A2dp)
+    std::string encryptMacAddr = GetEncryptAddr(streamDesc->newDeviceDescs_.front()->macAddress_);
+    int32_t bluetoothFetchResult = BluetoothDeviceFetchOutputHandle(streamDesc,
+        AudioStreamDeviceChangeReason::UNKNOWN, encryptMacAddr);
+    CHECK_AND_RETURN_RET(bluetoothFetchResult == BLUETOOTH_FETCH_RESULT_DEFAULT, ERR_OPERATION_FAILED);
+
+    // Fetch pipe
+    audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
+");
+    int32_t ret = FetchRendererPipeAndExecute(streamDesc, sessionId, audioFlag);
+    networkId = streamDesc->newDeviceDescs_.front()->networkId_;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    AddSessionId(sessionId);
+    return SUCCESS;
+}
+
+int32_t AudioCoreService::CreateCapturerClient(
+    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    if (sessionId == 0) {
+        streamDesc->sessionId_ = GenerateSessionId();
+        sessionId = streamDesc->sessionId_;
+        AUDIO_INFO_LOG("Generate sessionId: %{public}u for stream", sessionId);
+    }
+    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
+
+    SetPreferredInputDeviceIfValid(streamDesc);
+    streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
+    std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
+    CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+    streamDesc->newDeviceDescs_.clear();
+    streamDesc->newDeviceDescs_.push_back(inputDeviceDesc);
+    HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
+        streamDesc->GetNewDevicesTypeString().c_str(), sessionId);
+
+    UpdateRecordStreamInfo(streamDesc);
+    AUDIO_INFO_LOG("Target audioFlag 0x%{public}x for stream %{public}d",
+        streamDesc->audioFlag_, sessionId);
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
+    }
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
+        WalkieTalkieManager::GetInstance().HandleWakeupStart();
+    }
+
+    int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    AddSessionId(sessionId);
+    return SUCCESS;
+}
 
     ClientTypeManager::GetInstance()->GetAndSaveClientType(GetRealUid(streamDesc),
         AudioBundleManager::GetBundleNameFromUid(GetRealUid(streamDesc)));
@@ -233,6 +311,45 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
     audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
     int32_t ret = FetchRendererPipeAndExecute(streamDesc, sessionId, audioFlag);
     networkId = streamDesc->newDeviceDescs_.front()->networkId_;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    AddSessionId(sessionId);
+    return SUCCESS;
+}
+
+int32_t AudioCoreService::CreateCapturerClient(
+    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    if (sessionId == 0) {
+        streamDesc->sessionId_ = GenerateSessionId();
+        sessionId = streamDesc->sessionId_;
+        AUDIO_INFO_LOG("Generate sessionId: %{public}u for stream", sessionId);
+    }
+    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
+
+    SetPreferredInputDeviceIfValid(streamDesc);
+    streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
+    std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
+    CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+    streamDesc->newDeviceDescs_.clear();
+    streamDesc->newDeviceDescs_.push_back(inputDeviceDesc);
+    HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
+        streamDesc->GetNewDevicesTypeString().c_str(), sessionId);
+
+    UpdateRecordStreamInfo(streamDesc);
+    AUDIO_INFO_LOG("Target audioFlag 0x%{public}x for stream %{public}d",
+        streamDesc->audioFlag_, sessionId);
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
+    }
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
+        WalkieTalkieManager::GetInstance().HandleWakeupStart();
+    }
+
+    int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
     AddSessionId(sessionId);
     return SUCCESS;
@@ -566,6 +683,13 @@ void AudioCoreService::UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescrip
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
         streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_WAKEUP;
     }
+    
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+        AUDIO_INFO_LOG("Use voice call");
+        return;
+    }
+    
     switch (streamDesc->capturerInfo_.capturerFlags) {
         case AUDIO_FLAG_MMAP:
             streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_FAST;
