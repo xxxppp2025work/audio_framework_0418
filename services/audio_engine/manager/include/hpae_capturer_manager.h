@@ -114,6 +114,8 @@ private:
     void StopOuputNode();
     void NotifyStreamChangeToSource(StreamChangeType change, uint32_t sessionId, CapturerState state,
         uint32_t appUid = INVALID_UID, bool mute = false);
+    void UpdateSourceAttr(IAudioSourceAttr &attr);
+    void UpdateNodeInfoForRecognition(HpaeNodeInfo &nodeInfo);
 
 private:
     HpaeNoLockQueue hpaeNoLockQueue_;

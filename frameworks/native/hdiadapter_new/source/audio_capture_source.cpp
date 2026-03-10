@@ -972,6 +972,15 @@ void AudioCaptureSource::InitEcOrMicRefAttr(const IAudioSourceAttr &attr)
     }
 }
 
+void AudioCaptureSource::UpdateRawSampleAttr(struct AudioSampleAttributes &param)
+{
+    if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        param.rawSampleAttributes.rawFormat = ConvertToHdiFormat(attr_.formatMicIn);
+        param.rawSampleAttributes.rawSampleRate = attr_.sampleRateMicIn;
+        param.rawSampleAttributes.rawChannelLayout = GetChannelLayoutByChannelCount(attr_.channelMicIn);
+    }
+}
+
 void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 {
     param.format = AUDIO_FORMAT_TYPE_PCM_16_BIT;
@@ -1024,6 +1033,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         param.ecSampleAttributes.ecStopThreshold = INT_MAX;
         param.ecSampleAttributes.ecSilenceThreshold = AUDIO_BUFFER_SIZE;
     }
+    UpdateRawSampleAttr(param);
 }
 
 void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)

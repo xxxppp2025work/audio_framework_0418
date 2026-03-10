@@ -616,15 +616,26 @@ void HpaeCapturerManager::CreateSourceAttr(IAudioSourceAttr &attr)
     return;
 }
 
-int32_t HpaeCapturerManager::InitCapturer()
+void HpaeCapturerManager::UpdateSourceAttr(IAudioSourceAttr &attr)
 {
-    IAudioSourceAttr attr;
-    CreateSourceAttr(attr);
     if (attr.hasEcConfig) {
         attr.formatEc = sourceInfo_.ecFormat;
         attr.sampleRateEc = sourceInfo_.ecSamplingRate;
         attr.channelEc = sourceInfo_.ecChannels;
     }
+    if (sourceInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        attr.formatMicIn = sourceInfo_.micInFormat;
+        attr.sampleRateMicIn = sourceInfo_.micInSamplingRate;
+        attr.channelMicIn = sourceInfo_.micInChannels;
+    }
+}
+
+int32_t HpaeCapturerManager::InitCapturer()
+{
+    IAudioSourceAttr attr;
+    CreateSourceAttr(attr);
+    UpdateSourceAttr(attr);
+    
     int32_t ret = sourceInputClusterMap_[mainMicType_]->CapturerSourceInit(attr);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_OPERATION,
         "init mic source input node err, , ret = %{public}d.\n", ret);
@@ -723,6 +734,14 @@ int32_t HpaeCapturerManager::ReloadCaptureManager(const HpaeSourceInfo &sourceIn
     return SUCCESS;
 }
 
+void HpaeCapturerManager::UpdateNodeInfoForRecognition(HpaeNodeInfo &nodeInfo)
+{
+    if (nodeInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        // for recognition, mic = preprocess(1ch) + micin(4ch)
+        nodeInfo.channels = (AudioChannel)((uint8_t)sourceInfo_.micInChannels + (uint8_t)sourceInfo_.channels);
+    }
+}
+
 int32_t HpaeCapturerManager::InitCapturerManager()
 {
     AUDIO_INFO_LOG("deviceName:%{public}s,channel:%{public}u,rate:%{public}u", sourceInfo_.sourceName.c_str(),
@@ -743,6 +762,8 @@ int32_t HpaeCapturerManager::InitCapturerManager()
     nodeInfo.statusCallback = weak_from_this();
     nodeInfo.sourceType = sourceInfo_.sourceType;
     mainMicType_ = sourceInfo_.ecType == HPAE_EC_TYPE_SAME_ADAPTER ? HPAE_SOURCE_MIC_EC : HPAE_SOURCE_MIC;
+    
+    UpdateNodeInfoForRecognition(nodeInfo);
 
     if (mainMicType_ == HPAE_SOURCE_MIC_EC) {
         ecNodeInfo.channels = sourceInfo_.ecChannels;
