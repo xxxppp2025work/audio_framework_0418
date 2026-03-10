@@ -893,7 +893,10 @@ private:
 
     int32_t SetRingerModeInner(AudioRingerMode ringMode);
     void AddSystemAbilityListeners();
-    void OnAddSystemAbilityExtract(int32_t systemAbilityId, const std::string &deviceId);
+    // Adds SA listeners that should be registered only after audioserver startup.
+    void AddSystemAbilityListenerAfterAudioServerStart();
+    // Handles SA callbacks that should be processed only after audioserver startup.
+    void OnAddSystemAbilityAfterAudioServerStart(int32_t systemAbilityId, const std::string &deviceId);
 
     // for updating default device selection state when game audio stream is muted
     void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
