@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+
+ohos_executable("audio_tool") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    integer_overflow = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  include_dirs = [
+    "include",
+    "//foundation/multimedia/audio_framework/interfaces/inner_api/native/audiomanager/include",
+    "//foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include",
+  ]
+
+  defines = [
+    "LOG_DOMAIN=0xD003B00",
+    "LOG_TAG=\"AudioTool\"",
+  ]
+
+  sources = [
+    "src/main.cpp",
+    "src/audio_op.cpp",
+    "src/audio_op_help.cpp",
+    "src/audio_op_volume.cpp",
+    "src/audio_op_device.cpp",
+    "src/audio_op_mic.cpp",
+  ]
+
+  deps = [
+    "//foundation/multimedia/audio_framework/frameworks/native/audiomanager:audio_manager",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+  ]
+
+  use_exceptions = true
+  install_enable = true
+  install_images = [ "system" ]
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
