@@ -40,6 +40,12 @@ NapiCapturerReadDataCallback::~NapiCapturerReadDataCallback()
     AUDIO_DEBUG_LOG("instance destroy");
 }
 
+void NapiCapturerReadDataCallback::InvalidateCapturerNapiObj()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    napiCapturer_ = nullptr;
+}
+
 void NapiCapturerReadDataCallback::AddCallbackReference(const std::string &callbackName, napi_value args)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -141,31 +147,43 @@ void NapiCapturerReadDataCallback::RemoveCallbackReference(napi_env env, napi_va
 
 void NapiCapturerReadDataCallback::OnReadData(size_t length)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    CHECK_AND_RETURN_LOG(napiCapturer_ != nullptr, "Cannot find the reference to audio capturer napi");
-    CHECK_AND_RETURN_LOG(napiCapturer_->audioCapturer_ != nullptr, "audioCapturer is null");
-    if (!isCallbackInited_) {
-        BufferDesc emptyDesc {};
-        napiCapturer_->audioCapturer_->GetBufferDesc(emptyDesc);
-        if (emptyDesc.buffer != nullptr) {
-            napiCapturer_->audioCapturer_->Enqueue(emptyDesc);
-        }
-        return;
+    NapiAudioCapturer *obj = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        obj = static_cast<NapiAudioCapturer *>(napiCapturer_);
     }
+    ObjectRefMap<NapiAudioCapturer> objectGuard(obj);
+    auto *napiCapturer = objectGuard.GetPtr();
+    CHECK_AND_RETURN_LOG(napiCapturer != nullptr, "Cannot find the reference to audio capturer napi");
+    auto audioCapturer = napiCapturer->audioCapturer_;
+    CHECK_AND_RETURN_LOG(audioCapturer != nullptr, "audioCapturer is null");
 
     std::shared_ptr<AutoRef> targetCallback = nullptr;
     std::string targetCallbackName = READ_DATA_CALLBACK_NAME;
-    if (capturerReadMicInDataCallback_ != nullptr) {
-        targetCallback = capturerReadMicInDataCallback_;
-        targetCallbackName = READ_MICIN_DATA_CALLBACK_NAME;
-    } else if (capturerReadDataCallback_ != nullptr) {
-        targetCallback = capturerReadDataCallback_;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!isCallbackInited_) {
+            BufferDesc emptyDesc {};
+            audioCapturer->GetBufferDesc(emptyDesc);
+            if (emptyDesc.buffer != nullptr) {
+                audioCapturer->Enqueue(emptyDesc);
+            }
+            return;
+        }
+
+        if (capturerReadMicInDataCallback_ != nullptr) {
+            targetCallback = capturerReadMicInDataCallback_;
+            targetCallbackName = READ_MICIN_DATA_CALLBACK_NAME;
+        } else if (capturerReadDataCallback_ != nullptr) {
+            targetCallback = capturerReadDataCallback_;
+        }
     }
+
     if (targetCallback == nullptr) {
         BufferDesc emptyDesc {};
-        napiCapturer_->audioCapturer_->GetBufferDesc(emptyDesc);
+        audioCapturer->GetBufferDesc(emptyDesc);
         if (emptyDesc.buffer != nullptr) {
-            napiCapturer_->audioCapturer_->Enqueue(emptyDesc);
+            audioCapturer->Enqueue(emptyDesc);
         }
         return;
     }
@@ -174,9 +192,9 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
     cb->callback = targetCallback;
     cb->callbackName = targetCallbackName;
     cb->bufDesc.buffer = nullptr;
-    cb->capturerNapiObj = napiCapturer_;
+    cb->capturerNapiObj = napiCapturer;
     cb->readDataCallbackPtr = this;
-    napiCapturer_->audioCapturer_->GetBufferDesc(cb->bufDesc);
+    audioCapturer->GetBufferDesc(cb->bufDesc);
     if (cb->bufDesc.buffer == nullptr) {
         return;
     }
@@ -189,11 +207,11 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
         size_t processBufSize = 0;
         size_t micInBufSize = 0;
         size_t ecBufSize = 0;
-        int32_t ret = napiCapturer_->audioCapturer_->GetMicInBufferSize(cb->bufDesc,
+        int32_t ret = audioCapturer->GetMicInBufferSize(cb->bufDesc,
             processBufSize, micInBufSize, ecBufSize);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("GetMicInBufferSize failed");
-            napiCapturer_->audioCapturer_->Enqueue(cb->bufDesc);
+            audioCapturer->Enqueue(cb->bufDesc);
             return;
         }
         cb->processDataLength = processBufSize;
@@ -215,47 +233,66 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
         ecBufDesc.buffer = cb->ecData.data();
         ecBufDesc.bufLength = cb->ecData.size();
         ecBufDesc.dataLength = 0;
-        ret = napiCapturer_->audioCapturer_->DeinterleaveBuffer(cb->bufDesc, processBufDesc, micInBufDesc, ecBufDesc);
+        ret = audioCapturer->DeinterleaveBuffer(cb->bufDesc, processBufDesc, micInBufDesc, ecBufDesc);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("DeinterleaveBuffer failed");
-            napiCapturer_->audioCapturer_->Enqueue(cb->bufDesc);
+            audioCapturer->Enqueue(cb->bufDesc);
             return;
         }
     }
 
-    return OnJsCapturerReadDataCallback(cb);
+    OnJsCapturerReadDataCallback(cb, napiCapturer);
 }
 
-void NapiCapturerReadDataCallback::OnJsCapturerReadDataCallback(std::unique_ptr<CapturerReadDataJsCallback> &jsCb)
+void NapiCapturerReadDataCallback::OnJsCapturerReadDataCallback(std::unique_ptr<CapturerReadDataJsCallback> &jsCb,
+    NapiAudioCapturer *napiCapturer)
 {
     if (jsCb.get() == nullptr) {
         AUDIO_ERR_LOG("readData Js Callback is null");
         return;
     }
 
-    auto obj = static_cast<NapiAudioCapturer *>(napiCapturer_);
-    NapiAudioCapturer *napiCapturer = ObjectRefMap<NapiAudioCapturer>::IncreaseRef(obj);
-    if (napiCapturer == nullptr) {
+    NapiAudioCapturer *safeNapiCapturer = ObjectRefMap<NapiAudioCapturer>::IncreaseRef(napiCapturer);
+    if (safeNapiCapturer == nullptr) {
         AUDIO_ERR_LOG("napiCapturer is null");
         return;
     }
 
-    CapturerReadDataJsCallback *event = jsCb.release();
-    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
-        "OnJsCapturerReadDataCallback: event is nullptr.");
-
-    if (napiCapturer_ == nullptr) {
+    std::unique_ptr<CapturerReadDataJsCallback> eventHolder(jsCb.release());
+    CapturerReadDataJsCallback *event = eventHolder.get();
+    if (event == nullptr || event->callback == nullptr) {
+        AUDIO_ERR_LOG("OnJsCapturerReadDataCallback: event is nullptr");
+        ObjectRefMap<NapiAudioCapturer>::DecreaseRef(safeNapiCapturer);
         return;
     }
-    napiCapturer_->isFrameCallbackDone_.store(false);
+    event->capturerNapiObj = safeNapiCapturer;
+    safeNapiCapturer->isFrameCallbackDone_.store(false);
 
-    napi_acquire_threadsafe_function(acReadDataTsfn_);
-    napi_call_threadsafe_function(acReadDataTsfn_, event, napi_tsfn_blocking);
+    napi_status acquireStatus = napi_acquire_threadsafe_function(acReadDataTsfn_);
+    if (acquireStatus != napi_ok) {
+        AUDIO_ERR_LOG("Failed to acquire readData tsfn");
+        if (safeNapiCapturer->audioCapturer_ != nullptr && event->bufDesc.buffer != nullptr) {
+            safeNapiCapturer->audioCapturer_->Enqueue(event->bufDesc);
+        }
+        ObjectRefMap<NapiAudioCapturer>::DecreaseRef(safeNapiCapturer);
+        return;
+    }
+    napi_status callStatus = napi_call_threadsafe_function(acReadDataTsfn_, event, napi_tsfn_blocking);
+    if (callStatus != napi_ok) {
+        AUDIO_ERR_LOG("Failed to call readData tsfn");
+        if (safeNapiCapturer->audioCapturer_ != nullptr && event->bufDesc.buffer != nullptr) {
+            safeNapiCapturer->audioCapturer_->Enqueue(event->bufDesc);
+        }
+        napi_release_threadsafe_function(acReadDataTsfn_, napi_tsfn_release);
+        ObjectRefMap<NapiAudioCapturer>::DecreaseRef(safeNapiCapturer);
+        return;
+    }
+    eventHolder.release();
 
-    std::unique_lock<std::mutex> readCallbackLock(napiCapturer_->readCallbackMutex_);
-    bool isTimeout = !napiCapturer_->readCallbackCv_.wait_for(readCallbackLock,
-        std::chrono::milliseconds(READ_CALLBACK_TIMEOUT_IN_MS), [this] {
-            return napiCapturer_->isFrameCallbackDone_.load();
+    std::unique_lock<std::mutex> readCallbackLock(safeNapiCapturer->readCallbackMutex_);
+    bool isTimeout = !safeNapiCapturer->readCallbackCv_.wait_for(readCallbackLock,
+        std::chrono::milliseconds(READ_CALLBACK_TIMEOUT_IN_MS), [safeNapiCapturer] {
+            return safeNapiCapturer->isFrameCallbackDone_.load();
         });
     if (isTimeout) {
         AUDIO_ERR_LOG("Client OnReadData operation timed out");

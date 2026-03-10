@@ -29,6 +29,7 @@ public:
     NapiCapturerReadDataCallback(napi_env env, NapiAudioCapturer *napiCapturer);
     virtual ~NapiCapturerReadDataCallback();
     void OnReadData(size_t length) override;
+    void InvalidateCapturerNapiObj();
 
     void AddCallbackReference(const std::string &callbackName, napi_value args);
     void RemoveCallbackReference(napi_env env, napi_value callback, const std::string &callbackName);
@@ -54,7 +55,8 @@ private:
     static void CaptureReadDataTsfnFinalize(napi_env env, void *data, void *hint);
     static void SafeJsCallbackCapturerReadDataWork(napi_env env, napi_value js_cb, void *context, void *data);
     static void SafeJsCallbackCapturerReadDataWorkInner(CapturerReadDataJsCallback *event);
-    void OnJsCapturerReadDataCallback(std::unique_ptr<CapturerReadDataJsCallback> &jsCb);
+    void OnJsCapturerReadDataCallback(std::unique_ptr<CapturerReadDataJsCallback> &jsCb,
+        NapiAudioCapturer *napiCapturer);
 
     std::mutex mutex_;
     napi_env env_ = nullptr;

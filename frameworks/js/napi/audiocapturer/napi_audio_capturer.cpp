@@ -49,6 +49,14 @@ NapiAudioCapturer::NapiAudioCapturer()
 
 NapiAudioCapturer::~NapiAudioCapturer()
 {
+    if (capturerReadDataCallbackNapi_ != nullptr) {
+        std::shared_ptr<NapiCapturerReadDataCallback> cb =
+            std::static_pointer_cast<NapiCapturerReadDataCallback>(capturerReadDataCallbackNapi_);
+        if (cb != nullptr) {
+            cb->InvalidateCapturerNapiObj();
+        }
+        capturerReadDataCallbackNapi_ = nullptr;
+    }
     if (audioCapturer_ != nullptr) {
         bool ret = audioCapturer_->Release();
         CHECK_AND_RETURN_LOG(ret, "AudioCapturer release fail");
