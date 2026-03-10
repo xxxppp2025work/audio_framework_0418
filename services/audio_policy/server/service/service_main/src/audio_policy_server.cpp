@@ -347,7 +347,6 @@ void AudioPolicyServer::AddSystemAbilityListeners()
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     AddSystemAbilityListener(MULTIMODAL_INPUT_SERVICE_ID);
 #endif
-    AddSystemAbilityListener(BLUETOOTH_HOST_SYS_ABILITY_ID);
     AddSystemAbilityListener(POWER_MANAGER_SERVICE_ID);
     AddSystemAbilityListener(BACKGROUND_TASK_MANAGER_SERVICE_ID);
 #ifdef USB_ENABLE
@@ -389,6 +388,7 @@ void AudioPolicyServer::OnAddSystemAbility(int32_t systemAbilityId, const std::s
             break;
         case AUDIO_DISTRIBUTED_SERVICE_ID:
             AddAudioServiceOnStart();
+            AddSystemAbilityListener(BLUETOOTH_HOST_SYS_ABILITY_ID);
             break;
         case BLUETOOTH_HOST_SYS_ABILITY_ID:
             RegisterBluetoothListener();
