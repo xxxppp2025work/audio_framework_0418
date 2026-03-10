@@ -1746,7 +1746,7 @@ AudioVolumeType NapiAudioEnum::GetNativeAudioVolumeType(int32_t volumeType)
             result = STREAM_SYSTEM;
             break;
         case NapiAudioEnum::NOTIFICATION:
-            result = STREAM_RING;
+            result = STREAM_NOTIFICATION;
             break;
         case NapiAudioEnum::NAVIGATION:
             result = STREAM_MUSIC;
