@@ -5731,5 +5731,75 @@ HWTEST(AudioPolicyUnitTest, ResetAllProxy_002, TestSize.Level1)
     // Reset token
     GetPermission();
 }
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: OnReceiveEvent_002
+* @tc.desc  : Test OnReceiveEvent.
+*/
+HWTEST(AudioPolicyUnitTest, OnReceiveEvent_002, TestSize.Level4)
+{
+    int32_t systemAbilityId = 3009;
+    bool runOnCreate = false;
+    auto audioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
+    EXPECT_NE(audioPolicyServer, nullptr);
+    EventFwk::CommonEventData eventData;
+    OHOS::EventFwk::Want want;
+    want.SetAction("usual.event.SCREEN_OFF");
+    eventData.SetWant(want);
+    audioPolicyServer->OnReceiveEvent(eventData);
+    EXPECT_EQ(audioPolicyServer->isScreenOn_, false);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: IsScreenOnAdjustVolume_001
+* @tc.desc  : Test IsScreenOnAdjustVolume.
+*/
+HWTEST(AudioPolicyUnitTest, IsScreenOnAdjustVolume_001, TestSize.Level4)
+{
+    int32_t systemAbilityId = 3009;
+    bool runOnCreate = false;
+    auto audioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
+    EXPECT_NE(audioPolicyServer, nullptr);
+    audioPolicyServer->isScreenOn_ = true;
+    audioPolicyServer->screenOffAdjustVolumeEnable_ = true;
+    bool ret = audioPolicyServer->IsScreenOnAdjustVolume();
+    EXPECT_TRUE(ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: IsScreenOnAdjustVolume_002
+* @tc.desc  : Test IsScreenOnAdjustVolume.
+*/
+HWTEST(AudioPolicyUnitTest, IsScreenOnAdjustVolume_002, TestSize.Level4)
+{
+    int32_t systemAbilityId = 3009;
+    bool runOnCreate = false;
+    auto audioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
+    EXPECT_NE(audioPolicyServer, nullptr);
+    audioPolicyServer->isScreenOn_ = false;
+    audioPolicyServer->screenOffAdjustVolumeEnable_ = true;
+    bool ret = audioPolicyServer->IsScreenOnAdjustVolume();
+    EXPECT_FALSE(ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: IsScreenOnAdjustVolume_003
+* @tc.desc  : Test IsScreenOnAdjustVolume.
+*/
+HWTEST(AudioPolicyUnitTest, IsScreenOnAdjustVolume_003, TestSize.Level4)
+{
+    int32_t systemAbilityId = 3009;
+    bool runOnCreate = false;
+    auto audioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
+    EXPECT_NE(audioPolicyServer, nullptr);
+    audioPolicyServer->isScreenOn_ = true;
+    audioPolicyServer->screenOffAdjustVolumeEnable_ = false;
+    bool ret = audioPolicyServer->IsScreenOnAdjustVolume();
+    EXPECT_FALSE(ret);
+}
 } // AudioStandard
 } // OHOS
