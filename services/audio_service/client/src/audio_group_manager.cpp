@@ -65,6 +65,7 @@ int32_t AudioGroupManager::SetVolume(AudioVolumeType volumeType, int32_t volume,
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
+        case STREAM_NOTIFICATION:
                 break;
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{

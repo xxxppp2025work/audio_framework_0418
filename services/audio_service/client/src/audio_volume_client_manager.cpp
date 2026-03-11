@@ -60,6 +60,7 @@ int32_t AudioVolumeClientManager::SetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+        case STREAM_NOTIFICATION:
             break;
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
@@ -98,6 +99,7 @@ int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+        case STREAM_NOTIFICATION:
             break;
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
