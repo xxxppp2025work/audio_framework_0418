@@ -558,6 +558,29 @@ HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSourceAttr_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: Test GetAudioSourceAttr
+ * @tc.number: GetAudioSourceAttr_002
+ * @tc.type: FUNC
+ * @tc.desc: micIn attr should override source attr when micIn fields are configured.
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSourceAttr_002, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    AudioModuleInfo info;
+    info.rate = "48000";
+    info.channels = "2";
+    info.format = "s16le";
+    info.micInRate = "16000";
+    info.micInChannels = "4";
+    info.micInFormat = "s24";
+
+    IAudioSourceAttr attr = audioAdapterManager->GetAudioSourceAttr(info);
+    EXPECT_EQ(attr.sampleRate, static_cast<uint32_t>(16000));
+    EXPECT_EQ(attr.channel, static_cast<uint32_t>(4));
+    EXPECT_EQ(attr.format, SAMPLE_S24LE);
+}
+
+/**
  * @tc.name: Test DepressVolume
  * @tc.number: SetVolumeLimit_001
  * @tc.type: FUNC
