@@ -3067,6 +3067,11 @@ float AudioAdapterManager::CalculateVolumeDbNonlinearExt(AudioStreamType streamT
 {
     float dbValue = 0.0f;
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    if (volumeType == STREAM_NOTIFICATION) {
+        // to do: add the volume config of notification
+        AUDIO_INFO_LOG("volumeType == STREAM_NOTIFICATION. Use the volume config of ringtone");
+        volumeType = STREAM_RING;
+    }
     int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType, deviceType);
     int32_t volumeLevelMin = GetMinVolumeLevel(volumeType, deviceType);
     CHECK_AND_RETURN_RET_LOG(volumeLevelMax >= MIN_VOLUME_LEVEL && volumeLevelMin >= MIN_VOLUME_LEVEL,
@@ -3672,7 +3677,7 @@ int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDev
         CHECK_AND_CONTINUE(device != nullptr && device->GetName() == desc->GetName());
         CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
         CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != HILINK_MODE);
-        RedirectVolumeType(streamDesc, newStreamType);
+        RedirectVolumeType(streamDesc, newStreamType); // for voice assistant
         for (auto &tempDesc : streamDesc->newDeviceDescs_) {
             CHECK_AND_CONTINUE(tempDesc != nullptr);
             auto target = std::make_pair(tempDesc->GetName(), newStreamType);
