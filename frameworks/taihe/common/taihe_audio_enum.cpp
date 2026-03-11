@@ -822,9 +822,9 @@ AudioVolumeType TaiheAudioEnum::GetJsAudioVolumeTypeMore(OHOS::AudioStandard::Au
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
             result = (OHOS::system::GetBoolParameter("const.multimedia.audio.fwk_ec.enable", 0))?
                 TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::SYSTEM) :
-                    TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::RINGTONE);
+                    TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::NOTIFICATION);
 #else
-            result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::RINGTONE);
+            result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::NOTIFICATION);
 #endif
             break;
         case OHOS::AudioStandard::AudioStreamType::STREAM_ANNOUNCEMENT:

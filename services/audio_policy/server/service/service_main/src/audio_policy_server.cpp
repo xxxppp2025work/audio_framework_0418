@@ -856,7 +856,7 @@ bool AudioPolicyServer::IsVolumeTypeValid(AudioStreamType streamType)
     switch (streamType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
+        case STREAM_NOTIFICATION: // SystemAPI
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
