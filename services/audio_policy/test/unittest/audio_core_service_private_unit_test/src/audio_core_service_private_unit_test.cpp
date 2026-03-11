@@ -4384,7 +4384,7 @@ HWTEST_F(AudioCoreServicePrivateTest, DeactivateA2dpAfterExclude_003, TestSize.L
     auto speakerDevice = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     streamDesc->newDeviceDescs_.push_back(speakerDevice);
     outputStreamDescs.push_back(streamDesc);
-    
+
     // Method should return true and deactivate A2DP
     bool result = audioCoreService->DeactivateA2dpAfterExclude(excludeDeviceDescs, outputStreamDescs);
     EXPECT_TRUE(result);
