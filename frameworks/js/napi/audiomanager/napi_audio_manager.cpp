@@ -1662,9 +1662,6 @@ napi_value NapiAudioManager::ReportPlaybackCaptureUserChoice(napi_env env, napi_
     napi_value result = nullptr;
     napi_create_int32(env, ret, &result);
     return result;
-#else
-    return nullptr;
-#endif
 }
 
 napi_value NapiAudioManager::GetDeviceEnhanceManager(napi_env env, napi_callback_info info)
