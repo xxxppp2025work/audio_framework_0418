@@ -1010,7 +1010,11 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 26
      */
-    virtual int32_t SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const = 0;
+    virtual int32_t SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+    {
+        (void)desc;
+        return ERR_NOT_SUPPORTED;
+    }
 
     /**
      * @brief Gets the audio effect mode.

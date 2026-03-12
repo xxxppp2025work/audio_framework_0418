@@ -872,7 +872,11 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 26
      */
-    virtual int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const = 0;
+    virtual int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+    {
+        (void)desc;
+        return ERR_NOT_SUPPORTED;
+    }
 
     virtual int32_t SetInputDevice(DeviceType deviceType) const = 0;
 
