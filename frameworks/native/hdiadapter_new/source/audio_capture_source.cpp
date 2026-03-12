@@ -475,34 +475,7 @@ int32_t AudioCaptureSource::CheckFrameInfoLen(FrameDesc *fdesc, uint64_t &replyB
     AudioCaptureFrameInfo &frameInfo)
 {
     CHECK_AND_RETURN_RET(frameInfo.frame != nullptr, ERR_INVALID_READ);
-    if (frameInfo.replyBytes < fdescEc->frameLen) {
-        replyBytes = 0;
-        AUDIO_ERR_LOG("invalid frameInfo length, replyBytes:%{public}" PRIu64 ", ecLen:%{public}" PRIu64,
-            frameInfo.replyBytes, fdescEc->frameLen);
-        return ERR_INVALID_READ;
-    }
-    const uint64_t capFrameBytes = frameInfo.replyBytes - fdescEc->frameLen;
-    if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
-        if (capFrameBytes != fdesc->frameLen) {
-            replyBytes = 0;
-            AUDIO_ERR_LOG("voice recognition cap length mismatch, capFrameBytes:%{public}" PRIu64
-                ", reqCapLen:%{public}" PRIu64 ", reqEcLen:%{public}" PRIu64 ", replyTotal:%{public}" PRIu64,
-                capFrameBytes, fdesc->frameLen, fdescEc->frameLen, frameInfo.replyBytes);
-            return ERR_INVALID_READ;
-        }
-        const size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
-        const uint64_t interleavedFrameBytes = static_cast<uint64_t>(bytesPerSample) *
-            (RAW_CHANNEL_COUNT + MICIN_CHANNEL_COUNT);
-        if (bytesPerSample == 0 || interleavedFrameBytes == 0 || (capFrameBytes % interleavedFrameBytes) != 0) {
-            replyBytes = 0;
-            AUDIO_ERR_LOG("voice recognition alignment invalid, capFrameBytes:%{public}" PRIu64
-                ", bytesPerSample:%{public}zu, frameBytes:%{public}" PRIu64,
-                capFrameBytes, bytesPerSample, interleavedFrameBytes);
-            return ERR_INVALID_READ;
-        }
-        return SUCCESS;
-    }
-    if (capFrameBytes < fdesc->frameLen) {
+    if (frameInfo.replyBytes - fdescEc->frameLen < fdesc->frameLen) {
         replyBytes = 0;
         return ERR_INVALID_READ;
     }
