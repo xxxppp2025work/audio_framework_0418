@@ -42,6 +42,7 @@ namespace OHOS {
 namespace AudioStandard {
 
 static constexpr uint32_t DECIMAL_BASE = 10;
+static constexpr uint32_t RAW_CHANNEL_COUNT = 1;
 static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHANNEL = {
     {AudioChannelLayout::CH_LAYOUT_MONO, AudioChannel::MONO},
     {AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
@@ -83,6 +84,70 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
     {AudioChannelLayout::CH_LAYOUT_9POINT1POINT6, AudioChannel::CHANNEL_16},
     {AudioChannelLayout::CH_LAYOUT_HEXADECAGONAL, AudioChannel::CHANNEL_16},
 };
+
+static bool TryResolveMicInChannels(uint64_t frameLen, size_t bytesPerSample, uint32_t micInChannels,
+    size_t &frameCount)
+{
+    if (frameLen == 0 || bytesPerSample == 0 || micInChannels == 0) {
+        return false;
+    }
+
+    uint64_t totalChannels = static_cast<uint64_t>(RAW_CHANNEL_COUNT) + micInChannels;
+    uint64_t frameSize = totalChannels * static_cast<uint64_t>(bytesPerSample);
+    if (frameSize == 0 || frameLen % frameSize != 0) {
+        return false;
+    }
+    frameCount = static_cast<size_t>(frameLen / frameSize);
+    return frameCount > 0;
+}
+
+static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSample, uint32_t attrChannel,
+    uint32_t &micInChannels, size_t &frameCount)
+{
+    if (attrChannel == 0) {
+        return false;
+    }
+
+    // Prefer interpreting attr.channel as micIn channels, and keep compatibility
+    // with branches where attr.channel is already total channels(raw + micIn).
+    if (TryResolveMicInChannels(frameLen, bytesPerSample, attrChannel, frameCount)) {
+        micInChannels = attrChannel;
+        return true;
+    }
+    if (attrChannel > RAW_CHANNEL_COUNT &&
+        TryResolveMicInChannels(frameLen, bytesPerSample, attrChannel - RAW_CHANNEL_COUNT, frameCount)) {
+        micInChannels = attrChannel - RAW_CHANNEL_COUNT;
+        return true;
+    }
+    return false;
+}
+
+static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample,
+    uint32_t attrChannel)
+{
+    if (src == nullptr || dst == nullptr || frameLen == 0 || bytesPerSample == 0) {
+        return false;
+    }
+
+    uint32_t micInChannels = 0;
+    size_t frameCount = 0;
+    if (!ResolveVoiceRecognitionLayout(frameLen, bytesPerSample, attrChannel, micInChannels, frameCount)) {
+        return false;
+    }
+
+    const size_t rawFrameSize = RAW_CHANNEL_COUNT * bytesPerSample;
+    const size_t micInFrameSize = static_cast<size_t>(micInChannels) * bytesPerSample;
+    const size_t outputFrameSize = rawFrameSize + micInFrameSize;
+    const uint8_t *rawBase = reinterpret_cast<const uint8_t *>(src);
+    const uint8_t *micInBase = rawBase + frameCount * rawFrameSize;
+    uint8_t *dstBase = reinterpret_cast<uint8_t *>(dst);
+    for (size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex) {
+        std::memcpy(dstBase + frameIndex * outputFrameSize, rawBase + frameIndex * rawFrameSize, rawFrameSize);
+        std::memcpy(dstBase + frameIndex * outputFrameSize + rawFrameSize,
+            micInBase + frameIndex * micInFrameSize, micInFrameSize);
+    }
+    return true;
+}
 
 AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::string &halName)
     : captureId_(captureId), halName_(halName)
@@ -445,7 +510,16 @@ void AudioCaptureSource::ProcessCapFrame(FrameDesc *fdesc, uint64_t &replyBytes,
     AudioCaptureFrameInfo &frameInfo)
 {
     CHECK_AND_RETURN(frameInfo.frame != nullptr);
-    if (memcpy_s(fdesc->frame, fdesc->frameLen, frameInfo.frame, fdesc->frameLen) != EOK) {
+    bool interleaved = false;
+    if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
+        interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample,
+            attr_.channel);
+        if (!interleaved) {
+            AUDIO_WARNING_LOG("voice recognition interleave failed, fallback to direct copy");
+        }
+    }
+    if (!interleaved && memcpy_s(fdesc->frame, fdesc->frameLen, frameInfo.frame, fdesc->frameLen) != EOK) {
         AUDIO_ERR_LOG("copy desc fail");
     } else {
         replyBytes = fdesc->frameLen;
