@@ -177,15 +177,15 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, SafeVolumeEventSubscriber_001, TestSize.
 }
 
 /**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: AudioPolicyServiceTest_005
-* @tc.desc  : Test SetSourceOutputStreamMute interfaces.
-*/
+ * @tc.name  : Test AudioPolicyService.
+ * @tc.number: AudioPolicyServiceTest_005
+ * @tc.desc  : Test SetSourceOutputStreamMute interfaces.
+ */
 HWTEST_F(AudioPolicyServiceExtUnitTest, AudioPolicyServiceTest_005, TestSize.Level1)
 {
     AudioPolicyService::GetAudioPolicyService().Init();
     int32_t uid = 123;
-    auto ret = AudioPolicyService::GetAudioPolicyService().SetSourceOutputStreamMute(uid, true);
+    auto ret = AudioPolicyService::GetAudioPolicyService().audioPolicyManager_.SetSourceOutputStreamMute(uid, true);
     EXPECT_NE(SUCCESS, ret);
 }
 
