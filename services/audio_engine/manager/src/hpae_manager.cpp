@@ -455,38 +455,75 @@ void HpaeManager::CreateCoreSourceManager()
 
 int32_t HpaeManager::OpenVirtualAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex)
 {
-    if (SafeGetMap(rendererManagerMap_, audioModuleInfo.name)) {
-        AUDIO_INFO_LOG("inner capture name: %{public}s already open", audioModuleInfo.name.c_str());
-        if (!rendererManagerMap_[audioModuleInfo.name]->IsInit()) {
-            rendererManagerMap_[audioModuleInfo.name]->Init();
-        } else if (auto serviceCallback = serviceCallback_.lock()) {
-            serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[audioModuleInfo.name]);
+    static const std::string INNER_CAPTURER_SINK_PREFIX = "InnerCapturerSink_";
+    static const std::string REMOTE_CAST_INNER_CAPTURER = "RemoteCastInnerCapturer";
+    bool isInnerCapturer = (audioModuleInfo.name.compare(0, INNER_CAPTURER_SINK_PREFIX.length(), INNER_CAPTURER_SINK_PREFIX) == 0)
+        || (audioModuleInfo.name == REMOTE_CAST_INNER_CAPTURER);
+
+    if (isInnerCapturer) {
+        if (SafeGetMap(capturerManagerMap_, audioModuleInfo.name)) {
+            AUDIO_INFO_LOG("inner capturer name: %{public}s already open", audioModuleInfo.name.c_str());
+            if (!capturerManagerMap_[audioModuleInfo.name]->IsInit()) {
+                capturerManagerMap_[audioModuleInfo.name]->Init();
+            } else if (auto serviceCallback = serviceCallback_.lock()) {
+                serviceCallback->OnOpenAudioPortCb(sourceNameSourceIdMap_[audioModuleInfo.name]);
+            }
+            return sourceNameSourceIdMap_[audioModuleInfo.name];
         }
-        return sinkNameSinkIdMap_[audioModuleInfo.name];
-    }
-    sinkSourceIndex_.fetch_add(1);
-    HpaeSinkInfo sinkInfo;
-    sinkInfo.sinkId = sinkSourceIndex;
-    int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
-    sinkInfo.auxSinkEnable = auxSinkEnable_;
-    sinkInfo.deviceClass = audioModuleInfo.name;
-    sinkInfo.adapterName = audioModuleInfo.name;
-    if (ret != SUCCESS) {
-        if (auto serviceCallback = serviceCallback_.lock()) {
-            serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
+        sinkSourceIndex_.fetch_add(1);
+        HpaeSourceInfo sourceInfo;
+        sourceInfo.sourceId = sinkSourceIndex;
+        int32_t ret = TransModuleInfoToHpaeSourceInfo(audioModuleInfo, sourceInfo);
+        if (ret != SUCCESS) {
+            if (auto serviceCallback = serviceCallback_.lock()) {
+                serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
+            }
+            return ret;
         }
-        return ret;
+        auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+        capturerManager->RegisterSendMsgCallback(weak_from_this());
+        capturerManagerMap_[audioModuleInfo.name] = capturerManager;
+        sourceNameSourceIdMap_[audioModuleInfo.name] = sinkSourceIndex;
+        sourceIdSourceNameMap_[sinkSourceIndex] = audioModuleInfo.name;
+        capturerManagerMap_[audioModuleInfo.name]->Init();
+        AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sourceIndex is %{public}u",
+            audioModuleInfo.name.c_str(),
+            sinkSourceIndex);
+        return SUCCESS;
+    } else {
+        if (SafeGetMap(rendererManagerMap_, audioModuleInfo.name)) {
+            AUDIO_INFO_LOG("inner capture name: %{public}s already open", audioModuleInfo.name.c_str());
+            if (!rendererManagerMap_[audioModuleInfo.name]->IsInit()) {
+                rendererManagerMap_[audioModuleInfo.name]->Init();
+            } else if (auto serviceCallback = serviceCallback_.lock()) {
+                serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[audioModuleInfo.name]);
+            }
+            return sinkNameSinkIdMap_[audioModuleInfo.name];
+        }
+        sinkSourceIndex_.fetch_add(1);
+        HpaeSinkInfo sinkInfo;
+        sinkInfo.sinkId = sinkSourceIndex;
+        int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+        sinkInfo.auxSinkEnable = auxSinkEnable_;
+        sinkInfo.deviceClass = audioModuleInfo.name;
+        sinkInfo.adapterName = audioModuleInfo.name;
+        if (ret != SUCCESS) {
+            if (auto serviceCallback = serviceCallback_.lock()) {
+                serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
+            }
+            return ret;
+        }
+        auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
+        rendererManager->RegisterSendMsgCallback(weak_from_this());
+        rendererManagerMap_[audioModuleInfo.name] = rendererManager;
+        sinkNameSinkIdMap_[audioModuleInfo.name] = sinkSourceIndex;
+        sinkIdSinkNameMap_[sinkSourceIndex] = audioModuleInfo.name;
+        rendererManagerMap_[audioModuleInfo.name]->Init();
+        AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sinkIndex is %{public}u",
+            audioModuleInfo.name.c_str(),
+            sinkSourceIndex);
+        return SUCCESS;
     }
-    auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
-    rendererManager->RegisterSendMsgCallback(weak_from_this());
-    rendererManagerMap_[audioModuleInfo.name] = rendererManager;
-    sinkNameSinkIdMap_[audioModuleInfo.name] = sinkSourceIndex;
-    sinkIdSinkNameMap_[sinkSourceIndex] = audioModuleInfo.name;
-    rendererManagerMap_[audioModuleInfo.name]->Init();
-    AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sinkIndex is %{public}u",
-        audioModuleInfo.name.c_str(),
-        sinkSourceIndex);
-    return SUCCESS;
 }
 
 int32_t HpaeManager::OpenAudioPortInner(const AudioModuleInfo &audioModuleInfo)
@@ -1621,6 +1658,8 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
 
 bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &sessionId)
 {
+    AUDIO_INFO_LOG("ShouldNotSkipProcess: sessionId=%{public}u, streamType=%{public}d", sessionId, streamType);
+    
     if (streamType == HPAE_STREAM_CLASS_TYPE_PLAY) {
         CHECK_AND_RETURN_RET_LOG(rendererIdStreamInfoMap_.find(sessionId) != rendererIdStreamInfoMap_.end() &&
             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
