@@ -395,6 +395,8 @@ public:
     int32_t GetPreferredInputDeviceDescriptors(const AudioCapturerInfo &captureInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
 
+    void SetDeclaredDeviceTypes(std::vector<int32_t> &deviceTypeVector) override;
+
     int32_t GetOutputDevice(const sptr<AudioRendererFilter> &audioRendererFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
 

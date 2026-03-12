@@ -67,6 +67,11 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
 };
 
+std::set<DeviceType> AudioPolicyUtils::needDeclaredDevices = {
+    DEVICE_TYPE_NEARLINK,
+    DEVICE_TYPE_USB_ARM_HEADSET,
+};
+
 static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
 {
     switch (routeFlag) {
@@ -161,7 +166,7 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
             break;
         case AUDIO_RECORD_CAPTURE:
             {
-                RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
+                RecordDeviceInfo info {.uid_, .activeSelectedDevice_ = desc};
                 AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
                     UpdateType::SYSTEM_SELECT, info, mediaControllerFlag);
             }
@@ -891,10 +896,33 @@ bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, const s
     return isBundleNameExist;
 }
 
-bool AudioPolicyUtils::IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission)
+void AudioPolicyUtils::SetDeclaredDeviceTypes(const std::string &bundleName,
+    const std::vector<DeviceType> &deviceTypeVector)
 {
+    std::unique_lock lock(setDeclaredDevicesMutex_);
+    auto &declaredDeviceTypeSet = alreadyDeclaredDevicesByApp_[bundleName];
+    std::string deviceTypeLog = "";
+    for (auto deviceType : deviceTypeVector) {
+        if (needDeclaredDevices.count(deviceType)) {
+            declaredDeviceTypeSet.insert(deviceType);
+            deviceTypeLog += std::to_string(static_cast<int>(deviceType)) + " ";
+        }
+    }
+    AUDIO_INFO_LOG("bundle name: %{public}s, declare supported devicetype: %{public}s", bundleName.c_str(),
+        deviceTypeLog.c_str());
+}
+
+bool AudioPolicyUtils::IsDeclaredByApp(const std::string &bundleName, DeviceType deviceType)
+{
+    std::shared_lock lock(setDeclaredDevicesMutex_);
+    return alreadyDeclaredDevicesByApp_[bundleName].count(deviceType);
+}
+
+bool AudioPolicyUtils::IsSupportedDevice(const std::string &bundleName, DeviceType deviceType, bool hasSystemPermission)
+{
+    CHECK_AND_RETURN_RET(needDeclaredDevices.count(deviceType), true);
     return hasSystemPermission ||
-        (apiVersion >= NEARLINK_API_VERSION && !IsBundleNameInList(bundleName, NEARLINK_LIST));
+        (IsDeclaredByApp(bundleName, deviceType) && !IsBundleNameInList(bundleName, NEARLINK_LIST));
 }
 
 bool AudioPolicyUtils::IsWirelessDevice(DeviceType deviceType)
