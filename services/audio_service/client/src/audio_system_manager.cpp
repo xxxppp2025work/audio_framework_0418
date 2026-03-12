@@ -472,6 +472,11 @@ int32_t AudioSystemManager::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsag
 }
 // LCOV_EXCL_STOP
 
+void AudioSystemManager::SetDeclaredDeviceTypes(std::vector<DeviceType> deviceTypeVector)
+{
+    AudioDevicesClientManager::GetInstance().SetDeclaredDeviceTypes(deviceTypeVector);
+}
+
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioSystemManager::GetExcludedDevices(
     AudioDeviceUsage audioDevUsage) const
 {
