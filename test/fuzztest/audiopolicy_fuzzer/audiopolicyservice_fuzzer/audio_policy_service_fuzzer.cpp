@@ -247,7 +247,7 @@ void AudioPolicyServiceInterfaceTest(const uint8_t *rawData, size_t size)
     // set offload support on for covery
     GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.HandleRecoveryPreferredDevices(fuzzInt32One,
         fuzzInt32Two, fuzzInt32Three);
-    GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(fuzzInt32One, fuzzBool);
+    GetServerPtr()->audioPolicyService_.audioPolicyManager_.SetSourceOutputStreamMute(fuzzInt32One, fuzzBool);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.IsDeviceConnected(fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.DeviceParamsCheck(fuzzDeviceRole,
         fuzzAudioDeviceDescriptorSptrVector);
@@ -318,15 +318,6 @@ void AudioDeviceConnectTest(const uint8_t *rawData, size_t size)
         "fuzzDevice", streamInfo);
 }
 
-void AudioPolicyServiceSubscribeSafeVolumeEventFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    GetServerPtr()->audioPolicyService_.SubscribeSafeVolumeEvent();
-}
-
 void AudioPolicyServiceOnReceiveEventFuzztest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -337,28 +328,6 @@ void AudioPolicyServiceOnReceiveEventFuzztest(const uint8_t *rawData, size_t siz
     want.SetAction("usual.event.LOCALE_CHANGED");
     eventData.SetWant(want);
     GetServerPtr()->audioPolicyService_.OnReceiveEvent(eventData);
-}
-
-void AudioPolicyServiceSetAppVolumeLevelFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    int32_t appUid = GetData<int32_t>() % NUM_2;
-    int32_t volumeLevel = GetData<int32_t>() % NUM_2;
-    GetServerPtr()->audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
-}
-
-void AudioPolicyServiceSetSourceOutputStreamMuteFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    int32_t uid = GetData<int32_t>() % NUM_2;
-    bool setMute = true;
-    GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
 }
 
 void AudioPolicyServiceGetSelectedDeviceInfoFuzztest(const uint8_t *rawData, size_t size)
@@ -402,16 +371,6 @@ void AudioPolicyServiceNotifyWakeUpCapturerRemovedFuzztest(const uint8_t *rawDat
 
     GetServerPtr()->audioPolicyService_.NotifyWakeUpCapturerRemoved();
 }
-
-void AudioPolicyServiceIsAbsVolumeSupportedFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    GetServerPtr()->audioPolicyService_.IsAbsVolumeSupported();
-}
-
 
 void AudioPolicyServiceGetDevicesFuzztest(const uint8_t *rawData, size_t size)
 {
@@ -591,16 +550,6 @@ void AudioPolicyServiceSetQueryClientTypeCallbackFuzztest(const uint8_t *rawData
     GetServerPtr()->audioPolicyService_.SetQueryClientTypeCallback(object);
 }
 
-void AudioPolicyServiceSetQueryDeviceVolumeBehaviorCallbackFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    sptr<IRemoteObject> object = nullptr;
-    GetServerPtr()->audioPolicyService_.SetQueryDeviceVolumeBehaviorCallback(object);
-}
-
 void AudioPolicyServiceUpdateCapturerInfoWhenNoPermissionFuzztest(const uint8_t *rawData, size_t size)
 {
     if (rawData == nullptr || size < LIMITSIZE) {
@@ -663,16 +612,6 @@ void AudioPolicyServiceGetVoipDeviceInfoFuzztest(const uint8_t *rawData, size_t 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> preferredDeviceList;
     preferredDeviceList.push_back(fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.GetVoipDeviceInfo(config, deviceInfo, type, preferredDeviceList);
-}
-
-void AudioPolicyServiceInitSharedVolumeFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-
-    std::shared_ptr<AudioSharedMemory> buffer;
-    GetServerPtr()->audioPolicyService_.InitSharedVolume(buffer);
 }
 
 void AudioPolicyServiceGetMaxRendererInstancesFuzztest(const uint8_t *rawData, size_t size)
@@ -1004,15 +943,11 @@ OHOS::AudioStandard::TestPtr g_testPtrs[] = {
     OHOS::AudioStandard::AudioPolicyServiceSafeVolumeTest,
     OHOS::AudioStandard::AudioPolicyServiceInterfaceTest,
     OHOS::AudioStandard::AudioDeviceConnectTest,
-    OHOS::AudioStandard::AudioPolicyServiceSubscribeSafeVolumeEventFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceOnReceiveEventFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceSetAppVolumeLevelFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceSetSourceOutputStreamMuteFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetSelectedDeviceInfoFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetDistributedRoutingRoleInfoFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceNotifyCapturerAddedFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceNotifyWakeUpCapturerRemovedFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceIsAbsVolumeSupportedFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetDevicesFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetPreferredInputDeviceDescriptorsFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetPreferredOutputDeviceDescInnerFuzztest,
@@ -1031,13 +966,11 @@ OHOS::AudioStandard::TestPtr g_testPtrs[] = {
     OHOS::AudioStandard::AudioPolicyServiceOnForcedDeviceSelectedFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceSetAvailableDeviceChangeCallbackFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceSetQueryClientTypeCallbackFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceSetQueryDeviceVolumeBehaviorCallbackFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceUpdateCapturerInfoWhenNoPermissionFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetCurrentCapturerChangeInfosFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceUpdateDescWhenNoBTPermissionFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetProcessDeviceInfoFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetVoipDeviceInfoFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceInitSharedVolumeFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetMaxRendererInstancesFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceRegisterBluetoothListenerFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceUnregisterBluetoothListenerFuzztest,

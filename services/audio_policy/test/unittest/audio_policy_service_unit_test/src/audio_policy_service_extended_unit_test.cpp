@@ -326,18 +326,6 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, UpdateSpatializationSupported, Test
 
 /**
 * @tc.name  : Test AudioPolicyService.
-* @tc.number: SubscribeSafeVolumeEvent
-* @tc.desc  : Test SubscribeSafeVolumeEvent.
-*/
-HWTEST_F(AudioPolicyServiceExtendedUnitTest, SubscribeSafeVolumeEvent, TestSize.Level1)
-{
-    EXPECT_NO_THROW(
-        AudioPolicyService::GetAudioPolicyService().SubscribeSafeVolumeEvent();
-    );
-}
-
-/**
-* @tc.name  : Test AudioPolicyService.
 * @tc.number: getFastControlParam
 * @tc.desc  : Test getFastControlParam.
 */
@@ -509,19 +497,6 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, GetAllSinkInputs_001, TestSize.Leve
     GetPermission();
     std::vector<SinkInput> sinkInputs;
     GetServerPtr()->audioPolicyService_.GetAllSinkInputs(sinkInputs);
-}
-
-/**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: SubscribeSafeVolumeEvent_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceExtendedUnitTest, SubscribeSafeVolumeEvent_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceExtendedUnitTest SubscribeSafeVolumeEvent_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    GetPermission();
-    GetServerPtr()->audioPolicyService_.SubscribeSafeVolumeEvent();
 }
 
 /**

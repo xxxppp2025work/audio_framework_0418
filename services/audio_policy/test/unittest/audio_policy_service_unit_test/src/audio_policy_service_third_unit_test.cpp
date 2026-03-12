@@ -615,23 +615,6 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, SaveSpecifiedDeviceVolume_001, TestSiz
 }
 
 /**
- * @tc.name  : Test SetAppVolumeLevel.
- * @tc.number: SetAppVolumeLevel_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, SetAppVolumeLevel_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-
-    int32_t appUid = -1;
-    int32_t volumeLevel = 0;
-
-    int32_t ret = server->audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
  * @tc.name  : Test SetAppVolumeMuted.
  * @tc.number: SetAppVolumeMuted_001
  * @tc.desc  : Test AudioPolicyService interfaces.
@@ -775,20 +758,6 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, NotifyWakeUpCapturerRemoved_001, TestS
 
     int32_t ret = server->audioPolicyService_.NotifyWakeUpCapturerRemoved();
     EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test IsAbsVolumeSupported.
- * @tc.number: IsAbsVolumeSupported_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, IsAbsVolumeSupported_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-
-    bool ret = server->audioPolicyService_.IsAbsVolumeSupported();
-    EXPECT_EQ(ret, false);
 }
 
 /**
@@ -1503,21 +1472,6 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, RemoveDeviceForUid_001, TestSize.Level
     server->audioAffinityManager_.DelSelectCapturerDevice(uid);
     server->audioAffinityManager_.DelSelectRendererDevice(uid);
     EXPECT_NE(server, nullptr);
-}
-
-/**
- * @tc.name  : Test InitSharedVolume.
- * @tc.number: InitSharedVolume_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, InitSharedVolume_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-
-    std::shared_ptr<AudioSharedMemory> buffer = std::make_shared<AudioSharedMemoryTest>();
-    int32_t ret = server->audioPolicyService_.InitSharedVolume(buffer);
-    EXPECT_EQ(ret, 0);
 }
 
 /**

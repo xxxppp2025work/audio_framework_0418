@@ -93,10 +93,6 @@ public:
 
     void OnMicrophoneBlockedUpdate(DeviceType devType, DeviceBlockStatus status);
 
-    int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel);
-
-    int32_t SetSourceOutputStreamMute(int32_t uid, bool setMute) const;
-
     int32_t SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const;
 
     std::string GetSelectedDeviceInfo(int32_t uid, int32_t pid, AudioStreamType streamType);
@@ -110,8 +106,6 @@ public:
     int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo, uint32_t sessionId);
 
     int32_t NotifyWakeUpCapturerRemoved();
-
-    bool IsAbsVolumeSupported();
 
     shared_ptr<AudioDeviceDescriptor> GetActiveOutputDeviceDescriptor();
 
@@ -157,8 +151,6 @@ public:
     int32_t SetAvailableDeviceChangeCallback(const int32_t clientId, const AudioDeviceUsage usage,
         const sptr<IRemoteObject> &object, bool hasBTPermission);
 
-    int32_t SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object);
-
     int32_t SetQueryClientTypeCallback(const sptr<IRemoteObject> &object);
 
     int32_t GetCurrentCapturerChangeInfos(vector<shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos,
@@ -172,8 +164,6 @@ public:
     int32_t GetProcessDeviceInfo(const AudioProcessConfig &config, bool lockFlag, AudioDeviceDescriptor &deviceInfo);
 
     int32_t GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName);
-
-    int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
 
 #ifdef BLUETOOTH_ENABLE
     static void BluetoothServiceCrashedCallback(pid_t pid, pid_t uid);
@@ -242,7 +232,6 @@ public:
     bool getFastControlParam();
 
     void OnReceiveEvent(const EventFwk::CommonEventData &eventData);
-    void SubscribeSafeVolumeEvent();
     int32_t NotifyCapturerRemoved(uint64_t sessionId);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
 #ifdef HAS_FEATURE_INNERCAPTURER

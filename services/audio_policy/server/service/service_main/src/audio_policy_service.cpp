@@ -187,41 +187,9 @@ void SafeVolumeEventSubscriber::OnReceiveEvent(const EventFwk::CommonEventData &
     eventReceiver_(eventData);
 }
 
-void AudioPolicyService::SubscribeSafeVolumeEvent()
-{
-    AUDIO_INFO_LOG("enter.");
-    EventFwk::MatchingSkills matchingSkills;
-    matchingSkills.AddEvent(AUDIO_RESTORE_VOLUME_EVENT);
-    matchingSkills.AddEvent(AUDIO_INCREASE_VOLUME_EVENT);
-    EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
-    auto commonSubscribePtr = std::make_shared<SafeVolumeEventSubscriber>(subscribeInfo,
-        std::bind(&AudioPolicyService::OnReceiveEvent, this, std::placeholders::_1));
-    if (commonSubscribePtr == nullptr) {
-        AUDIO_ERR_LOG("commonSubscribePtr is nullptr");
-        return;
-    }
-    EventFwk::CommonEventManager::SubscribeCommonEvent(commonSubscribePtr);
-}
-
 void AudioPolicyService::OnReceiveEvent(const EventFwk::CommonEventData &eventData)
 {
     audioVolumeManager_.OnReceiveEvent(eventData);
-}
-
-int32_t AudioPolicyService::SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel)
-{
-    // update dump appvolume
-    audioDeviceLock_.UpdateAppVolume(appUid, volumeLevel);
-    return audioVolumeManager_.SetAppVolumeLevel(appUid, volumeLevel);
-}
-
-int32_t AudioPolicyService::SetSourceOutputStreamMute(int32_t uid, bool setMute) const
-{
-    int32_t status = audioPolicyManager_.SetSourceOutputStreamMute(uid, setMute);
-    if (status == 0) {
-        streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
-    }
-    return status;
 }
 
 int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
@@ -282,11 +250,6 @@ int32_t AudioPolicyService::NotifyWakeUpCapturerRemoved()
 {
     audioPolicyServerHandler_->SendWakeupCloseEvent(false);
     return SUCCESS;
-}
-
-bool AudioPolicyService::IsAbsVolumeSupported()
-{
-    return audioPolicyManager_.IsAbsVolumeScene();
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetDevices(DeviceFlag deviceFlag)
@@ -514,11 +477,6 @@ int32_t AudioPolicyService::SetQueryClientTypeCallback(const sptr<IRemoteObject>
     return SUCCESS;
 }
 
-int32_t AudioPolicyService::SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object)
-{
-    return audioPolicyManager_.SetQueryDeviceVolumeBehaviorCallback(object);
-}
-
 static void UpdateCapturerInfoWhenNoPermission(const shared_ptr<AudioCapturerChangeInfo> &audioCapturerChangeInfos,
     bool hasSystemPermission)
 {
@@ -687,11 +645,6 @@ int32_t AudioPolicyService::GetVoipDeviceInfo(const AudioProcessConfig &config, 
     deviceInfo.a2dpOffloadFlag_ = GetA2dpOffloadFlag();
     deviceInfo.isLowLatencyDevice_ = true;
     return SUCCESS;
-}
-
-int32_t AudioPolicyService::InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer)
-{
-    return audioVolumeManager_.InitSharedVolume(buffer);
 }
 
 void AudioPolicyService::SetParameterCallback(const std::shared_ptr<AudioParameterCallback>& callback)

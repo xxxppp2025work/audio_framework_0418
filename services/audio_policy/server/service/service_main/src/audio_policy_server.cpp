@@ -855,7 +855,17 @@ void AudioPolicyServer::SendMonitrtEvent(const int32_t keyType, int32_t resultOf
 void AudioPolicyServer::SubscribeSafeVolumeEvent()
 {
     AUDIO_INFO_LOG("enter");
-    audioPolicyService_.SubscribeSafeVolumeEvent();
+    EventFwk::MatchingSkills matchingSkills;
+    matchingSkills.AddEvent(AUDIO_RESTORE_VOLUME_EVENT);
+    matchingSkills.AddEvent(AUDIO_INCREASE_VOLUME_EVENT);
+    EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
+    auto commonSubscribePtr = std::make_shared<SafeVolumeEventSubscriber>(subscribeInfo,
+        std::bind(&AudioPolicyServer::OnReceiveEvent, this, std::placeholders::_1));
+    if (commonSubscribePtr == nullptr) {
+        AUDIO_ERR_LOG("commonSubscribePtr is nullptr");
+        return;
+    }
+    EventFwk::CommonEventManager::SubscribeCommonEvent(commonSubscribePtr);
 }
 
 bool AudioPolicyServer::IsVolumeTypeValid(AudioStreamType streamType)
@@ -1859,7 +1869,8 @@ void AudioPolicyServer::ProcUpdateRingerMode()
 
 int32_t AudioPolicyServer::SetAppSingleStreamVolume(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
 {
-    int32_t ret = audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
+    audioDeviceLock_.UpdateAppVolume(appUid, volumeLevel);
+    int32_t ret = audioVolumeManager_.SetAppVolumeLevel(appUid, volumeLevel);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume level");
 
     VolumeEvent volumeEvent;
@@ -2846,7 +2857,7 @@ int32_t AudioPolicyServer::SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemo
         return ERR_OPERATION_FAILED;
     }
     AUDIO_INFO_LOG("in!");
-    return audioPolicyService_.SetQueryDeviceVolumeBehaviorCallback(object);
+    return audioPolicyManager_.SetQueryDeviceVolumeBehaviorCallback(object);
 }
 
 int32_t AudioPolicyServer::SetAudioClientInfoMgrCallback(const sptr<IRemoteObject> &object)
@@ -3766,8 +3777,9 @@ void AudioPolicyServer::PerStateChangeCbCustomizeCallback::PermStateChangeCallba
     if (appUid < 0) {
         AUDIO_ERR_LOG("fail to get uid.");
     } else {
-        int32_t streamSet = server_->audioPolicyService_.SetSourceOutputStreamMute(appUid, targetMuteState);
+        int32_t streamSet = server_->audioPolicyManager_.SetSourceOutputStreamMute(appUid, targetMuteState);
         if (streamSet > 0) {
+            server_->streamCollector_.UpdateCapturerInfoMuteStatus(appUid, targetMuteState);
             UpdateMicPrivacyByCapturerState(targetMuteState, result.tokenID, appUid);
         }
         std::vector<uint32_t> sessionIDSet = server_->streamCollector_.GetAllCapturerSessionIDForUID(appUid);
