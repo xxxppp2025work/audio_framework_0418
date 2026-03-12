@@ -225,6 +225,17 @@ static inline int32_t ParseMicInEcBufferLayout(const AudioStreamParams &params, 
     return SUCCESS;
 }
 
+static inline uint32_t GetClientDumpChannels(const AudioCapturerInfo &capturerInfo,
+    const AudioStreamParams &audioStreamParams, uint32_t appChannels)
+{
+    if (capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
+        (audioStreamParams.micInChannels > CHANNEL_UNKNOW || audioStreamParams.ecChannels > CHANNEL_UNKNOW)) {
+        return appChannels + static_cast<uint32_t>(audioStreamParams.micInChannels) +
+            static_cast<uint32_t>(audioStreamParams.ecChannels);
+    }
+    return appChannels;
+}
+
 std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturerOptions &capturerOptions,
     const AppInfo &appInfo)
 {
@@ -401,9 +412,15 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         AUDIO_ERR_LOG("GetAudioSessionID failed!");
         return ERR_INVALID_INDEX;
     }
-    // eg: 100009_44100_2_1_cap_client_out.pcm
+    uint32_t dumpChannels = GetClientDumpChannels(capturerInfo_, audioStreamParams,
+        static_cast<uint32_t>(params.audioChannel));
+    AUDIO_INFO_LOG("open cap_client_out dump, appChannels:%{public}u, micInChannels:%{public}u, "
+        "ecChannels:%{public}u, dumpChannels:%{public}u", static_cast<uint32_t>(params.audioChannel),
+        static_cast<uint32_t>(audioStreamParams.micInChannels), static_cast<uint32_t>(audioStreamParams.ecChannels),
+        dumpChannels);
+    // eg: 100009_44100_9_1_cap_client_out.pcm (voice recognition with micIn/ec)
     std::string dumpFileName = std::to_string(sessionID_) + "_" + std::to_string(params.samplingRate) + "_" +
-        std::to_string(params.audioChannel) + "_" + std::to_string(params.audioSampleFormat) + "_cap_client_out.pcm";
+        std::to_string(dumpChannels) + "_" + std::to_string(params.audioSampleFormat) + "_cap_client_out.pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpFileName, &dumpFile_);
     if (capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
         if (audioStreamParams.micInChannels > CHANNEL_UNKNOW) {
@@ -1299,7 +1316,9 @@ int32_t AudioCapturerPrivate::GetBufferDesc(BufferDesc &bufDesc)
     std::shared_ptr<IAudioStream> currentStream = audioStream_;
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
     int32_t ret = currentStream->GetBufferDesc(bufDesc);
-    DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(bufDesc.buffer), bufDesc.bufLength);
+    size_t validDataLength = (bufDesc.dataLength > 0 && bufDesc.dataLength <= bufDesc.bufLength) ?
+        bufDesc.dataLength : bufDesc.bufLength;
+    DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(bufDesc.buffer), validDataLength);
     return ret;
 }
 
