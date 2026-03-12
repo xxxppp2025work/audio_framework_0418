@@ -54,7 +54,8 @@ const std::vector<OHOS::AudioStandard::DeviceType> DEVICE_TYPE_SET = {
     OHOS::AudioStandard::DEVICE_TYPE_ACCESSORY,
     OHOS::AudioStandard::DEVICE_TYPE_NEARLINK,
     OHOS::AudioStandard::DEVICE_TYPE_HEARING_AID,
-    OHOS::AudioStandard::DEVICE_TYPE_DEFAULT
+    OHOS::AudioStandard::DEVICE_TYPE_DEFAULT,
+    OHOS::AudioStandard::DEVICE_TYPE_USB_ARM_HEADSET,
 };
 
 const std::unordered_map<OHOS::AudioStandard::AudioSamplingRate, AudioSamplingRate> gNativeToAniAudioSamplingRate = {
@@ -300,6 +301,25 @@ int32_t TaiheParamUtils::GetAudioDeviceDescriptorVector(
             return AUDIO_OK;
         }
         deviceDescriptorsVector.emplace_back(selectedAudioDevice);
+    }
+    return AUDIO_OK;
+}
+
+int32_t TaiheParamUtils::GetAudioDeviceTypeVector(
+    std::vector<OHOS::AudioStandard::DeviceType> &deviceTypeVector, array_view<DeviceType> in)
+{
+    if (in.size() == 0) {
+        deviceTypeVector = {};
+        AUDIO_ERR_LOG("DeviceTypeVector vector is NULL!");
+    }
+
+    for (DeviceType &element : in) {
+        int32_t intValue = element.get_value();
+        if (std::find(DEVICE_TYPE_SET.begin(), DEVICE_TYPE_SET.end(), intValue) == DEVICE_TYPE_SET.end()) {
+            AUDIO_INFO_LOG("Undefined device type: %{public}d", intValue);
+            continue;
+        }
+        deviceTypeVector.emplace_back(static_cast<OHOS::AudioStandard::DeviceType>(intValue));
     }
     return AUDIO_OK;
 }
