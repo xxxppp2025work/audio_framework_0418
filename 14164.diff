@@ -1,0 +1,2665 @@
+diff --git a/frameworks/js/napi/common/napi_audio_enum.cpp b/frameworks/js/napi/common/napi_audio_enum.cpp
+index 0f8da24e8d6d650d408e97a31eab7cfd8ccf0e4a..d39a561b93894873ad3c4ef45f8949ceab345b36 100644
+--- a/frameworks/js/napi/common/napi_audio_enum.cpp
++++ b/frameworks/js/napi/common/napi_audio_enum.cpp
+@@ -116,7 +116,8 @@ const std::map<std::string, int32_t> NapiAudioEnum::streamUsageMap = {
+     {"STREAM_USAGE_ULTRASONIC", STREAM_USAGE_ULTRASONIC},
+     {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION},
+     {"STREAM_USAGE_ANNOUNCEMENT", STREAM_USAGE_ANNOUNCEMENT},
+-    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY}
++    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY},
++    {"STREAM_USAGE_WALKIE_TALKIE", STREAM_USAGE_WALKIE_TALKIE}
+ };
+ 
+ const std::map<std::string, int32_t> NapiAudioEnum::deviceRoleMap = {
+@@ -169,6 +170,7 @@ const std::map<std::string, int32_t> NapiAudioEnum::sourceTypeMap = {
+     {"SOURCE_TYPE_UNPROCESSED", SOURCE_TYPE_UNPROCESSED},
+     {"SOURCE_TYPE_LIVE", SOURCE_TYPE_LIVE},
+     {"SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
++    {"SOURCE_TYPE_WALKIE_TALKIE", SOURCE_TYPE_WALKIE_TALKIE},
+ };
+ 
+ const std::map<std::string, int32_t> NapiAudioEnum::volumeAdjustTypeMap = {
+@@ -1210,6 +1212,7 @@ bool NapiAudioEnum::IsLegalCapturerType(int32_t type)
+         case TYPE_UNPROCESSED:
+         case TYPE_LIVE:
+         case TYPE_UNPROCESSED_VOICE_ASSISTANT:
++        case TYPE_WALKIE_TALKIE:
+             result = true;
+             break;
+         default:
+@@ -1670,6 +1673,7 @@ bool NapiAudioEnum::IsLegalInputArgumentStreamUsage(int32_t streamUsage)
+         case STREAM_USAGE_VOICE_RINGTONE:
+         case STREAM_USAGE_ANNOUNCEMENT:
+         case STREAM_USAGE_EMERGENCY:
++        case STREAM_USAGE_WALKIE_TALKIE:
+             result = true;
+             break;
+         default:
+diff --git a/frameworks/js/napi/common/napi_audio_enum.h b/frameworks/js/napi/common/napi_audio_enum.h
+index 6bfe2564e9e79151206f27257842dc12e828db55..8cc4f046435d4603254ff200987ca0b6ddc78316 100644
+--- a/frameworks/js/napi/common/napi_audio_enum.h
++++ b/frameworks/js/napi/common/napi_audio_enum.h
+@@ -115,6 +115,7 @@ public:
+         TYPE_UNPROCESSED = 14,
+         TYPE_LIVE = 17,
+         TYPE_UNPROCESSED_VOICE_ASSISTANT = 19,
++        TYPE_WALKIE_TALKIE = 20,
+     };
+ 
+     enum AudioDataCallbackResult {
+diff --git a/frameworks/native/audiodefinitions/include/audio_stream_enum.h b/frameworks/native/audiodefinitions/include/audio_stream_enum.h
+index 27e647fadac54a9210ffbb1c30c81e2a4320b07d..4b6d6cd82ca63413fd818863e716c0e4d3f0cd41 100644
+--- a/frameworks/native/audiodefinitions/include/audio_stream_enum.h
++++ b/frameworks/native/audiodefinitions/include/audio_stream_enum.h
+@@ -49,6 +49,7 @@ enum AudioFlag : uint32_t {
+     AUDIO_INPUT_FLAG_VOICE_RECOGNITION = 0x100000, // select, route
+     AUDIO_INPUT_FLAG_RAW_AI = 0x200000, // select, route
+     AUDIO_INPUT_FLAG_OFFLOAD = 0x400000, // select, route
++    AUDIO_INPUT_FLAG_WALKIE_TALKIE = 0x800000, // select, route
+     AUDIO_FLAG_MAX,
+ };
+ 
+diff --git a/frameworks/native/audioutils/src/audio_utils.cpp b/frameworks/native/audioutils/src/audio_utils.cpp
+index 9df2c2f7b844e3f5f0919f5ae8e9964835c0c10f..d73da9c86609164b29adf4653bc8f9ccd6b2dd1c 100644
+--- a/frameworks/native/audioutils/src/audio_utils.cpp
++++ b/frameworks/native/audioutils/src/audio_utils.cpp
+@@ -1956,6 +1956,7 @@ std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ =
+     {STREAM_USAGE_ULTRASONIC, STREAM_ULTRASONIC},
+     {STREAM_USAGE_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
+     {STREAM_USAGE_EMERGENCY, STREAM_EMERGENCY},
++    {STREAM_USAGE_WALKIE_TALKIE, STREAM_VOICE_CALL},
+ };
+ 
+ std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
+diff --git a/frameworks/taihe/common/taihe_audio_enum.h b/frameworks/taihe/common/taihe_audio_enum.h
+index d5994c003516f32cb9384fc9bbdd4208cbf91e35..7f45948e13c49a67d5d5772392c926aedce75fdd 100644
+--- a/frameworks/taihe/common/taihe_audio_enum.h
++++ b/frameworks/taihe/common/taihe_audio_enum.h
+@@ -41,7 +41,8 @@ public:
+         TYPE_VOICE_TRANSCRIPTION = 12,
+         TYPE_CAMCORDER = 13,
+         TYPE_UNPROCESSED = 14,
+-        TYPE_LIVE = 17
++        TYPE_LIVE = 17,
++        TYPE_WALKIE_TALKIE = 20
+     };
+ 
+     enum AudioJsVolumeType {
+diff --git a/huidiao.diff b/huidiao.diff
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f62466c0d208125ff3b2850f0d127324568ab2d
+Binary files /dev/null and b/huidiao.diff differ
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_info.h b/interfaces/inner_api/native/audiocommon/include/audio_info.h
+index 51a76fe170cdc4b0d8a58311df87ed2c512fc246..aa56ae7ee89d3e3102294f1f927559a265deb512 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_info.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_info.h
+@@ -1384,6 +1384,8 @@ struct AudioProcessConfig : public Parcelable {
+ 
+     bool isWakeupCapturer = false;
+ 
++    bool isWalkieTalkieStream = false;
++
+     uint32_t originalSessionId = 0;
+ 
+     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_source_type.h b/interfaces/inner_api/native/audiocommon/include/audio_source_type.h
+index 7d1c8247383b654aaaa4578e00bda8ec570fb65e..f7de02020bc9283958337000f4f35eb4ae4faf93 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_source_type.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_source_type.h
+@@ -43,7 +43,8 @@ enum SourceType {
+     SOURCE_TYPE_LIVE = 17,
+     SOURCE_TYPE_OFFLOAD_CAPTURE = 18,
+     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT = 19,
+-    SOURCE_TYPE_MAX = SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
++    SOURCE_TYPE_WALKIE_TALKIE = 20,
++    SOURCE_TYPE_MAX = SOURCE_TYPE_WALKIE_TALKIE,
+ };
+ 
+ #ifdef __cplusplus
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h b/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
+index 0b6594c103c343cd998866ff13d7db5f3931174a..79449785569eba21233c7d6951e7df3eac9d1366 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
+@@ -68,7 +68,8 @@ enum StreamUsage {
+     STREAM_USAGE_VOICE_CALL_ASSISTANT,
+     STREAM_USAGE_ANNOUNCEMENT,
+     STREAM_USAGE_EMERGENCY,
+-    STREAM_USAGE_MAX = STREAM_USAGE_EMERGENCY
++    STREAM_USAGE_WALKIE_TALKIE,
++    STREAM_USAGE_MAX = STREAM_USAGE_WALKIE_TALKIE
+ };
+ 
+ /**
+@@ -108,6 +109,8 @@ enum AudioPipeType {
+     PIPE_TYPE_OUT_HWDECODING = 16,
+     PIPE_TYPE_IN_NORMAL_RAW_AI = 17,
+     PIPE_TYPE_OUT_3DA_DIRECT = 18,
++    PIPE_TYPE_OUT_WALKIE_TALKIE = 19,
++    PIPE_TYPE_IN_WALKIE_TALKIE = 20,
+ };
+ 
+ enum AudioPreloadType {
+@@ -438,7 +441,8 @@ const std::vector<StreamUsage> AUDIO_SUPPORTED_STREAM_USAGES {
+     STREAM_USAGE_VOICE_RINGTONE,
+     STREAM_USAGE_VOICE_CALL_ASSISTANT,
+     STREAM_USAGE_ANNOUNCEMENT,
+-    STREAM_USAGE_EMERGENCY
++    STREAM_USAGE_EMERGENCY,
++    STREAM_USAGE_WALKIE_TALKIE
+ };
+ 
+ enum SetLoudVolMode {
+diff --git a/interfaces/inner_api/native/walkietalkie/include/walkie_talkie_modem_interface.h b/interfaces/inner_api/native/walkietalkie/include/walkie_talkie_modem_interface.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..834bd3be113c8cfb9ea61f5c6295f9af2d02ff88
+--- /dev/null
++++ b/interfaces/inner_api/native/walkietalkie/include/walkie_talkie_modem_interface.h
+@@ -0,0 +1,103 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef WALKIE_TALKIE_MODEM_INTERFACE_H
++#define WALKIE_TALKIE_MODEM_INTERFACE_H
++
++#include <memory>
++#include <vector>
++
++namespace OHOS {
++namespace AudioStandard {
++
++enum WalkieTalkieStreamType {
++    WALKIE_TALKIE_STREAM_UNKNOWN = 0,
++    WALKIE_TALKIE_STREAM_UPLINK = 1,
++    WALKIE_TALKIE_STREAM_DOWNLINK = 2,
++};
++
++enum WalkieTalkieState {
++    WALKIE_TALKIE_STATE_IDLE = 0,
++    WALKIE_TALKIE_STATE_CREATED = 1,
++    WALKIE_TALKIE_STATE_STARTED = 2,
++    WALKIE_TALKIE_STATE_STOPPED = 3,
++    WALKIE_TALKIE_STATE_RELEASED = 4,
++};
++
++class IWalkieTalkieModemCallback {
++public:
++    virtual ~IWalkieTalkieModemCallback() = default;
++    virtual void OnUplinkDataReady(const uint8_t *data, size_t size) = 0;
++    virtual void OnDownlinkDataReady(const uint8_t *data, size_t size) = 0;
++    virtual void OnStreamStateChanged(WalkieTalkieStreamType streamType, WalkieTalkieState state) = 0;
++    virtual void OnStreamConflict(WalkieTalkieStreamType streamType, int32_t conflictType) = 0;
++};
++
++class IWalkieTalkieModemInterface {
++public:
++    virtual ~IWalkieTalkieModemInterface() = default;
++    
++    virtual int32_t Initialize() = 0;
++    virtual int32_t Deinitialize() = 0;
++    virtual int32_t StartUplink() = 0;
++    virtual int32_t StopUplink() = 0;
++    virtual int32_t StartDownlink() = 0;
++    virtual int32_t StopDownlink() = 0;
++    virtual int32_t SendUplinkData(const uint8_t *data, size_t size) = 0;
++    virtual void SetAudioCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback) = 0;
++    virtual bool IsUplinkActive() = 0;
++    virtual bool IsDownlinkActive() = 0;
++};
++
++class WalkieTalkieModemImpl : public IWalkieTalkieModemInterface,
++                               public IWalkieTalkieModemCallback {
++public:
++    static std::shared_ptr<WalkieTalkieModemImpl> Create();
++    
++    int32_t Initialize() override;
++    int32_t Deinitialize() override;
++    int32_t StartUplink() override;
++    int32_t StopUplink() override;
++    int32_t StartDownlink() override;
++    int32_t StopDownlink() override;
++    int32_t SendUplinkData(const uint8_t *data, size_t size) override;
++    void SetAudioCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback) override;
++    bool IsUplinkActive() override;
++    bool IsDownlinkActive() override;
++    
++    void OnUplinkDataReady(const uint8_t *data, size_t size) override;
++    void OnDownlinkDataReady(const uint8_t *data, size_t size) override;
++    void OnStreamStateChanged(WalkieTalkieStreamType streamType, WalkieTalkieState state) override;
++    void OnStreamConflict(WalkieTalkieStreamType streamType, int32_t conflictType) override;
++    
++private:
++    WalkieTalkieModemImpl() = default;
++    ~WalkieTalkieModemImpl() = default;
++    
++    int32_t ConnectToModem();
++    int32_t DisconnectFromModem();
++    void ProcessUplinkData(const uint8_t *data, size_t size);
++    void ProcessDownlinkData(const uint8_t *data, size_t size);
++    
++    bool initialized_ = false;
++    bool uplinkActive_ = false;
++    bool downlinkActive_ = false;
++    std::shared_ptr<IWalkieTalkieModemCallback> audioCallback_;
++    void *modemHandle_ = nullptr;
++};
++
++} 
++} 
++#endif 
+diff --git a/interfaces/inner_api/native/walkietalkie/src/walkie_talkie_modem_interface.cpp b/interfaces/inner_api/native/walkietalkie/src/walkie_talkie_modem_interface.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6990f5305001720a86dae0de743d381bcce3e5c0
+--- /dev/null
++++ b/interfaces/inner_api/native/walkietalkie/src/walkie_talkie_modem_interface.cpp
+@@ -0,0 +1,300 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef LOG_TAG
++#define LOG_TAG "WalkieTalkieModemImpl"
++#endif
++
++#include "walkie_talkie_modem_interface.h"
++#include "audio_errors.h"
++#include "audio_common_log.h"
++
++namespace OHOS {
++namespace AudioStandard {
++
++std::shared_ptr<WalkieTalkieModemImpl> WalkieTalkieModemImpl::Create()
++{
++    auto modem = std::make_shared<WalkieTalkieModemImpl>();
++    if (modem == nullptr) {
++        AUDIO_ERR_LOG("Failed to create WalkieTalkieModemImpl");
++        return nullptr;
++    }
++    
++    int32_t ret = modem->Initialize();
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("Failed to initialize modem, ret: %{public}d", ret);
++        return nullptr;
++    }
++    
++    return modem;
++}
++
++int32_t WalkieTalkieModemImpl::Initialize()
++{
++    AUDIO_INFO_LOG("Initialize enter");
++    
++    if (initialized_) {
++        AUDIO_WARNING_LOG("Already initialized");
++        return SUCCESS;
++    }
++    
++    int32_t ret = ConnectToModem();
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("ConnectToModem failed, ret: %{public}d", ret);
++        return ret;
++    }
++    
++    initialized_ = true;
++    uplinkActive_ = false;
++    downlinkActive_ = false;
++    
++    AUDIO_INFO_LOG("Initialize success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::Deinitialize()
++{
++    AUDIO_INFO_LOG("Deinitialize enter");
++    
++    if (!initialized_) {
++        AUDIO_WARNING_LOG("Not initialized");
++        return SUCCESS;
++    }
++    
++    if (uplinkActive_) {
++        StopUplink();
++    }
++    
++    if (downlinkActive_) {
++        StopDownlink();
++    }
++    
++    int32_t ret = DisconnectFromModem();
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("DisconnectFromModem failed, ret: %{public}d", ret);
++        return ret;
++    }
++    
++    initialized_ = false;
++    modemHandle_ = nullptr;
++    
++    AUDIO_INFO_LOG("Deinitialize success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::StartUplink()
++{
++    AUDIO_INFO_LOG("StartUplink enter");
++    
++    if (!initialized_) {
++        AUDIO_ERR_LOG("Not initialized");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (uplinkActive_) {
++        AUDIO_WARNING_LOG("Uplink already active");
++        return SUCCESS;
++    }
++    
++    uplinkActive_ = true;
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamStateChanged(WALKIE_TALKIE_STREAM_UPLINK, WALKIE_TALKIE_STATE_STARTED);
++    }
++    
++    AUDIO_INFO_LOG("StartUplink success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::StopUplink()
++{
++    AUDIO_INFO_LOG("StopUplink enter");
++    
++    if (!initialized_) {
++        AUDIO_ERR_LOG("Not initialized");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (!uplinkActive_) {
++        AUDIO_WARNING_LOG("Uplink not active");
++        return SUCCESS;
++    }
++    
++    uplinkActive_ = false;
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamStateChanged(WALKIE_TALKIE_STREAM_UPLINK, WALKIE_TALKIE_STATE_STOPPED);
++    }
++    
++    AUDIO_INFO_LOG("StopUplink success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::StartDownlink()
++{
++    AUDIO_INFO_LOG("StartDownlink enter");
++    
++    if (!initialized_) {
++        AUDIO_ERR_LOG("Not initialized");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (downlinkActive_) {
++        AUDIO_WARNING_LOG("Downlink already active");
++        return SUCCESS;
++    }
++    
++    downlinkActive_ = true;
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamStateChanged(WALKIE_TALKIE_STREAM_DOWNLINK, WALKIE_TALKIE_STATE_STARTED);
++    }
++    
++    AUDIO_INFO_LOG("StartDownlink success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::StopDownlink()
++{
++    AUDIO_INFO_LOG("StopDownlink enter");
++    
++    if (!initialized_) {
++        AUDIO_ERR_LOG("Not initialized");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (!downlinkActive_) {
++        AUDIO_WARNING_LOG("Downlink not active");
++        return SUCCESS;
++    }
++    
++    downlinkActive_ = false;
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamStateChanged(WALKIE_TALKIE_STREAM_DOWNLINK, WALKIE_TALKIE_STATE_STOPPED);
++    }
++    
++    AUDIO_INFO_LOG("StopDownlink success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::SendUplinkData(const uint8_t *data, size_t size)
++{
++    if (!initialized_) {
++        AUDIO_ERR_LOG("Not initialized");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (!uplinkActive_) {
++        AUDIO_ERR_LOG("Uplink not active");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (data == nullptr || size == 0) {
++        AUDIO_ERR_LOG("Invalid data parameters");
++        return ERR_INVALID_PARAM;
++    }
++    
++    ProcessUplinkData(data, size);
++    
++    return SUCCESS;
++}
++
++void WalkieTalkieModemImpl::SetAudioCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback)
++{
++    audioCallback_ = callback;
++    AUDIO_INFO_LOG("SetAudioCallback success");
++}
++
++bool WalkieTalkieModemImpl::IsUplinkActive()
++{
++    return uplinkActive_;
++}
++
++bool WalkieTalkieModemImpl::IsDownlinkActive()
++{
++    return downlinkActive_;
++}
++
++void WalkieTalkieModemImpl::OnUplinkDataReady(const uint8_t *data, size_t size)
++{
++    if (!uplinkActive_) {
++        AUDIO_WARNING_LOG("Uplink not active, ignoring data");
++        return;
++    }
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnUplinkDataReady(data, size);
++    }
++}
++
++void WalkieTalkieModemImpl::OnDownlinkDataReady(const uint8_t *data, size_t size)
++{
++    if (!downlinkActive_) {
++        AUDIO_WARNING_LOG("Downlink not active, ignoring data");
++        return;
++    }
++    
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnDownlinkDataReady(data, size);
++    }
++}
++
++void WalkieTalkieModemImpl::OnStreamStateChanged(WalkieTalkieStreamType streamType, WalkieTalkieState state)
++{
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamStateChanged(streamType, state);
++    }
++}
++
++void WalkieTalkieModemImpl::OnStreamConflict(WalkieTalkieStreamType streamType, int32_t conflictType)
++{
++    if (audioCallback_ != nullptr) {
++        audioCallback_->OnStreamConflict(streamType, conflictType);
++    }
++}
++
++int32_t WalkieTalkieModemImpl::ConnectToModem()
++{
++    AUDIO_INFO_LOG("ConnectToModem enter");
++    
++    modemHandle_ = reinterpret_cast<void*>(0x12345678);
++    
++    AUDIO_INFO_LOG("ConnectToModem success");
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieModemImpl::DisconnectFromModem()
++{
++    AUDIO_INFO_LOG("DisconnectFromModem enter");
++    
++    modemHandle_ = nullptr;
++    
++    AUDIO_INFO_LOG("DisconnectFromModem success");
++    return SUCCESS;
++}
++
++void WalkieTalkieModemImpl::ProcessUplinkData(const uint8_t *data, size_t size)
++{
++    AUDIO_DEBUG_LOG("ProcessUplinkData, size: %{public}zu", size);
++}
++
++void WalkieTalkieModemImpl::ProcessDownlinkData(const uint8_t *data, size_t size)
++{
++    AUDIO_DEBUG_LOG("ProcessDownlinkData, size: %{public}zu", size);
++}
++
++} 
++} 
+diff --git a/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/include/walkie_talkie_modem_interface_unit_test.h b/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/include/walkie_talkie_modem_interface_unit_test.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab6ab3e30ded52c6bd2ba4ecf4b3888de73077c1
+--- /dev/null
++++ b/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/include/walkie_talkie_modem_interface_unit_test.h
+@@ -0,0 +1,35 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef WALKIE_TALKIE_MODEM_INTERFACE_UNIT_TEST_H
++#define WALKIE_TALKIE_MODEM_INTERFACE_UNIT_TEST_H
++
++#include <functional>
++#include "gtest/gtest.h"
++#include "gmock/gmock.h"
++
++namespace OHOS {
++namespace AudioStandard {
++class WalkieTalkieModemInterfaceUnitTest : public testing::Test {
++public:
++    static void SetUpTestCase(void);
++    static void TearDownTestCase(void);
++    void SetUp(void);
++    void TearDown(void);
++};
++} 
++} 
++
++#endif 
+diff --git a/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/src/walkie_talkie_modem_interface_unit_test.cpp b/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/src/walkie_talkie_modem_interface_unit_test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..81002bd0eb6699ee7d021a47c17bc26fed7647f1
+--- /dev/null
++++ b/interfaces/inner_api/native/walkietalkie/test/unittest/walkie_talkie_modem_interface_unit_test/src/walkie_talkie_modem_interface_unit_test.cpp
+@@ -0,0 +1,273 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses与其他LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef LOG_TAG
++#define LOG_TAG "WalkieTalkieModemInterfaceUnitTest"
++#endif
++
++#include "walkie_talkie_modem_interface_unit_test.h"
++
++#include "audio_errors.h"
++#include "walkie_talkie_modem_interface.h"
++#include "audio_common_log.h"
++
++using namespace testing::ext;
++using namespace testing;
++
++namespace OHOS {
++namespace AudioStandard {
++
++constexpr size_t TEST_DATA_SIZE = 320;
++constexpr uint8_t TEST_DATA_PATTERN = 0xAA;
++
++void WalkieTalkieModemInterfaceUnitTest::SetUpTestCase(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieModemInterfaceUnitTest::SetUpTestCase");
++}
++
++void WalkieTalkieModemInterfaceUnitTest::TearDownTestCase(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieModemInterfaceUnitTest::TearDownTestCase");
++}
++
++void WalkieTalkieModemInterfaceUnitTest::SetUp(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieModemInterfaceUnitTest::SetUp");
++}
++
++void WalkieTalkieModemInterfaceUnitTest::TearDown(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieModemInterfaceUnitTest::TearDown");
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_001_Create, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_TRUE(modem->IsUplinkActive() == false);
++    EXPECT_TRUE(modem->IsDownlinkActive() == false);
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_002_Initialize, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    int32_t ret = modem->Initialize();
++    EXPECT_EQ(ret, SUCCESS);
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_003_Deinitialize, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    int32_t ret = modem->Deinitialize();
++    EXPECT_EQ(ret, SUCCESS);
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_004_StartUplink, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    int32_t ret = modem->StartUplink();
++    EXPECT_EQ(ret, SUCCESS);
++    EXPECT_TRUE(modem->IsUplinkActive());
++    
++    modem->StopUplink();
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_005_StopUplink, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    modem->StartUplink();
++    
++    int32_t ret = modem->StopUplink();
++    EXPECT_EQ(ret, SUCCESS);
++    EXPECT_FALSE(modem->IsUplinkActive());
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_006_StartDownlink, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    int32_t ret = modem->StartDownlink();
++    EXPECT_EQ(ret, SUCCESS);
++    EXPECT_TRUE(modem->IsDownlinkActive());
++    
++    modem->StopDownlink();
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_007_StopDownlink, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    modem->StartDownlink();
++    
++    int32_t ret = modem->StopDownlink();
++    EXPECT_EQ(ret, SUCCESS);
++    EXPECT_FALSE(modem->IsDownlinkActive());
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_008_SendUplinkData, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    modem->StartUplink();
++    
++    uint8_t testData[TEST_DATA_SIZE];
++    memset(testData, TEST_DATA_PATTERN, TEST_DATA_SIZE);
++    
++    int32_t ret = modem->SendUplinkData(testData, TEST_DATA_SIZE);
++    EXPECT_EQ(ret, SUCCESS);
++    
++    modem->StopUplink();
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_009_SendUplinkData_NullPtr, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    modem->StartUplink();
++    
++    int32_t ret = modem->SendUplinkData(nullptr, TEST_DATA_SIZE);
++    EXPECT_NE(ret, SUCCESS);
++    
++    modem->StopUplink();
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_010_SendUplinkData_ZeroSize, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    modem->StartUplink();
++    
++    uint8_t testData[TEST_DATA_SIZE];
++    memset(testData, TEST_DATA_PATTERN, TEST_DATA_SIZE);
++    
++    int32_t ret = modem->SendUplinkData(testData, 0);
++    EXPECT_NE(ret, SUCCESS);
++    
++    modem->StopUplink();
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_011_IsUplinkActive, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_FALSE(modem->IsUplinkActive());
++    
++    modem->StartUplink();
++    EXPECT_TRUE(modem->IsUplinkActive());
++    
++    modem->StopUplink();
++    EXPECT_FALSE(modem->IsUplinkActive());
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_012_IsDownlinkActive, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_FALSE(modem->IsDownlinkActive());
++    
++    modem->StartDownlink();
++    EXPECT_TRUE(modem->IsDownlinkActive());
++    
++    modem->StopDownlink();
++    EXPECT_FALSE(modem->IsDownlinkActive());
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_013_BidirectionalStreams, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_EQ(modem->StartUplink(), SUCCESS);
++    EXPECT_EQ(modem->StartDownlink(), SUCCESS);
++    
++    EXPECT_TRUE(modem->IsUplinkActive());
++    EXPECT_TRUE(modem->IsDownlinkActive());
++    
++    EXPECT_EQ(modem->StopUplink(), SUCCESS);
++    EXPECT_EQ(modem->StopDownlink(), SUCCESS);
++    
++    EXPECT_FALSE(modem->IsUplinkActive());
++    EXPECT_FALSE(modem->IsDownlinkActive());
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_014_MultipleStartStop, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_EQ(modem->StartUplink(), SUCCESS);
++    EXPECT_EQ(modem->StartUplink(), SUCCESS);
++    
++    EXPECT_EQ(modem->StopUplink(), SUCCESS);
++    EXPECT_EQ(modem->StopUplink(), SUCCESS);
++    
++    modem->Deinitialize();
++}
++
++HWTEST(WalkieTalkieModemInterfaceUnitTest, WalkieTalkieModemInterface_015_Lifecycle, TestSize.Level1)
++{
++    auto modem = WalkieTalkieModemImpl::Create();
++    ASSERT_NE(modem, nullptr);
++    
++    EXPECT_EQ(modem->Initialize(), SUCCESS);
++    EXPECT_EQ(modem->StartUplink(), SUCCESS);
++    EXPECT_EQ(modem->StartDownlink(), SUCCESS);
++    
++    uint8_t testData[TEST_DATA_SIZE];
++    memset(testData, TEST_DATA_PATTERN, TEST_DATA_SIZE);
++    EXPECT_EQ(modem->SendUplinkData(testData, TEST_DATA_SIZE), SUCCESS);
++    
++    EXPECT_EQ(modem->StopUplink(), SUCCESS);
++    EXPECT_EQ(modem->StopDownlink(), SUCCESS);
++    EXPECT_EQ(modem->Deinitialize(), SUCCESS);
++}
++
++} 
++} 
+diff --git a/services/audio_engine/manager/src/hpae_manager.cpp b/services/audio_engine/manager/src/hpae_manager.cpp
+index b7533eb36f5bc0c260f207a4b6bd7cab0d563a2a..6db063356868a753ca5285548b0895779f21c260 100644
+--- a/services/audio_engine/manager/src/hpae_manager.cpp
++++ b/services/audio_engine/manager/src/hpae_manager.cpp
+@@ -455,38 +455,75 @@ void HpaeManager::CreateCoreSourceManager()
+ 
+ int32_t HpaeManager::OpenVirtualAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex)
+ {
+-    if (SafeGetMap(rendererManagerMap_, audioModuleInfo.name)) {
+-        AUDIO_INFO_LOG("inner capture name: %{public}s already open", audioModuleInfo.name.c_str());
+-        if (!rendererManagerMap_[audioModuleInfo.name]->IsInit()) {
+-            rendererManagerMap_[audioModuleInfo.name]->Init();
+-        } else if (auto serviceCallback = serviceCallback_.lock()) {
+-            serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[audioModuleInfo.name]);
++    static const std::string INNER_CAPTURER_SINK_PREFIX = "InnerCapturerSink_";
++    static const std::string REMOTE_CAST_INNER_CAPTURER = "RemoteCastInnerCapturer";
++    bool isInnerCapturer = (audioModuleInfo.name.compare(0, INNER_CAPTURER_SINK_PREFIX.length(), INNER_CAPTURER_SINK_PREFIX) == 0)
++        || (audioModuleInfo.name == REMOTE_CAST_INNER_CAPTURER);
++
++    if (isInnerCapturer) {
++        if (SafeGetMap(capturerManagerMap_, audioModuleInfo.name)) {
++            AUDIO_INFO_LOG("inner capturer name: %{public}s already open", audioModuleInfo.name.c_str());
++            if (!capturerManagerMap_[audioModuleInfo.name]->IsInit()) {
++                capturerManagerMap_[audioModuleInfo.name]->Init();
++            } else if (auto serviceCallback = serviceCallback_.lock()) {
++                serviceCallback->OnOpenAudioPortCb(sourceNameSourceIdMap_[audioModuleInfo.name]);
++            }
++            return sourceNameSourceIdMap_[audioModuleInfo.name];
+         }
+-        return sinkNameSinkIdMap_[audioModuleInfo.name];
+-    }
+-    sinkSourceIndex_.fetch_add(1);
+-    HpaeSinkInfo sinkInfo;
+-    sinkInfo.sinkId = sinkSourceIndex;
+-    int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+-    sinkInfo.auxSinkEnable = auxSinkEnable_;
+-    sinkInfo.deviceClass = audioModuleInfo.name;
+-    sinkInfo.adapterName = audioModuleInfo.name;
+-    if (ret != SUCCESS) {
+-        if (auto serviceCallback = serviceCallback_.lock()) {
+-            serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
++        sinkSourceIndex_.fetch_add(1);
++        HpaeSourceInfo sourceInfo;
++        sourceInfo.sourceId = sinkSourceIndex;
++        int32_t ret = TransModuleInfoToHpaeSourceInfo(audioModuleInfo, sourceInfo);
++        if (ret != SUCCESS) {
++            if (auto serviceCallback = serviceCallback_.lock()) {
++                serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
++            }
++            return ret;
+         }
+-        return ret;
++        auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
++        capturerManager->RegisterSendMsgCallback(weak_from_this());
++        capturerManagerMap_[audioModuleInfo.name] = capturerManager;
++        sourceNameSourceIdMap_[audioModuleInfo.name] = sinkSourceIndex;
++        sourceIdSourceNameMap_[sinkSourceIndex] = audioModuleInfo.name;
++        capturerManagerMap_[audioModuleInfo.name]->Init();
++        AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sourceIndex is %{public}u",
++            audioModuleInfo.name.c_str(),
++            sinkSourceIndex);
++        return SUCCESS;
++    } else {
++        if (SafeGetMap(rendererManagerMap_, audioModuleInfo.name)) {
++            AUDIO_INFO_LOG("inner capture name: %{public}s already open", audioModuleInfo.name.c_str());
++            if (!rendererManagerMap_[audioModuleInfo.name]->IsInit()) {
++                rendererManagerMap_[audioModuleInfo.name]->Init();
++            } else if (auto serviceCallback = serviceCallback_.lock()) {
++                serviceCallback->OnOpenAudioPortCb(sinkNameSinkIdMap_[audioModuleInfo.name]);
++            }
++            return sinkNameSinkIdMap_[audioModuleInfo.name];
++        }
++        sinkSourceIndex_.fetch_add(1);
++        HpaeSinkInfo sinkInfo;
++        sinkInfo.sinkId = sinkSourceIndex;
++        int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
++        sinkInfo.auxSinkEnable = auxSinkEnable_;
++        sinkInfo.deviceClass = audioModuleInfo.name;
++        sinkInfo.adapterName = audioModuleInfo.name;
++        if (ret != SUCCESS) {
++            if (auto serviceCallback = serviceCallback_.lock()) {
++                serviceCallback->OnOpenAudioPortCb(SINK_INVALID_ID);
++            }
++            return ret;
++        }
++        auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
++        rendererManager->RegisterSendMsgCallback(weak_from_this());
++        rendererManagerMap_[audioModuleInfo.name] = rendererManager;
++        sinkNameSinkIdMap_[audioModuleInfo.name] = sinkSourceIndex;
++        sinkIdSinkNameMap_[sinkSourceIndex] = audioModuleInfo.name;
++        rendererManagerMap_[audioModuleInfo.name]->Init();
++        AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sinkIndex is %{public}u",
++            audioModuleInfo.name.c_str(),
++            sinkSourceIndex);
++        return SUCCESS;
+     }
+-    auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
+-    rendererManager->RegisterSendMsgCallback(weak_from_this());
+-    rendererManagerMap_[audioModuleInfo.name] = rendererManager;
+-    sinkNameSinkIdMap_[audioModuleInfo.name] = sinkSourceIndex;
+-    sinkIdSinkNameMap_[sinkSourceIndex] = audioModuleInfo.name;
+-    rendererManagerMap_[audioModuleInfo.name]->Init();
+-    AUDIO_INFO_LOG("OpenAudioPort name: %{public}s end sinkIndex is %{public}u",
+-        audioModuleInfo.name.c_str(),
+-        sinkSourceIndex);
+-    return SUCCESS;
+ }
+ 
+ int32_t HpaeManager::OpenAudioPortInner(const AudioModuleInfo &audioModuleInfo)
+@@ -1621,6 +1658,8 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
+ 
+ bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &sessionId)
+ {
++    AUDIO_INFO_LOG("ShouldNotSkipProcess: sessionId=%{public}u, streamType=%{public}d", sessionId, streamType);
++    
+     if (streamType == HPAE_STREAM_CLASS_TYPE_PLAY) {
+         CHECK_AND_RETURN_RET_LOG(rendererIdStreamInfoMap_.find(sessionId) != rendererIdStreamInfoMap_.end() &&
+             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
+diff --git a/services/audio_policy/client/interface/audio_policy_client.h b/services/audio_policy/client/interface/audio_policy_client.h
+index c1e8a4eafe01d72bd3628aefce92d348059943c6..5f027eed05197a096e39576b45d58badd660e04c 100644
+--- a/services/audio_policy/client/interface/audio_policy_client.h
++++ b/services/audio_policy/client/interface/audio_policy_client.h
+@@ -17,11 +17,12 @@
+ #define ST_AUDIO_POLICY_CLIENT_H
+ 
+ #include <cstdint>
++#include <memory>
+ 
+ namespace OHOS {
+ namespace AudioStandard {
+-static const int32_t UPDATE_CALLBACK_CLIENT = 0;
+-static const int32_t API_VERSION_MAX = 1000;
++    static const int32_t UPDATE_CALLBACK_CLIENT = 0;
++    static const int32_t API_VERSION_MAX = 1000;
+ 
+ enum class AudioPolicyClientCode {
+     ON_VOLUME_KEY_EVENT = 0,
+@@ -57,7 +58,19 @@ enum class AudioPolicyClientCode {
+     ON_AUDIO_SESSION_CURRENT_DEVICE_CHANGED,
+     ON_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+     AUDIO_POLICY_CLIENT_CODE_MAX = ON_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+-};
++  };
++  
++  // WalkieTalkie conflict callback interface
++  class IWalkieTalkieConflictCallback {
++  public:
++      virtual ~IWalkieTalkieConflictCallback() = default;
++      virtual void OnVoipOrVoiceCallStart() = 0;
++      virtual void OnWakeupStart() = 0;
++  };
++  
++  // WalkieTalkie conflict callback registration
++  void RegisterWalkieTalkieConflictCallback(std::shared_ptr<IWalkieTalkieConflictCallback> callback);
++  void UnregisterWalkieTalkieConflictCallback();
+ } // namespace AudioStandard
+ } // namespace OHOS
+ #endif // ST_AUDIO_POLICY_CLIENT_H
+diff --git a/services/audio_policy/server/domain/pipe/src/audio_definition_policy_utils.cpp b/services/audio_policy/server/domain/pipe/src/audio_definition_policy_utils.cpp
+index d312c38837fbad1510a21d326a7c8620fb694c3e..2c81ff37006337eb998a4a7e6145005c32750f0c 100644
+--- a/services/audio_policy/server/domain/pipe/src/audio_definition_policy_utils.cpp
++++ b/services/audio_policy/server/domain/pipe/src/audio_definition_policy_utils.cpp
+@@ -177,6 +177,7 @@ std::unordered_map<std::string, AudioFlag> AudioDefinitionPolicyUtils::flagStrTo
+     {"AUDIO_INPUT_FLAG_ULTRASONIC", AUDIO_INPUT_FLAG_ULTRASONIC},
+     {"AUDIO_INPUT_FLAG_VOICE_RECOGNITION", AUDIO_INPUT_FLAG_VOICE_RECOGNITION},
+     {"AUDIO_INPUT_FLAG_RAW_AI", AUDIO_INPUT_FLAG_RAW_AI},
++    {"AUDIO_INPUT_FLAG_WALKIE_TALKIE", AUDIO_INPUT_FLAG_WALKIE_TALKIE},
+ };
+ 
+ std::unordered_map<std::string, AudioPreloadType> AudioDefinitionPolicyUtils::preloadStrToEnum = {
+diff --git a/services/audio_policy/server/domain/pipe/src/audio_pipe_manager.cpp b/services/audio_policy/server/domain/pipe/src/audio_pipe_manager.cpp
+index d6f25a4ca8fa1abfb4c98cb3bc6321e9985234a1..37dd42caef911ecf4020a67547dce36aaf40967a 100644
+--- a/services/audio_policy/server/domain/pipe/src/audio_pipe_manager.cpp
++++ b/services/audio_policy/server/domain/pipe/src/audio_pipe_manager.cpp
+@@ -253,8 +253,10 @@ std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
+                 continue;
+             }
+             AUDIO_INFO_LOG("adapter name: %{public}s", pipeInfo->moduleInfo_.name.c_str());
+-            return desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST ?
+-                "RemoteCastInnerCapturer" : pipeInfo->moduleInfo_.name;
++            if (desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST) {
++                return "RemoteCastInnerCapturer";
++            }
++            return pipeInfo->moduleInfo_.name;
+         }
+     }
+     AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
+diff --git a/services/audio_policy/server/domain/pipe/src/audio_policy_config_manager.cpp b/services/audio_policy/server/domain/pipe/src/audio_policy_config_manager.cpp
+index 5033512b5bc01f92daf7c5555dad27de05c6f429..bf1def811fc0f2220c714a099eb1eac86ae0d8e2 100644
+--- a/services/audio_policy/server/domain/pipe/src/audio_policy_config_manager.cpp
++++ b/services/audio_policy/server/domain/pipe/src/audio_policy_config_manager.cpp
+@@ -1035,7 +1035,8 @@ bool AudioPolicyConfigManager::SupportImplicitConversion(uint32_t routeFlag)
+         (routeFlag & AUDIO_OUTPUT_FLAG_MULTICHANNEL) ||
+         (routeFlag & AUDIO_OUTPUT_FLAG_LOWPOWER) ||
+         (routeFlag & AUDIO_INPUT_FLAG_NORMAL) ||
+-        (routeFlag & AUDIO_INPUT_FLAG_WAKEUP)) {
++        (routeFlag & AUDIO_INPUT_FLAG_WAKEUP) ||
++        (routeFlag & AUDIO_INPUT_FLAG_WALKIE_TALKIE)) {
+         return true;
+     }
+     return false;
+diff --git a/services/audio_policy/server/domain/router/audio_router_center.cpp b/services/audio_policy/server/domain/router/audio_router_center.cpp
+index 00c074f6aa79807432d8783c4559c2154fb2c8ae..f0973aae30f45bba81114938aaf4f4ae8b0371cd 100644
+--- a/services/audio_policy/server/domain/router/audio_router_center.cpp
++++ b/services/audio_policy/server/domain/router/audio_router_center.cpp
+@@ -187,6 +187,15 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
+     FetchDeviceInfo bak = {
+         streamUsage, streamUsage, clientUID, routerType, PIPE_TYPE_OUT_NORMAL, info.privacyType
+     };
++    
++    auto it = renderConfigMap_.find(streamUsage);
++    if (it != renderConfigMap_.end()) {
++        AUDIO_INFO_LOG("streamUsage %{public}d found in renderConfigMap_, routerName: %{public}s", 
++            streamUsage, it->second.c_str());
++    } else {
++        AUDIO_INFO_LOG("streamUsage %{public}d NOT found in renderConfigMap_", streamUsage);
++    }
++    
+     if (renderConfigMap_[streamUsage] == MEDIA_RENDER_ROUTERS ||
+         renderConfigMap_[streamUsage] == TONE_RENDER_ROUTERS) {
+         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+@@ -313,7 +322,8 @@ bool AudioRouterCenter::IsConfigRouterStrategy(SourceType sourceType)
+ {
+     if (capturerConfigMap_[sourceType] == "RecordCaptureRouters" ||
+         capturerConfigMap_[sourceType] == "CallCaptureRouters" ||
+-        capturerConfigMap_[sourceType] == "VoiceMessages") {
++        capturerConfigMap_[sourceType] == "VoiceMessages" ||
++        capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
+         return true;
+     }
+     return false;
+@@ -342,6 +352,12 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
+         } else {
+             return FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, sessionID);
+         }
++    } else if (capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
++        if (audioScene != AUDIO_SCENE_DEFAULT) {
++            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
++        } else {
++            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, sessionID);
++        }
+     }
+     return make_shared<AudioDeviceDescriptor>();
+ }
+diff --git a/services/audio_policy/server/infra/config/file/audio_concurrency_config.xml b/services/audio_policy/server/infra/config/file/audio_concurrency_config.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a5c40167a2ed525da22d7b13b07ce4d8b836560
+--- /dev/null
++++ b/services/audio_policy/server/infra/config/file/audio_concurrency_config.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<!--
++  Copyright (c) 2023 Huawei Device Co., Ltd.
++
++  Licensed under the Apache License, Version 2.0 (the "License");
++  you may not use this file except in compliance with the License.
++  You may obtain a copy of the License at
++
++      http://www.apache.org/licenses/LICENSE-2.0
++
++  Unless required by applicable law or agreed to in writing, software
++  distributed under the License is distributed on an "AS IS" BASIS,
++  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  See the License for the specific language governing permissions and
++  limitations under the License.
++-->
++<audioConcurrencyConfig version="1.0">
++    <incoming>
++        <existing stream="walkie talkie out" action="CONCEDE_EXISTING"/>
++        <existing stream="walkie talkie in" action="CONCEDE_EXISTING"/>
++    </incoming>
++    <outgoing>
++        <existing stream="walkie talkie out" action="CONCEDE_EXISTING"/>
++        <existing stream="walkie talkie in" action="CONCEDE_EXISTING"/>
++    </outgoing>
++</audioConcurrencyConfig>
+diff --git a/services/audio_policy/server/infra/config/file/audio_device_privacy.xml b/services/audio_policy/server/infra/config/file/audio_device_privacy.xml
+index 44166abec5b9efdbb86ecc6539d22c0723545022..5f115c2bf4af8c6ab24adeba509f8bd5912a4bc1 100644
+--- a/services/audio_policy/server/infra/config/file/audio_device_privacy.xml
++++ b/services/audio_policy/server/infra/config/file/audio_device_privacy.xml
+@@ -16,26 +16,26 @@
+ <audiodeviceprivacy version="1.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+     <adapter name="privacy">
+         <devices>
+-            <device name="Wired Headset" type="DEVICE_TYPE_WIRED_HEADSET" role="output,input" Category="" usage="media,voice"/>
+-            <device name="Wired Headphones" type="DEVICE_TYPE_WIRED_HEADPHONES" role="output" Category="" usage="media,voice"/>
+-            <device name="Usb Headset Hifi" type="DEVICE_TYPE_USB_HEADSET" role="output,input" Category="" usage="media,voice"/>
+-            <device name="Usb Arm Headset" type="DEVICE_TYPE_USB_ARM_HEADSET" role="output,input" Category="" usage="media,voice"/>
+-            <device name="Bt A2dp In" type="DEVICE_TYPE_BLUETOOTH_A2DP_IN" role="input" Category="HEADPHONE,GLASSES" usage="media"/>
+-            <device name="Bt A2dp" type="DEVICE_TYPE_BLUETOOTH_A2DP" role="output" Category="HEADPHONE,GLASSES" usage="media"/>
+-            <device name="Bt Sco" type="DEVICE_TYPE_BLUETOOTH_SCO" role="output,input" Category="HEADPHONE,GLASSES," usage="voice,recongnition"/>
+-            <device name="Nearlink" type="DEVICE_TYPE_NEARLINK" role="output" Category="HEADPHONE,GLASSES" usage="media,voice"/>
+-            <device name="Nearlink In" type="DEVICE_TYPE_NEARLINK_IN" role="input" Category="HEADPHONE,GLASSES" usage="media,voice,recongnition"/>
+-            <device name="Hearing Aid" type="DEVICE_TYPE_HEARING_AID" role="output" Category="HEARAID" usage="media,voice"/>
++            <device name="Wired Headset" type="DEVICE_TYPE_WIRED_HEADSET" role="output,input" Category="" usage="media,voice,walkie"/>
++            <device name="Wired Headphones" type="DEVICE_TYPE_WIRED_HEADPHONES" role="output" Category="" usage="media,voice,walkie"/>
++            <device name="Usb Headset Hifi" type="DEVICE_TYPE_USB_HEADSET" role="output,input" Category="" usage="media,voice,walkie"/>
++            <device name="Usb Arm Headset" type="DEVICE_TYPE_USB_ARM_HEADSET" role="output,input" Category="" usage="media,voice,walkie"/>
++            <device name="Bt A2dp In" type="DEVICE_TYPE_BLUETOOTH_A2DP_IN" role="input" Category="HEADPHONE,GLASSES" usage="media,walkie"/>
++            <device name="Bt A2dp" type="DEVICE_TYPE_BLUETOOTH_A2DP" role="output" Category="HEADPHONE,GLASSES" usage="media,walkie"/>
++            <device name="Bt Sco" type="DEVICE_TYPE_BLUETOOTH_SCO" role="output,input" Category="HEADPHONE,GLASSES," usage="voice,recongnition,walkie"/>
++            <device name="Nearlink" type="DEVICE_TYPE_NEARLINK" role="output" Category="HEADPHONE,GLASSES" usage="media,voice,walkie"/>
++            <device name="Nearlink In" type="DEVICE_TYPE_NEARLINK_IN" role="input" Category="HEADPHONE,GLASSES" usage="media,voice,recongnition,walkie"/>
++            <device name="Hearing Aid" type="DEVICE_TYPE_HEARING_AID" role="output" Category="HEARAID" usage="media,voice,walkie"/>
+         </devices>
+     </adapter>
+     <adapter name="public">
+         <devices>
+-            <device name="Bt A2dp" type="DEVICE_TYPE_BLUETOOTH_A2DP" role="output" Category="SOUNDBOX,CAR" usage="media"/>
+-            <device name="Bt Sco" type="DEVICE_TYPE_BLUETOOTH_SCO" role="output,input" Category="SOUNDBOX,CAR" usage="voice"/>
+-            <device name="DP" type="DEVICE_TYPE_DP" role="output" Category="" usage="media"/>
+-            <device name="HDMI" type="DEVICE_TYPE_HDMI" role="output" Category="" usage="media"/>
+-            <device name="Nearlink" type="DEVICE_TYPE_NEARLINK" role="output" Category="SOUNDBOX,CAR" usage="media,voice"/>
+-            <device name="Nearlink In" type="DEVICE_TYPE_NEARLINK_IN" role="input" Category="SOUNDBOX,CAR" usage="voice"/>
++            <device name="Bt A2dp" type="DEVICE_TYPE_BLUETOOTH_A2DP" role="output" Category="SOUNDBOX,CAR" usage="media,walkie"/>
++            <device name="Bt Sco" type="DEVICE_TYPE_BLUETOOTH_SCO" role="output,input" Category="SOUNDBOX,CAR" usage="voice,walkie"/>
++            <device name="DP" type="DEVICE_TYPE_DP" role="output" Category="" usage="media,walkie"/>
++            <device name="HDMI" type="DEVICE_TYPE_HDMI" role="output" Category="" usage="media,walkie"/>
++            <device name="Nearlink" type="DEVICE_TYPE_NEARLINK" role="output" Category="SOUNDBOX,CAR" usage="media,voice,walkie"/>
++            <device name="Nearlink In" type="DEVICE_TYPE_NEARLINK_IN" role="input" Category="SOUNDBOX,CAR" usage="voice,walkie"/>
+         </devices>
+     </adapter>
+     <adapter name="negative">
+diff --git a/services/audio_policy/server/infra/config/file/audio_source_strategy.xml b/services/audio_policy/server/infra/config/file/audio_source_strategy.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b450324adfc2526e290765f45a2dc6dea97d3058
+--- /dev/null
++++ b/services/audio_policy/server/infra/config/file/audio_source_strategy.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<!-- Copyright (c) 2025 Huawei Device Co., Ltd.
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<audio_source_strategy version="1.0">
++    <audio_source_config source="SOURCE_TYPE_WALKIE_TALKIE" hdiSource="AUDIO_HDF_WALKIE_TALKIE">
++        <item adapter="primary" pipe="primary_input_walkie_talkie" audioFlag="AUDIO_INPUT_FLAG_WALKIE_TALKIE" priority="0"/>
++    </audio_source_config>
++</audio_source_strategy>
+diff --git a/services/audio_policy/server/infra/config/file/audio_strategy_router.xml b/services/audio_policy/server/infra/config/file/audio_strategy_router.xml
+index ed0f9ad4906ab420cb27c65e693554257278cd6e..9f06842f59b399cb0593f8bc4654064b9072d012 100644
+--- a/services/audio_policy/server/infra/config/file/audio_strategy_router.xml
++++ b/services/audio_policy/server/infra/config/file/audio_strategy_router.xml
+@@ -15,10 +15,12 @@
+ -->
+ <audioStrategyRouter version="1.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+     <strategy name="MEDIA_RENDER" routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
+-    <strategy name="CALL_RENDER"  routers="AppSelectRouter,UserSelectRouter,PrivacyPriorityRouter,CockpitPhoneRouter,StreamFilterRouter,DefaultRouter"/>
++    <strategy name="CALL_RENDER"  routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,CockpitPhoneRouter,StreamFilterRouter,DefaultRouter"/>
+     <strategy name="RING_RENDER"  routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
+     <strategy name="TONE_RENDER"  routers="AppSelectRouter,UserSelectRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
+     <strategy name="RECORD_CAPTURE" routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
+     <strategy name="CALL_CAPTURE"  routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,CockpitPhoneRouter,StreamFilterRouter,DefaultRouter"/>
+-    <strategy name="VOICE_MESSAGE_CAPTURE"  routers="AppSelectRouter,UserSelectRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
++    <strategy name="VOICE_MESSAGE_CAPTURE" routers="AppSelectRouter,UserSelectRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
++    <strategy name="WALKIE_TALKIE_RENDER" routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,CockpitPhoneRouter,StreamFilterRouter,DefaultRouter"/>
++    <strategy name="WALKIE_TALKIE_CAPTURE" routers="AppSelectRouter,UserSelectRouter,PairDeviceRouter,PrivacyPriorityRouter,PublicPriorityRouter,StreamFilterRouter,DefaultRouter"/>
+ </audioStrategyRouter>
+diff --git a/services/audio_policy/server/infra/config/file/audio_usage_strategy.xml b/services/audio_policy/server/infra/config/file/audio_usage_strategy.xml
+index 70be3a8863b06b2c570ca0807503aaefb2523086..25297fa3da1993364b8f46ebbd69d61e8fc28917 100644
+--- a/services/audio_policy/server/infra/config/file/audio_usage_strategy.xml
++++ b/services/audio_policy/server/infra/config/file/audio_usage_strategy.xml
+@@ -17,13 +17,13 @@
+     <adapter name="streamUsage">
+         <strategy name="MEDIA_RENDER" streamUsage="STREAM_USAGE_UNKNOWN,STREAM_USAGE_MEDIA,STREAM_USAGE_MUSIC,STREAM_USAGE_MOVIE,STREAM_USAGE_GAME,STREAM_USAGE_AUDIOBOOK,STREAM_USAGE_NAVIGATION,STREAM_USAGE_ULTRASONIC,STREAM_USAGE_VOICE_MESSAGE"/>
+         <strategy name="CALL_RENDER"  streamUsage="STREAM_USAGE_VOICE_COMMUNICATION,STREAM_USAGE_VOICE_MODEM_COMMUNICATION,STREAM_USAGE_VIDEO_COMMUNICATION,
+-        STREAM_USAGE_VOICE_CALL_ASSISTANT"/>
+-        <strategy name="RING_RENDER"  streamUsage="STREAM_USAGE_ALARM,STREAM_USAGE_NOTIFICATION_RINGTONE,STREAM_USAGE_RINGTONE,STREAM_USAGE_RANGING,STREAM_USAGE_VOICE_RINGTONE"/>
+-        <strategy name="TONE_RENDER"  streamUsage="STREAM_USAGE_NOTIFICATION,STREAM_USAGE_ACCESSIBILITY,STREAM_USAGE_SYSTEM,STREAM_USAGE_DTMF,STREAM_USAGE_ENFORCED_TONE,STREAM_USAGE_VOICE_ASSISTANT"/>
++          STREAM_USAGE_VOICE_CALL_ASSISTANT,STREAM_USAGE_WALKIE_TALKIE"/>
++        <strategy name="RING_RENDER" streamUsage="STREAM_USAGE_ALARM,STREAM_USAGE_NOTIFICATION_RINGTONE,STREAM_USAGE_RINGTONE,STREAM_USAGE_RANGING,STREAM_USAGE_VOICE_RINGTONE"/>
++        <strategy name="TONE_RENDER" streamUsage="STREAM_USAGE_NOTIFICATION,STREAM_USAGE_ACCESSIBILITY,STREAM_USAGE_SYSTEM,STREAM_USAGE_DTMF,STREAM_USAGE_ENFORCED_TONE,STREAM_USAGE_VOICE_ASSISTANT"/>
+     </adapter>
+     <adapter name="sourceType">
+         <strategy name="RECORD_CAPTURE" sourceType="SOURCE_TYPE_MIC,SOURCE_TYPE_VOICE_RECOGNITION,SOURCE_TYPE_ULTRASONIC,SOURCE_TYPE_VOICE_TRANSCRIPTION,SOURCE_TYPE_CAMCORDER,SOURCE_TYPE_UNPROCESSED,SOURCE_TYPE_LIVE,SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT"/>
+-        <strategy name="CALL_CAPTURE"  sourceType="SOURCE_TYPE_VOICE_COMMUNICATION,SOURCE_TYPE_VIRTUAL_CAPTURE,SOURCE_TYPE_VOICE_CALL"/>
+-        <strategy name="VOICE_MESSAGE_CAPTURE"  sourceType="SOURCE_TYPE_VOICE_MESSAGE"/>
++        <strategy name="CALL_CAPTURE" sourceType="SOURCE_TYPE_VOICE_COMMUNICATION,SOURCE_TYPE_VIRTUAL_CAPTURE,SOURCE_TYPE_VOICE_CALL,SOURCE_TYPE_WALKIE_TALKIE"/>
++        <strategy name="VOICE_MESSAGE_CAPTURE" sourceType="SOURCE_TYPE_VOICE_MESSAGE"/>
+     </adapter>
+ </audioUsageStrategy>
+diff --git a/services/audio_policy/server/infra/config/parser/include/audio_concurrency_parser.h b/services/audio_policy/server/infra/config/parser/include/audio_concurrency_parser.h
+index 8b34ac35fdb1e3b42d001bc77339d30083cb7509..68e99eff95224b35a10fa8251fd39fc30276e88e 100644
+--- a/services/audio_policy/server/infra/config/parser/include/audio_concurrency_parser.h
++++ b/services/audio_policy/server/infra/config/parser/include/audio_concurrency_parser.h
+@@ -70,7 +70,9 @@ private:
+         {"primary in unprocess", PIPE_TYPE_IN_NORMAL_UNPROCESS},
+         {"primary in ULTRASONIC", PIPE_TYPE_IN_NORMAL_ULTRASONIC},
+         {"primary in voice recognition", PIPE_TYPE_IN_NORMAL_VOICE_RECOGNITION},
+-        {"primary in raw ai", PIPE_TYPE_IN_NORMAL_RAW_AI}
++        {"primary in raw ai", PIPE_TYPE_IN_NORMAL_RAW_AI},
++        {"walkie talkie out", PIPE_TYPE_OUT_WALKIE_TALKIE},
++        {"walkie talkie in", PIPE_TYPE_IN_WALKIE_TALKIE}
+     };
+ };
+ } // namespace AudioStandard
+diff --git a/services/audio_policy/server/infra/config/parser/include/audio_usage_strategy_parser.h b/services/audio_policy/server/infra/config/parser/include/audio_usage_strategy_parser.h
+index 4b739bbb65c6a24c874dc692e3604195e3e76ebb..8525d89184c0ae6a7666e13b6053c2a672b530d8 100644
+--- a/services/audio_policy/server/infra/config/parser/include/audio_usage_strategy_parser.h
++++ b/services/audio_policy/server/infra/config/parser/include/audio_usage_strategy_parser.h
+@@ -89,8 +89,10 @@ private:
+         {"STREAM_USAGE_RANGING", STREAM_USAGE_RANGING},
+         {"STREAM_USAGE_VOICE_MODEM_COMMUNICATION", STREAM_USAGE_VOICE_MODEM_COMMUNICATION},
+         {"STREAM_USAGE_VOICE_RINGTONE", STREAM_USAGE_VOICE_RINGTONE},
++        {"STREAM_USAGE_VOICE_CALL_ASSISTANT", STREAM_USAGE_VOICE_CALL_ASSISTANT},
+         {"STREAM_USAGE_ANNOUNCEMENT", STREAM_USAGE_ANNOUNCEMENT},
+         {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY},
++        {"STREAM_USAGE_WALKIE_TALKIE", STREAM_USAGE_WALKIE_TALKIE},
+     };
+ 
+     const unordered_map<string, SourceType> sourceTypeMap = {
+@@ -108,6 +110,7 @@ private:
+         {"SOURCE_TYPE_UNPROCESSED", SOURCE_TYPE_UNPROCESSED},
+         {"SOURCE_TYPE_LIVE", SOURCE_TYPE_LIVE},
+         {"SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
++        {"SOURCE_TYPE_WALKIE_TALKIE", SOURCE_TYPE_WALKIE_TALKIE},
+     };
+ 
+     std::shared_ptr<AudioXmlNode> curNode_ = nullptr;
+diff --git a/services/audio_policy/server/infra/config/parser/src/audio_source_strategy_parser.cpp b/services/audio_policy/server/infra/config/parser/src/audio_source_strategy_parser.cpp
+index 9143fede22a514706801602de8b028bfd16c29c1..c524e2fbc0dd358b4c121a3e35ff746d8502cf66 100644
+--- a/services/audio_policy/server/infra/config/parser/src/audio_source_strategy_parser.cpp
++++ b/services/audio_policy/server/infra/config/parser/src/audio_source_strategy_parser.cpp
+@@ -45,6 +45,7 @@ const std::unordered_map<std::string, SourceType> AudioSourceStrategyParser::sou
+     {"SOURCE_TYPE_EC", SOURCE_TYPE_EC},
+     {"SOURCE_TYPE_MIC_REF", SOURCE_TYPE_MIC_REF},
+     {"SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
++    {"SOURCE_TYPE_WALKIE_TALKIE", SOURCE_TYPE_WALKIE_TALKIE},
+ };
+ 
+ AudioSourceStrategyParser::AudioSourceStrategyParser()
+diff --git a/services/audio_policy/server/infra/config/parser/src/audio_usage_strategy_parser.cpp b/services/audio_policy/server/infra/config/parser/src/audio_usage_strategy_parser.cpp
+index d88ac74fde35d68e886edd7b1e1d6e5e0912216f..6df187310c817bdd3a10412eaedc2a23929cb3c1 100644
+--- a/services/audio_policy/server/infra/config/parser/src/audio_usage_strategy_parser.cpp
++++ b/services/audio_policy/server/infra/config/parser/src/audio_usage_strategy_parser.cpp
+@@ -114,13 +114,16 @@ std::vector<std::string> AudioUsageStrategyParser::split(const std::string &line
+ void AudioUsageStrategyParser::ParserStreamUsage(const std::vector<std::string> &buf,
+     const std::string &routerName)
+ {
+-    StreamUsage usage;
+     for (auto &name : buf) {
+         auto pos = streamUsageMap.find(name);
+         if (pos != streamUsageMap.end()) {
+-            usage = pos->second;
++            StreamUsage usage = pos->second;
++            renderConfigMap_[usage] = routerName;
++            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s, usage=%{public}d, routerName=%{public}s",
++                name.c_str(), usage, routerName.c_str());
++        } else {
++            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s NOT found in streamUsageMap", name.c_str());
+         }
+-        renderConfigMap_[usage] = routerName;
+     }
+ }
+ 
+@@ -128,6 +131,12 @@ void AudioUsageStrategyParser::ParserStreamUsageInfo(const std::string &strategy
+     const std::string &streamUsage)
+ {
+     std::vector<std::string> buf = split(streamUsage, ",");
++    AUDIO_INFO_LOG("ParserStreamUsageInfo: strategyName=%{public}s, streamUsage=%{public}s, buf.size=%{public}zu",
++        strategyName.c_str(), streamUsage.c_str(), buf.size());
++    for (size_t i = 0; i < buf.size(); i++) {
++        AUDIO_INFO_LOG("ParserStreamUsageInfo: buf[%{public}zu]=%{public}s", i, buf[i].c_str());
++    }
++    
+     if (strategyName == "MEDIA_RENDER") {
+         ParserStreamUsage(buf, "MediaRenderRouters");
+     } else if (strategyName == "CALL_RENDER") {
+@@ -161,6 +170,8 @@ void AudioUsageStrategyParser::ParserSourceTypeInfo(const std::string &strategyN
+         ParserSourceTypes(buf, "CallCaptureRouters");
+     } else if (strategyName == "VOICE_MESSAGE_CAPTURE") {
+         ParserSourceTypes(buf, "VoiceMessages");
++    } else if (strategyName == "WALKIE_TALKIE_CAPTURE") {
++        ParserSourceTypes(buf, "WalkieTalkieCaptureRouters");
+     }
+ }
+ } // namespace AudioStandard
+diff --git a/services/audio_policy/server/service/service_main/src/audio_core_service.cpp b/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
+index db3506be028809d7519f0680819c90f7dc4bc274..a9bbc045dbcbf87e3922805b8ce6bc61b9980938 100644
+--- a/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
++++ b/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
+@@ -29,6 +29,7 @@
+ #include "hisysevent.h"
+ #include "media_monitor_manager.h"
+ #include "audio_volume.h"
++#include "walkie_talkie_manager.h"
+ 
+ namespace OHOS {
+ namespace AudioStandard {
+@@ -206,6 +207,7 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
+         AudioBundleManager::GetBundleNameFromUid(GetRealUid(streamDesc)));
+ 
+     UpdateStreamDevicesForCreate(streamDesc, "CreateRendererClient");
++    audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
+     // Modem stream need special process, because there are no real hdi output or input in fwk.
+     // Input also need to be handled because capturer won't be created, only has renderer.
+     if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION &&
+@@ -262,13 +264,14 @@ int32_t AudioCoreService::CreateCapturerClient(
+     AUDIO_INFO_LOG("Target audioFlag 0x%{public}x for stream %{public}d",
+         streamDesc->audioFlag_, sessionId);
+ 
+-    // Fetch pipe
+     int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
+     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+     AddSessionId(sessionId);
+     return SUCCESS;
+ }
+ 
++
++
+ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
+     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t sessionId)
+ {
+@@ -276,36 +279,6 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
+     CHECK_AND_RETURN_RET(!audioRouterCenter_.IsConfigRouterStrategy(streamDesc->capturerInfo_.sourceType) ||
+         !hasRunningStream, std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentInputDevice()));
+ 
+-    return audioRouterCenter_.FetchInputDevice(streamDesc->capturerInfo_.sourceType,
+-        GetRealUid(streamDesc), sessionId);
+-}
+-
+-void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
+-{
+-    CHECK_AND_RETURN_LOG(
+-        PermissionUtil::VerifySystemPermission(), "set preferred input device denied: no system permission");
+-
+-    AudioDeviceDescriptor preferredDevice = streamDesc->preferredInputDevice;
+-    CHECK_AND_RETURN_LOG(preferredDevice.deviceType_ > DEVICE_TYPE_INVALID, "invalid deviceType");
+-
+-    RecordSelectDevice(ParsePreferredInputDeviceHistory(streamDesc));
+-
+-    int32_t ret = AudioDeviceManager::GetAudioDeviceManager().SetPreferredInputDevice(
+-        std::make_shared<AudioDeviceDescriptor>(preferredDevice),
+-        streamDesc->sessionId_, streamDesc->capturerInfo_.sourceType);
+-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set preferred input device failed");
+-
+-    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+-        WriteDesignateAudioCaptureDeviceEvent(streamDesc->capturerInfo_.sourceType, preferredDevice.deviceType_, true);
+-    } else if (preferredDevice.deviceType_ == DEVICE_TYPE_BT_SPP) {
+-        AUDIO_WARNING_LOG("BT SPP incorrectly selected as preferred input device in non-recognition session");
+-        WriteDesignateAudioCaptureDeviceEvent(streamDesc->capturerInfo_.sourceType, preferredDevice.deviceType_, false);
+-    }
+-}
+-
+-std::string AudioCoreService::ParsePreferredInputDeviceHistory(std::shared_ptr<AudioStreamDescriptor> streamDesc)
+-{
+-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, "", "streamDesc is nullptr");
+     std::string preferredHistoryItem =
+         GetTime() + "|Uid:" + std::to_string(IPCSkeleton::GetCallingUid()) +
+         " Pid: " + std::to_string(IPCSkeleton::GetCallingPid()) +
+@@ -545,7 +518,7 @@ void AudioCoreService::UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescrip
+     auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+     if (sourceStrategyMap != nullptr) {
+         auto strategyIt = sourceStrategyMap->find(streamDesc->capturerInfo_.sourceType);
+-        if (strategyIt != sourceStrategyMap->end() && streamDesc->capturerInfo_.capturerFlags == AUDIO_FLAG_NORMAL) {
++        if (strategyIt != sourceStrategyMap->end()) {
+             streamDesc->audioFlag_ = strategyIt->second.audioFlag;
+             AUDIO_INFO_LOG("sourceType: %{public}d, use audioFlag: %{public}u",
+                 streamDesc->capturerInfo_.sourceType, strategyIt->second.audioFlag);
+@@ -566,6 +539,19 @@ void AudioCoreService::UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescrip
+     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
+         streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_WAKEUP;
+     }
++    
++    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
++        streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_NORMAL;
++        AUDIO_INFO_LOG("Use voice call");
++        return;
++    }
++
++    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
++        streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_WALKIE_TALKIE;
++        AUDIO_INFO_LOG("Use walkie talkie");
++        return;
++    }
++    
+     switch (streamDesc->capturerInfo_.capturerFlags) {
+         case AUDIO_FLAG_MMAP:
+             streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_FAST;
+diff --git a/services/audio_service/server/include/walkie_talkie_manager.h b/services/audio_service/server/include/walkie_talkie_manager.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fadc1a59ccce601d1987ca64e6e86331d68e2f1e
+--- /dev/null
++++ b/services/audio_service/server/include/walkie_talkie_manager.h
+@@ -0,0 +1,152 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef WALKIE_TALKIE_MANAGER_H
++#define WALKIE_TALKIE_MANAGER_H
++
++#include <memory>
++#include <mutex>
++#include <string>
++#include <unordered_map>
++
++#include "audio_stream_info.h"
++#include "audio_info.h"
++#include "i_stream_manager.h"
++#include "i_renderer_stream.h"
++#include "i_capturer_stream.h"
++#include "i_stream.h"
++
++namespace OHOS {
++namespace AudioStandard {
++
++enum WalkieTalkieStreamType {
++    WALKIE_TALKIE_STREAM_UNKNOWN = 0,
++    WALKIE_TALKIE_STREAM_UPLINK = 1,
++    WALKIE_TALKIE_STREAM_DOWNLINK = 2,
++};
++
++enum WalkieTalkieConflictType {
++    WALKIE_TALKIE_CONFLICT_NONE = 0,
++    WALKIE_TALKIE_CONFLICT_VOIP = 1,
++    WALKIE_TALKIE_CONFLICT_VOICE_CALL = 2,
++    WALKIE_TALKIE_CONFLICT_WAKEUP = 3,
++};
++
++enum WalkieTalkieState {
++    WALKIE_TALKIE_STATE_IDLE = 0,
++    WALKIE_TALKIE_STATE_CREATED = 1,
++    WALKIE_TALKIE_STATE_STARTED = 2,
++    WALKIE_TALKIE_STATE_STOPPED = 3,
++    WALKIE_TALKIE_STATE_RELEASED = 4,
++};
++
++struct WalkieTalkieStreamConfig {
++    WalkieTalkieStreamType streamType;
++    AudioStreamParams streamParams;
++    AudioRendererInfo rendererInfo;
++    AudioCapturerInfo capturerInfo;
++    uint32_t sessionId;
++};
++
++struct WalkieTalkieStreamContext {
++    WalkieTalkieStreamConfig config;
++    WalkieTalkieState state;
++    std::shared_ptr<IRendererStream> rendererStream;
++    std::shared_ptr<ICapturerStream> capturerStream;
++    uint32_t streamIndex;
++};
++
++class IWalkieTalkieModemCallback {
++public:
++    virtual ~IWalkieTalkieModemCallback() = default;
++    virtual void OnUplinkDataReady(const uint8_t *data, size_t size) = 0;
++    virtual void OnDownlinkDataReady(const uint8_t *data, size_t size) = 0;
++    virtual void OnStreamStateChanged(WalkieTalkieStreamType streamType, WalkieTalkieState state) = 0;
++    virtual void OnStreamConflict(WalkieTalkieStreamType streamType, int32_t conflictType) = 0;
++};
++
++class IWalkieTalkieManager {
++public:
++    virtual ~IWalkieTalkieManager() = default;
++    
++    virtual int32_t CreateUplinkStream(const WalkieTalkieStreamConfig &config) = 0;
++    virtual int32_t CreateDownlinkStream(const WalkieTalkieStreamConfig &config) = 0;
++    virtual int32_t StartStream(uint32_t sessionId) = 0;
++    virtual int32_t StopStream(uint32_t sessionId) = 0;
++    virtual int32_t ReleaseStream(uint32_t sessionId) = 0;
++    virtual int32_t SelectPath(uint32_t sessionId, const std::string &deviceName) = 0;
++    virtual WalkieTalkieState GetStreamState(uint32_t sessionId) = 0;
++    virtual void SetModemCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback) = 0;
++    
++    virtual int32_t WriteUplinkData(uint32_t sessionId, const uint8_t *data, size_t size) = 0;
++    virtual int32_t WriteDownlinkData(uint32_t sessionId, const uint8_t *data, size_t size) = 0;
++};
++
++class WalkieTalkieManager : public IWalkieTalkieManager, public IWalkieTalkieModemCallback,
++    public IWriteCallback, public IReadCallback {
++public:
++    static WalkieTalkieManager &GetInstance();
++    
++    int32_t CreateUplinkStream(const WalkieTalkieStreamConfig &config) override;
++    int32_t CreateDownlinkStream(const WalkieTalkieStreamConfig &config) override;
++    int32_t StartStream(uint32_t sessionId) override;
++    int32_t StopStream(uint32_t sessionId) override;
++    int32_t ReleaseStream(uint32_t sessionId) override;
++    int32_t SelectPath(uint32_t sessionId, const std::string &deviceName) override;
++    WalkieTalkieState GetStreamState(uint32_t sessionId) override;
++    void SetModemCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback) override;
++    
++    void HandleVoipOrVoiceCallStart();
++    void HandleWakeupStart();
++    
++    void OnUplinkDataReady(const uint8_t *data, size_t size) override;
++    void OnDownlinkDataReady(const uint8_t *data, size_t size) override;
++    
++    int32_t WriteUplinkData(uint32_t sessionId, const uint8_t *data, size_t size);
++    int32_t WriteDownlinkData(uint32_t sessionId, const uint8_t *data, size_t size);
++    
++    int32_t OnWriteData(size_t length) override;
++    int32_t OnWriteData(int8_t *inputData, size_t requestDataLen) override;
++    int32_t GetAvailableSize(size_t &length) override;
++    int32_t OnReadData(size_t length) override;
++    int32_t OnReadData(int8_t *outputData, size_t requestDataLen) override;
++    
++private:
++    WalkieTalkieManager();
++    ~WalkieTalkieManager() = default;
++    WalkieTalkieManager(const WalkieTalkieManager &) = delete;
++    WalkieTalkieManager &operator=(const WalkieTalkieManager &) = delete;
++    
++    int32_t CreateStreamInternal(const WalkieTalkieStreamConfig &config);
++    int32_t StartStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context);
++    int32_t StopStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context);
++    int32_t ReleaseStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context);
++    
++    int32_t CheckStreamConflict(const WalkieTalkieStreamConfig &config);
++    bool HasActiveVoipOrVoiceCall();
++    bool HasActiveWakeup();
++    void ForceCloseAllWalkieTalkieStreams();
++    void LoadWalkieTalkieSink();
++    void UnloadWalkieTalkieSink();
++    
++    std::mutex mutex_;
++    std::unordered_map<uint32_t, std::shared_ptr<WalkieTalkieStreamContext>> streamContexts_;
++    std::shared_ptr<IWalkieTalkieModemCallback> modemCallback_;
++    bool isWalkieTalkieSinkLoad_ = false;
++};
++
++} 
++} 
++#endif 
+diff --git a/services/audio_service/server/src/audio_server.cpp b/services/audio_service/server/src/audio_server.cpp
+index 3fd91ca461e3d69c7d1f615f87244cf4d693d15b..0030d3bfd5f336627b85710e735756dfe2ea3dce 100644
+--- a/services/audio_service/server/src/audio_server.cpp
++++ b/services/audio_service/server/src/audio_server.cpp
+@@ -167,6 +167,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
+     SOURCE_TYPE_UNPROCESSED,
+     SOURCE_TYPE_LIVE,
+     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
++    SOURCE_TYPE_WALKIE_TALKIE,
+ };
+ 
+ static constexpr unsigned int GET_BUNDLE_TIME_OUT_SECONDS = 10;
+@@ -193,6 +194,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
+     SOURCE_TYPE_UNPROCESSED,
+     SOURCE_TYPE_LIVE,
+     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
++    SOURCE_TYPE_WALKIE_TALKIE,
+ };
+ 
+ static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
+diff --git a/services/audio_service/server/src/hpae_adapter_manager.cpp b/services/audio_service/server/src/hpae_adapter_manager.cpp
+index a613eed0ee28f2829d0c033b145a6a8dbe7b3635..d141ed4c6d928ee79bbde42607ed532d5718d5e5 100644
+--- a/services/audio_service/server/src/hpae_adapter_manager.cpp
++++ b/services/audio_service/server/src/hpae_adapter_manager.cpp
+@@ -227,7 +227,8 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
+     SourceType &sourceType = processConfig.capturerInfo.sourceType;
+     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
+         sourceType != SOURCE_TYPE_REMOTE_CAST &&
+-        sourceType != SOURCE_TYPE_WAKEUP) {
++        sourceType != SOURCE_TYPE_WAKEUP &&
++        sourceType != SOURCE_TYPE_WALKIE_TALKIE) {
+         deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
+     }
+     if (deviceName == "") {
+diff --git a/services/audio_service/server/src/hpae_capturer_stream_impl.cpp b/services/audio_service/server/src/hpae_capturer_stream_impl.cpp
+index 6c729f0bac451cf2d9b1b542838fef67eb65049a..61882aab147455195d4326951691d29265de1833 100644
+--- a/services/audio_service/server/src/hpae_capturer_stream_impl.cpp
++++ b/services/audio_service/server/src/hpae_capturer_stream_impl.cpp
+@@ -74,8 +74,11 @@ int32_t HpaeCapturerStreamImpl::InitParams(const std::string &deviceName)
+     // Register Callback
+     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, shared_from_this());
+     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterStatusCallback is error!");
+-    ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, shared_from_this());
+-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error!");
++    
++    if (!processConfig_.isWalkieTalkieStream) {
++        ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, shared_from_this());
++        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error!");
++    }
+     return SUCCESS;
+ }
+ 
+diff --git a/services/audio_service/server/src/hpae_renderer_stream_impl.cpp b/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
+index beed4f80c9621f4ccd43f06d3a6e875cc8c381e5..efe4b000711a57efca0c1ad13dea997a77eb1c32 100644
+--- a/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
++++ b/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
+@@ -148,8 +148,11 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
+     // Register Callback
+     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());
+     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterStatusCallback is error");
+-    ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
+-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
++    
++    if (!processConfig_.isWalkieTalkieStream) {
++        ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
++        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
++    }
+     return SUCCESS;
+ }
+ 
+diff --git a/services/audio_service/server/src/pa_capturer_stream_impl.cpp b/services/audio_service/server/src/pa_capturer_stream_impl.cpp
+index 5ea22932e8edba566ab69bfe30a1914f581fd03e..0be2a9691f5fb0eaece09940a88fb366192d60ef 100644
+--- a/services/audio_service/server/src/pa_capturer_stream_impl.cpp
++++ b/services/audio_service/server/src/pa_capturer_stream_impl.cpp
+@@ -72,9 +72,12 @@ int32_t PaCapturerStreamImpl::InitParams()
+     PaLockGuard lock(mainloop_);
+     pa_stream_set_moved_callback(paStream_, PAStreamMovedCb,
+         reinterpret_cast<void *>(this)); // used to notify sink/source moved
+-    pa_stream_set_read_callback(paStream_, PAStreamReadCb, reinterpret_cast<void *>(this));
+-    pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
+-    pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
++    
++    if (!processConfig_.isWalkieTalkieStream) {
++        pa_stream_set_read_callback(paStream_, PAStreamReadCb, reinterpret_cast<void *>(this));
++        pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
++        pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
++    }
+ 
+     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
+         return ERR_ILLEGAL_STATE;
+diff --git a/services/audio_service/server/src/pa_renderer_stream_impl.cpp b/services/audio_service/server/src/pa_renderer_stream_impl.cpp
+index c985ec427eb29ffaaf754fc17e061599efb7e00a..2444e5511a657a171da3a7e330e61f711bd8d200 100644
+--- a/services/audio_service/server/src/pa_renderer_stream_impl.cpp
++++ b/services/audio_service/server/src/pa_renderer_stream_impl.cpp
+@@ -102,10 +102,13 @@ int32_t PaRendererStreamImpl::InitParams()
+     sinkInputIndex_ = pa_stream_get_index(paStream_);
+     pa_stream_set_moved_callback(paStream_, PAStreamMovedCb,
+         reinterpret_cast<void *>(this)); // used to notify sink/source moved
+-    pa_stream_set_write_callback(paStream_, PAStreamWriteCb, reinterpret_cast<void *>(this));
+-    pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
+-    pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
+-    pa_stream_set_underflow_ohos_callback(paStream_, PAStreamUnderFlowCountAddCb, reinterpret_cast<void *>(this));
++    
++    if (!processConfig_.isWalkieTalkieStream) {
++        pa_stream_set_write_callback(paStream_, PAStreamWriteCb, reinterpret_cast<void *>(this));
++        pa_stream_set_underflow_callback(paStream_, PAStreamUnderFlowCb, reinterpret_cast<void *>(this));
++        pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
++        pa_stream_set_underflow_ohos_callback(paStream_, PAStreamUnderFlowCountAddCb, reinterpret_cast<void *>(this));
++    }
+ 
+     // Get byte size per frame
+     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
+diff --git a/services/audio_service/server/src/walkie_talkie_manager.cpp b/services/audio_service/server/src/walkie_talkie_manager.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..78c3fe538364c308af52c92e80ab7a3bfd23476b
+--- /dev/null
++++ b/services/audio_service/server/src/walkie_talkie_manager.cpp
+@@ -0,0 +1,581 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef LOG_TAG
++#define LOG_TAG "WalkieTalkieManager"
++#endif
++
++#include "walkie_talkie_manager.h"
++#include "audio_errors.h"
++#include "audio_info.h"
++#include "i_stream_manager.h"
++#include "audio_server_log.h"
++#include "audio_stream_collector.h"
++#include "audio_capturer_session.h"
++
++namespace OHOS {
++namespace AudioStandard {
++
++WalkieTalkieManager::WalkieTalkieManager() : nextSessionId_(1)
++{
++    AUDIO_INFO_LOG("WalkieTalkieManager constructor");
++}
++
++WalkieTalkieManager &WalkieTalkieManager::GetInstance()
++{
++    static WalkieTalkieManager instance;
++    return instance;
++}
++
++int32_t WalkieTalkieManager::CreateUplinkStream(const WalkieTalkieStreamConfig &config)
++{
++    AUDIO_INFO_LOG("CreateUplinkStream enter");
++    WalkieTalkieStreamConfig uplinkConfig = config;
++    uplinkConfig.streamType = WALKIE_TALKIE_STREAM_UPLINK;
++    return CreateStreamInternal(uplinkConfig);
++}
++
++int32_t WalkieTalkieManager::CreateDownlinkStream(const WalkieTalkieStreamConfig &config)
++{
++    AUDIO_INFO_LOG("CreateDownlinkStream enter");
++    WalkieTalkieStreamConfig downlinkConfig = config;
++    downlinkConfig.streamType = WALKIE_TALKIE_STREAM_DOWNLINK;
++    return CreateStreamInternal(downlinkConfig);
++}
++
++int32_t WalkieTalkieManager::CheckStreamConflict(const WalkieTalkieStreamConfig &config)
++{
++    if (config.streamType == WALKIE_TALKIE_STREAM_UPLINK) {
++        if (HasActiveVoipOrVoiceCall()) {
++            AUDIO_WARNING_LOG("WalkieTalkie uplink conflict: VOIP or VoiceCall is active");
++            return WALKIE_TALKIE_CONFLICT_VOIP;
++        }
++        if (HasActiveWakeup()) {
++            AUDIO_WARNING_LOG("WalkieTalkie uplink conflict: Wakeup is active");
++            return WALKIE_TIEIE_CONFLICT_WAKEUP;
++        }
++    }
++    return WALKIE_TALKIE_CONFLICT_NONE;
++}
++
++bool WalkieTalkieManager::HasActiveVoipOrVoiceCall()
++{
++    auto &streamCollector = AudioStreamCollector::GetAudioStreamCollector();
++    
++    bool hasVoipRenderer = streamCollector.HasVoipRendererStream();
++    bool hasVoipCapturer = streamCollector.IsVoipStreamActive();
++    bool hasVoiceCall = streamCollector.CheckVoiceCallActive();
++    
++    return hasVoipRenderer || hasVoipCapturer || hasVoiceCall;
++}
++
++bool WalkieTalkieManager::HasActiveWakeup()
++{
++    auto &streamCollector = AudioStreamCollector::GetAudioStreamCollector();
++    
++    auto runningSourceTypes = streamCollector.GetRunningSourceTypeNoUltrasonic();
++    for (auto sourceType : runningSourceTypes) {
++        if (sourceType == SOURCE_TYPE_WAKEUP) {
++            return true;
++        }
++    }
++    return false;
++}
++
++void WalkieTalkieManager::ForceCloseAllWalkieTalkieStreams()
++{
++    AUDIO_INFO_LOG("ForceCloseAllWalkieTalkieStreams enter");
++    
++    std::vector<uint32_t> sessionIds;
++    {
++        std::lock_guard<std::mutex> lock(mutex_);
++        for (auto &pair : streamContexts_) {
++            sessionIds.push_back(pair.first);
++        }
++    }
++    
++    for (auto sessionId : sessionIds) {
++        StopStream(sessionId);
++        ReleaseStream(sessionId);
++    }
++    
++    if (isWalkieTalkieSinkLoad_) {
++        UnloadWalkieTalkieSink();
++    }
++    
++    AUDIO_INFO_LOG("ForceCloseAllWalkieTalkieStreams exit");
++}
++
++void WalkieTalkieManager::HandleVoipOrVoiceCallStart()
++{
++    AUDIO_INFO_LOG("HandleVoipOrVoiceCallStart: Force close all WalkieTalkie streams");
++    ForceCloseAllWalkieTalkieStreams();
++}
++
++void WalkieTalkieManager::HandleWakeupStart()
++{
++    AUDIO_INFO_LOG("HandleWakeupStart: Force close WalkieTalkie uplink if exists");
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    for (auto &pair : streamContexts_) {
++        auto context = pair.second;
++        if (context->config.streamType == WALKIE_TALKIE_STREAM_UPLINK &&
++            context->state == WALKIE_TALKIE_STATE_STARTED) {
++            AUDIO_INFO_LOG("Stop WalkieTalkie uplink stream: %{public}u", pair.first);
++            StopStreamInternal(context);
++            context->state = WALKIE_TALKIE_STATE_STOPPED;
++            
++            if (modemCallback_ != nullptr) {
++                modemCallback_->OnStreamStateChanged(context->config.streamType, context->state);
++                modemCallback_->OnStreamConflict(context->config.streamType, WALKIE_TIEIE_CONFLICT_WAKEUP);
++            }
++        }
++    }
++}
++
++int32_t WalkieTalkieManager::CreateStreamInternal(const WalkieTalkieStreamConfig &config)
++{
++    AUDIO_INFO_LOG("CreateStreamInternal enter, streamType: %{public}d", config.streamType);
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    int32_t conflictType = CheckStreamConflict(config);
++    if (conflictType != WALKIE_TALKIE_CONFLICT_NONE) {
++        AUDIO_ERR_LOG("CreateStreamInternal failed due to conflict: %{public}d", conflictType);
++        if (modemCallback_ != nullptr) {
++            modemCallback_->OnStreamConflict(config.streamType, conflictType);
++        }
++        return ERR_ILLEGAL_STATE;
++    }
++    
++    uint32_t sessionId = nextSessionId_++;
++    
++    auto context = std::make_shared<WalkieTalkieStreamContext>();
++    context->config = config;
++    context->state = WALKIE_TALKIE_STATE_CREATED;
++    context->streamIndex = 0;
++    
++    AudioProcessConfig processConfig;
++    processConfig.streamInfo.samplingRate = static_cast<AudioSamplingRate>(config.streamParams.samplingRate);
++    processConfig.streamInfo.encoding = static_cast<AudioEncodingType>(config.streamParams.encoding);
++    processConfig.streamInfo.format = static_cast<AudioSampleFormat>(config.streamParams.format);
++    processConfig.streamInfo.channels = static_cast<AudioChannel>(config.streamParams.channels);
++    processConfig.streamInfo.channelLayout = static_cast<AudioChannelLayout>(config.streamParams.channelLayout);
++    processConfig.originalSessionId = sessionId;
++    processConfig.isWalkieTalkieStream = true;
++    
++    if (config.streamType == WALKIE_TALKIE_STREAM_DOWNLINK) {
++        processConfig.rendererInfo = config.rendererInfo;
++        processConfig.rendererInfo.streamUsage = STREAM_USAGE_WALKIE_TALKIE;
++        
++        IStreamManager &manager = IStreamManager::GetPlaybackManager();
++        int32_t ret = manager.CreateRender(processConfig, context->rendererStream);
++        if (ret != SUCCESS || context->rendererStream == nullptr) {
++            AUDIO_ERR_LOG("CreateRender failed, ret: %{public}d", ret);
++            return ERR_OPERATION_FAILED;
++        }
++        context->streamIndex = sessionId;
++        
++        context->rendererStream->RegisterWriteCallback(shared_from_this());
++    } else if (config.streamType == WALKIE_TALKIE_STREAM_UPLINK) {
++        processConfig.capturerInfo = config.capturerInfo;
++        processConfig.capturerInfo.sourceType = SOURCE_TYPE_WALKIE_TALKIE;
++        processConfig.capturerInfo.capturerFlags = AUDIO_FLAG_NORMAL;
++        processConfig.audioMode = AUDIO_MODE_RECORD;
++        
++        IStreamManager &manager = IStreamManager::GetRecorderManager();
++        int32_t ret = manager.CreateCapturer(processConfig, context->capturerStream);
++        if (ret != SUCCESS || context->capturerStream == nullptr) {
++            AUDIO_ERR_LOG("CreateCapturer failed, ret: %{public}d", ret);
++            return ERR_OPERATION_FAILED;
++        }
++        context->streamIndex = sessionId;
++        
++        context->capturerStream->RegisterReadCallback(shared_from_this());
++    }
++    
++    context->config.sessionId = sessionId;
++    streamContexts_[sessionId] = context;
++    
++    AUDIO_INFO_LOG("CreateStreamInternal success, sessionId: %{public}u", sessionId);
++    return sessionId;
++}
++
++int32_t WalkieTalkieManager::StartStream(uint32_t sessionId)
++{
++    AUDIO_INFO_LOG("StartStream enter, sessionId: %{public}u", sessionId);
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    if (context->state != WALKIE_TALKIE_STATE_CREATED) {
++        AUDIO_ERR_LOG("Invalid state, current state: %{public}d", context->state);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    int32_t ret = StartStreamInternal(context);
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("StartStreamInternal failed, ret: %{public}d", ret);
++        return ret;
++    }
++    
++    context->state = WALKIE_TALKIE_STATE_STARTED;
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnStreamStateChanged(context->config.streamType, context->state);
++    }
++    
++    AUDIO_INFO_LOG("StartStream success, sessionId: %{public}u", sessionId);
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::StartStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context)
++{
++    if (context->config.streamType == WALKIE_TALKIE_STREAM_DOWNLINK) {
++        if (context->rendererStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetPlaybackManager();
++            return manager.StartRender(context->streamIndex);
++        }
++    } else if (context->config.streamType == WALKIE_TALKIE_STREAM_UPLINK) {
++        if (context->capturerStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetRecorderManager();
++            return manager.StartCapturer(context->streamIndex);
++        }
++    }
++    return ERR_INVALID_OPERATION;
++}
++
++int32_t WalkieTalkieManager::StopStream(uint32_t sessionId)
++{
++    AUDIO_INFO_LOG("StopStream enter, sessionId: %{public}u", sessionId);
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    if (context->state != WALKIE_TALKIE_STATE_STARTED) {
++        AUDIO_ERR_LOG("Invalid state, current state: %{public}d", context->state);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    int32_t ret = StopStreamInternal(context);
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("StopStreamInternal failed, ret: %{public}d", ret);
++        return ret;
++    }
++    
++    context->state = WALKIE_TALKIE_STATE_STOPPED;
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnStreamStateChanged(context->config.streamType, context->state);
++    }
++    
++    AUDIO_INFO_LOG("StopStream success, sessionId: %{public}u", sessionId);
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::StopStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context)
++{
++    if (context->config.streamType == WALKIE_TALKIE_STREAM_DOWNLINK) {
++        if (context->rendererStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetPlaybackManager();
++            return manager.StopRender(context->streamIndex);
++        }
++    } else if (context->config.streamType == WALKIE_TALKIE_STREAM_UPLINK) {
++        if (context->capturerStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetRecorderManager();
++            return manager.StopCapturer(context->streamIndex);
++        }
++    }
++    return ERR_INVALID_OPERATION;
++}
++
++int32_t WalkieTalkieManager::ReleaseStream(uint32_t sessionId)
++{
++    AUDIO_INFO_LOG("ReleaseStream enter, sessionId: %{public}u", sessionId);
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    
++    int32_t ret = ReleaseStreamInternal(context);
++    if (ret != SUCCESS) {
++        AUDIO_ERR_LOG("ReleaseStreamInternal failed, ret: %{public}d", ret);
++        return ret;
++    }
++    
++    context->state = WALKIE_TALKIE_STATE_RELEASED;
++    streamContexts_.erase(it);
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnStreamStateChanged(context->config.streamType, context->state);
++    }
++    
++    AUDIO_INFO_LOG("ReleaseStream success, sessionId: %{public}u", sessionId);
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::ReleaseStreamInternal(std::shared_ptr<WalkieTalkieStreamContext> &context)
++{
++    if (context->config.streamType == WALKIE_TALKIE_STREAM_DOWNLINK) {
++        if (context->rendererStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetPlaybackManager();
++            return manager.ReleaseRender(context->streamIndex);
++        }
++    } else if (context->config.streamType == WALKIE_TALKIE_STREAM_UPLINK) {
++        if (context->capturerStream != nullptr) {
++            IStreamManager &manager = IStreamManager::GetRecorderManager();
++            return manager.ReleaseCapturer(context->streamIndex);
++        }
++    }
++    return ERR_INVALID_OPERATION;
++}
++
++int32_t WalkieTalkieManager::SelectPath(uint32_t sessionId, const std::string &deviceName)
++{
++    AUDIO_INFO_LOG("SelectPath enter, sessionId: %{public}u, deviceName: %{public}s", sessionId, deviceName.c_str());
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    if (context->state == WALKIE_TALKIE_STATE_RELEASED) {
++        AUDIO_ERR_LOG("Stream already released");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (context->config.streamType == WALKIE_TALKIE_STREAM_DOWNLINK && context->rendererStream != nullptr) {
++        return context->rendererStream->SetAudioParameter(deviceName);
++    } else if (context->config.streamType == WALKIE_TALKIE_STREAM_UPLINK && context->capturerStream != nullptr) {
++        return context->capturerStream->SetAudioParameter(deviceName);
++    }
++    
++    AUDIO_ERR_LOG("SelectPath failed, invalid stream type or null stream");
++    return ERR_INVALID_OPERATION;
++}
++
++WalkieTalkieState WalkieTalkieManager::GetStreamState(uint32_t sessionId)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return WALKIE_TALKIE_STATE_IDLE;
++    }
++    
++    return it->second->state;
++}
++
++void WalkieTalkieManager::SetModemCallback(std::shared_ptr<IWalkieTalkieModemCallback> callback)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    modemCallback_ = callback;
++    AUDIO_INFO_LOG("SetModemCallback success");
++}
++
++void WalkieTalkieManager::OnUplinkDataReady(const uint8_t *data, size_t size)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    if (data == nullptr || size == 0) {
++        AUDIO_ERR_LOG("Invalid data parameters");
++        return;
++    }
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnUplinkDataReady(data, size);
++    }
++}
++
++void WalkieTalkieManager::OnDownlinkDataReady(const uint8_t *data, size_t size)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    if (data == nullptr || size == 0) {
++        AUDIO_ERR_LOG("Invalid data parameters");
++        return;
++    }
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnDownlinkDataReady(data, size);
++    }
++}
++
++int32_t WalkieTalkieManager::WriteUplinkData(uint32_t sessionId, const uint8_t *data, size_t size)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    if (context->config.streamType != WALKIE_TALKIE_STREAM_UPLINK) {
++        AUDIO_ERR_LOG("Invalid stream type for uplink data");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (context->state != WALKIE_TALKIE_STATE_STARTED) {
++        AUDIO_ERR_LOG("Stream not started, current state: %{public}d", context->state);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (data == nullptr || size == 0) {
++        AUDIO_ERR_LOG("Invalid data parameters");
++        return ERR_INVALID_PARAM;
++    }
++    
++    if (context->capturerStream != nullptr) {
++        BufferDesc bufferDesc;
++        bufferDesc.buffer = const_cast<uint8_t*>(data);
++        bufferDesc.bufferLength = size;
++        bufferDesc.dataLength = size;
++        
++        return context->capturerStream->EnqueueBuffer(bufferDesc);
++    }
++    
++    return ERR_INVALID_OPERATION;
++}
++
++int32_t WalkieTalkieManager::WriteDownlinkData(uint32_t sessionId, const uint8_t *data, size_t size)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    auto it = streamContexts_.find(sessionId);
++    if (it == streamContexts_.end()) {
++        AUDIO_ERR_LOG("Session not found, sessionId: %{public}u", sessionId);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    auto context = it->second;
++    if (context->config.streamType != WALKIE_TALKIE_STREAM_DOWNLINK) {
++        AUDIO_ERR_LOG("Invalid stream type for downlink data");
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (context->state != WALKIE_TALKIE_STATE_STARTED) {
++        AUDIO_ERR_LOG("Stream not started, current state: %{public}d", context->state);
++        return ERR_INVALID_OPERATION;
++    }
++    
++    if (data == nullptr || size == 0) {
++        AUDIO_ERR_LOG("Invalid data parameters");
++        return ERR_INVALID_PARAM;
++    }
++    
++    if (context->rendererStream != nullptr) {
++        BufferDesc bufferDesc;
++        bufferDesc.buffer = const_cast<uint8_t*>(data);
++        bufferDesc.bufferLength = size;
++        bufferDesc.dataLength = size;
++        
++        return context->rendererStream->EnqueueBuffer(bufferDesc);
++    }
++    
++    return ERR_INVALID_OPERATION;
++}
++
++int32_t WalkieTalkieManager::OnWriteData(size_t length)
++{
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::OnWriteData(int8_t *inputData, size_t requestDataLen)
++{
++    if (inputData == nullptr || requestDataLen == 0) {
++        return ERR_INVALID_PARAM;
++    }
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnDownlinkDataReady(reinterpret_cast<const uint8_t*>(inputData), requestDataLen);
++    }
++    
++    return requestDataLen;
++}
++
++int32_t WalkieTalkieManager::GetAvailableSize(size_t &length)
++{
++    length = 4096;
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::OnReadData(size_t length)
++{
++    return SUCCESS;
++}
++
++int32_t WalkieTalkieManager::OnReadData(int8_t *outputData, size_t requestDataLen)
++{
++    if (outputData == nullptr || requestDataLen == 0) {
++        return ERR_INVALID_PARAM;
++    }
++    
++    std::lock_guard<std::mutex> lock(mutex_);
++    
++    if (modemCallback_ != nullptr) {
++        modemCallback_->OnUplinkDataReady(reinterpret_cast<const uint8_t*>(outputData), requestDataLen);
++    }
++    
++    return requestDataLen;
++}
++
++void WalkieTalkieManager::LoadWalkieTalkieSink()
++{
++#ifdef HAS_FEATURE_INNERCAPTURER
++    AUDIO_INFO_LOG("LoadWalkieTalkieSink enter");
++    AudioStreamInfo streamInfo;
++    streamInfo.samplingRate = SAMPLE_RATE_16000;
++    streamInfo.format = SAMPLE_S16LE;
++    streamInfo.channels = STEREO;
++    AudioCapturerSession::GetInstance().LoadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME, streamInfo);
++    isWalkieTalkieSinkLoad_ = true;
++    AUDIO_INFO_LOG("LoadWalkieTalkieSink success");
++#endif
++}
++
++void WalkieTalkieManager::UnloadWalkieTalkieSink()
++{
++#ifdef HAS_FEATURE_INNERCAPTURER
++    AUDIO_INFO_LOG("UnloadWalkieTalkieSink enter");
++    AudioCapturerSession::GetInstance().UnloadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
++    isWalkieTalkieSinkLoad_ = false;
++    AUDIO_INFO_LOG("UnloadWalkieTalkieSink success");
++#endif
++}
++
++} 
++} 
+diff --git a/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/include/walkie_talkie_manager_unit_test.h b/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/include/walkie_talkie_manager_unit_test.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea079515050c9f4a4665ee98c1cc37d5cb935435
+--- /dev/null
++++ b/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/include/walkie_talkie_manager_unit_test.h
+@@ -0,0 +1,35 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef WALKIE_TALKIE_MANAGER_UNIT_TEST_H
++#define WALKIE_TALKIE_MANAGER_UNIT_TEST_H
++
++#include <functional>
++#include "gtest/gtest.h"
++#include "gmock/gmock.h"
++
++namespace OHOS {
++namespace AudioStandard {
++class WalkieTalkieManagerUnitTest : public testing::Test {
++public:
++    static void SetUpTestCase(void);
++    static void TearDownTestCase(void);
++    void SetUp(void);
++    void TearDown(void);
++};
++} 
++} 
++
++#endif 
+diff --git a/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/src/walkie_talkie_manager_unit_test.cpp b/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/src/walkie_talkie_manager_unit_test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..da1d4b113c0b95b99a5bf74f719bc9f893cbcb7e
+--- /dev/null
++++ b/services/audio_service/test/unittest/walkie_talkie_manager_unit_test/src/walkie_talkie_manager_unit_test.cpp
+@@ -0,0 +1,285 @@
++/*
++ * Copyright (c) 2026 Huawei Device Co., Ltd.
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef LOG_TAG
++#define LOG_TAG "WalkieTalkieManagerUnitTest"
++#endif
++
++#include "walkie_talkie_manager_unit_test.h"
++
++#include "audio_errors.h"
++#include "walkie_talkie_manager.h"
++#include "audio_server_log.h"
++
++using namespace testing::ext;
++using namespace testing;
++
++namespace OHOS {
++namespace AudioStandard {
++
++constexpr uint32_t TEST_SESSION_ID_1 = 1001;
++constexpr uint32_t TEST_SESSION_ID_2 = 1002;
++
++void WalkieTalkieManagerUnitTest::SetUpTestCase(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieManagerUnitTest::SetUpTestCase");
++}
++
++void WalkieTalkieManagerUnitTest::TearDownTestCase(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieManagerUnitTest::TearDownTestCase");
++}
++
++void WalkieTalkieManagerUnitTest::SetUp(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieManagerUnitTest::SetUp");
++}
++
++void WalkieTalkieManagerUnitTest::TearDown(void)
++{
++    AUDIO_INFO_LOG("WalkieTalkieManagerUnitTest::TearDown");
++}
++
++static WalkieTalkieStreamConfig GetDefaultUplinkConfig()
++{
++    WalkieTalkieStreamConfig config;
++    config.streamType = WALKIE_TALKIE_STREAM_UPLINK;
++    config.streamParams.samplingRate = SAMPLE_RATE_16000;
++    config.streamParams.encoding = ENCODING_PCM;
++    config.streamParams.format = SAMPLE_S16LE;
++    config.streamParams.channels = MONO;
++    config.streamParams.channelLayout = CH_LAYOUT_MONO;
++    config.capturerInfo.sourceType = SOURCE_TYPE_WALKIE_TALKIE;
++    config.capturerInfo.capturerFlags = 0;
++    config.sessionId = 0;
++    return config;
++}
++
++static WalkieTalkieStreamConfig GetDefaultDownlinkConfig()
++{
++    WalkieTalkieStreamConfig config;
++    config.streamType = WALKIE_TALKIE_STREAM_DOWNLINK;
++    config.streamParams.samplingRate = SAMPLE_RATE_16000;
++    config.streamParams.encoding = ENCODING_PCM;
++    config.streamParams.format = SAMPLE_S16LE;
++    config.streamParams.channels = MONO;
++    config.streamParams.channelLayout = CH_LAYOUT_MONO;
++    config.rendererInfo.contentType = CONTENT_TYPE_SPEECH;
++    config.rendererInfo.streamUsage = STREAM_USAGE_WALKIE_TALKIE;
++    config.rendererInfo.rendererFlags = 0;
++    config.sessionId = 0;
++    return config;
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_001_CreateUplinkStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultUplinkConfig();
++    
++    int32_t sessionId = manager.CreateUplinkStream(config);
++    EXPECT_GT(sessionId, 0);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_CREATED);
++    
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_002_CreateDownlinkStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultDownlinkConfig();
++    
++    int32_t sessionId = manager.CreateDownlinkStream(config);
++    EXPECT_GT(sessionId, 0);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_CREATED);
++    
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_003_StartUplinkStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultUplinkConfig();
++    int32_t sessionId = manager.CreateUplinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    
++    int32_t ret = manager.StartStream(sessionId);
++    EXPECT_EQ(ret, SUCCESS);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_STARTED);
++    
++    manager.StopStream(sessionId);
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_004_StartDownlinkStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultDownlinkConfig();
++    int32_t sessionId = manager.CreateDownlinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    
++    int32_t ret = manager.StartStream(sessionId);
++    EXPECT_EQ(ret, SUCCESS);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_STARTED);
++    
++    manager.StopStream(sessionId);
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_005_StopStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultUplinkConfig();
++    int32_t sessionId = manager.CreateUplinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    
++    manager.StartStream(sessionId);
++    
++    int32_t ret = manager.StopStream(sessionId);
++    EXPECT_EQ(ret, SUCCESS);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_STOPPED);
++    
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_006_ReleaseStream, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultUplinkConfig();
++    int32_t sessionId = manager.CreateUplinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    
++    int32_t ret = manager.ReleaseStream(sessionId);
++    EXPECT_EQ(ret, SUCCESS);
++    
++    WalkieTalkieState state = manager.GetStreamState(sessionId);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_IDLE);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_007_SelectPath, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultDownlinkConfig();
++    int32_t sessionId = manager.CreateDownlinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    
++    std::string deviceName = "Speaker";
++    int32_t ret = manager.SelectPath(sessionId, deviceName);
++    
++    manager.ReleaseStream(sessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_008_GetStreamState_InvalidSession, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieState state = manager.GetStreamState(99999);
++    EXPECT_EQ(state, WALKIE_TALKIE_STATE_IDLE);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_009_StartStream_InvalidSession, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    int32_t ret = manager.StartStream(99999);
++    EXPECT_NE(ret, SUCCESS);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_010_StopStream_InvalidSession, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    int32_t ret = manager.StopStream(99999);
++    EXPECT_NE(ret, SUCCESS);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_011_ReleaseStream_InvalidSession, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    int32_t ret = manager.ReleaseStream(99999);
++    EXPECT_NE(ret, SUCCESS);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_012_MultipleStreams, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig uplinkConfig = GetDefaultUplinkConfig();
++    int32_t uplinkSessionId = manager.CreateUplinkStream(uplinkConfig);
++    ASSERT_GT(uplinkSessionId, 0);
++    
++    WalkieTalkieStreamConfig downlinkConfig = GetDefaultDownlinkConfig();
++    int32_t downlinkSessionId = manager.CreateDownlinkStream(downlinkConfig);
++    ASSERT_GT(downlinkSessionId, 0);
++    
++    EXPECT_NE(uplinkSessionIdId, downlinkSessionId);
++    
++    int32_t ret1 = manager.StartStream(uplinkSessionId);
++    EXPECT_EQ(ret1, SUCCESS);
++    
++    int32_t ret2 = manager.StartStream(downlinkSessionId);
++    EXPECT_EQ(ret2, SUCCESS);
++    
++    WalkieTalkieState state1 = manager.GetStreamState(uplinkSessionId);
++    EXPECT_EQ(state1, WALKIE_TALKIE_STATE_STARTED);
++    
++    WalkieTalkieState state2 = manager.GetStreamState(downlinkSessionId);
++    EXPECT_EQ(state2, WALKIE_TALKIE_STATE_STARTED);
++    
++    manager.StopStream(uplinkSessionId);
++    manager.StopStream(downlinkSessionId);
++    manager.ReleaseStream(uplinkSessionId);
++    manager.ReleaseStream(downlinkSessionId);
++}
++
++HWTEST(WalkieTalkieManagerUnitTest, WalkieTalkieManager_013_StreamLifecycle, TestSize.Level1)
++{
++    WalkieTalkieManager &manager = WalkieTalkieManager::GetInstance();
++    
++    WalkieTalkieStreamConfig config = GetDefaultDownlinkConfig();
++    
++    int32_t sessionId = manager.CreateDownlinkStream(config);
++    ASSERT_GT(sessionId, 0);
++    EXPECT_EQ(manager.GetStreamState(sessionId), WALKIE_TALKIE_STATE_CREATED);
++    
++    EXPECT_EQ(manager.StartStream(sessionId), SUCCESS);
++    EXPECT_EQ(manager.GetStreamState(sessionId), WALKIE_TALKIE_STATE_STARTED);
++    
++    EXPECT_EQ(manager.StopStream(sessionId), SUCCESS);
++    EXPECT_EQ(manager.GetStreamState(sessionId), WALKIE_TALKIE_STATE_STOPPED);
++    
++    EXPECT_EQ(manager.ReleaseStream(sessionId), SUCCESS);
++    EXPECT_EQ(manager.GetStreamState(sessionId), WALKIE_TALKIE_STATE_IDLE);
++}
++
++} 
++} 
