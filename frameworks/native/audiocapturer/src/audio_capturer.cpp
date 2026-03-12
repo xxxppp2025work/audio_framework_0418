@@ -90,6 +90,8 @@ AudioCapturerPrivate::~AudioCapturerPrivate()
         audioStateChangeCallback_->HandleCapturerDestructor();
     }
     DumpFileUtil::CloseDumpFile(&dumpFile_);
+    DumpFileUtil::CloseDumpFile(&dumpMicInFile_);
+    DumpFileUtil::CloseDumpFile(&dumpEcFile_);
 }
 
 std::unique_ptr<AudioCapturer> AudioCapturer::Create(AudioStreamType audioStreamType)
@@ -403,6 +405,22 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
     std::string dumpFileName = std::to_string(sessionID_) + "_" + std::to_string(params.samplingRate) + "_" +
         std::to_string(params.audioChannel) + "_" + std::to_string(params.audioSampleFormat) + "_cap_client_out.pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpFileName, &dumpFile_);
+    if (capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (audioStreamParams.micInChannels > CHANNEL_UNKNOW) {
+            std::string micInDumpFileName = std::to_string(sessionID_) + "_" +
+                std::to_string(audioStreamParams.micInSamplingRate) + "_" +
+                std::to_string(audioStreamParams.micInChannels) + "_" +
+                std::to_string(audioStreamParams.micInFormat) + "_cap_client_micin_out.pcm";
+            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, micInDumpFileName, &dumpMicInFile_);
+        }
+        if (audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
+            std::string ecDumpFileName = std::to_string(sessionID_) + "_" +
+                std::to_string(audioStreamParams.ecSamplingRate) + "_" +
+                std::to_string(audioStreamParams.ecChannels) + "_" +
+                std::to_string(audioStreamParams.ecFormat) + "_cap_client_ec_out.pcm";
+            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, ecDumpFileName, &dumpEcFile_);
+        }
+    }
 
     ret = InitInputDeviceChangeCallback();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Init input device change callback failed");
@@ -1379,6 +1397,12 @@ int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc
     processBufDesc.dataLength = processBufSize;
     micInBufDesc.dataLength = micInBufSize;
     ecBufferDesc.dataLength = ecBufSize;
+    if (micInBufSize > 0) {
+        DumpFileUtil::WriteDumpFile(dumpMicInFile_, static_cast<void *>(micInBufDesc.buffer), micInBufSize);
+    }
+    if (ecBufSize > 0) {
+        DumpFileUtil::WriteDumpFile(dumpEcFile_, static_cast<void *>(ecBufferDesc.buffer), ecBufSize);
+    }
     return SUCCESS;
 }
 
