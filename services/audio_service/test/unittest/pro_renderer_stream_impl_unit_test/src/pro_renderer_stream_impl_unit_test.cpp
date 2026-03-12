@@ -1792,6 +1792,7 @@ HWTEST(ProRendererStreamImplUnitTest, Peek_005, TestSize.Level1)
     
     class MockWriteCallback : public IWriteCallback {
     public:
+        ~MockWriteCallback() override = default;
         int32_t OnWriteData(size_t length) override
         {
             return ERR_RENDERER_IN_SERVER_UNDERRUN;
@@ -1831,6 +1832,7 @@ HWTEST(ProRendererStreamImplUnitTest, Peek_006, TestSize.Level1)
     
     class MockWriteCallback : public IWriteCallback {
     public:
+        ~MockWriteCallback() override = default;
         int32_t OnWriteData(size_t length) override
         {
             return ERR_WRITE_BUFFER;

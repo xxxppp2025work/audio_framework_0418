@@ -65,12 +65,6 @@ ohos_unittest("audio_oh_capture_unit_test") {
   deps = [
     "../../../../audiocapturer:audio_capturer",
     "../../../../ohaudio:ohaudio",
-    "../../../../audioutils:audio_utils",
-  ]
-
-  deps = [
-    "../../../../audiocapturer:audio_capturer",
-    "../../../../ohaudio:ohaudio",
   ]
 
   external_deps = [

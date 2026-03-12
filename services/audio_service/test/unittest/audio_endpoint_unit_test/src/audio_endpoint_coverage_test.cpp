@@ -13,14 +13,19 @@
  * limitations under the License.
  */
 
-#include "audio_endpoint_plus_unit_test.h"
+#include "audio_endpoint_unit_test.h"
 #include "audio_endpoint.h"
+#include "audio_endpoint_private.h"
 #include "audio_device_info.h"
 #include "audio_errors.h"
 #include "audio_process_config.h"
 #include "audio_service.h"
 #include "audio_stream_info.h"
 #include "policy_handler.h"
+#include "oh_audio_buffer.h"
+#include "audio_utils.h"
+#include "manager/hdi_adapter_manager.h"
+#include "i_renderer_stream.h"
 
 #include <gtest/gtest.h>
 #include <cstdint>
@@ -393,8 +398,8 @@ HWTEST_F(AudioEndpointUnitTest, RecordPrepareNextLoop_001, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 100;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     
     int64_t wakeUpTime = 0;
     bool result = audioEndpointInner->RecordPrepareNextLoop(0, wakeUpTime);
@@ -407,8 +412,8 @@ HWTEST_F(AudioEndpointUnitTest, RecordPrepareNextLoop_002, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 100;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     
     int64_t wakeUpTime = 0;
     bool result = audioEndpointInner->RecordPrepareNextLoop(0, wakeUpTime);
@@ -421,8 +426,8 @@ HWTEST_F(AudioEndpointUnitTest, PrepareNextLoop_001, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 100;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     
     int64_t wakeUpTime = 0;
     std::function<void()> moveClientIndex;
@@ -436,8 +441,8 @@ HWTEST_F(AudioEndpointUnitTest, CheckSyncInfo_001, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 0;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     
     audioEndpointInner->CheckSyncInfo(100);
 }
@@ -448,8 +453,8 @@ HWTEST_F(AudioEndpointUnitTest, CheckSyncInfo_002, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 100;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     audioEndpointInner->dstAudioBuffer_->SetSyncReadFrame(50);
     
     audioEndpointInner->CheckSyncInfo(100);
@@ -461,8 +466,8 @@ HWTEST_F(AudioEndpointUnitTest, RecordCheckSyncInfo_001, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 0;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     
     audioEndpointInner->RecordCheckSyncInfo(100);
 }
@@ -473,8 +478,8 @@ HWTEST_F(AudioEndpointUnitTest, RecordCheckSyncInfo_002, TestSize.Level1)
     audioEndpointInner->dstSpanSizeInframe_ = 100;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(AUDIO_SERVER_SHARED, 
         1000, 100, 4);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = 
-        std::make_shared<BasicBufferInfo>().get();
+    BasicBufferInfo basicBufferInfo;
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = &basicBufferInfo;
     audioEndpointInner->dstAudioBuffer_->SetSyncWriteFrame(50);
     
     audioEndpointInner->RecordCheckSyncInfo(100);
@@ -485,7 +490,7 @@ HWTEST_F(AudioEndpointUnitTest, IsDualStream_001, TestSize.Level1)
     auto audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
     
     CaptureInfo capInfo;
-    capInfo.dualDeviceName = std::optional<std::string>("dual_device");
+    capInfo.dualDeviceName = std::optional<std::string>{"dual_device"};
     
     bool result = audioEndpointInner->IsDualStream(capInfo);
     EXPECT_TRUE(result);
@@ -849,7 +854,7 @@ HWTEST_F(AudioEndpointUnitTest, WaitAllProcessReady_003, TestSize.Level1)
     
     uint64_t curWritePos = 100;
     int64_t sleepTime = 100000000000;
-    audioEndpointInner->readTimeModel_.timeInNano_ = ClockTime::GetCurNano() + sleepTime;
+    audioEndpointInner->timeInNano_.store(ClockTime::GetCurNano() + sleepTime);
     
     audioEndpointInner->WaitAllProcessReady(curWritePos);
 }

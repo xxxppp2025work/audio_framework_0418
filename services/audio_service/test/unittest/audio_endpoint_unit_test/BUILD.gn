@@ -40,6 +40,14 @@ ohos_unittest("audio_endpoint_unit_test") {
     "../../../../../services/audio_service/server/include",
     "../../../../../services/audio_service/server/src",
     "../../../../../services/audio_policy/client/include",
+    "../../../../../services/audio_service/client/include",
+    "../../../../../interfaces/inner_api/native/audiomanager/include",
+    "../../../../../frameworks/native/audiopolicy/include",
+    "../../../../../frameworks/native/playbackcapturer/include",
+    "../../../../../frameworks/native/audioschedule/include",
+    "../../../../../frameworks/native/hdiadapter_new/include",
+    "../../../../../frameworks/native/audioclock/include",
+    "../../../../../services/audio_engine/manager/include",
   ]
 
   configs = [ "../../../../../services/audio_service:audio_service_config" ]

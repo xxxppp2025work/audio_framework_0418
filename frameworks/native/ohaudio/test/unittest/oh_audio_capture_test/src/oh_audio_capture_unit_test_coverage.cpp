@@ -54,9 +54,6 @@ HWTEST(OHAudioCaptureUnitTest, OH_AudioCapturer_GetFastStatus_003, TestSize.Leve
     OH_AudioStreamBuilder_Destroy(builder);
 }
 
-}  // namespace AudioStandard
-}  // namespace OHOS
-
 HWTEST(OHAudioCaptureUnitTest, OH_AudioCapturer_GetChannelCount_001, TestSize.Level0)
 {
     int32_t channelCount = 0;

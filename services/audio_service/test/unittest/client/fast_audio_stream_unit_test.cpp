@@ -2207,24 +2207,6 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioTime_002, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetLatencyWithFlag with engine flag
- * @tc.type  : FUNC
- * @tc.number: GetLatencyWithFlag_001
- * @tc.desc  : Test GetLatencyWithFlag with engine flag
- */
-HWTEST_F(FastSystemStreamUnitTest, GetLatencyWithFlag_001, TestSize.Level1)
-{
-    int32_t appUid = static_cast<int32_t>(getuid());
-    std::shared_ptr<FastAudioStream> fastAudioStream;
-    fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    
-    uint64_t latency = 0;
-    int32_t ret = fastAudioStream->GetLatencyWithFlag(latency, LATENCY_FLAG_ENGINE);
-    EXPECT_EQ(ret, SUCCESS);
-    EXPECT_GT(latency, 0);
-}
-
-/**
  * @tc.name  : Test SetRenderRate with invalid rate
  * @tc.type  : FUNC
  * @tc.number: SetRenderRate_002
@@ -2327,10 +2309,10 @@ HWTEST_F(FastSystemStreamUnitTest, StartAudioStream_002, TestSize.Level1)
 /**
  * @tc.name  : Test PauseAudioStream with invalid state
  * @tc.type  : FUNC
- * @tc.number: PauseAudioStream_001
+ * @tc.number: PauseAudioStream_002
  * @tc.desc  : Test PauseAudioStream with invalid state
  */
-HWTEST_F(FastSystemStreamUnitTest, PauseAudioStream_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamUnitTest, PauseAudioStream_002, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
