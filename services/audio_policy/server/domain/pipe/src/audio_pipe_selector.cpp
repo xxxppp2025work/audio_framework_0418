@@ -651,8 +651,10 @@ void AudioPipeSelector::AdjustConcedeActionByStatus(std::shared_ptr<AudioStreamD
         (action == CONCEDE_INCOMING) ? existingStream : incomingStream;
 
     bool isStreamInSwitch = AudioPipeManager::GetPipeManager()->IsSwitchStreamExist(targetStream->sessionId_);
+    bool isIncomingStreamIsLoopback = incomingStream->capturerInfo_.isLoopback ||
+        incomingStream->rendererInfo_.isLoopback;
     // Stream is in persistenly pasued state, unrelated to trigger recreation.
-    if (targetStream->streamStatus_ != STREAM_STATUS_STARTED && !isStreamInSwitch) {
+    if (targetStream->streamStatus_ != STREAM_STATUS_STARTED && !isStreamInSwitch && !isIncomingStreamIsLoopback) {
         action = (action == CONCEDE_EXISTING) ? CONCEDE_INCOMING : CONCEDE_EXISTING;
         AUDIO_INFO_LOG("[AdjustConcedeActionByStatus] sessionId_: %{public}u, streamStatus_: %{public}u,"
             " isStreamInSwitch: %{public}d, action: %{public}d", targetStream->sessionId_,
