@@ -138,6 +138,20 @@ void AudioRoutingManagerImpl::UnexcludeOutputDevicesWithUsageAndDevices(DeviceUs
     }
 }
 
+void AudioRoutingManagerImpl::DeclareDeviceTypesCompatibility(array_view<DeviceType> deviceTypes)
+{
+    std::vector<OHOS::AudioStandard::DeviceType> deviceTypeVector;
+    TaiheParamUtils::GetAudioDeviceTypeVector(deviceTypeVector, deviceTypes);
+
+    if (audioRoutingMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioRoutingMngr_ is nullptr");
+        return;
+    }
+    if (audioRoutingMngr_->SetDeclaredDeviceTypes(deviceTypeVector) != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERROR_INVALID_PARAM, "SetCompatibleDeviceTypes failed");
+    }
+}
+
 void AudioRoutingManagerImpl::UnexcludeOutputDevicesWithUsage(DeviceUsage usage)
 {
     int32_t deviceUsage = usage.get_value();
