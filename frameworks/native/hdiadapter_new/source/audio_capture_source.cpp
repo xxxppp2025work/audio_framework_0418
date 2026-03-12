@@ -463,11 +463,22 @@ void AudioCaptureSource::SetReplyBytesEc(FrameDesc *fdescEc, uint64_t &replyByte
 void AudioCaptureSource::ProcessEcFrame(FrameDesc *fdescEc, uint64_t &replyBytesEc, AudioCaptureFrameInfo &frameInfo)
 {
     CHECK_AND_RETURN(frameInfo.frameEc != nullptr);
-    if (memcpy_s(fdescEc->frame, fdescEc->frameLen, frameInfo.frameEc, fdescEc->frameLen) != EOK) {
+    SetReplyBytesEc(fdescEc, replyBytesEc, frameInfo);
+    uint64_t copyLen = replyBytesEc < fdescEc->frameLen ? replyBytesEc : fdescEc->frameLen;
+    if (copyLen == 0) {
+        AUDIO_WARNING_LOG("ec dump skip, copyLen is 0, sourceType:%{public}d, frameInfo.replyBytesEc:%{public}" PRIu64
+            ", frameLen:%{public}" PRIu64, attr_.sourceType, frameInfo.replyBytesEc, fdescEc->frameLen);
+        return;
+    }
+    if (copyLen != replyBytesEc) {
+        AUDIO_WARNING_LOG("ec copyLen clamp, replyBytesEc:%{public}" PRIu64 ", frameLen:%{public}" PRIu64,
+            replyBytesEc, fdescEc->frameLen);
+        replyBytesEc = copyLen;
+    }
+    if (memcpy_s(fdescEc->frame, fdescEc->frameLen, frameInfo.frameEc, copyLen) != EOK) {
         AUDIO_ERR_LOG("copy desc ec fail");
     } else {
-        HdiDfxUtils::DumpData(fdescEc->frame, replyBytesEc, ecDumpFile_, ecDumpFileName_);
-        SetReplyBytesEc(fdescEc, replyBytesEc, frameInfo);
+        HdiDfxUtils::DumpData(fdescEc->frame, copyLen, ecDumpFile_, ecDumpFileName_);
     }
 }
 
