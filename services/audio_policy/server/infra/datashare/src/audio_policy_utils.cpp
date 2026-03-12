@@ -47,6 +47,10 @@ static const char* SETTINGS_DATA_BASE_URI =
 static const char* SETTINGS_DATA_EXT_URI = "datashare:///com.ohos.settingsdata.DataAbility";
 static const char* AUDIO_SERVICE_PKG = "audio_manager_service";
 static const std::string NEARLINK_LIST = "audio_nearlink_list";
+static const std::map<DeviceType, std::string> UNSUPPORT_LIST = {
+    {DEVICE_TYPE_NEARLINK, "nearlink_unsupport_list"},
+    {DEVICE_TYPE_USB_ARM_HEADSET, "usb_arm_headset_unsupport_list"},
+};
 
 std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_SPEAKER, TYPE_PRIMARY},
@@ -65,6 +69,11 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_UNPROCESS_MIC, TYPE_PRIMARY},
     {PRIMARY_VOICE_RECOGNITION_MIC, TYPE_PRIMARY},
     {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
+};
+
+std::set<DeviceType> AudioPolicyUtils::needDeclaredDevices = {
+    DEVICE_TYPE_NEARLINK,
+    DEVICE_TYPE_USB_ARM_HEADSET,
 };
 
 static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
@@ -883,18 +892,45 @@ int32_t AudioPolicyUtils::SetQueryBundleNameListCallback(const sptr<IRemoteObjec
     return SUCCESS;
 }
 
-bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, const std::string &listType)
+bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, DeviceType deviceType)
 {
     bool isBundleNameExist = false;
+    std::string listType = UNSUPPORT_LIST[deviceType];
     CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, false, "queryBundleNameListCallback_ is nullptr");
     queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, listType, isBundleNameExist);
     return isBundleNameExist;
 }
 
-bool AudioPolicyUtils::IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission)
+void AudioPolicyUtils::SetDeclaredDeviceTypes(const std::string &bundleName,
+    const std::vector<DeviceType> &deviceTypeVector)
 {
+    std::unique_lock lock(setDeclaredDevicesMutex_);
+    auto &declaredDeviceTypeSet = alreadyDeclaredDevicesByApp_[bundleName];
+    std::string deviceTypeLog = "";
+    for (auto deviceType : deviceTypeVector) {
+        if (needDeclaredDevices.count(deviceType)) {
+            declaredDeviceTypeSet.insert(deviceType);
+            deviceTypeLog += std::to_string(static_cast<int>(deviceType)) + " ";
+        }
+    }
+    AUDIO_INFO_LOG("bundle name: %{public}s, declare supported devicetype: %{public}s", bundleName.c_str(),
+        deviceTypeLog.c_str());
+}
+
+bool AudioPolicyUtils::IsDeclaredByApp(const std::string &bundleName, DeviceType deviceType)
+{
+    std::shared_lock lock(setDeclaredDevicesMutex_);
+    auto ptr = alreadyDeclaredDevicesByApp_.find(bundleName);
+    CHECK_AND_RETURN_RET_LOG(ptr != nullptr, false, "bundle name: %{public}s, not find related declared devicetype set",
+        bundleName);
+    return ptr->count(deviceType);
+}
+
+bool AudioPolicyUtils::IsSupportedDevice(const std::string &bundleName, DeviceType deviceType, bool hasSystemPermission)
+{
+    CHECK_AND_RETURN_RET(needDeclaredDevices.count(deviceType), true);
     return hasSystemPermission ||
-        (apiVersion >= NEARLINK_API_VERSION && !IsBundleNameInList(bundleName, NEARLINK_LIST));
+        (IsDeclaredByApp(bundleName, deviceType) && !IsBundleNameInList(bundleName, deviceType));
 }
 
 bool AudioPolicyUtils::IsWirelessDevice(DeviceType deviceType)
