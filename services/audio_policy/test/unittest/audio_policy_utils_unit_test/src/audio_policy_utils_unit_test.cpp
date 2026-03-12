@@ -436,10 +436,10 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_016, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test IsSupportedNearlink API
+ * @tc.name  : Test IsSupportedDevice API
  * @tc.type  : FUNC
  * @tc.number: AudioPolicyUtilsUnitTest_017
- * @tc.desc  : Test IsSupportedNearlink with system permission
+ * @tc.desc  : Test IsSupportedDevice with system permission
  */
 HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_017, TestSize.Level1)
 {
@@ -451,15 +451,16 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_017, TestSize.Level1)
     bool hasSystemPermission = true;
     int32_t apiVersion = 0;
 
-    int32_t ret = audioPolicyUtilsTest_->IsSupportedNearlink(bundleName, apiVersion, hasSystemPermission);
+    int32_t ret = audioPolicyUtilsTest_->IsSupportedDevice(bundleName, DEVICE_TYPE_NEARLINK, apiVersion,
+        hasSystemPermission);
     EXPECT_EQ(ret, true);
 }
 
 /**
- * @tc.name  : Test IsSupportedNearlink API
+ * @tc.name  : Test IsSupportedDevice API
  * @tc.type  : FUNC
  * @tc.number: AudioPolicyUtilsUnitTest_018
- * @tc.desc  : Test IsSupportedNearlink without system permission.
+ * @tc.desc  : Test IsSupportedDevice without system permission.
  */
 HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_018, TestSize.Level1)
 {
@@ -471,15 +472,16 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_018, TestSize.Level1)
     bool hasSystemPermission = false;
     int32_t apiVersion = 0;
 
-    int32_t ret = audioPolicyUtilsTest_->IsSupportedNearlink(bundleName, apiVersion, hasSystemPermission);
+    int32_t ret = audioPolicyUtilsTest_->IsSupportedDevice(bundleName, DEVICE_TYPE_NEARLINK, apiVersion,
+        hasSystemPermission);
     EXPECT_EQ(ret, false);
 }
 
 /**
- * @tc.name  : Test IsSupportedNearlink API
+ * @tc.name  : Test IsSupportedDevice API
  * @tc.type  : FUNC
- * @tc.number: AudioPolicyUtilsUnitTest_019
- * @tc.desc  : Test IsSupportedNearlink without system permission with 20 api.
+ * @tc.number: AudioPolicyUtilsUnitTest_019-1
+ * @tc.desc  : Test IsSupportedDevice without system permission without being declared by app with 20 api.
  */
 HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_019, TestSize.Level1)
 {
@@ -491,10 +493,31 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_019, TestSize.Level1)
     bool hasSystemPermission = false;
     int32_t apiVersion = 20;
 
-    int32_t ret = audioPolicyUtilsTest_->IsSupportedNearlink(bundleName, apiVersion, hasSystemPermission);
-    EXPECT_EQ(ret, true);
+    int32_t ret = audioPolicyUtilsTest_->IsSupportedDevice(bundleName, DEVICE_TYPE_NEARLINK, apiVersion,
+        hasSystemPermission);
+    EXPECT_EQ(ret, false);
 }
 
+/**
+ * @tc.name  : Test IsSupportedDevice API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_019-2
+ * @tc.desc  : Test IsSupportedDevice without system permission with being declared by app with 20 api.
+ */
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_019, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    std::string bundleName = "com.ohos.test";
+    bool hasSystemPermission = false;
+    int32_t apiVersion = 20;
+    audioPolicyUtilsTest_->SetDeclaredDeviceTypes(bundleName, {DEVICE_TYPE_NEARLINK});
+    int32_t ret = audioPolicyUtilsTest_->IsSupportedDevice(bundleName, DEVICE_TYPE_NEARLINK, apiVersion,
+        hasSystemPermission);
+    EXPECT_EQ(ret, true);
+}
 /**
  * @tc.name  : Test IsWirelessDevice API
  * @tc.type  : FUNC

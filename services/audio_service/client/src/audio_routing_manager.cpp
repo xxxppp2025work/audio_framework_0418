@@ -46,6 +46,11 @@ int32_t AudioRoutingManager::GetPreferredInputDeviceForCapturerInfo(AudioCapture
     return AudioRoutingClientManager::GetInstance().GetPreferredInputDeviceForCapturerInfo(captureInfo, desc);
 }
 
+void AudioRoutingManager::SetDeclaredDeviceTypes(std::vector<DeviceType> deviceTypeVector)
+{
+    AudioRoutingClientManager::GetInstance().SetDeclaredDeviceTypes(deviceTypeVector);
+}
+
 RecommendInputDevices AudioRoutingManager::GetRecommendInputDevices(
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
 {

@@ -200,6 +200,16 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyManager::GetPrefe
     return deviceInfo;
 }
 
+void AudioPolicyManager::SetDeclaredDeviceTypes(std::vector<DeviceType> &deviceTypeVector)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    if (gsp == nullptr) {
+        AUDIO_ERR_LOG("audio policy manager proxy is NULL.");
+        return;
+    }
+    gsp->SetDeclaredDeviceTypes(deviceTypeVector);
+}
+
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyManager::GetOutputDevice(
     sptr<AudioRendererFilter> audioRendererFilter)
 {
