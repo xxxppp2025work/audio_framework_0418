@@ -100,13 +100,9 @@ static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSamp
     return frameCount > 0;
 }
 
-static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample,
-    uint32_t micInChannelCount)
+static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample)
 {
     if (src == nullptr || dst == nullptr || frameLen == 0 || bytesPerSample == 0) {
-        return false;
-    }
-    if (micInChannelCount != MICIN_CHANNEL_COUNT) {
         return false;
     }
 
@@ -121,27 +117,10 @@ static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, cha
     const uint8_t *rawBase = reinterpret_cast<const uint8_t *>(src);
     const uint8_t *micInBase = rawBase + frameCount * rawFrameSize;
     uint8_t *dstBase = reinterpret_cast<uint8_t *>(dst);
-
-    // Keep the same per-frame concat order used by HpaeSourceInputNode::ConCatMicEcAndPushData.
     for (size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex) {
-        const size_t frameStart = frameIndex * outputFrameSize;
-        const size_t rawFrameStart = frameIndex * rawFrameSize;
-        const size_t micInFrameStart = frameIndex * micInFrameSize;
-        for (uint32_t rawChannel = 0; rawChannel < RAW_CHANNEL_COUNT; ++rawChannel) {
-            const size_t destOffset = frameStart + static_cast<size_t>(rawChannel) * bytesPerSample;
-            const size_t srcOffset = rawFrameStart + static_cast<size_t>(rawChannel) * bytesPerSample;
-            if (memcpy_s(dstBase + destOffset, bytesPerSample, rawBase + srcOffset, bytesPerSample) != EOK) {
-                return false;
-            }
-        }
-        for (uint32_t micInChannel = 0; micInChannel < MICIN_CHANNEL_COUNT; ++micInChannel) {
-            const size_t destOffset = frameStart +
-                (static_cast<size_t>(RAW_CHANNEL_COUNT) + micInChannel) * bytesPerSample;
-            const size_t srcOffset = micInFrameStart + static_cast<size_t>(micInChannel) * bytesPerSample;
-            if (memcpy_s(dstBase + destOffset, bytesPerSample, micInBase + srcOffset, bytesPerSample) != EOK) {
-                return false;
-            }
-        }
+        std::memcpy(dstBase + frameIndex * outputFrameSize, rawBase + frameIndex * rawFrameSize, rawFrameSize);
+        std::memcpy(dstBase + frameIndex * outputFrameSize + rawFrameSize,
+            micInBase + frameIndex * micInFrameSize, micInFrameSize);
     }
     return true;
 }
@@ -543,8 +522,7 @@ void AudioCaptureSource::ProcessCapFrame(FrameDesc *fdesc, uint64_t &replyBytes,
             return;
         }
         size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
-        bool interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample,
-            attr_.channel);
+        bool interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample);
         if (!interleaved) {
             replyBytes = 0;
             AUDIO_ERR_LOG("voice recognition interleave failed, capLen:%{public}" PRIu64
