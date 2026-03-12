@@ -464,17 +464,17 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
     if (clientInfo_ && !IsAudioDeviceDescriptor()) {
         return MarshallingToDeviceInfo(parcel, clientInfo_.value().hasBTPermission_,
             clientInfo_.value().hasSystemPermission_, clientInfo_.value().apiVersion_,
-            clientInfo_.value().isSupportedNearlink_);
+            clientInfo_.value().isSupportedDevice_);
     }
 
     int32_t apiVersion = 0;
-    bool isSupportedNearlink = true;
+    bool isSupportedDevice = true;
     if (clientInfo_) {
         apiVersion = clientInfo_.value().apiVersion_;
-        isSupportedNearlink = clientInfo_.value().isSupportedNearlink_;
+        isSupportedDevice = clientInfo_.value().isSupportedDevice_;
     }
     int32_t devType = IsAudioDeviceDescriptor() ?
-        MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink) : deviceType_;
+        MapInternalToExternalDeviceType(apiVersion, isSupportedDevice) : deviceType_;
 
     std::list<AudioStreamInfo> capabilities = capabilities_.empty() ?
         std::list<AudioStreamInfo>{DEFAULT_AUDIO_STREAM_INFO} : capabilities_;
@@ -533,9 +533,9 @@ void AudioDeviceDescriptor::FixApiCompatibility(int apiVersion, DeviceRole devic
 }
 
 bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPermission, bool hasSystemPermission,
-    int32_t apiVersion, bool isSupportedNearlink) const
+    int32_t apiVersion, bool isSupportedDevice) const
 {
-    DeviceType devType = MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink);
+    DeviceType devType = MapInternalToExternalDeviceType(apiVersion, isSupportedDevice);
     int32_t devId = deviceId_;
     std::list<DeviceStreamInfo> streamInfo = audioStreamInfo_;
 
@@ -771,7 +771,7 @@ std::string AudioDeviceDescriptor::GetKey()
     return networkId_ + "_" + std::to_string(deviceType_);
 }
 
-DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedNearlink) const
+DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedDevice) const
 {
     switch (deviceType_) {
         case DEVICE_TYPE_USB_HEADSET:
@@ -790,7 +790,7 @@ DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVer
             return DEVICE_TYPE_BLUETOOTH_A2DP;
         case DEVICE_TYPE_NEARLINK:
         case DEVICE_TYPE_NEARLINK_IN:
-            if (apiVersion < API_VERSION_20 || !isSupportedNearlink) {
+            if (apiVersion < API_VERSION_20 || !isSupportedDevice) {
                 return DEVICE_TYPE_BLUETOOTH_SCO;
             }
             return DEVICE_TYPE_NEARLINK;
