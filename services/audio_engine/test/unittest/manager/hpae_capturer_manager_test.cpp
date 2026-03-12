@@ -1770,6 +1770,52 @@ HWTEST_F(HpaeCapturerManagerTest, TriggerAppsUidUpdate_001, TestSize.Level2)
 }
 
 /*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test SourceTypeVoiceRecognitionConstruct_001
+ */
+HWTEST_F(HpaeCapturerManagerTest, SourceTypeVoiceRecognitionConstruct_001, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    sourceInfo.micInSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.micInFormat = SAMPLE_S16LE;
+    sourceInfo.micInChannels = CHANNEL_4;
+    sourceInfo.ecSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.ecFormat = SAMPLE_S16LE;
+    sourceInfo.ecChannels = CHANNEL_4;
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+    EXPECT_EQ(capturerManager->sourceInfo_.micInSamplingRate, SAMPLE_RATE_16000);
+    EXPECT_EQ(capturerManager->sourceInfo_.micInFormat, SAMPLE_S16LE);
+    EXPECT_EQ(capturerManager->sourceInfo_.micInChannels, CHANNEL_4);
+}
+
+/*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test SourceTypeVoiceRecognitionConstruct_002
+ */
+HWTEST_F(HpaeCapturerManagerTest, SourceTypeVoiceRecognitionConstruct_002, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.micInSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.micInFormat = SAMPLE_S16LE;
+    sourceInfo.micInChannels = CHANNEL_4;
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+    EXPECT_NE(capturerManager->sourceInfo_.micInSamplingRate, SAMPLE_RATE_16000);
+    EXPECT_NE(capturerManager->sourceInfo_.micInFormat, SAMPLE_S16LE);
+    EXPECT_NE(capturerManager->sourceInfo_.micInChannels, CHANNEL_4);
+}
+
+/*
  * tc.name   : Test HpaeCapturerManager UpdateSourceAttr API
  * tc.type   : FUNC
  * tc.number : UpdateSourceAttr_001
@@ -1873,9 +1919,9 @@ HWTEST_F(HpaeCapturerManagerTest, UpdateSourceAttr_004, TestSize.Level1)
  * tc.name   : Test HpaeCapturerManager API
  * tc.type   : FUNC
  * tc.number : HpaeCapturerManagerTest
- * tc.desc   : Test UpdateNodeInfoForRecognition_001
+ * tc.desc   : Test UpdateSourceInputNodeInfoForRecognition_001
  */
-HWTEST_F(HpaeCapturerManagerTest, UpdateNodeInfoForRecognition_001, TestSize.Level1)
+HWTEST_F(HpaeCapturerManagerTest, UpdateSourceInputNodeInfoForRecognition_001, TestSize.Level1)
 {
     HpaeSourceInfo sourceInfo;
     InitSourceInfo(sourceInfo);
@@ -1889,7 +1935,7 @@ HWTEST_F(HpaeCapturerManagerTest, UpdateNodeInfoForRecognition_001, TestSize.Lev
 
     HpaeNodeInfo nodeInfo;
     InitNodeInfo(nodeInfo);
-    capturerManager->UpdateNodeInfoForRecognition(nodeInfo);
+    capturerManager->UpdateSourceInputNodeInfoForRecognition(nodeInfo);
 
     EXPECT_EQ(nodeInfo.channels == (AudioChannel)((uint8_t)sourceInfo.micInChannels + (uint8_t)sourceInfo.channels),
         true);
@@ -1899,9 +1945,9 @@ HWTEST_F(HpaeCapturerManagerTest, UpdateNodeInfoForRecognition_001, TestSize.Lev
  * tc.name   : Test HpaeCapturerManager API
  * tc.type   : FUNC
  * tc.number : HpaeCapturerManagerTest
- * tc.desc   : Test UpdateNodeInfoForRecognition_002
+ * tc.desc   : Test UpdateSourceInputNodeInfoForRecognition_002
  */
-HWTEST_F(HpaeCapturerManagerTest, UpdateNodeInfoForRecognition_002, TestSize.Level1)
+HWTEST_F(HpaeCapturerManagerTest, UpdateSourceInputNodeInfoForRecognition_002, TestSize.Level1)
 {
     HpaeSourceInfo sourceInfo;
     InitSourceInfo(sourceInfo);
@@ -1911,9 +1957,116 @@ HWTEST_F(HpaeCapturerManagerTest, UpdateNodeInfoForRecognition_002, TestSize.Lev
 
     HpaeNodeInfo nodeInfo;
     InitNodeInfo(nodeInfo);
-    capturerManager->UpdateNodeInfoForRecognition(nodeInfo);
+    capturerManager->UpdateSourceInputNodeInfoForRecognition(nodeInfo);
 
     EXPECT_EQ(nodeInfo.channels == STEREO, true);
+}
+
+/*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test UpdateSourceInputNodeInfoForRecognition_003
+ */
+HWTEST_F(HpaeCapturerManagerTest, UpdateSourceInputNodeInfoForRecognition_003, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    sourceInfo.micInSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.micInFormat = SAMPLE_S16LE;
+    sourceInfo.micInChannels = CHANNEL_16;
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+
+    HpaeNodeInfo nodeInfo;
+    InitNodeInfo(nodeInfo);
+    capturerManager->UpdateSourceInputNodeInfoForRecognition(nodeInfo);
+
+    EXPECT_EQ(nodeInfo.channels == (AudioChannel)((uint8_t)sourceInfo.micInChannels + (uint8_t)sourceInfo.channels),
+        false);
+}
+
+/*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test UpdateClusterNodeInfoForRecognition_001
+ */
+HWTEST_F(HpaeCapturerManagerTest, UpdateClusterNodeInfoForRecognition_001, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    sourceInfo.micInSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.micInFormat = SAMPLE_S16LE;
+    sourceInfo.micInChannels = CHANNEL_4;
+    sourceInfo.ecSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.ecFormat = SAMPLE_S16LE;
+    sourceInfo.ecChannels = CHANNEL_4;
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+
+    HpaeNodeInfo nodeInfo;
+    InitNodeInfo(nodeInfo);
+    capturerManager->UpdateClusterNodeInfoForRecognition(nodeInfo);
+
+    uint8_t totalChannels = static_cast<uint8_t>(sourceInfo_.micInChannels) +
+        static_cast<uint8_t>(sourceInfo_.channels) + static_cast<uint8_t>(sourceInfo_.ecChannels);
+    EXPECT_EQ(nodeInfo.channels == (AudioChannel)totalChannels, true);
+}
+
+/*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test UpdateClusterNodeInfoForRecognition_002
+ */
+HWTEST_F(HpaeCapturerManagerTest, UpdateClusterNodeInfoForRecognition_002, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+
+    HpaeNodeInfo nodeInfo;
+    InitNodeInfo(nodeInfo);
+    capturerManager->UpdateClusterNodeInfoForRecognition(nodeInfo);
+
+    EXPECT_EQ(nodeInfo.channels == STEREO, true);
+}
+
+/*
+ * tc.name   : Test HpaeCapturerManager API
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerTest
+ * tc.desc   : Test UpdateClusterNodeInfoForRecognition_003
+ */
+HWTEST_F(HpaeCapturerManagerTest, UpdateClusterNodeInfoForRecognition_003, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    sourceInfo.micInSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.micInFormat = SAMPLE_S16LE;
+    sourceInfo.micInChannels = CHANNEL_16;
+    sourceInfo.ecSamplingRate = SAMPLE_RATE_16000;
+    sourceInfo.ecFormat = SAMPLE_S16LE;
+    sourceInfo.ecChannels = CHANNEL_16;
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_NE(capturerManager, nullptr);
+
+    HpaeNodeInfo nodeInfo;
+    InitNodeInfo(nodeInfo);
+    capturerManager->UpdateClusterNodeInfoForRecognition(nodeInfo);
+
+    uint8_t totalChannels = static_cast<uint8_t>(sourceInfo_.micInChannels) +
+        static_cast<uint8_t>(sourceInfo_.channels) + static_cast<uint8_t>(sourceInfo_.ecChannels);
+    EXPECT_EQ(nodeInfo.channels == (AudioChannel)totalChannels, false);
 }
 } // namespace HPAE
 } // namespace AudioStandard

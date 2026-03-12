@@ -171,9 +171,9 @@ struct HpaeSourceInfo {
     std::string macAddress = "";
     std::string busAddress = "";
     // micin for voice recognition
-    AudioSamplingRate micInSamplingRate = SAMPLE_RATE_16000;
+    AudioSamplingRate micInSamplingRate = SAMPLE_RATE_8000;
     AudioSampleFormat micInFormat = INVALID_WIDTH;
-    AudioChannel micInChannels = CHANNEL_4;
+    AudioChannel micInChannels = CHANNEL_UNKNOW;
 };
 
 static inline int32_t GetSizeFromFormat(int32_t format)

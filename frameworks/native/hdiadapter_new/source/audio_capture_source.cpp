@@ -978,6 +978,9 @@ void AudioCaptureSource::UpdateRawSampleAttr(struct AudioSampleAttributes &param
         param.rawSampleAttributes.rawFormat = ConvertToHdiFormat(attr_.formatMicIn);
         param.rawSampleAttributes.rawSampleRate = attr_.sampleRateMicIn;
         param.rawSampleAttributes.rawChannelLayout = GetChannelLayoutByChannelCount(attr_.channelMicIn);
+        AUDIO_INFO_LOG("raw info:[%{public}u_%{public}u_%{public}u] ec info:[%{public}u_%{public}u_%{public}u]",
+            attr_.sampleRateMicIn, attr_.channelMicIn, attr_.formatMicIn,
+            attr_.sampleRateEc, attr_.channelEc, attr_.formatEc);
     }
 }
 
