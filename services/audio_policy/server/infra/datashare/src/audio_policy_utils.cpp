@@ -67,6 +67,11 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
 };
 
+std::set<DeviceType> AudioPolicyUtils::needDeclaredDevices = {
+    DEVICE_TYPE_NEARLINK,
+    DEVICE_TYPE_USB_ARM_HEADSET,
+};
+
 static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
 {
     switch (routeFlag) {
@@ -890,11 +895,17 @@ bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, const s
     queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, listType, isBundleNameExist);
     return isBundleNameExist;
 }
+bool AudioPolicyUtils::IsDeclaredByApp(const std::string &bundleName, DeviceType deviceType)
+{
+    return alreadyDeclaredDevicesByApp_[deviceType].count(bundleName);
+}
 
-bool AudioPolicyUtils::IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission)
+bool AudioPolicyUtils::IsSupportedDevice(const std::string &bundleName, DeviceType deviceType, int32_t apiVersion,
+    bool hasSystemPermission)
 {
     return hasSystemPermission ||
-        (apiVersion >= NEARLINK_API_VERSION && !IsBundleNameInList(bundleName, NEARLINK_LIST));
+        (apiVersion >= NEARLINK_API_VERSION && IsDeclaredByApp(bundleName, deviceType) &&
+        !IsBundleNameInList(bundleName, NEARLINK_LIST));
 }
 
 bool AudioPolicyUtils::IsWirelessDevice(DeviceType deviceType)
