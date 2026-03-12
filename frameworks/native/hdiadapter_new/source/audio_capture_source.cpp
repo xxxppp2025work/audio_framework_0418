@@ -43,6 +43,7 @@ namespace AudioStandard {
 
 static constexpr uint32_t DECIMAL_BASE = 10;
 static constexpr uint32_t RAW_CHANNEL_COUNT = 1;
+static constexpr uint32_t MICIN_CHANNEL_COUNT = 4;
 static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHANNEL = {
     {AudioChannelLayout::CH_LAYOUT_MONO, AudioChannel::MONO},
     {AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
@@ -85,15 +86,13 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
     {AudioChannelLayout::CH_LAYOUT_HEXADECAGONAL, AudioChannel::CHANNEL_16},
 };
 
-static bool TryResolveMicInChannels(uint64_t frameLen, size_t bytesPerSample, uint32_t micInChannels,
-    size_t &frameCount)
+static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSample, size_t &frameCount)
 {
-    if (frameLen == 0 || bytesPerSample == 0 || micInChannels == 0) {
+    if (frameLen == 0 || bytesPerSample == 0) {
         return false;
     }
 
-    uint64_t totalChannels = static_cast<uint64_t>(RAW_CHANNEL_COUNT) + micInChannels;
-    uint64_t frameSize = totalChannels * static_cast<uint64_t>(bytesPerSample);
+    const uint64_t frameSize = static_cast<uint64_t>(bytesPerSample) * (RAW_CHANNEL_COUNT + MICIN_CHANNEL_COUNT);
     if (frameSize == 0 || frameLen % frameSize != 0) {
         return false;
     }
@@ -101,50 +100,48 @@ static bool TryResolveMicInChannels(uint64_t frameLen, size_t bytesPerSample, ui
     return frameCount > 0;
 }
 
-static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSample, uint32_t attrChannel,
-    uint32_t &micInChannels, size_t &frameCount)
-{
-    if (attrChannel == 0) {
-        return false;
-    }
-
-    // Prefer interpreting attr.channel as micIn channels, and keep compatibility
-    // with branches where attr.channel is already total channels(raw + micIn).
-    if (TryResolveMicInChannels(frameLen, bytesPerSample, attrChannel, frameCount)) {
-        micInChannels = attrChannel;
-        return true;
-    }
-    if (attrChannel > RAW_CHANNEL_COUNT &&
-        TryResolveMicInChannels(frameLen, bytesPerSample, attrChannel - RAW_CHANNEL_COUNT, frameCount)) {
-        micInChannels = attrChannel - RAW_CHANNEL_COUNT;
-        return true;
-    }
-    return false;
-}
-
 static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample,
-    uint32_t attrChannel)
+    uint32_t micInChannelCount)
 {
     if (src == nullptr || dst == nullptr || frameLen == 0 || bytesPerSample == 0) {
         return false;
     }
-
-    uint32_t micInChannels = 0;
-    size_t frameCount = 0;
-    if (!ResolveVoiceRecognitionLayout(frameLen, bytesPerSample, attrChannel, micInChannels, frameCount)) {
+    if (micInChannelCount != MICIN_CHANNEL_COUNT) {
         return false;
     }
 
-    const size_t rawFrameSize = RAW_CHANNEL_COUNT * bytesPerSample;
-    const size_t micInFrameSize = static_cast<size_t>(micInChannels) * bytesPerSample;
+    size_t frameCount = 0;
+    if (!ResolveVoiceRecognitionLayout(frameLen, bytesPerSample, frameCount)) {
+        return false;
+    }
+
+    const size_t rawFrameSize = static_cast<size_t>(RAW_CHANNEL_COUNT) * bytesPerSample;
+    const size_t micInFrameSize = static_cast<size_t>(MICIN_CHANNEL_COUNT) * bytesPerSample;
     const size_t outputFrameSize = rawFrameSize + micInFrameSize;
     const uint8_t *rawBase = reinterpret_cast<const uint8_t *>(src);
     const uint8_t *micInBase = rawBase + frameCount * rawFrameSize;
     uint8_t *dstBase = reinterpret_cast<uint8_t *>(dst);
+
+    // Keep the same per-frame concat order used by HpaeSourceInputNode::ConCatMicEcAndPushData.
     for (size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex) {
-        std::memcpy(dstBase + frameIndex * outputFrameSize, rawBase + frameIndex * rawFrameSize, rawFrameSize);
-        std::memcpy(dstBase + frameIndex * outputFrameSize + rawFrameSize,
-            micInBase + frameIndex * micInFrameSize, micInFrameSize);
+        const size_t frameStart = frameIndex * outputFrameSize;
+        const size_t rawFrameStart = frameIndex * rawFrameSize;
+        const size_t micInFrameStart = frameIndex * micInFrameSize;
+        for (uint32_t rawChannel = 0; rawChannel < RAW_CHANNEL_COUNT; ++rawChannel) {
+            const size_t destOffset = frameStart + static_cast<size_t>(rawChannel) * bytesPerSample;
+            const size_t srcOffset = rawFrameStart + static_cast<size_t>(rawChannel) * bytesPerSample;
+            if (memcpy_s(dstBase + destOffset, bytesPerSample, rawBase + srcOffset, bytesPerSample) != EOK) {
+                return false;
+            }
+        }
+        for (uint32_t micInChannel = 0; micInChannel < MICIN_CHANNEL_COUNT; ++micInChannel) {
+            const size_t destOffset = frameStart +
+                (static_cast<size_t>(RAW_CHANNEL_COUNT) + micInChannel) * bytesPerSample;
+            const size_t srcOffset = micInFrameStart + static_cast<size_t>(micInChannel) * bytesPerSample;
+            if (memcpy_s(dstBase + destOffset, bytesPerSample, micInBase + srcOffset, bytesPerSample) != EOK) {
+                return false;
+            }
+        }
     }
     return true;
 }
@@ -499,7 +496,34 @@ int32_t AudioCaptureSource::CheckFrameInfoLen(FrameDesc *fdesc, uint64_t &replyB
     AudioCaptureFrameInfo &frameInfo)
 {
     CHECK_AND_RETURN_RET(frameInfo.frame != nullptr, ERR_INVALID_READ);
-    if (frameInfo.replyBytes - fdescEc->frameLen < fdesc->frameLen) {
+    if (frameInfo.replyBytes < fdescEc->frameLen) {
+        replyBytes = 0;
+        AUDIO_ERR_LOG("invalid frameInfo length, replyBytes:%{public}" PRIu64 ", ecLen:%{public}" PRIu64,
+            frameInfo.replyBytes, fdescEc->frameLen);
+        return ERR_INVALID_READ;
+    }
+    const uint64_t capFrameBytes = frameInfo.replyBytes - fdescEc->frameLen;
+    if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (capFrameBytes != fdesc->frameLen) {
+            replyBytes = 0;
+            AUDIO_ERR_LOG("voice recognition cap length mismatch, capFrameBytes:%{public}" PRIu64
+                ", reqCapLen:%{public}" PRIu64 ", reqEcLen:%{public}" PRIu64 ", replyTotal:%{public}" PRIu64,
+                capFrameBytes, fdesc->frameLen, fdescEc->frameLen, frameInfo.replyBytes);
+            return ERR_INVALID_READ;
+        }
+        const size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
+        const uint64_t interleavedFrameBytes = static_cast<uint64_t>(bytesPerSample) *
+            (RAW_CHANNEL_COUNT + MICIN_CHANNEL_COUNT);
+        if (bytesPerSample == 0 || interleavedFrameBytes == 0 || (capFrameBytes % interleavedFrameBytes) != 0) {
+            replyBytes = 0;
+            AUDIO_ERR_LOG("voice recognition alignment invalid, capFrameBytes:%{public}" PRIu64
+                ", bytesPerSample:%{public}zu, frameBytes:%{public}" PRIu64,
+                capFrameBytes, bytesPerSample, interleavedFrameBytes);
+            return ERR_INVALID_READ;
+        }
+        return SUCCESS;
+    }
+    if (capFrameBytes < fdesc->frameLen) {
         replyBytes = 0;
         return ERR_INVALID_READ;
     }
@@ -509,23 +533,34 @@ int32_t AudioCaptureSource::CheckFrameInfoLen(FrameDesc *fdesc, uint64_t &replyB
 void AudioCaptureSource::ProcessCapFrame(FrameDesc *fdesc, uint64_t &replyBytes, FrameDesc *fdescEc,
     AudioCaptureFrameInfo &frameInfo)
 {
+    (void)fdescEc;
     CHECK_AND_RETURN(frameInfo.frame != nullptr);
-    bool interleaved = false;
     if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (attr_.channel != MICIN_CHANNEL_COUNT) {
+            replyBytes = 0;
+            AUDIO_ERR_LOG("voice recognition micIn channels invalid, expect:%{public}u actual:%{public}u",
+                MICIN_CHANNEL_COUNT, attr_.channel);
+            return;
+        }
         size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
-        interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample,
+        bool interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample,
             attr_.channel);
         if (!interleaved) {
-            AUDIO_WARNING_LOG("voice recognition interleave failed, fallback to direct copy");
+            replyBytes = 0;
+            AUDIO_ERR_LOG("voice recognition interleave failed, capLen:%{public}" PRIu64
+                ", bytesPerSample:%{public}zu", fdesc->frameLen, bytesPerSample);
+            return;
         }
-    }
-    if (!interleaved && memcpy_s(fdesc->frame, fdesc->frameLen, frameInfo.frame, fdesc->frameLen) != EOK) {
+    } else if (memcpy_s(fdesc->frame, fdesc->frameLen, frameInfo.frame, fdesc->frameLen) != EOK) {
         AUDIO_ERR_LOG("copy desc fail");
+        replyBytes = 0;
+        return;
     } else {
-        replyBytes = fdesc->frameLen;
-        HdiDfxUtils::PrintVolumeInfo(fdesc->frame, replyBytes, attr_, logUtilsTag_, volumeDataCount_);
-        HdiDfxUtils::DumpData(fdesc->frame, replyBytes, dumpFile_, dumpFileName_);
+        // no-op
     }
+    replyBytes = fdesc->frameLen;
+    HdiDfxUtils::PrintVolumeInfo(fdesc->frame, replyBytes, attr_, logUtilsTag_, volumeDataCount_);
+    HdiDfxUtils::DumpData(fdesc->frame, replyBytes, dumpFile_, dumpFileName_);
 }
 
 int32_t AudioCaptureSource::CaptureFrameWithEc(FrameDesc *fdesc, uint64_t &replyBytes, FrameDesc *fdescEc,
@@ -549,6 +584,11 @@ int32_t AudioCaptureSource::CaptureFrameWithEc(FrameDesc *fdesc, uint64_t &reply
     if (audioSrcClock_ != nullptr && audioSrcClock_->GetFrameCnt() == 0) {
         audioSrcClock_->SetFirstTimestampFromHdi(GetFirstTimeStampFromAlgo(adapterNameCase_));
     }
+    if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        AUDIO_INFO_LOG("voice recognition CaptureFrameEc lengths: reqCap:%{public}" PRIu64
+            ", reqEc:%{public}" PRIu64 ", replyTotal:%{public}" PRIu64 ", replyEc:%{public}" PRIu64,
+            fdesc->frameLen, fdescEc->frameLen, frameInfo.replyBytes, frameInfo.replyBytesEc);
+    }
     int32_t status = SUCCESS;
     switch (attr_.sourceType) {
         // cap&ec in different hal
@@ -562,6 +602,7 @@ int32_t AudioCaptureSource::CaptureFrameWithEc(FrameDesc *fdesc, uint64_t &reply
             status = CheckFrameInfoLen(fdesc, replyBytes, fdescEc, frameInfo);
             CHECK_AND_BREAK_LOG(status == SUCCESS, "frameInfo`s replyBytes are not enough.");
             ProcessCapFrame(fdesc, replyBytes, fdescEc, frameInfo);
+            CHECK_AND_BREAK_LOG(replyBytes > 0, "ProcessCapFrame failed.");
             ProcessEcFrame(fdescEc, replyBytesEc, frameInfo);
             break;
     }
