@@ -214,6 +214,15 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
     FetchDeviceInfo bak = {
         streamUsage, streamUsage, clientUID, routerType, PIPE_TYPE_OUT_NORMAL, info.privacyType
     };
+    
+    auto it = renderConfigMap_.find(streamUsage);
+    if (it != renderConfigMap_.end()) {
+        AUDIO_INFO_LOG("streamUsage %{public}d found in renderConfigMap_, routerName: %{public}s", 
+            streamUsage, it->second.c_str());
+    } else {
+        AUDIO_INFO_LOG("streamUsage %{public}d NOT found in renderConfigMap_", streamUsage);
+    }
+    
     if (renderConfigMap_[streamUsage] == MEDIA_RENDER_ROUTERS ||
         renderConfigMap_[streamUsage] == TONE_RENDER_ROUTERS) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
@@ -338,7 +347,8 @@ bool AudioRouterCenter::IsConfigRouterStrategy(SourceType sourceType)
 {
     if (capturerConfigMap_[sourceType] == "RecordCaptureRouters" ||
         capturerConfigMap_[sourceType] == "CallCaptureRouters" ||
-        capturerConfigMap_[sourceType] == "VoiceMessages") {
+        capturerConfigMap_[sourceType] == "VoiceMessages" ||
+        capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
         return true;
     }
     return false;
@@ -366,6 +376,12 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
             return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
         } else {
             return FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, sessionID);
+        }
+    } else if (capturerConfigMap_[sourceType] == "WalkieTalkieCaptureRouters") {
+        if (audioScene != AUDIO_SCENE_DEFAULT) {
+            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
+        } else {
+            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, sessionID);
         }
     }
     return make_shared<AudioDeviceDescriptor>();
