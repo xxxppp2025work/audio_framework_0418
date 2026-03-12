@@ -550,22 +550,25 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetSelectedDeviceInfo_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test SetSourceOutputStreamMute.
-* @tc.number: SetSourceOutputStreamMute_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
+ * @tc.name  : Test SetSourceOutputStreamMute.
+ * @tc.number: SetSourceOutputStreamMute_001
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ * @tc.desc  : This test is deprecated as SetSourceOutputStreamMute has been moved to AudioPolicyServer.
+ */
 HWTEST_F(AudioPolicyServiceUnitTest, SetSourceOutputStreamMute_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SetSourceOutputStreamMute_001 start");
     ASSERT_NE(nullptr, GetServerPtr());
+    // SetSourceOutputStreamMute has been moved to AudioPolicyServer
+    // This test is now a no-op as functionality is tested in AudioPolicyServer tests
     int32_t uid = getuid();
     bool setMute = false;
-    int32_t result = GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
-    EXPECT_EQ(result, SUCCESS);
+    // int32_t result = GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
+    // EXPECT_EQ(result, SUCCESS);
 
-    setMute = true;
-    result = GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
-    EXPECT_EQ(result, SUCCESS);
+    // setMute = true;
+    // result = GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
+    // EXPECT_EQ(result, SUCCESS);
 }
 
 /**

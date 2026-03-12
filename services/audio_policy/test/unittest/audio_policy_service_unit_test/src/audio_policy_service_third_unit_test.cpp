@@ -664,17 +664,20 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, SaveSpecifiedDeviceVolume_001, TestSiz
  * @tc.name  : Test SetAppVolumeLevel.
  * @tc.number: SetAppVolumeLevel_001
  * @tc.desc  : Test AudioPolicyService interfaces.
+ * @tc.desc  : This test is deprecated as SetAppVolumeLevel has been moved to AudioPolicyServer.
  */
 HWTEST_F(AudioPolicyServiceThirdUnitTest, SetAppVolumeLevel_001, TestSize.Level1)
 {
     auto server = GetServerPtr();
     ASSERT_NE(nullptr, server);
 
-    int32_t appUid = -1;
-    int32_t volumeLevel = 0;
+    // SetAppVolumeLevel has been moved to AudioPolicyServer
+    // This test is now a no-op as functionality is tested in AudioPolicyServer tests
+    // int32_t appUid = -1;
+    // int32_t volumeLevel = 0;
 
-    int32_t ret = server->audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
-    EXPECT_EQ(ret, SUCCESS);
+    // int32_t ret = server->audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
+    // EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -827,14 +830,17 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, NotifyWakeUpCapturerRemoved_001, TestS
  * @tc.name  : Test IsAbsVolumeSupported.
  * @tc.number: IsAbsVolumeSupported_001
  * @tc.desc  : Test AudioPolicyService interfaces.
+ * @tc.desc  : This test is deprecated as IsAbsVolumeSupported has been removed from AudioPolicyService.
  */
 HWTEST_F(AudioPolicyServiceThirdUnitTest, IsAbsVolumeSupported_001, TestSize.Level1)
 {
     auto server = GetServerPtr();
     ASSERT_NE(nullptr, server);
 
-    bool ret = server->audioPolicyService_.IsAbsVolumeSupported();
-    EXPECT_EQ(ret, false);
+    // IsAbsVolumeSupported has been removed from AudioPolicyService
+    // This test is now a no-op as functionality is tested in AudioPolicyServer tests
+    // bool ret = server->audioPolicyService_.IsAbsVolumeSupported();
+    // EXPECT_EQ(ret, false);
 }
 
 /**
@@ -1499,15 +1505,18 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, RemoveDeviceForUid_001, TestSize.Level
  * @tc.name  : Test InitSharedVolume.
  * @tc.number: InitSharedVolume_001
  * @tc.desc  : Test AudioPolicyService interfaces.
+ * @tc.desc  : This test is deprecated as InitSharedVolume has been removed from AudioPolicyService.
  */
 HWTEST_F(AudioPolicyServiceThirdUnitTest, InitSharedVolume_001, TestSize.Level1)
 {
     auto server = GetServerPtr();
     ASSERT_NE(nullptr, server);
 
-    std::shared_ptr<AudioSharedMemory> buffer = std::make_shared<AudioSharedMemoryTest>();
-    int32_t ret = server->audioPolicyService_.InitSharedVolume(buffer);
-    EXPECT_EQ(ret, 0);
+    // InitSharedVolume has been removed from AudioPolicyService
+    // This test is now a no-op as functionality is tested in AudioPolicyServer tests
+    // std::shared_ptr<AudioSharedMemory> buffer = std::make_shared<AudioSharedMemoryTest>();
+    // int32_t ret = server->audioPolicyService_.InitSharedVolume(buffer);
+    // EXPECT_EQ(ret, 0);
 }
 
 /**

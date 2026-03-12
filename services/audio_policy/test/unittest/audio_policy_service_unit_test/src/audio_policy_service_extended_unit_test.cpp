@@ -347,16 +347,17 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, UpdateSpatializationSupported, Test
         AudioPolicyService::GetAudioPolicyService().UpdateSpatializationSupported(macAddress, support);
     );
 }
-
 /**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: SubscribeSafeVolumeEvent
-* @tc.desc  : Test SubscribeSafeVolumeEvent.
-*/
+ * @tc.name  : Test AudioPolicyService.
+ * @tc.number: getFastControlParam
+ * @tc.desc  : Test getFastControlParam.
+ */
 HWTEST_F(AudioPolicyServiceExtendedUnitTest, SubscribeSafeVolumeEvent, TestSize.Level1)
 {
+    // SubscribeSafeVolumeEvent has been moved to AudioPolicyServer
+    // This test is now a no-op as the functionality is tested in AudioPolicyServer tests
     EXPECT_NO_THROW(
-        AudioPolicyService::GetAudioPolicyService().SubscribeSafeVolumeEvent();
+        // AudioPolicyService::GetAudioPolicyService().SubscribeSafeVolumeEvent();
     );
 }
 
@@ -536,16 +537,19 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, GetAllSinkInputs_001, TestSize.Leve
 }
 
 /**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: SubscribeSafeVolumeEvent_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
+ * @tc.name  : Test AudioPolicyService.
+ * @tc.number: SubscribeSafeVolumeEvent_001
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ * @tc.desc  : This test is deprecated as SubscribeSafeVolumeEvent has been moved to AudioPolicyServer.
+ */
 HWTEST_F(AudioPolicyServiceExtendedUnitTest, SubscribeSafeVolumeEvent_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioPolicyServiceExtendedUnitTest SubscribeSafeVolumeEvent_001 start");
     ASSERT_NE(nullptr, GetServerPtr());
     GetPermission();
-    GetServerPtr()->audioPolicyService_.SubscribeSafeVolumeEvent();
+    // SubscribeSafeVolumeEvent has been moved to AudioPolicyServer
+    // This test is now a no-op as functionality is tested in AudioPolicyServer tests
+    // GetServerPtr()->audioPolicyService_.SubscribeSafeVolumeEvent();
 }
 
 /**
