@@ -2645,7 +2645,8 @@ bool AudioAdapterManager::LoadMuteStatusMap(void)
         if (!result) {
             AUDIO_WARNING_LOG("Could not load mute status for stream type %{public}d from database.", streamType);
         }
-        if (streamType == STREAM_RING && VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_RING) {
+        AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+        if (streamType == STREAM_RING && volumeType == STREAM_RING) {
             bool muteStateForStreamRing = (ringerMode_ == RINGER_MODE_NORMAL) ? false : true;
             if (currentActiveDevice_.deviceType_ != DEVICE_TYPE_SPEAKER) {
                 continue;
@@ -3083,12 +3084,13 @@ void AudioAdapterManager::InitVolumeMapIndex()
 {
     useNonlinearAlgo_ = 0;
     for (auto streamType : defaultVolumeTypeList_) {
-        minVolumeIndexMap_[VolumeUtils::GetVolumeTypeFromStreamType(streamType)] = MIN_VOLUME_LEVEL;
-        maxVolumeIndexMap_[VolumeUtils::GetVolumeTypeFromStreamType(streamType)] = MAX_VOLUME_LEVEL;
+        AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+        minVolumeIndexMap_[volumeType] = MIN_VOLUME_LEVEL;
+        maxVolumeIndexMap_[volumeType] = MAX_VOLUME_LEVEL;
         volumeDataMaintainer_.SetStreamVolume(streamType, DEFAULT_VOLUME_LEVEL);
         AUDIO_DEBUG_LOG("streamType %{public}d index = [%{public}d, %{public}d, %{public}d]",
-            streamType, minVolumeIndexMap_[VolumeUtils::GetVolumeTypeFromStreamType(streamType)],
-            maxVolumeIndexMap_[VolumeUtils::GetVolumeTypeFromStreamType(streamType)],
+            streamType, minVolumeIndexMap_[volumeType],
+            maxVolumeIndexMap_[volumeType],
             volumeDataMaintainer_.GetStreamVolume(streamType));
     }
 

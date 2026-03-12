@@ -443,7 +443,8 @@ bool VolumeDataMaintainer::SaveMuteStatus(DeviceType deviceType, AudioStreamType
     bool muteStatus, std::string networkId)
 {
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
-    if (streamType == STREAM_RING && VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_RING) {
+    AudioStreamType streamForVolumeMap = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    if (streamType == STREAM_RING && streamForVolumeMap == STREAM_RING) {
         AUDIO_INFO_LOG("set ring stream mute status to all device.");
         bool saveMuteResult = false;
         for (auto &device : DEVICE_TYPE_LIST) {
@@ -456,7 +457,6 @@ bool VolumeDataMaintainer::SaveMuteStatus(DeviceType deviceType, AudioStreamType
         }
         return saveMuteResult;
     }
-    AudioStreamType streamForVolumeMap = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     return SaveMuteStatusInternal(deviceType, streamForVolumeMap, muteStatus, networkId);
 }
 

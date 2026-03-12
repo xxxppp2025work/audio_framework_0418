@@ -464,14 +464,13 @@ int32_t AudioVolumeManager::HandleNearlinkDeviceAbsVolume(AudioStreamType stream
 int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
     int32_t zoneId)
 {
+    auto volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     if (zoneId > 0) {
-        return audioPolicyManager_.SetZoneVolumeLevel(zoneId,
-            VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeLevel);
+        return audioPolicyManager_.SetZoneVolumeLevel(zoneId, volumeType, volumeLevel);
     }
     int32_t result = ERROR;
     DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
     curOutputDeviceType_ = curOutputDeviceType;
-    auto volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     if (volumeType == STREAM_MUSIC &&
         streamType != STREAM_VOICE_CALL &&
         curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
@@ -494,8 +493,7 @@ int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, int
         volumeLevel = sVolumeLevel;
         AUDIO_INFO_LOG("safevolume did not deal");
     }
-    result = audioPolicyManager_.SetSystemVolumeLevel(VolumeUtils::GetVolumeTypeFromStreamType(streamType),
-        volumeLevel);
+    result = audioPolicyManager_.SetSystemVolumeLevel(volumeType, volumeLevel);
     if (result == SUCCESS && (streamType == STREAM_VOICE_CALL || streamType == STREAM_VOICE_COMMUNICATION)) {
         SetVoiceCallVolume(volumeLevel);
     }
@@ -629,8 +627,9 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
         volumeLevel);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetNearlinkDeviceVolumeLevel failed");
     int32_t sVolumeLevel = volumeLevel;
+    AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     // Voice call does not support safe volume
-    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC) {
+    if (volumeType == STREAM_MUSIC) {
         if (volumeLevel > audioPolicyManager_.GetSafeVolumeLevel()) {
             if (internalCall) {
                 sVolumeLevel = DealWithSafeVolume(volumeLevel, true);
@@ -645,7 +644,7 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
     ret = SetNearlinkDeviceVolumeEx(streamType, sVolumeLevel);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetSystemVolumeLevel failed");
 
-    bool mute = sVolumeLevel == 0 && (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC);
+    bool mute = sVolumeLevel == 0 && (volumeType == STREAM_MUSIC);
 
     if (internalCall) {
         CheckToCloseNotification(streamType, volumeLevel);
@@ -665,8 +664,7 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolumeEx(AudioVolumeType streamType
     if (curOutputDeviceType != DEVICE_TYPE_NEARLINK) {
         return SaveSpecifiedDeviceVolume(streamType, volumeLevel, DEVICE_TYPE_NEARLINK);
     } else {
-        return audioPolicyManager_.SetSystemVolumeLevel(VolumeUtils::GetVolumeTypeFromStreamType(streamType),
-            volumeLevel);
+        return audioPolicyManager_.SetSystemVolumeLevel(streamType, volumeLevel);
     }
 }
 
