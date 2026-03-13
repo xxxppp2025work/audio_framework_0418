@@ -233,6 +233,11 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
     auto descs = audioConnectedDevice_.GetCopy();
     for (auto &desc : descs) {
         UpdateVolumeWhenDeviceConnect(desc);
+#ifdef FEATURE_AUDIO_ZONE
+        if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(DEFAULT_ZONEID, desc->deviceType_)) {
+            TriggerAudioZoneVolumeSync(DEFAULT_ZONEID, desc);
+        }
+#endif
     }
     UpdateVolumeForStreams();
 }
@@ -574,7 +579,7 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, in
     if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId, desc->deviceType_)) {
         AUDIO_INFO_LOG("Set system volume for proxy device, zoneId: %{public}d, device: %{public}s",
             zoneId, desc->GetName().c_str());
-        SendAudioZoneVolumeForDevice(zoneId, desc);
+        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, streamType, volumeLevel);
         return SUCCESS;
     }
 
@@ -1052,7 +1057,8 @@ int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDe
     if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId, device->deviceType_)) {
         AUDIO_INFO_LOG("Set system volume for proxy device, zoneId: %{public}d, device: %{public}s",
             zoneId, device->GetName().c_str());
-        SendAudioZoneVolumeForDevice(zoneId, device);
+        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, device->deviceType_, streamType,
+            GetStreamVolumeInternal(device, streamType, zoneId));
         return SUCCESS;
     }
     return SetVolumeDbForDeviceInPipe(device, streamType, zoneId);
@@ -3627,6 +3633,7 @@ void AudioAdapterManager::InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<Au
 
 void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
+    CHECK_AND_RETURN_LOG(isDataShareReady_, "isDataShareReady_ is false");
     if (desc != nullptr && desc->deviceType_ != DEVICE_TYPE_NONE && desc->deviceType_ != DEVICE_TYPE_INVALID) {
         SendAudioZoneVolumeForDevice(zoneId, desc);
     } else {
@@ -3637,8 +3644,10 @@ void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared
 void AudioAdapterManager::SendAudioZoneVolumeForDevice(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
     for (auto volumeType : defaultVolumeTypeList_) {
-        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
-            GetSystemVolumeLevel(desc, volumeType, zoneId));
+        int32_t volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
+        AUDIO_INFO_LOG("zoneId: %{public}d, deviceType: %{public}d, volumeType: %{public}d",
+            zoneId, desc->deviceType_, volumeType);
+        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType, volumeLevel);
     }
 }
 
@@ -3649,8 +3658,10 @@ void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
     for (auto &desc : descs) {
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, "device is null");
         for (auto volumeType : defaultVolumeTypeList_) {
-            AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
-            GetSystemVolumeLevel(desc, volumeType, zoneId));
+            int32_t volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
+            AUDIO_INFO_LOG("zoneId: %{public}d, deviceType: %{public}d, volumeType: %{public}d",
+                zoneId, desc->deviceType_, volumeType);
+            AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType, volumeLevel);
         }
     }
 }

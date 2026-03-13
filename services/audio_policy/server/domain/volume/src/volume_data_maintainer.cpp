@@ -997,6 +997,8 @@ int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescr
         "key %{public}s not in map", volumeKey.c_str());
     CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[volumeKey].contains(volumeType), defaultVolume,
         "key %{public}s stream %{public}d not in map", volumeKey.c_str(), volumeType);
+    AUDIO_DEBUG_LOG("volumeKey: %{public}s, volumeType: %{public}d, volumeLevel: %{public}d",
+        volumeKey.c_str(), volumeType, volumeLevelMap_[volumeKey][volumeType]);
     return volumeLevelMap_[volumeKey][volumeType];
 }
 
@@ -1145,6 +1147,8 @@ bool VolumeDataMaintainer::LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor
         "key %{public}s not in muteStatusMap_", volumeKey.c_str());
     CHECK_AND_RETURN_RET_LOG(muteStatusMap_[volumeKey].contains(volumeType), false,
         "key %{public}s volumeType %{public}d not in muteStatusMap_", volumeKey.c_str(), volumeType);
+    AUDIO_INFO_LOG("volumeKey: %{public}s, volumeType: %{public}d, muteStatus: %{public}d",
+        volumeKey.c_str(), volumeType, muteStatusMap_[volumeKey][volumeType]);
     return muteStatusMap_[volumeKey][volumeType];
 }
 
