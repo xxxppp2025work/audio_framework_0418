@@ -755,6 +755,22 @@ std::string AudioPipeSelector::GetAdapterNameByStreamDesc(std::shared_ptr<AudioS
     return name;
 }
 
+static void FillPrimaryExtraPipeInfo(AudioPipeInfo &info, const std::string &pipeName)
+{
+    info.moduleInfo_.className = "primary_extra";
+    info.moduleInfo_.fixedLatency = "1";
+    
+    if (pipeName == "primary_typec") {
+        info.moduleInfo_.name = "Typec_Speaker";
+    } else if (pipeName == "primary_headset") {
+        info.moduleInfo_.name = "Headset_Speaker";
+    } else if (pipeName == "primary_headphone") {
+        info.moduleInfo_.name = "Headphone_Speaker";
+    } else if (pipeName == "primary_wireless") {
+        info.moduleInfo_.name = "Wireless_Speaker";
+    }
+}
+
 static void FillSpecialPipeInfo(AudioPipeInfo &info, std::shared_ptr<AdapterPipeInfo> pipeInfoPtr,
     std::shared_ptr<AudioStreamDescriptor> streamDesc, std::shared_ptr<PipeStreamPropInfo> streamPropInfo)
 {
@@ -783,6 +799,8 @@ static void FillSpecialPipeInfo(AudioPipeInfo &info, std::shared_ptr<AdapterPipe
         info.moduleInfo_.name =
             AudioPolicyUtils::GetInstance().GetRemoteModuleName(streamDesc->newDeviceDescs_[0]->networkId_,
             AudioPolicyUtils::GetInstance().GetDeviceRole(streamDesc->newDeviceDescs_[0]->deviceType_)) + "_offload";
+    } else if (IsMultiStreamPrimary(pipeInfoPtr->name_)) {
+        FillPrimaryExtraPipeInfo(info, pipeInfoPtr->name_);
     }
 }
 
@@ -1098,6 +1116,12 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #else
     return SUCCESS;
 #endif
+}
+
+bool AudioPipeSelector::IsMultiStreamPrimary(const std::string &pipeName)
+{
+    return pipeName == "primary_typec" || pipeName == "primary_headset" ||
+           pipeName == "primary_headphone" || pipeName == "primary_wireless";
 }
 } // namespace AudioStandard
 } // namespace OHOS

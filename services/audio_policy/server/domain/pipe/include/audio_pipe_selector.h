@@ -118,6 +118,7 @@ private:
         std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action);
     bool GetIncomingStreamPriority(const std::shared_ptr<AudioStreamDescriptor> &existingStream,
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
+    bool IsMultiStreamPrimary(const std::string &pipeName);
     
     AudioPolicyConfigManager& configManager_;
 };
