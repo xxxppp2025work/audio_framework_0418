@@ -93,11 +93,11 @@ private:
     OH_AudioConverter_Result ReadAndCacheInputData(bool* shouldStopProcessing);
     OH_AudioConverter_Result CalculateMinBytesForIntMsInternal(uint32_t inputBytesPerFrame,
         int32_t* minBytesForIntMs, int32_t* alignedCachedSize, bool* shouldStopProcessing, uint32_t outputCapacity);
-    OH_AudioConverter_Result CalculateProcessableBytesInternal(const ProcessableBytesCalculationParams& params, 
+    OH_AudioConverter_Result CalculateProcessableBytesInternal(const ProcessableBytesCalculationParams& params,
         uint32_t* alignedProcessableBytes, bool* shouldStopProcessing);
     OH_AudioConverter_Result WrapAndConvertInputData(int32_t processableSize,
         AudioSuite::AudioSuitePcmBuffer* outConvertedBuffer);
-    OH_AudioConverter_Result ValidateAndCopyOutputData(const OutputCopyParams& params, 
+    OH_AudioConverter_Result ValidateAndCopyOutputData(const OutputCopyParams& params,
         AudioSuite::AudioSuitePcmBuffer* convertedBuffer);
     OH_AudioConverter_Result ProcessConversion(void* audioData, int32_t outputCapacity,
         int32_t* outputSize, int32_t outputBytesPerFrame, int32_t maxOutputFrames);

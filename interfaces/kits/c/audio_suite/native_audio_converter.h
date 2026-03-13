@@ -92,7 +92,7 @@ typedef enum {
      *
      * @since 26.0.0
      */
-    AUDIOCONVERTER_SUCCESS = 0, 
+    AUDIOCONVERTER_SUCCESS = 0,
     /**
      * @error This means that the function was executed with an invalid input parameter.
      *
@@ -104,7 +104,7 @@ typedef enum {
      *
      * @since 26.0.0
      */
-    AUDIOCONVERTER_ERROR_UNSUPPORTED_FORMAT = 2, 
+    AUDIOCONVERTER_ERROR_UNSUPPORTED_FORMAT = 2,
     /**
      * @error An system error has occurred.
      *
@@ -122,7 +122,7 @@ typedef enum {
      *
      * @since 26.0.0
      */
-    AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL = 5,   
+    AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL = 5,
     /**
      * @error Audio converter instance is not initialized.
      *
@@ -150,14 +150,14 @@ typedef enum {
  * Supported audio format specifications (valid for Input/Output)
  * The converter only supports PCM (Pulse Code Modulation) audio formats.
  * Sample rate supports 8000 Hz, 11025 Hz, 12000 Hz, 16000 Hz, 22050 Hz, 24000 Hz, 32000 Hz, 44100 Hz, 48000 Hz,
- * 64000 Hz, 88200 Hz and 96000 Hz. 
+ * 64000 Hz, 88200 Hz and 96000 Hz.
  * Channel layout supports CH_LAYOUT_MONO, CH_LAYOUT_STEREO, CH_LAYOUT_STEREO_DOWNMIX,
  * CH_LAYOUT_2POINT1, CH_LAYOUT_3POINT0, CH_LAYOUT_SURROUND, CH_LAYOUT_3POINT1, CH_LAYOUT_4POINT0, CH_LAYOUT_QUAD_SIDE,
  * CH_LAYOUT_QUAD, CH_LAYOUT_2POINT0POINT2, CH_LAYOUT_4POINT1, CH_LAYOUT_5POINT0, CH_LAYOUT_5POINT0_BACK,
  * CH_LAYOUT_2POINT1POINT2, CH_LAYOUT_3POINT0POINT2, CH_LAYOUT_5POINT1, CH_LAYOUT_5POINT1_BACK, CH_LAYOUT_6POINT0,
  * CH_LAYOUT_3POINT1POINT2, CH_LAYOUT_6POINT0_FRONT, CH_LAYOUT_HEXAGONAL, CH_LAYOUT_6POINT1, CH_LAYOUT_6POINT1_BACK,
  * CH_LAYOUT_6POINT1_FRONT, CH_LAYOUT_7POINT0, CH_LAYOUT_7POINT0_FRONT, CH_LAYOUT_7POINT1, CH_LAYOUT_OCTAGONAL,
- * CH_LAYOUT_5POINT1POINT2, CH_LAYOUT_7POINT1_WIDE and CH_LAYOUT_7POINT1_WIDE_BACK. 
+ * CH_LAYOUT_5POINT1POINT2, CH_LAYOUT_7POINT1_WIDE and CH_LAYOUT_7POINT1_WIDE_BACK.
  * Sample format (bit depth) supports SAMPLE_U8 (8-bit unsigned PCM),
  * SAMPLE_S16LE (16-bit short little-endian PCM), SAMPLE_S24LE (24-bit short little-endian PCM),
  * SAMPLE_S32LE (32-bit short little-endian PCM), and SAMPLE_F32LE (32-bit float little-endian PCM).
@@ -191,10 +191,10 @@ void OH_AudioConverter_Destroy(OH_AudioConverter* converter);
 
 /**
  * @brief Define the status of input audio data provided by the callback (OH_AudioConverter_RequestDataCallback).
- * The converter uses this status to determine how to handle subsequent conversion logic (e.g., continue pulling data, 
+ * The converter uses this status to determine how to handle subsequent conversion logic (e.g., continue pulling data,
  * pause, or flush cached data).
  * Note for callers: Even if the callback returns AUDIOCONVERTER_INPUT_DATA_FINISHED, OH_AudioConverter_Process()
- * must be called repeatedly 
+ * must be called repeatedly
  * until it returns AUDIOCONVERTER_SUCCESS with outputSize=0 (indicating all cached data has been flushed)
  *
  * @since 26.0.0
@@ -224,7 +224,7 @@ typedef enum {
  * @brief Callback function of request data.
  *
  * The converter invokes this callback to actively request input audio data during OH_AudioConverter_Process().
- * The caller must populate the output parameters (outInputData, outStatus) and return the valid size of input data. 
+ * The caller must populate the output parameters (outInputData, outStatus) and return the valid size of input data.
  * The memory pointed to by outInputData must remain valid until OH_AudioConverter_Process() returns.
  * @param userData User-defined data passed to the callback.
  * @param outInputData Pointer to a pointer that the callback sets to point to the input audio data buffer.
@@ -233,7 +233,7 @@ typedef enum {
  * @since 26.0.0
  */
 typedef int32_t (*OH_AudioConverter_RequestDataCallback)(
-    void* userData, 
+    void* userData,
     const void** outInputData,
     OH_AudioConverter_InputStatus* outStatus
 );
@@ -241,7 +241,7 @@ typedef int32_t (*OH_AudioConverter_RequestDataCallback)(
 /**
  * @brief Set converter request data callback.
  *
- * This function binds the input data callback function for the audio converter. 
+ * This function binds the input data callback function for the audio converter.
  * The callback is used by OH_AudioConverter_Process() to pull input audio data dynamically.
  *
  * @param converter Reference created by OH_AudioConverter_Create.

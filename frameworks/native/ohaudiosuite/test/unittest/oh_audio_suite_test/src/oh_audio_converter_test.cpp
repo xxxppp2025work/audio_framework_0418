@@ -25,12 +25,13 @@ namespace OHOS {
 namespace AudioStandard {
 
 static int32_t g_requestDataCallCount = 0;
+static const int32_t g_processDataLength = 1024;
 
 static int32_t RequestDataCallback(void* userData, const void** outInputData,
     OH_AudioConverter_InputStatus* outStatus)
 {
     (void)userData;
-    static uint8_t testData[1024] = {0};
+    static uint8_t testData[g_processDataLength] = {0};
     if (outInputData != nullptr) {
         *outInputData = testData;
     }
@@ -38,7 +39,7 @@ static int32_t RequestDataCallback(void* userData, const void** outInputData,
         *outStatus = AUDIOCONVERTER_INPUT_HAVE_DATA;
     }
     g_requestDataCallCount++;
-    return 1024;
+    return g_processDataLength;
 }
 
 static int32_t RequestDataCallbackNoData(void* userData, const void** outInputData,
@@ -67,18 +68,18 @@ static int32_t RequestDataCallbackHaveData(void* userData, const void** outInput
     OH_AudioConverter_InputStatus* outStatus)
 {
     (void)userData;
-    static uint8_t testData[1024] = {0};
+    static uint8_t testData[g_processDataLength] = {0};
     if (outInputData != nullptr) {
         *outInputData = testData;
     }
     if (outStatus != nullptr) {
         *outStatus = AUDIOCONVERTER_INPUT_HAVE_DATA;
     }
-    return 1024;
+    return g_processDataLength;
 }
 
 static int32_t g_callbackCallCount = 0;
-static int32_t g_callbackDataSize = 1024;
+static int32_t g_callbackDataSize = g_processDataLength;
 static FILE* g_inputFile = nullptr;
 static int32_t g_totalBytesRead = 0;
 
@@ -118,7 +119,7 @@ static int32_t ReadFileCallback(void* userData, const void** outInputData,
     
     g_callbackCallCount++;
     g_totalBytesRead += bytesRead;
-    return (int32_t)bytesRead;
+    return static_cast<int32_t>(bytesRead);
 }
 
 static void CompareOutputWithReference(const std::string& outputFilePath, const std::string& compareFilePath)
@@ -295,8 +296,13 @@ static bool RunOHConverterTest(const OHConverterTestInfo& info)
     
     uint8_t outputBuffer[20000] = {0};
     int32_t totalBytesWritten = 0;
+    int32_t processCount = 0;
+    int32_t maxProcessCount = 1000;
     
     while (true) {
+        if (processCount++ > maxProcessCount) {
+            break;
+        }
         int32_t outputSize = 0;
         ret = OH_AudioConverter_Process(converter, outputBuffer, sizeof(outputBuffer), &outputSize);
         if (ret != AUDIOCONVERTER_SUCCESS) {
@@ -310,9 +316,10 @@ static bool RunOHConverterTest(const OHConverterTestInfo& info)
         size_t bytesWritten = fwrite(outputBuffer, 1, outputSize, outputFile);
         totalBytesWritten += bytesWritten;
     }
-    
-    fclose(g_inputFile);
-    fclose(outputFile);
+
+    if (fclose(g_inputFile) != 0  || fclose(outputFile) != 0) {
+        return false;
+    }
     
     std::string compareFilePath = g_converterTestDir + info.compareFileName;
     CompareOutputWithReference(outputFilePath, compareFilePath);
@@ -322,6 +329,7 @@ static bool RunOHConverterTest(const OHConverterTestInfo& info)
     EXPECT_GT(totalBytesWritten, 0);
     
     OH_AudioConverter_Destroy(converter);
+    converter = nullptr;
     return true;
 }
 
@@ -331,7 +339,7 @@ static int32_t RunAllOHConverterTests()
     
     for (size_t idx = 0; idx < count; idx++) {
         const OHConverterTestInfo& info = g_converterTestCases[idx];
-        AUDIO_INFO_LOG("Running test case [%{public}zu/%{public}zu]: %{public}s", 
+        AUDIO_INFO_LOG("Running test case [%{public}zu/%{public}zu]: %{public}s",
                        idx + 1, count, info.inputFileName.c_str());
         
         RunOHConverterTest(info);
@@ -387,7 +395,6 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Create_001, TestSize.Level0)
     ret = OH_AudioConverter_Create(nullptr, nullptr, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_ERROR_INVALID_PARAM);
 
-    // OH_AudioConverter* converter = nullptr;
     ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_ERROR_INVALID_PARAM);
 }
@@ -1336,7 +1343,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_024, TestSize.Level0)
     auto callback = [](void* userData, const void** outInputData,
         OH_AudioConverter_InputStatus* outStatus) -> int32_t {
         (void)userData;
-        static uint8_t testData[1024] = {0};
+        static uint8_t testData[g_processDataLength] = {0};
         
         if (outInputData != nullptr) {
             *outInputData = testData;
@@ -1350,7 +1357,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_024, TestSize.Level0)
         }
         
         callCount++;
-        return 1024;
+        return g_processDataLength;
     };
     
     ret = OH_AudioConverter_SetInputCallback(converter, callback, nullptr);
@@ -1512,7 +1519,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_028, TestSize.Level0)
     ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    uint8_t outputData[1024] = {0};
+    uint8_t outputData[g_processDataLength] = {0};
     int32_t outputSize = 0;
     ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
     EXPECT_EQ(ret, AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL);
@@ -1546,7 +1553,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_029, TestSize.Level0)
     ret = OH_AudioConverter_SetInputCallback(converter, RequestDataCallback, nullptr);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
     
-    uint8_t outputData[1024] = {0};
+    uint8_t outputData[g_processDataLength] = {0};
     int32_t outputSize = 0;
     ret = OH_AudioConverter_Process(converter, outputData, sizeof(outputData), &outputSize);
     EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
@@ -1582,7 +1589,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_030, TestSize.Level0)
     auto callback = [](void* userData, const void** outInputData,
         OH_AudioConverter_InputStatus* outStatus) -> int32_t {
         (void)userData;
-        static uint8_t testData[1024] = {0};
+        static uint8_t testData[g_processDataLength] = {0};
         
         if (outInputData != nullptr) {
             *outInputData = testData;
@@ -1596,7 +1603,7 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_030, TestSize.Level0)
         }
         
         callCount++;
-        return 1024;
+        return g_processDataLength;
     };
     
     ret = OH_AudioConverter_SetInputCallback(converter, callback, nullptr);
