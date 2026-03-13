@@ -18,6 +18,7 @@
 #endif
 
 #include "audio_volume_utils.h"
+#include "audio_zone_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -81,12 +82,11 @@ void AudioVolumeUtils::GetDefaultVolumeLevelFromConfig(std::shared_ptr<AudioDevi
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {
     std::lock_guard<std::mutex> lock(zoneVolumeConfigMapMutex_);
-    std::shared_ptr<AudioZoneDescriptor> zoneDesc = AudioZoneService::GetInstance().GetAudioZone(zoneId);
-    CHECK_AND_RETURN_LOG(zoneDesc != nullptr, "zoneDesc is null");
+    std::string zoneName = AudioZoneService::GetInstance().GetZoneNameById(zoneId);
+    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneName), "zoneVolumeConfigMap_ not contain zone");
     
+    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneName];
     AudioVolumeType internalVolumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneDesc->name_), "zoneVolumeConfigMap_ not contain zone");
-    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneDesc->name_];
     CHECK_AND_RETURN_LOG(zoneConfigIt.contains(internalVolumeType), "streamType in zone not config");
     volumeLevel = zoneConfigIt[internalVolumeType].defaultVolume;
 }
@@ -181,12 +181,11 @@ void AudioVolumeUtils::GetMaxVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDe
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {
     std::lock_guard<std::mutex> lock(zoneVolumeConfigMapMutex_);
-    std::shared_ptr<AudioZoneDescriptor> zoneDesc = AudioZoneService::GetInstance().GetAudioZone(zoneId);
-    CHECK_AND_RETURN_LOG(zoneDesc != nullptr, "zoneDesc is null");
+    std::string zoneName = AudioZoneService::GetInstance().GetZoneNameById(zoneId);
+    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneName), "zoneVolumeConfigMap_ not contain zone");
     
+    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneName];
     AudioVolumeType internalVolumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneDesc->name_), "zoneVolumeConfigMap_ not contain zone");
-    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneDesc->name_];
     CHECK_AND_RETURN_LOG(zoneConfigIt.contains(internalVolumeType), "streamType in zone not config");
     volumeLevel = zoneConfigIt[internalVolumeType].maxVolume;
 }
@@ -240,12 +239,11 @@ void AudioVolumeUtils::GetMinVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDe
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {
     std::lock_guard<std::mutex> lock(zoneVolumeConfigMapMutex_);
-    std::shared_ptr<AudioZoneDescriptor> zoneDesc = AudioZoneService::GetInstance().GetAudioZone(zoneId);
-    CHECK_AND_RETURN_LOG(zoneDesc != nullptr, "zoneDesc is null");
+    std::string zoneName = AudioZoneService::GetInstance().GetZoneNameById(zoneId);
+    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneName), "zoneVolumeConfigMap_ not contain zone");
     
+    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneName];
     AudioVolumeType internalVolumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    CHECK_AND_RETURN_LOG(zoneVolumeConfigMap_.contains(zoneDesc->name_), "zoneVolumeConfigMap_ not contain zone");
-    std::map<AudioVolumeType, AudioZoneVolumeConfig> zoneConfigIt = zoneVolumeConfigMap_[zoneDesc->name_];
     CHECK_AND_RETURN_LOG(zoneConfigIt.contains(internalVolumeType), "streamType in zone not config");
     volumeLevel = zoneConfigIt[internalVolumeType].minVolume;
 }
@@ -324,6 +322,9 @@ int32_t AudioVolumeUtils::SetAudioZoneVolumeConfig(const std::string &zoneName,
     std::lock_guard<std::mutex> lock(zoneVolumeConfigMapMutex_);
     for (const auto &config : configs) {
         zoneVolumeConfigMap_[zoneName][config.volumeType] = config;
+        AUDIO_INFO_LOG("zoneName: %{public}s, volumeType: %{public}d, default: %{public}d,"
+            "min: %{public}d, max: %{public}d", zoneName.c_str(), config.volumeType,
+            config.defaultVolume, config.minVolume, config.maxVolume);
     }
     zoneVolumeHasConfiged_.insert(zoneName);
     return SUCCESS;
@@ -331,6 +332,7 @@ int32_t AudioVolumeUtils::SetAudioZoneVolumeConfig(const std::string &zoneName,
 
 bool AudioVolumeUtils::HasZoneVolumeConfiged(const std::string &zoneName)
 {
+    AUDIO_INFO_LOG("zoneName: %{public}s", zoneName.c_str());
     return zoneVolumeHasConfiged_.contains(zoneName);
 }
 } // namespace AudioStandard

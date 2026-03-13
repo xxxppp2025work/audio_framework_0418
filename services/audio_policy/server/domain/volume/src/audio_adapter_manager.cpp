@@ -236,6 +236,11 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
     auto descs = audioConnectedDevice_.GetCopy();
     for (auto &desc : descs) {
         UpdateVolumeWhenDeviceConnect(desc);
+#ifdef FEATURE_AUDIO_ZONE
+        if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(DEFAULT_ZONEID, desc->deviceType_)) {
+            TriggerAudioZoneVolumeSync(DEFAULT_ZONEID, desc);
+        }
+#endif
     }
     UpdateVolumeForStreams();
 }
@@ -569,7 +574,7 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, co
     if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId, desc->deviceType_)) {
         AUDIO_INFO_LOG("Set system volume for proxy device, zoneId: %{public}d, device: %{public}s",
             zoneId, desc->GetName().c_str());
-        SendAudioZoneVolumeForDevice(zoneId, desc);
+        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, streamType, buffedVolume);
         return SUCCESS;
     }
 
@@ -1004,9 +1009,9 @@ int32_t AudioAdapterManager::GetStreamVolumeInternal(std::shared_ptr<AudioDevice
 }
 
 int32_t AudioAdapterManager::GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
-    AudioStreamType streamType)
+    AudioStreamType streamType, int32_t zoneId)
 {
-    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(device, streamType);
+    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(device, streamType, zoneId);
 }
 
 bool AudioAdapterManager::GetStreamMute(AudioStreamType streamType, int32_t zoneId)
@@ -1062,9 +1067,12 @@ int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDe
         AUDIO_INFO_LOG("set remote mute: %{public}d", mute);
     }
     if(AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId, device->deviceType_)) {
+        VolumeScale volume(GetSystemVolumeLevel(device, streamType, zoneId),
+            GetSystemVolumeDegree(device, streamType, zoneId));
         AUDIO_INFO_LOG("Set system volume for proxy device, zoneId: %{public}d, device: %{public}s",
             zoneId, device->GetName().c_str());
-        SendAudioZoneVolumeForDevice(zoneId, device);
+        AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, device->deviceType_, streamType,
+            volume);
         return SUCCESS;
     }
     return SetVolumeDbForDeviceInPipe(device, streamType, zoneId);
@@ -3679,6 +3687,7 @@ void AudioAdapterManager::InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<Au
 
 void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
+    CHECK_AND_RETURN_LOG(isDataShareReady_, "isDataShareReady_ is false");
     if (desc != nullptr && desc->deviceType_ != DEVICE_TYPE_NONE && desc->deviceType_ != DEVICE_TYPE_INVALID) {
         SendAudioZoneVolumeForDevice(zoneId, desc);
     } else {
@@ -3689,8 +3698,12 @@ void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared
 void AudioAdapterManager::SendAudioZoneVolumeForDevice(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
     for (auto volumeType : defaultVolumeTypeList_) {
+        int32_t volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
+        int32_t volumeDegree = GetSystemVolumeDegree(desc, volumeType, zoneId);
+        AUDIO_INFO_LOG("zoneId: %{public}d, deviceType: %{public}d, volumeType: %{public}d",
+            zoneId, desc->deviceType_, volumeType);
         AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
-            GetSystemVolumeLevel(desc, volumeType, zoneId));
+            (volumeLevel, volumeDegree));
     }
 }
 
@@ -3699,37 +3712,50 @@ void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
         AudioZoneService::GetInstance().GetAllOutputDevices(zoneId);
     for (auto &desc : descs) {
-        CHECK_AND_RETURN_RET_LOG(desc != nullptr, "device is null");
+        CHECK_AND_RETURN_LOG(desc != nullptr, "device is null");
         for (auto volumeType : defaultVolumeTypeList_) {
+            int32_t volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
+            int32_t volumeDegree = GetSystemVolumeDegree(desc, volumeType, zoneId);
+            AUDIO_INFO_LOG("zoneId: %{public}d, deviceType: %{public}d, volumeType: %{public}d",
+                zoneId, desc->deviceType_, volumeType);
             AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
-            GetSystemVolumeLevel(desc, volumeType, zoneId));
+                (volumeLevel, volumeDegree));
         }
     }
 }
 
-int32_t AudioAdapterManager::GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState)
+int32_t AudioAdapterManager::GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState, int32_t zoneId)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    if (checkMuteState && GetStreamMuteInternal(desc, streamType)) {
+    if (checkMuteState && GetStreamMuteInternal(desc, streamType, zoneId)) {
         return 0;
     }
 
-    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, streamType);
+    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, streamType, zoneId);
 }
 
-int32_t AudioAdapterManager::GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType)
+int32_t AudioAdapterManager::GetSystemVolumeDegree(std::shared_ptr<AudioDeviceDescriptor> desc,
+    AudioVolumeType volumeType, int32_t zoneId)
 {
-    int32_t minLevel = GetMinVolumeLevel(volumeType, deviceType);
-    int32_t maxLevel = GetMaxVolumeLevel(volumeType, deviceType);
+    if (GetStreamMuteInternal(desc, volumeType, zoneId)) {
+        return 0;
+    }
+    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, volumeType, zoneId);
+}
+
+int32_t AudioAdapterManager::GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId)
+{
+    int32_t minLevel = GetMinVolumeLevel(volumeType, deviceType, zoneId);
+    int32_t maxLevel = GetMaxVolumeLevel(volumeType, deviceType, zoneId);
     int32_t minDegree = VolumeUtils::VolumeLevelToDegree(minLevel, maxLevel);
     return std::min(MIN_VALID_VOLUME_DEGREE, minDegree);
 }
 
 int32_t AudioAdapterManager::GetMinVolumeDegree(AudioVolumeType volumeType,
-    std::shared_ptr<AudioDeviceDescriptor> desc)
+    std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId)
 {
-    int32_t minLevel = GetMinVolumeLevel(volumeType, desc);
-    int32_t maxLevel = GetMaxVolumeLevel(volumeType, desc);
+    int32_t minLevel = GetMinVolumeLevel(volumeType, desc, zoneId);
+    int32_t maxLevel = GetMaxVolumeLevel(volumeType, desc, zoneId);
     int32_t minDegree = VolumeUtils::VolumeLevelToDegree(minLevel, maxLevel);
     return std::min(MIN_VALID_VOLUME_DEGREE, minDegree);
 }

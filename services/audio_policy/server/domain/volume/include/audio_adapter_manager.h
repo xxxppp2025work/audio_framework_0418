@@ -350,8 +350,10 @@ public:
     void HandleCastingConnection();
     void HandleCastingDisconnection();
     bool IsDPCastingConnect();
-    int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true);
-    int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
+    int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true, int32_t zoneId = 0);
+    int32_t GetSystemVolumeDegree(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType,
+        int32_t zoneId = 0);
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0);
     float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute);
     int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
     float CalculateVolumeDbByDegree(DeviceType deviceType, AudioStreamType streamType, int32_t volumeDegree);
@@ -491,9 +493,9 @@ private:
     void SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType,
         int32_t volumeLevel, bool updateDb = false, bool updateMem = false, int32_t zoneId = 0);
     int32_t GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
-        AudioStreamType streamType);
+        AudioStreamType streamType, int32_t zoneId = 0);
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType,
-        std::shared_ptr<AudioDeviceDescriptor> desc);
+        std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId = 0);
     void SetPrimarySinkExist(bool isPrimarySinkExist);
     int32_t StopAudioPort(std::string oldSinkName);
     void DealDoNotDisturbStatus();

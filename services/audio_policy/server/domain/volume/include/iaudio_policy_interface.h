@@ -305,8 +305,10 @@ public:
     virtual void HandleCastingConnection() = 0;
     virtual void HandleCastingDisconnection() = 0;
     virtual bool IsDPCastingConnect() = 0;
-    virtual int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true) = 0;
-    virtual int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType) = 0;
+    virtual int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true, int32_t zoneId = 0) = 0;
+    virtual int32_t GetSystemVolumeDegree(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType,
+        int32_t zoneId = 0) = 0;
+    virtual int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId = 0) = 0;
     virtual float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute) = 0;
     virtual int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType) = 0;
     virtual void SetPrimarySinkExist(bool isPrimarySinkExist) = 0;

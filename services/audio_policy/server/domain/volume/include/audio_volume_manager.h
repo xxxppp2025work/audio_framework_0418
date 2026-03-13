@@ -211,10 +211,10 @@ private:
     void HandleLegacyHighVolumeEvent();
 private:
     int32_t SetSystemVolumeExternal(AudioStreamType streamType, const VolumeScale &volume);
-    int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType,
-        const VolumeScale &volume, std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
+    int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType, const VolumeScale &volume,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t zoneId = 0);
     int32_t HandleStreamMute(AudioStreamType streamType, bool mute, const StreamUsage &streamUsage,
-        const DeviceType &deviceType, const std::shared_ptr<AudioDeviceDescriptor> &desc);
+        const DeviceType &deviceType, const std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t zoneId);
 
     std::shared_ptr<AudioSharedMemory> policyVolumeMap_ = nullptr;
     volatile Volume *volumeVector_ = nullptr;

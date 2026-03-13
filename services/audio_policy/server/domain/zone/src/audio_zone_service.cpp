@@ -163,6 +163,9 @@ int32_t AudioZoneService::GetAudioZoneByName(std::string name)
 
 std::string AudioZoneService::GetZoneNameById(int32_t zoneId)
 {
+    if (zoneId == 0) {
+        return std::string(PRIMARY_ZONE_NAME);
+    }
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);
     CHECK_AND_RETURN_RET_LOG(zone != nullptr, "", "zone id %{public}d is not found", zoneId);
@@ -553,6 +556,9 @@ bool AudioZoneService::IsSystemVolumeProxyEnable(int32_t zoneId, DeviceType devi
 int32_t AudioZoneService::SetSystemVolumeLevel(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType,
     const VolumeScale &volume, int32_t volumeFlag)
 {
+    AUDIO_INFO_LOG("zoneId: %{public}d, deviceType: %{public}d, volumeType: %{public}d, volumeLevel: %{public}d,"
+        "volumeDegree: %{public}d, volumeFlag: %{public}d", zoneId, deviceType, volumeType, volume.VolumeLevel(),
+        volume.VolumeDegree(), volumeFlag);
     if (zoneId == 0) {
         std::shared_ptr<AudioZoneClientManager> mgr;
         {
@@ -562,7 +568,7 @@ int32_t AudioZoneService::SetSystemVolumeLevel(int32_t zoneId, DeviceType device
 
             mgr = zoneClientManager_;
         }
-        return mgr->SetSystemVolumeLevel(mainZoneVolumeProxyClientPid_, zoneId, deviceType, volumeType, volumeLevel, volumeFlag);
+        return mgr->SetSystemVolumeLevel(mainZoneVolumeProxyClientPid_, zoneId, deviceType, volumeType, volume, volumeFlag);
     }
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);

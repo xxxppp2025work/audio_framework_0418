@@ -131,6 +131,7 @@ public:
         int32_t callerPid_ = -1;
         bool collaborationEnabled;
         SpatialAudioSourceType mode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+        int32_t zoneId = -1;
     };
 
     struct RendererDeviceChangeEvent {
