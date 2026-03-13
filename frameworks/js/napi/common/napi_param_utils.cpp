@@ -294,9 +294,16 @@ napi_status NapiParamUtils::CreateArrayBuffer(const napi_env &env, const std::st
     uint8_t *bufferData, napi_value &result)
 {
     napi_value value = nullptr;
-
-    napi_status status = napi_create_arraybuffer(env, bufferLen, (void**)&bufferData, &value);
+    uint8_t *native = nullptr;
+    napi_status status = napi_create_arraybuffer(env, bufferLen, reinterpret_cast<void **>(&native), &value);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "napi_create_arraybuffer failed");
+    if (bufferLen > 0) {
+        CHECK_AND_RETURN_RET_LOG(bufferData != nullptr && native != nullptr, napi_invalid_arg,
+            "CreateArrayBuffer invalid input buffer");
+        if (memcpy_s(native, bufferLen, bufferData, bufferLen) != EOK) {
+            return napi_generic_failure;
+        }
+    }
     status = napi_set_named_property(env, result, fieldStr.c_str(), value);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "napi_set_named_property failed");
 
@@ -817,7 +824,13 @@ napi_status NapiParamUtils::GetCapturerOptions(const napi_env &env, AudioCapture
     opts->preferredInputDevice = device;
 
     if (napi_get_named_property(env, in, "micInStreamInfo", &result) == napi_ok) {
-        status = GetMicInStreamInfo(env, &(opts->micInStreamInfo), result);
+        AudioStreamInfo *targetMicInStreamInfo = &(opts->micInStreamInfo);
+        if (opts->capturerInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
+            targetMicInStreamInfo = &(opts->streamInfo);
+            AUDIO_INFO_LOG("ParseCapturerOptions, sourceType is UNPROCESSED_VOICE_ASSISTANT, "
+                "micInStreamInfo is mapped to streamInfo");
+        }
+        status = GetMicInStreamInfo(env, targetMicInStreamInfo, result);
         CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "ParseMicInStreamInfo failed");
     } else {
         AUDIO_INFO_LOG("ParseCapturerOptions, without micInStreamInfo");
