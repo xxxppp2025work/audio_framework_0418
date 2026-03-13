@@ -90,6 +90,7 @@ AudioCapturerPrivate::~AudioCapturerPrivate()
         audioStateChangeCallback_->HandleCapturerDestructor();
     }
     DumpFileUtil::CloseDumpFile(&dumpFile_);
+    DumpFileUtil::CloseDumpFile(&dumpProcessFile_);
     DumpFileUtil::CloseDumpFile(&dumpMicInFile_);
     DumpFileUtil::CloseDumpFile(&dumpEcFile_);
 }
@@ -423,6 +424,13 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         std::to_string(dumpChannels) + "_" + std::to_string(params.audioSampleFormat) + "_cap_client_out.pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpFileName, &dumpFile_);
     if (capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (audioStreamParams.micInChannels > CHANNEL_UNKNOW || audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
+            std::string processDumpFileName = std::to_string(sessionID_) + "_" +
+                std::to_string(audioStreamParams.samplingRate) + "_" +
+                std::to_string(audioStreamParams.channels) + "_" +
+                std::to_string(audioStreamParams.format) + "_cap_client_process_out.pcm";
+            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, processDumpFileName, &dumpProcessFile_);
+        }
         if (audioStreamParams.micInChannels > CHANNEL_UNKNOW) {
             std::string micInDumpFileName = std::to_string(sessionID_) + "_" +
                 std::to_string(audioStreamParams.micInSamplingRate) + "_" +
@@ -1416,6 +1424,9 @@ int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc
     processBufDesc.dataLength = processBufSize;
     micInBufDesc.dataLength = micInBufSize;
     ecBufferDesc.dataLength = ecBufSize;
+    if (processBufSize > 0) {
+        DumpFileUtil::WriteDumpFile(dumpProcessFile_, static_cast<void *>(processBufDesc.buffer), processBufSize);
+    }
     if (micInBufSize > 0) {
         DumpFileUtil::WriteDumpFile(dumpMicInFile_, static_cast<void *>(micInBufDesc.buffer), micInBufSize);
     }

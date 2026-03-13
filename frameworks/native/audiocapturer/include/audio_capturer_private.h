@@ -220,6 +220,7 @@ private:
     std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
     mutable std::mutex signalDetectAgentMutex_;
     FILE *dumpFile_ = nullptr;
+    FILE *dumpProcessFile_ = nullptr;
     FILE *dumpMicInFile_ = nullptr;
     FILE *dumpEcFile_ = nullptr;
     AudioCaptureMode audioCaptureMode_ = CAPTURE_MODE_NORMAL;
