@@ -998,9 +998,23 @@ public:
      * @param deviceInfo.
      * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
      * defined in {@link audio_errors.h} otherwise.
-     * @since 10
+    * @since 10
     */
     virtual int32_t GetCurrentOutputDevices(AudioDeviceDescriptor &deviceInfo) const = 0;
+
+    /**
+     * @brief Select the output device for the current renderer.
+     *
+     * @param desc Target audio device descriptor.
+     * @return Returns {@link SUCCESS} if the device is selected successfully; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+     */
+    virtual int32_t SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+    {
+        (void)desc;
+        return ERR_NOT_SUPPORTED;
+    }
 
     /**
      * @brief Gets the audio effect mode.
