@@ -19,6 +19,8 @@
 
 #include "OHAudioCommon.h"
 
+#include "audio_errors.h"
+
 namespace OHOS {
 namespace AudioStandard {
 AudioChannel OHAudioCommon::ConvertLayoutToChannel(OH_AudioChannelLayout layout)
@@ -66,6 +68,17 @@ AudioChannel OHAudioCommon::ConvertLayoutToChannel(OH_AudioChannelLayout layout)
             break;
     }
     return channel;
+}
+
+OH_AudioCommon_Result OHAudioCommon::ConvertResult(int32_t ret)
+{
+    if (ret == SUCCESS) {
+        return AUDIOCOMMON_RESULT_SUCCESS;
+    }
+    if (ret == ERR_INVALID_PARAM) {
+        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
+    }
+    return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
 
 } // namespace AudioStandard
