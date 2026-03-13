@@ -42,6 +42,7 @@ static constexpr uint32_t BLOCK_INTERRUPT_OVERTIMES_IN_MS = 3000; // 3s
 static constexpr int32_t MINIMUM_BUFFER_SIZE_MSEC = 5;
 static constexpr int32_t MAXIMUM_BUFFER_SIZE_MSEC = 20;
 static constexpr int32_t UID_MEDIA_SA = 1013;
+static constexpr int32_t APP_SELECT_INDEPENDENT = 1;
 
 std::map<AudioStreamType, SourceType> AudioCapturerPrivate::streamToSource_ = {
     {AudioStreamType::STREAM_MUSIC, SourceType::SOURCE_TYPE_MIC},
@@ -450,6 +451,18 @@ int32_t AudioCapturerPrivate::SetInputDevice(DeviceType deviceType) const
         capturerInfo_.sourceType, GetStatus() == CAPTURER_RUNNING);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "select input device failed");
     return SUCCESS;
+}
+
+int32_t AudioCapturerPrivate::SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
+    sptr<AudioCapturerFilter> audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
+    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERR_OPERATION_FAILED, "create capturer filter failed");
+    int32_t uid = static_cast<int32_t>(getuid());
+    audioCapturerFilter->uid = uid;
+    audioCapturerFilter->capturerInfo = capturerInfo_;
+    audioCapturerFilter->audioDeviceSelectMode = APP_SELECT_INDEPENDENT;
+    return AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
 }
 
 FastStatus AudioCapturerPrivate::GetFastStatus()

@@ -2099,6 +2099,20 @@ float AudioRendererPrivate::GetMinStreamVolume() const
     return AudioPolicyManager::GetInstance().GetMinStreamVolume();
 }
 
+int32_t AudioRendererPrivate::SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
+    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
+    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr, ERR_OPERATION_FAILED, "create renderer filter failed");
+    int32_t uid = static_cast<int32_t>(getuid());
+    audioRendererFilter->uid = uid;
+    AudioRendererInfo rendererInfo;
+    GetRendererInfo(rendererInfo);
+    audioRendererFilter->rendererInfo = rendererInfo;
+    return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
+        APP_SELECT_INDEPENDENT);
+}
+
 float AudioRendererPrivate::GetMaxStreamVolume() const
 {
     return AudioPolicyManager::GetInstance().GetMaxStreamVolume();

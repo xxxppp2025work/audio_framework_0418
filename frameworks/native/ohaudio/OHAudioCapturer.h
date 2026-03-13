@@ -192,6 +192,7 @@ public:
     int32_t GetFrameSizeInCallback();
     int32_t GetBufferDesc(BufferDesc &bufDesc) const;
     int32_t Enqueue(const BufferDesc &bufDesc) const;
+    int32_t SelectInputDevice(const std::shared_ptr<OH_AudioDeviceDescriptor> &desc) const;
     int32_t SetInputDevice(DeviceType deviceType);
     FastStatus GetFastStatus();
     uint32_t GetOverflowCount() const;

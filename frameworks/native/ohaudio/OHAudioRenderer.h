@@ -251,6 +251,7 @@ public:
     void SetInterruptMode(InterruptMode mode);
     int32_t GetKeepRunning(bool &keepRunning);
     int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const;
+    int32_t SelectOutputDevice(const std::shared_ptr<OH_AudioDeviceDescriptor> &desc) const;
     int32_t SetDefaultOutputDevice(DeviceType deviceType);
     FastStatus GetFastStatus();
 

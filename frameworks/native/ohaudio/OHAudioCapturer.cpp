@@ -440,6 +440,12 @@ int32_t OHAudioCapturer::Enqueue(const BufferDesc &bufDesc) const
     return audioCapturer_->Enqueue(bufDesc);
 }
 
+int32_t OHAudioCapturer::SelectInputDevice(const std::shared_ptr<OH_AudioDeviceDescriptor> &desc) const
+{
+    CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERR_INVALID_PARAM, "capturer client is nullptr");
+    return audioCapturer_->SelectInputDevice(OHAudioCommon::ConvertDevice(desc));
+}
+
 uint32_t OHAudioCapturer::GetOverflowCount() const
 {
     CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERROR, "capturer client is nullptr");

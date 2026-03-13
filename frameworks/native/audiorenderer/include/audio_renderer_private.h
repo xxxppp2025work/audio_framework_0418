@@ -113,6 +113,7 @@ public:
     float GetMinStreamVolume() const override;
     float GetMaxStreamVolume() const override;
     int32_t GetCurrentOutputDevices(AudioDeviceDescriptor &deviceInfo) const override;
+    int32_t SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const override;
     uint32_t GetUnderflowCount() const override;
     int32_t SetTarget(RenderTarget target) override;
     RenderTarget GetTarget() const override;
