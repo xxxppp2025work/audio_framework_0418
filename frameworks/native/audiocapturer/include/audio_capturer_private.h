@@ -103,6 +103,7 @@ public:
     FastStatus GetFastStatus() override;
 
     uint32_t GetOverflowCount() const override;
+    int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const override;
     int32_t SetInputDevice(DeviceType deviceType) const override;
 
     int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) override;

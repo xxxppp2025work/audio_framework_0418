@@ -19,6 +19,7 @@
 #include "native_audiocapturer.h"
 #include "audio_capturer.h"
 #include "audio_common_log.h"
+#include "OHAudioDeviceDescriptor.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -192,6 +193,7 @@ public:
     int32_t GetFrameSizeInCallback();
     int32_t GetBufferDesc(BufferDesc &bufDesc) const;
     int32_t Enqueue(const BufferDesc &bufDesc) const;
+    int32_t SelectInputDevice(OH_AudioDeviceDescriptor *desc) const;
     int32_t SetInputDevice(DeviceType deviceType);
     FastStatus GetFastStatus();
     uint32_t GetOverflowCount() const;
