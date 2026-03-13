@@ -984,6 +984,23 @@ void AudioCaptureSource::UpdateRawSampleAttr(struct AudioSampleAttributes &param
     }
 }
 
+void AudioCaptureSource::UpdateEcSampleAttr(struct AudioSampleAttributes &param)
+{
+    param.ecSampleAttributes.ecInterleaved = true;
+    param.ecSampleAttributes.ecFormat = ConvertToHdiFormat(attr_.formatEc);
+    param.ecSampleAttributes.ecSampleRate = attr_.sampleRateEc;
+    param.ecSampleAttributes.ecChannelCount = attr_.channelEc;
+    param.ecSampleAttributes.ecChannelLayout = GetChannelLayoutByChannelCount(attr_.channelEc);
+    param.ecSampleAttributes.ecPeriod = DEEP_BUFFER_CAPTURE_PERIOD_SIZE;
+    param.ecSampleAttributes.ecFrameSize = PCM_16_BIT * param.ecSampleAttributes.ecChannelCount / PCM_8_BIT;
+    param.ecSampleAttributes.ecIsBigEndian = false;
+    param.ecSampleAttributes.ecIsSignedData = true;
+    param.ecSampleAttributes.ecStartThreshold =
+        DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.ecSampleAttributes.ecFrameSize);
+    param.ecSampleAttributes.ecStopThreshold = INT_MAX;
+    param.ecSampleAttributes.ecSilenceThreshold = AUDIO_BUFFER_SIZE;
+}
+
 void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 {
     param.format = AUDIO_FORMAT_TYPE_PCM_16_BIT;
@@ -1022,19 +1039,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
     CheckAcousticEchoCancelerSupported(attr_.sourceType, param.sourceType);
 
     if ((attr_.hasEcConfig || attr_.sourceType == SOURCE_TYPE_EC) && attr_.channelEc != 0) {
-        param.ecSampleAttributes.ecInterleaved = true;
-        param.ecSampleAttributes.ecFormat = ConvertToHdiFormat(attr_.formatEc);
-        param.ecSampleAttributes.ecSampleRate = attr_.sampleRateEc;
-        param.ecSampleAttributes.ecChannelCount = attr_.channelEc;
-        param.ecSampleAttributes.ecChannelLayout = GetChannelLayoutByChannelCount(attr_.channelEc);
-        param.ecSampleAttributes.ecPeriod = DEEP_BUFFER_CAPTURE_PERIOD_SIZE;
-        param.ecSampleAttributes.ecFrameSize = PCM_16_BIT * param.ecSampleAttributes.ecChannelCount / PCM_8_BIT;
-        param.ecSampleAttributes.ecIsBigEndian = false;
-        param.ecSampleAttributes.ecIsSignedData = true;
-        param.ecSampleAttributes.ecStartThreshold =
-            DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.ecSampleAttributes.ecFrameSize);
-        param.ecSampleAttributes.ecStopThreshold = INT_MAX;
-        param.ecSampleAttributes.ecSilenceThreshold = AUDIO_BUFFER_SIZE;
+        UpdateEcSampleAttr(param);
     }
     UpdateRawSampleAttr(param);
 }

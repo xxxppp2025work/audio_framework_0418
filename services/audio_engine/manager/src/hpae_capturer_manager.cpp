@@ -770,9 +770,7 @@ int32_t HpaeCapturerManager::InitCapturerManager()
     HpaeNodeInfo ecNodeInfo;
     HpaeNodeInfo micRefNodeInfo;
     int32_t checkRet = CheckSourceInfoFramelen(sourceInfo_);
-    if (checkRet != SUCCESS) {
-        return checkRet;
-    }
+    CHECK_AND_RETURN_RET(checkRet == SUCCESS, checkRet);
     nodeInfo.deviceClass = sourceInfo_.deviceClass;
     nodeInfo.channels = sourceInfo_.channels;
     nodeInfo.format = sourceInfo_.format;
