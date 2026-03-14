@@ -89,6 +89,14 @@ private:
                 AUDIO_INFO_LOG("voiceMessageRouters_, class %{public}s", voiceMessageRouter->GetClassName().c_str());
                 voiceMessageRouters_.push_back(std::move(voiceMessageRouter));
             }
+            for (auto &walkieTalkieRenderRouter : audioStrategyRouterParser->walkieTalkieRenderRouters_) {
+                AUDIO_INFO_LOG("walkieTalkieRenderRouters_, class %{public}s", walkieTalkieRenderRouter->GetClassName().c_str());
+                walkieTalkieRenderRouters_.push_back(std::move(walkieTalkieRenderRouter));
+            }
+            for (auto &walkieTalkieCaptureRouter : audioStrategyRouterParser->walkieTalkieCaptureRouters_) {
+                AUDIO_INFO_LOG("walkieTalkieCaptureRouters_, class %{public}s", walkieTalkieCaptureRouter->GetClassName().c_str());
+                walkieTalkieCaptureRouters_.push_back(std::move(walkieTalkieCaptureRouter));
+            }
         }
 
         unique_ptr<AudioUsageStrategyParser> audioUsageStrategyParser = make_unique<AudioUsageStrategyParser>();
@@ -125,6 +133,10 @@ private:
         RouterType &routerType, const uint32_t sessionID = 0);
     shared_ptr<AudioDeviceDescriptor> FetchVoiceMessageCaptureDevice(SourceType sourceType, int32_t clientUID,
         RouterType &routerType, const uint32_t sessionID = 0);
+    shared_ptr<AudioDeviceDescriptor> FetchWalkieTalkieCaptureDevice(SourceType sourceType, int32_t clientUID,
+        RouterType &routerType, const uint32_t sessionID = 0);
+    shared_ptr<AudioDeviceDescriptor> FetchWalkieTalkieRenderDevice(StreamUsage streamUsage, int32_t clientUID,
+        RouterType &routerType, const RouterType &bypassType = RouterType::ROUTER_TYPE_NONE);
     bool NeedSkipSelectAudioOutputDeviceRefined(StreamUsage streamUsage,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
     RouterType GetBypassWithSco(AudioScene audioScene);
@@ -143,6 +155,8 @@ private:
     std::vector<std::unique_ptr<RouterBase>> toneRenderRouters_;
     std::vector<std::unique_ptr<RouterBase>> recordCaptureRouters_;
     std::vector<std::unique_ptr<RouterBase>> voiceMessageRouters_;
+    std::vector<std::unique_ptr<RouterBase>> walkieTalkieRenderRouters_;
+    std::vector<std::unique_ptr<RouterBase>> walkieTalkieCaptureRouters_;
 
     unordered_map<StreamUsage, string> renderConfigMap_;
     unordered_map<SourceType, string> capturerConfigMap_;
