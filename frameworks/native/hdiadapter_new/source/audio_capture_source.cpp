@@ -118,9 +118,14 @@ static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, cha
     const uint8_t *micInBase = rawBase + frameCount * rawFrameSize;
     uint8_t *dstBase = reinterpret_cast<uint8_t *>(dst);
     for (size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex) {
-        std::memcpy(dstBase + frameIndex * outputFrameSize, rawBase + frameIndex * rawFrameSize, rawFrameSize);
-        std::memcpy(dstBase + frameIndex * outputFrameSize + rawFrameSize,
-            micInBase + frameIndex * micInFrameSize, micInFrameSize);
+        if (memcpy_s(dstBase + frameIndex * outputFrameSize, outputFrameSize, rawBase + frameIndex * rawFrameSize,
+            rawFrameSize) != EOK) {
+            return false;
+        }
+        if (memcpy_s(dstBase + frameIndex * outputFrameSize + rawFrameSize, outputFrameSize - rawFrameSize,
+            micInBase + frameIndex * micInFrameSize, micInFrameSize) != EOK) {
+            return false;
+        }
     }
     return true;
 }

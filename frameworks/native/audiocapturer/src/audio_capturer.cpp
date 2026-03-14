@@ -1409,15 +1409,21 @@ int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc
     for (size_t frame = 0; frame < frameCount; ++frame) {
         uint8_t *srcFramePos = srcBuffer + frame * byteSizePerFrame;
         if (processFrameSize > 0) {
-            (void)std::memcpy(processBufDesc.buffer + frame * processFrameSize, srcFramePos, processFrameSize);
+            int32_t copyRet = memcpy_s(processBufDesc.buffer + frame * processFrameSize, processFrameSize,
+                srcFramePos, processFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy process frame failed");
             srcFramePos += processFrameSize;
         }
         if (micInFrameSize > 0) {
-            (void)std::memcpy(micInBufDesc.buffer + frame * micInFrameSize, srcFramePos, micInFrameSize);
+            int32_t copyRet = memcpy_s(micInBufDesc.buffer + frame * micInFrameSize, micInFrameSize,
+                srcFramePos, micInFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy micIn frame failed");
             srcFramePos += micInFrameSize;
         }
         if (ecFrameSize > 0) {
-            (void)std::memcpy(ecBufferDesc.buffer + frame * ecFrameSize, srcFramePos, ecFrameSize);
+            int32_t copyRet = memcpy_s(ecBufferDesc.buffer + frame * ecFrameSize, ecFrameSize,
+                srcFramePos, ecFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy ec frame failed");
         }
     }
 
