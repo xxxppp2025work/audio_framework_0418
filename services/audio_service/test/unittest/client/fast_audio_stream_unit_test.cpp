@@ -59,6 +59,7 @@ public:
 
     MOCK_METHOD(int32_t, SetMute, (bool mute), (override));
     MOCK_METHOD(bool, GetMute, (), (override));
+    MOCK_METHOD(int32_t, SetMuteHint, (bool mute), (override));
 
     MOCK_METHOD(uint32_t, GetUnderflowCount, (), (override));
     MOCK_METHOD(uint32_t, GetOverflowCount, (), (override));
