@@ -826,9 +826,10 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetCommRenderDefaultDevice
     if (streamUsage < STREAM_USAGE_UNKNOWN || streamUsage > STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
         AUDIO_DEBUG_LOG("Invalid stream usage");
     }
-
+    
     shared_ptr<AudioDeviceDescriptor> devDesc;
-    if (hasEarpiece_ && streamUsage != STREAM_USAGE_VIDEO_COMMUNICATION) {
+    if (hasEarpiece_ && streamUsage != STREAM_USAGE_VIDEO_COMMUNICATION && 
+        streamUsage != STREAM_USAGE_WALKIE_TALKIE) {
         devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
     } else {
         devDesc = make_shared<AudioDeviceDescriptor>(speaker_);

@@ -119,7 +119,8 @@ std::set<int32_t> RECORD_ALLOW_BACKGROUND_LIST = {
 const std::set<SourceType> NO_BACKGROUND_CHECK_SOURCE_TYPE = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_VOICE_CALL,
-    SOURCE_TYPE_REMOTE_CAST
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_WALKIE_TALKIE
 };
 } // namespace
 
@@ -2015,6 +2016,7 @@ std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ = 
     {STREAM_USAGE_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
     {STREAM_USAGE_EMERGENCY, STREAM_EMERGENCY},
 #endif
+    {STREAM_USAGE_WALKIE_TALKIE, STREAM_VOICE_CALL},
 };
 
 std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
