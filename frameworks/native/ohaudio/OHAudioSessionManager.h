@@ -194,7 +194,11 @@ public:
     OH_AudioCommon_Result UnsetAudioSessionCurrentDeviceChangeCallback(
         OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
     OH_AudioCommon_Result EnableMuteSuggestionWhenMixWithOthers(bool enable);
+<<<<<<< HEAD
     OH_AudioCommon_Result SetCapturerMuteHint(bool mute);
+=======
+    OH_AudioCommon_Result SetAudioSessionBehavior(const uint32_t behavior);
+>>>>>>> origin/master
 
 private:
     OHAudioSessionManager();

@@ -407,15 +407,26 @@ OH_AudioCommon_Result OH_AudioSessionManager_EnableMuteSuggestionWhenMixWithOthe
     return ohAudioSessionManager->EnableMuteSuggestionWhenMixWithOthers(enable);
 }
 
+<<<<<<< HEAD
 OH_AudioCommon_Result OH_AudioSessionManager_SetCapturerMuteHint(
     OH_AudioSessionManager *audioSessionManager, bool mute)
+=======
+OH_AudioCommon_Result OH_AudioSessionManager_SetBehavior(
+    OH_AudioSessionManager *audioSessionManager, uint32_t behavior)
+>>>>>>> origin/master
 {
     CHECK_AND_RETURN_RET_LOG(audioSessionManager != nullptr,
         AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "audioSessionManager is nullptr");
     OHAudioSessionManager* ohAudioSessionManager = convertManager(audioSessionManager);
     CHECK_AND_RETURN_RET_LOG(ohAudioSessionManager != nullptr,
         AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "ohAudioSessionManager is nullptr");
+<<<<<<< HEAD
     return ohAudioSessionManager->SetCapturerMuteHint(mute);
+=======
+    CHECK_AND_RETURN_RET_LOG(behavior < (OH_AudioSession_BehaviorFlags::MUTE_WHEN_INTERRUPTED << 1),
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "param behavior is invalid");
+    return ohAudioSessionManager->SetAudioSessionBehavior(behavior);
+>>>>>>> origin/master
 }
 
 namespace OHOS {
@@ -860,6 +871,7 @@ OH_AudioCommon_Result OHAudioSessionManager::EnableMuteSuggestionWhenMixWithOthe
     return AUDIOCOMMON_RESULT_SUCCESS;
 }
 
+<<<<<<< HEAD
 OH_AudioCommon_Result OHAudioSessionManager::SetCapturerMuteHint(bool mute)
 {
     CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr,
@@ -874,6 +886,16 @@ OH_AudioCommon_Result OHAudioSessionManager::SetCapturerMuteHint(bool mute)
             return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
         }
         return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+=======
+OH_AudioCommon_Result OHAudioSessionManager::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_SYSTEM, "failed, audioSessionManager_ is null");
+    int32_t ret = audioSessionManager_->SetAudioSessionBehavior(behavior);
+    if (ret != AUDIOCOMMON_RESULT_SUCCESS) {
+        AUDIO_ERR_LOG("failed to SetAudioSessionBehavior.");
+        return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
+>>>>>>> origin/master
     }
     return AUDIOCOMMON_RESULT_SUCCESS;
 }

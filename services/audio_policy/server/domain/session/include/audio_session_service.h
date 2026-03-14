@@ -84,7 +84,12 @@ public:
     bool IsSystemAppWithMixStrategy(const AudioInterrupt &audioInterrupt);
     int32_t EnableMuteSuggestionWhenMixWithOthers(int32_t callerPid, bool enable);
     bool IsMuteSuggestionWhenMixEnabled(int32_t callerPid);
+<<<<<<< HEAD
     int32_t SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute);
+=======
+    int32_t SetAudioSessionBehavior(const int32_t callerPid, const uint32_t behavior);
+    AudioSessionActiveBehaviors GetSessionBehaviors(const int32_t callerPid);
+>>>>>>> origin/master
 
 private:
     int32_t DeactivateAudioSessionInternal(const int32_t callerPid, bool isSessionTimeout = false);
