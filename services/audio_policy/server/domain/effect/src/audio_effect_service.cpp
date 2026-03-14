@@ -891,7 +891,7 @@ void AudioEffectService::EvaluateVoipBypassByAppMuteHint(
     }
     bool enable = hasRunningVoipStream && allRunningVoipAppMuteHint;
     if (!enable && triggerSessionId == INVALID_TRIGGER_SESSION_ID) {
-        // No running VOIP stream in current snapshot (e.g. released); reuse the last VOIP trigger stream.
+        // No running VOIP stream in current snapshot; reuse the last VOIP trigger stream.
         triggerSessionId = lastVoipBypassTriggerSessionId_;
     }
     UpdateVoipByAppMuteHintLocked(enable, triggerSessionId);
