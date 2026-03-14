@@ -985,7 +985,12 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
     param.interleaved = true;
     param.streamId = static_cast<int32_t>(GetUniqueIdBySourceType());
     param.type = AUDIO_IN_MEDIA;
-    param.period = DEEP_BUFFER_CAPTURE_PERIOD_SIZE;
+    
+    if (attr_.audioStreamFlag == AUDIO_INPUT_FLAG_WALKIE_TALKIE) {
+        param.type = AUDIO_IN_MEDIA;
+    }
+    
+    param.period = = DEEP_BUFFER_CAPTURE_PERIOD_SIZE;
     param.frameSize = PCM_16_BIT * param.channelCount / PCM_8_BIT;
     param.isBigEndian = false;
     param.isSignedData = true;
