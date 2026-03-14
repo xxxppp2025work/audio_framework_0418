@@ -35,6 +35,7 @@
 #include "volume_tools.h"
 #include "core_service_handler.h"
 #include "stream_dfx_manager.h"
+#include "walkie_talkie_manager.h"
 #ifdef FEATURE_CALL_MANAGER
 #include "call_manager_client.h"
 #endif
@@ -1102,6 +1103,7 @@ void CapturerInServer::OnHandle(uint32_t code, int64_t data)
 void CapturerInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
 {
     CHECK_AND_RETURN(sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
+    WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
     InitCallbackHandler();
     std::lock_guard<std::mutex> lock(runnerMutex_);
     CHECK_AND_RETURN(callbackHandler_ != nullptr);

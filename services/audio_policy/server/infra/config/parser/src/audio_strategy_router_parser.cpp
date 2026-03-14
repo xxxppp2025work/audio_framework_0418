@@ -103,6 +103,10 @@ void AudioStrategyRouterParser::ParserStrategyInfo(std::shared_ptr<AudioXmlNode>
         AddRouters(callCaptureRouters_, routers);
     } else if (name == "VOICE_MESSAGE_CAPTURE") {
         AddRouters(voiceMessageRouters_, routers);
+    } else if (name == "WALKIE_TALKIE_RENDER") {
+        AddRouters(walkieTalkieRenderRouters_, routers);
+    } else if (name == "WALKIE_TALKIE_CAPTURE") {
+        AddRouters(walkieTalkieCaptureRouters_, routers);
     }
 }
 
