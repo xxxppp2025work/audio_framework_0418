@@ -15,7 +15,6 @@
 
 #include "volume_data_maintainer_unit_test.h"
 
-#include <chrono>
 #include "system_ability_definition.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
@@ -109,9 +108,8 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerDegreeUnitTest_001, Tes
     ASSERT_NE(nullptr, volumeDataMaintainer);
     std::shared_ptr<AudioDeviceDescriptor> device;
     int32_t volumeDegree = 1;
-    VolumeScale volume{volumeDegree, volumeDegree};
     AudioStreamType streamType = STREAM_ALL;
-    volumeDataMaintainer->SaveVolumeToMap(device, streamType, volume);
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
     EXPECT_EQ(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
 
     int32_t retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, STREAM_ALL);
@@ -123,22 +121,25 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerDegreeUnitTest_001, Tes
     ASSERT_NE(nullptr, device);
     device->deviceType_ = DEVICE_TYPE_SPEAKER;
 
-    volumeDataMaintainer->SaveVolumeToMap(device, streamType, volume);
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
     EXPECT_GT(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
 
-    volumeDataMaintainer->SaveVolumeToMap(device, STREAM_MUSIC, volume);
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, STREAM_RING, volumeDegree);
+    EXPECT_EQ(volumeDataMaintainer->LoadVolumeDegreeFromMap(device, STREAM_RING), volumeDegree);
+
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, STREAM_MUSIC, volumeDegree);
     retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, streamType);
     EXPECT_EQ(retVolumeDegree, volumeDegree);
 
     device->networkId_ = "111";
-    EXPECT_EQ(volumeDataMaintainer->SaveVolumeToDb(device, STREAM_MUSIC, volume), SUCCESS);
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
 
     device->volumeBehavior_.isReady = true;
-    EXPECT_EQ(volumeDataMaintainer->SaveVolumeToDb(device, STREAM_MUSIC, volume), SUCCESS);
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
 
     device->volumeBehavior_.databaseVolumeName = "Test";
     volumeDataMaintainer->SetDataShareReady(true);
-    EXPECT_EQ(volumeDataMaintainer->SaveVolumeToDb(device, STREAM_MUSIC, volume), SUCCESS);
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
 
     device->deviceType_ = DEVICE_TYPE_NONE;
     EXPECT_EQ(volumeDataMaintainer->LoadVolumeDegreeFromDb(device, STREAM_MUSIC), 0);
@@ -834,21 +835,5 @@ HWTEST(VolumeDataMaintainerUnitTest, SaveMuteToDb, TestSize.Level4)
     EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), SUCCESS);
 }
 
-/**
-* @tc.name  : Test VolumeDataMaintainer.
-* @tc.number: LegacyHighVolumeCheckTime_001.
-* @tc.desc  : Test SaveLegacyHighVolumeTime and GetLegacyHighVolumeTime.
-*/
-HWTEST(VolumeDataMaintainerUnitTest, LegacyHighVolumeCheckTime_001, TestSize.Level4)
-{
-    std::shared_ptr<VolumeDataMaintainer> vd = std::make_shared<VolumeDataMaintainer>();
-    ASSERT_NE(vd, nullptr);
-
-    int64_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    (void)vd->SaveLegacyHighVolumeTime(now);
-    int64_t loadedTime = 0;
-    (void)vd->GetLegacyHighVolumeTime(loadedTime);
-    SUCCEED();
-}
 } // AudioStandardnamespace
 } // OHOSnamespace

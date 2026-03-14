@@ -469,16 +469,6 @@ interface AudioStreamManager {
 
   IsAcousticEchoCancelerSupported(sourceType: SourceType): bool;
 
-  IsFastPlaybackSupported(streamInfo: AudioStreamInfo, usage: StreamUsage): bool;
-
-  IsFastRecordingSupported(streamInfo: AudioStreamInfo, source: SourceType): bool;
-
-  IsMultichannelPlaybackSupported(streamInfo: AudioStreamInfo, usage: StreamUsage): bool;
-
-  IsDirectPlaybackSupported(streamInfo: AudioStreamInfo, usage: StreamUsage): bool;
-
-  IsOffloadPlaybackSupported(streamInfo: AudioStreamInfo, usage: StreamUsage): bool;
-
   IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType: SourceType): bool;
 
   IsRecordingAvailable(capturerInfo: AudioCapturerInfo): bool;
@@ -826,14 +816,6 @@ enum AudioSessionStateChangeHint: i32 {
   AUDIO_SESSION_STATE_CHANGE_HINT_UNDUCK = 5,
   AUDIO_SESSION_STATE_CHANGE_HINT_MUTE_SUGGESTION = 6,
   AUDIO_SESSION_STATE_CHANGE_HINT_UNMUTE_SUGGESTION = 7,
-  AUDIO_SESSION_STATE_CHANGE_HINT_MUTE = 8,
-  AUDIO_SESSION_STATE_CHANGE_HINT_UNMUTE = 9,
-}
-
-enum AudioSessionBehaviorFlags: i32 {
-  DEFAULT = 0x00000000,
-  VOIP_PRIVACY_TYPE_PUBLIC = 0x00000001,
-  MUTE_WHEN_INTERRUPTED = 0x00000002,
 }
 
 enum OutputDeviceChangeRecommendedAction: i32 {
@@ -890,8 +872,6 @@ interface AudioSessionManager {
   SetDefaultOutputDeviceSync(deviceType: DeviceType): void;
 
   EnableMuteSuggestionWhenMixWithOthers(enable: bool): void;
-
-  SetAudioSessionBehavior(behavior: i32): void;
 
   GetAvailableDevices(deviceUsage: DeviceUsage): Array<AudioDeviceDescriptor>;
 
@@ -1014,8 +994,6 @@ interface AudioCapturer {
   GetCurrentAudioCapturerChangeInfo(): AudioCapturerChangeInfo;
 
   SetInputDeviceToAccessory(): void;
-
-  SetIndependentAudioSessionStrategy(strategy: AudioSessionStrategy, behavior: i32): void;
 
   OnAudioInterrupt(callback: (data: InterruptEvent) => void): void;
   OnStateChange(callback: (data: AudioState) => void): void;
@@ -1164,8 +1142,6 @@ interface AudioRenderer {
   GetLoudnessGain(): f64;
 
   GetLatency(type: AudioLatencyType): i32;
-
-  SetIndependentAudioSessionStrategy(strategy: AudioSessionStrategy, behavior: i32): void;
 
   OnAudioInterrupt(callback: (data: InterruptEvent) => void): void;
   OnStateChange(callback: (data: AudioState) => void): void;

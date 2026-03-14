@@ -320,24 +320,22 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetSystemVolumeDegree_001, TestSize.Level4
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     ASSERT_NE(audioAdapterManager, nullptr);
     AudioStreamType streamType = STREAM_MUSIC;
-    int32_t volumeDegree = 1;
-    VolumeScale volume{volumeDegree, volumeDegree};
+    int32_t volumeDegree = 44;
     auto desc = audioAdapterManager->audioActiveDevice_.GetDeviceForVolume(streamType);
     ASSERT_NE(desc, nullptr);
     desc->deviceType_ = DEVICE_TYPE_SPEAKER;
     audioAdapterManager->handler_ = std::make_shared<AudioAdapterManagerHandler>();
-    std::shared_ptr<AudioDeviceDescriptor> volDeviceDesc = nullptr;
-    auto ret = audioAdapterManager->SetSystemVolumeLevel(streamType, volume, volDeviceDesc);
+    auto ret = audioAdapterManager->SetSystemVolumeDegree(streamType, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     audioAdapterManager->useNonlinearAlgo_ = true;
-    ret = audioAdapterManager->SetSystemVolumeLevel(streamType, volume, volDeviceDesc);
+    ret = audioAdapterManager->SetSystemVolumeDegree(streamType, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = audioAdapterManager->SetSystemVolumeLevel(STREAM_VOICE_CALL, volume, volDeviceDesc);
+    ret = audioAdapterManager->SetSystemVolumeDegree(STREAM_VOICE_CALL, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = audioAdapterManager->SetSystemVolumeLevel(STREAM_VOICE_RING, volume, volDeviceDesc);
+    ret = audioAdapterManager->SetSystemVolumeDegree(STREAM_VOICE_RING, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     ret = audioAdapterManager->GetSystemVolumeDegree(streamType);
@@ -364,14 +362,12 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetZoneVolumeDegree_001, TestSize.Level4)
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     ASSERT_NE(audioAdapterManager, nullptr);
     AudioStreamType streamType = STREAM_MUSIC;
-    int32_t volumeDegree = 1;
-    VolumeScale volume{volumeDegree, volumeDegree};
-    std::shared_ptr<AudioDeviceDescriptor> volDeviceDesc = nullptr;
+    int32_t volumeDegree = 44;
 
     auto ret = audioAdapterManager->GetZoneVolumeDegree(0, streamType);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
-    ret = audioAdapterManager->SetZoneVolumeLevel(0, streamType, volume, volDeviceDesc);
+    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(0, streamType, volumeDegree);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
     auto device1 = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
@@ -385,7 +381,10 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetZoneVolumeDegree_001, TestSize.Level4)
     AudioConnectedDevice::GetInstance().AddConnectedDevice(device1);
     AudioZoneService::GetInstance().UpdateDeviceFromGlobalForAllZone(device1);
 
-    ret = audioAdapterManager->SetZoneVolumeLevel(zoneId1_, streamType, volume, volDeviceDesc);
+    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(zoneId1_, streamType, -1);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(zoneId1_, streamType, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     ret = audioAdapterManager->GetZoneVolumeDegree(zoneId1_, streamType);

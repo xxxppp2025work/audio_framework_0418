@@ -65,7 +65,7 @@ public:
 
     virtual int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) = 0;
 
-    virtual int32_t SetSystemVolumeLevel(AudioStreamType streamType, const VolumeScale &volume,
+    virtual int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
         std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc) = 0;
 
     virtual int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel) = 0;
@@ -86,7 +86,7 @@ public:
 
     virtual int32_t GetVolumeAdjustZoneId() = 0;
 
-    virtual int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, const VolumeScale &volume,
+    virtual int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
         std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc) = 0;
 
     virtual int32_t GetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType) = 0;
@@ -303,9 +303,11 @@ public:
     virtual void HandleCastingConnection() = 0;
     virtual void HandleCastingDisconnection() = 0;
     virtual bool IsDPCastingConnect() = 0;
+    virtual int32_t SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree) = 0;
     virtual int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true) = 0;
     virtual int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType) = 0;
     virtual float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute) = 0;
+    virtual int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree) = 0;
     virtual int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType) = 0;
     virtual void SetPrimarySinkExist(bool isPrimarySinkExist) = 0;
     virtual int32_t StopAudioPort(std::string oldSinkName) = 0;
@@ -317,8 +319,6 @@ public:
     virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
     virtual void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress) = 0;
     virtual void SetMuteFromRemote(std::string networkId, bool mute) = 0;
-    virtual int32_t SetLegacyHighVolumeCheckTime(int64_t checkTime) = 0;
-    virtual int64_t GetLegacyHighVolumeCheckTime() = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

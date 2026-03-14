@@ -418,8 +418,7 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
     DereferenceInputCluster(sessionId);
     DisConnectCoBufferFromDeleteProcessCluster(sceneType);
-    AudioEffectChainManager::GetInstance()->SetInitEffectBufferFlag(true);
-    DisConnectOutputCluster(sceneType);
+    DisConnectOutputCluster(sceneType, true);
     
     HpaeProcessorType sceneTypeToDestroyNodes = GetProcessorType(sessionId);
     CHECK_AND_RETURN_RET_LOG(SafeGetMap(sceneClusterMap_, sceneTypeToDestroyNodes), ERROR,
@@ -731,8 +730,7 @@ void HpaeRendererManager::OnDisConnectProcessCluster(HpaeProcessorType sceneType
     auto request = [this, sceneType]() {
         AUDIO_INFO_LOG("mixerNode trigger callback, sceneType %{public}d", sceneType);
         if (SafeGetMap(sceneClusterMap_, sceneType) && sceneClusterMap_[sceneType]->GetPreOutNum() == 0) {
-            AudioEffectChainManager::GetInstance()->SetInitEffectBufferFlag(false);
-            DisConnectOutputCluster(sceneType);
+            DisConnectOutputCluster(sceneType, false);
             // for collaboration
             DisConnectCoBufferFromOnDisConnectProcessCluster(sceneType);
             if (toBeStoppedSceneTypeToSessionMap_.count(sceneType) &&
@@ -789,11 +787,11 @@ void HpaeRendererManager::DisConnectInputCluster(uint32_t sessionId, HpaeProcess
     }
 }
 
-void HpaeRendererManager::DisConnectOutputCluster(HpaeProcessorType sceneType)
+void HpaeRendererManager::DisConnectOutputCluster(HpaeProcessorType sceneType, const bool isNeedInitEffectBuffer)
 {
     if (SafeGetMap(sceneClusterMap_, sceneType) && sceneClusterMap_[sceneType]->GetPreOutNum() == 0 &&
         sceneClusterMap_[sceneType]->GetConnectedFlag()) {
-        sceneClusterMap_[sceneType]->DisConnectMixerNode();
+        sceneClusterMap_[sceneType]->DisConnectMixerNode(isNeedInitEffectBuffer);
         if (outputCluster_ != nullptr) {
             outputCluster_->DisConnect(sceneClusterMap_[sceneType]);
         }
@@ -1018,7 +1016,6 @@ int32_t HpaeRendererManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, b
     auto request = [this, sinkInfo, isReload]() {
         AUDIO_INFO_LOG("ReloadRenderManager deviceName %{public}s", GetEncryptStr(sinkInfo.deviceName).c_str());
         StopOuputNode();
-        AudioEffectChainManager::GetInstance()->SetInitEffectBufferFlag(false);
         for (const auto &it : sinkInputNodeMap_) {
             TriggerStreamState(it.first, it.second);
             DeleteProcessCluster(it.first);

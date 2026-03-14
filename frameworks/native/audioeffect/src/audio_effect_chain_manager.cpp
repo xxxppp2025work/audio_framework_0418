@@ -409,7 +409,6 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetEarphoneProduct(earphoneProduct_);
     audioEffectChain->SetOutdoorMode(outdoorMode_);
     audioEffectChain->SetSuperLoudnessMode(superLoudnessMode_);
-    audioEffectChain->SetFrontendAppType(frontendAppType_);
 }
 
 bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
@@ -702,7 +701,6 @@ int32_t AudioEffectChainManager::UpdateMultichannelConfig(const std::string &sce
 int32_t AudioEffectChainManager::InitAudioEffectChainDynamic(const std::string &sceneType)
 {
     Trace trace("AudioEffectChainManager::InitAudioEffectChainDynamic: " + sceneType);
-    CHECK_AND_RETURN_RET_LOG(isNeedInitEffectBuffer_, SUCCESS, "no need InitEffectBuffer");
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return InitAudioEffectChainDynamicInner(sceneType);
 }
@@ -1018,10 +1016,6 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetSuperLoudnessMode(value);
                 paramUpdated = true;
                 break;
-            case HDI_FRONTEND_APP_TYPE:
-                audioEffectChain->SetFrontendAppType(value);
-                paramUpdated = true;
-                break;
             default:
                 break;
         }
@@ -1058,8 +1052,6 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(outdoorMode_, HDI_OUTDOOR_MODE);
     } else if (mainkey == "LOUD_VOLUME_MODE" && subkey == "super_loudness_mode") {
         updateParam(superLoudnessMode_, HDI_SUPER_LOUDNESS_MODE);
-    } else if (mainkey == "audio_effect" && subkey == "update_audio_effect_hvs_type") {
-        updateParam(frontendAppType_, HDI_FRONTEND_APP_TYPE);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
@@ -1363,7 +1355,7 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
     sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey] = 0;
-    if (sceneTypeToSpecialEffectSet_.erase(sceneType) > 0 && isNeedInitEffectBuffer_) {
+    if (sceneTypeToSpecialEffectSet_.erase(sceneType) > 0) {
         sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey]->InitEffectChain();
     }
     if (!isDefaultEffectChainExisted_) {
@@ -1376,9 +1368,8 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
         if (sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] <= 1) {
             sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] = 0;
             isDefaultEffectChainExisted_ = false;
-            HILOG_COMM_INFO("[CheckAndReleaseCommonEffectChain]default effect chain will be released");
-            CHECK_AND_RETURN_RET(isNeedInitEffectBuffer_, SUCCESS);
             sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey]->InitEffectChain();
+            HILOG_COMM_INFO("[CheckAndReleaseCommonEffectChain]default effect chain will be released");
             return SUCCESS;
         } else {
             sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]--;
@@ -2158,11 +2149,6 @@ bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string 
     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
     return audioEffectChain->IsEffectChainFading() || !(spatializationEnabled_ && bypassSpatializationForStereo_ &&
         IsDeviceTypeSupportingSpatialization());
-}
-
-void AudioEffectChainManager::SetInitEffectBufferFlag(const bool isNeedInitEffectBuffer)
-{
-    isNeedInitEffectBuffer_ = isNeedInitEffectBuffer;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -89,8 +89,10 @@ public:
 
     int32_t EnableSystemVolumeProxy(pid_t clientPid, bool enable);
     int32_t SetSystemVolumeLevel(const AudioVolumeType volumeType,
-        const VolumeScale &volume, const int32_t volumeFlag = 0);
+        const int32_t volumeLevel, const int32_t volumeFlag = 0);
     int32_t GetSystemVolumeLevel(AudioVolumeType volumeType);
+    int32_t SetSystemVolumeDegree(AudioVolumeType volumeType,
+        int32_t volumeDegree, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeDegree(AudioVolumeType volumeType);
     bool IsVolumeProxyEnable();
 

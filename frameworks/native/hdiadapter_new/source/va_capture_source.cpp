@@ -165,11 +165,6 @@ bool VACaptureSource::IsInited(void)
     return sourceInited_.load();
 }
 
-bool VACaptureSource::IsStarted(void)
-{
-    return started_.load();
-}
-
 int32_t VACaptureSource::Start(void)
 {
     AUDIO_INFO_LOG("VACaptureSource::Start called");

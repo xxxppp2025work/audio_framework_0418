@@ -82,11 +82,9 @@ public:
         return 0;
     }
 
-    ErrCode SetSystemVolume(int32_t zoneId, int32_t volumeType, int32_t volumeLevel,
-        int32_t volumeDegree, int32_t volumeFlag) override
+    ErrCode SetSystemVolume(int32_t zoneId, int32_t volumeType, int32_t volumeLevel, int32_t volumeFlag) override
     {
         volumeLevel_ = volumeLevel;
-        volumeDegree_ = volumeDegree;
         Notify();
         return 0;
     }
@@ -95,6 +93,13 @@ public:
     {
         Notify();
         return volumeLevel_;
+    }
+
+    ErrCode SetSystemVolumeDegree(int32_t zoneId, int32_t volumeType, int32_t volumeDegree, int32_t volumeFlag) override
+    {
+        volumeDegree_ = volumeDegree;
+        Notify();
+        return 0;
     }
 
     ErrCode GetSystemVolumeDegree(int32_t zoneId, int32_t volumeType, int32_t &outVolume) override

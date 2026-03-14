@@ -1254,9 +1254,13 @@ void SetLatestMuteStateFuzzTest(const uint8_t *rawData, size_t size)
     if (interruptService == nullptr) {
         return;
     }
+    InterruptEventInternal interruptEvent = {};
+    interruptEvent.eventType = *reinterpret_cast<const InterruptType *>(rawData);
+    interruptEvent.forceType = *reinterpret_cast<const InterruptForceType *>(rawData);
+    interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
+    interruptEvent.duckVolume = 0;
     uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
-    bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
-    interruptService->SetLatestMuteState(streamId, muteFlag);
+    interruptService->SetLatestMuteState(interruptEvent, streamId);
 }
  
 void UpdateMuteAudioFocusStrategyFuzzTest(const uint8_t *rawData, size_t size)
@@ -1273,6 +1277,24 @@ void UpdateMuteAudioFocusStrategyFuzzTest(const uint8_t *rawData, size_t size)
     AudioFocusEntry focusEntry;
     focusEntry.hintType = INTERRUPT_HINT_DUCK;
     interruptService->UpdateMuteAudioFocusStrategy(currentInterrupt, incomingInterrupt, focusEntry);
+}
+
+void SetSessionMuteStateFuzzTest(const uint8_t *rawData, size_t size)
+{
+    if (rawData == nullptr || size < LIMITSIZE) {
+        return;
+    }
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
+    if (interruptService == nullptr) {
+        return;
+    }
+    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    bool insert = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    if (interruptService == nullptr) {
+        return;
+    }
+    interruptService->SetSessionMuteState(sessionId, insert, muteFlag);
 }
  
 void ReportRecordGetFocusFailFuzzTest(const uint8_t *rawData, size_t size)
@@ -1402,6 +1424,7 @@ OHOS::AudioStandard::TestPtr g_testPtrs[] = {
     OHOS::AudioStandard::ClearAudioFocusBySessionIDFuzzTest,
     OHOS::AudioStandard::DeactivateAudioSessionInFakeFocusModeFuzzTest,
     OHOS::AudioStandard::DeactivateAudioSessionFakeInterruptFuzzTest,
+    OHOS::AudioStandard::SetSessionMuteStateFuzzTest,
     OHOS::AudioStandard::SetLatestMuteStateFuzzTest,
     OHOS::AudioStandard::UpdateMuteAudioFocusStrategyFuzzTest,
     OHOS::AudioStandard::ReportRecordGetFocusFailFuzzTest,
