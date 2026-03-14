@@ -1114,9 +1114,7 @@ void HpaeManager::HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> s
     rendererManager->AddNodeToSink(sinkInputNode);
     rendererIdSinkNameMap_[sessionId] = sinkName;
     rendererIdStreamInfoMap_[sessionId].streamInfo.deviceName = sinkName;
-    if (sinkName != defaultSink_) {
-        idPreferSinkNameMap_[sessionId] = sinkName;
-    }
+    idPreferSinkNameMap_[sessionId] = sinkName;
     if (sinkInputs_.find(sessionId) != sinkInputs_.end()) {
         sinkInputs_[sessionId].deviceSinkId = sinkNameSinkIdMap_[sinkName];
         sinkInputs_[sessionId].sinkName = sinkName;
@@ -2885,6 +2883,19 @@ void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
         UpdateBypassSpatializationForStereo(bypass);
     };
     SendRequest(request, __func__);
+}
+
+int32_t HpaeManager::SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute)
+{
+    AUDIO_INFO_LOG("HpaeManager::SetAppsEnhanceMuteState %{public}d", isMute);
+    auto request = [this, sessionId, isMute]() {
+        auto captureManager = GetCapturerManagerById(sessionId);
+        if (captureManager != nullptr) {
+            captureManager->SetAppsEnhanceMuteState(sessionId, isMute);
+        }
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

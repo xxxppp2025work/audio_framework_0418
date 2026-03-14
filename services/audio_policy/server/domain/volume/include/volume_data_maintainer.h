@@ -35,12 +35,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-
-enum class VolumeKeyType : int32_t {
-    VOLUME_KEY_TYPE_LEVEL,
-    VOLUME_KEY_TYPE_DEGREE,
-};
-
 class VolumeDataMaintainer {
 public:
     enum VolumeDataMaintainerStreamType {  // define with Dual framework
@@ -122,6 +116,8 @@ public:
     bool GetSafeStatus(DeviceType deviceType, SafeStatus &safeStatus);
     bool SaveSafeVolumeTime(DeviceType deviceType, int64_t time);
     bool GetSafeVolumeTime(DeviceType deviceType, int64_t &time);
+    bool SaveLegacyHighVolumeTime(int64_t time);
+    bool GetLegacyHighVolumeTime(int64_t &time);
     bool SaveSystemSoundUrl(const std::string &key, const std::string &value);
     bool GetSystemSoundUrl(const std::string &key, std::string &value);
     bool SetRestoreVolumeLevel(DeviceType deviceType, int32_t volume);
@@ -141,9 +137,9 @@ public:
     void InitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> device);
     void DeInitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> device);
     int32_t SaveVolumeToDb(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeLevel);
+        AudioStreamType streamType, const VolumeScale &volume);
     void SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeLevel);
+        AudioStreamType streamType, VolumeScale &volume);
     int32_t LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
 
     void InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device);
@@ -163,8 +159,6 @@ public:
         AudioStreamType streamType, int32_t volumeDegree);
     int32_t LoadVolumeDegreeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType);
-    void SaveVolumeDegreeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeDegree);
     
     int32_t CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     int32_t CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
@@ -186,6 +180,10 @@ private:
     void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device);
 
     void WriteVolumeDbAccessExceptionEvent(int32_t errorCase, int32_t errorMsg);
+    int32_t SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, const VolumeScale &volume);
+    void SaveVolumeToMapInner(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, VolumeScale &volume);
 
     ffrt::mutex volumeMutex_;
     ffrt::mutex volumeForDbMutex_;

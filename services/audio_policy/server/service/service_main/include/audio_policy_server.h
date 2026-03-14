@@ -71,7 +71,7 @@ struct VolumeUpdateOption {
     bool isUpdateUi = false;
     bool mute = false;
     int32_t zoneId = 0;
-    bool syncDegree = true;
+    int32_t volumeDegree = -1;
     bool hasCheckLoudVolume = false;
 };
 
@@ -157,6 +157,12 @@ public:
 
     int32_t IsFastPlaybackSupported(const AudioStreamInfo &streamInfo, int32_t usage, bool &support) override;
     int32_t IsFastRecordingSupported(const AudioStreamInfo &streamInfo, int32_t source, bool &support) override;
+    int32_t IsMultichannelPlaybackSupported(const AudioStreamInfo &streamInfo, int32_t streamUsage,
+        bool &support) override;
+    int32_t IsDirectPlaybackSupported(const AudioStreamInfo &streamInfo, int32_t streamUsage,
+        bool &support) override;
+    int32_t IsOffloadPlaybackSupported(const AudioStreamInfo &streamInfo, int32_t streamUsage,
+        bool &support) override;
 
     int32_t IsVolumeUnadjustable(bool &unadjustable) override;
 
@@ -757,6 +763,7 @@ public:
     void HandleDataShareReadyEvent();
     int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes) override;
+    int32_t SetAudioSessionBehavior(const uint32_t behavior) override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     void RegisterParamCallback();
@@ -888,7 +895,8 @@ private:
 
     int32_t SetRingerModeInner(AudioRingerMode ringMode);
     void AddSystemAbilityListeners();
-    void OnAddSystemAbilityExtract(int32_t systemAbilityId, const std::string &deviceId);
+    void AddSystemAbilityListenerAfterAudioServerStart();
+    void HandleAudioServerRelatedSystemAbility(int32_t systemAbilityId, const std::string &deviceId);
 
     // for updating default device selection state when game audio stream is muted
     void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
@@ -901,6 +909,8 @@ private:
     int32_t UpdateAudioSceneAfterDeactivateInterrupt(int32_t zoneId, const AudioInterrupt &audioInterrupt);
     int32_t UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
         const AudioSessionStrategy &strategy, const bool isStandalone);
+    bool IsScreenOnAdjustVolume();
+    bool ShouldNotifyForLegacyVolume(int32_t volumeLevel);
 
     AudioEffectService &audioEffectService_;
     AudioAffinityManager &audioAffinityManager_;
@@ -943,6 +953,7 @@ private:
     std::atomic<bool> isInitMuteState_ = false;
     std::atomic<bool> isInitSettingsData_ = false;
     std::atomic<bool> isScreenOffOrLock_ = false;
+    std::atomic<bool> isScreenOn_ = false; // for TV
     std::atomic<bool> isInitRingtoneReady_ = false;
     std::atomic<bool> isRingtoneEL2Ready_ = false;
 #ifdef FEATURE_MULTIMODALINPUT_INPUT

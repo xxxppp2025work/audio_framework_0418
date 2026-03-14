@@ -88,7 +88,7 @@ public:
 
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
 
-    int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
+    int32_t SetSystemVolumeLevel(AudioStreamType streamType, const VolumeScale &volume,
         std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
 
     int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel);
@@ -107,7 +107,7 @@ public:
 
     int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
 
-    int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
+    int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, const VolumeScale &volume,
         std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
 
     int32_t GetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType);
@@ -343,11 +343,9 @@ public:
     void HandleCastingConnection();
     void HandleCastingDisconnection();
     bool IsDPCastingConnect();
-    int32_t SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true);
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
     float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute);
-    int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
     float CalculateVolumeDbByDegree(DeviceType deviceType, AudioStreamType streamType, int32_t volumeDegree);
     void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId);
@@ -356,6 +354,9 @@ public:
     void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute);
     void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress);
     void SetMuteFromRemote(std::string networkId, bool mute);
+    int32_t SetLegacyHighVolumeCheckTime(int64_t checkTime);
+    int64_t GetLegacyHighVolumeCheckTime();
+    void InitLegacyHighVolumeCheckTime(bool isFirstBoot);
 
     class RemoteVolumeCallback : public AudioParameterCallback {
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
@@ -467,7 +468,7 @@ private:
     void UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescriptor> &device);
     int32_t GetVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     void SaveVolumeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
-        AudioStreamType streamType, int32_t volumeLevel);
+        AudioStreamType streamType, const VolumeScale &volume);
     void SaveMuteToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, bool mute);
     int32_t SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDeviceDescriptor> desc,
@@ -476,8 +477,6 @@ private:
     float CalculateVolumeDbNonlinearExt(AudioStreamType streamType, DeviceType deviceType, int32_t volumeDegree);
     void SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType, int32_t volumeLevel, bool updateDb = false, bool updateMem = false);
-    void SaveVolumeDegreeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
-        AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
         AudioStreamType streamType);
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType,
@@ -494,6 +493,8 @@ private:
     void UpdateVolumeWhenPassThroughDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device);
     void RedirectVolumeType(std::shared_ptr<AudioStreamDescriptor> streamDescriptor,
  	    AudioVolumeType &volumeType);
+    void SaveSpecifiedDeviceVolumeInner(AudioStreamType streamType, int32_t volumeLevel,
+        DeviceType deviceType);
 
     template<typename T>
     std::vector<uint8_t> TransferTypeToByteArray(const T &t)
@@ -550,6 +551,7 @@ private:
     AudioActiveDevice &audioActiveDevice_;
     AudioConnectedDevice &audioConnectedDevice_;
     std::atomic<bool> isPrimarySinkExist_ {true};
+    std::atomic<int64_t> legacyHighVolumeCheckTime_ = 0;
 
     bool isVolumeUnadjustable_ = false;
     bool testModeOn_ {false};

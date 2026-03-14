@@ -74,9 +74,10 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleA2dpAbsVolume_001, TestSize.Level1
     ASSERT_TRUE(audioVolumeManager != nullptr);
 
     int32_t volumeLevel = 0;
+    VolumeScale volume{volumeLevel, volumeLevel};
     AudioStreamType streamType = STREAM_RING;
     DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
-    int32_t ret = audioVolumeManager->HandleA2dpAbsVolume(streamType, volumeLevel, deviceType);
+    int32_t ret = audioVolumeManager->HandleA2dpAbsVolume(streamType, volume, deviceType);
     EXPECT_NE(ret, 0);
 }
 
@@ -93,11 +94,12 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleNearlinkDeviceAbsVolume_001, TestS
     DeviceType curOutputDeviceType = DEVICE_TYPE_SPEAKER;
     AudioStreamType streamType = STREAM_MUSIC;
     int32_t volumeLevel = 1000;
+    VolumeScale volume{volumeLevel, volumeLevel};
     bool internalCall = true;
     SleVolumeConfigInfo configInfo;
     std::pair<SleVolumeConfigInfo, SleVolumeConfigInfo> pairConfigInfo = std::make_pair(configInfo, configInfo);
     SleAudioDeviceManager::GetInstance().deviceVolumeConfigInfo_["test"] = pairConfigInfo;
-    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volume, curOutputDeviceType);
     EXPECT_NE(ret, ERROR);
 }
 
@@ -115,10 +117,11 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleNearlinkDeviceAbsVolume_002, TestS
     std::string macAddress = "test";
     AudioStreamType streamType = STREAM_RING;
     int32_t volumeLevel = 1000;
+    VolumeScale volume{volumeLevel, volumeLevel};
     SleVolumeConfigInfo configInfo;
     std::pair<SleVolumeConfigInfo, SleVolumeConfigInfo> pairConfigInfo = std::make_pair(configInfo, configInfo);
     SleAudioDeviceManager::GetInstance().deviceVolumeConfigInfo_["test"] = pairConfigInfo;
-    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volume, curOutputDeviceType);
     EXPECT_NE(ret, ERROR);
 }
 
@@ -1029,6 +1032,42 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, IsNearLink_002, TestSize.Level4)
 
     auto ret = audioVolumeManager.IsNearLink(deviceType);
     EXPECT_EQ(ret, false);
+}
+
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: IsLegacyHighVolumeChecked_001
+* @tc.desc  : Test legacy high volume checked status.
+*/
+HWTEST_F(AudioVolumeManagerExtUnitTest, IsLegacyHighVolumeChecked_001, TestSize.Level4)
+{
+    auto &audioVolumeManager = AudioVolumeManager::GetInstance();
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(0);
+    EXPECT_FALSE(audioVolumeManager.IsLegacyHighVolumeChecked());
+
+    int64_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(currentTime - 1);
+    EXPECT_TRUE(audioVolumeManager.IsLegacyHighVolumeChecked());
+
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(currentTime - 2147483647LL);
+    EXPECT_FALSE(audioVolumeManager.IsLegacyHighVolumeChecked());
+}
+
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: HandleLegacyHighVolumeNotification_001
+* @tc.desc  : Test legacy high volume notification cache update.
+*/
+HWTEST_F(AudioVolumeManagerExtUnitTest, HandleLegacyHighVolumeNotification_001, TestSize.Level4)
+{
+    auto &audioVolumeManager = AudioVolumeManager::GetInstance();
+    audioVolumeManager.legacyHighVolumeStreamType_ = STREAM_DEFAULT;
+    audioVolumeManager.legacyHighVolumeLevel_ = 0;
+
+    audioVolumeManager.HandleLegacyHighVolumeNotification(VolumeNotifyActionType::ACTION_PUBLISH,
+        STREAM_MUSIC, 11);
+    EXPECT_EQ(audioVolumeManager.legacyHighVolumeStreamType_, STREAM_MUSIC);
+    EXPECT_EQ(audioVolumeManager.legacyHighVolumeLevel_, 11);
 }
 } // namespace AudioStandard
 } // namespace OHOS

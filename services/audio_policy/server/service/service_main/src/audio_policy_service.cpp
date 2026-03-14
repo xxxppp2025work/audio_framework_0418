@@ -193,6 +193,7 @@ void AudioPolicyService::SubscribeSafeVolumeEvent()
     EventFwk::MatchingSkills matchingSkills;
     matchingSkills.AddEvent(AUDIO_RESTORE_VOLUME_EVENT);
     matchingSkills.AddEvent(AUDIO_INCREASE_VOLUME_EVENT);
+    matchingSkills.AddEvent(AUDIO_LEGACY_HIGH_VOLUME_EVENT);
     EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
     auto commonSubscribePtr = std::make_shared<SafeVolumeEventSubscriber>(subscribeInfo,
         std::bind(&AudioPolicyService::OnReceiveEvent, this, std::placeholders::_1));
@@ -228,14 +229,6 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
 {
     int32_t status = audioPolicyManager_.SetSourceOutputStreamMuteByStreamId(sessionId, setMute);
     return status;
-}
-
-void AudioPolicyService::ReEvaluateVoipBypassByAppMuteHint()
-{
-    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
-    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
-    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
-    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
 }
 
 int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
