@@ -42,8 +42,8 @@ namespace OHOS {
 namespace AudioStandard {
 
 static constexpr uint32_t DECIMAL_BASE = 10;
-static constexpr uint32_t RAW_CHANNEL_COUNT = 1;
-static constexpr uint32_t MICIN_CHANNEL_COUNT = 4;
+static constexpr uint32_t DEFAULT_RAW_CHANNEL_COUNT = 1;
+static constexpr uint32_t DEFAULT_MICIN_CHANNEL_COUNT = 4;
 static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHANNEL = {
     {AudioChannelLayout::CH_LAYOUT_MONO, AudioChannel::MONO},
     {AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
@@ -86,13 +86,29 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
     {AudioChannelLayout::CH_LAYOUT_HEXADECAGONAL, AudioChannel::CHANNEL_16},
 };
 
-static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSample, size_t &frameCount)
+static inline void ResolveVoiceRecognitionChannels(const IAudioSourceAttr &attr, uint32_t &rawChannels,
+    uint32_t &micInChannels)
 {
-    if (frameLen == 0 || bytesPerSample == 0) {
+    rawChannels = (attr.appChannel > 0) ? attr.appChannel : DEFAULT_RAW_CHANNEL_COUNT;
+    if (attr.micInChannel > 0) {
+        micInChannels = attr.micInChannel;
+    } else if (attr.appChannel == 0 && attr.channel > 0) {
+        // Compatibility fallback for legacy configs that reuse `channel` as micIn channel.
+        micInChannels = attr.channel;
+    } else {
+        micInChannels = DEFAULT_MICIN_CHANNEL_COUNT;
+    }
+}
+
+static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSample, uint32_t rawChannels,
+    uint32_t micInChannels, size_t &frameCount)
+{
+    if (frameLen == 0 || bytesPerSample == 0 || rawChannels == 0 || micInChannels == 0) {
         return false;
     }
 
-    const uint64_t frameSize = static_cast<uint64_t>(bytesPerSample) * (RAW_CHANNEL_COUNT + MICIN_CHANNEL_COUNT);
+    const uint64_t totalChannels = static_cast<uint64_t>(rawChannels) + static_cast<uint64_t>(micInChannels);
+    const uint64_t frameSize = static_cast<uint64_t>(bytesPerSample) * totalChannels;
     if (frameSize == 0 || frameLen % frameSize != 0) {
         return false;
     }
@@ -100,19 +116,20 @@ static bool ResolveVoiceRecognitionLayout(uint64_t frameLen, size_t bytesPerSamp
     return frameCount > 0;
 }
 
-static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample)
+static bool InterleaveRawAndMicInFrame(const int8_t *src, uint64_t frameLen, char *dst, size_t bytesPerSample,
+    uint32_t rawChannels, uint32_t micInChannels)
 {
     if (src == nullptr || dst == nullptr || frameLen == 0 || bytesPerSample == 0) {
         return false;
     }
 
     size_t frameCount = 0;
-    if (!ResolveVoiceRecognitionLayout(frameLen, bytesPerSample, frameCount)) {
+    if (!ResolveVoiceRecognitionLayout(frameLen, bytesPerSample, rawChannels, micInChannels, frameCount)) {
         return false;
     }
 
-    const size_t rawFrameSize = static_cast<size_t>(RAW_CHANNEL_COUNT) * bytesPerSample;
-    const size_t micInFrameSize = static_cast<size_t>(MICIN_CHANNEL_COUNT) * bytesPerSample;
+    const size_t rawFrameSize = static_cast<size_t>(rawChannels) * bytesPerSample;
+    const size_t micInFrameSize = static_cast<size_t>(micInChannels) * bytesPerSample;
     const size_t outputFrameSize = rawFrameSize + micInFrameSize;
     const uint8_t *rawBase = reinterpret_cast<const uint8_t *>(src);
     const uint8_t *micInBase = rawBase + frameCount * rawFrameSize;
@@ -504,18 +521,23 @@ void AudioCaptureSource::ProcessCapFrame(FrameDesc *fdesc, uint64_t &replyBytes,
     (void)fdescEc;
     CHECK_AND_RETURN(frameInfo.frame != nullptr);
     if (attr_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
-        if (attr_.channel != MICIN_CHANNEL_COUNT) {
+        uint32_t rawChannelCount = 0;
+        uint32_t micInChannelCount = 0;
+        ResolveVoiceRecognitionChannels(attr_, rawChannelCount, micInChannelCount);
+        if (rawChannelCount == 0 || micInChannelCount == 0) {
             replyBytes = 0;
-            AUDIO_ERR_LOG("voice recognition micIn channels invalid, expect:%{public}u actual:%{public}u",
-                MICIN_CHANNEL_COUNT, attr_.channel);
+            AUDIO_ERR_LOG("voice recognition channels invalid, app:%{public}u, micIn:%{public}u",
+                rawChannelCount, micInChannelCount);
             return;
         }
         size_t bytesPerSample = static_cast<size_t>(GetByteSizeByFormat(attr_.format));
-        bool interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame, bytesPerSample);
+        bool interleaved = InterleaveRawAndMicInFrame(frameInfo.frame, fdesc->frameLen, fdesc->frame,
+            bytesPerSample, rawChannelCount, micInChannelCount);
         if (!interleaved) {
             replyBytes = 0;
             AUDIO_ERR_LOG("voice recognition interleave failed, capLen:%{public}" PRIu64
-                ", bytesPerSample:%{public}zu", fdesc->frameLen, bytesPerSample);
+                ", bytesPerSample:%{public}zu, appChannels:%{public}u, micInChannels:%{public}u",
+                fdesc->frameLen, bytesPerSample, rawChannelCount, micInChannelCount);
             return;
         }
     } else if (memcpy_s(fdesc->frame, fdesc->frameLen, frameInfo.frame, fdesc->frameLen) != EOK) {
