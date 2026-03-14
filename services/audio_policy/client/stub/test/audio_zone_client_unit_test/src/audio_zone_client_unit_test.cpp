@@ -109,22 +109,63 @@ HWTEST_F(AudiZoneClientUnitTest, AudiZoneClientUnitTest_002, TestSize.Level4)
 /**
 * @tc.name  : Test AudiZoneClientUnitTest.
 * @tc.number: AudiZoneClientUnitTest_003
-* @tc.desc  : Test AddAudioZoneVolumeProxy interface.
+* @tc.desc  : Test AddAudioZoneVolumeProxy interface, cover all branches:
+*             1. add zone-level proxy when maps empty -> success
+*             2. add zone-level proxy when device-level map exists -> duplicate fail
+*             3. add device-level proxy when maps empty -> success
+*             4. add device-level proxy when zone-level proxy exists -> duplicate fail
+*             5. add device-level proxy when same device entry exists -> overwrite (success)
 */
 HWTEST_F(AudiZoneClientUnitTest, AudiZoneClientUnitTest_003, TestSize.Level4)
 {
     auto audioZoneClient = std::make_shared<AudioZoneClient>();
-    int32_t zoneId = 0;
-    auto callback = std::make_shared<AudioZoneVolumeProxyStub>();
-    audioZoneClient->audioZoneVolumeProxyMap_[zoneId] = callback;
-    auto ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, callback);
-    EXPECT_EQ(SUCCESS, ret);
+    int32_t zoneId = 100;
+    auto proxy = std::make_shared<AudioZoneVolumeProxyStub>();
+    DeviceType dev = DEVICE_TYPE_SPEAKER;
 
+    // Case 1: zone-level add when empty -> success
     audioZoneClient->audioZoneVolumeProxyMap_.erase(zoneId);
-    ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, callback);
-    EXPECT_NE(SUCCESS, ret);
-}
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_.erase(zoneId);
+    int32_t ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, DEVICE_TYPE_NONE, proxy);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_TRUE(audioZoneClient->audioZoneVolumeProxyMap_.find(zoneId) != audioZoneClient->audioZoneVolumeProxyMap_.end());
+    EXPECT_EQ(proxy, audioZoneClient->audioZoneVolumeProxyMap_[zoneId]);
 
+    // cleanup
+    audioZoneClient->audioZoneVolumeProxyMap_.erase(zoneId);
+
+    // Case 2: zone-level add fails when device-level map has entry
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_[zoneId][dev] = proxy;
+    ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, DEVICE_TYPE_NONE, proxy);
+    EXPECT_EQ(ERR_OPERATION_FAILED, ret);
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_.erase(zoneId);
+
+    // Case 3: device-level add success when empty
+    ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, dev, proxy);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_TRUE(audioZoneClient->audioZoneDeviceVolumeProxyMap_.find(zoneId) != audioZoneClient->audioZoneDeviceVolumeProxyMap_.end());
+    EXPECT_EQ(proxy, audioZoneClient->audioZoneDeviceVolumeProxyMap_[zoneId][dev]);
+
+    // Case 4: device-level add fails when zone-level proxy exists
+    audioZoneClient->audioZoneVolumeProxyMap_[zoneId] = proxy;
+    ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, dev, proxy);
+    EXPECT_EQ(ERR_OPERATION_FAILED, ret);
+
+    // cleanup
+    audioZoneClient->audioZoneVolumeProxyMap_.erase(zoneId);
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_.erase(zoneId);
+
+    // Case 5: device-level add overwrites existing device-specific entry (should succeed)
+    auto proxy2 = std::make_shared<AudioZoneVolumeProxyStub>();
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_[zoneId][dev] = proxy;
+    ret = audioZoneClient->AddAudioZoneVolumeProxy(zoneId, dev, proxy2);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(proxy2, audioZoneClient->audioZoneDeviceVolumeProxyMap_[zoneId][dev]);
+
+    // final cleanup
+    audioZoneClient->audioZoneDeviceVolumeProxyMap_.erase(zoneId);
+    audioZoneClient->audioZoneVolumeProxyMap_.erase(zoneId);
+}
 
 /**
 * @tc.name  : Test AudiZoneClientUnitTest.
