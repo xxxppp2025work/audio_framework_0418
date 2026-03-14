@@ -1453,6 +1453,13 @@ int32_t HpaeManager::CreateStream(const HpaeStreamInfo &streamInfo)
             "channels:%{public}u,rate:%{public}u", streamInfo.streamType, streamInfo.sessionId,
             streamInfo.sourceType, streamInfo.channels,
             streamInfo.customSampleRate == 0 ? streamInfo.samplingRate : streamInfo.customSampleRate);
+        if (streamInfo.streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer CreateStream sessionId: %{public}u", streamInfo.sessionId);
+            capturerIdStreamInfoMap_[streamInfo.sessionId].streamInfo = streamInfo;
+            capturerIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_NEW;
+            return;
+        }
         if (INNER_SOURCE_TYPE_SET.count(streamInfo.sourceType) != 0) {
             return CreateStreamForCapInner(streamInfo);
         } else if (streamInfo.streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
@@ -1598,6 +1605,15 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
             idPreferSinkNameMap_.erase(sessionId);
             DequeuePendingTransition(sessionId);
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD) {
+            if (capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+                capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+                AUDIO_INFO_LOG("Walkie talkie capturer DestroyStream sessionId: %{public}u", sessionId);
+                capturerIdStreamInfoMap_.erase(sessionId);
+                if (auto serviceCallback = serviceCallback_.lock()) {
+                    serviceCallback->HandleSourceAudioStreamRemoved(sessionId);
+                }
+                return;
+            }
             DestroyCapture(sessionId);
             capturerIdSourceNameMap_.erase(sessionId);
             capturerIdStreamInfoMap_.erase(sessionId);
@@ -1621,8 +1637,12 @@ bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, co
             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
             "renderer session: %{public}u already released", sessionId);
     } else if (streamType == HPAE_STREAM_CLASS_TYPE_RECORD) {
-        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
-            capturerIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
+        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end(), false,
+            "capturer session: %{public}u not found", sessionId);
+        if (capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            return true;
+        }
+        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
             "capturer session: %{public}u already released", sessionId);
     } else {
         AUDIO_WARNING_LOG("streamType[%{public}d] is invalid", streamType);
@@ -1640,6 +1660,14 @@ int32_t HpaeManager::Start(HpaeStreamClassType streamClassType, uint32_t session
             "Start sessionId: %{public}u streamClassType:%{public}d", sessionId, streamClassType);
         if (SetMovingStreamState(streamClassType, sessionId, HPAE_SESSION_RUNNING,
             HPAE_SESSION_RUNNING, OPERATION_STARTED)) {
+            return;
+        }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Start sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_RUNNING;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STARTED, sessionId);
             return;
         }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
@@ -1716,6 +1744,14 @@ int32_t HpaeManager::Pause(HpaeStreamClassType streamClassType, uint32_t session
             "Pause sessionId: %{public}u streamClassType:%{public}d", sessionId, streamClassType);
         if (SetMovingStreamState(streamClassType, sessionId, HPAE_SESSION_PAUSED,
             HPAE_SESSION_PAUSING, OPERATION_PAUSED)) {
+            return;
+        }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Pause sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_PAUSED;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_PAUSED, sessionId);
             return;
         }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
@@ -1845,6 +1881,14 @@ int32_t HpaeManager::Stop(HpaeStreamClassType streamClassType, uint32_t sessionI
             HPAE_SESSION_STOPPING, OPERATION_STOPPED)) {
             return;
         }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Stop sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_STOPPED;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STOPPED, sessionId);
+            return;
+        }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
             rendererIdSinkNameMap_.find(sessionId) != rendererIdSinkNameMap_.end()) {
             AUDIO_INFO_LOG("renderer Stop sessionId: %{public}u deviceName:%{public}s",
@@ -1894,6 +1938,11 @@ int32_t HpaeManager::RegisterStatusCallback(HpaeStreamClassType streamClassType,
             AUDIO_INFO_LOG("renderer RegisterStatusCallback sessionId: %{public}u deviceName:%{public}s",
                 sessionId, GetEncryptStr(rendererIdSinkNameMap_[sessionId]).c_str());
             rendererIdStreamInfoMap_[sessionId].statusCallback = callback;
+        } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+                   capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+                   capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer RegisterStatusCallback sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].statusCallback = callback;
         } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
                    capturerIdSourceNameMap_.find(sessionId) != capturerIdSourceNameMap_.end()) {
             AUDIO_INFO_LOG("capturer RegisterStatusCallback sessionId: %{public}u deviceName:%{public}s",
