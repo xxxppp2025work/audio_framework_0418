@@ -17,11 +17,12 @@
 #define ST_AUDIO_POLICY_CLIENT_H
 
 #include <cstdint>
+#include <memory>
 
 namespace OHOS {
 namespace AudioStandard {
-static const int32_t UPDATE_CALLBACK_CLIENT = 0;
-static const int32_t API_VERSION_MAX = 1000;
+    static const int32_t UPDATE_CALLBACK_CLIENT = 0;
+    static const int32_t API_VERSION_MAX = 1000;
 
 enum class AudioPolicyClientCode {
     ON_VOLUME_KEY_EVENT = 0,
@@ -57,7 +58,19 @@ enum class AudioPolicyClientCode {
     ON_AUDIO_SESSION_CURRENT_DEVICE_CHANGED,
     ON_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     AUDIO_POLICY_CLIENT_CODE_MAX = ON_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
-};
+  };
+  
+  // WalkieTalkie conflict callback interface
+  class IWalkieTalkieConflictCallback {
+  public:
+      virtual ~IWalkieTalkieConflictCallback() = default;
+      virtual void OnVoipOrVoiceCallStart() = 0;
+      virtual void OnWakeupStart() = 0;
+  };
+  
+  // WalkieTalkie conflict callback registration
+  void RegisterWalkieTalkieConflictCallback(std::shared_ptr<IWalkieTalkieConflictCallback> callback);
+  void UnregisterWalkieTalkieConflictCallback();
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // ST_AUDIO_POLICY_CLIENT_H
