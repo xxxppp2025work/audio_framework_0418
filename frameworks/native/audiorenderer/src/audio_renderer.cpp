@@ -2904,8 +2904,9 @@ void AudioRendererPrivate::EnableVoiceModemCommunicationStartStream(bool enable)
 
 bool AudioRendererPrivate::IsNoStreamRenderer() const
 {
-    return rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION &&
-        !isEnableVoiceModemCommunicationStartStream_;
+    return (rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION &&
+        !isEnableVoiceModemCommunicationStartStream_) ||
+        rendererInfo_.streamUsage == STREAM_USAGE_WALKIE_TALKIE;
 }
 
 int64_t AudioRendererPrivate::GetSourceDuration() const

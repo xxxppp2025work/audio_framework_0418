@@ -116,7 +116,8 @@ const std::map<std::string, int32_t> NapiAudioEnum::streamUsageMap = {
     {"STREAM_USAGE_ULTRASONIC", STREAM_USAGE_ULTRASONIC},
     {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION},
     {"STREAM_USAGE_ANNOUNCEMENT", STREAM_USAGE_ANNOUNCEMENT},
-    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY}
+    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY},
+    {"STREAM_USAGE_WALKIE_TALKIE", STREAM_USAGE_WALKIE_TALKIE}
 };
 
 const std::map<std::string, int32_t> NapiAudioEnum::deviceRoleMap = {
@@ -169,6 +170,7 @@ const std::map<std::string, int32_t> NapiAudioEnum::sourceTypeMap = {
     {"SOURCE_TYPE_UNPROCESSED", SOURCE_TYPE_UNPROCESSED},
     {"SOURCE_TYPE_LIVE", SOURCE_TYPE_LIVE},
     {"SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
+    {"SOURCE_TYPE_WALKIE_TALKIE", SOURCE_TYPE_WALKIE_TALKIE},
 };
 
 const std::map<std::string, int32_t> NapiAudioEnum::volumeAdjustTypeMap = {
@@ -1211,6 +1213,7 @@ bool NapiAudioEnum::IsLegalCapturerType(int32_t type)
         case TYPE_UNPROCESSED:
         case TYPE_LIVE:
         case TYPE_UNPROCESSED_VOICE_ASSISTANT:
+        case TYPE_WALKIE_TALKIE:
             result = true;
             break;
         default:
@@ -1678,6 +1681,7 @@ bool NapiAudioEnum::IsLegalInputArgumentStreamUsage(int32_t streamUsage)
         case STREAM_USAGE_VOICE_RINGTONE:
         case STREAM_USAGE_ANNOUNCEMENT:
         case STREAM_USAGE_EMERGENCY:
+        case STREAM_USAGE_WALKIE_TALKIE:
             result = true;
             break;
         default:
