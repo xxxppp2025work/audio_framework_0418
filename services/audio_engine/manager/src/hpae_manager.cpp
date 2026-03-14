@@ -1621,8 +1621,12 @@ bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, co
             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
             "renderer session: %{public}u already released", sessionId);
     } else if (streamType == HPAE_STREAM_CLASS_TYPE_RECORD) {
-        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
-            capturerIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
+        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end(), false,
+            "capturer session: %{public}u not found", sessionId);
+        if (capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            return true;
+        }
+        CHECK_AND_RETURN_RET_LOG(capturerIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,
             "capturer session: %{public}u already released", sessionId);
     } else {
         AUDIO_WARNING_LOG("streamType[%{public}d] is invalid", streamType);
@@ -1640,6 +1644,14 @@ int32_t HpaeManager::Start(HpaeStreamClassType streamClassType, uint32_t session
             "Start sessionId: %{public}u streamClassType:%{public}d", sessionId, streamClassType);
         if (SetMovingStreamState(streamClassType, sessionId, HPAE_SESSION_RUNNING,
             HPAE_SESSION_RUNNING, OPERATION_STARTED)) {
+            return;
+        }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Start sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_RUNNING;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STARTED, sessionId);
             return;
         }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
@@ -1716,6 +1728,14 @@ int32_t HpaeManager::Pause(HpaeStreamClassType streamClassType, uint32_t session
             "Pause sessionId: %{public}u streamClassType:%{public}d", sessionId, streamClassType);
         if (SetMovingStreamState(streamClassType, sessionId, HPAE_SESSION_PAUSED,
             HPAE_SESSION_PAUSING, OPERATION_PAUSED)) {
+            return;
+        }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Pause sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_PAUSED;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_PAUSED, sessionId);
             return;
         }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
@@ -1843,6 +1863,14 @@ int32_t HpaeManager::Stop(HpaeStreamClassType streamClassType, uint32_t sessionI
             "Stop sessionId: %{public}u streamClassType:%{public}d", sessionId, streamClassType);
         if (SetMovingStreamState(streamClassType, sessionId, HPAE_SESSION_STOPPED,
             HPAE_SESSION_STOPPING, OPERATION_STOPPED)) {
+            return;
+        }
+        if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+            capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end() &&
+            capturerIdStreamInfoMap_[sessionId].streamInfo.sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+            AUDIO_INFO_LOG("Walkie talkie capturer Stop sessionId: %{public}u", sessionId);
+            capturerIdStreamInfoMap_[sessionId].state = HPAE_SESSION_STOPPED;
+            UpdateStatus(capturerIdStreamInfoMap_[sessionId].statusCallback, OPERATION_STOPPED, sessionId);
             return;
         }
         if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
