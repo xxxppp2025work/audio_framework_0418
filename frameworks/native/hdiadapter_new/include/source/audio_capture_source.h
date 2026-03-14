@@ -40,6 +40,7 @@ public:
     int32_t Init(const IAudioSourceAttr &attr) override;
     void DeInit(void) override;
     bool IsInited(void) override;
+    bool IsStarted(void) override;
 
     int32_t Start(void) override;
     int32_t Stop(void) override;
@@ -121,6 +122,8 @@ private:
     bool IsCaptureInvalid(void) override;
     static AudioInputType MappingAudioInputType(std::string hdiSourceType);
     uint32_t GenerateUniqueIDByHdiSource(AudioInputType hdiSource) const;
+    void UpdateRawSampleAttr(struct AudioSampleAttributes &param);
+    void UpdateEcSampleAttr(struct AudioSampleAttributes &param);
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
