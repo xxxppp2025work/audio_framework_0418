@@ -114,13 +114,16 @@ std::vector<std::string> AudioUsageStrategyParser::split(const std::string &line
 void AudioUsageStrategyParser::ParserStreamUsage(const std::vector<std::string> &buf,
     const std::string &routerName)
 {
-    StreamUsage usage;
     for (auto &name : buf) {
         auto pos = streamUsageMap.find(name);
         if (pos != streamUsageMap.end()) {
-            usage = pos->second;
+            StreamUsage usage = pos->second;
+            renderConfigMap_[usage] = routerName;
+            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s, usage=%{public}d, routerName=%{public}s",
+                name.c_str(), usage, routerName.c_str());
+        } else {
+            AUDIO_INFO_LOG("ParserStreamUsage: name=%{public}s NOT found in streamUsageMap", name.c_str());
         }
-        renderConfigMap_[usage] = routerName;
     }
 }
 
@@ -128,6 +131,12 @@ void AudioUsageStrategyParser::ParserStreamUsageInfo(const std::string &strategy
     const std::string &streamUsage)
 {
     std::vector<std::string> buf = split(streamUsage, ",");
+    AUDIO_INFO_LOG("ParserStreamUsageInfo: strategyName=%{public}s, streamUsage=%{public}s, buf.size=%{public}zu",
+        strategyName.c_str(), streamUsage.c_str(), buf.size());
+    for (size_t i = 0; i < buf.size(); i++) {
+        AUDIO_INFO_LOG("ParserStreamUsageInfo: buf[%{public}zu]=%{public}s", i, buf[i].c_str());
+    }
+    
     if (strategyName == "MEDIA_RENDER") {
         ParserStreamUsage(buf, "MediaRenderRouters");
     } else if (strategyName == "CALL_RENDER") {
@@ -147,8 +156,10 @@ void AudioUsageStrategyParser::ParserSourceTypes(const std::vector<std::string> 
         auto pos = sourceTypeMap.find(name);
         if (pos != sourceTypeMap.end()) {
             sourceType = pos->second;
+            capturerConfigMap_[sourceType] = sourceTypes;
+        } else {
+            AUDIO_INFO_LOG("ParserSourceTypes: name=%{public}s NOT found in sourceTypeMap", name.c_str());
         }
-        capturerConfigMap_[sourceType] = sourceTypes;
     }
 }
 
