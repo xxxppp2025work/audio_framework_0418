@@ -101,8 +101,12 @@ void AudioStrategyRouterParser::ParserStrategyInfo(std::shared_ptr<AudioXmlNode>
         AddRouters(recordCaptureRouters_, routers);
     } else if (name == "CALL_CAPTURE") {
         AddRouters(callCaptureRouters_, routers);
-    } else if (name == "VOICE_MESSAGE_CAPTURE") {
-        AddRouters(voiceMessageRouters_, routers);
+        } else if (name == "VOICE_MESSAGE_CAPTURE") {
+            AddRouters(voiceMessageRouters_, routers);
+        }
+    
+    if (name == "WALKIE_TALKIE_RENDER" || name == "WALKIE_TALKIE_CAPTURE") {
+        AUDIO_INFO_LOG("WalkieTalkie strategy name '%{public}s' is deprecated, ignored", name.c_str());
     }
 }
 

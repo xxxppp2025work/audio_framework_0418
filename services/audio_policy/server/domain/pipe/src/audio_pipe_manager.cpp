@@ -120,6 +120,9 @@ void AudioPipeManager::StartClient(uint32_t sessionId)
     Trace trace("AudioPipeManager::StartClient");
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(sessionId);
+    if (streamDesc == nullptr && modemCommunicationIdMap_.find(sessionId) != modemCommunicationIdMap_.end()) {
+        streamDesc = modemCommunicationIdMap_[sessionId];
+    }
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->startTimeStamp_ = ClockTime::GetCurNano();
@@ -139,6 +142,9 @@ void AudioPipeManager::StopClient(uint32_t sessionId)
     Trace trace("AudioPipeManager::StopClient");
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(sessionId);
+    if (streamDesc == nullptr && modemCommunicationIdMap_.find(sessionId) != modemCommunicationIdMap_.end()) {
+        streamDesc = modemCommunicationIdMap_[sessionId];
+    }
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     streamDesc->streamStatus_ = STREAM_STATUS_STOPPED;
 }
@@ -269,8 +275,10 @@ std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
                 continue;
             }
             AUDIO_INFO_LOG("adapter name: %{public}s", pipeInfo->moduleInfo_.name.c_str());
-            return desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST ?
-                "RemoteCastInnerCapturer" : pipeInfo->moduleInfo_.name;
+            if (desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST) {
+                return "RemoteCastInnerCapturer";
+            }
+            return pipeInfo->moduleInfo_.name;
         }
     }
     AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
