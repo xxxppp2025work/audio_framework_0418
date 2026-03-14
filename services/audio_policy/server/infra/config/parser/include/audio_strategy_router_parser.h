@@ -59,6 +59,8 @@ public:
     std::vector<std::unique_ptr<RouterBase>> toneRenderRouters_;
     std::vector<std::unique_ptr<RouterBase>> recordCaptureRouters_;
     std::vector<std::unique_ptr<RouterBase>> voiceMessageRouters_;
+    std::vector<std::unique_ptr<RouterBase>> walkieTalkieRenderRouters_;
+    std::vector<std::unique_ptr<RouterBase>> walkieTalkieCaptureRouters_;
 
 private:
     bool ParseInternal(std::shared_ptr<AudioXmlNode> curNode);

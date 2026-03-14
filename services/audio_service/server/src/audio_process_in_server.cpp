@@ -37,6 +37,7 @@
 #include "audio_stream_concurrency_detector.h"
 #include "format_converter.h"
 #include "volume_tools.h"
+#include "walkie_talkie_manager.h"
 #ifdef RESSCHE_ENABLE
 #include "res_type.h"
 #include "res_sched_client.h"
@@ -1552,6 +1553,7 @@ void AudioProcessInServer::OnHandle(uint32_t code, int64_t data)
 void AudioProcessInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
 {
     CHECK_AND_RETURN(sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
+    WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
     InitCallbackHandler();
     std::lock_guard<std::mutex> lock(runnerMutex_);
     CHECK_AND_RETURN(callbackHandler_ != nullptr);

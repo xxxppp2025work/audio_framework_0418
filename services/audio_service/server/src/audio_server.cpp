@@ -45,6 +45,7 @@
 #include "audio_utils.h"
 #include "async_action_handler.h"
 #include "audio_asr.h"
+#include "walkie_talkie_manager.h"
 
 #include "audio_service.h"
 #include "core_service_handler.h"
@@ -168,6 +169,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 const std::set<std::string> ASR_FORBIDDEN_KEYS = {
@@ -219,6 +221,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
@@ -998,6 +1001,9 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
 
     if (key == "VOICE_PHONE_STATUS") {
         AudioServer::audioParameters[key] = value;
+        if (value != "0") {
+            WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
+        }
         return SUCCESS;
     }
 
@@ -2360,6 +2366,10 @@ void AudioServer::OnCapturerState(bool isActive, size_t preNum, size_t curNum)
         return;
     }
 
+    if (isActive) {
+        WalkieTalkieManager::GetInstance().HandleWakeupStart();
+    }
+
     CHECK_AND_RETURN_LOG(callback != nullptr, "OnCapturerState callback is nullptr.");
     Trace traceCb("callbackToIntelligentVoice");
     int64_t stamp = ClockTime::GetCurNano();
@@ -2542,6 +2552,12 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
 
         bool res = CheckVoiceCallRecorderPermission(tokenId);
         return res;
+    }
+
+    if (sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+        bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+        CHECK_AND_RETURN_RET_LOG(hasSystemPermission, false, "WALKIE_TALKIE failed: no system permission.");
+        return true;
     }
 
     int32_t permission = CheckInnerRecorderPermission(config);
