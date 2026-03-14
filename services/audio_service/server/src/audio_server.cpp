@@ -168,6 +168,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 const std::set<std::string> ASR_FORBIDDEN_KEYS = {
@@ -219,6 +220,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_WALKIE_TALKIE,
 };
 
 static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
@@ -2542,6 +2544,12 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
 
         bool res = CheckVoiceCallRecorderPermission(tokenId);
         return res;
+    }
+
+    if (sourceType == SOURCE_TYPE_WALKIE_TALKIE) {
+        bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+        CHECK_AND_RETURN_RET_LOG(hasSystemPermission, false, "WALKIE_TALKIE failed: no system permission.");
+        return true;
     }
 
     int32_t permission = CheckInnerRecorderPermission(config);

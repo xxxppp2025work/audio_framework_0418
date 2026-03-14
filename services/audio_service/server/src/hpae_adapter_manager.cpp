@@ -226,7 +226,8 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     SourceType &sourceType = processConfig.capturerInfo.sourceType;
     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
         sourceType != SOURCE_TYPE_REMOTE_CAST &&
-        sourceType != SOURCE_TYPE_WAKEUP) {
+        sourceType != SOURCE_TYPE_WAKEUP &&
+        sourceType != SOURCE_TYPE_WALKIE_TALKIE) {
         deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
     }
     if (deviceName == "") {
