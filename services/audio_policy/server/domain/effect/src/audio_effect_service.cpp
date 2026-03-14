@@ -914,10 +914,10 @@ void AudioEffectService::UpdateVoipByAppMuteHintLocked(bool enable, uint32_t tri
         lastVoipBypassTriggerSessionId_ = triggerSessionId;
     }
     if (lastVoipBypassTriggerSessionId_ == INVALID_TRIGGER_SESSION_ID) {
-        AUDIO_WARNING_LOG("skip HandleEnhanceByPass due to invalid trigger session, enable:%{public}d", enable);
+        AUDIO_WARNING_LOG("skip SetAppsEnhanceMuteState due to invalid trigger session, enable:%{public}d", enable);
         return;
     }
-    HPAE::IHpaeManager::GetHpaeManager().HandleEnhanceByPass(lastVoipBypassTriggerSessionId_, enable);
+    HPAE::IHpaeManager::GetHpaeManager().SetAppsEnhanceMuteState(lastVoipBypassTriggerSessionId_, enable);
     AUDIO_INFO_LOG("voip bypass trigger by app-configured mute hint, enable:%{public}d", enable);
 }
 } // namespace AudioStandard
