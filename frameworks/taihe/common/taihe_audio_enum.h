@@ -41,7 +41,8 @@ public:
         TYPE_VOICE_TRANSCRIPTION = 12,
         TYPE_CAMCORDER = 13,
         TYPE_UNPROCESSED = 14,
-        TYPE_LIVE = 17
+        TYPE_LIVE = 17,
+        TYPE_WALKIE_TALKIE = 20
     };
 
     enum AudioJsVolumeType {
