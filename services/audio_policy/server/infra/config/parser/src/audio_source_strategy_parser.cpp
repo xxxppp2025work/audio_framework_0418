@@ -45,6 +45,35 @@ const std::unordered_map<std::string, SourceType> AudioSourceStrategyParser::sou
     {"SOURCE_TYPE_EC", SOURCE_TYPE_EC},
     {"SOURCE_TYPE_MIC_REF", SOURCE_TYPE_MIC_REF},
     {"SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
+    {"SOURCE_TYPE_WALKIE_TALKIE", SOURCE_TYPE_WALKIE_TALKIE},
+};
+
+const std::unordered_map<std::string, StreamUsage> AudioSourceStrategyParser::streamUsageMap = {
+    {"STREAM_USAGE_UNKNOWN", STREAM_USAGE_UNKNOWN},
+    {"STREAM_USAGE_MEDIA", STREAM_USAGE_MEDIA},
+    {"STREAM_USAGE_MUSIC", STREAM_USAGE_MUSIC},
+    {"STREAM_USAGE_VOICE_COMMUNICATION", STREAM_USAGE_VOICE_COMMUNICATION},
+    {"STREAM_USAGE_VOICE_ASSISTANT", STREAM_USAGE_VOICE_ASSISTANT},
+    {"STREAM_USAGE_VOICE_CALL_ASSISTANT", STREAM_USAGE_VOICE_CALL_ASSISTANT},
+    {"STREAM_USAGE_ALARM", STREAM_USAGE_ALARM},
+    {"STREAM_USAGE_VOICE_MESSAGE", STREAM_USAGE_VOICE_MESSAGE},
+    {"STREAM_USAGE_NOTIFICATION_RINGTONE", STREAM_USAGE_NOTIFICATION_RINGTONE},
+    {"STREAM_USAGE_RINGTONE", STREAM_USAGE_RINGTONE},
+    {"STREAM_USAGE_NOTIFICATION", STREAM_USAGE_NOTIFICATION},
+    {"STREAM_USAGE_ACCESSIBILITY", STREAM_USAGE_ACCESSIBILITY},
+    {"STREAM_USAGE_SYSTEM", STREAM_USAGE_SYSTEM},
+    {"STREAM_USAGE_MOVIE", STREAM_USAGE_MOVIE},
+    {"STREAM_USAGE_GAME", STREAM_USAGE_GAME},
+    {"STREAM_USAGE_AUDIOBOOK", STREAM_USAGE_AUDIOBOOK},
+    {"STREAM_USAGE_NAVIGATION", STREAM_USAGE_NAVIGATION},
+    {"STREAM_USAGE_DTMF", STREAM_USAGE_DTMF},
+    {"STREAM_USAGE_ENFORCED_TONE", STREAM_USAGE_ENFORCED_TONE},
+    {"STREAM_USAGE_ULTRASONIC", STREAM_USAGE_ULTRASONIC},
+    {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION},
+    {"STREAM_USAGE_RANGING", STREAM_USAGE_RANGING},
+    {"STREAM_USAGE_VOICE_MODEM_COMMUNICATION", STREAM_USAGE_VOICE_MODEM_COMMUNICATION},
+    {"STREAM_USAGE_VOICE_RINGTONE", STREAM_USAGE_VOICE_RINGTONE},
+    {"STREAM_USAGE_WALKIE_TALKIE", STREAM_USAGE_WALKIE_TALKIE},
 };
 
 AudioSourceStrategyParser::AudioSourceStrategyParser()
@@ -77,6 +106,42 @@ bool AudioSourceStrategyParser::LoadConfig()
         curNode_ = nullptr;
         return false;
     }
+
+    AUDIO_INFO_LOG("LoadConfig enter success");
+    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "root element is null");
+    if (!curNode_->CompareName("audio_source_strategy")) {
+        AUDIO_ERR_LOG("Missing tag - audio_source_strategy in : %s", AUDIO_SOURCE_STRATEGY_CONFIG_FILE);
+        curNode_->FreeDoc();
+        curNode_ = nullptr;
+        return false;
+    }
+
+    AUDIO_INFO_LOG("LoadConfig audio_source_strategy success");
+    curNode_->MoveToChildren();
+    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "Missing child: %s", AUDIO_SOURCE_STRATEGY_CONFIG_FILE);
+
+    std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> sourceStrategyMap =
+        std::make_shared<std::map<SourceType, AudioSourceStrategyType>>();
+    std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> usageStrategyMap =
+        std::make_shared<std::map<StreamUsage, AudioUsageStrategyType>>();
+    
+    while (curNode_->IsNodeValid()) {
+        if (curNode_->CompareName("audio_source_config")) {
+            ParseConfig(curNode_->GetChildrenNode(), sourceStrategyMap);
+        } else if (curNode_->CompareName("audio_usage_config")) {
+            ParseUsageConfig(curNode_->GetChildrenNode(), usageStrategyMap);
+        } else {
+            curNode_->MoveToNext();
+        }
+    }
+    curNode_->FreeDoc();
+    curNode_ = nullptr;
+
+    AudioSourceStrategyData &config = AudioSourceStrategyData::GetInstance();
+    config.SetSourceStrategyMap(sourceStrategyMap);
+    config.SetUsageStrategyMap(usageStrategyMap);
+    return true;
+}
 
     AUDIO_INFO_LOG("LoadConfig enter success");
     CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "root element is null");
@@ -188,6 +253,88 @@ void AudioSourceStrategyParser::AddSourceStrategyMap(std::shared_ptr<AudioXmlNod
     AUDIO_INFO_LOG("sourceType: %{public}d, source: %{public}s, hdiSource: %{public}s, adapterStr: %{public}s, "
         "pipeStr: %{public}s, audioFlag: %{public}u, priority: %{public}d",
         sourceType, source.c_str(), hdiSource.c_str(), adapterStr.c_str(), pipeStr.c_str(), audioFlag,
+        priority);
+}
+
+void AudioSourceStrategyParser::ParseUsageStrategyMap(std::shared_ptr<AudioXmlNode> curNode, const std::string &usage,
+    const std::string &hdiUsage, std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> &usageStrategyMap)
+{
+    while (curNode->IsNodeValid()) {
+        if (curNode->CompareName("item")) {
+            AUDIO_DEBUG_LOG("node type: Element, name: %s", curNode->GetName().c_str());
+            AddUsageStrategyMap(curNode, usage, hdiUsage, usageStrategyMap);
+        }
+        curNode->MoveToNext();
+    }
+}
+
+void AudioSourceStrategyParser::ParseUsageConfig(std::shared_ptr<AudioXmlNode> curNode,
+    std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> &usageStrategyMap)
+{
+    if (usageStrategyMap == nullptr) {
+        AUDIO_ERR_LOG("usageStrategyMap is null");
+        return;
+    }
+    while (curNode->IsNodeValid()) {
+        if (curNode->IsElementNode()) {
+            std::string typeStr_usage;
+            std::string typeStr_hdiUsage;
+            curNode->GetProp("usage", typeStr_usage);
+            curNode->GetProp("hdiUsage", typeStr_hdiUsage);
+            AUDIO_INFO_LOG("usage type: %{public}s, hdiUsage type: %{public}s",
+                typeStr_usage.c_str(), typeStr_hdiUsage.c_str());
+            ParseUsageStrategyMap(curNode->GetChildrenNode(), typeStr_usage, typeStr_hdiUsage, usageStrategyMap);
+        }
+        curNode->MoveToNext();
+    }
+}
+
+void AudioSourceStrategyParser::AddUsageStrategyMap(std::shared_ptr<AudioXmlNode> curNode, const std::string &usage,
+    const std::string &hdiUsage, std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> &usageStrategyMap)
+{
+    AUDIO_INFO_LOG("enter");
+    if (usage.empty() || hdiUsage.empty()) {
+        AUDIO_ERR_LOG("param null");
+        return;
+    }
+
+    std::string adapterStr;
+    std::string pipeStr;
+    std::string priorityStr;
+    std::string audioFlagStr;
+
+    curNode->GetProp("adapter", adapterStr);
+    curNode->GetProp("pipe", pipeStr);
+    curNode->GetProp("audioFlag", audioFlagStr);
+    curNode->GetProp("priority", priorityStr);
+
+    int priority = 0;
+    if (!priorityStr.empty()) {
+        priority = std::stoi(priorityStr);
+    }
+
+    auto streamUsageIt = streamUsageMap.find(usage);
+    if (streamUsageIt == streamUsageMap.end()) {
+        AUDIO_ERR_LOG("streamUsage: %{public}s is not in streamUsageMap", usage.c_str());
+        return;
+    }
+
+    AudioFlag audioFlag;
+    auto it = AudioDefinitionPolicyUtils::flagStrToEnum.find(audioFlagStr);
+    if (it != AudioDefinitionPolicyUtils::flagStrToEnum.end()) {
+        audioFlag = it->second;
+    } else {
+        AUDIO_ERR_LOG("flagStrToEnum is null");
+        return;
+    }
+
+    StreamUsage streamUsage = streamUsageIt->second;
+    usageStrategyMap->emplace(streamUsage,
+        AudioUsageStrategyType(hdiUsage, adapterStr, pipeStr, audioFlag, priority));
+    SolePipe::SetSolePipeUsageInfo(streamUsage, static_cast<uint32_t>(audioFlag), pipeStr);
+    AUDIO_INFO_LOG("streamUsage: %{public}d, usage: %{public}s, hdiUsage: %{public}s, adapterStr: %{public}s, "
+        "pipeStr: %{public}s, audioFlag: %{public}u, priority: %{public}d",
+        streamUsage, usage.c_str(), hdiUsage.c_str(), adapterStr.c_str(), pipeStr.c_str(), audioFlag,
         priority);
 }
 } // namespace AudioStandard
