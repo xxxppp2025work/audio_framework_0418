@@ -34,6 +34,7 @@ const string RECORD_CAPTURE_ROUTERS = "RecordCaptureRouters";
 const string CALL_CAPTURE_ROUTERS = "CallCaptureRouters";
 const string RING_RENDER_ROUTERS = "RingRenderRouters";
 const string TONE_RENDER_ROUTERS = "ToneRenderRouters";
+const string WALKIE_TALKIE_RENDER_ROUTERS = "WalkieTalkieRenderRouters";
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchMediaRenderDevice(
     StreamUsage streamUsage, int32_t clientUID, RouterType &routerType, const RouterType &bypassType)
@@ -214,6 +215,15 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
     FetchDeviceInfo bak = {
         streamUsage, streamUsage, clientUID, routerType, PIPE_TYPE_OUT_NORMAL, info.privacyType
     };
+    
+    auto it = renderConfigMap_.find(streamUsage);
+    if (it != renderConfigMap_.end()) {
+        AUDIO_INFO_LOG("streamUsage %{public}d found in renderConfigMap_, routerName: %{public}s", 
+            streamUsage, it->second.c_str());
+    } else {
+        AUDIO_INFO_LOG("streamUsage %{public}d NOT found in renderConfigMap_", streamUsage);
+    }
+    
     if (renderConfigMap_[streamUsage] == MEDIA_RENDER_ROUTERS ||
         renderConfigMap_[streamUsage] == TONE_RENDER_ROUTERS) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
@@ -440,6 +450,36 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchVoiceMessageCaptureDev
 {
     for (auto &router : voiceMessageRouters_) {
         shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+        if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            routerType = router->GetRouterType();
+            return desc;
+        }
+    }
+    return make_shared<AudioDeviceDescriptor>();
+}
+
+shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchWalkieTalkieCaptureDevice(SourceType sourceType,
+    int32_t clientUID, RouterType &routerType, const uint32_t sessionID)
+{
+    for (auto &router : walkieTalkieCaptureRouters_) {
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            routerType = router->GetRouterType();
+            return desc;
+        }
+    }
+    return make_shared<AudioDeviceDescriptor>();
+}
+
+shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchWalkieTalkieRenderDevice(StreamUsage streamUsage,
+    int32_t clientUID, RouterType &routerType, const RouterType &bypassType)
+{
+    for (auto &router : walkieTalkieRenderRouters_) {
+        if (router->GetRouterType() == bypassType) {
+            AUDIO_INFO_LOG("Fetch walkie talkie render device bypass %{public}d", bypassType);
+            continue;
+        }
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetMediaRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             routerType = router->GetRouterType();
             return desc;
