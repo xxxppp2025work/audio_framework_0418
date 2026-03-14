@@ -22,7 +22,9 @@
 #include "audio_errors.h"
 #include "napi_param_utils.h"
 #include <algorithm>
+#include <cstring>
 #include <iomanip>
+#include <new>
 #include <sstream>
 
 namespace OHOS {
@@ -45,6 +47,38 @@ static std::string BuildBufferPreview(const std::vector<uint8_t> &data, size_t d
         oss << std::setw(2) << static_cast<uint32_t>(data[i]);
     }
     return oss.str();
+}
+
+static napi_status CreateExternalArrayBufferProperty(const napi_env &env, const char *fieldStr, size_t bufferLen,
+    const uint8_t *bufferData, napi_value &result)
+{
+    if (bufferLen > 0 && bufferData == nullptr) {
+        AUDIO_ERR_LOG("CreateExternalArrayBufferProperty invalid input buffer");
+        return napi_invalid_arg;
+    }
+    size_t allocLen = (bufferLen > 0) ? bufferLen : 1;
+    uint8_t *externalData = new (std::nothrow) uint8_t[allocLen];
+    CHECK_AND_RETURN_RET_LOG(externalData != nullptr, napi_generic_failure,
+        "CreateExternalArrayBufferProperty alloc failed");
+    if (bufferLen > 0) {
+        (void)std::memcpy(externalData, bufferData, bufferLen);
+    }
+
+    napi_value value = nullptr;
+    napi_status status = napi_create_external_arraybuffer(env, externalData, bufferLen,
+        [](napi_env env, void *data, void *hint) {
+            delete[] static_cast<uint8_t *>(data);
+        }, nullptr, &value);
+    if (status != napi_ok) {
+        delete[] externalData;
+        return status;
+    }
+    status = napi_set_named_property(env, result, fieldStr, value);
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("napi_set_named_property failed");
+        return status;
+    }
+    return status;
 }
 
 NapiCapturerReadDataCallback::NapiCapturerReadDataCallback(napi_env env, NapiAudioCapturer *napiCapturer)
@@ -378,16 +412,16 @@ void NapiCapturerReadDataCallback::SafeJsCallbackCapturerReadDataWorkInner(Captu
             nstatus = napi_create_object(env, &args[PARAM0]);
             CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr,
                 "%{public}s callback fail to create object", request.c_str());
-            nstatus = NapiParamUtils::CreateArrayBuffer(env, "data", event->processDataLength,
+            nstatus = CreateExternalArrayBufferProperty(env, "data", event->processDataLength,
                 event->processData.data(), args[PARAM0]);
             CHECK_AND_BREAK_LOG(nstatus == napi_ok, "%{public}s callback fail to create data buffer",
                 request.c_str());
-            nstatus = NapiParamUtils::CreateArrayBuffer(env, "micInData", event->micInDataLength,
+            nstatus = CreateExternalArrayBufferProperty(env, "micInData", event->micInDataLength,
                 event->micInData.data(), args[PARAM0]);
             CHECK_AND_BREAK_LOG(nstatus == napi_ok, "%{public}s callback fail to create micInData buffer",
                 request.c_str());
             if (event->ecDataLength > 0) {
-                nstatus = NapiParamUtils::CreateArrayBuffer(env, "ecData", event->ecDataLength,
+                nstatus = CreateExternalArrayBufferProperty(env, "ecData", event->ecDataLength,
                     event->ecData.data(), args[PARAM0]);
                 CHECK_AND_BREAK_LOG(nstatus == napi_ok, "%{public}s callback fail to create ecData buffer",
                     request.c_str());
