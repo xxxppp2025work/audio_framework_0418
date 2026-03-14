@@ -182,5 +182,10 @@ int32_t AudioSessionManager::SetAudioSessionBehavior(const uint32_t behavior)
     return AudioSessionClientManager::GetInstance().SetAudioSessionBehavior(behavior);
 }
 
+int32_t AudioSessionManager::OpenAppAudioSessionBoardcast(int32_t pid)
+{
+    return AudioSessionClientManager::GetInstance().OpenAppAudioSessionBoardcast(pid);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

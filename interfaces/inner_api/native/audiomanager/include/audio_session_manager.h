@@ -280,6 +280,16 @@ public:
      */
     int32_t SetAudioSessionBehavior(const uint32_t behavior);
 
+    /**
+     * @brief Open app audio session broadcast to allow concurrent sessions in same app
+     *
+     * @param pid The application process ID.
+     * @return Returns {@link SUCCESS} if the operation is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 24
+     */
+    int32_t OpenAppAudioSessionBoardcast(int32_t pid);
+
     int32_t PreferBluetoothAndNearlinkRecord(BluetoothAndNearlinkPreferredRecordCategory category);
 
     BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecord();

@@ -682,6 +682,13 @@ bool AudioInterruptService::CapturerMixForSessionBehavior(const AudioInterrupt &
         AUDIO_INFO_LOG("Two capturers can mix because of VOIP capturer independently activated session behavior");
         return true;
     }
+    if (incomingInterrupt.pid == activeInterrupt.pid &&
+        sessionService_.IsAudioSessionActivated(incomingInterrupt.pid) &&
+        sessionService_.GetSessionBehaviors(incomingInterrupt.pid).concurrentSessionsEnabled) {
+        AUDIO_INFO_LOG("Two capturers in same app can mix because of concurrent sessions enabled, pid: %{public}d",
+            incomingInterrupt.pid);
+        return true;
+    }
     return false;
 }
 

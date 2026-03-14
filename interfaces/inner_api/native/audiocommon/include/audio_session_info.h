@@ -41,8 +41,9 @@ struct AudioSessionDeactiveEvent {
 };
 
 struct AudioSessionActiveBehaviors {
-    bool voipNoPrivacyFlag = false;   // VOIP_PRIVACY_TYPE_PUBLIC
-    bool muteWhenInterruptFlag = false;  // MUTE_WHEN_INTERRUPT
+    bool voipNoPrivacyFlag = false;       // VOIP_PRIVACY_TYPE_PUBLIC
+    bool muteWhenInterruptFlag = false;    // MUTE_WHEN_INTERRUPT
+    bool concurrentSessionsEnabled = false;  // CONCURRENT_SESSIONS_ENABLED
 };
 
 enum class AudioSessionType {
@@ -191,13 +192,19 @@ enum class AudioSessionBehaviorFlags {
      */
     VOIP_PRIVACY_TYPE_PUBLIC = 0x00000001,
     /**
-     * When the audio stream is interrupted by the system, perform forcible mute instead.
+     * When audio stream is interrupted by a system, perform forcible mute instead.
      * @syscap SystemCapability.Multimedia.Audio.Core
      * @stagemodelonly
      * @since 24 dynamic&static
      */
     MUTE_WHEN_INTERRUPTED = 0x00000002,
-};
-} // namespace AudioStandard
+    /**
+     * Enable concurrent audio sessions within the same application process.
+     * @syscap SystemCapability.Multimedia.Audio.Core
+     * @stagemodelonly
+     * @since 24 dynamic&static
+     */
+    CONCURRENT_SESSIONS_ENABLED = 0x00000004,
+}; // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_SESSION_INFO_H

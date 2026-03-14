@@ -86,6 +86,7 @@ public:
     bool IsMuteSuggestionWhenMixEnabled(int32_t callerPid);
     int32_t SetAudioSessionBehavior(const int32_t callerPid, const uint32_t behavior);
     AudioSessionActiveBehaviors GetSessionBehaviors(const int32_t callerPid);
+    int32_t OpenAppAudioSessionBoardcast(const int32_t pid);
 
 private:
     int32_t DeactivateAudioSessionInternal(const int32_t callerPid, bool isSessionTimeout = false);

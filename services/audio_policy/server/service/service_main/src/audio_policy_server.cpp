@@ -5923,5 +5923,14 @@ int32_t AudioPolicyServer::SetAudioSessionBehavior(const uint32_t behavior)
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     return interruptService_->SetAudioSessionBehavior(callerPid, behavior);
 }
+
+int32_t AudioPolicyServer::OpenAppAudioSessionBoardcast(int32_t pid)
+{
+    if (interruptService_ == nullptr) {
+        AUDIO_ERR_LOG("interruptService_ is nullptr!");
+        return ERR_UNKNOWN;
+    }
+    return interruptService_->OpenAppAudioSessionBoardcast(pid);
+}
 } // namespace AudioStandard
 } // namespace OHOS

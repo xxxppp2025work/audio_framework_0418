@@ -753,6 +753,7 @@ public:
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes);
     int32_t NotifyStreamSilentChange(uint32_t streamId);
     int32_t SetAudioSessionBehavior(const uint32_t behavior);
+    int32_t OpenAppAudioSessionBoardcast(int32_t pid);
 
 private:
     AudioPolicyManager() {}

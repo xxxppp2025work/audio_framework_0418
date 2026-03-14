@@ -3584,6 +3584,17 @@ int32_t AudioPolicyManager::SetAudioSessionBehavior(const uint32_t behavior)
     }
     return gsp->SetAudioSessionBehavior(behavior);
 }
+
+int32_t AudioPolicyManager::OpenAppAudioSessionBoardcast(int32_t pid)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    if (!isAudioPolicyClientRegisted_) {
+        int32_t result = RegisterPolicyCallbackClientFunc(gsp);
+        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "RegisterPolicyCallbackClientFunc failed");
+    }
+    return gsp->OpenAppAudioSessionBoardcast(pid);
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

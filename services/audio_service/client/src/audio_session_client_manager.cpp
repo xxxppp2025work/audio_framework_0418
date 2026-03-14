@@ -320,6 +320,15 @@ int32_t AudioSessionClientManager::SetAudioSessionBehavior(const uint32_t behavi
     return result;
 }
 
+int32_t AudioSessionClientManager::OpenAppAudioSessionBoardcast(int32_t pid)
+{
+    AUDIO_INFO_LOG("Open app audio session broadcast for pid: %{public}d", pid);
+    int32_t result = AudioPolicyManager::GetInstance().OpenAppAudioSessionBoardcast(pid);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+        "OpenAppAudioSessionBoardcast failed, result:%{public}d", result);
+    return result;
+}
+
 bool AudioSessionClientManager::Restore()
 {
     AUDIO_INFO_LOG("start restore audio session manager params.");

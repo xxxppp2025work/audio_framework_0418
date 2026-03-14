@@ -326,4 +326,5 @@ interface IAudioPolicy {
     void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
     void GetCurrentSpatialAudioSourceType([out] int ret);
     void SetAudioSessionBehavior([in] unsigned int behavior);
+    void OpenAppAudioSessionBoardcast([in] int pid);
 }

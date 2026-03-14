@@ -106,6 +106,7 @@ napi_value NapiAudioSessionMgr::Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("enableMuteSuggestionWhenMixWithOthers", EnableMuteSuggestionWhenMixWithOthers),
         DECLARE_NAPI_FUNCTION("isOtherMediaPlaying", IsOtherMediaPlaying),
         DECLARE_NAPI_FUNCTION("setAudioSessionBehavior", SetAudioSessionBehavior),
+        DECLARE_NAPI_FUNCTION("openAppAudioSessionBoardcast", OpenAppAudioSessionBoardcast),
     };
 
     status = napi_define_class(env, AUDIO_SESSION_MGR_NAPI_CLASS_NAME.c_str(), NAPI_AUTO_LENGTH, Construct, nullptr,
@@ -1294,6 +1295,33 @@ napi_value NapiAudioSessionMgr::SetAudioSessionBehavior(napi_env env, napi_callb
     int32_t ret = napiSessionMgr->audioSessionMngr_->SetAudioSessionBehavior(behavior);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_ILLEGAL_STATE), "SetAudioSessionBehavior Failed");
+
+    return result;
+}
+
+napi_value NapiAudioSessionMgr::OpenAppAudioSessionBoardcast(napi_env env, napi_callback_info info)
+{
+    napi_value result = nullptr;
+    size_t argc = ARGS_ONE;
+    napi_value args[ARGS_ONE] = {};
+    auto *napiSessionMgr = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(argc >= ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID, "argcCount invalid"), "argcCount invalid");
+
+    int32_t pid;
+    napi_status status = NapiParamUtils::GetValueInt32(env, pid, args[PARAM0]);
+    CHECK_AND_RETURN_RET_LOG((status == napi_ok), NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID,
+        "parameter verification failed: pid wrong value"),
+        "valueType invalid");
+
+    CHECK_AND_RETURN_RET_LOG(napiSessionMgr != nullptr, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_SYSTEM, "can not get session"), "napiSessionMgr is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiSessionMgr->audioSessionMngr_ != nullptr, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_SYSTEM, "can not get session"), "audioSessionMngr_ is nullptr");
+
+    int32_t ret = napiSessionMgr->audioSessionMngr_->OpenAppAudioSessionBoardcast(pid);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_ILLEGAL_STATE), "OpenAppAudioSessionBoardcast Failed");
 
     return result;
 }

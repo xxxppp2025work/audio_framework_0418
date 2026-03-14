@@ -79,6 +79,7 @@ public:
     bool IsMuteSuggestionWhenMixEnabled();
     int32_t SetAudioSessionBehavior(const uint32_t behavior);
     AudioSessionActiveBehaviors GetSessionBehaviors();
+    int32_t OpenAppAudioSessionBoardcast();
 
 private:
     StreamUsage GetStreamUsageInner();

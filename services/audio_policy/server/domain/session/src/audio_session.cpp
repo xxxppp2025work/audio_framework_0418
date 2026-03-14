@@ -489,6 +489,13 @@ int32_t AudioSession::SetAudioSessionBehavior(const uint32_t behavior)
     return SUCCESS;
 }
 
+int32_t AudioSession::OpenAppAudioSessionBoardcast()
+{
+    behaviorFlags_.concurrentSessionsEnabled = true;
+    AUDIO_INFO_LOG("Session pid: %{public}d enabled concurrent sessions broadcast success", callerPid_);
+    return SUCCESS;
+}
+
 AudioSessionActiveBehaviors AudioSession::GetSessionBehaviors()
 {
     return behaviorFlags_;

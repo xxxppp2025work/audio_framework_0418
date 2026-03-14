@@ -156,6 +156,7 @@ public:
     AudioScene GetHighestPriorityAudioSceneFromAllZones();
     int32_t FindAudioZoneByStreamId(const uint32_t streamId);
     int32_t SetAudioSessionBehavior(const int32_t callerPid, const uint32_t behavior);
+    int32_t OpenAppAudioSessionBoardcast(const int32_t pid);
 
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;

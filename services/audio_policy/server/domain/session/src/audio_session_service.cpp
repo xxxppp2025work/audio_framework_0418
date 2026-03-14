@@ -681,6 +681,20 @@ int32_t AudioSessionService::SetAudioSessionBehavior(const int32_t callerPid, co
     return audioSession->SetAudioSessionBehavior(behavior);
 }
 
+int32_t AudioSessionService::OpenAppAudioSessionBoardcast(const int32_t pid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    auto session = sessionMap_.find(pid);
+    CHECK_AND_RETURN_RET_LOG(session != sessionMap_.end() && session->second != nullptr, ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d has not been created", pid);
+
+    std::shared_ptr<AudioSession> audioSession = session->second;
+    CHECK_AND_RETURN_RET_LOG(audioSession->IsSceneParameterSet(), ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d not set audio session scene", pid);
+
+    return audioSession->OpenAppAudioSessionBoardcast();
+}
+
 AudioSessionActiveBehaviors AudioSessionService::GetSessionBehaviors(const int32_t callerPid)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);

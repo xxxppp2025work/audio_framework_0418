@@ -567,7 +567,13 @@ int32_t AudioInterruptService::SetAudioSessionBehavior(const int32_t callerPid, 
     std::unique_lock<std::mutex> lock(mutex_);
     return sessionService_.SetAudioSessionBehavior(callerPid, behavior);
 }
- 
+
+int32_t AudioInterruptService::OpenAppAudioSessionBoardcast(const int32_t pid)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    return sessionService_.OpenAppAudioSessionBoardcast(pid);
+}
+  
 void AudioInterruptService::HandleMuteSessionBehavior(const AudioInterrupt &audioInterrupt, bool muteFlag)
 {
     if (audioInterrupt.isAudioSessionInterrupt) {
