@@ -100,6 +100,7 @@ const char* PRIMARY_WAKEUP = "Built_in_wakeup";
 const char* INNER_CAPTURER_SINK = "InnerCapturerSink_";
 const char* OFFLOAD_CAPTURER_SOURCE = "InnerCapturerSource";
 const char* REMOTE_CAST_INNER_CAPTURER_SINK_NAME = "RemoteCastInnerCapturer";
+const char* WALKIE_TALKIE_INNER_CAPTURER_SINK_NAME = "WalkieTalkieInnerCapturer";
 const char* DUP_STREAM = "DupStream";
 const char* VIRTUAL_INJECTOR = "Virtual_Injector";
 
@@ -1414,6 +1415,8 @@ struct AudioProcessConfig : public Parcelable {
     bool isInnerCapturer = false;
 
     bool isWakeupCapturer = false;
+
+    bool isWalkieTalkieStream = false;
 
     uint32_t originalSessionId = 0;
 
