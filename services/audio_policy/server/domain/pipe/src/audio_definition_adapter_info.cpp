@@ -495,5 +495,24 @@ std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> AudioSourceStrate
     return sourceStrategyMap_;
 }
 
+AudioUsageStrategyData& AudioUsageStrategyData::GetInstance()
+{
+    static AudioUsageStrategyData instance;
+    return instance;
+}
+
+void AudioUsageStrategyData::SetUsageStrategyMap(std::shared_ptr<std::map<StreamUsage,
+    AudioUsageStrategyType>> newMap)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    usageStrategyMap_ = newMap;
+}
+
+std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> AudioUsageStrategyData::GetUsageStrategyMap() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return usageStrategyMap_;
+}
+
 }
 }

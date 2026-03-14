@@ -17,11 +17,14 @@
 
 #include <map>
 #include <string>
+#include <memory>
+#include <unordered_map>
 #include "audio_errors.h"
 #include "audio_info.h"
 #include "audio_policy_log.h"
 #include "audio_xml_parser.h"
 #include "audio_definition_adapter_info.h"
+#include "audio_stream_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -45,9 +48,18 @@ private:
     void ParseConfig(std::shared_ptr<AudioXmlNode> curNode,
         std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> &sourceStrategyMap);
     void AddSourceStrategyMap(std::shared_ptr<AudioXmlNode> curNode, const std::string &source,
-        const std::string &hdiSource, std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>>
+        const std::string &hdiSource, std::shared_ptr<:map<SourceType, AudioSourceStrategyType>>
         &sourceStrategyMap);
+    void ParseUsageStrategyMap(std::shared_ptr<AudioXmlNode> curNode, const std::string &usage,
+        const std::string &hdiUsage, std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>>
+        &usageStrategyMap);
+    void ParseUsageConfig(std::shared_ptr<AudioXmlNode> curNode,
+        std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> &usageStrategyMap);
+    void AddUsageStrategyMap(std::shared_ptr<AudioXmlNode> curNode, const std::string &usage,
+        const std::string &hdiUsage, std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>>
+        &usageStrategyMap);
     static const std::unordered_map<std::string, SourceType> sourceTypeMap;
+    static const std::unordered_map<std::string, StreamUsage> streamUsageMap;
 };
 } // namespace AudioStandard
 } // namespace OHOS

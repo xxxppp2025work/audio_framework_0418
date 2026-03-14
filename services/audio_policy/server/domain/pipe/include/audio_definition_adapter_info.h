@@ -269,11 +269,55 @@ struct AudioSourceStrategyType {
     std::string pipeName = "primary_input";
     AudioFlag audioFlag = AUDIO_INPUT_FLAG_NORMAL;
     uint32_t priority = 0;
-
+    
     AudioSourceStrategyType(const std::string &hdiSource, const std::string &adapterName, const std::string &pipeName,
         const AudioFlag &audioFlag, const uint32_t priority)
         : hdiSource(hdiSource), adapterName(adapterName), pipeName(pipeName), audioFlag(audioFlag), priority(priority)
     {}
+};
+
+class AudioSourceStrategyData {
+public:
+    static AudioSourceStrategyData& GetInstance();
+    std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> GetSourceStrategyMap() const;
+    void SetSourceStrategyMap(std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> newMap);
+    uint32_t MappingAudioFlag(const std::string& key) const;
+private:
+    AudioSourceStrategyData() = default;
+    AudioSourceStrategyData(const AudioSourceStrategyData&) = delete;
+    AudioSourceStrategyData& operator=(const AudioSourceStrategyData&) = delete;
+    std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> sourceStrategyMap_ =
+        std::make_shared<std::map<SourceType, AudioSourceStrategyType>>();
+    mutable std::mutex mutex_;
+};
+
+struct AudioUsageStrategyType {
+    AudioUsageStrategyType() = default;
+    std::string hdiUsage = "AUDIO_USAGE_MEDIA";
+    std::string adapterName = "primary";
+    std::string pipeName = "primary_output";
+    AudioFlag audioFlag = AUDIO_OUTPUT_FLAG_NORMAL;
+    uint32_t priority = 0;
+    
+    AudioUsageStrategyType(const std::string &hdiUsage, const std::string &adapterName, const std::string &pipeName,
+        const AudioFlag &audioFlag, const uint32_t priority)
+        : hdiUsage(hdiUsage), adapterName(adapterName), pipeName(pipeName), audioFlag(audioFlag), priority(priority)
+    {}
+};
+
+class AudioUsageStrategyData {
+public:
+    static AudioUsageStrategyData& GetInstance();
+    std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> GetUsageStrategyMap() const;
+    void SetUsageStrategyMap(std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> newMap);
+    uint32_t MappingAudioFlag(const std::string& key) const;
+private:
+    AudioUsageStrategyData() = default;
+    AudioUsageStrategyData(const AudioUsageStrategyData&) = delete;
+    AudioUsageStrategyData& operator=(const AudioUsageStrategyData&) = delete;
+    std::shared_ptr<std::map<StreamUsage, AudioUsageStrategyType>> usageStrategyMap_ =
+        std::make_shared<std::map<StreamUsage, AudioUsageStrategyType>>();
+    mutable std::mutex mutex_;
 };
 
 class AudioSourceStrategyData {

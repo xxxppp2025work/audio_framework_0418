@@ -1415,6 +1415,8 @@ struct AudioProcessConfig : public Parcelable {
 
     bool isWakeupCapturer = false;
 
+    bool isWalkieTalkieStream = false;
+
     uint32_t originalSessionId = 0;
 
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
