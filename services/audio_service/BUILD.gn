@@ -605,6 +605,7 @@ audio_ohos_library("audio_process_service") {
     "server/src/audio_workgroup.cpp",
     "server/src/audio_resource_service.cpp",
     "server/src/audio_injector_service.cpp",
+    "server/src/walkie_talkie_manager.cpp",
   ]
 
   if (!audio_framework_feature_new_engine_flag) {
@@ -624,7 +625,10 @@ audio_ohos_library("audio_process_service") {
     ]
   }
 
-  configs = [ ":audio_service_config" ]
+  configs = [
+    ":audio_service_config",
+    "../audio_policy:audio_policy_public_config",
+  ]
 
   include_dirs = [
     "../../services/audio_engine/plugin/channel_converter/include",
