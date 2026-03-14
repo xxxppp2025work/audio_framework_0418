@@ -21,10 +21,31 @@
 #include "audio_capturer_log.h"
 #include "audio_errors.h"
 #include "napi_param_utils.h"
+#include <algorithm>
+#include <iomanip>
+#include <sstream>
 
 namespace OHOS {
 namespace AudioStandard {
 static const int32_t READ_CALLBACK_TIMEOUT_IN_MS = 1000; // 1s
+static constexpr size_t READ_MICIN_DATA_PREVIEW_BYTES = 16;
+
+static std::string BuildBufferPreview(const std::vector<uint8_t> &data, size_t dataLength)
+{
+    size_t previewSize = std::min({data.size(), dataLength, READ_MICIN_DATA_PREVIEW_BYTES});
+    if (previewSize == 0) {
+        return "";
+    }
+    std::ostringstream oss;
+    oss << std::hex << std::setfill('0');
+    for (size_t i = 0; i < previewSize; ++i) {
+        if (i > 0) {
+            oss << " ";
+        }
+        oss << std::setw(2) << static_cast<uint32_t>(data[i]);
+    }
+    return oss.str();
+}
 
 NapiCapturerReadDataCallback::NapiCapturerReadDataCallback(napi_env env, NapiAudioCapturer *napiCapturer)
     : env_(env), napiCapturer_(napiCapturer)
@@ -346,6 +367,14 @@ void NapiCapturerReadDataCallback::SafeJsCallbackCapturerReadDataWorkInner(Captu
             request.c_str());
         napi_value args[ARGS_ONE] = { nullptr };
         if (request == READ_MICIN_DATA_CALLBACK_NAME) {
+            std::string processPreview = BuildBufferPreview(event->processData, event->processDataLength);
+            std::string micInPreview = BuildBufferPreview(event->micInData, event->micInDataLength);
+            std::string ecPreview = BuildBufferPreview(event->ecData, event->ecDataLength);
+            AUDIO_INFO_LOG("readMicInData callback lengths, process:%{public}zu, micIn:%{public}zu, ec:%{public}zu",
+                event->processDataLength, event->micInDataLength, event->ecDataLength);
+            AUDIO_INFO_LOG("readMicInData callback preview(hex, first %{public}zu bytes), process:[%{public}s], "
+                "micIn:[%{public}s], ec:[%{public}s]", READ_MICIN_DATA_PREVIEW_BYTES, processPreview.c_str(),
+                micInPreview.c_str(), ecPreview.c_str());
             nstatus = napi_create_object(env, &args[PARAM0]);
             CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr,
                 "%{public}s callback fail to create object", request.c_str());
