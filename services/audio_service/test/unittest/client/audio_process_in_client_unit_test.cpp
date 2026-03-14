@@ -55,6 +55,7 @@ public:
     MOCK_METHOD(int32_t, SetSilentModeAndMixWithOthers, (bool on), (override));
     MOCK_METHOD(int32_t, SetSourceDuration, (int64_t duration), (override));
     MOCK_METHOD(int32_t, SetUnderrunCount, (uint32_t underrunCnt), (override));
+    MOCK_METHOD(int32_t, SetMuteHint, (bool mute), (override));
 
     MOCK_METHOD(int32_t, SaveAdjustStreamVolumeInfo,
         (float volume, uint32_t sessionId, const std::string &adjustTime, uint32_t code), (override));
