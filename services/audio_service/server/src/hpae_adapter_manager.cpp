@@ -291,6 +291,9 @@ std::shared_ptr<IRendererStream> HpaeAdapterManager::CreateRendererStream(AudioP
             static_cast<size_t>(Util::GetSamplePerFrame(processConfig.streamInfo.format));
         preBufSizeInBytes = DUAL_STREAM_PREBUF_TIME_MS * sampleRate * byteSizePerFrame / AUDIO_MS_PER_S;
     }
+    if (processConfig.isWalkieTalkieStream) {
+        isCallbackMode = false;
+    }
     std::shared_ptr<HpaeRendererStreamImpl> rendererStream =
         std::make_shared<HpaeRendererStreamImpl>(processConfig, isMoveAble, isCallbackMode, preBufSizeInBytes);
     if (rendererStream->InitParams(deviceName) != SUCCESS) {
