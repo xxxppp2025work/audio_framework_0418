@@ -401,5 +401,39 @@ HWTEST_F(AudioStrategyRouterParserUnitTest, AudioStrategyRouterParserUnitTest_02
     audioStrategyRouterParser_->AddRouters(routers, routeName);
     EXPECT_EQ(true, routers.empty());
 }
+
+/**
+ * @tc.name  : Test ParserStrategyInfo.
+ * @tc.number: AudioStrategyRouterParserUnitTest_024
+ * @tc.desc  : Test ParserStrategyInfo interface for walkie talkie render strategy.
+ */
+HWTEST_F(AudioStrategyRouterParserUnitTest, AudioStrategyRouterParserUnitTest_024, TestSize.Level1)
+{
+    EXPECT_CALL(*(mockAudioXmlNode_), GetProp(StrEq("name"), _))
+        .WillOnce(DoAll(SetArgReferee<1>("WALKIE_TALKIE_RENDER"), Return(0)));
+
+    EXPECT_CALL(*(mockAudioXmlNode_), GetProp(StrEq("routers"), _))
+        .WillOnce(DoAll(SetArgReferee<1>("AppSelectRouter"), Return(0)));
+
+    audioStrategyRouterParser_->ParserStrategyInfo(mockAudioXmlNode_);
+    EXPECT_EQ(audioStrategyRouterParser_->walkieTalkieRenderRouters_.size(), 1);
+}
+
+/**
+ * @tc.name  : Test ParserStrategyInfo.
+ * @tc.number: AudioStrategyRouterParserUnitTest_025
+ * @tc.desc  : Test ParserStrategyInfo interface for walkie talkie capture strategy.
+ */
+HWTEST_F(AudioStrategyRouterParserUnitTest, AudioStrategyRouterParserUnitTest_025, TestSize.Level1)
+{
+    EXPECT_CALL(*(mockAudioXmlNode_), GetProp(StrEq("name"), _))
+        .WillOnce(DoAll(SetArgReferee<1>("WALKIE_TALKIE_CAPTURE"), Return(0)));
+
+    EXPECT_CALL(*(mockAudioXmlNode_), GetProp(StrEq("routers"), _))
+        .WillOnce(DoAll(SetArgReferee<1>("AppSelectRouter"), Return(0)));
+
+    audioStrategyRouterParser_->ParserStrategyInfo(mockAudioXmlNode_);
+    EXPECT_EQ(audioStrategyRouterParser_->walkieTalkieCaptureRouters_.size(), 1);
+}
 } // namespace AudioStandard
 } // namespace
