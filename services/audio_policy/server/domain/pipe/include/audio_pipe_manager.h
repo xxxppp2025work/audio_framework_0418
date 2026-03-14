@@ -80,6 +80,12 @@ public:
     std::shared_ptr<AudioStreamDescriptor> GetModemCommunicationStreamDesc();
     std::shared_ptr<AudioStreamDescriptor> GetModemCommunicationStreamDescCopy();
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> GetModemCommunicationMap();
+    
+    bool IsWalkieTalkieIdExist();
+    bool IsWalkieTalkieIdExist(uint32_t sessionId);
+    void AddWalkieTalkieId(uint32_t sessionId, std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void RemoveWalkieTalkieId(uint32_t sessionId);
+    std::shared_ptr<AudioStreamDescriptor> GetWalkieTalkieStreamDescById(uint32_t sessionId);
     void UpdateModemStreamStatus(AudioStreamStatus streamStatus);
     void UpdateModemStreamDevice(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs);
     void UpdateRingAndVoipStreamStatus(const AudioScene audioScene);
@@ -122,6 +128,7 @@ private:
         const std::shared_ptr<AudioDeviceDescriptor> deviceDesc);
 
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> modemCommunicationIdMap_{};
+    std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> walkieTalkieIdMap_{};
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> ringAndVoipDescMap_{};
     std::vector<std::shared_ptr<AudioPipeInfo>> curPipeList_{};
     std::shared_mutex pipeListLock_;
