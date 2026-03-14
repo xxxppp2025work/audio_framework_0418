@@ -61,7 +61,11 @@ static napi_status CreateExternalArrayBufferProperty(const napi_env &env, const 
     CHECK_AND_RETURN_RET_LOG(externalData != nullptr, napi_generic_failure,
         "CreateExternalArrayBufferProperty alloc failed");
     if (bufferLen > 0) {
-        (void)std::memcpy(externalData, bufferData, bufferLen);
+        if (memcpy_s(externalData, allocLen, bufferData, bufferLen)) {
+            delete[] externalData;
+            AUDIO_ERR_LOG("CreateExternalArrayBufferProperty memcpy_s failed");
+            return napi_generic_failure;
+        }
     }
 
     napi_value value = nullptr;
