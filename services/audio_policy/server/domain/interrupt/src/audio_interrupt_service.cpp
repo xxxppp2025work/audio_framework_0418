@@ -73,8 +73,9 @@ inline AudioScene GetAudioSceneFromAudioInterrupt(const AudioInterrupt &audioInt
     if (audioInterrupt.audioFocusType.streamType == STREAM_RING) {
         return AUDIO_SCENE_RINGING;
     } else if (audioInterrupt.audioFocusType.streamType == STREAM_VOICE_CALL ||
-               audioInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION) {
-        return audioInterrupt.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION ?
+                audioInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION) {
+        return (audioInterrupt.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION ||
+                audioInterrupt.streamUsage == STREAM_USAGE_WALKIE_TALKIE) ?
             AUDIO_SCENE_PHONE_CALL : AUDIO_SCENE_PHONE_CHAT;
     } else if (audioInterrupt.audioFocusType.streamType == STREAM_VOICE_RING) {
         return AUDIO_SCENE_VOICE_RINGING;
@@ -1230,7 +1231,8 @@ int32_t AudioInterruptService::ClearAudioFocusInfoList()
             }
             if (!isPreemptMode_ &&
                 ((*it).first.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION ||
-                (*it).first.streamUsage == STREAM_USAGE_VOICE_RINGTONE)) {
+                (*it).first.streamUsage == STREAM_USAGE_VOICE_RINGTONE ||
+                (*it).first.streamUsage == STREAM_USAGE_WALKIE_TALKIE)) {
                 AUDIO_INFO_LOG("usage is voice modem communication or voice ring, skip");
                 ++it;
             } else {

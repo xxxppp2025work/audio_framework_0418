@@ -905,5 +905,213 @@ HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_015, TestSize.Level1)
     EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CALL));
     EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CHAT));
 }
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieCaptureDevice.
+ * @tc.number: FetchWalkieTalkieCaptureDevice_001
+ * @tc.desc  : Test FetchWalkieTalkieCaptureDevice interface when desc is nullptr.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieCaptureDevice_desc_nullptr, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    center.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, nullptr, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieCaptureDevice(SOURCE_TYPE_WALKIE_TALKIE, 123, rtype, 0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+    EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieCaptureDevice.
+ * @tc.number: FetchWalkieTalkieCaptureDevice_002
+ * @tc.desc  : Test FetchWalkieTalkieCaptureDevice interface when desc->deviceType_ is DEVICE_TYPE_NONE.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieCaptureDevice_deviceType_NONE, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto invalidDesc = std::make_shared<AudioDeviceDescriptor>();
+    invalidDesc->deviceType_ = DEVICE_TYPE_NONE;
+    center.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, invalidDesc, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieCaptureDevice(SOURCE_TYPE_WALKIE_TALKIE, 123, rtype, 0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+    EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieCaptureDevice.
+ * @tc.number: FetchWalkieTalkieCaptureDevice_003
+ * @tc.desc  : Test FetchWalkieTalkieCaptureDevice interface when desc->deviceType_ is valid.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieCaptureDevice_deviceType_valid, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    center.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, validDesc, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieCaptureDevice(SOURCE_TYPE_WALKIE_TALKIE, 123, rtype, 0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result, validDesc);
+    EXPECT_EQ(rtype, ROUTER_TYPE_DEFAULT);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieCaptureDevice.
+ * @tc.number: FetchWalkieTalkieCaptureDevice_004
+ * @tc.desc  : Test FetchWalkieTalkieCaptureDevice interface with multiple routers.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieCaptureDevice_multiple_routers, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto invalidDesc = std::make_shared<AudioDeviceDescriptor>();
+    invalidDesc->deviceType_ = DEVICE_TYPE_NONE;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    
+    center.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, invalidDesc, nullptr));
+    center.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_USER_SELECT, nullptr, nullptr, validDesc, nullptr));
+    
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieCaptureDevice(SOURCE_TYPE_WALKIE_TALKIE, 123, rtype, 0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result, validDesc);
+    EXPECT_EQ(rtype, ROUTER_TYPE_USER_SELECT);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieRenderDevice.
+ * @tc.number: FetchWalkieTalkieRenderDevice_001
+ * @tc.desc  : Test FetchWalkieTalkieRenderDevice interface when desc is nullptr.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieRenderDevice_desc_nullptr, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    center.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, nullptr, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieRenderDevice(STREAM_USAGE_WALKIE_TALKIE, 123, rtype, ROUTER_TYPE_NONE);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+    EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieRenderDevice.
+ * @tc.number: FetchWalkieTalkieRenderDevice_002
+ * @tc.desc  : Test FetchWalkieTalkieRenderDevice interface when desc->deviceType_ is DEVICE_TYPE_NONE.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieRenderDeviceDeviceType_NONE, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto invalidDesc = std::make_shared<AudioDeviceDescriptor>();
+    invalidDesc->deviceType_ = DEVICE_TYPE_NONE;
+    center.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, invalidDesc, nullptr, nullptr, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieRenderDevice(STREAM_USAGE_WALKIE_TALKIE, 123, rtype, ROUTER_TYPE_NONE);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+    EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieRenderDevice.
+ * @tc.number: FetchWalkieTalkieRenderDevice_003
+ * @tc.desc  : Test FetchWalkieTalkieRenderDevice interface when desc->deviceType_ is valid.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieRenderDevice_deviceType_valid, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    center.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, validDesc, nullptr, nullptr, nullptr));
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieRenderDevice(STREAM_USAGE_WALKIE_TALKIE, 123, rtype, ROUTER_TYPE_NONE);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result, validDesc);
+    EXPECT_EQ(rtype, ROUTER_TYPE_DEFAULT);
+}
+
+/**
+ * @tc.name  : Test FetchWalkieTalkieRenderDevice.
+ * @tc.number: FetchWalkieTalkieRenderDevice_004
+ * @tc.desc  : Test FetchWalkieTalkieRenderDevice interface with bypassType.
+ */
+HWTEST(AudioRouterCenterUnitTest, FetchWalkieTalkieRenderDevice_bypassType, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    auto bypassDesc = std::make_shared<AudioDeviceDescriptor>();
+    bypassDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    
+    center.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, bypassDesc, nullptr, nullptr, nullptr));
+    center.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_USER_SELECT, validDesc, nullptr, nullptr, nullptr));
+    
+    RouterType rtype = ROUTER_TYPE_NONE;
+    auto result = center.FetchWalkieTalkieRenderDevice(STREAM_USAGE_WALKIE_TALKIE, 123, rtype, ROUTER_TYPE_DEFAULT);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result, validDesc);
+    EXPECT_EQ(rtype, ROUTER_TYPE_USER_SELECT);
+}
+
+/**
+ * @tc.name  : Test WalkieTalkieRouterStrategy.
+ * @tc.number: WalkieTalkieRouterStrategy_001
+ * @tc.desc  : Test IsConfigRouterStrategy for WALKIE_TALKIE.
+ */
+HWTEST(AudioRouterCenterUnitTest, WalkieTalkieRouterStrategy_001, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+    EXPECT_TRUE(audioRouterCenter.IsConfigRouterStrategy(SOURCE_TYPE_WALKIE_TALKIE));
+}
+
+/**
+ * @tc.name  : Test WalkieTalkieOutputDevices.
+ * @tc.number: WalkieTalkieOutputDevices_001
+ * @tc.desc  : Test FetchOutputDevices for WALKIE_TALKIE stream usage.
+ */
+HWTEST(AudioRouterCenterUnitTest, WalkieTalkieOutputDevices_001, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioRouterCenter.walkieTalkieRenderRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, validDesc, nullptr, nullptr, nullptr));
+    
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
+        audioRouterCenter.FetchOutputDevices(STREAM_USAGE_WALKIE_TALKIE, 0, "", ROUTER_TYPE_NONE);
+    EXPECT_EQ(descs.size(), 1);
+    ASSERT_NE(descs[0], nullptr);
+    EXPECT_EQ(descs[0]->deviceType_, DEVICE_TYPE_SPEAKER);
+}
+
+/**
+ * @tc.name  : Test WalkieTalkieInputDevice.
+ * @tc.number: WalkieTalkieInputDevice_001
+ * @tc.desc  : Test FetchInputDevice for WALKIE_TALKIE source type.
+ */
+HWTEST(AudioRouterCenterUnitTest, WalkieTalkieInputDevice_001, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+    auto validDesc = std::make_shared<AudioDeviceDescriptor>();
+    validDesc->deviceType_ = DEVICE_TYPE_MIC;
+    audioRouterCenter.walkieTalkieCaptureRouters_.emplace_back(
+        std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr, nullptr, validDesc, nullptr));
+    
+    auto result = audioRouterCenter.FetchInputDevice(SOURCE_TYPE_WALKIE_TALKIE, 0, 0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_MIC);
 } // namespace AudioStandard
 } // namespace OHOS
