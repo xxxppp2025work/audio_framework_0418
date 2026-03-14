@@ -73,9 +73,11 @@ int32_t HpaeCapturerStreamImpl::InitParams(const std::string &deviceName)
 
     // Register Callback
     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterStatusCallback is error");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterStatusCallback is error!");
+    
+    // Walkie-talkie uplink still needs the read callback so captured data can be bridged out.
     ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error!");
     return SUCCESS;
 }
 
