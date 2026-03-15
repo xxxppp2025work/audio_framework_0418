@@ -233,6 +233,59 @@ static inline int32_t ParseMicInEcBufferLayout(const AudioStreamParams &params, 
     return SUCCESS;
 }
 
+static inline int32_t GetMicInEcBufferLayoutFromStream(const std::shared_ptr<IAudioStream> &currentStream,
+    MicInEcBufferLayout &layout)
+{
+    AudioStreamParams audioStreamParams;
+    int32_t ret = currentStream->GetAudioStreamInfo(audioStreamParams);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
+    ret = ParseMicInEcBufferLayout(audioStreamParams, layout);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ParseMicInEcBufferLayout failed");
+    return SUCCESS;
+}
+
+static inline int32_t ValidateDeinterleaveOutputBuffer(const BufferDesc &processBufDesc, const BufferDesc &micInBufDesc,
+    const BufferDesc &ecBufferDesc, size_t processBufSize, size_t micInBufSize, size_t ecBufSize)
+{
+    CHECK_AND_RETURN_RET_LOG(processBufDesc.buffer != nullptr && processBufDesc.bufLength >= processBufSize,
+        ERROR_INVALID_PARAM, "process buffer is invalid");
+    CHECK_AND_RETURN_RET_LOG(micInBufSize == 0 || (micInBufDesc.buffer != nullptr && micInBufDesc.bufLength >=
+        micInBufSize), ERROR_INVALID_PARAM, "micIn buffer is invalid");
+    CHECK_AND_RETURN_RET_LOG(ecBufSize == 0 || (ecBufferDesc.buffer != nullptr && ecBufferDesc.bufLength >=
+        ecBufSize), ERROR_INVALID_PARAM, "ec buffer is invalid");
+    return SUCCESS;
+}
+
+static inline int32_t DeinterleaveMicInEcFrames(const BufferDesc &srcBufDesc, const MicInEcBufferLayout &layout,
+    size_t processBufSize, BufferDesc &processBufDesc, BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc)
+{
+    size_t processFrameSize = layout.processChannels * layout.byteSizePerSample;
+    size_t micInFrameSize = layout.micInChannels * layout.byteSizePerSample;
+    size_t ecFrameSize = layout.ecChannels * layout.byteSizePerSample;
+    size_t frameCount = processBufSize / processFrameSize;
+    for (size_t frame = 0; frame < frameCount; ++frame) {
+        uint8_t *srcFramePos = srcBufDesc.buffer + frame * layout.byteSizePerFrame;
+        if (processFrameSize > 0) {
+            int32_t copyRet = memcpy_s(processBufDesc.buffer + frame * processFrameSize, processFrameSize,
+                srcFramePos, processFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy process frame failed");
+            srcFramePos += processFrameSize;
+        }
+        if (micInFrameSize > 0) {
+            int32_t copyRet = memcpy_s(micInBufDesc.buffer + frame * micInFrameSize, micInFrameSize,
+                srcFramePos, micInFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy micIn frame failed");
+            srcFramePos += micInFrameSize;
+        }
+        if (ecFrameSize > 0) {
+            int32_t copyRet = memcpy_s(ecBufferDesc.buffer + frame * ecFrameSize, ecFrameSize,
+                srcFramePos, ecFrameSize);
+            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy ec frame failed");
+        }
+    }
+    return SUCCESS;
+}
+
 static inline uint32_t GetClientDumpChannels(const AudioCapturerInfo &capturerInfo,
     const AudioStreamParams &audioStreamParams, uint32_t appChannels)
 {
@@ -1374,56 +1427,22 @@ int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc
     BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc)
 {
     CHECK_AND_RETURN_RET_LOG(bufDesc.buffer != nullptr, ERROR_INVALID_PARAM, "bufDesc buffer is null");
-
     size_t processBufSize = 0;
     size_t micInBufSize = 0;
     size_t ecBufSize = 0;
     int32_t ret = GetMicInBufferSize(bufDesc, processBufSize, micInBufSize, ecBufSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetMicInBufferSize failed");
-
-    CHECK_AND_RETURN_RET_LOG(processBufDesc.buffer != nullptr && processBufDesc.bufLength >= processBufSize,
-        ERROR_INVALID_PARAM, "process buffer is invalid");
-    CHECK_AND_RETURN_RET_LOG(micInBufSize == 0 || (micInBufDesc.buffer != nullptr && micInBufDesc.bufLength >=
-        micInBufSize), ERROR_INVALID_PARAM, "micIn buffer is invalid");
-    CHECK_AND_RETURN_RET_LOG(ecBufSize == 0 || (ecBufferDesc.buffer != nullptr && ecBufferDesc.bufLength >=
-        ecBufSize), ERROR_INVALID_PARAM, "ec buffer is invalid");
+    ret = ValidateDeinterleaveOutputBuffer(processBufDesc, micInBufDesc, ecBufferDesc,
+        processBufSize, micInBufSize, ecBufSize);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "output buffer is invalid");
 
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
-
-    AudioStreamParams audioStreamParams;
-    ret = currentStream->GetAudioStreamInfo(audioStreamParams);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
-
     MicInEcBufferLayout layout {};
-    ret = ParseMicInEcBufferLayout(audioStreamParams, layout);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ParseMicInEcBufferLayout failed");
-
-    size_t processFrameSize = layout.processChannels * layout.byteSizePerSample;
-    size_t micInFrameSize = layout.micInChannels * layout.byteSizePerSample;
-    size_t ecFrameSize = layout.ecChannels * layout.byteSizePerSample;
-    size_t frameCount = processBufSize / processFrameSize;
-    uint8_t *srcBuffer = bufDesc.buffer;
-    for (size_t frame = 0; frame < frameCount; ++frame) {
-        uint8_t *srcFramePos = srcBuffer + frame * layout.byteSizePerFrame;
-        if (processFrameSize > 0) {
-            int32_t copyRet = memcpy_s(processBufDesc.buffer + frame * processFrameSize, processFrameSize,
-                srcFramePos, processFrameSize);
-            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy process frame failed");
-            srcFramePos += processFrameSize;
-        }
-        if (micInFrameSize > 0) {
-            int32_t copyRet = memcpy_s(micInBufDesc.buffer + frame * micInFrameSize, micInFrameSize,
-                srcFramePos, micInFrameSize);
-            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy micIn frame failed");
-            srcFramePos += micInFrameSize;
-        }
-        if (ecFrameSize > 0) {
-            int32_t copyRet = memcpy_s(ecBufferDesc.buffer + frame * ecFrameSize, ecFrameSize,
-                srcFramePos, ecFrameSize);
-            CHECK_AND_RETURN_RET_LOG(copyRet == EOK, ERR_OPERATION_FAILED, "copy ec frame failed");
-        }
-    }
+    ret = GetMicInEcBufferLayoutFromStream(currentStream, layout);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetMicInEcBufferLayoutFromStream failed");
+    ret = DeinterleaveMicInEcFrames(bufDesc, layout, processBufSize, processBufDesc, micInBufDesc, ecBufferDesc);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DeinterleaveMicInEcFrames failed");
 
     processBufDesc.dataLength = processBufSize;
     micInBufDesc.dataLength = micInBufSize;
