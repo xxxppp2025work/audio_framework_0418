@@ -34,6 +34,7 @@
 #include "audio_mute_factor_manager.h"
 #include "audio_active_device.h"
 #include "audio_volume_utils.h"
+#include "audio_zone_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -89,6 +90,10 @@ static const std::vector<AudioVolumeType> VOLUME_TYPE_LIST = {
     STREAM_ANNOUNCEMENT,
     STREAM_EMERGENCY,
 #endif
+
+#ifdef FEATURE_AUDIO_ZONE
+    STREAM_NAVIGATION,
+#endif
     STREAM_ALL
 };
 
@@ -104,6 +109,9 @@ static const std::vector<AudioStreamType> AUDIO_STREAMTYPE_VOLUME_LIST = {
     STREAM_ACCESSIBILITY,
     STREAM_ULTRASONIC,
     STREAM_WAKEUP,
+#ifdef FEATURE_AUDIO_ZONE
+    STREAM_NAVIGATION,
+#endif
 };
 
 bool AudioVolumeManager::Init(std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler)
@@ -152,20 +160,20 @@ void AudioVolumeManager::SetAsyncActionHandler(std::shared_ptr<AsyncActionHandle
     asyncHandler_ = handler;
 }
 
-int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
+int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId) const
 {
     if (volumeType == STREAM_ALL) {
         volumeType = STREAM_MUSIC;
     }
-    return audioPolicyManager_.GetMaxVolumeLevel(volumeType, deviceType);
+    return audioPolicyManager_.GetMaxVolumeLevel(volumeType, deviceType, zoneId);
 }
 
-int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
+int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId) const
 {
     if (volumeType == STREAM_ALL) {
         volumeType = STREAM_MUSIC;
     }
-    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType);
+    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType, zoneId);
 }
 
 bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol)
@@ -180,6 +188,11 @@ bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType 
     if (deviceType == DEVICE_TYPE_NEARLINK && streamType == STREAM_VOICE_CALL) {
         vol.volumeFloat = 1.0f;
     }
+#ifdef FEATURE_AUDIO_ZONE
+    if (AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(DEFAULT_ZONEID, deviceType)) {
+        vol.volumeFloat = 1.0f;
+    }
+#endif
     volumeVector_[index].isMute = vol.isMute;
     volumeVector_[index].volumeFloat = vol.volumeFloat;
     volumeVector_[index].volumeInt = vol.volumeInt;
@@ -235,9 +248,11 @@ int32_t AudioVolumeManager::GetAppVolumeLevel(int32_t appUid, int32_t &volumeLev
 
 int32_t AudioVolumeManager::GetSystemVolumeLevel(AudioStreamType streamType, int32_t zoneId)
 {
+#ifndef FEATURE_AUDIO_ZONE
     if (zoneId > 0) {
         return audioPolicyManager_.GetZoneVolumeLevel(zoneId, streamType);
     }
+#endif
     if (streamType == STREAM_RING && !IsRingerModeMute()) {
         AUDIO_PRERELEASE_LOGW("return 0 when dual tone ring");
         return DUAL_TONE_RING_VOLUME;
@@ -260,7 +275,7 @@ int32_t AudioVolumeManager::GetSystemVolumeLevel(AudioStreamType streamType, int
         (volumeType == STREAM_MUSIC || volumeType == STREAM_VOICE_CALL)) {
         return SleAudioDeviceManager::GetInstance().GetVolumeLevelByVolumeType(volumeType, deviceDesc);
     }
-    int32_t volume = audioPolicyManager_.GetSystemVolumeLevel(streamType);
+    int32_t volume = audioPolicyManager_.GetSystemVolumeLevel(streamType, zoneId);
     Trace trace("AudioVolumeManager::GetSystemVolumeLevel device" + std::to_string(deviceDesc.deviceType_) + " stream "
         + std::to_string(streamType) + " volume " + std::to_string(volume));
     return volume;
@@ -534,7 +549,7 @@ int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, con
         curOutputDeviceType_ = curOutputDeviceType;
         ret = SetSystemVolumeExternal(streamType, buffedVolume);
         if (ret != SUCCESS) {
-            ret = SetSystemVolumeLevelInternal(streamType, buffedVolume, volDeviceDesc);
+            ret = SetSystemVolumeLevelInternal(streamType, buffedVolume, volDeviceDesc, zoneId);
         }
     } while (0);
     CheckReduceOtherActiveVolume(streamType, volume.VolumeLevel());
@@ -560,7 +575,7 @@ int32_t AudioVolumeManager::SetSystemVolumeExternal(AudioStreamType streamType,
 }
 
 int32_t AudioVolumeManager::SetSystemVolumeLevelInternal(AudioStreamType streamType, const VolumeScale &volume,
-    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
+    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t zoneId)
 {
     VolumeScale buffedVolume = volume;
     int32_t volumeLevel = buffedVolume.VolumeLevel();
@@ -575,7 +590,7 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelInternal(AudioStreamType streamT
         buffedVolume.Update({sVolumeLevel, -1, buffedVolume.MaxVolumeLevel()});
     }
     result = audioPolicyManager_.SetSystemVolumeLevel(VolumeUtils::GetVolumeTypeFromStreamType(streamType),
-        buffedVolume, volDeviceDesc);
+        buffedVolume, volDeviceDesc, zoneId);
     if (result == SUCCESS && (streamType == STREAM_VOICE_CALL || streamType == STREAM_VOICE_COMMUNICATION)) {
         SetVoiceCallVolume(volumeLevel);
     }
@@ -1428,9 +1443,11 @@ int32_t AudioVolumeManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
 int32_t AudioVolumeManager::SetStreamMute(AudioStreamType streamType, bool mute, const StreamUsage &streamUsage,
     const DeviceType &deviceType, int32_t zoneId)
 {
+#ifndef FEATURE_AUDIO_ZONE
     if (zoneId > 0) {
         return audioPolicyManager_.SetZoneMute(zoneId, streamType, mute, streamUsage, deviceType);
     }
+#endif
     int32_t result = SUCCESS;
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
     DeviceType curOutputDeviceType = desc->deviceType_;
@@ -1438,12 +1455,12 @@ int32_t AudioVolumeManager::SetStreamMute(AudioStreamType streamType, bool mute,
         AUDIO_INFO_LOG("set stream mute for specified device [%{public}d]", deviceType);
         curOutputDeviceType = deviceType;
     }
-    result = HandleStreamMute(streamType, mute, streamUsage, curOutputDeviceType, desc);
+    result = HandleStreamMute(streamType, mute, streamUsage, curOutputDeviceType, desc, zoneId);
     return result;
 }
 
 int32_t AudioVolumeManager::HandleStreamMute(AudioStreamType streamType, bool mute, const StreamUsage &streamUsage,
-    const DeviceType &deviceType, const std::shared_ptr<AudioDeviceDescriptor> &desc)
+    const DeviceType &deviceType, const std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t zoneId)
 {
     auto volType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     DeviceType curOutputDeviceType = deviceType;
@@ -1482,7 +1499,7 @@ int32_t AudioVolumeManager::HandleStreamMute(AudioStreamType streamType, bool mu
     }
 
     int32_t result = audioPolicyManager_.SetStreamMute(streamType, mute, streamUsage, curOutputDeviceType,
-        desc->networkId_);
+        desc->networkId_, zoneId);
 
     Volume vol = {false, 1.0f, 0};
     vol.isMute = mute;
@@ -1495,9 +1512,11 @@ int32_t AudioVolumeManager::HandleStreamMute(AudioStreamType streamType, bool mu
 
 bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneId) const
 {
+#ifndef FEATURE_AUDIO_ZONE
     if (zoneId > 0) {
         return audioPolicyManager_.GetZoneMute(zoneId, streamType);
     }
+#endif
     DeviceType curOutputDeviceType = (audioActiveDevice_.GetDeviceForVolume(streamType))->deviceType_;
     if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
         curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
@@ -1516,7 +1535,7 @@ bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneI
         bool muteStatus = SleAudioDeviceManager::GetInstance().GetMuteStatusByVolumeType(streamType, nearLinkDevice);
         return muteStatus;
     }
-    return audioPolicyManager_.GetStreamMute(streamType);
+    return audioPolicyManager_.GetStreamMute(streamType, zoneId);
 }
 
 void AudioVolumeManager::UpdateGroupInfo(GroupType type, std::string groupName, int32_t& groupId,
@@ -1973,6 +1992,22 @@ int32_t AudioVolumeManager::UpdateSafeVolumeByStrMode()
 void AudioVolumeManager::RefreshActiveDeviceVolume()
 {
     audioPolicyManager_.UpdateVolumeForStreams();
+}
+
+void AudioVolumeManager::InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
+{
+    audioPolicyManager_.InitAudioZoneVolume(zoneId, desc);
+}
+
+int32_t AudioVolumeManager::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        const std::vector<AudioZoneVolumeConfig> &configs)
+{
+    return audioPolicyManager_.SetAudioZoneVolumeConfig(zoneName, configs);
+}
+
+void AudioVolumeManager::TriggerAudioZoneVolumeSync(int32_t zoneId)
+{
+    audioPolicyManager_.TriggerAudioZoneVolumeSync(zoneId);
 }
 }
 }

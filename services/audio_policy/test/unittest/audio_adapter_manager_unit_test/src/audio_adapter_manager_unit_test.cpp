@@ -1112,5 +1112,95 @@ HWTEST_F(AudioAdapterManagerUnitTest, RedirectVolumeType, TestSize.Level1)
     audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
     EXPECT_EQ(volumeType, STREAM_VOICE_ASSISTANT);
 }
+
+/**
+ * @tc.name: Test AdapterManager.
+ * @tc.number: AudioAdapterManager_GetZoneVolumeLevel_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, AudioAdapterManager_GetZoneVolumeLevel_001, TestSize.Level1)
+{
+    AudioZoneContext context;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("TestZone", context, 0);
+
+    AudioDeviceDescriptor deviceDesc;
+    deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    deviceDesc.networkId_ = "NOTLOCALDEVICE";
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescPtr = make_shared<AudioDeviceDescriptor>(deviceDesc);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescList;
+    deviceDescList.emplace_back(deviceDescPtr);
+    std::shared_ptr<AudioZone> audioZone = AudioZoneService::GetInstance().FindZone(zoneId);
+    audioZone->AddDeviceDescriptor(deviceDescList);
+    audioZone->SetDeviceDescriptorState(deviceDescPtr, true);
+
+    AudioStreamType streamType = STREAM_MUSIC;
+    audioAdapterManager->SetZoneVolumeLevel(zoneId, streamType, 5);
+    int32_t ret = audioAdapterManager->GetZoneVolumeLevel(zoneId, streamType);
+    EXPECT_EQ(ret, 5);
+    audioAdapterManager->SetZoneMute(zoneId, streamType, true);
+    ret = audioAdapterManager->GetZoneVolumeLevel(zoneId, streamType);
+    EXPECT_EQ(ret, 0);
+
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+}
+
+/**
+ * @tc.name: Test AdapterManager.
+ * @tc.number: AudioAdapterManager_GetSystemVolumeLevel_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, AudioAdapterManager_GetSystemVolumeLevel_001, TestSize.Level1)
+{
+    AudioZoneContext context;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("TestZone", context, 0);
+
+    AudioDeviceDescriptor deviceDesc;
+    deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    deviceDesc.networkId_ = "NOTLOCALDEVICE";
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescPtr = make_shared<AudioDeviceDescriptor>(deviceDesc);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescList;
+    deviceDescList.emplace_back(deviceDescPtr);
+    std::shared_ptr<AudioZone> audioZone = AudioZoneService::GetInstance().FindZone(zoneId);
+    audioZone->AddDeviceDescriptor(deviceDescList);
+    audioZone->SetDeviceDescriptorState(deviceDescPtr, true);
+
+    AudioStreamType streamType = STREAM_MUSIC;
+    audioAdapterManager->SetSystemVolumeLevel(streamType, 5);
+    int32_t volumeLevel = audioAdapterManager->GetSystemVolumeLevel(streamType, zoneId);
+    EXPECT_EQ(volumeLevel, 5);
+
+    audioAdapterManager->SetStreamMuteInternal(deviceDescPtr, streamType, true);
+    volumeLevel = audioAdapterManager->GetSystemVolumeLevel(deviceDescPtr, streamType);
+    int mute = audioAdapterManager->GetStreamMute(streamType, zoneId);
+    EXPECT_EQ(volumeLevel, 0);
+    EXPECT_EQ(mute, true);
+
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+}
+
+/**
+ * @tc.name: Test AdapterManager.
+ * @tc.number: AudioAdapterManager_TriggerAudioZoneVolumeSync_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, AudioAdapterManager_TriggerAudioZoneVolumeSync_001, TestSize.Level1)
+{
+    audioAdapterManager_->SetDataShareReady(true);
+    audioAdapterManager_->InitAudioZoneVolume(DEFAULT_ZONEID, nullptr);
+
+    AudioDeviceDescriptor deviceDesc;
+    deviceDesc.deviceType_ = DEVICE_TYPE_NONE;
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescPtr = make_shared<AudioDeviceDescriptor>(deviceDesc);
+    EXPECT_NE(deviceDescPtr, nullptr);
+
+    audioAdapterManager_->InitAudioZoneVolume(DEFAULT_ZONEID, deviceDescPtr);
+    deviceDescPtr->deviceType_ = DEVICE_TYPE_INVALID;
+    audioAdapterManager_->InitAudioZoneVolume(DEFAULT_ZONEID, deviceDescPtr);
+    deviceDescPtr->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioAdapterManager_->InitAudioZoneVolume(DEFAULT_ZONEID, deviceDescPtr);
+}
 } // namespace AudioStandard
 } // namespace OHOS
