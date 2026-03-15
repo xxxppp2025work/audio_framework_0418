@@ -2033,6 +2033,21 @@ static bool IsBigEndian(const std::string &format)
     return false;
 }
 
+static void UpdateSourceAttrWithMicInConfig(IAudioSourceAttr &attr, const AudioModuleInfo &audioModuleInfo)
+{
+    // When micIn stream attributes are configured, use them as capture source attributes.
+    if (!audioModuleInfo.micInRate.empty()) {
+        attr.sampleRate = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInRate));
+    }
+    if (!audioModuleInfo.micInChannels.empty()) {
+        attr.channel = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInChannels));
+    }
+    if (!audioModuleInfo.micInFormat.empty()) {
+        attr.format = ParseSourceAudioSampleFormat(audioModuleInfo.micInFormat);
+        attr.isBigEndian = IsBigEndian(audioModuleInfo.micInFormat);
+    }
+}
+
 IAudioSinkAttr AudioAdapterManager::GetAudioSinkAttr(const AudioModuleInfo &audioModuleInfo) const
 {
     IAudioSinkAttr attr;
@@ -2110,17 +2125,7 @@ IAudioSourceAttr AudioAdapterManager::GetAudioSourceAttr(const AudioModuleInfo &
         attr.sourceType = std::stoi(audioModuleInfo.sourceType);
     }
 
-    // When micIn stream attributes are configured, use them as capture source attributes.
-    if (!audioModuleInfo.micInRate.empty()) {
-        attr.sampleRate = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInRate));
-    }
-    if (!audioModuleInfo.micInChannels.empty()) {
-        attr.channel = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInChannels));
-    }
-    if (!audioModuleInfo.micInFormat.empty()) {
-        attr.format = ParseSourceAudioSampleFormat(audioModuleInfo.micInFormat);
-        attr.isBigEndian = IsBigEndian(audioModuleInfo.micInFormat);
-    }
+    UpdateSourceAttrWithMicInConfig(attr, audioModuleInfo);
 
     if ((!audioModuleInfo.ecType.empty()) && static_cast<uint32_t>(std::stoul(audioModuleInfo.ecType)) ==
         HDI_EC_SAME_ADAPTER) {
