@@ -204,6 +204,76 @@ void NapiCapturerReadDataCallback::RemoveCallbackReference(napi_env env, napi_va
     }
 }
 
+void NapiCapturerReadDataCallback::EnqueueReadableBufferIfAvailable(const std::shared_ptr<AudioCapturer> &audioCapturer)
+{
+    CHECK_AND_RETURN_LOG(audioCapturer != nullptr, "audioCapturer is null");
+    BufferDesc emptyDesc {};
+    audioCapturer->GetBufferDesc(emptyDesc);
+    if (emptyDesc.buffer != nullptr) {
+        audioCapturer->Enqueue(emptyDesc);
+    }
+}
+
+bool NapiCapturerReadDataCallback::PrepareMicInReadData(const std::shared_ptr<AudioCapturer> &audioCapturer,
+    CapturerReadDataJsCallback &cb)
+{
+    size_t processBufSize = 0;
+    size_t micInBufSize = 0;
+    size_t ecBufSize = 0;
+    int32_t ret = audioCapturer->GetMicInBufferSize(cb.bufDesc, processBufSize, micInBufSize, ecBufSize);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("GetMicInBufferSize failed");
+        audioCapturer->Enqueue(cb.bufDesc);
+        return false;
+    }
+
+    cb.processDataLength = processBufSize;
+    cb.micInDataLength = micInBufSize;
+    cb.ecDataLength = ecBufSize;
+    cb.processData.resize(processBufSize);
+    cb.micInData.resize(micInBufSize);
+    cb.ecData.resize(ecBufSize);
+
+    BufferDesc processBufDesc {};
+    BufferDesc micInBufDesc {};
+    BufferDesc ecBufDesc {};
+    processBufDesc.buffer = cb.processData.data();
+    processBufDesc.bufLength = cb.processData.size();
+    processBufDesc.dataLength = 0;
+    micInBufDesc.buffer = cb.micInData.data();
+    micInBufDesc.bufLength = cb.micInData.size();
+    micInBufDesc.dataLength = 0;
+    ecBufDesc.buffer = cb.ecData.data();
+    ecBufDesc.bufLength = cb.ecData.size();
+    ecBufDesc.dataLength = 0;
+    ret = audioCapturer->DeinterleaveBuffer(cb.bufDesc, processBufDesc, micInBufDesc, ecBufDesc);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("DeinterleaveBuffer failed");
+        audioCapturer->Enqueue(cb.bufDesc);
+        return false;
+    }
+    return true;
+}
+
+std::unique_ptr<NapiCapturerReadDataCallback::CapturerReadDataJsCallback>
+NapiCapturerReadDataCallback::CreateReadDataEvent(const std::shared_ptr<AudioCapturer> &audioCapturer,
+    NapiAudioCapturer *napiCapturer, const std::shared_ptr<AutoRef> &targetCallback,
+    const std::string &targetCallbackName, size_t length)
+{
+    std::unique_ptr<CapturerReadDataJsCallback> cb = std::make_unique<CapturerReadDataJsCallback>();
+    cb->callback = targetCallback;
+    cb->callbackName = targetCallbackName;
+    cb->bufDesc.buffer = nullptr;
+    cb->capturerNapiObj = napiCapturer;
+    cb->readDataCallbackPtr = this;
+    audioCapturer->GetBufferDesc(cb->bufDesc);
+    if (cb->bufDesc.buffer == nullptr) {
+        return nullptr;
+    }
+    cb->bufDesc.dataLength = (length > cb->bufDesc.bufLength) ? cb->bufDesc.bufLength : length;
+    return cb;
+}
+
 void NapiCapturerReadDataCallback::OnReadData(size_t length)
 {
     NapiAudioCapturer *obj = nullptr;
@@ -222,11 +292,7 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!isCallbackInited_) {
-            BufferDesc emptyDesc {};
-            audioCapturer->GetBufferDesc(emptyDesc);
-            if (emptyDesc.buffer != nullptr) {
-                audioCapturer->Enqueue(emptyDesc);
-            }
+            EnqueueReadableBufferIfAvailable(audioCapturer);
             return;
         }
 
@@ -239,65 +305,16 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
     }
 
     if (targetCallback == nullptr) {
-        BufferDesc emptyDesc {};
-        audioCapturer->GetBufferDesc(emptyDesc);
-        if (emptyDesc.buffer != nullptr) {
-            audioCapturer->Enqueue(emptyDesc);
-        }
+        EnqueueReadableBufferIfAvailable(audioCapturer);
         return;
     }
 
-    std::unique_ptr<CapturerReadDataJsCallback> cb = std::make_unique<CapturerReadDataJsCallback>();
-    cb->callback = targetCallback;
-    cb->callbackName = targetCallbackName;
-    cb->bufDesc.buffer = nullptr;
-    cb->capturerNapiObj = napiCapturer;
-    cb->readDataCallbackPtr = this;
-    audioCapturer->GetBufferDesc(cb->bufDesc);
-    if (cb->bufDesc.buffer == nullptr) {
+    std::unique_ptr<CapturerReadDataJsCallback> cb = CreateReadDataEvent(audioCapturer,
+        napiCapturer, targetCallback, targetCallbackName, length);
+    CHECK_AND_RETURN_LOG(cb != nullptr, "read callback data buffer is null");
+    if (targetCallbackName == READ_MICIN_DATA_CALLBACK_NAME &&
+        !PrepareMicInReadData(audioCapturer, *cb)) {
         return;
-    }
-    if (length > cb->bufDesc.bufLength) {
-        cb->bufDesc.dataLength = cb->bufDesc.bufLength;
-    } else {
-        cb->bufDesc.dataLength = length;
-    }
-    if (targetCallbackName == READ_MICIN_DATA_CALLBACK_NAME) {
-        size_t processBufSize = 0;
-        size_t micInBufSize = 0;
-        size_t ecBufSize = 0;
-        int32_t ret = audioCapturer->GetMicInBufferSize(cb->bufDesc,
-            processBufSize, micInBufSize, ecBufSize);
-        if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("GetMicInBufferSize failed");
-            audioCapturer->Enqueue(cb->bufDesc);
-            return;
-        }
-        cb->processDataLength = processBufSize;
-        cb->micInDataLength = micInBufSize;
-        cb->ecDataLength = ecBufSize;
-        cb->processData.resize(processBufSize);
-        cb->micInData.resize(micInBufSize);
-        cb->ecData.resize(ecBufSize);
-
-        BufferDesc processBufDesc {};
-        BufferDesc micInBufDesc {};
-        BufferDesc ecBufDesc {};
-        processBufDesc.buffer = cb->processData.data();
-        processBufDesc.bufLength = cb->processData.size();
-        processBufDesc.dataLength = 0;
-        micInBufDesc.buffer = cb->micInData.data();
-        micInBufDesc.bufLength = cb->micInData.size();
-        micInBufDesc.dataLength = 0;
-        ecBufDesc.buffer = cb->ecData.data();
-        ecBufDesc.bufLength = cb->ecData.size();
-        ecBufDesc.dataLength = 0;
-        ret = audioCapturer->DeinterleaveBuffer(cb->bufDesc, processBufDesc, micInBufDesc, ecBufDesc);
-        if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("DeinterleaveBuffer failed");
-            audioCapturer->Enqueue(cb->bufDesc);
-            return;
-        }
     }
 
     OnJsCapturerReadDataCallback(cb, napiCapturer);

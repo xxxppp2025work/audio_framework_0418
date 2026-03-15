@@ -55,6 +55,11 @@ private:
     static void CaptureReadDataTsfnFinalize(napi_env env, void *data, void *hint);
     static void SafeJsCallbackCapturerReadDataWork(napi_env env, napi_value js_cb, void *context, void *data);
     static void SafeJsCallbackCapturerReadDataWorkInner(CapturerReadDataJsCallback *event);
+    std::unique_ptr<CapturerReadDataJsCallback> CreateReadDataEvent(const std::shared_ptr<AudioCapturer> &audioCapturer,
+        NapiAudioCapturer *napiCapturer, const std::shared_ptr<AutoRef> &targetCallback,
+        const std::string &targetCallbackName, size_t length);
+    bool PrepareMicInReadData(const std::shared_ptr<AudioCapturer> &audioCapturer, CapturerReadDataJsCallback &cb);
+    void EnqueueReadableBufferIfAvailable(const std::shared_ptr<AudioCapturer> &audioCapturer);
     void OnJsCapturerReadDataCallback(std::unique_ptr<CapturerReadDataJsCallback> &jsCb,
         NapiAudioCapturer *napiCapturer);
 
