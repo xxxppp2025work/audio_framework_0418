@@ -312,6 +312,12 @@ static inline uint32_t GetClientDumpChannels(const AudioCapturerInfo &capturerIn
     return appChannels;
 }
 
+static inline void FillEcAndMicInParams(AudioCapturerParams &params, const AudioCapturerOptions &capturerOptions)
+{
+    FillEcParams(params, capturerOptions.ecStreamInfo);
+    FillMicInParams(params, capturerOptions.micInStreamInfo);
+}
+
 std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturerOptions &capturerOptions,
     const AppInfo &appInfo)
 {
@@ -350,8 +356,7 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         capturerOptions.streamInfo.channels;
     params.audioEncoding = capturerOptions.streamInfo.encoding;
     params.channelLayout = capturerOptions.streamInfo.channelLayout;
-    FillEcParams(params, capturerOptions.ecStreamInfo);
-    FillMicInParams(params, capturerOptions.micInStreamInfo);
+    FillCreateCapturerParams(params, capturerOptions);
     auto capturer = std::make_shared<AudioCapturerPrivate>(audioStreamType, appInfo, false);
 
     if (capturer == nullptr) {
@@ -483,7 +488,18 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret, HILOG_COMM_ERROR("[SetParams]InitAudioStream failed"));
 
     RegisterCapturerPolicyServiceDiedCallback(audioStream_);
+    ret = InitSessionAndOpenDumpFiles(params, audioStreamParams);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "InitSessionAndOpenDumpFiles failed");
 
+    ret = InitInputDeviceChangeCallback();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Init input device change callback failed");
+
+    return InitAudioInterruptCallback();
+}
+
+int32_t AudioCapturerPrivate::InitSessionAndOpenDumpFiles(const AudioCapturerParams &params,
+    const AudioStreamParams &audioStreamParams)
+{
     if (audioStream_->GetAudioSessionID(sessionID_) != 0) {
         AUDIO_ERR_LOG("GetAudioSessionID failed!");
         return ERR_INVALID_INDEX;
@@ -494,38 +510,41 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         "ecChannels:%{public}u, dumpChannels:%{public}u", static_cast<uint32_t>(params.audioChannel),
         static_cast<uint32_t>(audioStreamParams.micInChannels), static_cast<uint32_t>(audioStreamParams.ecChannels),
         dumpChannels);
+    OpenCaptureDumpFiles(params, audioStreamParams, dumpChannels);
+    return SUCCESS;
+}
+
+void AudioCapturerPrivate::OpenCaptureDumpFiles(const AudioCapturerParams &params,
+    const AudioStreamParams &audioStreamParams, uint32_t dumpChannels)
+{
     // eg: 100009_44100_9_1_cap_client_out.pcm (voice recognition with micIn/ec)
     std::string dumpFileName = std::to_string(sessionID_) + "_" + std::to_string(params.samplingRate) + "_" +
         std::to_string(dumpChannels) + "_" + std::to_string(params.audioSampleFormat) + "_cap_client_out.pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpFileName, &dumpFile_);
-    if (capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
-        if (audioStreamParams.micInChannels > CHANNEL_UNKNOW || audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
-            std::string processDumpFileName = std::to_string(sessionID_) + "_" +
-                std::to_string(audioStreamParams.samplingRate) + "_" +
-                std::to_string(audioStreamParams.channels) + "_" +
-                std::to_string(audioStreamParams.format) + "_cap_client_process_out.pcm";
-            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, processDumpFileName, &dumpProcessFile_);
-        }
-        if (audioStreamParams.micInChannels > CHANNEL_UNKNOW) {
-            std::string micInDumpFileName = std::to_string(sessionID_) + "_" +
-                std::to_string(audioStreamParams.micInSamplingRate) + "_" +
-                std::to_string(audioStreamParams.micInChannels) + "_" +
-                std::to_string(audioStreamParams.micInFormat) + "_cap_client_micin_out.pcm";
-            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, micInDumpFileName, &dumpMicInFile_);
-        }
-        if (audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
-            std::string ecDumpFileName = std::to_string(sessionID_) + "_" +
-                std::to_string(audioStreamParams.ecSamplingRate) + "_" +
-                std::to_string(audioStreamParams.ecChannels) + "_" +
-                std::to_string(audioStreamParams.ecFormat) + "_cap_client_ec_out.pcm";
-            DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, ecDumpFileName, &dumpEcFile_);
-        }
+    if (capturerInfo_.sourceType != SOURCE_TYPE_VOICE_RECOGNITION) {
+        return;
     }
-
-    ret = InitInputDeviceChangeCallback();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Init input device change callback failed");
-
-    return InitAudioInterruptCallback();
+    if (audioStreamParams.micInChannels > CHANNEL_UNKNOW || audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
+        std::string processDumpFileName = std::to_string(sessionID_) + "_" +
+            std::to_string(audioStreamParams.samplingRate) + "_" +
+            std::to_string(audioStreamParams.channels) + "_" +
+            std::to_string(audioStreamParams.format) + "_cap_client_process_out.pcm";
+        DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, processDumpFileName, &dumpProcessFile_);
+    }
+    if (audioStreamParams.micInChannels > CHANNEL_UNKNOW) {
+        std::string micInDumpFileName = std::to_string(sessionID_) + "_" +
+            std::to_string(audioStreamParams.micInSamplingRate) + "_" +
+            std::to_string(audioStreamParams.micInChannels) + "_" +
+            std::to_string(audioStreamParams.micInFormat) + "_cap_client_micin_out.pcm";
+        DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, micInDumpFileName, &dumpMicInFile_);
+    }
+    if (audioStreamParams.ecChannels > CHANNEL_UNKNOW) {
+        std::string ecDumpFileName = std::to_string(sessionID_) + "_" +
+            std::to_string(audioStreamParams.ecSamplingRate) + "_" +
+            std::to_string(audioStreamParams.ecChannels) + "_" +
+            std::to_string(audioStreamParams.ecFormat) + "_cap_client_ec_out.pcm";
+        DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, ecDumpFileName, &dumpEcFile_);
+    }
 }
 
 IAudioStream::StreamClass AudioCapturerPrivate::SetCaptureInfo(AudioStreamParams &audioStreamParams)

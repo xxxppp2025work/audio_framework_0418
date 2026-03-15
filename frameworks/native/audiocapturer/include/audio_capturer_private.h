@@ -186,6 +186,10 @@ private:
     int32_t GetAudioStreamIdInner(uint32_t &sessionID) const;
     uint32_t GetOverflowCountInner() const;
     CapturerState GetStatusInner() const;
+    int32_t InitSessionAndOpenDumpFiles(const AudioCapturerParams &params,
+        const AudioStreamParams &audioStreamParams);
+    void OpenCaptureDumpFiles(const AudioCapturerParams &params, const AudioStreamParams &audioStreamParams,
+        uint32_t dumpChannels);
     std::shared_ptr<IAudioStream> GetInnerStream() const;
     IAudioStream::StreamClass SetCaptureInfo(AudioStreamParams &audioStreamParams);
     std::shared_ptr<AudioStreamDescriptor> GenerateStreamDesc(
