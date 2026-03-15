@@ -66,8 +66,8 @@ public:
     void SetAppVolume(AppVolume &appVolume);
     void SetAppVolumeMute(int32_t appUid, bool muted);
     bool SetAppRingMuted(int32_t appUid, bool isMuted);
-    void SetSystemVolume(int32_t volumeType, const std::string &deviceClass, float volume, int32_t volumeLevel);
-    void SetSystemVolumeMute(int32_t volumeType, const std::string &deviceClass, bool isMuted);
+    void SetSystemVolume(int32_t volumeType, uint32_t paIndex, float volume, int32_t volumeLevel);
+    void SetSystemVolumeMute(int32_t volumeType, uint32_t paIndex, bool isMuted);
 
     // stream type convert
     int32_t ConvertStreamTypeStrToInt(const std::string &streamType);
