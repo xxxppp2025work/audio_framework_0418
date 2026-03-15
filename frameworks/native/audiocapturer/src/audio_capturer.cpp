@@ -207,22 +207,29 @@ static inline void FillMicInParams(AudioCapturerParams &params, const AudioStrea
     params.micInChannelLayout = micIn.channelLayout;
 }
 
-static inline int32_t ParseMicInEcBufferLayout(const AudioStreamParams &params, size_t &byteSizePerSample,
-    size_t &processChannels, size_t &micInChannels, size_t &ecChannels, size_t &byteSizePerFrame)
+struct MicInEcBufferLayout {
+    size_t byteSizePerSample = 0;
+    size_t processChannels = 0;
+    size_t micInChannels = 0;
+    size_t ecChannels = 0;
+    size_t byteSizePerFrame = 0;
+};
+
+static inline int32_t ParseMicInEcBufferLayout(const AudioStreamParams &params, MicInEcBufferLayout &layout)
 {
     int32_t sampleByteSize = GetFormatByteSize(params.format);
     CHECK_AND_RETURN_RET_LOG(sampleByteSize > 0, ERROR_INVALID_PARAM, "invalid sample format");
-    processChannels = static_cast<size_t>(params.channels);
-    micInChannels = static_cast<size_t>(params.micInChannels);
-    ecChannels = static_cast<size_t>(params.ecChannels);
-    size_t totalChannels = processChannels + micInChannels + ecChannels;
-    CHECK_AND_RETURN_RET_LOG(processChannels > 0, ERROR_INVALID_PARAM, "invalid process channels");
-    CHECK_AND_RETURN_RET_LOG(totalChannels > processChannels, ERROR_INVALID_PARAM,
+    layout.processChannels = static_cast<size_t>(params.channels);
+    layout.micInChannels = static_cast<size_t>(params.micInChannels);
+    layout.ecChannels = static_cast<size_t>(params.ecChannels);
+    size_t totalChannels = layout.processChannels + layout.micInChannels + layout.ecChannels;
+    CHECK_AND_RETURN_RET_LOG(layout.processChannels > 0, ERROR_INVALID_PARAM, "invalid process channels");
+    CHECK_AND_RETURN_RET_LOG(totalChannels > layout.processChannels, ERROR_INVALID_PARAM,
         "micIn and ec channels are not configured");
     CHECK_AND_RETURN_RET_LOG(totalChannels <= AUDIO_MAX_CAPTURE_CHANNELS, ERROR_INVALID_PARAM,
         "total channels over limit");
-    byteSizePerSample = static_cast<size_t>(sampleByteSize);
-    byteSizePerFrame = byteSizePerSample * totalChannels;
+    layout.byteSizePerSample = static_cast<size_t>(sampleByteSize);
+    layout.byteSizePerFrame = layout.byteSizePerSample * totalChannels;
     return SUCCESS;
 }
 
@@ -1345,25 +1352,21 @@ int32_t AudioCapturerPrivate::GetMicInBufferSize(BufferDesc &bufDesc, size_t &pr
     int32_t ret = currentStream->GetAudioStreamInfo(audioStreamParams);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
 
-    size_t byteSizePerSample = 0;
-    size_t processChannels = 0;
-    size_t micInChannels = 0;
-    size_t ecChannels = 0;
-    size_t byteSizePerFrame = 0;
-    ret = ParseMicInEcBufferLayout(audioStreamParams, byteSizePerSample, processChannels, micInChannels, ecChannels,
-        byteSizePerFrame);
+    MicInEcBufferLayout layout {};
+    ret = ParseMicInEcBufferLayout(audioStreamParams, layout);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ParseMicInEcBufferLayout failed");
 
     size_t validDataLength = (bufDesc.dataLength > 0 && bufDesc.dataLength <= bufDesc.bufLength) ?
         bufDesc.dataLength : bufDesc.bufLength;
-    CHECK_AND_RETURN_RET_LOG(validDataLength >= byteSizePerFrame, ERROR_INVALID_PARAM, "buffer length is invalid");
-    CHECK_AND_RETURN_RET_LOG(validDataLength % byteSizePerFrame == 0, ERROR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(validDataLength >= layout.byteSizePerFrame, ERROR_INVALID_PARAM,
+        "buffer length is invalid");
+    CHECK_AND_RETURN_RET_LOG(validDataLength % layout.byteSizePerFrame == 0, ERROR_INVALID_PARAM,
         "buffer length is not frame aligned");
 
-    size_t frameCount = validDataLength / byteSizePerFrame;
-    processBufSize = frameCount * processChannels * byteSizePerSample;
-    micInBufSize = frameCount * micInChannels * byteSizePerSample;
-    ecBufSize = frameCount * ecChannels * byteSizePerSample;
+    size_t frameCount = validDataLength / layout.byteSizePerFrame;
+    processBufSize = frameCount * layout.processChannels * layout.byteSizePerSample;
+    micInBufSize = frameCount * layout.micInChannels * layout.byteSizePerSample;
+    ecBufSize = frameCount * layout.ecChannels * layout.byteSizePerSample;
     return SUCCESS;
 }
 
@@ -1392,22 +1395,17 @@ int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc
     ret = currentStream->GetAudioStreamInfo(audioStreamParams);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
 
-    size_t byteSizePerSample = 0;
-    size_t processChannels = 0;
-    size_t micInChannels = 0;
-    size_t ecChannels = 0;
-    size_t byteSizePerFrame = 0;
-    ret = ParseMicInEcBufferLayout(audioStreamParams, byteSizePerSample, processChannels, micInChannels, ecChannels,
-        byteSizePerFrame);
+    MicInEcBufferLayout layout {};
+    ret = ParseMicInEcBufferLayout(audioStreamParams, layout);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ParseMicInEcBufferLayout failed");
 
-    size_t processFrameSize = processChannels * byteSizePerSample;
-    size_t micInFrameSize = micInChannels * byteSizePerSample;
-    size_t ecFrameSize = ecChannels * byteSizePerSample;
+    size_t processFrameSize = layout.processChannels * layout.byteSizePerSample;
+    size_t micInFrameSize = layout.micInChannels * layout.byteSizePerSample;
+    size_t ecFrameSize = layout.ecChannels * layout.byteSizePerSample;
     size_t frameCount = processBufSize / processFrameSize;
     uint8_t *srcBuffer = bufDesc.buffer;
     for (size_t frame = 0; frame < frameCount; ++frame) {
-        uint8_t *srcFramePos = srcBuffer + frame * byteSizePerFrame;
+        uint8_t *srcFramePos = srcBuffer + frame * layout.byteSizePerFrame;
         if (processFrameSize > 0) {
             int32_t copyRet = memcpy_s(processBufDesc.buffer + frame * processFrameSize, processFrameSize,
                 srcFramePos, processFrameSize);
