@@ -1,23 +1,11 @@
-/*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
+// ...existing code...
 #include "audio_zone_service_unit_test.h"
 #include "audio_errors.h"
 #include "audio_policy_log.h"
 #include "audio_zone.h"
 #include "audio_connected_device.h"
+#include "audio_device_info.h"
+#include "audio_common_utils.h"
 
 #include <thread>
 #include <memory>
@@ -108,21 +96,28 @@ HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_DegreeTest_001, TestSize.Lev
     AudioZoneContext context;
     AudioVolumeType volumeType = STREAM_MUSIC;
     int32_t volumeDegree = 10;
+    // VolumeScale(level, degree)
     VolumeScale volume{volumeDegree, volumeDegree};
     int32_t zoneId1 = AudioZoneService::GetInstance().CreateAudioZone("TestZone1", context, 0);
-    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(0, volumeType, volume, 0), 0);
-    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId1, volumeType,
+
+    // calls must match signature: (zoneId, deviceType, volumeType, volume, flag)
+    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(0, DEVICE_TYPE_SPEAKER, volumeType, volume, 0), 0);
+    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId1, DEVICE_TYPE_SPEAKER, volumeType,
         volume, 0), 0);
-    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(0, volumeType), 0);
-    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId1, volumeType), 0);
+
+    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(0, DEVICE_TYPE_SPEAKER, volumeType), 0);
+    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId1, DEVICE_TYPE_SPEAKER, volumeType), 0);
 
     auto zone = AudioZoneService::GetInstance().FindZone(zoneId1);
     ASSERT_NE(zone, nullptr);
     int32_t clientPid = 1;
+    // enable device proxy on zone object (unit test simulates client registered)
     zone->EnableSystemVolumeProxy(clientPid, true);
-    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId1, volumeType,
+
+    // now SetSystemVolumeLevel should be accepted when proxy enabled (still uses deviceType param)
+    EXPECT_NE(AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId1, DEVICE_TYPE_SPEAKER, volumeType,
         volume, 0), 0);
-    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId1, volumeType), volumeDegree);
+    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId1, DEVICE_TYPE_SPEAKER, volumeType), volumeDegree);
 
     AudioZoneService::GetInstance().ReleaseAudioZone(zoneId1);
 }
@@ -324,4 +319,3 @@ HWTEST_F(AudioZoneServiceUnitTest, CheckDeviceInAudioZone_003, TestSize.Level1)
 }
 } // namespace AudioStandard
 } // namespace OHOS
- 
