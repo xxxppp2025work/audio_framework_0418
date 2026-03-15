@@ -255,8 +255,8 @@ bool NapiCapturerReadDataCallback::PrepareMicInReadData(const std::shared_ptr<Au
     return true;
 }
 
-std::unique_ptr<NapiCapturerReadDataCallback::CapturerReadDataJsCallback>
-NapiCapturerReadDataCallback::CreateReadDataEvent(const std::shared_ptr<AudioCapturer> &audioCapturer,
+NapiCapturerReadDataCallback::CapturerReadDataJsCallbackPtr NapiCapturerReadDataCallback::CreateReadDataEvent(
+    const std::shared_ptr<AudioCapturer> &audioCapturer,
     NapiAudioCapturer *napiCapturer, const std::shared_ptr<AutoRef> &targetCallback,
     const std::string &targetCallbackName, size_t length)
 {
