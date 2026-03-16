@@ -67,13 +67,6 @@ class AudioPolicyServerHandler;
 class AudioSessionService;
 class BluetoothEventSubscriber;
 
-struct VolInfoForUpdateMute {
-    AudioStreamType streamType;
-    int32_t volumeLevel;
-    bool mute;
-    int32_t zoneId = 0;
-};
-
 class AudioPolicyServer : public SystemAbility,
                           public AudioPolicyStub,
                           public AudioStreamRemovedCallback {
