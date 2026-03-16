@@ -604,6 +604,25 @@ void AudioPolicyConfigManager::CheckDynamicCapturerConfig(std::shared_ptr<AudioS
     }
 }
 
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetAvailableStreamPropInfo(
+    std::shared_ptr<AudioStreamDescriptor> desc,
+    std::shared_ptr<AdapterPipeInfo> adapterPipeInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, nullptr, "stream desc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(adapterPipeInfo != nullptr, nullptr, "adapterPipeInfo is nullptr");
+    auto newDeviceDesc = desc->newDeviceDescs_.front();
+    auto streamPropInfos = adapterPipeInfo->streamPropInfos_;
+    CHECK_AND_RETURN_RET_LOG(streamPropInfos.size() > 0, nullptr, "streamPropInfos is empty");
+ 
+    for (auto streamPropInfo : streamPropInfos) {
+        auto it = streamPropInfo->supportDeviceMap_.find(newDeviceDesc->deviceType_);
+        if (it != streamPropInfo->supportDeviceMap_.end()) {
+            return streamPropInfo;
+        }
+    }
+    return streamPropInfos.front();
+}
+
 void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
     std::shared_ptr<AudioStreamDescriptor> desc, std::shared_ptr<AdapterPipeInfo> adapterPipeInfo,
     std::shared_ptr<PipeStreamPropInfo> &info, const AudioStreamInfo &streamInfo)
@@ -625,9 +644,7 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
         CHECK_AND_RETURN_LOG(adapterPipeInfo != nullptr, "Get adapter info for normal capture failed");
     }
 
-    auto streamPropInfos = adapterPipeInfo->streamPropInfos_;
-    CHECK_AND_RETURN_LOG(streamPropInfos.size() > 0, "streamPropInfos is empty");
-    auto firstStreamPropInfo = streamPropInfos.front();
+    auto firstStreamPropInfo = GetAvailableStreamPropInfo(desc, adapterPipeInfo);
     CHECK_AND_RETURN_LOG(firstStreamPropInfo != nullptr, "Get firstStreamPropInfo for normal capture failed");
     // Use *ptr to get copy and avoid modify the source data from XML
     *info = *firstStreamPropInfo;
