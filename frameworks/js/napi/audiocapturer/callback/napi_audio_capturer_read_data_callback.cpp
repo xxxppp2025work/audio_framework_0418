@@ -204,16 +204,6 @@ void NapiCapturerReadDataCallback::RemoveCallbackReference(napi_env env, napi_va
     }
 }
 
-void NapiCapturerReadDataCallback::EnqueueReadableBufferIfAvailable(const std::shared_ptr<AudioCapturer> &audioCapturer)
-{
-    CHECK_AND_RETURN_LOG(audioCapturer != nullptr, "audioCapturer is null");
-    BufferDesc emptyDesc {};
-    audioCapturer->GetBufferDesc(emptyDesc);
-    if (emptyDesc.buffer != nullptr) {
-        audioCapturer->Enqueue(emptyDesc);
-    }
-}
-
 bool NapiCapturerReadDataCallback::PrepareMicInReadData(const std::shared_ptr<AudioCapturer> &audioCapturer,
     CapturerReadDataJsCallback &cb)
 {
@@ -226,7 +216,6 @@ bool NapiCapturerReadDataCallback::PrepareMicInReadData(const std::shared_ptr<Au
         audioCapturer->Enqueue(cb.bufDesc);
         return false;
     }
-
     cb.processDataLength = processBufSize;
     cb.micInDataLength = micInBufSize;
     cb.ecDataLength = ecBufSize;
@@ -255,25 +244,6 @@ bool NapiCapturerReadDataCallback::PrepareMicInReadData(const std::shared_ptr<Au
     return true;
 }
 
-NapiCapturerReadDataCallback::CapturerReadDataJsCallbackPtr NapiCapturerReadDataCallback::CreateReadDataEvent(
-    const std::shared_ptr<AudioCapturer> &audioCapturer,
-    NapiAudioCapturer *napiCapturer, const std::shared_ptr<AutoRef> &targetCallback,
-    const std::string &targetCallbackName, size_t length)
-{
-    std::unique_ptr<CapturerReadDataJsCallback> cb = std::make_unique<CapturerReadDataJsCallback>();
-    cb->callback = targetCallback;
-    cb->callbackName = targetCallbackName;
-    cb->bufDesc.buffer = nullptr;
-    cb->capturerNapiObj = napiCapturer;
-    cb->readDataCallbackPtr = this;
-    audioCapturer->GetBufferDesc(cb->bufDesc);
-    if (cb->bufDesc.buffer == nullptr) {
-        return nullptr;
-    }
-    cb->bufDesc.dataLength = (length > cb->bufDesc.bufLength) ? cb->bufDesc.bufLength : length;
-    return cb;
-}
-
 void NapiCapturerReadDataCallback::OnReadData(size_t length)
 {
     NapiAudioCapturer *obj = nullptr;
@@ -292,7 +262,11 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!isCallbackInited_) {
-            EnqueueReadableBufferIfAvailable(audioCapturer);
+            BufferDesc emptyDesc {};
+            audioCapturer->GetBufferDesc(emptyDesc);
+            if (emptyDesc.buffer != nullptr) {
+                audioCapturer->Enqueue(emptyDesc);
+            }
             return;
         }
 
@@ -305,15 +279,30 @@ void NapiCapturerReadDataCallback::OnReadData(size_t length)
     }
 
     if (targetCallback == nullptr) {
-        EnqueueReadableBufferIfAvailable(audioCapturer);
+        BufferDesc emptyDesc {};
+        audioCapturer->GetBufferDesc(emptyDesc);
+        if (emptyDesc.buffer != nullptr) {
+            audioCapturer->Enqueue(emptyDesc);
+        }
         return;
     }
 
-    std::unique_ptr<CapturerReadDataJsCallback> cb = CreateReadDataEvent(audioCapturer,
-        napiCapturer, targetCallback, targetCallbackName, length);
-    CHECK_AND_RETURN_LOG(cb != nullptr, "read callback data buffer is null");
-    if (targetCallbackName == READ_MICIN_DATA_CALLBACK_NAME &&
-        !PrepareMicInReadData(audioCapturer, *cb)) {
+    std::unique_ptr<CapturerReadDataJsCallback> cb = std::make_unique<CapturerReadDataJsCallback>();
+    cb->callback = targetCallback;
+    cb->callbackName = targetCallbackName;
+    cb->bufDesc.buffer = nullptr;
+    cb->capturerNapiObj = napiCapturer;
+    cb->readDataCallbackPtr = this;
+    audioCapturer->GetBufferDesc(cb->bufDesc);
+    if (cb->bufDesc.buffer == nullptr) {
+        return;
+    }
+    if (length > cb->bufDesc.bufLength) {
+        cb->bufDesc.dataLength = cb->bufDesc.bufLength;
+    } else {
+        cb->bufDesc.dataLength = length;
+    }
+    if (targetCallbackName == READ_MICIN_DATA_CALLBACK_NAME && !PrepareMicInReadData(audioCapturer, *cb)) {
         return;
     }
 
