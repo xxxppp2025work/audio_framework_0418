@@ -51,6 +51,7 @@ private:
     const std::string reason_;
 };
 
+static const int64_t MAX_LEGACY_HIGH_VOLUME_CHECK_TIME_S = 24 * 60 * 60; // 24h
 static const int64_t WAIT_RINGER_MODE_MUTE_RESET_TIME_MS = 500; // 500ms
 const int32_t DUAL_TONE_RING_VOLUME = 0;
 static std::string GetEncryptAddr(const std::string &addr)
@@ -340,6 +341,9 @@ void AudioVolumeManager::CheckToCloseNotification(AudioStreamType streamType, in
             restoreNIsShowing_ = false;
         }
     }
+    if (isLegacyHighVolumeNtfShowing_) {
+        HandleLegacyHighVolumeNotification(VolumeNotifyActionType::ACTOPN_CANCEL);
+    }
 }
 
 bool AudioVolumeManager::DeviceIsSupportSafeVolume()
@@ -518,19 +522,22 @@ int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, con
     std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t zoneId)
 {
     VolumeScale buffedVolume = {volume.VolumeLevel(), volume.VolumeDegree(), GetMaxVolumeLevel(streamType)};
+    int32_t ret = ERROR;
+    do {
+        if (zoneId > 0) {
+            ret = audioPolicyManager_.SetZoneVolumeLevel(zoneId,
+                VolumeUtils::GetVolumeTypeFromStreamType(streamType), buffedVolume, volDeviceDesc);
+            break;
+        }
+        auto device = audioActiveDevice_.GetDeviceForVolume(streamType);
+        DeviceType curOutputDeviceType = device != nullptr ? device->deviceType_ : DEVICE_TYPE_SPEAKER;
+        curOutputDeviceType_ = curOutputDeviceType;
+        ret = SetSystemVolumeExternal(streamType, buffedVolume);
+        if (ret != SUCCESS) {
+            ret = SetSystemVolumeLevelInternal(streamType, buffedVolume, volDeviceDesc);
+        }
+    } while (0);
     CheckReduceOtherActiveVolume(streamType, volume.VolumeLevel());
-    if (zoneId > 0) {
-        return audioPolicyManager_.SetZoneVolumeLevel(zoneId,
-            VolumeUtils::GetVolumeTypeFromStreamType(streamType), buffedVolume, volDeviceDesc);
-    }
-    auto device = audioActiveDevice_.GetDeviceForVolume(streamType);
-    DeviceType curOutputDeviceType = device != nullptr ? device->deviceType_ : DEVICE_TYPE_SPEAKER;
-    curOutputDeviceType_ = curOutputDeviceType;
-    int32_t ret = SetSystemVolumeExternal(streamType, buffedVolume);
-    if (ret == SUCCESS) {
-        return ret;
-    }
-    ret = SetSystemVolumeLevelInternal(streamType, buffedVolume, volDeviceDesc);
     return ret;
 }
 
@@ -813,6 +820,72 @@ void AudioVolumeManager::CancelSafeVolumeNotification(int32_t notificationId)
     }
     audioSafeVolumeNotificationImpl->CancelSafeVolumeNotification(notificationId);
     delete audioSafeVolumeNotificationImpl;
+#ifndef TEST_COVERAGE
+    dlclose(libHandle);
+#endif
+}
+
+void AudioVolumeManager::HandleLegacyHighVolumeEvent()
+{
+    HandleLegacyHighVolumeNotification(VolumeNotifyActionType::ACTOPN_CANCEL);
+    int64_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    audioPolicyManager_.SetLegacyHighVolumeCheckTime(currentTime);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+    int32_t ret = SetSystemVolumeLevel(legacyHighVolumeStreamType_, legacyHighVolumeLevel_, deviceDesc);
+    AUDIO_INFO_LOG("handle AUDIO_LEGACY_HIGH_VOLUME_EVENT result: %{public}d", ret);
+}
+
+bool AudioVolumeManager::IsLegacyHighVolumeChecked()
+{
+    int64_t checkedTime = audioPolicyManager_.GetLegacyHighVolumeCheckTime();
+    if (checkedTime <= 0) {
+        AUDIO_INFO_LOG("legacy high volume notification not checked");
+        return false;
+    }
+    int64_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    return currentTime > checkedTime && currentTime - checkedTime < MAX_LEGACY_HIGH_VOLUME_CHECK_TIME_S;
+}
+
+void AudioVolumeManager::HandleLegacyHighVolumeNotification(VolumeNotifyActionType actionType,
+    AudioStreamType streamType, int32_t volumeLevel)
+{
+    if (actionType == ACTION_PUBLISH) {
+        legacyHighVolumeStreamType_ = streamType;
+        legacyHighVolumeLevel_ = volumeLevel;
+    }
+    void *libHandle = dlopen("libaudio_safe_volume_notification_impl.z.so", RTLD_LAZY);
+    if (libHandle == nullptr) {
+        AUDIO_ERR_LOG("dlopen failed %{public}s", __func__);
+        return;
+    }
+    CreateLegacyHighVolumeNotification *createLegacyHighVolumeNotificationImpl =
+        reinterpret_cast<CreateLegacyHighVolumeNotification*>(dlsym(libHandle,
+        "CreateLegacyHighVolumeNotificationImpl"));
+    if (createLegacyHighVolumeNotificationImpl == nullptr) {
+        AUDIO_ERR_LOG("createLegacyHighVolumeNotificationImpl failed %{public}s", __func__);
+#ifndef TEST_COVERAGE
+        dlclose(libHandle);
+#endif
+        return;
+    }
+    AudioLegacyHighVolumeNotification *audioLegacyHighVolumeNotificationImpl = createLegacyHighVolumeNotificationImpl();
+    if (audioLegacyHighVolumeNotificationImpl == nullptr) {
+        AUDIO_ERR_LOG("audioLegacyHighVolumeNotificationImpl is nullptr %{public}s", __func__);
+#ifndef TEST_COVERAGE
+        dlclose(libHandle);
+#endif
+        return;
+    }
+    AUDIO_INFO_LOG("legacy high volume notification type: %{public}d, streamType: %{public}d, volumeLevel: %{public}d"
+        "isShowing: %{public}d", actionType, streamType, volumeLevel, isLegacyHighVolumeNtfShowing_.load());
+    if (actionType == ACTION_PUBLISH) {
+        audioLegacyHighVolumeNotificationImpl->PublishLegacyHighVolumeNotification();
+        isLegacyHighVolumeNtfShowing_ = true;
+    } else {
+        audioLegacyHighVolumeNotificationImpl->CancelLegacyHighVolumeNotification();
+        isLegacyHighVolumeNtfShowing_ = false;
+    }
+    delete audioLegacyHighVolumeNotificationImpl;
 #ifndef TEST_COVERAGE
     dlclose(libHandle);
 #endif
@@ -1228,6 +1301,9 @@ void AudioVolumeManager::OnReceiveEvent(const EventFwk::CommonEventData &eventDa
         ChangeDeviceSafeStatus(SAFE_INACTIVE);
         DealWithEventVolume(INCREASE_VOLUME_NOTIFICATION_ID);
         SetSafeVolumeCallback(STREAM_MUSIC);
+    } else if (action == AUDIO_LEGACY_HIGH_VOLUME_EVENT) {
+        std::lock_guard<std::mutex> lock(notifyMutex_);
+        HandleLegacyHighVolumeEvent();
     }
 }
 
@@ -1877,15 +1953,20 @@ int32_t AudioVolumeManager::UpdateSafeVolumeByStrMode()
     userSelect_ = false;
     isDialogSelectDestroy_.store(false);
 
+    DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
+    if (curOutputDeviceType != DEVICE_TYPE_BLUETOOTH_A2DP && curOutputDeviceType != DEVICE_TYPE_BLUETOOTH_SCO
+        && curOutputDeviceType != DEVICE_TYPE_NEARLINK) {
+        isBtFirstBoot_ = true;
+    }
+
     if (GetSystemVolumeLevel(STREAM_MUSIC) <= safeVolumeLevel) {
         AUDIO_INFO_LOG("current volume <= safe volume, don't update volume.");
         return SUCCESS;
     }
 
-    DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
-
     AUDIO_INFO_LOG("restore safe volume.");
     SetSystemVolumeExternal(STREAM_MUSIC, safeVolumeLevel);
+    audioPolicyManager_.UpdateSafeVolumeByS4();
     CheckLowerDeviceVolume(curOutputDeviceType);
     SetSafeVolumeCallback(STREAM_MUSIC, false);
     return SUCCESS;
