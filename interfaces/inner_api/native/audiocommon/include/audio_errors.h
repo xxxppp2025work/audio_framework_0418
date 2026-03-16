@@ -235,6 +235,47 @@ inline std::string ErrMessage(int32_t ec)
     return it != ErrCode2ErrMessage.end() ? it->second : "unknown error";
 }
 
+enum class ProblemCategory : uint8_t {
+    GENERAL = 0x00,
+    NO_SOUND = 0x01,
+    LOW_VOLUME = 0x02,
+    STUTTER_NOISE = 0x03,
+    AUTO_STOP = 0x04,
+    VOLUME_ABNORMAL = 0x05,
+    DEVICE_ABNORMAL = 0x06,
+    AUTO_PLAY_ABNORMAL = 0x07
+};
+
+enum class OperationType : uint8_t {
+    GENERAL = 0x00,
+    PLAY = 0x01,
+    RECORD = 0x02
+};
+
+enum class BusinessScenario : uint8_t {
+    GENERAL = 0x00,
+    CREATE = 0x01,
+    START = 0x02,
+    WRITE_DATA = 0x03
+};
+
+enum class ErrorDetail : uint8_t {
+    GENERAL = 0x00,
+    PARAM_ABNORMAL = 0x01,
+    SERVICE_ABNORMAL = 0x02,
+    HDI_ABNORMAL = 0x03,
+    VOLUME_ABNORMAL = 0x04,
+    DATA_ABNORMAL = 0x05,
+    STATE_ABNORMAL = 0x06,
+    PERMISSION_ABNORMAL = 0x07,
+    MEMORY_ABNORMAL = 0x08,
+    DEVICE_ABNORMAL = 0x09,
+    TIMEOUT_ABNORMAL = 0x0A,
+    STREAM_ABNORMAL = 0x0B,
+    LOGIC_ABNORMAL = 0x0C,
+    FOCUS_ABNORMAL = 0x0D
+};
+
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif  // AUDIO_ERRORS_H

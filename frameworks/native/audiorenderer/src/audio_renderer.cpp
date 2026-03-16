@@ -33,6 +33,7 @@
 #include "audio_scope_exit.h"
 #include "volume_tools.h"
 #include "app_bundle_manager.h"
+#include "stream_dfx_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83

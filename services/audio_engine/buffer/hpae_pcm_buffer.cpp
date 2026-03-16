@@ -101,6 +101,7 @@ HpaePcmBuffer &HpaePcmBuffer::operator-=(HpaePcmBuffer &other)
 
 HpaePcmBuffer &HpaePcmBuffer::operator*=(HpaePcmBuffer &other)
 {
+    AUDIO_WARNING_LOG("HpaePcmBuffer::operator=");
     for (size_t i = 0; i < pcmProcessVec_.size(); ++i) {
         pcmProcessVec_[i] *= other[i];
     }
