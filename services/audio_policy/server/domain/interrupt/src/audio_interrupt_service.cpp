@@ -1990,8 +1990,9 @@ void AudioInterruptService::SendActiveInterruptEvent(const uint32_t activeStream
             "By streamId:%{public}d", activeStreamId, interruptEvent.hintType, incomingInterrupt.streamId);
         SendInterruptEventCallback(interruptEvent, activeStreamId, activeInterrupt);
         // focus remove or state change
-        SendFocusChangeEvent(ZONEID_DEFAULT, AudioPolicyServerHandler::NONE_CALLBACK_CATEGORY,
-            incomingInterrupt);
+        auto callbackCategory = (interruptEvent.hintType == INTERRUPT_HINT_STOP) ?
+            AudioPolicyServerHandler::ABANDON_CALLBACK_CATEGORY : AudioPolicyServerHandler::NONE_CALLBACK_CATEGORY;
+        SendFocusChangeEvent(ZONEID_DEFAULT, callbackCategory, incomingInterrupt);
     }
 }
 
