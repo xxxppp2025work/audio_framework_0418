@@ -122,6 +122,9 @@ HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_DegreeTest_001, TestSize.Lev
     EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(0, DEVICE_TYPE_SPEAKER, volumeType), 0);
     EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId1, DEVICE_TYPE_SPEAKER, volumeType), 0);
 
+    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeLevel(0, DEVICE_TYPE_SPEAKER, volumeType), 0);
+    EXPECT_NE(AudioZoneService::GetInstance().GetSystemVolumeLevel(zoneId1, DEVICE_TYPE_SPEAKER, volumeType), 0);
+
     auto zone = AudioZoneService::GetInstance().FindZone(zoneId1);
     ASSERT_NE(zone, nullptr);
     int32_t clientPid = 1;
@@ -262,6 +265,9 @@ HWTEST_F(AudioZoneServiceUnitTest, GetDeviceDescriptor, TestSize.Level1)
     EXPECT_EQ(AudioZoneService::GetInstance().GetDeviceDescriptor(DEVICE_TYPE_NONE, ""), nullptr);
     EXPECT_EQ(AudioZoneService::GetInstance().GetDeviceDescriptor(DEVICE_TYPE_SPEAKER, ""), nullptr);
     EXPECT_EQ(AudioZoneService::GetInstance().GetDeviceDescriptor(DEVICE_TYPE_NONE, "Test"), nullptr);
+
+    EXPECT_EQ(AudioZoneService::GetInstance().GetDeviceDescriptor(DEFAULT_ZONEID, DEVICE_TYPE_SPEAKER), nullptr);
+    EXPECT_EQ(AudioZoneService::GetInstance().GetDeviceDescriptor(zoneId, DEVICE_TYPE_SPEAKER), nullptr);
 }
 
 /**
@@ -330,6 +336,82 @@ HWTEST_F(AudioZoneServiceUnitTest, CheckDeviceInAudioZone_003, TestSize.Level1)
 
     auto ret = AudioZoneService::GetInstance().CheckDeviceInAudioZone(device);
     EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: AudioZoneService_GetZoneNameById_001
+ * @tc.desc  : Test GetZoneNameById interface.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_GetZoneNameById_001, TestSize.Level1)
+{
+    AudioZoneContext context;
+    int32_t zoneId1 = AudioZoneService::GetInstance().CreateAudioZone("TestZone1", context, 0);
+
+    auto zone = AudioZoneService::GetInstance().FindZone(zoneId1);
+    ASSERT_NE(zone, nullptr);
+
+    EXPECT_EQ(AudioZoneService::GetInstance().GetZoneNameById(DEFAULT_ZONEID), PRIMARY_ZONE_NAME);
+    EXPECT_EQ(AudioZoneService::GetInstance().GetZoneNameById(zoneId1), "TestZone1");
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId1);
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: AudioZoneService_EnableSystemVolumeProxy_001
+ * @tc.desc  : Test EnableSystemVolumeProxy interface.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_EnableSystemVolumeProxy_001, TestSize.Level1)
+{
+    ClearZone();
+    AudioZoneService &svc = AudioZoneService::GetInstance();
+
+    // Case: client not registered -> should return ERROR
+    pid_t missingPid = 12345;
+    int32_t invalidZone = 99999;
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(missingPid, 0, DEVICE_TYPE_SPEAKER, true), ERROR);
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(missingPid, invalidZone, DEVICE_TYPE_SPEAKER, true), ERROR);
+
+    // Register a client for DEFAULT_ZONEID operations
+    pid_t mainPid = 1000;
+    sptr<IStandardAudioZoneClient> mainClient = new IStandardAudioZoneClientUnitTest();
+    ASSERT_NE(mainClient, nullptr);
+    EXPECT_EQ(svc.RegisterAudioZoneClient(mainPid, mainClient), SUCCESS);
+
+    // DEFAULT_ZONEID: enable specific device -> should succeed and IsSystemVolumeProxyEnable reflect it
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(mainPid, DEFAULT_ZONEID, DEVICE_TYPE_SPEAKER, true), SUCCESS);
+    EXPECT_TRUE(svc.IsSystemVolumeProxyEnable(DEFAULT_ZONEID, DEVICE_TYPE_SPEAKER));
+    // disable specific device
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(mainPid, DEFAULT_ZONEID, DEVICE_TYPE_SPEAKER, false), SUCCESS);
+    EXPECT_FALSE(svc.IsSystemVolumeProxyEnable(DEFAULT_ZONEID, DEVICE_TYPE_SPEAKER));
+
+    // DEFAULT_ZONEID: enable all devices via DEVICE_TYPE_NONE then disable
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(mainPid, DEFAULT_ZONEID, DEVICE_TYPE_NONE, true), SUCCESS);
+    // After enabling with DEVICE_TYPE_NONE, at least the call should succeed; cannot guarantee specific device presence
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(mainPid, DEFAULT_ZONEID, DEVICE_TYPE_NONE, false), SUCCESS);
+
+    // Create a non-default zone and register another client for zone-specific operations
+    AudioZoneContext context;
+    int32_t zoneId = svc.CreateAudioZone("UTZone", context, 0);
+    ASSERT_NE(zoneId, ERROR);
+    pid_t zonePid = 2000;
+    sptr<IStandardAudioZoneClient> zoneClient = new IStandardAudioZoneClientUnitTest();
+    ASSERT_NE(zoneClient, nullptr);
+    EXPECT_EQ(svc.RegisterAudioZoneClient(zonePid, zoneClient), SUCCESS);
+
+    // Zone-specific: enable device -> should succeed and reflect in IsSystemVolumeProxyEnable
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(zonePid, zoneId, DEVICE_TYPE_SPEAKER, true), SUCCESS);
+    EXPECT_TRUE(svc.IsSystemVolumeProxyEnable(zoneId, DEVICE_TYPE_SPEAKER));
+    // disable it -> should succeed
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(zonePid, zoneId, DEVICE_TYPE_SPEAKER, false), SUCCESS);
+    EXPECT_FALSE(svc.IsSystemVolumeProxyEnable(zoneId, DEVICE_TYPE_SPEAKER));
+
+    // Error case: attempt to enable on nonexistent zone with registered pid -> should return ERROR
+    EXPECT_EQ(svc.EnableSystemVolumeProxy(zonePid, invalidZone, DEVICE_TYPE_SPEAKER, true), ERROR);
+
+    svc.UnRegisterAudioZoneClient(mainPid);
+    svc.UnRegisterAudioZoneClient(zonePid);
+    svc.ReleaseAudioZone(zoneId);
 }
 } // namespace AudioStandard
 } // namespace OHOS

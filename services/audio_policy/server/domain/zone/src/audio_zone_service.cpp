@@ -504,7 +504,7 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
             mainZoneVolumeProxyClientPid_ = clientPid;
             if (deviceType == DeviceType::DEVICE_TYPE_NONE || deviceType == DeviceType::DEVICE_TYPE_INVALID) {
                 if (enable) {
-                    audioConnectedDevice_.GetAllOutputDeviceTypes(mainZoneVolumeProxyDeviceTypes_);
+                    mainZoneVolumeProxyDeviceTypes_ = audioConnectedDevice_.GetAllOutputDeviceTypes();
                 } else {
                     mainZoneVolumeProxyDeviceTypes_.clear();
                 }
@@ -548,7 +548,7 @@ bool AudioZoneService::IsSystemVolumeProxyEnable(int32_t zoneId, DeviceType devi
         return mainZoneVolumeProxyDeviceTypes_.count(deviceType);
     }
     auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr, false, "zone id %{public}d is not found", zoneId);
     return zone->IsVolumeProxyEnable(deviceType);
 }
 

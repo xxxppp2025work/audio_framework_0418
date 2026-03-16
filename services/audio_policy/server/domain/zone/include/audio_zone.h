@@ -81,15 +81,14 @@ public:
     int32_t RemoveDeviceDescriptor(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices);
     int32_t EnableDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> device);
     int32_t DisableDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> device);
-    std::shared_ptr<AudioDeviceDescriptor> GetDeviceDescriptor(DeviceType type);
-    std::shared_ptr<AudioDeviceDescriptor> GetDeviceDescriptor(DeviceType type, std::string networkId);
+    std::shared_ptr<AudioDeviceDescriptor> GetDeviceDescriptor(DeviceType type, std::string networkId = LOCAL_NETWORK_ID);
     bool IsDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevices(StreamUsage streamUsage,
         int32_t clientUid, const RouterType &bypassType);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUid);
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAllOutputDevices();
-    void GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes);
+    std::unordered_set<DeviceType> GetAllOutputDeviceTypes();
 
     int32_t EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceType, bool enable);
     int32_t SetSystemVolumeLevel(const DeviceType deviceType, const AudioVolumeType volumeType,

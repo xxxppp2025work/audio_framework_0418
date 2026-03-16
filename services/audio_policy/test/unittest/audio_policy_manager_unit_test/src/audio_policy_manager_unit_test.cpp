@@ -929,7 +929,7 @@ HWTEST(AudioPolicyManager, SetAudioZoneVolumeConfig_001, TestSize.Level1)
     auto audioPolicyManager_ = std::make_shared<AudioPolicyManager>();
     ASSERT_NE(audioPolicyManager_, nullptr);
 
-    std::string zoneName = "UnitTestZone";
+    std::string zoneName = PRIMARY_ZONE_NAME;
     std::vector<AudioZoneVolumeConfig> configs; // empty list
 
     int32_t ret = audioPolicyManager_->SetAudioZoneVolumeConfig(zoneName, configs);

@@ -866,5 +866,34 @@ HWTEST(VolumeDataMaintainerUnitTest, LegacyHighVolumeCheckTime_001, TestSize.Lev
     (void)vd->GetLegacyHighVolumeTime(loadedTime);
     SUCCEED();
 }
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer::GetZoneKey with invalid zoneId.
+ * @tc.number: VolumeDataMaintainer_GetZoneKey_001
+ * @tc.desc  : zoneId <= 0 should return empty string.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainer_GetZoneKey_001, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> vd = std::make_shared<VolumeDataMaintainer>();
+    ASSERT_NE(vd, nullptr);
+
+    // zoneId == 0 -> empty
+    EXPECT_EQ(vd->GetZoneKey(0), "");
+
+    // negative zoneId -> empty
+    EXPECT_EQ(vd->GetZoneKey(-1), "");
+
+    // create an audio zone and verify GetZoneKey returns the zone name
+    AudioZoneContext context;
+    const std::string zoneName = "UT_VolumeZone";
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone(zoneName, context, 0);
+    ASSERT_GT(zoneId, 0);
+
+    EXPECT_EQ(vd->GetZoneKey(zoneId), zoneName);
+
+    // release zone and verify key no longer available
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+    EXPECT_EQ(vd->GetZoneKey(zoneId), "");
+}
 } // AudioStandardnamespace
 } // OHOSnamespace

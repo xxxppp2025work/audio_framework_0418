@@ -431,14 +431,16 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioZone::GetAllOutputDevic
     return devices;
 }
 
-void AudioZone::GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes)
+std::unordered_set<DeviceType> AudioZone::GetAllOutputDeviceTypes()
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
+    std::unordered_set<DeviceType> deviceTypes;
     for (const auto &device : devices_) {
         if (device.first->deviceRole_ == OUTPUT_DEVICE) {
             deviceTypes.insert(device.first->deviceType_);
         }
     }
+    return deviceTypes;
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::FetchInputDevice(SourceType sourceType, int32_t clientUid)
@@ -479,7 +481,7 @@ int32_t AudioZone::EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceTyp
     volumeProxyClientPid_ = clientPid;
     if (deviceType == DeviceType::DEVICE_TYPE_NONE || deviceType == DeviceType::DEVICE_TYPE_INVALID) {
         if (enable) {
-            GetAllOutputDeviceTypes(volumeProxyDeviceTypes_);
+            volumeProxyDeviceTypes_ = GetAllOutputDeviceTypes();
         } else {
             volumeProxyDeviceTypes_.clear();
         }
@@ -565,18 +567,6 @@ bool AudioZone::HasVolumeControllableDeviceInZone()
     return false;
 }
 
-std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type)
-{
-    std::lock_guard<std::mutex> lock(zoneMutex_);
-    for (const auto &it : devices_) {
-        if (it.second && it.first->deviceType_ == type) {
-            return it.first;
-        }
-    }
-    AUDIO_ERR_LOG("device not found, deviceType: %{public}d", type);
-    return nullptr;
-}
-
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type, std::string networkId)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
@@ -586,6 +576,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType
             return it.first;
         }
     }
+    AUDIO_ERR_LOG("device not found, deviceType: %{public}d", type);
     return nullptr;
 }
 } // namespace AudioStandard

@@ -465,14 +465,16 @@ HWTEST_F(AudioZoneClientManagerUnitTest, AudioZoneClientManager_013, TestSize.Le
     int32_t volumeDegree = 11;
     // construct VolumeScale(level, degree) — use same numeric values for test
     VolumeScale volume{volumeDegree, volumeDegree};
+    int32_t zoneId = 0;
 
     // device parameter was missing — use a concrete device for tests
     DeviceType device = DEVICE_TYPE_SPEAKER;
 
     pid_t missingPid = 9999;
     // Case A: no client registered -> operations should not succeed (expect non-zero)
-    EXPECT_NE(manager.GetSystemVolumeDegree(missingPid, device, volumeType), 0);
-    EXPECT_NE(manager.SetSystemVolumeLevel(missingPid, device, volumeType, volume, 0), 0);
+    EXPECT_NE(manager.GetSystemVolumeDegree(missingPid, zoneId, device, volumeType), 0);
+    EXPECT_NE(manager.SetSystemVolumeLevel(missingPid, zoneId, device, volumeType, volume, 0), 0);
+    EXPECT_NE(manager.GetSystemVolumeLevel(missingPid, zoneId, device, volumeType), 0);
 
     // Case B: register client and verify calls reach it
     pid_t pid = 300;
@@ -484,7 +486,7 @@ HWTEST_F(AudioZoneClientManagerUnitTest, AudioZoneClientManager_013, TestSize.Le
     }
 
     // call SetSystemVolumeLevel -> should succeed and client notified
-    EXPECT_EQ(manager.SetSystemVolumeLevel(pid, device, volumeType, volume, 0), 0);
+    EXPECT_EQ(manager.SetSystemVolumeLevel(pid, zoneId, device, volumeType, volume, 0), 0);
 
     auto testClient = static_cast<IStandardAudioZoneClientUnitTest*>(client.GetRefPtr());
     testClient->Wait();
@@ -492,7 +494,7 @@ HWTEST_F(AudioZoneClientManagerUnitTest, AudioZoneClientManager_013, TestSize.Le
     EXPECT_EQ(testClient->volumeDegree_, volume.VolumeDegree());
 
     // GetSystemVolumeDegree should return the degree set in stub
-    EXPECT_EQ(manager.GetSystemVolumeDegree(pid, device, volumeType), volumeDegree);
+    EXPECT_EQ(manager.GetSystemVolumeDegree(pid, zoneId, device, volumeType), volumeDegree);
 
     // cleanup
     {

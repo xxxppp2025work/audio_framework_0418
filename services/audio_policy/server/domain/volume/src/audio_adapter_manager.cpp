@@ -3679,6 +3679,7 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
 
 void AudioAdapterManager::InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
+    CHECK_AND_RETURN_LOG(desc != nullptr, "device is null");
     AUDIO_INFO_LOG("Init volume, zoneId: %{public}d, deviceType: %{public}d", zoneId, desc->deviceType_);
     volumeDataMaintainer_.InitZoneVolumeMap(zoneId, desc);
     volumeDataMaintainer_.InitZoneMuteMap(zoneId, desc);
