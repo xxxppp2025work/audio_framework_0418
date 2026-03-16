@@ -86,7 +86,6 @@ public:
     void SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler);
 
     void InitKVStore();
-    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
     bool SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol);
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
@@ -117,6 +116,9 @@ public:
     int32_t SetSystemVolumeLevelWithOption(AudioStreamType streamType, int32_t volumeLevel,
         int32_t zoneId = 0, const VolumeUpdateOption &info = VolumeUpdateOption());
     bool GetStreamMuteInterface(AudioStreamType streamType, int32_t zoneId = 0);
+#ifdef FEATURE_MULTIMODALINPUT_INPUT
+    std::shared_ptr<LoudVolumeManager> GetLoudVolumeManager();
+#endif
     int32_t SetA2dpDeviceVolume(const std::string &macAddress, VolumeScale &volume,
         bool internalCall = false);
 
@@ -153,7 +155,6 @@ public:
     void OnTimerExpired();
     bool IsNeedForceControlVolumeType();
     AudioVolumeType GetForceControlVolumeType();
-    void SendLoudVolumeMode(LoudVolumeHoldType funcHoldType, bool state, bool repeatTrigNotif = false);
     int32_t GetSystemVolumeDegree(AudioStreamType streamType, int32_t zoneId = 0);
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
     int32_t UpdateSafeVolumeByStrMode();
@@ -188,7 +189,6 @@ private:
         DeviceType deviceType = DEVICE_TYPE_NONE);
     void PublishSafeVolumeNotification(int32_t notificationId);
     void CancelSafeVolumeNotification(int32_t notificationId);
-    void PublishLoudVolumeNotification(int32_t notificationId);
     bool IsWiredHeadSet(const DeviceType &deviceType);
     void CheckToCloseNotification(AudioStreamType streamType, int32_t volumeLevel);
     bool DeviceIsSupportSafeVolume();
@@ -221,6 +221,7 @@ private:
     volatile bool *sharedSleAbsVolumeScene_ = nullptr;
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     int32_t loudVolumeSupportMode_ = 0;
+    std::shared_ptr<LoudVolumeManager> loudVolumeManager_;
 #endif
 
     int64_t activeSafeTimeBt_ = 0;

@@ -22,7 +22,6 @@
 #include "audio_stream_info.h"
 #include "iaudio_policy_interface.h"
 #include "audio_active_device.h"
-#include "audio_volume_manager.h"
 #include "media_monitor_manager.h"
 #include "media_monitor_info.h"
 
@@ -53,8 +52,12 @@ public:
     bool IsSkipCloseLoudVolType(AudioStreamType streamType);
     bool FindLoudVolStreamTypeEnable(AudioStreamType streamType, LoudVolumeHoldType &funcHoldType);
 private:
-    AudioVolumeManager &audioVolumeManager_;
+    void SendLoudVolumeMode(LoudVolumeHoldType funcHoldType, bool state, bool repeatTrigNotif = false);
+    void PublishLoudVolumeNotification(int32_t notificationId);
+    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
+private:
     AudioActiveDevice &audioActiveDevice_;
+    IAudioPolicyInterface& audioPolicyManager_;
     int32_t triggerTime = 0;
     int64_t upTriggerTimeMSec = 0;
     std::mutex loudVolTrigTimeMutex_;
