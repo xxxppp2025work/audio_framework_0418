@@ -176,6 +176,8 @@ public:
     virtual void SetIsFirstFrame(bool value) = 0;
 
     virtual int32_t ResetStaticPlayPosition() = 0; // Only can be used in static mode.
+
+    virtual int32_t SyncStreamVolumeToAudioVolume() = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

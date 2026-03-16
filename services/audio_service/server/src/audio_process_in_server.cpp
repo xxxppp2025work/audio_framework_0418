@@ -51,6 +51,8 @@ namespace {
 // poraudio only support F32 resample
 static constexpr AudioSampleFormat RESAMPLE_FORMAT = SAMPLE_F32LE;
 static constexpr int32_t UID_DISTRIBUTED_AUDIO_SA = 3055;
+static constexpr float MUTE_THRESHOLD = 0.5f;
+static constexpr uint32_t DUCK_DURATION_MS = 0;
 #ifdef FEATURE_CALL_MANAGER
 static const int32_t TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID = 4005;
 #endif
@@ -1566,6 +1568,24 @@ int32_t AudioProcessInServer::ResetStaticPlayPosition()
     staticBufferProvider_->NeedProcessFadeOut();
     staticBufferProvider_->ResetStaticPlayPosition();
     staticBufferProvider_->NeedProcessFadeIn();
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::SyncStreamVolumeFromClient(float streamVolume, float duckFactor, float muteFactor)
+{
+    AUDIO_INFO_LOG("SyncStreamVolumeFromClient: sessionId: %{public}u, streamVolume: %{public}f, "
+        "duckFactor: %{public}f, muteFactor: %{public}f", sessionId_, streamVolume, duckFactor, muteFactor);
+    
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_ILLEGAL_STATE, 
+        "AudioVolume::GetInstance() returns nullptr");
+
+    audioVolume->SetStreamVolume(sessionId_, streamVolume);
+    audioVolume->SetStreamVolumeDuckFactor(sessionId_, duckFactor, DUCK_DURATION_MS);
+    
+    bool isMuted = (muteFactor < MUTE_THRESHOLD);
+    audioVolume->SetStreamVolumeMute(sessionId_, isMuted);
+    
     return SUCCESS;
 }
 } // namespace AudioStandard

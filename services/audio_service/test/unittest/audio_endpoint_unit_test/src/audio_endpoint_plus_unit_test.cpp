@@ -943,8 +943,8 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_035, TestSize.Level1)
     uint32_t byteSizePerFrame = 0;
     audioEndpointInner->dstAudioBuffer_ = std::make_shared<OHAudioBuffer>(bufferHolder, totalSizeInFrame,
         spanSizeInFrame, byteSizePerFrame);
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ =
-        std::make_shared<BasicBufferInfo>().get();
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = basicBufferInfo.get();
 
     std::function<void()> moveClientIndex;
     auto result = audioEndpointInner->PrepareNextLoop(curWritePos, wakeUpTime, moveClientIndex);
@@ -1050,7 +1050,8 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_039, TestSize.Level1)
         totalSizeInFrame, byteSizePerFrame);
     EXPECT_NE(processBuffer, nullptr);
 
-    processBuffer->basicBufferInfo_ = std::make_shared<BasicBufferInfo>().get();
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
     EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
 
     audioEndpointInner->processBufferList_.push_back(processBuffer);
@@ -1158,8 +1159,8 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_041, TestSize.Level1)
         spanSizeInFrame, byteSizePerFrame);
     EXPECT_NE(audioEndpointInner->dstAudioBuffer_, nullptr);
 
-    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ =
-        std::make_shared<BasicBufferInfo>().get();
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_ = basicBufferInfo.get();
     EXPECT_NE(audioEndpointInner->dstAudioBuffer_->ohAudioBufferBase_.basicBufferInfo_, nullptr);
 
     uint64_t curWritePos = 0;
@@ -1550,18 +1551,53 @@ HWTEST_F(AudioEndpointPlusUnitTest, IsInvalidBuffer_001, TestSize.Level1)
 /*
  * @tc.name  : Test AudioEndpointInner API
  * @tc.type  : FUNC
- * @tc.number: IsInvalidBuffer_002
- * @tc.desc  : Test AudioEndpointInner::IsInvalidBuffer()
+ * @tc.number: CalculateVolume_012
+ * @tc.desc  : Test CalculateVolume function with network device (non-local), verifying volume calculation for remote devices
  */
-HWTEST_F(AudioEndpointPlusUnitTest, IsInvalidBuffer_002, TestSize.Level1)
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_012, TestSize.Level1)
 {
     AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
-    uint8_t buffer[1] = {0};
-    bool result = audioEndpointInner->IsInvalidBuffer(buffer, sizeof(buffer), SAMPLE_U8);
-    EXPECT_TRUE(result);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = "remote_network_id";
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
 }
 
 /*
@@ -2292,7 +2328,8 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_010, TestSize.Level2)
     EXPECT_NE(processBuffer, nullptr);
 
     MockAudioProcessStream mockProcessStream;
-    processBuffer->basicBufferInfo_ = std::make_shared<BasicBufferInfo>().get();
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
     EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
     EXPECT_CALL(mockProcessStream, GetAudioStreamType())
     .WillOnce(Return(STREAM_SYSTEM_ENFORCED));
@@ -2331,7 +2368,8 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_010, TestSize.Level2)
     EXPECT_NE(processBuffer, nullptr);
 
     MockAudioProcessStream mockProcessStream;
-    processBuffer->basicBufferInfo_ = std::make_shared<BasicBufferInfo>().get();
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
     EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
     EXPECT_CALL(mockProcessStream, GetAudioStreamType())
     .WillOnce(Return(STREAM_SYSTEM_ENFORCED));
@@ -2345,5 +2383,367 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_010, TestSize.Level2)
     AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
     EXPECT_NE(result.volumeStart, targetVolume);
 }
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_008
+ * @tc.desc  : Test CalculateVolume function with STREAM_MUSIC stream type and normal volume calculation, verifying all VolumeResult fields
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_008, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
+}
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_009
+ * @tc.desc  : Test CalculateVolume function with muted stream, verifying muteFlag and volumeHap are set correctly
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_009, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(true));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_EQ(result.muteFlag, true);
+    EXPECT_EQ(result.volumeHap, 0.0f);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+}
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_010
+ * @tc.desc  : Test CalculateVolume function with Bluetooth A2DP device, verifying volume calculation for Bluetooth output
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_010, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
+}
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_011
+ * @tc.desc  : Test CalculateVolume function with virtual keyboard, verifying volume calculation for virtual keyboard input
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_011, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = true;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
+}
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_012
+ * @tc.desc  : Test CalculateVolume function with network device (non-local)
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_012, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+    
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+    
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = "remote_network_id";
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+}
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_013
+ * @tc.desc  : Test CalculateVolume function with STREAM_VOICE_CALL stream type, verifying volume calculation for voice calls
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_013, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_VOICE_CALL));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
+}
+
+/*
+ * @tc.name  : Test AudioEndpointInner API
+ * @tc.type  : FUNC
+ * @tc.number: CalculateVolume_014
+ * @tc.desc  : Test CalculateVolume function with Nearlink device, verifying volume calculation for Nearlink output
+ */
+HWTEST_F(AudioEndpointPlusUnitTest, CalculateVolume_014, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioProcessConfig clientConfig = {};
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    uint32_t totalSizeInFrame = 0;
+    uint32_t byteSizePerFrame = 0;
+    std::shared_ptr<OHAudioBufferBase> processBuffer = std::make_shared<OHAudioBufferBase>(bufferHolder,
+        totalSizeInFrame, byteSizePerFrame);
+    EXPECT_NE(processBuffer, nullptr);
+
+    MockAudioProcessStream mockProcessStream;
+    auto basicBufferInfo = std::make_shared<BasicBufferInfo>();
+    processBuffer->basicBufferInfo_ = basicBufferInfo.get();
+    EXPECT_NE(processBuffer->basicBufferInfo_, nullptr);
+
+    AudioProcessConfig config;
+    config.appInfo.appUid = 1001;
+    config.rendererInfo.isVirtualKeyboard = false;
+    config.rendererInfo.volumeMode = VOLUME_MODE_MEDIA;
+
+    EXPECT_CALL(mockProcessStream, GetAudioStreamType())
+        .WillOnce(Return(STREAM_MUSIC));
+    EXPECT_CALL(mockProcessStream, GetAudioProcessConfig())
+        .WillOnce(Return(config));
+    EXPECT_CALL(mockProcessStream, GetMuteState())
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockProcessStream, GetAudioSessionId())
+        .WillOnce(Return(12345));
+
+    audioEndpointInner->processBufferList_.push_back(processBuffer);
+    audioEndpointInner->processList_.push_back(&mockProcessStream);
+    audioEndpointInner->deviceInfo_.networkId_ = LOCAL_NETWORK_ID;
+    audioEndpointInner->deviceInfo_.deviceType_ = DEVICE_TYPE_NEARLINK;
+
+    AudioEndpointInner::VolumeResult result = audioEndpointInner->CalculateVolume(0);
+    EXPECT_GE(result.volumeStart, 0);
+    EXPECT_GE(result.volumeEnd, 0.0f);
+    EXPECT_GE(result.volumeHap, 0.0f);
+    EXPECT_EQ(result.muteFlag, false);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

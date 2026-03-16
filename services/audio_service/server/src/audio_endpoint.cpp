@@ -1453,33 +1453,35 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
 
     AudioProcessConfig clientConfig = processList_[i]->GetAudioProcessConfig();
     bool isVirtualKeyboard = clientConfig.rendererInfo.isVirtualKeyboard;
-    int32_t appUid = clientConfig.appInfo.appUid;
-    AudioVolumeMode volumeMode = clientConfig.rendererInfo.volumeMode;
+    uint32_t sessionId = processList_[i]->GetAudioSessionId();
 
-    int32_t doNotDisturbStatusVolume = static_cast<int32_t>(AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(
-        streamType, appUid, processList_[i]->GetAudioSessionId()));
-    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
-    float appVolume = AudioVolume::GetInstance()->GetAppVolume(appUid, volumeMode);
-    int32_t volumeFromOhaudioBuffer = processBufferList_[i]->GetStreamVolume() *
-        processBufferList_[i]->GetMuteFactor() * (1 << VOLUME_SHIFT_NUMBER);
-    float baseVolume = volumeFromOhaudioBuffer * appVolume * doNotDisturbStatusVolume * mdmMuteFactor;
+    VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0};
+    std::string deviceClass = VolumeUtils::GetDeviceClass(deviceType);
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, VolumeResult{0, 0.0f, 0.0f, false}, 
+        "AudioVolume::GetInstance() returns nullptr");
+    float totalVolume = audioVolume->GetVolume(sessionId, streamType, deviceClass, &volumes);
+
+    float volumeStreamClamped = std::clamp(volumes.volumeStream, 0.0f, 1.0f);
+    int32_t volumeFromOhaudioBuffer = static_cast<int32_t>(volumeStreamClamped * (1 << VOLUME_SHIFT_NUMBER));
 
     VolumeResult result;
+    int32_t volumeStartValue = vol.isMute ? 0 : static_cast<int32_t>(totalVolume * (1 << VOLUME_SHIFT_NUMBER));
     if (deviceInfo_.networkId_ != LOCAL_NETWORK_ID || (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP
         && volumeType == STREAM_MUSIC && PolicyHandler::GetInstance().IsAbsVolumeSupported()) || !getVolumeRet ||
         IsNearlinkAbsVolSupportStream(deviceType, volumeType)) {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume);
+        result.volumeStart = volumeStartValue;
     } else if (isVirtualKeyboard) {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume);
+        result.volumeStart = volumeStartValue;
     } else {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume * vol.volumeFloat);
+        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(totalVolume * vol.volumeFloat * (1 << VOLUME_SHIFT_NUMBER));
     }
-    AUDIO_DEBUG_LOG("sessionId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
-        processList_[i]->GetAudioSessionId(), result.volumeStart, volumeFromOhaudioBuffer);
+    AUDIO_INFO_LOG("sessionId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
+        sessionId, result.volumeStart, volumeFromOhaudioBuffer);
     result.muteFlag = processList_[i]->GetMuteState();
     result.volumeEnd = volumeFromOhaudioBuffer;
     result.volumeHap = result.muteFlag ? 0 : volumeFromOhaudioBuffer;
-    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(processList_[i]->GetAudioSessionId(), result.volumeStart);
+    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, result.volumeStart);
 
     return result;
 }

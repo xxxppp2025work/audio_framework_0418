@@ -1984,5 +1984,24 @@ int32_t AudioProcessInClientInner::ResetStaticPlayPosition()
     ExitStandByIfNeed();
     return processProxy_->ResetStaticPlayPosition();
 }
+
+int32_t AudioProcessInClientInner::SyncStreamVolumeToAudioVolume()
+{
+    CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERR_INVALID_HANDLE, "audioBuffer_ is null");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_INVALID_HANDLE, "processProxy_ is null");
+
+    float streamVolume = audioBuffer_->GetStreamVolume();
+    float duckFactor = audioBuffer_->GetDuckFactor();
+    float muteFactor = audioBuffer_->GetMuteFactor();
+
+    AUDIO_INFO_LOG("SyncStreamVolumeToAudioVolume: streamVolume: %{public}f, duckFactor: %{public}f, "
+        "muteFactor: %{public}f", streamVolume, duckFactor, muteFactor);
+
+    int32_t ret = processProxy_->SyncStreamVolumeFromClient(streamVolume, duckFactor, muteFactor);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("SyncStreamVolumeFromClient failed: %{public}d", ret);
+    }
+    return ret;
+}
 } // namespace AudioStandard
 } // namespace OHOS
