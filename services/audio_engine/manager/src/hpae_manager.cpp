@@ -2795,13 +2795,9 @@ std::vector<uint32_t> HpaeManager::GetAllCaptureSession(const std::string &name)
     return sessionIds;
 }
 
-void HpaeManager::UpdateCollaborativeProductId(const std::string &productId)
+int32_t HpaeManager::UpdateCollaborativeProductId(const std::string &productId)
 {
-    auto request = [productId]() {
-        HpaePolicyManager::GetInstance().UpdateCollaborativeProductId(productId);
-    };
-
-    SendRequest(request, __func__);
+    return HpaePolicyManager::GetInstance().UpdateCollaborativeProductId(productId);
 }
 
 void HpaeManager::LoadCollaborationConfig()

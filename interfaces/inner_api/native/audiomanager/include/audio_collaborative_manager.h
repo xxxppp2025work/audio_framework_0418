@@ -32,6 +32,14 @@ public:
     bool IsCollaborativePlaybackSupported();
 
     /**
+     * @brief Check whether the collaborative is supported for some device
+     *
+     * @return Returns <b>true</b> if the collboration is supported; returns <b>false</b> otherwise.
+     * @since 20
+     */
+    bool IsCollaborativePlaybackSupportedForDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+
+    /**
      * @brief Set the collboration enabled or disabled by the specified device.
      *
      * @return Returns success or not

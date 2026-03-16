@@ -633,10 +633,10 @@ void ProAudioServiceAdapterImpl::UpdateAudioPortInfo(const uint32_t &sinkPortInd
     AUDIO_INFO_LOG("Injector::UpdateAudioPortInfo finish.");
 }
 
-void ProAudioServiceAdapterImpl::UpdateCollaborativeProductId(const std::string &productId)
+int32_t ProAudioServiceAdapterImpl::UpdateCollaborativeProductId(const std::string &productId)
 {
     lock_guard<mutex> lock(lock_);
-    IHpaeManager::GetHpaeManager().UpdateCollaborativeProductId(productId);
+    return IHpaeManager::GetHpaeManager().UpdateCollaborativeProductId(productId);
 }
 
 void ProAudioServiceAdapterImpl::LoadCollaborationConfig()
