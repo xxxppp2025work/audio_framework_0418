@@ -122,7 +122,7 @@ private:
     std::shared_ptr<OHAudioBuffer> audioServerBuffer_ = nullptr;
     int32_t needStart = 0;
     int32_t underflowCount = 0;
-    int32_t lastOverflowCount_ = 0;
+    uint32_t lastOverflowCount_ = 0;
     int64_t lastOverflowTime_ = 0;
     bool resetTime_ = false;
     uint64_t resetTimestamp_ = 0;

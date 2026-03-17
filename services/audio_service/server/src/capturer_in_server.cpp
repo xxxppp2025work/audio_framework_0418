@@ -269,7 +269,7 @@ void CapturerInServer::ReportOverflowEvent()
 {
     auto now = std::chrono::system_clock::now();
     auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
-    int32_t reportCount = overFlowLogFlag_ - lastOverflowCount_;
+    uint32_t reportCount = overFlowLogFlag_ - lastOverflowCount_;
     CHECK_AND_RETURN((nowMs - lastOverflowTime_ >= OVERFLOW_REPORT_INTERVAL_MS && reportCount > 0));
     lastOverflowCount_ = overFlowLogFlag_;
     lastOverflowTime_ = nowMs;
