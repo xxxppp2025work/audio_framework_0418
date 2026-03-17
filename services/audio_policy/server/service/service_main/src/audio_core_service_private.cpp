@@ -1316,6 +1316,7 @@ int32_t AudioCoreService::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
     } else {
         offloadAllowedUids_.erase(uid);
     }
+    AUDIO_INFO_LOG("Set offload allowed uid, uid: %{public}u, allowed: %{public}d", uid, allowed);
     return SUCCESS;
 }
 

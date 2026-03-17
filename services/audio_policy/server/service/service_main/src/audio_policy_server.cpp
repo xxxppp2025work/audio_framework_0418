@@ -3006,7 +3006,7 @@ int32_t AudioPolicyServer::SetAppConcurrencyMode(const int32_t appUid, const int
 int32_t AudioPolicyServer::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
 {
     CHECK_AND_RETURN_RET_LOG(IPCSkeleton::GetCallingUid() == UID_OFFLOAD_CONTROL_SA,
-        ERR_PERMISSION_DENIED, "calling uid not allowed");
+        ERR_PERMISSION_DENIED, "calling uid %{public}d not allowed", IPCSkeleton::GetCallingUid());
     CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_UNKNOWN, "eventEntry_ is nullptr");
     return eventEntry_->SetOffloadAllowedForUid(uid, allowed);
 }
