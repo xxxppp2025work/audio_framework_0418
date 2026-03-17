@@ -1220,5 +1220,25 @@ bool AudioPolicyConfigManager::IsOffloadPlaybackSupported(AudioStreamInfo &strea
 
     return isSupported;
 }
+
+bool AudioPolicyConfigManager::NeedUidCheckForOffloadPipe(std::shared_ptr<AudioStreamDescriptor> &desc)
+{
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr && !desc->newDeviceDescs_.empty() && desc->newDeviceDescs_.front() != nullptr,
+        false, "Invalid stream desc");
+    auto newDeviceDesc = desc->newDeviceDescs_.front();
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(newDeviceDesc->deviceType_,
+        newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, AUDIO_OUTPUT_FLAG_LOWPOWER,
+        newDeviceDesc->a2dpOffloadFlag_, newDeviceDesc->macAddress_);
+    CHECK_AND_RETURN_RET(deviceInfo != nullptr, false);
+
+    for (const auto &[flag, pipeInfo] : deviceInfo->supportPipeMap_) {
+        CHECK_AND_CONTINUE(pipeInfo != nullptr);
+        CHECK_AND_CONTINUE((flag & AUDIO_OUTPUT_FLAG_LOWPOWER) == AUDIO_OUTPUT_FLAG_LOWPOWER);
+        if (pipeInfo->needUidOffloadCheck_) {
+            return true;
+        }
+    }
+    return false;
+}
 }
 }

@@ -98,6 +98,7 @@ constexpr uid_t UID_NEARLINK_SA = 7030;
 constexpr uid_t UID_PENCIL_PROCESS_SA = 7555;
 constexpr uid_t UID_RESOURCE_SCHEDULE_SERVICE = 1096;
 constexpr uid_t UID_AVSESSION_SERVICE = 6700;
+constexpr uid_t UID_OFFLOAD_CONTROL_SA = 1905;
 const char* MANAGE_SYSTEM_AUDIO_EFFECTS = "ohos.permission.MANAGE_SYSTEM_AUDIO_EFFECTS";
 const char* MANAGE_AUDIO_CONFIG = "ohos.permission.MANAGE_AUDIO_CONFIG";
 const char* USE_BLUETOOTH_PERMISSION = "ohos.permission.USE_BLUETOOTH";
@@ -3000,6 +3001,14 @@ int32_t AudioPolicyServer::SetAppConcurrencyMode(const int32_t appUid, const int
         return StandaloneModeManager::GetInstance().SetAppConcurrencyMode(IPCSkeleton::GetCallingPid(), appUid, mode);
     }
     return ERR_UNKNOWN;
+}
+
+int32_t AudioPolicyServer::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
+{
+    CHECK_AND_RETURN_RET_LOG(IPCSkeleton::GetCallingUid() == UID_OFFLOAD_CONTROL_SA,
+        ERR_PERMISSION_DENIED, "calling uid not allowed");
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_UNKNOWN, "eventEntry_ is nullptr");
+    return eventEntry_->SetOffloadAllowedForUid(uid, allowed);
 }
 
 int32_t AudioPolicyServer::SetAppSilentOnDisplay(const int32_t displayId)
