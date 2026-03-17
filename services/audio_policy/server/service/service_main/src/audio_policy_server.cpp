@@ -2449,7 +2449,8 @@ int32_t AudioPolicyServer::GetDmDeviceType(uint16_t &deviceType)
 
 int32_t AudioPolicyServer::GetActiveInputDevice(int32_t &deviceType)
 {
-    deviceType = static_cast<int32_t>(audioActiveDevice_.GetCurrentInputDeviceType());
+    int32_t uid = IPCSkeleton::GetCallingUid();
+    deviceType = static_cast<int32_t>(audioActiveDevice_.GetCurrentInputDeviceType(uid));
     return SUCCESS;
 }
 
@@ -3521,7 +3522,9 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
     eventEntry_->ClearSelectedInputDeviceByUid(uid);
     eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
         BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
-
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+    audioActiveDevice_.DelCurrentInputDevice(uid);
+#endif
     auto filter = [&pid](int val) {
         return pid == val;
     };
@@ -3557,6 +3560,9 @@ void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)
     eventEntry_->ClearSelectedInputDeviceByUid(uid);
     eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
         BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+    audioActiveDevice_.DelCurrentInputDevice(uid);
+#endif
 }
 
 int32_t AudioPolicyServer::ResumeStreamState()

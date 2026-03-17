@@ -840,10 +840,9 @@ void AudioCoreServicePrivateResetNearlinkDeviceStateFuzzTest(FuzzedDataProvider&
     audioCoreService->ResetNearlinkDeviceState(deviceDesc);
 
     deviceDesc->deviceType_ = DEVICE_TYPE_NEARLINK_IN;
-    audioCoreService->audioActiveDevice_.currentActiveInputDevice_.deviceType_ = DEVICE_TYPE_NEARLINK;
+    audioCoreService->audioActiveDevice_.currentActiveInputDeviceMap_[-1].deviceType_ = DEVICE_TYPE_NEARLINK;
     insertListCount = GetData<uint32_t>() % insertList.size();
-    audioCoreService->audioActiveDevice_.currentActiveInputDevice_.macAddress_ = insertList[insertListCount];
-    
+    audioCoreService->audioActiveDevice_.currentActiveInputDeviceMap_[-1].macAddress_ = insertList[insertListCount];
     audioCoreService->ResetNearlinkDeviceState(deviceDesc);
 }
 
