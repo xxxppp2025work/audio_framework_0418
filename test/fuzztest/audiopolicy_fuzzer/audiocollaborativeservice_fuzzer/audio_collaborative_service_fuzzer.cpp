@@ -62,6 +62,24 @@ void AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest(FuzzedDat
     audioCollaborativeService.IsCollaborativePlaybackSupported();
 }
 
+void AudioCollaborativeServiceIsCollaborativePlaybackSupportedForDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    if (selectedAudioDevice == nullptr) {
+        AUDIO_ERR_LOG("selectedAudioDevice is nullptr");
+        return;
+    }
+    selectedAudioDevice->macAddress_ = "8C-32-23-23-6C-12";
+    std::vector<std::string> applyVec;
+    EffectChain effectChain(BLUETOOTH_EFFECT_CHAIN_NAME, applyVec, AUDIO_COLLABORATIVE_SERVICE_LABEL);
+    std::vector<EffectChain> effectChains;
+    effectChains.push_back(effectChain);
+    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
+    audioCollaborativeService.Init(effectChains);
+    audioCollaborativeService.IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice);
+}
+
 void AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
@@ -116,6 +134,7 @@ void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
     AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest,
+    AudioCollaborativeServiceIsCollaborativePlaybackSupportedForDeviceFuzzTest,
     AudioCollaborativeServiceUpdateCurrentDeviceFuzzTest,
     AudioCollaborativeServiceSetCollaborativePlaybackEnabledForDeviceFuzzTest,
     AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest,
