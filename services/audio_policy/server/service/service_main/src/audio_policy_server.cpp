@@ -5840,15 +5840,17 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
         "MANAGE_AUDIO_CONFIG_PERMISSION permission check failed");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
         ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(IsVolumeTypeValid(streamType), ERR_NOT_SUPPORTED,
+        "streamType:%{public}d not supported", streamType);
 
-    int32_t volumeDegreeMin = -1;
-    GetMinVolumeDegree(streamTypeIn, static_cast<int32_t>(DEVICE_TYPE_NONE), volumeDegreeMin);
-    CHECK_AND_RETURN_RET_LOG(volumeDegree >= volumeDegreeMin && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
-        "volumeDegree:%{public}d not in range:[%{public}d, %{public}d]",
-        volumeDegree, volumeDegreeMin, MAX_VOLUME_DEGREE);
-
-    if (!IsVolumeTypeValid(streamType)) {
-        return ERR_NOT_SUPPORTED;
+    std::vector<AudioStreamType> streamTypes = (streamType == STREAM_ALL) ?
+        GET_STREAM_ALL_VOLUME_TYPES : std::vector<AudioStreamType>({streamType});
+    for (auto audioStreamType : streamTypes) {
+        int32_t volumeDegreeMin = -1;
+        GetMinVolumeDegree(streamTypeIn, static_cast<int32_t>(DEVICE_TYPE_NONE), volumeDegreeMin);
+        CHECK_AND_RETURN_RET_LOG(volumeDegree >= volumeDegreeMin && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
+            "volumeDegree:%{public}d not in range:[%{public}d, %{public}d]",
+            volumeDegree, volumeDegreeMin, MAX_VOLUME_DEGREE);
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -5863,7 +5865,7 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
             VolumeUtils::GetVolumeTypeFromStreamType(streamType),
             {volumeLevel, volumeDegree, volumeLevelMax}, flag);
     }
-    VolumeUpdateOption info = { flag, false, uid, volumeDegree };
+    VolumeUpdateOption info = { flag, false, zoneId, volumeDegree };
     int32_t ret = SetSystemVolumeLevelInternal(streamType, volumeLevel, zoneId, info);
     return ret;
 }
