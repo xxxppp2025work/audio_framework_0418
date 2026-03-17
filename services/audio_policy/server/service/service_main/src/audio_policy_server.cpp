@@ -864,7 +864,7 @@ bool AudioPolicyServer::IsVolumeTypeValid(AudioStreamType streamType)
     switch (streamType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
+        case STREAM_NOTIFICATION: // SystemAPI
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -2543,10 +2543,39 @@ int32_t AudioPolicyServer::SetRingerModeInternal(AudioRingerMode inputRingerMode
         }
     }
 
+    UpdateNotificationMuteForRingerMode(ringerMode);
+
     if (audioPolicyServerHandler_ != nullptr) {
         audioPolicyServerHandler_->SendRingerModeUpdatedCallback(ringerMode);
     }
     return ret;
+}
+
+int32_t AudioPolicyServer::UpdateNotificationMuteForRingerMode(AudioRingerMode ringerMode)
+{
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
+    bool mute = GetStreamMuteInternal(STREAM_NOTIFICATION, zoneId);
+    switch (ringerMode) {
+        case: RINGER_MODE_SILENT:
+        case: RINGER_MODE_VIBRATE:
+            if (!mute) {
+                // mute notification for silent or vibrate mode
+                
+            }
+            break;
+        case: RINGER_MODE_NORMAL:
+            // unmute notification for silent or vibrate mode if needed.
+            break;
+        default:
+            break;
+    }
+    return SUCCESS;
+    if (audioVolumeManager_.GetMuteNotificationForRingerModeFlag()) {
+
+    }
+
+    SetMuteNotificationForRingerModeFlag()
+    GetMuteNotificationForRingerModeFlag()
 }
 
 #ifdef FEATURE_DTMF_TONE

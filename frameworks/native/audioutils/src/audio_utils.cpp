@@ -1857,10 +1857,11 @@ std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::defaultVolumeM
 
     {STREAM_RING, STREAM_RING},
     {STREAM_SYSTEM, STREAM_RING},
-    {STREAM_NOTIFICATION, STREAM_RING},
     {STREAM_SYSTEM_ENFORCED, STREAM_RING},
     {STREAM_DTMF, STREAM_RING},
     {STREAM_VOICE_RING, STREAM_RING},
+
+    {STREAM_NOTIFICATION, STREAM_NOTIFICATION},
 
     {STREAM_MUSIC, STREAM_MUSIC},
     {STREAM_MEDIA, STREAM_MUSIC},
@@ -2111,7 +2112,7 @@ AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamType(AudioStreamType streamT
     return STREAM_MUSIC;
 }
 
-AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsage)
+AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsage) // stream type
 {
     auto it = streamUsageMap_.find(streamUsage);
     if (it != streamUsageMap_.end()) {
