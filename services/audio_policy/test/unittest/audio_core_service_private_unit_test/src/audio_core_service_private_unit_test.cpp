@@ -76,6 +76,26 @@ static void MakeDeviceInfoMap(AudioPolicyConfigData &configData, std::shared_ptr
     AudioPolicyConfigData::GetInstance().UpdateDynamicStreamProps("remote", "offload_distributed_output", streamProps);
 }
 
+static void MakeUidCheckDeviceInfoMap(AudioPolicyConfigData &configData, AudioFlag routerFlag, bool needUidOffloadCheck)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+    configData.Reorganize();
+
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    ASSERT_NE(info, nullptr);
+    info->role_ = PIPE_ROLE_OUTPUT;
+    info->needUidOffloadCheck_ = needUidOffloadCheck;
+
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = std::make_shared<AdapterDeviceInfo>();
+    ASSERT_NE(deviceInfo, nullptr);
+    deviceInfo->supportPipeMap_.insert({routerFlag, info});
+
+    std::set<std::shared_ptr<AdapterDeviceInfo>> deviceInfoSet = {deviceInfo};
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap[deviceKey] = deviceInfoSet;
+}
+
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_001
@@ -2296,6 +2316,184 @@ HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_004, TestSize.Leve
     bool isSupportLowPower = audioCoreService->IsStreamSupportLowpower(streamDesc);
     AUDIO_INFO_LOG("AudioCoreServicePrivateTest IsStreamSupportLower_004 end");
     EXPECT_EQ(isSupportLowPower, false);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: OffloadAllowedForUid_001
+ * @tc.desc  : Test AudioCoreService::SetOffloadAllowedForUid and IsOffloadAllowedForUid
+ */
+HWTEST_F(AudioCoreServicePrivateTest, OffloadAllowedForUid_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    constexpr uint32_t TEST_UID = 1905;
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), false);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(TEST_UID, true), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), true);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(TEST_UID, false), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), false);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: NeedUidCheckForOffloadPipe_001
+ * @tc.desc  : Test AudioPolicyConfigManager::NeedUidCheckForOffloadPipe with combined lowpower flag
+ */
+HWTEST_F(AudioCoreServicePrivateTest, NeedUidCheckForOffloadPipe_001, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData,
+        static_cast<AudioFlag>(AUDIO_OUTPUT_FLAG_LOWPOWER | AUDIO_OUTPUT_FLAG_DIRECT), true);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    bool needUidCheck = AudioPolicyConfigManager::GetInstance().NeedUidCheckForOffloadPipe(streamDesc);
+    EXPECT_EQ(needUidCheck, true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_001
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns true when uid check is not needed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_001, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, false);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200100), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_002
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns false when uid is not allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_002, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200100), false);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_003
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns true when uid is allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_003, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(200101, true), SUCCESS);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200101), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: IsStreamSupportLowpower_005
+ * @tc.desc  : Test AudioCoreService::IsStreamSupportLowpower returns false when uid is not allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_005, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->callerUid_ = 200100;
+
+    EXPECT_EQ(audioCoreService->IsStreamSupportLowpower(streamDesc), false);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: IsStreamSupportLowpower_006
+ * @tc.desc  : Test AudioCoreService::IsStreamSupportLowpower returns true when uid is allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_006, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->callerUid_ = 200101;
+
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(streamDesc->callerUid_, true), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsStreamSupportLowpower(streamDesc), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
 }
 
 /**
