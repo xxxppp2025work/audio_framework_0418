@@ -345,5 +345,10 @@ int32_t AudioRouterSelectStrategy::ErasePreferredDeviceByType(const PreferredTyp
     return SUCCESS;
 }
 
+void AudioRouterSelectStrategy::SetBtConnecting(bool flag)
+{
+    isBTReconnecting_ = flag;
+}
+
 }
 } 

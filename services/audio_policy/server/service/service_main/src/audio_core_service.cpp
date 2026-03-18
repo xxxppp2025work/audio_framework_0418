@@ -1800,10 +1800,11 @@ void AudioCoreService::RegisterBluetoothListener()
     isBtListenerRegistered = true;
     isBtCrashed = false;
     RegisterBluetoothDeathCallback();
-    AudioPolicyUtils::GetInstance().SetBtConnecting(true);
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    strategy->SetBtConnecting(true);
     Bluetooth::AudioA2dpManager::CheckA2dpDeviceReconnect();
     Bluetooth::AudioHfpManager::CheckHfpDeviceReconnect();
-    AudioPolicyUtils::GetInstance().SetBtConnecting(false);
+    strategy->SetBtConnecting(false);
 #endif
 }
 
