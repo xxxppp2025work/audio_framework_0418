@@ -1234,7 +1234,7 @@ void AudioAdapterManager::UpdateVolumeForStreams()
         CHECK_AND_CONTINUE(desc != nullptr);
         CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
         CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != HILINK_MODE);
-        RedirectVolumeType(streamDesc, volumeType);
+        RedirectVolumeType(streamDesc, volumeType); // for STREAM_VOICE_ASSISTANT
         for (auto &tempDesc : streamDesc->newDeviceDescs_) {
             CHECK_AND_CONTINUE(tempDesc != nullptr);
             auto target = std::make_pair(tempDesc->GetName(), volumeType);
@@ -3101,11 +3101,6 @@ float AudioAdapterManager::CalculateVolumeDbNonlinearExt(AudioStreamType streamT
 {
     float dbValue = 0.0f;
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    if (volumeType == STREAM_NOTIFICATION) {
-        // to do: add the volume config of notification
-        AUDIO_INFO_LOG("volumeType == STREAM_NOTIFICATION. Use the volume config of ringtone");
-        volumeType = STREAM_RING;
-    }
     int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType, deviceType);
     int32_t volumeLevelMin = GetMinVolumeLevel(volumeType, deviceType);
     CHECK_AND_RETURN_RET_LOG(volumeLevelMax >= MIN_VOLUME_LEVEL && volumeLevelMin >= MIN_VOLUME_LEVEL,
@@ -3197,10 +3192,17 @@ void AudioAdapterManager::GetVolumePoints(AudioVolumeType streamType, DeviceVolu
 {
     auto streamVolInfo = streamVolumeInfos_.find(streamType);
     if (streamVolInfo == streamVolumeInfos_.end()) {
-        AUDIO_DEBUG_LOG("Cannot find stream type %{public}d and try to use STREAM_MUSIC", streamType);
-        streamVolInfo = streamVolumeInfos_.find(STREAM_MUSIC);
+        // Failed to find the volume config in streamVolumeInfos_
+        if (streamType == STREAM_NOTIFICATION) {
+            // Failed to find the config of notification. Use the config of ringtone.
+            AUDIO_INFO_LOG("streamType == STREAM_NOTIFICATION. Use the volume config of ringtone");
+            streamVolInfo = streamVolumeInfos_.find(STREAM_MUSIC);
+        } else {
+            AUDIO_DEBUG_LOG("Cannot find stream type %{public}d and try to use STREAM_MUSIC", streamType);
+            streamVolInfo = streamVolumeInfos_.find(STREAM_MUSIC);
+        }
         CHECK_AND_RETURN_LOG(streamVolInfo != streamVolumeInfos_.end(),
-            "Cannot find stream type STREAM_MUSIC");
+            "Cannot find the alternative alternative configuration!");
     }
     auto deviceVolInfo = streamVolInfo->second->deviceVolumeInfos.find(deviceType);
     if (deviceVolInfo == streamVolInfo->second->deviceVolumeInfos.end()) {
@@ -3718,7 +3720,7 @@ int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDev
         CHECK_AND_CONTINUE(VolumeUtils::GetVolumeTypeFromStreamUsage(streamDesc->rendererInfo_.streamUsage) ==
             VolumeUtils::GetVolumeTypeFromStreamType(newStreamType));
 
-        RedirectVolumeType(streamDesc, newStreamType); // for voice assistant
+        RedirectVolumeType(streamDesc, newStreamType); // for STREAM_VOICE_ASSISTANT
         for (auto &tempDesc : streamDesc->newDeviceDescs_) {
             CHECK_AND_CONTINUE(tempDesc != nullptr);
             auto target = std::make_pair(tempDesc->GetName(), newStreamType);
