@@ -864,7 +864,7 @@ bool AudioPolicyServer::IsVolumeTypeValid(AudioStreamType streamType)
     switch (streamType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION: // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -875,7 +875,7 @@ bool AudioPolicyServer::IsVolumeTypeValid(AudioStreamType streamType)
         case STREAM_NAVIGATION:
         case STREAM_ALL:
         case STREAM_VOICE_RING:
-        case STREAM_CAMCORDER:
+        case STREAM_CAMCORDER: // invalid
             result = true;
             break;
         default:
@@ -1382,11 +1382,12 @@ int32_t AudioPolicyServer::GetSystemVolumeLevelNoMuteState(AudioStreamType strea
 
 int32_t AudioPolicyServer::GetSystemVolumeLevelInternal(AudioStreamType streamType, int32_t zoneId)
 {
+    AUDIO_INFO_LOG("GetVolume streamType[%{public}d], zoneId[%{public}d]", streamType, zoneId);
     if (streamType == STREAM_ALL) {
         streamType = STREAM_MUSIC;
     }
     int32_t volumeLevel =  audioVolumeManager_.GetSystemVolumeLevel(streamType, zoneId);
-    AUDIO_DEBUG_LOG("GetVolume streamType[%{public}d],volumeLevel[%{public}d]", streamType, volumeLevel);
+    AUDIO_INFO_LOG("GetVolume streamType[%{public}d],volumeLevel[%{public}d]", streamType, volumeLevel);
     return volumeLevel;
 }
 
@@ -1647,8 +1648,8 @@ int32_t AudioPolicyServer::SetSingleStreamMute(AudioStreamType streamType, bool 
 {
     bool updateRingerMode = false;
     int32_t previousVolume = GetSystemVolumeLevelInternal(streamType, zoneId);
-    if ((streamType == AudioStreamType::STREAM_RING || streamType == AudioStreamType::STREAM_VOICE_RING) &&
-        VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioStreamType::STREAM_RING) {
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioVolumeType::STREAM_RING ||
+        VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioVolumeType::STREAM_NOTIFICATION) {
         // Check whether the currentRingerMode is suitable for the ringtone mute state.
         AudioRingerMode currentRingerMode = audioPolicyManager_.GetRingerMode();
         if ((currentRingerMode == RINGER_MODE_NORMAL && mute) || (currentRingerMode != RINGER_MODE_NORMAL && !mute)) {
@@ -1679,15 +1680,17 @@ int32_t AudioPolicyServer::SetSingleStreamMute(AudioStreamType streamType, bool 
     }
     ProcUpdateRingerModeForMute(updateRingerMode, mute);
     SendMuteKeyEventCbWithUpdateUiOrNot(streamType, isUpdateUi, zoneId, previousVolume);
-    UpdateSystemMuteStateAccordingMusicState(streamType, mute, isUpdateUi);
+    UpdateSystemMuteStateAccordingMusicState(streamType, mute, isUpdateUi); // for PC
     return SUCCESS;
 }
 
 void AudioPolicyServer::ProcUpdateRingerModeForMute(bool updateRingerMode, bool mute)
 {
     if (updateRingerMode) {
-        AudioRingerMode ringerMode = mute ? (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT) :
-            RINGER_MODE_NORMAL;
+        bool ringtoneMute = GetStreamMuteInternal(STREAM_RING);
+        bool notificationMute = GetStreamMuteInternal(STREAM_NOTIFICATION);
+        AudioRingerMode ringerMode = (!ringtoneMute || !notificationMute) ?
+            RINGER_MODE_NORMAL : (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT);
         if (!supportVibrator_) {
             AUDIO_INFO_LOG("The device does not support vibration");
         }
@@ -1858,9 +1861,12 @@ void AudioPolicyServer::UpdateMuteStateAccordingToVolLevel(const VolInfoForUpdat
 
 void AudioPolicyServer::ProcUpdateRingerMode()
 {
+    // At this point, the SetSystemVolumeLevel function has been executed.
+    // But the UpdateMuteStateAccordingToVolLevel function has not yet been executed.
     int32_t curRingVolumeLevel = GetSystemVolumeLevelNoMuteState(STREAM_RING);
-    AudioRingerMode ringerMode = (curRingVolumeLevel > 0) ? RINGER_MODE_NORMAL :
-        (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT);
+    int32_t curNotificationVolumeLevel = GetSystemVolumeLevelNoMuteState(STREAM_NOTIFICATION);
+    AudioRingerMode ringerMode = (curRingVolumeLevel > 0 || curNotificationVolumeLevel > 0) ?
+        RINGER_MODE_NORMAL : (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT);
     if (!supportVibrator_) {
         AUDIO_INFO_LOG("The device does not support vibration");
     }
@@ -1895,8 +1901,8 @@ int32_t AudioPolicyServer::SetSingleStreamVolume(AudioStreamType streamType, int
     int32_t zoneId = option.zoneId;
 
     bool updateRingerMode = false;
-    if ((streamType == AudioStreamType::STREAM_RING || streamType == AudioStreamType::STREAM_VOICE_RING) &&
-        VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioStreamType::STREAM_RING) {
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioVolumeType::STREAM_RING ||
+        VolumeUtils::GetVolumeTypeFromStreamType(streamType) == AudioVolumeType::STREAM_NOTIFICATION) {
         // Check whether the currentRingerMode is suitable for the ringtone volume level.
         AudioRingerMode currentRingerMode = audioPolicyManager_.GetRingerMode();
         if ((currentRingerMode == RINGER_MODE_NORMAL && volumeLevel == 0) ||
@@ -1967,11 +1973,12 @@ int32_t AudioPolicyServer::GetStreamMute(int32_t streamTypeIn, bool &mute)
 
 bool AudioPolicyServer::GetStreamMuteInternal(AudioStreamType streamType, int32_t zoneId)
 {
+    AUDIO_INFO_LOG("GetMute streamType[%{public}d], zoneId[%{public}d]", streamType, zoneId);
     if (streamType == STREAM_ALL) {
         streamType = STREAM_MUSIC;
     }
     bool isMuted = audioVolumeManager_.GetStreamMute(streamType, zoneId);
-    AUDIO_DEBUG_LOG("GetMute streamType[%{public}d],mute[%{public}d]", streamType, isMuted);
+    AUDIO_INFO_LOG("GetMute streamType[%{public}d],mute[%{public}d]", streamType, isMuted);
     return isMuted;
 }
 
@@ -2532,50 +2539,14 @@ int32_t AudioPolicyServer::SetRingerModeInternal(AudioRingerMode inputRingerMode
     if (!hasUpdatedVolume) {
         // need to set volume according to ringermode
         bool muteState = (ringerMode == RINGER_MODE_NORMAL) ? false : true;
-        AudioInterrupt audioInterrupt;
-        int32_t zoneID = 0;
-        GetSessionInfoInFocus(audioInterrupt, zoneID);
-        audioVolumeManager_.SetStreamMute(STREAM_RING, muteState, audioInterrupt.streamUsage);
-        if (!muteState && GetSystemVolumeLevelInternal(STREAM_RING) == 0) {
-            // if mute state is false but volume is 0, set volume to 1. Send volumeChange callback.
-            VolumeUpdateOption info = { false };
-            SetSystemVolumeLevelInternal(STREAM_RING, 1, DEFAULT_ZONE_ID, info);
-        }
+        SetStreamMuteInternal(STREAM_RING, muteState);
+        SetStreamMuteInternal(STREAM_NOTIFICATION, muteState);
     }
-
-    UpdateNotificationMuteForRingerMode(ringerMode);
 
     if (audioPolicyServerHandler_ != nullptr) {
         audioPolicyServerHandler_->SendRingerModeUpdatedCallback(ringerMode);
     }
     return ret;
-}
-
-int32_t AudioPolicyServer::UpdateNotificationMuteForRingerMode(AudioRingerMode ringerMode)
-{
-    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
-    bool mute = GetStreamMuteInternal(STREAM_NOTIFICATION, zoneId);
-    switch (ringerMode) {
-        case: RINGER_MODE_SILENT:
-        case: RINGER_MODE_VIBRATE:
-            if (!mute) {
-                // mute notification for silent or vibrate mode
-                
-            }
-            break;
-        case: RINGER_MODE_NORMAL:
-            // unmute notification for silent or vibrate mode if needed.
-            break;
-        default:
-            break;
-    }
-    return SUCCESS;
-    if (audioVolumeManager_.GetMuteNotificationForRingerModeFlag()) {
-
-    }
-
-    SetMuteNotificationForRingerModeFlag()
-    GetMuteNotificationForRingerModeFlag()
 }
 
 #ifdef FEATURE_DTMF_TONE
