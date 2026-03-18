@@ -206,7 +206,7 @@ public:
     int32_t PeekAudioData(
         const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo) override;
 
-    void UpdateCollaborativeProductId(const std::string &productId) override;
+    int32_t UpdateCollaborativeProductId(const std::string &productId) override;
     void LoadCollaborationConfig() override;
     void HandleBypassSpatializationForStereo(bool bypass) override;
     int32_t SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute) override;
