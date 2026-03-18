@@ -65,8 +65,9 @@ int32_t AudioGroupManager::SetVolume(AudioVolumeType volumeType, int32_t volume,
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
-        case STREAM_NOTIFICATION: // SystemAPI
-                break;
+            break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
@@ -104,7 +105,6 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION: // SystemAPI
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -112,6 +112,8 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
@@ -205,7 +207,7 @@ int32_t AudioGroupManager::SetMute(AudioVolumeType volumeType, bool mute, const 
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION: // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -240,7 +242,6 @@ int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION: // SystemAPI
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -248,6 +249,8 @@ int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
