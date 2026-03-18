@@ -2112,7 +2112,7 @@ AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamType(AudioStreamType streamT
     return STREAM_MUSIC;
 }
 
-AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsage) // stream type
+AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsage)
 {
     auto it = streamUsageMap_.find(streamUsage);
     if (it != streamUsageMap_.end()) {
