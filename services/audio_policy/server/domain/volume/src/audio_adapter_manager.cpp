@@ -567,6 +567,7 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, co
     SaveVolumeToDbAsync(desc, streamType, buffedVolume);
     SetRemoteVolumeForPassThroughDevice(desc, volumeLevel);
 
+    UpdateVolumeForDevice();
     return SetVolumeDbForDeviceInPipe(desc, streamType);
 }
 
@@ -831,7 +832,19 @@ void AudioAdapterManager::SetOffloadVolume(AudioStreamType streamType, float vol
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter)
+void AudioAdapterManager::SendOffloadVolume(uint32_t paIndex, AudioVolumeType volumeType, const std::string &networkId)
+{
+    if (!(paIndexSessionMap_.count(paIndex) || volumeType == STREAM_MUSIC || volumeType == STREAM_SPEECH)) {
+        return;
+    }
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    volume = AudioVolume::GetInstance()->GetVolume(paIndex, volumeType, networkId, &volumes);
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    // 设置offload音量，将参数中的deviceClass替换为paIndex,需联合引擎修改
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter, uint32_t paIndex)
 {
     if (sessionId < MIN_STREAMID || sessionId > MAX_STREAMID) {
         AUDIO_PRERELEASE_LOGE("set sessionId[%{public}d] error", sessionId);
@@ -839,12 +852,14 @@ void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter
         AUDIO_PRERELEASE_LOGI("set sessionId[%{public}d]", sessionId);
     }
     offloadSessionID_[offloadAdapter] = sessionId;
+    sessionPaIndexMap_[sessionId] = paIndex;
 }
 
 void AudioAdapterManager::ResetOffloadSessionId(OffloadAdapter offloadAdapter)
 {
     if (offloadSessionID_[offloadAdapter].has_value()) {
         AUDIO_PRERELEASE_LOGI("reset offload sessionId[%{public}d]", offloadSessionID_[offloadAdapter].value());
+        sessionPaIndexMap_.erase(offloadSessionID_[offloadAdapter].value());
         offloadSessionID_[offloadAdapter].reset();
     }
 }
@@ -1250,6 +1265,54 @@ void AudioAdapterManager::UpdateVolumeForStreams()
         }
     }
     AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
+}
+
+void AudioAdapterManager::UpdateVolumeForDevice()
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    for (const auto &pipe : pipeList) {
+        UpdateVolumeForPipe(pipe);
+    }
+}
+
+void AudioAdapterManager::UpdateVolumeForPipe(std::shared_ptr<AudioPipeInfo> &pipe)
+{
+    CHECK_AND_RETURN_LOG(pipe != nullptr, "pipe is null");
+    auto streamDesc = pipe->streamDescriptors_.front();
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is null");
+    std::shared_ptr<AudioDeviceDescriptor> device = streamDesc->newDeviceDescs_.front();
+    for (auto volumeType : BASE_VOLUME_TYPE_LIST) {
+        int32_t muteFactor = GetStreamMuteInternal(device, volumeType) ? 0 : 1;
+        int32_t volumeLevel = GetStreamVolumeInternal(device, volumeType) * muteFactor;
+        int32_t volumeDegree = GetStreamVolumeDegreeInternal(device, volumeType) * muteFactor;
+        float volumeDb = volumeAdjustZoneId_ == 0 ? CalculateVolumeDbByDegree(deviceType, volumeType, volumeDegree) :
+        CalculateVolumeDbNonlinear(volumeType, deviceType, volumeLevel);
+        if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
+            volumeDb = 1.0f;
+        }
+        DepressVolume(volumeDb, volumeLevel, streamType, device);
+        SetSystemVolumeToEffect(device, streamType);
+        SetPipeVolume(pipe->paIndex_, streamType, volumeDb);
+
+        bool isMuted = GetStreamMuteInternal(device, volumeType);
+        isMuted = VolumeUtils::IsVolumeFixEnable() ? false : isMuted;
+        volumeLevel = GetStreamVolumeInternal(device, volumeType) * muteFactor;
+        if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP && IsAbsVolumeScene() && volumeType == STREAM_MUSIC) {
+            isMuted = IsAbsVolumeMute();
+            volumeLevel = GetStreamVolumeInternal(device, volumeType) * (isMuted ? 0 : 1);
+            volumeDb = isMuted ? 0.0f : 0.63957f; // 0.63957 = -4dB
+        }
+        auto audioVolume = AudioVolume::GetInstance();
+        CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null");
+        PipeVolume pipeVolume(pipe->paIndex_, volumeType, volumeDb, volumeLevel, isMuted);
+        audioVolume->SetPipeVolume(pipeVolume);
+        AUDIO_INFO_LOG("pipeName:%{public}s streamType:%{public}d volumeDb:%{public}f volumeLevel:%{public}d \
+            volumeDegree:%{public}d device:%{public}s",
+            pipe->adapterName_.c_str(), streamType, volumeDb, volumeLevel, volumeDegree, device->GetName().c_str());
+        
+        //set volume for offload
+        SendOffloadVolume(pipe->paIndex_, volumeType, device->networkId_);
+    }
 }
 
 void AudioAdapterManager::SaveSystemVolumeForSwitchDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
