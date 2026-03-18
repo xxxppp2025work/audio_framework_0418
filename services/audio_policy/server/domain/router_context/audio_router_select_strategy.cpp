@@ -23,6 +23,8 @@
 #include "audio_router_infra.h"
 #include "audio_device_manager.h"
 #include "audio_policy_log.h"
+#include "audio_policy_utils.h"
+#include "media_monitor_manager.h"
 #include <algorithm>
 
 namespace OHOS {
@@ -31,7 +33,10 @@ namespace AudioStandard {
 std::shared_ptr<AudioRouterSelectStrategy> AudioRouterSelectStrategy::GetInstance()
 {
     // 这儿要根据配置以及是否PC模式决定走独立还是跟随策略todo
-    return std::make_shared<AudioRouterFollowStrategy>();
+    static std::shared_ptr<AudioRouterSelectStrategy> instance = IsPCMode() ?
+        std::static_pointer_cast<AudioRouterSelectStrategy>(std::make_shared<AudioRouterIndependentStrategy>()) :
+        std::static_pointer_cast<AudioRouterSelectStrategy>(std::make_shared<AudioRouterFollowStrategy>());
+    return instance;
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::ConvertSimpleToDevice(
@@ -268,6 +273,76 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterSelectStrategy::G
 
     AudioRouterInfra::GetInstance().Unlock();
     return devices;
+}
+
+int32_t AudioRouterSelectStrategy::SetPreferredDevice(const PreferredType preferredType,
+    const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid, const std::string caller)
+{
+    auto audioRouterSelectStategy = GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioRouterSelectStategy != nullptr, ERR_INVALID_PARAM,
+        "audioRouterSelectStategy is nullptr");
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is nullptr");
+    int32_t ret = SUCCESS;
+    uint32_t streamId = 0;
+    // bool mediaControllerFlag = AudioPolicyUtils::GetInstance().IsSelectedByMediaController();
+    switch (preferredType) {
+        case AUDIO_MEDIA_RENDER:
+            audioRouterSelectStategy->SetMediaOutputDevice(uid, streamId, desc);
+            break;
+        case AUDIO_CALL_RENDER:
+            audioRouterSelectStategy->SetCallOutputDevice(uid, streamId, desc);
+            break;
+        case AUDIO_CALL_CAPTURE:
+            audioRouterSelectStategy->SetCallInputDevice(uid, streamId, desc);
+            break;
+        case AUDIO_RECORD_CAPTURE:
+            // {
+            //     RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
+            //     AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
+            //         UpdateType::SYSTEM_SELECT, info, mediaControllerFlag);
+            // }
+            // CHECK_AND_BREAK_LOG(!mediaControllerFlag, "selected by media controller");
+            audioRouterSelectStategy->SetMediaInputDevice(uid, streamId, desc);
+            break;
+        case AUDIO_RING_RENDER:
+        case AUDIO_TONE_RENDER:
+            AUDIO_WARNING_LOG("preferredType:%{public}d, not supported", preferredType);
+            ret = ERR_INVALID_PARAM;
+            break;
+        case AUDIO_RECOGNITION_CAPTURE:
+            audioRouterSelectStategy->SetRecognitionInputDevice(uid, streamId, desc);
+            break;
+        default:
+            AUDIO_ERR_LOG("invalid preferredType: %{public}d", preferredType);
+            ret = ERR_INVALID_PARAM;
+            break;
+    }
+    if (desc->deviceType_ == DEVICE_TYPE_NONE) {
+        audioRouterSelectStategy->ErasePreferredDeviceByType(preferredType);
+    }
+    if (ret != SUCCESS) {
+        HILOG_COMM_INFO("[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d",
+            preferredType, ret);
+        return ret;
+    }
+
+    // To do: Remove dependencies
+    AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
+    return ret;
+}
+
+int32_t AudioRouterSelectStrategy::ErasePreferredDeviceByType(const PreferredType preferredType)
+{
+    if (isBTReconnecting_) {
+        return SUCCESS;
+    }
+    auto type = static_cast<Media::MediaMonitor::PreferredType>(preferredType);
+    int32_t ret = Media::MediaMonitor::MediaMonitorManager::GetInstance().ErasePreferredDeviceByType(type);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("Erase preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
+        return ERROR;
+    }
+    return SUCCESS;
 }
 
 }

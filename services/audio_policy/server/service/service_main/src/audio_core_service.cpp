@@ -30,6 +30,7 @@
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
 #include "i_hpae_manager.h"
+#include "audio_router_select_strategy.h"
 
 namespace {
     #include "v6_0/iaudio_manager.h"
@@ -1296,12 +1297,15 @@ int32_t AudioCoreService::SetSessionDefaultOutputDevice(
                 break;
             }
         }
+
         if (currentSessionID &&
             (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
                 changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
                 changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION)) {
             CHECK_AND_CONTINUE(!skipForce);
-            AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+            auto strategy = AudioRouterSelectStrategy::GetInstance();
+            CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
+            strategy->SetPreferredDevice(AUDIO_CALL_RENDER,
                 std::make_shared<AudioDeviceDescriptor>(), changeInfo->clientUID, "SetDefaultOutputDevice");
             forceFetch = true;
         }

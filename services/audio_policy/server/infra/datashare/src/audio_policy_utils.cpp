@@ -140,59 +140,6 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyUtils::GetAvailab
     return audioDeviceDescriptors;
 }
 
-int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
-    const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid, const std::string caller)
-{
-    if (desc == nullptr) {
-        AUDIO_ERR_LOG("desc is null");
-        return ERR_INVALID_PARAM;
-    }
-    int32_t ret = SUCCESS;
-    bool mediaControllerFlag = IsSelectedByMediaController();
-    switch (preferredType) {
-        case AUDIO_MEDIA_RENDER:
-            audioStateManager_.SetPreferredMediaRenderDevice(desc);
-            break;
-        case AUDIO_CALL_RENDER:
-            audioStateManager_.SetPreferredCallRenderDevice(desc, uid, caller);
-            break;
-        case AUDIO_CALL_CAPTURE:
-            audioStateManager_.SetPreferredCallCaptureDevice(desc);
-            break;
-        case AUDIO_RECORD_CAPTURE:
-            {
-                RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
-                AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
-                    UpdateType::SYSTEM_SELECT, info, mediaControllerFlag);
-            }
-            CHECK_AND_BREAK_LOG(!mediaControllerFlag, "selected by media controller");
-            audioStateManager_.SetPreferredRecordCaptureDevice(desc);
-            break;
-        case AUDIO_RING_RENDER:
-        case AUDIO_TONE_RENDER:
-            AUDIO_WARNING_LOG("preferredType:%{public}d, not supported", preferredType);
-            ret = ERR_INVALID_PARAM;
-            break;
-        case AUDIO_RECOGNITION_CAPTURE:
-            audioStateManager_.SetPreferredRecognitionCaptureDevice(desc);
-            break;
-        default:
-            AUDIO_ERR_LOG("invalid preferredType: %{public}d", preferredType);
-            ret = ERR_INVALID_PARAM;
-            break;
-    }
-    if (desc->deviceType_ == DEVICE_TYPE_NONE) {
-        ErasePreferredDeviceByType(preferredType);
-    }
-    if (ret != SUCCESS) {
-        HILOG_COMM_INFO("[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d",
-            preferredType, ret);
-        return ret;
-    }
-    AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
-    return ret;
-}
-
 bool AudioPolicyUtils::IsSelectedByMediaController()
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -202,25 +149,6 @@ bool AudioPolicyUtils::IsSelectedByMediaController()
     bool ret = false;
     audioClientInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
     return ret;
-}
-
-int32_t AudioPolicyUtils::ErasePreferredDeviceByType(const PreferredType preferredType)
-{
-    if (isBTReconnecting_) {
-        return SUCCESS;
-    }
-    auto type = static_cast<Media::MediaMonitor::PreferredType>(preferredType);
-    int32_t ret = Media::MediaMonitor::MediaMonitorManager::GetInstance().ErasePreferredDeviceByType(type);
-    if (ret != SUCCESS) {
-        AUDIO_ERR_LOG("Erase preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
-        return ERROR;
-    }
-    return SUCCESS;
-}
-
-void AudioPolicyUtils::SetBtConnecting(bool flag)
-{
-    isBTReconnecting_ = flag;
 }
 
 void AudioPolicyUtils::ClearScoDeviceSuspendState(std::string macAddress)

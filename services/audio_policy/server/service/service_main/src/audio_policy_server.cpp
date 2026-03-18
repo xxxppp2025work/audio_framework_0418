@@ -46,6 +46,7 @@
 #include "va_device_manager.h"
 #include "standalone_mode_manager.h"
 #include "audio_injector_policy.h"
+#include "audio_router_select_strategy.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -4979,7 +4980,9 @@ int32_t AudioPolicyServer::SetPreferredDevice(int32_t preferredTypeIn,
         AUDIO_ERR_LOG("No permission");
         return ERROR;
     }
-    return audioPolicyUtils_.SetPreferredDevice(preferredType, desc, uid, "SetPreferredDevice");
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
+    return strategy->SetPreferredDevice(preferredType, desc, uid, "SetPreferredDevice");
 }
 
 int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId, int32_t deviceType,
@@ -5007,11 +5010,13 @@ int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId,
     CHECK_AND_RETURN_RET_LOG(newCallDescriptor != nullptr, ERROR, "newCallDescriptor is nullptr");
 
     DeviceType deviceTypeEnum = static_cast<DeviceType>(deviceType);
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (networkId == newMediaDescriptor->networkId_ && deviceTypeEnum == newMediaDescriptor->deviceType_) {
-        audioPolicyUtils_.SetPreferredDevice(AUDIO_MEDIA_RENDER, std::make_shared<AudioDeviceDescriptor>());
+        strategy->SetPreferredDevice(AUDIO_MEDIA_RENDER, std::make_shared<AudioDeviceDescriptor>());
     }
     if (networkId == newCallDescriptor->networkId_ && deviceTypeEnum == newCallDescriptor->deviceType_) {
-        audioPolicyUtils_.SetPreferredDevice(AUDIO_CALL_RENDER, std::make_shared<AudioDeviceDescriptor>(), SYSTEM_UID,
+        strategy->SetPreferredDevice(AUDIO_CALL_RENDER, std::make_shared<AudioDeviceDescriptor>(), SYSTEM_UID,
             "SetDeviceVolumeBehavior");
     }
     audioDeviceManager_.SetDeviceVolumeBehavior(networkId, deviceTypeEnum, volumeBehavior);

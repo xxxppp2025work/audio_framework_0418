@@ -25,6 +25,7 @@
 #include "audio_policy_utils.h"
 #include "audio_event_utils.h"
 #include "audio_core_service.h"
+#include "audio_router_select_strategy.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -63,13 +64,15 @@ static bool IsBtRecognition(const sptr<AudioCapturerFilter> &filter)
 static void SetPreferredDevice(AudioScene scene, SourceType srcType,
     const sptr<AudioCapturerFilter> &audioCapturerFilter, const shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
         srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE, desc);
+        strategy->SetPreferredDevice(AUDIO_CALL_CAPTURE, desc);
     } else if (IsBtRecognition(audioCapturerFilter)) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECOGNITION_CAPTURE, desc);
+        strategy->SetPreferredDevice(AUDIO_RECOGNITION_CAPTURE, desc);
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECORD_CAPTURE, desc);
+        strategy->SetPreferredDevice(AUDIO_RECORD_CAPTURE, desc);
     }
 }
 
@@ -342,10 +345,12 @@ int32_t AudioRecoveryDevice::SetRenderDeviceForUsage(StreamUsage streamUsage,
     CHECK_AND_RETURN_RET_LOG(descriptor != nullptr, ERR_INVALID_OPERATION, "Create device descriptor failed");
 
     auto callerUid = uid == -1 ? IPCSkeleton::GetCallingUid() : uid;
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (preferredType == AUDIO_CALL_RENDER) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType, descriptor, callerUid, "SelectOutputDevice");
+        strategy->SetPreferredDevice(preferredType, descriptor, callerUid, "SelectOutputDevice");
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType, descriptor);
+        strategy->SetPreferredDevice(preferredType, descriptor);
     }
     return SUCCESS;
 }
@@ -569,8 +574,10 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevicesInner(AudioDeviceUsage audioDev
     for (const auto &desc : deviceDescriptors) {
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
         ClearActiveHfpDevice(desc);
+        auto strategy = AudioRouterSelectStrategy::GetInstance();
+        CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
         if (userSelectedDevice != nullptr && desc->IsSameDeviceDesc(*userSelectedDevice)) {
-            AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType,
+            strategy->SetPreferredDevice(preferredType,
                 make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "ExcludeOutputDevices");
         }
         audioActiveDevice_.NotifyUserDisSelectionEventToBt(desc);
@@ -627,11 +634,13 @@ void AudioRecoveryDevice::SetCaptureDeviceForUsage(AudioScene scene, SourceType 
     std::shared_ptr<AudioDeviceDescriptor> desc)
 {
     AUDIO_INFO_LOG("Scene: %{public}d, srcType: %{public}d", scene, srcType);
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
         srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE, desc);
+        strategy->SetPreferredDevice(AUDIO_CALL_CAPTURE, desc);
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_RECORD_CAPTURE, desc);
+        strategy->SetPreferredDevice(AUDIO_RECORD_CAPTURE, desc);
     }
 }
 

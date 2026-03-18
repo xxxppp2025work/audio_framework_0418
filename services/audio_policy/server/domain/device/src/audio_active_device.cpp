@@ -38,6 +38,7 @@
 #include "sle_audio_device_manager.h"
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
+#include "audio_router_select_strategy.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -354,15 +355,17 @@ int32_t AudioActiveDevice::SetDeviceActive(DeviceType deviceType, bool active, c
         "Requested device not available %{public}d ", deviceType);
     int32_t ownerUid = AudioStateManager::GetAudioStateManager().GetAudioSceneOwnerUid();
     int32_t callerUid = AudioStateManager::GetAudioStateManager().GetPreferredUid(uid);
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (!active) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+        strategy->SetPreferredDevice(AUDIO_CALL_RENDER,
             std::make_shared<AudioDeviceDescriptor>(), uid, "SetDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
         HandleNegtiveBt(deviceType);
 #endif
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER, *itr, uid, "SetDeviceActive");
+        strategy->SetPreferredDevice(AUDIO_CALL_RENDER, *itr, uid, "SetDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
         HandleActiveBt(deviceType, (*itr)->macAddress_);
@@ -387,20 +390,22 @@ int32_t AudioActiveDevice::SetCallDeviceActive(DeviceType deviceType, bool activ
         "Requested device not available %{public}d ", deviceType);
     int32_t ownerUid = AudioStateManager::GetAudioStateManager().GetAudioSceneOwnerUid();
     int32_t callerUid = AudioStateManager::GetAudioStateManager().GetPreferredUid(uid);
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (active) {
         if (deviceType == DEVICE_TYPE_BLUETOOTH_SCO) {
             (*itr)->isEnable_ = true;
             audioDeviceManager_.UpdateDevicesListInfo(std::make_shared<AudioDeviceDescriptor>(**itr), ENABLE_UPDATE);
             AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(address);
         }
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+        strategy->SetPreferredDevice(AUDIO_CALL_RENDER,
             std::make_shared<AudioDeviceDescriptor>(**itr), uid, "SetCallDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
         HandleActiveBt(deviceType, (*itr)->macAddress_);
 #endif
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+        strategy->SetPreferredDevice(AUDIO_CALL_RENDER,
             std::make_shared<AudioDeviceDescriptor>(), uid, "SetCallDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);

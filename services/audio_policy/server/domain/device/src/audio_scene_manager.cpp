@@ -36,6 +36,7 @@
 #endif
 #include "audio_active_device.h"
 #include "sle_audio_device_manager.h"
+#include "audio_router_select_strategy.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -57,11 +58,13 @@ void AudioSceneManager::SetAudioScenePre(AudioScene audioScene, const int32_t ui
         audioScene_ = audioScene;
         newScene = audioScene;
     }
+    auto strategy = AudioRouterSelectStrategy::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr, ERR_OPERATION_FAILED, "AudioRouterSelectStrategy is null");
     if (oldScene != AUDIO_SCENE_DEFAULT && newScene == AUDIO_SCENE_DEFAULT) {
         if (oldScene != AUDIO_SCENE_RINGING || !VolumeUtils::IsPCVolumeEnable()) {
-            AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+            strategy->SetPreferredDevice(AUDIO_CALL_RENDER,
                 std::make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "SetAudioScenePre");
-            AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE,
+            strategy->SetPreferredDevice(AUDIO_CALL_CAPTURE,
                 std::make_shared<AudioDeviceDescriptor>());
             std::vector<shared_ptr<AudioDeviceDescriptor>> unexcludedDevices =
                 AudioStateManager::GetAudioStateManager().GetExcludedDevices(CALL_OUTPUT_DEVICES);

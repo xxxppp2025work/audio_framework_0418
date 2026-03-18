@@ -31,6 +31,9 @@ public:
     virtual ~AudioRouterSelectStrategy() = default;
 
     static std::shared_ptr<AudioRouterSelectStrategy> GetInstance();
+    static int32_t SetPreferredDevice(const PreferredType preferredType,
+        const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid = INVALID_UID,
+        const std::string caller = "");
 
     virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaInputDevice(int32_t uid, uint32_t streamId, 
         SourceType sourceType) = 0;
@@ -67,6 +70,8 @@ public:
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetCurrentInputDevice(int32_t uid);
 
+    void SetBtConnecting(bool flag);
+
 protected:
     std::shared_ptr<AudioDeviceDescriptor> ConvertSimpleToDevice(
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& simpleDesc);
@@ -87,6 +92,10 @@ protected:
         const std::shared_ptr<AudioDeviceDescriptor>& desc);
     std::shared_ptr<AudioDeviceDescriptor> GetFinalOutputDeviceForCall(
         const std::shared_ptr<AudioDeviceDescriptor>& desc);
+
+    int32_t ErasePreferredDeviceByType(const PreferredType preferredType);
+
+    bool isBTReconnecting_ = false;
 
 };
 

@@ -52,9 +52,6 @@ public:
         DeviceType deviceType, DeviceRole deviceRole, int32_t errorMsg, const std::string &errorDesc);
     std::string GetRemoteModuleName(std::string networkId, DeviceRole role);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAvailableDevicesInner(AudioDeviceUsage usage);
-    void SetBtConnecting(bool flag);
-    int32_t SetPreferredDevice(const PreferredType preferredType, const std::shared_ptr<AudioDeviceDescriptor> &desc,
-        const int32_t uid = INVALID_UID, const std::string caller = "");
     bool IsSelectedByMediaController();
     void ClearScoDeviceSuspendState(std::string macAddress = "");
     int64_t GetCurrentTimeMS();
@@ -107,13 +104,11 @@ private:
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
         audioConfigManager_(AudioPolicyConfigManager::GetInstance()) {}
     ~AudioPolicyUtils() {}
-    int32_t ErasePreferredDeviceByType(const PreferredType preferredType);
 public:
     static int32_t startDeviceId;
     static std::map<std::string, ClassType> portStrToEnum;
 private:
     std::mutex mutex_;
-    bool isBTReconnecting_ = false;
     bool isScoExcluded_ = false;
     DeviceType effectActiveDevice_ = DEVICE_TYPE_NONE;
     AudioStreamCollector& streamCollector_;
