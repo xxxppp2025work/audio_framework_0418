@@ -336,10 +336,8 @@ void AudioCoreService::Init()
     audioRecoveryDevice_.Init(audioA2dpOffloadManager_);
 
     audioDeviceStatus_.Init(audioA2dpOffloadManager_, audioPolicyServerHandler_);
-
     pipeManager_->Init();
     SetConfigParserFlag();
-
 
     // Register device status listener
     int32_t status = deviceStatusListener_->RegisterDeviceStatusListener();

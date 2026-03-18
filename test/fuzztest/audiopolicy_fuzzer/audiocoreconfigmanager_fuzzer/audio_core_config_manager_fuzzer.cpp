@@ -34,7 +34,7 @@ void UpdateAndClearStreamPropInfoFuzzTest(FuzzedDataProvider& fdp)
     std::list<std::string> supportDevices;
     supportDevices.push_back("supportDevices");
     AudioCoreConfigManager::GetInstance().UpdateStreamPropInfo(adapterName, pipeName,
-                                                                 deviceStreamInfo, supportDevices);
+        deviceStreamInfo, supportDevices);
     AudioCoreConfigManager::GetInstance().ClearStreamPropInfo(adapterName, pipeName);
 }
 
@@ -78,7 +78,7 @@ void GetVoipRendererFlagFuzzTest(FuzzedDataProvider& fdp)
     AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(g_fuzzUtils.GetData<bool>());
     AudioCoreConfigManager::GetInstance().GetVoipConfig();
     AudioCoreConfigManager::GetInstance().GetVoipRendererFlag("Speaker", "LocalDevice",
-                                                                g_fuzzUtils.GetData<AudioSamplingRate>());
+        g_fuzzUtils.GetData<AudioSamplingRate>());
 }
 
 void SetAndGetAudioLatencyFromXmlFuzzTest(FuzzedDataProvider& fdp)
@@ -102,7 +102,7 @@ void GetTargetSourceTypeAndMatchingFlagFuzzTest(FuzzedDataProvider& fdp)
 {
     bool useMatchingPropInfo = false;
     AudioCoreConfigManager::GetInstance().GetTargetSourceTypeAndMatchingFlag(g_fuzzUtils.GetData<SourceType>(),
-                                                                               useMatchingPropInfo);
+        useMatchingPropInfo);
 }
 
 void ParseFormatFuzzTest(FuzzedDataProvider& fdp)

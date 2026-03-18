@@ -98,17 +98,13 @@ bool AudioPolicyService::Init(void)
     AudioDump::GetInstance().SetVersionType(versionType);
 
     ecEnableState_ = GetEcEnableParam();
-
     AudioCoreService::GetCoreService()->SetEcEnableState(ecEnableState_);
-
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     AudioServerProxy::GetInstance().SetInnerCapLimitProxy(audioGlobalConfigManager_.GetCapLimit());
 #endif
     return true;
 }
-
-
 
 void AudioPolicyService::CreateRecoveryThread()
 {
@@ -544,8 +540,6 @@ void AudioPolicyService::UpdateDescWhenNoBTPermission(vector<std::shared_ptr<Aud
         }
     }
 }
-
-
 
 void AudioPolicyService::SetDefaultDeviceLoadFlag(bool isLoad)
 {

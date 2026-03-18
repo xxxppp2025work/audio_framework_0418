@@ -1273,8 +1273,6 @@ template bool GetSysPara(const char *key, uint32_t &value);
 template bool GetSysPara(const char *key, int64_t &value);
 template bool GetSysPara(const char *key, std::string &value);
 
-
-
 std::map<std::string, std::string> DumpFileUtil::g_lastPara = {};
 
 FILE *DumpFileUtil::OpenDumpFileInner(std::string para, std::string fileName, AudioDumpFileType fileType)

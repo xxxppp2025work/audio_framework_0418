@@ -190,7 +190,6 @@ void CoreServicePipeManagerPassThroughFuzzTest(FuzzedDataProvider& fdp)
 
 void TriggerRecreateRendererStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
-
     shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerPid_ = 0;
     streamDesc->sessionId_ = 0;
