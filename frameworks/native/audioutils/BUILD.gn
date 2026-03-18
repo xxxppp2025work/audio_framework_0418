@@ -43,9 +43,11 @@ ohos_shared_library("audio_utils") {
     "./src/audio_channel_blend.cpp",
     "./src/audio_format_utils.cpp",
     "./src/audio_sink_latency_fetcher.cpp",
+    "./src/audio_params_utils.cpp",
     "./src/audio_performance_monitor.cpp",
     "./src/audio_speed.cpp",
     "./src/audio_utils.cpp",
+
     "./src/dfx_stat.cpp",
     "./src/dfx_utils.cpp",
     "./src/volume_ramp.cpp",

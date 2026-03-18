@@ -239,7 +239,33 @@ HWTEST(AudioUtilsUnitTest, GetSysPara_001, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test GetEcEnableParam API
+* @tc.type  : FUNC
+* @tc.number: GetEcEnableParam_001
+* @tc.desc  : Test GetEcEnableParam interface.
+*/
+HWTEST(AudioUtilsUnitTest, GetEcEnableParam_001, TestSize.Level1)
+{
+    bool ret = GetEcEnableParam();
+    EXPECT_EQ(ret, OHOS::system::GetBoolParameter("const.multimedia.audio.fwk_ec.enable", 0));
+}
+
+/**
+* @tc.name  : Test GetHasEarpieceParam API
+* @tc.type  : FUNC
+* @tc.number: GetHasEarpieceParam_001
+* @tc.desc  : Test GetHasEarpieceParam interface.
+*/
+HWTEST(AudioUtilsUnitTest, GetHasEarpieceParam_001, TestSize.Level1)
+{
+    bool ret = GetHasEarpieceParam();
+    EXPECT_EQ(ret, OHOS::system::GetBoolParameter("const.multimedia.audio.has_earpiece", false));
+}
+
+/**
 * @tc.name  : Test UpdateMaxAmplitude API
+
+
 * @tc.type  : FUNC
 * @tc.number: UpdateMaxAmplitude_001
 * @tc.desc  : Test UpdateMaxAmplitude interface  when adapterFormat is SAMPLE_U8_C.

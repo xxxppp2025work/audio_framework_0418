@@ -21,12 +21,18 @@
 
 #include "audio_errors.h"
 #include "audio_adapter_info.h"
+#include "audio_utils.h"
+
+
 
 namespace OHOS {
 namespace AudioStandard {
 static const char *ENCODING_EAC3_NAME = "eac3";
 static const char *FAST_DISTRIBUTE_TAG = "fast_distributed";
+
 constexpr int32_t LENGTH_OF_PAIR = 2;
+
+
 
 bool StrToInt(const std::string &str, int32_t &value)
 {
@@ -42,7 +48,20 @@ bool StrToInt(const std::string &str, int32_t &value)
     return true;
 }
 
+AudioPolicyConfigParser::AudioPolicyConfigParser(AudioCoreConfigManager *manager) : configManager_(manager)
+{
+    curNode_ = AudioXmlNode::Create();
+    hasEarpiece_ = GetHasEarpieceParam();
+
+}
+
+bool AudioPolicyConfigParser::GetHasEarpiece() const
+{
+    return hasEarpiece_;
+}
+
 // LCOV_EXCL_START
+
 bool AudioPolicyConfigParser::LoadConfiguration()
 {
     AUDIO_INFO_LOG("Enter");
@@ -355,7 +374,13 @@ void AudioPolicyConfigParser::ParseDevices(std::shared_ptr<AudioXmlNode> curNode
             AdapterDeviceInfo deviceInfo {};
             deviceInfo.adapterInfo_ = adapterInfo;
             curNode->GetProp("name", deviceInfo.name_);
+            if (deviceInfo.name_ == "Earpiece_Out" && !hasEarpiece_) {
+                AUDIO_INFO_LOG("skip earpiece node parse because hasEarpiece_ is false");
+                curNode->MoveToNext();
+                continue;
+            }
             std::string preload;
+
             curNode->GetProp("preload", preload);
             deviceInfo.preload_ = preload == "true";
             std::string type;
