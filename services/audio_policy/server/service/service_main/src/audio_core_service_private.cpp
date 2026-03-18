@@ -215,13 +215,13 @@ void AudioCoreService::UpdateOffloadState(std::shared_ptr<AudioPipeInfo> pipeInf
 }
 
 void AudioCoreService::CheckAndUpdateOffloadEnableForStream(
-    OffloadAction action, std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+    OffloadAction action, std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t paIndex)
 {
     if (action == OFFLOAD_NEW || action == OFFLOAD_MOVE_IN) {
         // Check stream is offload and then set
         if (streamDesc->IsRouteOffload()) {
             OffloadAdapter adapter = (streamDesc->IsDeviceRemote() ? OFFLOAD_IN_REMOTE : OFFLOAD_IN_PRIMARY);
-            audioOffloadStream_.SetOffloadStatus(adapter, streamDesc->GetSessionId());
+            audioOffloadStream_.SetOffloadStatus(adapter, streamDesc->GetSessionId(), paIndex);
         }
     } else {
         // Check stream is moved from offload and then unset
@@ -1054,17 +1054,17 @@ void AudioCoreService::ProcessOutputPipeNew(std::shared_ptr<AudioPipeInfo> pipeI
             desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
-                CheckAndUpdateOffloadEnableForStream(OFFLOAD_NEW, desc);
+                CheckAndUpdateOffloadEnableForStream(OFFLOAD_NEW, desc, pipeInfo->paIndex_);
                 flag = desc->routeFlag_;
                 break;
             case AUDIO_STREAM_ACTION_MOVE:
-                CheckAndUpdateOffloadEnableForStream(OFFLOAD_MOVE_OUT, desc);
+                CheckAndUpdateOffloadEnableForStream(OFFLOAD_MOVE_OUT, desc, pipeInfo->paIndex_);
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSink(desc, pipeInfo, reason);
                 } else {
                     MoveToNewOutputDevice(desc, pipeInfo, reason);
                 }
-                CheckAndUpdateOffloadEnableForStream(OFFLOAD_MOVE_IN, desc);
+                CheckAndUpdateOffloadEnableForStream(OFFLOAD_MOVE_IN, desc, pipeInfo->paIndex_);
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
                 TriggerRecreateRendererStreamCallbackEntry(desc, reason);

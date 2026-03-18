@@ -691,7 +691,7 @@ private:
 
     // For offload
     void CheckAndUpdateOffloadEnableForStream(
-        OffloadAction action, std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+        OffloadAction action, std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t paIndex);
 
     void WriteCapturerConcurrentEvent(const std::unique_ptr<ConcurrentCaptureDfxResult> &result);
     void LogCapturerConcurrentResult(const std::unique_ptr<ConcurrentCaptureDfxResult> &result);

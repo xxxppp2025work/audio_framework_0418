@@ -240,7 +240,7 @@ public:
 
     virtual void SetAudioServerProxy(sptr<IStandardAudioService> gsp) = 0;
 
-    virtual void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter) = 0;
+    virtual void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter, uint32_t paIndex) = 0;
 
     virtual void ResetOffloadSessionId(OffloadAdapter offloadAdapter) = 0;
 

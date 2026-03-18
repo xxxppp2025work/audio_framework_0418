@@ -115,6 +115,22 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
     return volumes->volume;
 }
 
+//todo: 替换所有调用GetVolume的地方
+float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamTypeIn, uint32_t paIndex,
+    VolumeValues *volumes)
+{
+    // read or write volume must be called AudioVolume::volumeMutex_
+    std::shared_lock<std::shared_mutex> lock(volumeMutex_);
+    AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
+    if (streamType == STREAM_SYSTEM_ENFORCED && VolumeUtils::IsEnforcedToneVolumeFixed()) {
+        ConstructEnforcedToneVolumeValues(volumes);
+        return volumes->volume;
+    }
+    GetVolumeValues(sessionId, streamType, deviceClass, volumes);
+    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, volumes->volume);
+    return volumes->volume;
+}
+
 void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
     VolumeValues *volumes)
 {
@@ -163,6 +179,54 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
             "doNotDisturbStatusVolume:%{public}d,mdmStatus:%{public}f", sessionId, volumes->volume, volumeType,
             deviceClass.c_str(), volumes->volumeSystem, volumes->volumeStream, volumes->volumeApp,
             it->second.IsVirtualKeyboard(), itSV != systemVolume_.end() ? (itSV->second.isMuted_ ? "T" : "F") : "null",
+            doNotDisturbStatusVolume, mdmMuteFactor);
+    }
+    Trace trace("AudioVolume::GetVolume " + std::to_string(volumes->volume));
+}
+
+void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, uint32_t paIndex,
+    VolumeValues *volumes)
+{
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    volumes->volumeStream = 1.0f;
+    auto it = streamVolume_.find(sessionId);
+    if (it != streamVolume_.end()) {
+        volumes->volumeStream = it->second.totalVolume_;
+        volumes->volumeHistory = it->second.historyVolume_;
+        volumes->volumeApp = it->second.appVolume_;
+        volumes->durationMs = it->second.durationMs_;
+        if (volumeType == STREAM_VOICE_ASSISTANT && !it->second.IsSystemApp()) {
+            volumeType = STREAM_MUSIC;
+        }
+    } else {
+        AUDIO_DEBUG_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
+    }
+    volumes->volumeSystem = 1.0f;
+    if (itSV != pipeVolume_.end()) {
+        volumes->volumeSystem = itSV->second.volume_;
+        volumeLevel = itSV->second.volumeLevel_;
+        if (streamType == STREAM_VOICE_COMMUNICATION && IsVgsVolumeSupported() && volumes->volumeSystem > 0.0f) {
+            volumes->volumeSystem = 1.0f;
+        }
+    } else {
+        AUDIO_ERR_LOG("no system volume, volumeType:%{public}d deviceClass%{public}s", volumeType, deviceClass.c_str());
+    }
+    float sysVolume = volumes->volumeSystem;
+    if (it != streamVolume_.end() && it->second.IsVirtualKeyboard() && itSV != pipeVolume_.end()) {
+        sysVolume = itSV->second.isMuted_ ? 0.0f : 1.0f;
+    }
+    int32_t doNotDisturbStatusVolume = static_cast<int32_t>(GetDoNotDisturbStatusVolumeInternal(streamType,
+        appUid, sessionId));
+    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
+    volumes->volume = sysVolume * volumes->volumeStream * doNotDisturbStatusVolume * mdmMuteFactor;
+    if (it != streamVolume_.end() && !IsSameVolume(it->second.monitorVolume_, volumes->volume)) {
+        it->second.monitorVolume_ = volumes->volume;
+        it->second.monitorVolumeLevel_ = volumeLevel;
+        HILOG_COMM_INFO("volume,sessionId:%{public}u,volume:%{public}f,volumeType:%{public}d,paIndex:%{public}s,"
+            "volumeSystem:%{public}f,volumeStream:%{public}f,volumeApp:%{public}f,isVKB:%{public}d,isMuted:%{public}s,"
+            "doNotDisturbStatusVolume:%{public}d,mdmStatus:%{public}f", sessionId, volumes->volume, volumeType,
+            paIndex, volumes->volumeSystem, volumes->volumeStream, volumes->volumeApp,
+            it->second.IsVirtualKeyboard(), itSV != pipeVolume_.end() ? (itSV->second.isMuted_ ? "T" : "F") : "null",
             doNotDisturbStatusVolume, mdmMuteFactor);
     }
     Trace trace("AudioVolume::GetVolume " + std::to_string(volumes->volume));
@@ -584,33 +648,6 @@ void AudioVolume::SetSystemVolume(SystemVolume &systemVolume)
         systemVolume_.size());
 }
 
-void AudioVolume::SetSystemVolume(int32_t volumeType, const std::string &deviceClass,
-    float volume, int32_t volumeLevel)
-{
-#ifdef MULTI_ALARM_LEVEL
-    if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
-        AUDIO_WARNING_LOG("SetSystemVolume system volume, volumeType:%{public}d is not settable", volumeType);
-        return;
-    }
-#endif
-    std::string key = std::to_string(volumeType) + deviceClass;
-    std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = systemVolume_.find(key);
-    if (it != systemVolume_.end()) {
-        it->second.volume_ = volume;
-        it->second.volumeLevel_ = volumeLevel;
-        it->second.totalVolume_ = it->second.isMuted_ ? 0.0f : it->second.volume_;
-    } else {
-        SystemVolume systemVolume(volumeType, deviceClass, volume, volumeLevel, false);
-        systemVolume.totalVolume_ = systemVolume.isMuted_ ? 0.0f : systemVolume.volume_;
-        systemVolume_.emplace(key, systemVolume);
-    }
-
-    AUDIO_INFO_LOG("system volume, volumeType:%{public}d, deviceClass:%{public}s,"
-        " volume:%{public}f, volumeLevel:%{public}d, systemVolumeSize:%{public}zu",
-        volumeType, deviceClass.c_str(), volume, volumeLevel, systemVolume_.size());
-}
-
 void AudioVolume::SetSystemVolumeMute(int32_t volumeType, const std::string &deviceClass, bool isMuted)
 {
 #ifdef MULTI_ALARM_LEVEL
@@ -632,6 +669,23 @@ void AudioVolume::SetSystemVolumeMute(int32_t volumeType, const std::string &dev
         systemVolume.totalVolume_ = systemVolume.isMuted_ ? 0.0f : systemVolume.volume_;
         systemVolume_.emplace(key, systemVolume);
     }
+}
+
+void AudioVolume::SetPipeVolume(PipeVolume &pipeVolume)
+{
+    auto volumeType = pipeVolume.GetVolumeType();
+#ifdef MULTI_ALARM_LEVEL
+    if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
+        AUDIO_WARNING_LOG("pipe volume, volumeType:%{public}d is not settable", volumeType);
+        return;
+    }
+#endif
+    std::unique_lock<std::shared_mutex> lock(volumeMutex_);
+    pipeVolume_[pipeVolume.GetPipeId()][volumeType] = pipeVolume;
+    HILOG_COMM_INFO("[SetPipeVolume] pipe volume, volumeType:%{public}d, pipeId:%{public}d,"
+        " volume:%{public}f, noMuteVolumeLevel:%{public}d, isMuted:%{public}d, systemVolumeSize:%{public}zu",
+        volumeType, pipeVolume.GetPipeId(), pipeVolume.volume_, pipeVolume.noMuteVolumeLevel_,
+        pipeVolume.isMute_, pipeVolume_.size());
 }
 
 int32_t AudioVolume::ConvertStreamTypeStrToInt(const std::string &streamType)

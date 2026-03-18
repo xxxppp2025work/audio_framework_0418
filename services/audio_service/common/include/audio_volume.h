@@ -66,8 +66,12 @@ public:
     void SetAppVolume(AppVolume &appVolume);
     void SetAppVolumeMute(int32_t appUid, bool muted);
     bool SetAppRingMuted(int32_t appUid, bool isMuted);
-    void SetSystemVolume(int32_t volumeType, const std::string &deviceClass, float volume, int32_t volumeLevel);
     void SetSystemVolumeMute(int32_t volumeType, const std::string &deviceClass, bool isMuted);
+
+    void SetPipeVolume(PipeVolume &pipeVolume);
+    void SetPipeVolumeMute(uint32_t pipeId, bool muted);
+    void SetPipeVolume(uint32_t pipeId, VolumeType volumeType, float volume, int32_t volumeLevel);
+    bool RemovePipeVolume(uint32_t pipeId);
 
     // stream type convert
     int32_t ConvertStreamTypeStrToInt(const std::string &streamType);
@@ -108,6 +112,7 @@ private:
         VolumeValues *volumes);
 private:
     std::unordered_map<uint32_t, StreamVolume> streamVolume_ {};
+    std::unordered_map<int, std::unordered_map<VolumeType, PipeVolume>> pipeVolume_ {};
     std::unordered_map<std::string, SystemVolume> systemVolume_ {};
     std::unordered_map<int32_t, AppVolume> appVolume_ {};
     std::shared_mutex volumeMutex_ {};
@@ -197,6 +202,26 @@ public:
     int32_t volumeLevel_ = 0;
     bool isMuted_ = false;
     float totalVolume_ = 0.0f;
+};
+
+class PipeVolume {
+public:
+    PipeVolume(uint32_t pipeId, VolumeType volumeType ,float volume, int32_t noMuteVolumeLevel,
+        bool isMuted)
+        : pipeId_(pipeId), volumeType_(volumeType), volume_(volume),
+            noMuteVolumeLevel_(noMuteVolumeLevel), isMuted_(isMuted) { };
+    ~PipeVolume() = default;
+    VolumeType GetVolumeType() {return volumeType_;};
+    int32_t GetPipeId() {return pipeId_;};
+
+private:
+    uint32_t pipeId_ = 0;
+    VolumeType volumeType_ = VOLUME_TYPE_INVALID;
+
+public:
+    int32_t noMuteVolumeLevel_ = 0;
+    bool isMuted_ = false;
+    float volume_ = 1.0f;
 };
 
 class AppVolume {

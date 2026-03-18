@@ -283,7 +283,7 @@ public:
 
     void SetAudioServerProxy(sptr<IStandardAudioService> gsp);
 
-    void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter);
+    void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter, uint32_t paIndex);
 
     void ResetOffloadSessionId(OffloadAdapter offloadAdapter);
 
@@ -357,6 +357,8 @@ public:
     int32_t SetLegacyHighVolumeCheckTime(int64_t checkTime);
     int64_t GetLegacyHighVolumeCheckTime();
     void InitLegacyHighVolumeCheckTime(bool isFirstBoot);
+    void UpdateVolumeForDevice();
+    void UpdateVolumeForPipe(std::shared_ptr<AudioPipeInfo> pipe);
 
     class RemoteVolumeCallback : public AudioParameterCallback {
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
@@ -431,6 +433,7 @@ private:
     void SetAppAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device, int32_t appUid, float volumeDb);
     void SetOffloadVolume(AudioStreamType streamType, float volumeDb, const std::string &deviceClass,
         const std::string &networkId = LOCAL_NETWORK_ID);
+    void SendOffloadVolume(uint32_t paIndex, AudioVolumeType volumeType, const std::string &networkId = LOCAL_NETWORK_ID);
     bool GetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     int32_t GetStreamVolumeInternal(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     int32_t SetRingerModeInternal(AudioRingerMode ringerMode);
@@ -571,6 +574,7 @@ private:
     bool isDataShareReady_ = false;
     sptr<IStandardAudioService> audioServerProxy_ = nullptr;
     std::optional<uint32_t> offloadSessionID_[OFFLOAD_IN_ADAPTER_SIZE] = {};
+    std::unordered_map<uint32_t, uint32_t> paIndexSessionMap_;
     std::mutex audioVolumeMutex_;
     std::mutex activeDeviceMutex_;
     std::mutex setVoiceStatusMutex_;
