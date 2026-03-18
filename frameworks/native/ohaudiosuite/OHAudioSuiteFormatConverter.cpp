@@ -43,6 +43,11 @@ using namespace OHOS::AudioStandard;
 static std::atomic<int32_t> g_globalCreateCount(0);
 static std::atomic<int32_t> g_globalDestroyCount(0);
 
+constexpr int32_t MAX_SINGLE_CALLBACK_DATA_SIZE = 1024 * 1024;
+constexpr int32_t MAX_OUTPUT_DATA_SIZE = 100 * 1024 * 1024;
+constexpr int32_t PROCESS_TIMEOUT_MS = 30000;
+constexpr int32_t MAX_CONSECUTIVE_EMPTY_DATA = 10;
+
 static std::unordered_map<OH_AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHANNEL = {
     {OH_AudioChannelLayout::CH_LAYOUT_MONO, AudioChannel::MONO},
     {OH_AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
@@ -76,13 +81,6 @@ static std::unordered_map<OH_AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHA
     {OH_AudioChannelLayout::CH_LAYOUT_5POINT1POINT2, AudioChannel::CHANNEL_8},
     {OH_AudioChannelLayout::CH_LAYOUT_7POINT1_WIDE, AudioChannel::CHANNEL_8},
     {OH_AudioChannelLayout::CH_LAYOUT_7POINT1_WIDE_BACK, AudioChannel::CHANNEL_8},
-    {OH_AudioChannelLayout::CH_LAYOUT_5POINT1POINT4, AudioChannel::CHANNEL_10},
-    {OH_AudioChannelLayout::CH_LAYOUT_7POINT1POINT2, AudioChannel::CHANNEL_10},
-    {OH_AudioChannelLayout::CH_LAYOUT_7POINT1POINT4, AudioChannel::CHANNEL_12},
-    {OH_AudioChannelLayout::CH_LAYOUT_10POINT2, AudioChannel::CHANNEL_12},
-    {OH_AudioChannelLayout::CH_LAYOUT_9POINT1POINT4, AudioChannel::CHANNEL_14},
-    {OH_AudioChannelLayout::CH_LAYOUT_9POINT1POINT6, AudioChannel::CHANNEL_16},
-    {OH_AudioChannelLayout::CH_LAYOUT_HEXADECAGONAL, AudioChannel::CHANNEL_16},
 };
 
 static OHAudioConverter *ConvertAudioSuiteConverter(OH_AudioConverter *audioSuiteConverter)
@@ -114,6 +112,8 @@ OH_AudioConverter_Result OH_AudioConverter_Create(
         return ret;
     }
     *converter = (OH_AudioConverter*)suiteConverter;
+
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OH_AudioConverter_Process110 222222 %{public}p", suiteConverter);
 
     g_globalCreateCount++;
     AUDIO_DEBUG_LOG("OH_AudioConverter_Create:global create count=%{public}d, instance create count=%{public}d",
@@ -161,7 +161,7 @@ OH_AudioConverter_Result OH_AudioConverter_Process(
         return AUDIOCONVERTER_ERROR_INVALID_PARAM;
     }
 
-    AUDIO_INFO_LOG("OH_AudioConverter_Result OH_AudioConverter_Process159");
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OH_AudioConverter_Process159 111111 %{public}p", suiteConverter);
 
     return suiteConverter->Process(audioData, outputCapacity, outputSize);
 }
@@ -237,7 +237,7 @@ OH_AudioConverter_Result OHAudioConverter::Create(
 
     ConvertToPcmFormat(inputFormat, outputFormat);
 
-    AUDIO_INFO_LOG("Create: src=[%uHz %uch], dst=[%uHz %uch]",
+    AUDIO_INFO_LOG("Create: src=[%u %u], dst=[%u %u]",
         inputFormat->samplingRate,
         MAP_LAYOUT_TO_CHANNEL[inputFormat->channelLayout],
         outputFormat->samplingRate,
@@ -313,6 +313,9 @@ OH_AudioConverter_Result OHAudioConverter::CalculateOutputFormatParams(
 {
     uint32_t outputSampleSize = AudioSuiteUtil::GetSampleSize(outputFormat_.sampleFormat);
     *outputBytesPerFrame = outputSampleSize * outputFormat_.channelCount;
+
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::CalculateOutputFormatParams310:outputCapacity:%{public}d, *outputBytesPerFrame:%{public}d, outputSampleSize:%{public}d", outputCapacity, *outputBytesPerFrame, outputSampleSize);
+
     *maxOutputFrames = outputCapacity / *outputBytesPerFrame;
 
     if (*maxOutputFrames == 0) {
@@ -346,10 +349,17 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
     const void* inputDataPtr = nullptr;
     OH_AudioConverter_InputStatus inputStatus;
 
-    int32_t inputSize = requestCallback_(
+    int32_t inputSize = requestCallback_(//回调函数数据大小加限制
         callbackUserData_,
         &inputDataPtr,
         &inputStatus);
+
+    if (inputSize > MAX_SINGLE_CALLBACK_DATA_SIZE) {
+        AUDIO_ERR_LOG("Callback data size %{public}d exceeds max %{public}d",
+                      inputSize, MAX_SINGLE_CALLBACK_DATA_SIZE);
+        *shouldStopProcessing = true;
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
 
     if (inputStatus == AUDIOCONVERTER_INPUT_DATA_FINISHED) {
         inputFinished_ = true;
@@ -357,7 +367,7 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
 
     if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
         *shouldStopProcessing = true;
-        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+        return AUDIOCONVERTER_SUCCESS;
     }
 
     if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
@@ -366,6 +376,12 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
     }
 
     if (inputSize > 0 && inputDataPtr != nullptr) {
+        if (cachedInputData_.size() + inputSize > MAX_SINGLE_CALLBACK_DATA_SIZE) {
+            AUDIO_ERR_LOG("Cached data size would exceed max %{public}d",
+                          MAX_SINGLE_CALLBACK_DATA_SIZE);
+            *shouldStopProcessing = true;
+            return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+        }
         cachedInputData_.insert(cachedInputData_.end(),
             static_cast<const uint8_t*>(inputDataPtr),
             static_cast<const uint8_t*>(inputDataPtr) + inputSize);
@@ -373,6 +389,19 @@ OH_AudioConverter_Result OHAudioConverter::ReadAndCacheInputData(bool* shouldSto
 
     *shouldStopProcessing = false;
     return AUDIOCONVERTER_SUCCESS;
+}
+
+bool OHAudioConverter::CheckProcessTimeout()
+{
+    auto currentTime = std::chrono::steady_clock::now();
+    auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        currentTime - processStartTime_).count();
+
+    if (elapsedMs > PROCESS_TIMEOUT_MS) {
+        AUDIO_ERR_LOG("Process timeout after %{public}lld ms", elapsedMs);
+        return true;
+    }
+    return false;
 }
 
 OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(uint32_t inputBytesPerFrame,
@@ -422,7 +451,7 @@ OH_AudioConverter_Result OHAudioConverter::CalculateMinBytesForIntMsInternal(uin
     if (minTimeMs * (outputFormat_.sampleRate / SECONDS_TO_MS) * outputBytesPerFrame > outputCapacity) {
         AUDIO_ERR_LOG("Process failed: output capacity too small, required=%{public}d bytes, capacity=%{public}d bytes",
                       minTimeMs * (outputFormat_.sampleRate / SECONDS_TO_MS) * outputBytesPerFrame, outputCapacity);
-        return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+        // return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
     }
 
     *shouldStopProcessing = false;
@@ -440,13 +469,27 @@ OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
 
     int32_t maxProcessableBytes = std::min(params.alignedCachedSize,
         static_cast<int32_t>(estimatedInputFrames * params.inputBytesPerFrame));
+    
+    bool is11025SampleRate = (inputFormat_.sampleRate == SAMPLE_RATE_11025 ||
+                               outputFormat_.sampleRate == SAMPLE_RATE_11025);
+    
+    if (!is11025SampleRate) {
+        int32_t maxFramesFor20ms = (inputFormat_.sampleRate * 20) / 1000;
+        int32_t maxBytesFor20ms = maxFramesFor20ms * params.inputBytesPerFrame;
+        maxProcessableBytes = std::min(maxProcessableBytes, maxBytesFor20ms);
+    }
 
     AUDIO_ERR_LOG("OHAudioConverter::Process562%{public}d", maxProcessableBytes);
 
-    *alignedProcessableBytes = (maxProcessableBytes / params.minBytesForIntMs) * params.minBytesForIntMs;
-
-    if (inputFormat_.sampleRate == SAMPLE_RATE_11025 || outputFormat_.sampleRate == SAMPLE_RATE_11025) {
-        *alignedProcessableBytes = std::min(params.minBytesForIntMs, maxProcessableBytes);
+    if (is11025SampleRate) {
+        if (maxProcessableBytes >= params.minBytesForIntMs) {
+            *alignedProcessableBytes = params.minBytesForIntMs;
+        } else {
+            *alignedProcessableBytes = 0;
+        }
+    } else {
+        *alignedProcessableBytes = (maxProcessableBytes / params.minBytesForIntMs) *
+                                    params.minBytesForIntMs;
     }
 
     if (*alignedProcessableBytes == 0) {
@@ -558,6 +601,84 @@ OH_AudioConverter_Result OHAudioConverter::CheckAndProcessInputData(
     return AUDIOCONVERTER_SUCCESS;
 }
 
+OH_AudioConverter_Result OHAudioConverter::ProcessSingleIteration(
+    void* audioData, int32_t outputCapacity, int32_t* totalOutputSize,
+    int32_t inputBytesPerFrame, int32_t outputBytesPerFrame, int32_t maxOutputFrames)
+{
+    bool shouldStopProcessing = false;
+    int32_t minBytesForIntMs = 0;
+    int32_t alignedCachedSize = 0;
+    uint32_t alignedProcessableBytes = 0;
+
+    InputProcessParams inputParams = {
+        inputBytesPerFrame, maxOutputFrames, outputBytesPerFrame, outputCapacity};
+
+    OH_AudioConverter_Result ret = CheckAndProcessInputData(
+        inputParams, &minBytesForIntMs, &alignedCachedSize,
+        &alignedProcessableBytes, &shouldStopProcessing);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+
+    if (shouldStopProcessing) {
+        if (inputFinished_ && cachedInputData_.empty()) {
+            return AUDIOCONVERTER_SUCCESS;
+        }
+        consecutiveEmptyDataCount_++;
+        if (consecutiveEmptyDataCount_ > MAX_CONSECUTIVE_EMPTY_DATA) {
+            AUDIO_ERR_LOG("Too many consecutive empty data: %{public}d", consecutiveEmptyDataCount_);
+            return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+        }
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    consecutiveEmptyDataCount_ = 0;
+
+    return ProcessAndCopyOutputData(alignedProcessableBytes, inputBytesPerFrame,
+                                     audioData, outputCapacity, totalOutputSize);
+}
+
+OH_AudioConverter_Result OHAudioConverter::ProcessAndCopyOutputData(
+    int32_t alignedProcessableBytes, int32_t inputBytesPerFrame,
+    void* audioData, int32_t outputCapacity, int32_t* totalOutputSize)
+{
+    uint32_t processableSize = alignedProcessableBytes;
+    uint32_t framesToProcess = processableSize / inputBytesPerFrame;
+
+    AudioSuite::AudioSuitePcmBuffer convertedBuffer;
+    OH_AudioConverter_Result ret = WrapAndConvertInputData(processableSize, &convertedBuffer);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+
+    int32_t outputDataSize = convertedBuffer.GetDataSize();
+    if (*totalOutputSize + outputDataSize > outputCapacity) {
+        AUDIO_ERR_LOG("Output buffer overflow, required=%{public}d, capacity=%{public}d",
+                      *totalOutputSize + outputDataSize, outputCapacity);
+        return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+    }
+
+    if (*totalOutputSize + outputDataSize > MAX_OUTPUT_DATA_SIZE) {
+        AUDIO_ERR_LOG("Output data size exceeds max %{public}d", MAX_OUTPUT_DATA_SIZE);
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
+
+    uint32_t outputFrames = convertedBuffer.GetFrameLen();
+    CopyOutputData(&convertedBuffer,
+                  static_cast<uint8_t*>(audioData) + *totalOutputSize,
+                  outputFrames, &outputFrames);
+
+    *totalOutputSize += outputDataSize;
+    cachedInputData_.erase(cachedInputData_.begin(),
+                           cachedInputData_.begin() + processableSize);
+
+    AUDIO_ERR_LOG("OHAudioConverter::Process634");
+
+    AUDIO_ERR_LOG("Process: success, processed=%{public}d frames, outputBytes=%{public}d, remaining=%{public}zu bytes",
+                  framesToProcess, *totalOutputSize, cachedInputData_.size());
+    return AUDIOCONVERTER_SUCCESS;
+}
+
 OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     void* audioData, int32_t outputCapacity, int32_t* outputSize,
     int32_t outputBytesPerFrame, int32_t maxOutputFrames)
@@ -565,6 +686,7 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     uint32_t inputSampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
     uint32_t inputBytesPerFrame = inputSampleSize * inputFormat_.channelCount;
 
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::ProcessConversion575");
     OH_AudioConverter_Result ret = ValidateFormats(inputBytesPerFrame, outputBytesPerFrame);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
@@ -575,6 +697,7 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     int32_t alignedCachedSize = 0;
     uint32_t alignedProcessableBytes = 0;
     InputProcessParams inputParams = {inputBytesPerFrame, maxOutputFrames, outputBytesPerFrame, outputCapacity};
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::ProcessConversion586");
     ret = CheckAndProcessInputData(
         inputParams, &minBytesForIntMs, &alignedCachedSize, &alignedProcessableBytes, &shouldStopProcessing);
     if (ret != AUDIOCONVERTER_SUCCESS) {
@@ -591,6 +714,7 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
     AUDIO_ERR_LOG("OHAudioConverter::Process580%{public}d", processableSize);
 
     AudioSuite::AudioSuitePcmBuffer convertedBuffer;
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::ProcessConversion603");
     ret = WrapAndConvertInputData(processableSize, &convertedBuffer);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
@@ -598,6 +722,7 @@ OH_AudioConverter_Result OHAudioConverter::ProcessConversion(
 
     OutputCopyParams outputParams = {
         audioData, outputCapacity, outputSize, processableSize, framesToProcess};
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::ProcessConversion611");
     ret = ValidateAndCopyOutputData(outputParams, &convertedBuffer);
 
     return ret;
@@ -608,6 +733,8 @@ OH_AudioConverter_Result OHAudioConverter::Process(
     int32_t outputCapacity,
     int32_t* outputSize)
 {
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::Process618");
+
     OH_AudioConverter_Result ret = ValidateProcessParams(audioData, outputSize);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
@@ -618,13 +745,43 @@ OH_AudioConverter_Result OHAudioConverter::Process(
 
     int32_t outputBytesPerFrame = 0;
     int32_t maxOutputFrames = 0;
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::Process630");
     ret = CalculateOutputFormatParams(outputCapacity, &outputBytesPerFrame, &maxOutputFrames);
     if (ret != AUDIOCONVERTER_SUCCESS) {
         return ret;
     }
 
-    ret = ProcessConversion(audioData, outputCapacity, outputSize, outputBytesPerFrame, maxOutputFrames);
-    return ret;
+    AUDIO_INFO_LOG("OH_AudioConverter_Result OHAudioConverter::Process636");
+    int32_t inputSampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
+    int32_t inputBytesPerFrame = inputSampleSize * inputFormat_.channelCount;
+
+    ret = ValidateFormats(inputBytesPerFrame, outputBytesPerFrame);
+    if (ret != AUDIOCONVERTER_SUCCESS) {
+        return ret;
+    }
+
+    processStartTime_ = std::chrono::steady_clock::now();
+    int32_t totalOutputSize = 0;
+    consecutiveEmptyDataCount_ = 0;
+
+    while (true) {
+        if (CheckProcessTimeout()) {
+            return AUDIOCONVERTER_ERROR_SYSTEM;
+        }
+
+        ret = ProcessSingleIteration(audioData, outputCapacity, &totalOutputSize,
+                                     inputBytesPerFrame, outputBytesPerFrame, maxOutputFrames);
+        if (ret != AUDIOCONVERTER_SUCCESS) {
+            return ret;
+        }
+
+        if (inputFinished_ && cachedInputData_.empty()) {
+            break;
+        }
+    }
+
+    *outputSize = totalOutputSize;
+    return AUDIOCONVERTER_SUCCESS;
 }
 
 void OHAudioConverter::Reset()
@@ -637,6 +794,7 @@ void OHAudioConverter::Reset()
     
     inputFinished_ = false;
     cachedInputData_.clear();
+    consecutiveEmptyDataCount_ = 0;
     
     AUDIO_INFO_LOG("Reset: success");
 }

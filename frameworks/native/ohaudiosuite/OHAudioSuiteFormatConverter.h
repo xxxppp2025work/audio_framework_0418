@@ -103,6 +103,13 @@ private:
         int32_t* outputSize, int32_t outputBytesPerFrame, int32_t maxOutputFrames);
     OH_AudioConverter_Result CheckAndProcessInputData(const InputProcessParams &params, int32_t *minBytesForIntMs,
         int32_t *alignedCachedSize, uint32_t *alignedProcessableBytes, bool *shouldStopProcessing);
+    bool CheckProcessTimeout();
+    OH_AudioConverter_Result ProcessSingleIteration(void* audioData, int32_t outputCapacity,
+        int32_t* totalOutputSize, int32_t inputBytesPerFrame, int32_t outputBytesPerFrame,
+        int32_t maxOutputFrames);
+    OH_AudioConverter_Result ProcessAndCopyOutputData(
+        int32_t alignedProcessableBytes, int32_t inputBytesPerFrame,
+        void* audioData, int32_t outputCapacity, int32_t* totalOutputSize);
 
     std::unique_ptr<AudioSuite::AudioSuiteFormatConversion> formatConversion_;
 
@@ -119,6 +126,8 @@ private:
 
     int32_t createCount_ = 0;
     int32_t destroyCount_ = 0;
+    std::chrono::steady_clock::time_point processStartTime_;
+    int32_t consecutiveEmptyDataCount_ = 0;
 };
 
 } // namespace AudioStandard
