@@ -366,6 +366,13 @@ void HandleSourceAudioStreamRemovedFuzzTest()
     impl_->HandleSourceAudioStreamRemoved(sessionId);
 }
 
+void OnGetCollaborativeUpdateCbFuzzTest()
+{
+    SetUp();
+    int32_t result = GetData<int32_t>();
+    impl_->OnGetCollaborativeUpdateCb(result);
+}
+
 typedef void (*TestFuncs[32])();
 
 TestFuncs g_testFuncs = {
@@ -401,6 +408,7 @@ TestFuncs g_testFuncs = {
     OnGetAudioEnhancePropertyCbV3FuzzTest,
     OnGetAudioEnhancePropertyCbFuzzTest,
     HandleSourceAudioStreamRemovedFuzzTest,
+    OnGetCollaborativeUpdateCbFuzzTest,
 };
 
 bool FuzzTest(const uint8_t *rawData, size_t size)
