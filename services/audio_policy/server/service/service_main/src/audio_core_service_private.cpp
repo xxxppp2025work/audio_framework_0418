@@ -1943,8 +1943,6 @@ void AudioCoreService::UpdateTrackerDeviceChange(const vector<std::shared_ptr<Au
     }
 }
 
-
-
 void AudioCoreService::StoreDistributedRoutingRoleInfo(
     const std::shared_ptr<AudioDeviceDescriptor> descriptor, CastType type)
 {

@@ -848,12 +848,9 @@ private:
     bool isMicRefVoipUpOn_ = false;
     bool isMicRefRecordOn_ = false;
 
-
     AudioInjectorPolicy &audioInjectorPolicy_;
 
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
-
-
     int32_t isSupportUltraFast_ = 0;
 };
 

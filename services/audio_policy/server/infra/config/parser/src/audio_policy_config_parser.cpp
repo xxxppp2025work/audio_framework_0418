@@ -23,16 +23,12 @@
 #include "audio_adapter_info.h"
 #include "audio_utils.h"
 
-
-
 namespace OHOS {
 namespace AudioStandard {
 static const char *ENCODING_EAC3_NAME = "eac3";
 static const char *FAST_DISTRIBUTE_TAG = "fast_distributed";
 
 constexpr int32_t LENGTH_OF_PAIR = 2;
-
-
 
 bool StrToInt(const std::string &str, int32_t &value)
 {
@@ -52,7 +48,6 @@ AudioPolicyConfigParser::AudioPolicyConfigParser(AudioCoreConfigManager *manager
 {
     curNode_ = AudioXmlNode::Create();
     hasEarpiece_ = GetHasEarpieceParam();
-
 }
 
 bool AudioPolicyConfigParser::GetHasEarpiece() const

@@ -77,7 +77,6 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
     CHECK_AND_RETURN_RET_LOG(audioPolicyConfigParser != nullptr, false, "AudioPolicyConfigParser create failed");
     hasEarpiece_ = audioPolicyConfigParser->GetHasEarpiece();
     bool ret = audioPolicyConfigParser->LoadConfiguration();
-
     if (!ret) {
         AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio Policy Config Load Configuration failed");
         AUDIO_ERR_LOG("Audio Policy Config Load Configuration failed");
@@ -699,8 +698,8 @@ bool AudioCoreConfigManager::PreferMultiChannelPipe(std::shared_ptr<AudioStreamD
 
 #ifdef MULTI_BUS_ENABLE
 void AudioCoreConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc,
-                                                 std::shared_ptr<PipeStreamPropInfo> &info,
-                                                 const std::vector<std::string> &busAddresses)
+    std::shared_ptr<PipeStreamPropInfo> &info,
+    const std::vector<std::string> &busAddresses)
 {
     // Vehicle system scenario enter
     CHECK_AND_RETURN_LOG(desc != nullptr, "StreamDesc is null, none streamProp");
@@ -833,7 +832,7 @@ bool AudioCoreConfigManager::GetSupportMultSupMode()
 }
 
 void AudioCoreConfigManager::UpdateStreamSampleInfo(std::shared_ptr<AudioStreamDescriptor> desc,
-                                                      AudioStreamInfo &streamInfo)
+    AudioStreamInfo &streamInfo)
 {
     if (desc->routeFlag_ != (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST)) {
         return;

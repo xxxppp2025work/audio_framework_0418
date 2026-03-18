@@ -264,8 +264,6 @@ bool SetSysPara(const std::string& key, int32_t value);
 template <typename T>
 bool GetSysPara(const char *key, T &value);
 
-
-
 enum AudioDumpFileType {
     AUDIO_APP = 0,
     OTHER_NATIVE_SERVICE = 1,
