@@ -31,11 +31,12 @@ void AudioVolumeManagerExtUnitTest::TearDownTestCase(void) {}
 
 void AudioVolumeManagerExtUnitTest::SetUp(void)
 {
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler(
         DelayedSingleton<AudioPolicyServerHandler>::GetInstance());
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.Init(audioPolicyServerHandler);
+    audioVolumeManager.Init(audioPolicyServerHandler, interruptService);
 }
 
 void AudioVolumeManagerExtUnitTest::TearDown(void)
