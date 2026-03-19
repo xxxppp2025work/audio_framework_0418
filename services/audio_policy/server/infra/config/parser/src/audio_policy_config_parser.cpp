@@ -44,7 +44,7 @@ bool StrToInt(const std::string &str, int32_t &value)
     return true;
 }
 
-AudioPolicyConfigParser::AudioPolicyConfigParser(AudioCoreConfigManager *manager) : configManager_(manager)
+AudioPolicyConfigParser::AudioPolicyConfigParser(AudioCoreConfigManager &manager) : configManager_(manager)
 {
     curNode_ = AudioXmlNode::Create();
     hasEarpiece_ = GetHasEarpieceParam();
@@ -88,11 +88,11 @@ bool AudioPolicyConfigParser::LoadConfiguration()
     volumeGroupMap_ = volumeGroupMap;
     interruptGroupMap_ = interruptGroupMap;
 
-    configManager_->OnAudioPolicyConfigXmlParsingCompleted();
-    configManager_->OnXmlParsingCompleted(xmlParsedDataMap_);
-    configManager_->OnVolumeGroupParsed(volumeGroupMap_);
-    configManager_->OnInterruptGroupParsed(interruptGroupMap_);
-    configManager_->OnGlobalConfigsParsed(globalConfigs_);
+    configManager_.OnAudioPolicyConfigXmlParsingCompleted();
+    configManager_.OnXmlParsingCompleted(xmlParsedDataMap_);
+    configManager_.OnVolumeGroupParsed(volumeGroupMap_);
+    configManager_.OnInterruptGroupParsed(interruptGroupMap_);
+    configManager_.OnGlobalConfigsParsed(globalConfigs_);
 
     AUDIO_INFO_LOG("Done");
     return true;
@@ -320,7 +320,7 @@ void AudioPolicyConfigParser::ParseAttributeByName(AttributeInfo &attributeInfo,
 
         if (pipeInfo->supportFlags_ & AUDIO_OUTPUT_FLAG_VOIP) {
             AUDIO_INFO_LOG("Use fast voip");
-            configManager_->OnVoipConfigParsed(true);
+            configManager_.OnVoipConfigParsed(true);
         }
     } else if (attributeInfo.name_ == "preload") {
         pipeInfo->preloadAttr_ = AudioDefinitionPolicyUtils::preloadStrToEnum[attributeInfo.value_];
@@ -500,18 +500,18 @@ void AudioPolicyConfigParser::ParsePAConfigs(std::shared_ptr<AudioXmlNode> curNo
 
             switch (GetPaConfigType(name)) {
                 case PolicyPAConfigType::FAST_FORMAT:
-                    configManager_->OnFastFormatParsed(ConvertToFormat(value));
+                    configManager_.OnFastFormatParsed(ConvertToFormat(value));
                     break;
                 case PolicyPAConfigType::AUDIO_LATENCY:
                     CHECK_AND_RETURN_LOG(StringConverter(value, convertValue),
                         "convert invalid value: %{public}s", value.c_str());
-                    configManager_->OnAudioLatencyParsed(convertValue);
+                    configManager_.OnAudioLatencyParsed(convertValue);
                     globalConfigs_.globalPaConfigs_.audioLatency_ = value;
                     break;
                 case PolicyPAConfigType::SINK_LATENCY:
                     CHECK_AND_RETURN_LOG(StringConverter(value, convertValue),
                         "convert invalid value: %{public}s", value.c_str());
-                    configManager_->OnSinkLatencyParsed(convertValue);
+                    configManager_.OnSinkLatencyParsed(convertValue);
                     globalConfigs_.globalPaConfigs_.sinkLatency_ = value;
                     break;
                 default:
@@ -578,10 +578,10 @@ void AudioPolicyConfigParser::ParseCommonConfigs(std::shared_ptr<AudioXmlNode> c
 void AudioPolicyConfigParser::HandleUpdateRouteSupportParsed(std::string &value)
 {
     if (value == "true") {
-        configManager_->OnUpdateRouteSupport(true);
+        configManager_.OnUpdateRouteSupport(true);
         shouldOpenMicSpeaker_ = true;
     } else {
-        configManager_->OnUpdateRouteSupport(false);
+        configManager_.OnUpdateRouteSupport(false);
         shouldOpenMicSpeaker_ = false;
     }
 }
@@ -591,7 +591,7 @@ void AudioPolicyConfigParser::HandleUpdateAnahsSupportParsed(std::string &value)
     std::string anahsShowType = "Dialog";
     anahsShowType = value;
     AUDIO_INFO_LOG("HandleUpdateAnahsSupportParsed show type: %{public}s", anahsShowType.c_str());
-    configManager_->OnUpdateAnahsSupport(anahsShowType);
+    configManager_.OnUpdateAnahsSupport(anahsShowType);
 }
 
 void AudioPolicyConfigParser::HandleEncodingEac3SupportParsed(std::shared_ptr<AdapterPipeInfo> pipeInfo,
@@ -600,7 +600,7 @@ void AudioPolicyConfigParser::HandleEncodingEac3SupportParsed(std::shared_ptr<Ad
     CHECK_AND_RETURN_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
     if (value == ENCODING_EAC3_NAME) {
         pipeInfo->supportEncodingEac3_ = true;
-        configManager_->OnUpdateEac3Support(true);
+        configManager_.OnUpdateEac3Support(true);
     }
 }
 

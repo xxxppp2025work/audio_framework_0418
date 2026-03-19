@@ -40,7 +40,7 @@ public:
     bool LoadConfiguration() final;
     void Destroy() final;
 
-    explicit AudioPolicyConfigParser(AudioCoreConfigManager *manager);
+    explicit AudioPolicyConfigParser(AudioCoreConfigManager &manager);
     bool GetHasEarpiece() const;
 
     virtual ~AudioPolicyConfigParser()
@@ -89,7 +89,7 @@ private:
             std::list<std::shared_ptr<AdapterDeviceInfo>> &deviceInfos);
 
     std::shared_ptr<AudioXmlNode> curNode_ = nullptr;
-    AudioCoreConfigManager *configManager_ = nullptr;
+    AudioCoreConfigManager &configManager_;
 
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> xmlParsedDataMap_ {};
     std::unordered_map<std::string, std::string> volumeGroupMap_;

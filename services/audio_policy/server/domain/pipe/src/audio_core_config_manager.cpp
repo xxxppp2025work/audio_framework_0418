@@ -73,7 +73,7 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
         AUDIO_WARNING_LOG("Unexpected Duplicate Load AudioPolicyConfig!");
         return false;
     }
-    std::unique_ptr<AudioPolicyConfigParser> audioPolicyConfigParser = make_unique<AudioPolicyConfigParser>(this);
+    std::unique_ptr<AudioPolicyConfigParser> audioPolicyConfigParser = make_unique<AudioPolicyConfigParser>(*this);
     CHECK_AND_RETURN_RET_LOG(audioPolicyConfigParser != nullptr, false, "AudioPolicyConfigParser create failed");
     hasEarpiece_ = audioPolicyConfigParser->GetHasEarpiece();
     bool ret = audioPolicyConfigParser->LoadConfiguration();

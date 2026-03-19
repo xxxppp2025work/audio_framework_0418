@@ -23,6 +23,7 @@
 #include "audio_stream_descriptor.h"
 #include "audio_module_info.h"
 #include "audio_pipe_info.h"
+#include "audio_core_config_manager.h"
 #include "audio_concurrency_manager.h"
 
 
