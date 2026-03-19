@@ -2988,6 +2988,12 @@ int32_t AudioCoreService::ReloadCaptureSession(uint32_t sessionId, SessionOperat
 {
     AUDIO_INFO_LOG("prepare reload session: %{public}u with operation: %{public}d", sessionId, operation);
     CHECK_AND_RETURN_RET_LOG(!hearingAidReloadFlag_, SUCCESS, "no need to reload session for hearingAid");
+    std::string adapterName = GetAdapterNameBySessionId(sessionId);
+    AUDIO_INFO_LOG("Session %{public}u belongs to adapterName: %{public}s", sessionId, adapterName.c_str());
+    if (!adapterName.empty() && adapterName != ADAPTER_TYPE_PRIMARY) {
+        AUDIO_INFO_LOG("Skip reload for non-primary adapter.");
+        return SUCCESS;
+    }
     if (sessionWithInputPipeRouteFlag_.count(sessionId) != 0) {
         return ReloadCapturerSessionForInputPipe(sessionId, operation);
     }
