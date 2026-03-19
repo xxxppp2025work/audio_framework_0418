@@ -23,6 +23,7 @@
 #include <fstream>
 #include <filesystem>
 #include <thread>
+#include <regex>
 
 #include "common_event_manager.h"
 #include "common_event_support.h"
@@ -92,26 +93,70 @@ static string Trim(const string &str)
     return str.substr(pos, end - pos);
 }
 
-static vector<SoundCard> GetUsbSoundCards()
+void FindUsbDeviceNumber(const std::string& baseName, SoundCard &card) {
+    const std::string devDirectory = "/dev";
+    DIR* dir = opendir(devDirectory.c_str());
+
+    if (dir == nullptr) {
+        AUDIO_ERR_LOG("Failed to open /dev directory.");
+        return;
+    }
+
+    struct dirent* entry;
+    std::regex node_pattern(baseName + "(\\d+)");  // Regex to match hdf_usb_codec_service_* where * is a digit
+
+    while ((entry = readdir(dir)) != nullptr) {
+        if (entry->d_type == DT_CHR || entry->d_type == DT_BLK) { // Check for character/block devices
+            std::string node_name(entry->d_name);
+            std::smatch match;
+            if (std::regex_match(node_name, match, node_pattern)) {
+                AUDIO_INFO_LOG("node_name: %{public}s", node_name.c_str());
+                AUDIO_INFO_LOG("number: %{public}d", std::stoi(match[1].str()));
+                card.cardNum_ = std::stoi(match[1].str());
+                card.usbBus_ = "001/00" + std::to_string(card.cardNum_);
+                card.isCapturer_ = true;
+                card.isPlayer_ = true;
+                closedir(dir);
+                return; // Assuming you want to stop after finding the first match
+            }
+        }
+    }
+
+    AUDIO_ERR_LOG("No matching device node found.");
+    closedir(dir);
+}
+
+static vector<SoundCard> GetUsbSoundCards(bool &hdfAudioDriverTag)
 {
     const string baseDir{"/proc/asound"};
+    const string usbDeviceName{"hdf_audio_usb_codec_"};
     const string card{"card"};
     vector<SoundCard> soundCards;
     DIR *dir = opendir(baseDir.c_str());
-    CHECK_AND_RETURN_RET(dir != nullptr, soundCards);
-    struct dirent *tmp;
-    int cardNum;
-    while ((tmp = readdir(dir)) != nullptr) {
-        string file(tmp->d_name);
-        if (file.length() <= card.length() || !(file.find(card, 0) == 0)) {continue;}
-        string cardNumStr = file.substr(card.length());
-        if (!StrToInt(cardNumStr, cardNum)) {continue;}
-        SoundCard soundCard = {.cardNum_ = static_cast<uint32_t>(cardNum)};
-        FillSoundCard(baseDir + "/" + file, soundCard);
-        if (soundCard.usbBus_.empty()) {continue;}
-        soundCards.push_back(soundCard);
+    if (dir != nullptr) {
+        struct dirent *tmp;
+        int cardNum;
+        hdfAudioDriverTag = false;
+        while ((tmp = readdir(dir)) != nullptr) {
+            string file(tmp->d_name);
+            if (file.length() <= card.length() || !(file.find(card, 0) == 0)) {continue;}
+            string cardNumStr = file.substr(card.length());
+            if (!StrToInt(cardNumStr, cardNum)) {continue;}
+	        SoundCard soundCard = {.cardNum_ = static_cast<uint32_t>(cardNum)};
+	        FillSoundCard(baseDir + "/" + file, soundCard);
+	        if (soundCard.usbBus_.empty()) {continue;}
+	        soundCards.push_back(soundCard);
+        }
+        closedir(dir);
+    } else {
+        hdfAudioDriverTag = true;
+        SoundCard cardInfo;
+        FindUsbDeviceNumber(usbDeviceName, cardInfo);
+        if (!cardInfo.usbBus_.empty()) {
+            AUDIO_INFO_LOG("card.usbBus_: %{public}s", cardInfo.usbBus_.c_str());
+            soundCards.push_back(cardInfo);
+        }
     }
-    closedir(dir);
     return soundCards;
 }
 
@@ -237,7 +282,7 @@ void AudioUsbManager::RefreshUsbAudioDevices()
         }
     }
     CHECK_AND_RETURN_RET(!toAdd.empty(),);
-    auto cardMap = GetUsbSoundCardMap();
+    auto cardMap = GetUsbSoundCardMap(isHdfAudioDriver_);
     for (auto &device : toAdd) {
         if (!FillUsbAudioDevice(cardMap, device)) { continue; }
         audioDevices_.push_back(device);
@@ -344,10 +389,10 @@ bool AudioUsbManager::IsAvailableUsbDevice(const UsbAudioDevice &device)
     return itDisable == disableUsbDeviceSet.end();
 }
 
-map<UsbAddr, SoundCard> AudioUsbManager::GetUsbSoundCardMap()
+map<UsbAddr, SoundCard> AudioUsbManager::GetUsbSoundCardMap(bool &hdfAudioDeviceTag)
 {
     map<UsbAddr, SoundCard> cardMap;
-    auto cardList = GetUsbSoundCards();
+    auto cardList = GetUsbSoundCards(hdfAudioDeviceTag);
     for (auto &card : cardList) {
         cardMap[GetUsbAddr(card.usbBus_)] = card;
     }
@@ -407,7 +452,7 @@ void AudioUsbManager::HandleAudioDeviceEvent(pair<UsbAudioDevice, bool> &&p)
     auto it = find(audioDevices_.begin(), audioDevices_.end(), p.first);
     if (p.second) {
         CHECK_AND_RETURN_LOG(initialized_, "Not initialized");
-        auto cardMap = GetUsbSoundCardMap();
+        auto cardMap = GetUsbSoundCardMap(isHdfAudioDriver_);
         CHECK_AND_RETURN_LOG(FillUsbAudioDevice(cardMap, p.first), "FillUsbAudioDevice Failed");
         UpdateDevice(p.first, it);
         NotifyDevice(p.first, true);
@@ -421,19 +466,36 @@ void AudioUsbManager::HandleAudioDeviceEvent(pair<UsbAudioDevice, bool> &&p)
 
 bool AudioUsbManager::FillUsbAudioDevice(const map<UsbAddr, SoundCard> &cardMap, UsbAudioDevice &device)
 {
-    auto it = cardMap.find(device.usbAddr_);
-    if (it == cardMap.end()) {
-        pendingMap_[device.usbAddr_] = device.name_;
-        AUDIO_ERR_LOG("Error: No sound card matches usb device[%{public}s]", device.name_.c_str());
-        return false;
+    std::unique_ptr<SoundCard> card = nullptr;
+
+    if (!isHdfAudioDriver_) {
+        auto it = cardMap.find(device.usbAddr_);
+        if (it == cardMap.end()) {
+            pendingMap_[device.usbAddr_] = device.name_;
+            AUDIO_ERR_LOG("Error: No sound card matches usb device[%{public}s]", device.name_.c_str());
+            return false;
+        }
+        card = std::make_unique<SoundCard>(it->second);
+    } else {
+        if (cardMap.empty()) {
+            pendingMap_[device.usbAddr_] = device.name_;
+            AUDIO_ERR_LOG("Error:No sound card matches usb device");
+            return false;
+        }
+        auto it = cardMap.begin();
+        card = std::make_unique<SoundCard>(it->second);
     }
     pendingMap_.erase(device.usbAddr_);
-    auto &card = it->second;
-    CHECK_AND_RETURN_RET_LOG(card.isPlayer_ || card.isCapturer_, false,
-        "Error: Sound card[%{public}d] is not player and not capturer", card.cardNum_);
-    device.cardNum_ = card.cardNum_;
-    device.isCapturer_ = card.isCapturer_;
-    device.isPlayer_ = card.isPlayer_;
+    if (card == nullptr) {
+        AUDIO_ERR_LOG("Error:No sound card matches usb device");
+        return false;
+    }
+
+    CHECK_AND_RETURN_RET_LOG(card->isPlayer_ || card->isCapturer_, false,
+        "Error: Sound card[%{public}d] is not player and not capturer", card->cardNum_);
+    device.cardNum_ = card->cardNum_;
+    device.isCapturer_ = card->isCapturer_;
+    device.isPlayer_ = card->isPlayer_;
     return true;
 }
 
