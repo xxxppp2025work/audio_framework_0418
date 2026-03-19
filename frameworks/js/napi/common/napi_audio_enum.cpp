@@ -553,6 +553,10 @@ const std::map<std::string, int32_t> NapiAudioEnum::audioSessionStateChangeHintM
         static_cast<int32_t>(AudioSessionStateChangeHint::MUTE_SUGGESTION)},
     {"AUDIO_SESSION_STATE_CHANGE_HINT_UNMUTE_SUGGESTION",
         static_cast<int32_t>(AudioSessionStateChangeHint::UNMUTE_SUGGESTION)},
+    {"AUDIO_SESSION_STATE_CHANGE_HINT_MUTE",
+        static_cast<int32_t>(AudioSessionStateChangeHint::MUTE)},
+    {"AUDIO_SESSION_STATE_CHANGE_HINT_UNMUTE",
+        static_cast<int32_t>(AudioSessionStateChangeHint::UNMUTE)},
 };
 
 const std::map<std::string, int32_t> NapiAudioEnum::outputDeviceChangeRecommendedActionMap = {
@@ -582,6 +586,12 @@ const std::map<std::string, int32_t> NapiAudioEnum::BluetoothAndNearlinkPreferre
     {"PREFERRED_DEFAULT", PREFERRED_DEFAULT},
     {"PREFERRED_LOW_LATENCY", PREFERRED_LOW_LATENCY},
     {"PREFERRED_HIGH_QUALITY", PREFERRED_HIGH_QUALITY},
+};
+
+const std::map<std::string, int32_t> NapiAudioEnum::AudioSessionBehaviorFlagsMap = {
+    {"DEFAULT_BEHAVIOR", static_cast<int32_t>(AudioSessionBehaviorFlags::DEFAULT)},
+    {"VOIP_PRIVACY_TYPE_PUBLIC", static_cast<int32_t>(AudioSessionBehaviorFlags::VOIP_PRIVACY_TYPE_PUBLIC)},
+    {"MUTE_WHEN_INTERRUPTED", static_cast<int32_t>(AudioSessionBehaviorFlags::MUTE_WHEN_INTERRUPTED)},
 };
 
 NapiAudioEnum::NapiAudioEnum()
@@ -756,6 +766,8 @@ napi_status NapiAudioEnum::InitAudioEnum(napi_env env, napi_value exports)
         DECLARE_NAPI_PROPERTY("AudioLatencyType", CreateEnumObject(env, audioLatencyTypeMap)),
         DECLARE_NAPI_PROPERTY("BluetoothAndNearlinkPreferredRecordCategory",
             CreateEnumObject(env, BluetoothAndNearlinkPreferredRecordCategoryMap)),
+        DECLARE_NAPI_PROPERTY("AudioSessionBehaviorFlags",
+            CreateEnumObject(env, AudioSessionBehaviorFlagsMap)),
     };
     return napi_define_properties(env, exports, sizeof(static_prop) / sizeof(static_prop[0]), static_prop);
 }

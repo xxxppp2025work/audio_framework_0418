@@ -56,6 +56,7 @@ HpaeSourceInputNode::HpaeSourceInputNode(HpaeNodeInfo &nodeInfo)
     nodeInfoMap_.emplace(sourceBufferType, nodeInfo);
     frameByteSizeMap_.emplace(
         sourceBufferType, nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format));
+    nodeInfoMap_[sourceBufferType].frameLen = FRAME_DURATION_DEFAULT * nodeInfo.samplingRate / MILLISECOND_PER_SECOND;
     pcmBufferInfoMap_.emplace(
         sourceBufferType, PcmBufferInfo(nodeInfoMap_[sourceBufferType].channels,
         nodeInfoMap_[sourceBufferType].frameLen, nodeInfoMap_[sourceBufferType].samplingRate));
@@ -112,7 +113,8 @@ void HpaeSourceInputNode::UpdateSourceInputMapCancatMicEc()
 
 void HpaeSourceInputNode::SetConcatMicEcFlag(HpaeNodeInfo &nodeInfo)
 {
-    CHECK_AND_RETURN(nodeInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT);
+    CHECK_AND_RETURN((nodeInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) ||
+        nodeInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION);
     concatMicEcFlag_ = true;
 #ifdef ENABLE_HOOK_PCM
     inputPcmDumperMap_.emplace(nodeInfo.sourceBufferType, std::make_unique<HpaePcmDumper>(
@@ -415,10 +417,10 @@ int32_t HpaeSourceInputNode::GetCapturerSourceAdapter(
     captureId_ = HDI_INVALID_ID;
     if (info.empty()) {
         captureId_ = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(
-            deviceClass, sourceType, HDI_ID_INFO_DEFAULT, true);
+            deviceClass, sourceType, HDI_ID_INFO_DEFAULT, true, GetNodeInfo().routeFlag);
     } else {
         captureId_ = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(
-            deviceClass, sourceType, info, true);
+            deviceClass, sourceType, info, true, GetNodeInfo().routeFlag);
     }
     audioCapturerSource_ = HdiAdapterManager::GetInstance().GetCaptureSource(captureId_, true);
     if (audioCapturerSource_ == nullptr) {
