@@ -206,26 +206,22 @@ void AudioPipeSelector::ProcessRendererAndCapturerConcurrency(std::shared_ptr<Au
 void AudioPipeSelector::CheckFastStreamOverLimitToNormal(
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
-    std::unordered_map<std::string, int32_t> fastOutputNumByAdapter;
-    std::unordered_map<std::string, int32_t> fastInputNumByAdapter;
+    int32_t fastOutputNum = 0;
+    int32_t fastInputNum = 0;
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_CONTINUE(streamDesc != nullptr);
         bool isLoopback = streamDesc->capturerInfo_.isLoopback || streamDesc->rendererInfo_.isLoopback;
         CHECK_AND_CONTINUE(!isLoopback);
 
-        std::string adapterName = GetAdapterNameByStreamDesc(streamDesc);
-        CHECK_AND_CONTINUE(!adapterName.empty());
         if (streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST &&
-            ++fastOutputNumByAdapter[adapterName] > MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit in adapter %{public}s, set %{public}u to normal",
-                adapterName.c_str(), streamDesc->sessionId_);
+            ++fastOutputNum > MAX_FAST_STREAM_COUNT) {
+            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
             streamDesc->ResetToNormalRoute(false);
             continue;
         }
         if (streamDesc->GetRoute() == AUDIO_INPUT_FLAG_FAST &&
-            ++fastInputNumByAdapter[adapterName] > MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit in adapter %{public}s, set %{public}u to normal",
-                adapterName.c_str(), streamDesc->sessionId_);
+            ++fastInputNum > MAX_FAST_STREAM_COUNT) {
+            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
             streamDesc->ResetToNormalRoute(false);
             continue;
         }
