@@ -211,6 +211,7 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
     InitMuteStatusMap(isFirstBoot);
     InitSafeStatus(isFirstBoot);
     InitSafeTime(isFirstBoot);
+    InitLegacyHighVolumeCheckTime(isFirstBoot);
 
     if (isNeedCopySystemUrlData_) {
         CloneSystemSoundUrl();
@@ -594,7 +595,8 @@ void AudioAdapterManager::SaveSpecifiedDeviceVolumeInner(AudioStreamType streamT
         for (auto &temp : descs) {
             CHECK_AND_CONTINUE(temp != nullptr);
             CHECK_AND_CONTINUE(temp->deviceType_ == deviceType);
-            UpdateVolumeWhenDeviceConnect(temp);
+            volumeDataMaintainer_.InitDeviceVolumeMap(temp);
+            UpdateSafeVolumeInner(temp);
         }
     }).detach();
 }
@@ -1454,6 +1456,8 @@ AudioIOHandle AudioAdapterManager::OpenPaAudioPort(std::shared_ptr<AudioPipeInfo
     } else if (pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
         std::string idInfo = GetHdiSourceIdInfo(pipeInfo->moduleInfo_);
         IAudioSourceAttr attr = GetAudioSourceAttr(pipeInfo->moduleInfo_);
+        attr.routeFlag = pipeInfo->routeFlag_;
+        pipeInfo->moduleInfo_.routeFlag = pipeInfo->routeFlag_;
         result = audioServerProxy_->CreateHdiSourcePort(pipeInfo->moduleInfo_.className, idInfo, attr, ioHandle);
     } else {
         AUDIO_ERR_LOG("Invalid pipe role: %{public}u", pipeInfo->pipeRole_);
@@ -2025,14 +2029,16 @@ static AudioSampleFormat ParseSinkAudioSampleFormat(const std::string &format)
 
 static AudioSampleFormat ParseSourceAudioSampleFormat(const std::string &format)
 {
-    if (format == "u8") {
+    if (format == "u8" || format == "s8") {
         return SAMPLE_U8;
-    } else if (format == "s16le" || format == "s16be") {
+    } else if (format == "s16le" || format == "s16be" || format == "s16") {
         return SAMPLE_S16LE;
-    } else if (format == "s24le" || format == "s24be") {
+    } else if (format == "s24le" || format == "s24be" || format == "s24") {
         return SAMPLE_S24LE;
-    } else if (format == "s32le" || format == "s32be") {
+    } else if (format == "s32le" || format == "s32be" || format == "s32") {
         return SAMPLE_S32LE;
+    } else if (format == "f32le" || format == "f32be" || format == "f32") {
+        return SAMPLE_F32LE;
     }
     return SAMPLE_S16LE;
 }
@@ -2043,6 +2049,20 @@ static bool IsBigEndian(const std::string &format)
         return true;
     }
     return false;
+}
+
+static void UpdateSourceAttrWithMicInConfig(IAudioSourceAttr &attr, const AudioModuleInfo &audioModuleInfo)
+{
+    // When micIn stream attributes are configured, use them as capture source attributes.
+    if (!audioModuleInfo.micInRate.empty()) {
+        attr.sampleRateMicIn = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInRate));
+    }
+    if (!audioModuleInfo.micInChannels.empty()) {
+        attr.channelMicIn = static_cast<uint32_t>(std::stoul(audioModuleInfo.micInChannels));
+    }
+    if (!audioModuleInfo.micInFormat.empty()) {
+        attr.formatMicIn = ParseSourceAudioSampleFormat(audioModuleInfo.micInFormat);
+    }
 }
 
 IAudioSinkAttr AudioAdapterManager::GetAudioSinkAttr(const AudioModuleInfo &audioModuleInfo) const
@@ -2121,6 +2141,9 @@ IAudioSourceAttr AudioAdapterManager::GetAudioSourceAttr(const AudioModuleInfo &
     if (!audioModuleInfo.sourceType.empty()) {
         attr.sourceType = std::stoi(audioModuleInfo.sourceType);
     }
+
+    UpdateSourceAttrWithMicInConfig(attr, audioModuleInfo);
+
     if ((!audioModuleInfo.ecType.empty()) && static_cast<uint32_t>(std::stoul(audioModuleInfo.ecType)) ==
         HDI_EC_SAME_ADAPTER) {
         attr.hasEcConfig = true;
@@ -2759,6 +2782,36 @@ int32_t AudioAdapterManager::SetDeviceSafeTime(DeviceType deviceType, int64_t ti
     bool ret = volumeDataMaintainer_.SaveSafeVolumeTime(deviceType, time);
     CHECK_AND_RETURN_RET(ret, ERROR, "SetDeviceSafeTime failed");
     return SUCCESS;
+}
+
+void AudioAdapterManager::InitLegacyHighVolumeCheckTime(bool isFirstBoot)
+{
+    int32_t notifyVolumeLevel = VolumeUtils::GetLegacyVolumeNotificationLevel();
+    if (isFirstBoot && notifyVolumeLevel > 0) {
+        int64_t time = 0;
+        CHECK_AND_RETURN_LOG(volumeDataMaintainer_.GetLegacyHighVolumeTime(time),
+            "init legacy high volume check time failed");
+        legacyHighVolumeCheckTime_ = time;
+        AUDIO_INFO_LOG("init legacy high volume check time: %{public}" PRIu64, legacyHighVolumeCheckTime_.load());
+    }
+}
+
+int32_t AudioAdapterManager::SetLegacyHighVolumeCheckTime(int64_t checkTime)
+{
+    legacyHighVolumeCheckTime_ = checkTime;
+    CHECK_AND_RETURN_RET_LOG(volumeDataMaintainer_.SaveLegacyHighVolumeTime(checkTime), ERROR,
+        "save legacy high volume time failed");
+    return SUCCESS;
+}
+
+int64_t AudioAdapterManager::GetLegacyHighVolumeCheckTime()
+{
+    CHECK_AND_RETURN_RET(legacyHighVolumeCheckTime_ <= 0, legacyHighVolumeCheckTime_);
+    int64_t time = 0;
+    CHECK_AND_RETURN_RET_LOG(volumeDataMaintainer_.GetLegacyHighVolumeTime(time), 0,
+        "get legacy high volume check time failed");
+    legacyHighVolumeCheckTime_ = time;
+    return legacyHighVolumeCheckTime_;
 }
 
 int32_t AudioAdapterManager::SetRestoreVolumeLevel(DeviceType deviceType, int32_t volume)
@@ -3550,6 +3603,8 @@ void AudioAdapterManager::QueryDeviceVolumeBehavior(std::shared_ptr<AudioDeviceD
 {
     VolumeBehavior behavior;
     CHECK_AND_RETURN_LOG(desc != nullptr, "QueryDeviceVolumeBehavior desc is null");
+    CHECK_AND_RETURN_LOG(AudioVolumeUtils::GetInstance().IsDistributedDevice(desc),
+        "QueryDeviceVolumeBehavior desc is not dmsdp");
     CHECK_AND_RETURN_LOG(deviceVolumeBehaviorListener_ != nullptr,
         "QueryDeviceVolumeBehavior deviceVolumeBehaviorListener_ is null");
     (void)deviceVolumeBehaviorListener_->OnQueryDeviceVolumeBehavior(behavior);
@@ -3667,11 +3722,16 @@ int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDev
     auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsInfo();
     std::set<std::pair<std::string, AudioStreamType>> setedVolume;
     for (auto &streamDesc : streamDescs) {
+        CHECK_AND_CONTINUE(streamDesc != nullptr);
         AudioStreamType newStreamType = streamType;
         auto device = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(device != nullptr && device->GetName() == desc->GetName());
         CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
         CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != HILINK_MODE);
+
+        CHECK_AND_CONTINUE(VolumeUtils::GetVolumeTypeFromStreamUsage(streamDesc->rendererInfo_.streamUsage) ==
+            VolumeUtils::GetVolumeTypeFromStreamType(newStreamType));
+
         RedirectVolumeType(streamDesc, newStreamType);
         for (auto &tempDesc : streamDesc->newDeviceDescs_) {
             CHECK_AND_CONTINUE(tempDesc != nullptr);

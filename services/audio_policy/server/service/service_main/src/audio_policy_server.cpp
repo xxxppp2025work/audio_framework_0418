@@ -40,6 +40,7 @@
 #include "audio_bluetooth_manager.h"
 #include "istandard_audio_zone_client.h"
 #include "audio_bundle_manager.h"
+#include "audio_session_service.h"
 #include "audio_server_proxy.h"
 #include "audio_policy_client_holder.h"
 #include "va_device_broker_stub_impl.h"
@@ -347,7 +348,6 @@ void AudioPolicyServer::AddSystemAbilityListeners()
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     AddSystemAbilityListener(MULTIMODAL_INPUT_SERVICE_ID);
 #endif
-    AddSystemAbilityListener(BLUETOOTH_HOST_SYS_ABILITY_ID);
     AddSystemAbilityListener(POWER_MANAGER_SERVICE_ID);
     AddSystemAbilityListener(BACKGROUND_TASK_MANAGER_SERVICE_ID);
 #ifdef USB_ENABLE
@@ -357,6 +357,12 @@ void AudioPolicyServer::AddSystemAbilityListeners()
 #ifdef SUPPORT_USER_ACCOUNT
     AddSystemAbilityListener(SUBSYS_ACCOUNT_SYS_ABILITY_ID_BEGIN);
 #endif
+}
+
+// Adds SA listeners that should be registered only after audioserver startup.
+void AudioPolicyServer::AddSystemAbilityListenerAfterAudioServerStart()
+{
+    AddSystemAbilityListener(BLUETOOTH_HOST_SYS_ABILITY_ID);
 }
 
 void AudioPolicyServer::OnStop()
@@ -387,12 +393,6 @@ void AudioPolicyServer::OnAddSystemAbility(int32_t systemAbilityId, const std::s
         case DISTRIBUTED_HARDWARE_DEVICEMANAGER_SA_ID:
             AddRemoteDevstatusCallback();
             break;
-        case AUDIO_DISTRIBUTED_SERVICE_ID:
-            AddAudioServiceOnStart();
-            break;
-        case BLUETOOTH_HOST_SYS_ABILITY_ID:
-            RegisterBluetoothListener();
-            break;
         case POWER_MANAGER_SERVICE_ID:
             SubscribePowerStateChangeEvents();
             RegisterPowerStateListener();
@@ -407,13 +407,16 @@ void AudioPolicyServer::OnAddSystemAbility(int32_t systemAbilityId, const std::s
         case BACKGROUND_TASK_MANAGER_SERVICE_ID:
             SubscribeBackgroundTask();
             break;
+        case APP_MGR_SERVICE_ID:
+            RegisterAppStateListener();
+            break;
 #ifdef USB_ENABLE
         case USB_SYSTEM_ABILITY_ID:
             usbManager_.Init(eventEntry_);
             break;
 #endif
         default:
-            OnAddSystemAbilityExtract(systemAbilityId, deviceId);
+            HandleAudioServerRelatedSystemAbility(systemAbilityId, deviceId);
             break;
     }
     // eg. done systemAbilityId: [3001] cost 780ms
@@ -430,14 +433,20 @@ void AudioPolicyServer::RegisterDefaultVolumeTypeListener()
     interruptService_->RegisterDefaultVolumeTypeListener();
 }
 
-void AudioPolicyServer::OnAddSystemAbilityExtract(int32_t systemAbilityId, const std::string &deviceId)
+// Handles audioserver-related SA events, including startup trigger and post-start callbacks.
+void AudioPolicyServer::HandleAudioServerRelatedSystemAbility(int32_t systemAbilityId,
+    const std::string &deviceId)
 {
     switch (systemAbilityId) {
-        case APP_MGR_SERVICE_ID:
-            RegisterAppStateListener();
+        case AUDIO_DISTRIBUTED_SERVICE_ID:
+            AddAudioServiceOnStart();
+            break;
+        case BLUETOOTH_HOST_SYS_ABILITY_ID:
+            RegisterBluetoothListener();
             break;
         default:
-            AUDIO_WARNING_LOG("OnAddSystemAbility unhandled sysabilityId:%{public}d", systemAbilityId);
+            AUDIO_WARNING_LOG("unhandled sysabilityId:%{public}d",
+                systemAbilityId);
             break;
     }
 }
@@ -931,6 +940,8 @@ void AudioPolicyServer::AddAudioServiceOnStart()
         LoadEffectLibrary();
         isFirstAudioServiceStart_ = true;
         distributeDeviceCond_.notify_all();
+        // Register SA listener(s) that should start only after audioserver is up.
+        AddSystemAbilityListenerAfterAudioServerStart();
     } else {
         AUDIO_WARNING_LOG("OnAddSystemAbility audio service is not first start");
     }
@@ -1164,10 +1175,25 @@ int32_t AudioPolicyServer::GetMinVolumeLevel(int32_t volumeType, int32_t &volume
     return SUCCESS;
 }
 
+bool AudioPolicyServer::ShouldNotifyForLegacyVolume(int32_t volumeLevel)
+{
+    int32_t notifyVolumeLevel = VolumeUtils::GetLegacyVolumeNotificationLevel();
+    if (notifyVolumeLevel <= 0) {
+        AUDIO_DEBUG_LOG("legacy high volume notification not enable");
+        return false;
+    }
+    return volumeLevel > notifyVolumeLevel && !audioVolumeManager_.IsLegacyHighVolumeChecked();
+}
+
 // deprecated since api 9.
 int32_t AudioPolicyServer::SetSystemVolumeLevelLegacy(int32_t streamTypeIn, int32_t volumeLevel)
 {
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
+    if (ShouldNotifyForLegacyVolume(volumeLevel) && !PermissionUtil::VerifySystemPermission()) {
+        audioVolumeManager_.HandleLegacyHighVolumeNotification(VolumeNotifyActionType::ACTION_PUBLISH,
+            streamType, volumeLevel);
+        return SUCCESS;
+    }
     if (!IsVolumeTypeValid(streamType)) {
         return ERR_NOT_SUPPORTED;
     }
@@ -3407,6 +3433,10 @@ int32_t AudioPolicyServer::UpdateTracker(int32_t modeIn, const AudioStreamChange
     GetAppVolumeLevel(streamChangeInfo.audioRendererChangeInfo.clientUID, appVolume);
     streamChangeInfo.audioRendererChangeInfo.appVolume = appVolume;
     int32_t ret = eventEntry_->UpdateTracker(mode, streamChangeInfo);
+    if (ret == SUCCESS && mode == AUDIO_MODE_RECORD) {
+        // ReEvaluate bypass whenever capturer state changes, including non-running -> running transition.
+        coreService_->ReEvaluateVoipBypassByAppMuteHint();
+    }
     return ret;
 }
 
@@ -3496,17 +3526,22 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
     audioAffinityManager_.DelSelectRendererDevice(uid);
     AudioBundleManager::RemoveBundleNameByUid(uid);
     AudioBundleManager::RemoveBundleInfoByUid(uid);
-    std::lock_guard<std::mutex> lock(clientDiedListenerStateMutex_);
-    eventEntry_->RegisteredTrackerClientDied(uid, pid);
-    eventEntry_->ClearSelectedInputDeviceByUid(uid);
-    eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
-        BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
+    {
+        std::lock_guard<std::mutex> lock(clientDiedListenerStateMutex_);
+        eventEntry_->RegisteredTrackerClientDied(uid, pid);
+        eventEntry_->ClearSelectedInputDeviceByUid(uid);
+        eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
+            BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
 
-    auto filter = [&pid](int val) {
-        return pid == val;
-    };
-    clientDiedListenerState_.erase(std::remove_if(clientDiedListenerState_.begin(), clientDiedListenerState_.end(),
-        filter), clientDiedListenerState_.end());
+        auto filter = [&pid](int val) {
+            return pid == val;
+        };
+        clientDiedListenerState_.erase(std::remove_if(clientDiedListenerState_.begin(), clientDiedListenerState_.end(),
+            filter), clientDiedListenerState_.end());
+    }
+
+    // Keep mute-hint state and bypass decision consistent with stream cleanup after tracker death.
+    coreService_->ReEvaluateVoipBypassByAppMuteHint();
 }
 
 void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)
@@ -4323,7 +4358,8 @@ int32_t AudioPolicyServer::IsSpatializationEnabled(const std::string &address, b
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return false;
+        ret = false;
+        return ERR_PERMISSION_DENIED;
     }
     ret = audioSpatializationService_.IsSpatializationEnabled(address);
     return SUCCESS;
@@ -5124,6 +5160,10 @@ int32_t AudioPolicyServer::GetSupportedAudioEffectProperty(AudioEffectPropertyAr
 {
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     int32_t res = audioPolicyService_.GetSupportedAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR,
@@ -5136,6 +5176,10 @@ int32_t AudioPolicyServer::GetSupportedAudioEnhanceProperty(AudioEnhanceProperty
 {
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     int32_t res = audioPolicyService_.GetSupportedAudioEnhanceProperty(propertyArray);
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR,
@@ -5147,6 +5191,10 @@ int32_t AudioPolicyServer::GetAudioEnhanceProperty(AudioEnhancePropertyArray &pr
 {
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     return audioPolicyService_.GetAudioEnhanceProperty(propertyArray);
 }
 
@@ -5157,6 +5205,10 @@ int32_t AudioPolicyServer::SetAudioEnhanceProperty(const AudioEnhancePropertyArr
         ERROR_INVALID_PARAM, "set audio enhance property array size invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     return audioPolicyService_.SetAudioEnhanceProperty(propertyArray);
 }
 
@@ -5167,6 +5219,10 @@ int32_t AudioPolicyServer::SetAudioEffectProperty(const AudioEffectPropertyArray
         ERROR_INVALID_PARAM, "set audio effect property array size invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     return audioPolicyService_.SetAudioEffectProperty(propertyArray);
 }
 
@@ -5174,6 +5230,10 @@ int32_t AudioPolicyServer::GetAudioEffectProperty(AudioEffectPropertyArray &prop
 {
     bool ret = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
     int32_t res = audioPolicyService_.GetAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR, "size invalid.");
@@ -5327,6 +5387,12 @@ int32_t AudioPolicyServer::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     }
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     return interruptService_->EnableMuteSuggestionWhenMixWithOthers(callerPid, enable);
+}
+
+int32_t AudioPolicyServer::SetAudioSessionCapturerMuteHint(bool mute)
+{
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    return sessionService_.SetAudioSessionCapturerMuteHint(callerPid, mute);
 }
 
 int32_t AudioPolicyServer::GetDefaultOutputDevice(int32_t &deviceType)
@@ -5910,6 +5976,16 @@ int32_t AudioPolicyServer::NotifyStreamSilentChange(uint32_t streamId)
 {
     AudioZoneService::GetInstance().NotifyStreamSilentChange(streamId);
     return SUCCESS;
+}
+
+int32_t AudioPolicyServer::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    if (interruptService_ == nullptr) {
+        AUDIO_ERR_LOG("interruptService_ is nullptr!");
+        return ERR_UNKNOWN;
+    }
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    return interruptService_->SetAudioSessionBehavior(callerPid, behavior);
 }
 } // namespace AudioStandard
 } // namespace OHOS

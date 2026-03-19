@@ -309,6 +309,7 @@ public:
         const std::optional<std::shared_ptr<AudioSessionCurrentInputDeviceChangedCallback>> &deviceChangedCallback);
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable);
+    int32_t SetAudioSessionCapturerMuteHint(bool mute);
 
     int32_t SetVolumeKeyEventCallback(const int32_t clientPid,
         const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v = API_9);
@@ -754,6 +755,7 @@ public:
     AudioScene GetAudioSceneFromAllZones();
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes);
     int32_t NotifyStreamSilentChange(uint32_t streamId);
+    int32_t SetAudioSessionBehavior(const uint32_t behavior);
 
 private:
     AudioPolicyManager() {}
