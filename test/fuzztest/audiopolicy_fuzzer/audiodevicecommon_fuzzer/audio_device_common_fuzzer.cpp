@@ -411,29 +411,6 @@ void ClientDiedDisconnectScoRecognitionFuzzTest()
     audioDeviceCommon.ClientDiedDisconnectScoRecognition();
 }
 
-void GetA2dpModuleInfoFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    AudioModuleInfo moduleInfo;
-    AudioStreamInfo audioStreamInfo;
-    SourceType sourceType = GetData<SourceType>();
-    audioDeviceCommon.GetA2dpModuleInfo(moduleInfo, audioStreamInfo, sourceType);
-    OnStop();
-}
-
-void ReloadA2dpAudioPortFuzzTest()
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    AudioModuleInfo moduleInfo;
-    DeviceType deviceType = GetData<DeviceType>();
-    AudioStreamInfo audioStreamInfo;
-    std::string networkID = "";
-    std::string sinkName = "";
-    SourceType sourceType = GetData<SourceType>();
-    audioDeviceCommon.ReloadA2dpAudioPort(moduleInfo, deviceType, audioStreamInfo, networkID, sinkName, sourceType);
-    OnStop();
-}
-
 void LoadA2dpModuleFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
@@ -566,9 +543,7 @@ TestFuncs g_testFuncs[] = {
     HasLowLatencyCapabilityFuzzTest,
     GetSpatialDeviceTypeFuzzTest,
     IsSameDeviceFuzzTest,
-    GetA2dpModuleInfoFuzzTest,
     LoadA2dpModuleFuzzTest,
-    ReloadA2dpAudioPortFuzzTest,
     RingToneVoiceControlFuzzTest,
     SetVirtualCallFuzzTest,
     WriteInputRouteChangeEventFuzzTest,

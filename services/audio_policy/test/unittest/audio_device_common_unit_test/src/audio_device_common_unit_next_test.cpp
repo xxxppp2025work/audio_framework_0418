@@ -430,57 +430,6 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, ClientDiedDisconnectScoRecognition_002, 
 }
 
 /**
-* @tc.name  : Test GetA2dpModuleInfo.
-* @tc.number: GetA2dpModuleInfo_001
-* @tc.desc  : Test GetA2dpModuleInfo function, entering the if branch.
-*/
-HWTEST_F(AudioDeviceCommonUnitNextTest, GetA2dpModuleInfo_001, TestSize.Level1)
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    AudioModuleInfo moduleInfo;
-    AudioStreamInfo audioStreamInfo;
-    audioStreamInfo.samplingRate = SAMPLE_RATE_48000;
-    audioStreamInfo.format = SAMPLE_S16LE;
-    audioStreamInfo.channels = STEREO;
-
-
-    moduleInfo.role = "sink";
-    audioDeviceCommon.GetA2dpModuleInfo(moduleInfo, audioStreamInfo, SOURCE_TYPE_MIC);
-    EXPECT_EQ(moduleInfo.channels, "2");
-    EXPECT_EQ(moduleInfo.rate, "48000");
-    EXPECT_EQ(moduleInfo.format, "s16le");
-    EXPECT_EQ(moduleInfo.renderInIdleState, "1");
-    EXPECT_EQ(moduleInfo.sinkLatency, "0");
-}
-
-/**
-* @tc.name  : Test GetA2dpModuleInfo.
-* @tc.number: GetA2dpModuleInfo_002
-* @tc.desc  : Test GetA2dpModuleInfo function, not entering the if branch.
-*/
-HWTEST_F(AudioDeviceCommonUnitNextTest, GetA2dpModuleInfo_002, TestSize.Level1)
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    AudioModuleInfo moduleInfo;
-    AudioStreamInfo audioStreamInfo;
-    audioStreamInfo.samplingRate = SAMPLE_RATE_44100;
-    audioStreamInfo.format = SAMPLE_S24LE;
-    audioStreamInfo.channels = MONO;
-
-    moduleInfo.role = "source";
-    audioDeviceCommon.GetA2dpModuleInfo(moduleInfo, audioStreamInfo, SOURCE_TYPE_MIC);
-    EXPECT_EQ(moduleInfo.channels, "1");
-    EXPECT_EQ(moduleInfo.rate, "44100");
-    EXPECT_EQ(moduleInfo.format, "s24le");
-    EXPECT_EQ(moduleInfo.renderInIdleState, "");
-    EXPECT_EQ(moduleInfo.sinkLatency, "");
-}
-
-/**
 * @tc.name  : Test LoadA2dpModule
 * @tc.number: LoadA2dpModule_001
 * @tc.desc  : Test LoadA2dpModule interface.
