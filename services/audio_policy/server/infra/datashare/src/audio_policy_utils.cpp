@@ -185,11 +185,8 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     if (desc->deviceType_ == DEVICE_TYPE_NONE) {
         ErasePreferredDeviceByType(preferredType);
     }
-    if (ret != SUCCESS) {
-        HILOG_COMM_INFO("[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d",
-            preferredType, ret);
-        return ret;
-    }
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
     AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
     return ret;
 }
