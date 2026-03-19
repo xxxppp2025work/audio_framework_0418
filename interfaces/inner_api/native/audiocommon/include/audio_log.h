@@ -74,6 +74,14 @@
         }                                              \
     } while (0)
 
+#define CHECK_AND_CALL_FUNC_CONTINUE(cond, func)       \
+    do {                                               \
+        if (!(cond)) {                                 \
+            func;                                      \
+            continue;                                  \
+        }                                              \
+    } while (0)
+
 #define CHECK_AND_RETURN_RET_LOG(cond, ret, fmt, ...)  \
     do {                                               \
         if (!(cond)) {                                 \
