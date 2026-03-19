@@ -4851,6 +4851,12 @@ int32_t AudioPolicyServer::InjectInterruptToAudioZone(int32_t zoneId, const std:
     return AudioZoneService::GetInstance().InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
 }
 
+int32_t AudioPolicyServer::GetAudioZoneUserIds(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds)
+{
+    retUserIds = AudioZoneService::GetInstance().GetAudioZoneUserIds(userIds);
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::SetCallDeviceActive(int32_t deviceTypeIn, bool active,
     const std::string &address, int32_t uid)
 {

@@ -575,6 +575,8 @@ public:
     int32_t InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
         const std::vector<std::map<AudioInterrupt, int32_t>> &interrupts) override;
 
+    int32_t GetAudioZoneUserIds(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds) override;
+
     int32_t SetCallDeviceActive(int32_t deviceType, bool active, const std::string &address,
         int32_t uid) override;
 

@@ -3469,6 +3469,12 @@ bool AudioInterruptService::IsAudioStreamActive(const AudioFocuState &state)
 {
     return state == ACTIVE || state == DUCK;
 }
+
+int32_t AudioInterruptService::GetAudioZoneUserId(const int32_t userId)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    return zoneManager_.GetAudioZoneUserId(userId);
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS
