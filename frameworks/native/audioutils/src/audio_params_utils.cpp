@@ -23,7 +23,7 @@
 #include <climits>
 #include <cstdlib>
 
-
+#include "audio_log.h"
 #include "audio_common_log.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -61,7 +61,7 @@ bool GetFastControlParam()
 
 bool GetEcEnableParam()
 {
-    return system::GetBoolParameter(FWK_EC_ENABLE_PARAM, false);
+    return OHOS::system::GetBoolParameter(FWK_EC_ENABLE_PARAM, false);
 }
 
 int32_t GetEngineFlag()
@@ -82,7 +82,7 @@ int32_t GetEngineFlag()
 
 bool GetHasEarpieceParam()
 {
-    return system::GetBoolParameter(HAS_EARPIECE_PARAM, false);
+    return OHOS::system::GetBoolParameter(HAS_EARPIECE_PARAM, false);
 }
 } // namespace AudioStandard
 } // namespace OHOS
