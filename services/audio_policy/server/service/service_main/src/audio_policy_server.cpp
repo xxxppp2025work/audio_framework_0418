@@ -3520,18 +3520,16 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
 #ifdef INPUT_FEATURE_INDEPENDENT_MODE
     audioActiveDevice_.DelCurrentInputDevice(uid);
 #endif
-    {
-        std::lock_guard<std::mutex> lock(clientDiedListenerStateMutex_);
-        eventEntry_->RegisteredTrackerClientDied(uid, pid);
-        eventEntry_->ClearSelectedInputDeviceByUid(uid);
-        eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
-            BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
-        auto filter = [&pid](int val) {
-            return pid == val;
-        };
-        clientDiedListenerState_.erase(std::remove_if(clientDiedListenerState_.begin(), clientDiedListenerState_.end(),
-            filter), clientDiedListenerState_.end());
-    }
+    std::lock_guard<std::mutex> lock(clientDiedListenerStateMutex_);
+    eventEntry_->RegisteredTrackerClientDied(uid, pid);
+    eventEntry_->ClearSelectedInputDeviceByUid(uid);
+    eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
+        BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
+    auto filter = [&pid](int val) {
+        return pid == val;
+    };
+    clientDiedListenerState_.erase(std::remove_if(clientDiedListenerState_.begin(), clientDiedListenerState_.end(),
+        filter), clientDiedListenerState_.end());
 }
 
 void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)
