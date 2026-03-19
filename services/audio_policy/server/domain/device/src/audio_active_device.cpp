@@ -199,7 +199,8 @@ float AudioActiveDevice::GetMaxAmplitude(const int32_t deviceId, AudioInterrupt 
     int32_t callerUid = IPCSkeleton::GetCallingUid();
     descriptor = GetCurrentInputDevice(callerUid);
     if (deviceId == descriptor.deviceId_) {
-        std::string sourceName = AudioPolicyUtils::GetInstance().GetSourcePortName(GetCurrentInputDeviceType(callerUid));
+        std::string sourceName = AudioPolicyUtils::GetInstance().GetSourcePortName(
+            GetCurrentInputDeviceType(callerUid));
         std::string deviceClass = AudioPolicyUtils::GetInstance().GetInputDeviceClassBySourcePortName(sourceName);
         return AudioServerProxy::GetInstance().GetMaxAmplitudeProxy(false, deviceClass,
             audioInterrupt.audioFocusType.sourceType);
