@@ -294,7 +294,7 @@ private:
         audioDeviceStatus_(AudioDeviceStatus::GetInstance()),
         sleAudioDeviceManager_(SleAudioDeviceManager::GetInstance()),
         vaDeviceManager_(VADeviceManager::GetInstance()),
-        pipeManager_(AudioPipeManager::GetInstance())
+        pipeManager_(AudioPipeManager::GetPipeManager())
     {
         deviceStatusListener_ = std::make_unique<DeviceStatusListener>(*this);
     }
