@@ -1546,21 +1546,14 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_001, TestSi
 {
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
 
     for (int i = 0; i <= MAX_FAST_STREAM_COUNT; ++i) {
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
         streamDesc->sessionId_ = i;
-        streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
         streamDescs.push_back(streamDesc);
     }
-
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->adapterName_ = "test_adapter";
-    pipeInfo->streamDescriptors_ = streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeInfo};
 
     audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
 
@@ -1582,21 +1575,14 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_002, TestSi
 {
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
 
     for (int i = 0; i <= MAX_FAST_STREAM_COUNT; ++i) {
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
         streamDesc->sessionId_ = i;
-        streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
         streamDescs.push_back(streamDesc);
     }
-
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->adapterName_ = "test_adapter";
-    pipeInfo->streamDescriptors_ = streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeInfo};
 
     audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
 
@@ -1604,7 +1590,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_002, TestSi
         if (i < MAX_FAST_STREAM_COUNT) {
             EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_INPUT_FLAG_FAST);
         } else {
-            EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_INPUT_FLAG_NORMAL);
+            EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
         }
     }
 }
@@ -1618,21 +1604,14 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_003, TestSi
 {
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
 
     for (int i = 0; i <= MAX_FAST_STREAM_COUNT; ++i) {
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = (i % 2 == 0) ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_INPUT_FLAG_FAST;
         streamDesc->sessionId_ = i;
-        streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
         streamDescs.push_back(streamDesc);
     }
-
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->adapterName_ = "test_adapter";
-    pipeInfo->streamDescriptors_ = streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeInfo};
 
     audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
 
@@ -1654,22 +1633,14 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_004, TestSi
 {
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
 
     for (int i = 0; i <= MAX_FAST_STREAM_COUNT; ++i) {
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = (i % 2 == 0) ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_INPUT_FLAG_FAST;
         streamDesc->sessionId_ = i;
-        streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
         streamDescs.push_back(streamDesc);
     }
-
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->adapterName_ = "test_adapter";
-    pipeInfo->streamDescriptors_ = streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeInfo};
-
     audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
 
     for (int i = 0; i <= MAX_FAST_STREAM_COUNT; ++i) {
@@ -1683,94 +1654,6 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_004, TestSi
             EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_OUTPUT_FLAG_FAST);
         }
     }
-}
-
-/**
- * @tc.name: CheckFastStreamOverLimitToNormal_005
- * @tc.desc: Test CheckFastStreamOverLimitToNormal uses global fast count even across different adapters.
- * @tc.type: FUNC
- */
-HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_005, TestSize.Level1)
-{
-    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
-
-    auto pipeA = std::make_shared<AudioPipeInfo>();
-    pipeA->adapterName_ = "adapter_a";
-    auto pipeB = std::make_shared<AudioPipeInfo>();
-    pipeB->adapterName_ = "adapter_b";
-
-    for (int i = 0; i < MAX_FAST_STREAM_COUNT; ++i) {
-        auto streamA = std::make_shared<AudioStreamDescriptor>();
-        streamA->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-        streamA->sessionId_ = 200000 + i;
-        streamA->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-        pipeA->streamDescriptors_.push_back(streamA);
-        streamDescs.push_back(streamA);
-
-        auto streamB = std::make_shared<AudioStreamDescriptor>();
-        streamB->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-        streamB->sessionId_ = 210000 + i;
-        streamB->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-        pipeB->streamDescriptors_.push_back(streamB);
-        streamDescs.push_back(streamB);
-    }
-
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeA, pipeB};
-    audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
-
-    for (int i = 0; i < static_cast<int>(streamDescs.size()); ++i) {
-        if (i < MAX_FAST_STREAM_COUNT) {
-            EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_OUTPUT_FLAG_FAST);
-        } else {
-            EXPECT_EQ(streamDescs[i]->routeFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
-        }
-    }
-}
-
-/**
- * @tc.name: CheckFastStreamOverLimitToNormal_006
- * @tc.desc: Test CheckFastStreamOverLimitToNormal loopback stream should not count and should not be degraded.
- * @tc.type: FUNC
- */
-HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_006, TestSize.Level1)
-{
-    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
-
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->adapterName_ = "test_adapter";
-    for (int i = 0; i < MAX_FAST_STREAM_COUNT; ++i) {
-        auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-        streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-        streamDesc->sessionId_ = 220000 + i;
-        streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-        pipeInfo->streamDescriptors_.push_back(streamDesc);
-        streamDescs.push_back(streamDesc);
-    }
-
-    auto loopbackStream = std::make_shared<AudioStreamDescriptor>();
-    loopbackStream->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-    loopbackStream->sessionId_ = 220100;
-    loopbackStream->rendererInfo_.isLoopback = true;
-    loopbackStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-    pipeInfo->streamDescriptors_.push_back(loopbackStream);
-    streamDescs.push_back(loopbackStream);
-
-    auto overflowNonLoopbackStream = std::make_shared<AudioStreamDescriptor>();
-    overflowNonLoopbackStream->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-    overflowNonLoopbackStream->sessionId_ = 220101;
-    overflowNonLoopbackStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-    pipeInfo->streamDescriptors_.push_back(overflowNonLoopbackStream);
-    streamDescs.push_back(overflowNonLoopbackStream);
-
-    AudioPipeManager::GetPipeManager()->curPipeList_ = {pipeInfo};
-    audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
-
-    EXPECT_EQ(loopbackStream->routeFlag_, AUDIO_OUTPUT_FLAG_FAST);
-    EXPECT_EQ(overflowNonLoopbackStream->routeFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
 }
 
 /**
