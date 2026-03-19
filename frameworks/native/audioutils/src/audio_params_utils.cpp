@@ -33,7 +33,9 @@ namespace AudioStandard {
 namespace {
 const char *FAST_CONTROL_PARAM = "persist.multimedia.audioflag.fastcontrolled";
 const char *FWK_EC_ENABLE_PARAM = "const.multimedia.audio.fwk_ec.enable";
+#ifdef SUPPORT_OLD_ENGINE
 const char *ENGINE_FLAG_PARAM = "const.multimedia.audio.proaudioEnable";
+#endif
 const char *HAS_EARPIECE_PARAM = "const.multimedia.audio.has_earpiece";
 
 bool GetInt32ParameterValue(const char *key, int32_t &value)
