@@ -3517,14 +3517,14 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
     audioAffinityManager_.DelSelectRendererDevice(uid);
     AudioBundleManager::RemoveBundleNameByUid(uid);
     AudioBundleManager::RemoveBundleInfoByUid(uid);
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+    audioActiveDevice_.DelCurrentInputDevice(uid);
+#endif
     std::lock_guard<std::mutex> lock(clientDiedListenerStateMutex_);
     eventEntry_->RegisteredTrackerClientDied(uid, pid);
     eventEntry_->ClearSelectedInputDeviceByUid(uid);
     eventEntry_->PreferBluetoothAndNearlinkRecordByUid(uid,
         BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE);
-#ifdef INPUT_FEATURE_INDEPENDENT_MODE
-    audioActiveDevice_.DelCurrentInputDevice(uid);
-#endif
     auto filter = [&pid](int val) {
         return pid == val;
     };
