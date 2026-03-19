@@ -653,21 +653,22 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
             audioConfigManager_.GetFastFormat() : SAMPLE_S16LE;
         CHECK_AND_RETURN_RET_LOG(IsDevicePlaybackSupported(config, deviceInfo), ERROR, "device not support playback");
     } else {
+        int32_t uid = GetRealUid(config);
         if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
             AudioCapturerInfo capturerInfo = config.capturerInfo;
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> preferredDeviceList =
-                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID, GetRealUid(config))
-                          : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID), GetRealUid(config));
+                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID, uid)
+                : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID, uid));
             int32_t type = audioDeviceCommon_.GetPreferredInputStreamTypeInner(capturerInfo.sourceType,
                 preferredDeviceList[0]->deviceType_, capturerInfo.originalFlag, preferredDeviceList[0]->networkId_,
                 samplingRate);
             deviceInfo.deviceRole_ = INPUT_DEVICE;
             return GetVoipDeviceInfo(config, deviceInfo, type, preferredDeviceList);
         }
-        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice(GetRealUid(config)).deviceId_;
-        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice(GetRealUid(config)).networkId_;
+        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice(uid).deviceId_;
+        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice(uid).networkId_;
         deviceInfo.deviceRole_ = INPUT_DEVICE;
-        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(config));
+        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType(uid);
     }
 
     // todo
