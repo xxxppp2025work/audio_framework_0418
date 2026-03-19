@@ -24,7 +24,7 @@
 namespace OHOS {
 namespace AudioStandard {
 
-class AudioConcurrencyManager : public std::enable_shared_from_this<AudioConcurrencyManager> {
+class AudioConcurrencyManager {
 public:
     AudioConcurrencyManager()
     {

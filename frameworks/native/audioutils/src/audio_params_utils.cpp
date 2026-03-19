@@ -23,7 +23,7 @@
 #include <climits>
 #include <cstdlib>
 
-
+#include "audio_log.h"
 #include "audio_common_log.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -31,6 +31,8 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace {
+constexpr int32_t MAX_PARAM_LENGTH = 30;
+
 const char *FAST_CONTROL_PARAM = "persist.multimedia.audioflag.fastcontrolled";
 const char *FWK_EC_ENABLE_PARAM = "const.multimedia.audio.fwk_ec.enable";
 const char *ENGINE_FLAG_PARAM = "const.multimedia.audio.proaudioEnable";
@@ -38,7 +40,8 @@ const char *HAS_EARPIECE_PARAM = "const.multimedia.audio.has_earpiece";
 
 bool GetInt32ParameterValue(const char *key, int32_t &value)
 {
-    char paraValue[30] = {0};
+    CHECK_AND_RETURN_RET_LOG(key != nullptr, false, "key is null");
+    char paraValue[MAX_PARAM_LENGTH] = {0};
     auto res = GetParameter(key, "-1", paraValue, sizeof(paraValue));
     CHECK_AND_RETURN_RET_LOG(res > 0, false, "GetParameter fail, key:%{public}s res:%{public}d", key, res);
     char *end = nullptr;
@@ -61,7 +64,7 @@ bool GetFastControlParam()
 
 bool GetEcEnableParam()
 {
-    return system::GetBoolParameter(FWK_EC_ENABLE_PARAM, false);
+    return OHOS::system::GetBoolParameter(FWK_EC_ENABLE_PARAM, false);
 }
 
 int32_t GetEngineFlag()
@@ -82,7 +85,7 @@ int32_t GetEngineFlag()
 
 bool GetHasEarpieceParam()
 {
-    return system::GetBoolParameter(HAS_EARPIECE_PARAM, false);
+    return OHOS::system::GetBoolParameter(HAS_EARPIECE_PARAM, false);
 }
 } // namespace AudioStandard
 } // namespace OHOS

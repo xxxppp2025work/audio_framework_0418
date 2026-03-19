@@ -264,6 +264,10 @@ bool SetSysPara(const std::string& key, int32_t value);
 template <typename T>
 bool GetSysPara(const char *key, T &value);
 
+// GetEngineFlag() is now declared in audio_params_utils.h
+// This declaration is kept for backward compatibility
+int32_t GetEngineFlag();
+
 enum AudioDumpFileType {
     AUDIO_APP = 0,
     OTHER_NATIVE_SERVICE = 1,

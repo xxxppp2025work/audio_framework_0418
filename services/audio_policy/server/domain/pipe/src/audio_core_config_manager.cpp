@@ -86,7 +86,7 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
     std::unique_ptr<AudioSourceStrategyParser> audioSourceStrategyParser = make_unique<AudioSourceStrategyParser>();
     CHECK_AND_RETURN_RET_LOG(audioSourceStrategyParser != nullptr, false, "AudioSourceStrategyParser create failed");
     ret = audioSourceStrategyParser->LoadConfig();
-    if (ret == false) {
+    if (!ret) {
         AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio SourceStrategy Load Configuration failed");
         AUDIO_ERR_LOG("Audio SourceStrategy Load Configuration failed");
     }
