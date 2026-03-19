@@ -2035,7 +2035,8 @@ int32_t AudioCoreService::FetchInputDeviceAndRoute(std::string caller, const Aud
 #ifdef INPUT_FEATURE_INDEPENDENT_MODE
         isUpdateActiveDevice = UpdateInputDevice(inputDeviceDesc, GetRealUid(streamDesc));
         if (isUpdateActiveDevice) {
-            OnPreferredInputDeviceUpdated(audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(streamDesc)), "", reason);
+            OnPreferredInputDeviceUpdated(
+                audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(streamDesc)), "", reason);
         }
     }
 #else
