@@ -211,9 +211,6 @@ int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent, s
         if (strstr(audioPnpUevent->name, UEVENT_NAME_HEADSET) == NULL) {
             return ERROR;
         }
-        if (strncmp(audioPnpUevent->devType, UEVENT_TYPE_EXTCON, strlen(UEVENT_TYPE_EXTCON)) != 0) {
-            return ERROR;
-        }
         if (strstr(audioPnpUevent->state, UEVENT_STATE_ANALOG_HS0) != NULL) {
             audioEvent->eventType = PNP_EVENT_DEVICE_REMOVE;
         } else if (strstr(audioPnpUevent->state, UEVENT_STATE_ANALOG_HS1) != NULL) {
@@ -222,6 +219,8 @@ int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent, s
             return ERROR;
         }
         audioEvent->deviceType = PNP_DEVICE_HEADSET;
+        audioEvent->address = "headset";
+        audioEvent->name = audioPnpUevent->name;
     }
     return SUCCESS;
 }
@@ -421,16 +420,20 @@ int32_t AudioSocketThread::AudioHDMIDetectDevice(struct AudioPnpUevent *audioPnp
     if (audioPnpUevent == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    if ((strcmp(audioPnpUevent->subSystem, "switch") != 0) ||
+
+    if (((strcmp(audioPnpUevent->subSystem, "switch") != 0) ||
         (strstr(audioPnpUevent->switchName, "hdmi_mipi_audio") == NULL) ||
-        (strcmp(audioPnpUevent->action, "change") != 0)) {
+        (strcmp(audioPnpUevent->action, "change") != 0)) &&
+        (strstr(audioPnpUevent->state, "HDMI") == NULL)) {
         AUDIO_DEBUG_LOG("AudioHDMIDetectDevice fail");
         return HDF_ERR_INVALID_PARAM;
     }
 
-    if (strcmp(audioPnpUevent->switchState, "1") == 0) {
+    if (strcmp(audioPnpUevent->switchState, "1") == 0 ||
+        (strstr(audioPnpUevent->state, "1") != NULL)) {
         audioEvent.eventType = PNP_EVENT_DEVICE_ADD;
-    } else if (strcmp(audioPnpUevent->switchState, "0") == 0) {
+    } else if (strcmp(audioPnpUevent->switchState, "0") == 0 ||
+        (strstr(audioPnpUevent->state, "0") != NULL)) {
         audioEvent.eventType = PNP_EVENT_DEVICE_REMOVE;
     } else {
         AUDIO_ERR_LOG("audio hdmi device [%{public}d]", audioEvent.eventType);
@@ -546,6 +549,66 @@ int32_t AudioSocketThread::DetectAnalogHeadsetState(AudioEvent *audioEvent)
     SetAudioPnpUevent(audioEvent, state);
 
     fclose(fp);
+    return SUCCESS;
+}
+
+int32_t AudioSocketThread::DetectHDMIState(AudioEvent *audioEvent)
+{
+    DIR *dir = nullptr;
+    struct dirent *entry = nullptr;
+    const char *extconBasePath = "/sys/class/extcon/";
+    const char *stateFileName = "/state";
+    char stateBuffer[FILE_BUFFER_SIZE] = {0};
+    std::string statePath;
+    FILE *pFile = nullptr;
+
+    dir = opendir(extconBasePath);
+    if (dir == nullptr) {
+        AUDIO_ERR_LOG("open extcon directory failed %{public}d", errno);
+        return ERROR;
+    }
+
+    while ((entry = readdir(dir)) != nullptr) {
+        if (entry->d_type != DT_DIR && entry->d_type != DT_LNK) {
+            continue;
+        }
+
+        if (strncmp(entry->d_name, "extcon", strlen("extcon")) != 0) {
+            continue;
+        }
+
+        statePath = extconBasePath;
+        statePath += entry->d_name;
+        statePath += stateFileName;
+
+        pFile = fopen(statePath.c_str(), "r");
+        if (pFile == nullptr) {
+            AUDIO_DEBUG_LOG("open extcon state file failed: %{public}s", statePath.c_str());
+            continue;
+        }
+
+        size_t length = fread(stateBuffer, 1, FILE_BUFFER_SIZE - 1, pFile);
+        (void)fclose(pFile);
+
+        if (length <= 0) {
+            AUDIO_DEBUG_LOG("read extcon state file failed: %{public}s", statePath.c_str());
+            continue;
+        }
+
+        stateBuffer[length] = '\0';
+
+        if (strstr(stateBuffer, "HDMI=1") != nullptr) {
+            audioEvent->eventType = PNP_EVENT_DEVICE_ADD;
+            audioEvent->deviceType = PNP_DEVICE_HDMI_DEVICE;
+            audioEvent->address = std::to_string(0);
+            AUDIO_INFO_LOG("An HDMI device is plugged in, state: %{public}s", stateBuffer);
+            closedir(dir);
+            return SUCCESS;
+        }
+    }
+
+    closedir(dir);
+    AUDIO_INFO_LOG("The HDMI device is removed");
     return SUCCESS;
 }
 
