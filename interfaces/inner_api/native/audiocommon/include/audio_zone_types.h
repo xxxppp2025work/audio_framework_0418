@@ -139,6 +139,8 @@ public:
     
     virtual int32_t InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &interrupts) = 0;
+
+    virtual std::vector<int32_t> GetAudioZoneUserIds(const std::vector<int32_t> &userIds) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

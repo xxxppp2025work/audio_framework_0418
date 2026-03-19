@@ -847,5 +847,34 @@ void AudioZoneService::NotifyStreamSilentChange(uint32_t streamId)
         }
     }
 }
+
+std::vector<int32_t> AudioZoneService::GetAudioZoneUserIds(const std::vector<int32_t> &userIds)
+{
+    std::vector<int32_t> ret = userIds;
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+
+    std::shared_ptr<AudioInterruptService> tmp = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        tmp = interruptService_;
+    }
+    CHECK_AND_RETURN_RET_LOG(tmp != nullptr, userIds, "interruptService_ tmp is nullptr");
+    for (auto userId : userIds) {
+        int32_t zoneUserId = tmp->GetAudioZoneUserId(userId);
+        JUDGE_AND_ERR_LOG(zoneUserId == -1, "get user id fail, userId: %{public}d", userId);
+        zoneUserId = zoneUserId == -1 ? userId : zoneUserId;
+        ret.push_back(zoneUserId);
+    }
+    auto func = [](const std::vector<int32_t> &vec) -> std::string {
+        std::string ret = "[";
+        for (auto &item : vec) {
+            ret += std::to_string(item) + ", ";
+        }
+        ret += "]";
+        return ret;
+    };
+    AUDIO_INFO_LOG("origin userIds: %s, ret userIds: %s", func(userIds).c_str(), func(ret).c_str());
+    return ret;
+}
 } // namespace AudioStandard
 } // namespace OHOS
