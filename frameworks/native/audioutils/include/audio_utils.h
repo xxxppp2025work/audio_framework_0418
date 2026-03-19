@@ -35,7 +35,6 @@
 #include "audio_info.h"
 #include "audio_stream_info.h"
 #include "audio_common_utils.h"
-#include "audio_params_utils.h"
 
 
 #define AUDIO_MS_PER_SECOND 1000
@@ -264,9 +263,9 @@ bool SetSysPara(const std::string& key, int32_t value);
 template <typename T>
 bool GetSysPara(const char *key, T &value);
 
-// GetEngineFlag() is now declared in audio_params_utils.h
-// This declaration is kept for backward compatibility
 int32_t GetEngineFlag();
+bool GetEcEnableParam();
+bool GetHasEarpieceParam();
 
 enum AudioDumpFileType {
     AUDIO_APP = 0,
