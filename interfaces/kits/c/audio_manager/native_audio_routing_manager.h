@@ -92,6 +92,32 @@ typedef void (*OH_AudioRoutingManager_OnDeviceBlockStatusCallback)(
     void *userData);
 
 /**
+ * @brief This function pointer will point to the callback function that
+ * is used to return the changing preferred output device descriptors.
+ *
+ * @param audioDeviceDescriptorArray The {@link OH_AudioDeviceDescriptorArray}
+ * pointer variable which will be set to audio device descriptors value.
+ * Do not release the audioDeviceDescriptorArray pointer separately instead of calling
+ * {@link OH_AudioRoutingManager_ReleaseDevices} to release the DeviceDescriptor array when it is no use anymore.
+ * @since 13
+ */
+typedef void (*OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback)(
+    OH_AudioDeviceDescriptorArray *audioDeviceDescriptorArray);
+
+/**
+ * @brief This function pointer will point to the callback function that
+ * is used to return the changing preferred input device descriptors.
+ *
+ * @param audioDeviceDescriptorArray The {@link OH_AudioDeviceDescriptorArray}
+ * pointer variable which will be set to audio device descriptors value.
+ * Do not release the audioDeviceDescriptorArray pointer separately instead of calling
+ * {@link OH_AudioRoutingManager_ReleaseDevices} to release the DeviceDescriptor array when it is no use anymore.
+ * @since 13
+ */
+typedef void (*OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback)(
+    OH_AudioDeviceDescriptorArray *audioDeviceDescriptorArray);
+
+/**
  * @brief Query whether microphone block detection is supported on current device.
  *
  * @param audioRoutingManager the {@link OH_AudioRoutingManager} handle returned by
@@ -273,6 +299,84 @@ OH_AudioCommon_Result OH_AudioRoutingManager_SetMicBlockStatusCallback(
     OH_AudioRoutingManager *audioRoutingManager,
     OH_AudioRoutingManager_OnDeviceBlockStatusCallback callback,
     void *userData);
+
+/**
+ * @brief Register preferred output device change callback of the audio routing manager.
+ *
+ * @param audioRoutingManager The {@link OH_AudioRoutingManager} handle returned by
+ * {@link OH_AudioManager_GetAudioRoutingManager}.
+ * @param streamUsage The audio stream usage.
+ * @param callback The {@link OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback}
+ * Callback function which will be called when preferred output devices changed.
+ * @return Function result code:
+ *     {@link AUDIOCOMMON_RESULT_SUCCESS} If execution is successful.
+ *     {@link AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM}:
+ *                                                    1.The param of audioRoutingManager is nullptr;
+ *                                                    2.The param of streamUsage is invalid;
+ *                                                    3.The param of callback is nullptr.
+ * @since 13
+ */
+OH_AudioCommon_Result OH_AudioRoutingManager_RegisterPreferredOutputDeviceChangeCallback(
+    OH_AudioRoutingManager *audioRoutingManager,
+    OH_AudioStream_Usage streamUsage,
+    OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback);
+
+/**
+ * @brief Unregister preferred output device change callback of the audio routing manager.
+ *
+ * @param audioRoutingManager The {@link OH_AudioRoutingManager} handle returned by
+ * {@link OH_AudioManager_GetAudioRoutingManager}.
+ * @param callback The {@link OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback}
+ * Callback function which will be called when preferred output devices changed.
+ * @return Function result code:
+ *     {@link AUDIOCOMMON_RESULT_SUCCESS} If execution is successful.
+ *     {@link AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM}:
+ *                                                    1.The param of audioRoutingManager is nullptr;
+ *                                                    2.The param of callback is nullptr.
+ * @since 13
+ */
+OH_AudioCommon_Result OH_AudioRoutingManager_UnregisterPreferredOutputDeviceChangeCallback(
+    OH_AudioRoutingManager *audioRoutingManager,
+    OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback);
+
+/**
+ * @brief Register preferred input device change callback of the audio routing manager.
+ *
+ * @param audioRoutingManager The {@link OH_AudioRoutingManager} handle returned by
+ * {@link OH_AudioManager_GetAudioRoutingManager}.
+ * @param sourceType The audio source type.
+ * @param callback The {@link OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback}
+ * Callback function which will be called when preferred input devices changed.
+ * @return Function result code:
+ *     {@link AUDIOCOMMON_RESULT_SUCCESS} If execution is successful.
+ *     {@link AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM}:
+ *                                                    1.The param of audioRoutingManager is nullptr;
+ *                                                    2.The param of sourceType is invalid;
+ *                                                    3.The param of callback is nullptr.
+ * @since 13
+ */
+OH_AudioCommon_Result OH_AudioRoutingManager_RegisterPreferredInputDeviceChangeCallback(
+    OH_AudioRoutingManager *audioRoutingManager,
+    OH_AudioStream_SourceType sourceType,
+    OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback);
+
+/**
+ * @brief Unregister preferred input device change callback of the aaudio routing manager.
+ *
+ * @param audioRoutingManager The {@link OH_AudioRoutingManager} handle returned by
+ * {@link OH_AudioManager_GetAudioRoutingManager}.
+ * @param callback The {@link OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback}
+ * Callback function which will be called when preferred input devices changed.
+ * @return Function result code:
+ *     {@link AUDIOCOMMON_RESULT_SUCCESS} If execution is successful.
+ *     {@link AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM}:
+ *                                                    1.The param of audioRoutingManager is nullptr;
+ *                                                    2.The param of callback is nullptr.
+ * @since 13
+ */
+OH_AudioCommon_Result OH_AudioRoutingManager_UnregisterPreferredInputDeviceChangeCallback(
+    OH_AudioRoutingManager *audioRoutingManager,
+    OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback);
 
 /**
  * @brief Release the audio device descriptor array object.

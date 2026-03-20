@@ -1,0 +1,27 @@
+{
+  "language": "zh-CN",
+  "communication": {
+    "responseLanguage": "chinese",
+    "explanationLanguage": "chinese",
+    "codeCommentsLanguage": "chinese",
+    "documentationLanguage": "chinese"
+  },
+  "codingStandards": {
+    "followProjectStyle": true,
+    "styleGuidePath": "AGENTS.md",
+    "enforceNamingConventions": true,
+    "enforceFormatting": true
+  },
+  "project": {
+    "name": "multimedia_audio_framework",
+    "type": "C++",
+    "framework": "HarmonyOS",
+    "license": "Apache 2.0"
+  },
+  "preferences": {
+    "verbose": false,
+    "confirmBeforeMajorChanges": true,
+    "autoFix": false,
+    "includeTests": true
+  }
+}

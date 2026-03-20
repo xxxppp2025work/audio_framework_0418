@@ -74,6 +74,54 @@ private:
     OH_AudioRoutingManager_OnDeviceBlockStatusCallback blockedCallback_;
 };
 
+class OHAudioPreferredOutputDeviceChangedCallback : public AudioPreferredOutputDeviceChangeCallback {
+public:
+    explicit OHAudioPreferredOutputDeviceChangedCallback(
+        OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback)
+        : callback_(callback)
+    {
+    }
+
+    OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback GetCallback()
+    {
+        return callback_;
+    }
+
+    ~OHAudioPreferredOutputDeviceChangedCallback()
+    {
+        AUDIO_INFO_LOG("~OHAudioPreferredOutputDeviceChangedCallback called.");
+        callback_ = nullptr;
+    }
+    void OnPreferredOutputDeviceChange(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescriptors) override;
+
+private:
+    OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback_;
+};
+
+class OHAudioPreferredInputDeviceChangedCallback : public AudioPreferredInputDeviceChangeCallback {
+public:
+    explicit OHAudioPreferredInputDeviceChangedCallback(
+        OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback)
+        : callback_(callback)
+    {
+    }
+
+    OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback GetCallback()
+    {
+        return callback_;
+    }
+
+    ~OHAudioPreferredInputDeviceChangedCallback()
+    {
+        AUDIO_INFO_LOG("~OHAudioPreferredInputDeviceChangedCallback called.");
+        callback_ = nullptr;
+    }
+    void OnPreferredInputDeviceChange(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescriptors) override;
+
+private:
+    OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback_;
+};
+
 class OHAudioRoutingManager {
 public:
     ~OHAudioRoutingManager();
@@ -97,12 +145,22 @@ public:
     OH_AudioCommon_Result SetMicrophoneBlockedCallback(OH_AudioRoutingManager_OnDeviceBlockStatusCallback callback,
         void* userData);
     OH_AudioCommon_Result UnsetMicrophoneBlockedCallback(OH_AudioRoutingManager_OnDeviceBlockStatusCallback callback);
+    OH_AudioCommon_Result SetPreferredOutputDeviceChangeCallback(StreamUsage streamUsage,
+        OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback);
+    OH_AudioCommon_Result UnsetPreferredOutputDeviceChangeCallback(
+        OH_AudioRoutingManager_OnPreferredOutputDeviceChangedCallback callback);
+    OH_AudioCommon_Result SetPreferredInputDeviceChangeCallback(SourceType sourceType,
+        OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback);
+    OH_AudioCommon_Result UnsetPreferredInputDeviceChangeCallback(
+        OH_AudioRoutingManager_OnPreferredInputDeviceChangedCallback callback);
 
 private:
     OHAudioRoutingManager();
     AudioSystemManager *audioSystemManager_ = AudioSystemManager::GetInstance();
     std::vector<std::shared_ptr<OHAudioDeviceChangedCallback>> ohAudioOnDeviceChangedCallbackArray_;
     std::vector<std::shared_ptr<OHMicrophoneBlockCallback>> ohMicroPhoneBlockCallbackArray_;
+    std::vector<std::shared_ptr<OHAudioPreferredOutputDeviceChangedCallback>> ohPreferredOutputDeviceChangedCallbackArray_;
+    std::vector<std::shared_ptr<OHAudioPreferredInputDeviceChangedCallback>> ohPreferredInputDeviceChangedCallbackArray_;
 };
 
 } // namespace AudioStandard
