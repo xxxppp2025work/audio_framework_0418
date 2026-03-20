@@ -406,7 +406,13 @@ bool AudioSession::IsRecommendToStopAudio(AudioStreamDeviceChangeReason changeRe
 bool AudioSession::IsSessionOutputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> desc)
 {
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "input device desc is nullptr");
-    return !deviceDescriptor_.IsSameDeviceDescPtr(desc);
+    
+    if (deviceDescriptor_.IsSameDeviceDescPtr(desc)) {
+        return false;
+    }
+
+    deviceDescriptor_ = AudioDeviceDescriptor(desc);
+    return true;
 }
 
 bool AudioSession::IsSessionInputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> desc)
@@ -475,5 +481,23 @@ bool AudioSession::IsMuteSuggestionWhenMixEnabled()
     return isMuteSuggestionEnabled_;
 }
 
+int32_t AudioSession::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    behaviorFlags_ = {};
+    if (behavior & static_cast<uint32_t>(AudioSessionBehaviorFlags::VOIP_PRIVACY_TYPE_PUBLIC)) {
+        behaviorFlags_.voipNoPrivacyFlag = true;
+        AUDIO_INFO_LOG("Session pid: %{public}d activated VOIP_PRIVACY_TYPE_PUBLIC success", callerPid_);
+    }
+    if (behavior & static_cast<uint32_t>(AudioSessionBehaviorFlags::MUTE_WHEN_INTERRUPTED)) {
+        behaviorFlags_.muteWhenInterruptFlag = true;
+        AUDIO_INFO_LOG("Session pid: %{public}d activated MUTE_WHEN_INTERRUPT success", callerPid_);
+    }
+    return SUCCESS;
+}
+
+AudioSessionActiveBehaviors AudioSession::GetSessionBehaviors()
+{
+    return behaviorFlags_;
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -69,6 +69,7 @@ private:
         Timestamp timeStamp;
         uint32_t overflowCount;
         bool muteWhenInterrupted;
+        bool muteHint;
     };
 
     static napi_status InitAudioCapturer(napi_env env, napi_value &constructor);
@@ -96,6 +97,8 @@ private:
     static napi_value GetAudioTimestampInfoSync(napi_env env, napi_callback_info info);
     static napi_value On(napi_env env, napi_callback_info info);
     static napi_value Off(napi_env env, napi_callback_info info);
+    static napi_value OnReadMicInData(napi_env env, napi_callback_info info);
+    static napi_value OffReadMicInData(napi_env env, napi_callback_info info);
     static napi_value GetCurrentInputDevices(napi_env env, napi_callback_info info);
     static napi_value GetCurrentAudioCapturerChangeInfo(napi_env env, napi_callback_info info);
     static napi_value GetCurrentMicrophones(napi_env env, napi_callback_info info);
@@ -105,6 +108,8 @@ private:
     static napi_value SetInputDeviceToAccessory(napi_env env, napi_callback_info info);
     static napi_value GetOverflowCountSync(napi_env env, napi_callback_info info);
     static napi_value SetWillMuteWhenInterrupted(napi_env env, napi_callback_info info);
+    static napi_value SetMuteHint(napi_env env, napi_callback_info info);
+    static napi_value SetIndependentAudioSessionStrategy(napi_env env, napi_callback_info info);
     static napi_value RegisterCallback(napi_env env, napi_value jsThis,
         napi_value *argv, const std::string &cbName);
     static napi_value RegisterCapturerCallback(napi_env env, napi_value *argv,
@@ -127,7 +132,8 @@ private:
         const std::string &cbName, napi_value *argv, NapiAudioCapturer *napiCapturer);
     static void UnregisterAudioCapturerInfoChangeCallback(napi_env env, size_t argc,
         const std::string &cbName, napi_value *argv, NapiAudioCapturer *napiCapturer);
-    static void UnregisterCapturerReadDataCallback(napi_env env, size_t argc, napi_value *argv,
+    static void UnregisterCapturerReadDataCallback(napi_env env, size_t argc, const std::string &cbName,
+        napi_value *argv,
         NapiAudioCapturer *napiCapturer);
     static void UnregisterCapturerPeriodPositionCallback(napi_env env, size_t argc,
         const std::string &cbName, napi_value *argv, NapiAudioCapturer *napiCapturer);

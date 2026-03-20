@@ -1058,7 +1058,7 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
         }
         char *subkey = std::strtok(param, "=");
         char *strvalue = std::strtok(NULL, "=");
-        CHECK_AND_RETURN_RET_LOG(subkey == nullptr || strvalue == nullptr, false, "subkey and strvalue is nullptr");
+        CHECK_AND_RETURN_RET_LOG(!(subkey == nullptr || strvalue == nullptr), false, "subkey and strvalue is nullptr");
         RecognizeAudioEffectType(key, (std::string)subkey, (std::string)strvalue);
         AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s",
             key.c_str(), subkey, strvalue);
@@ -3241,7 +3241,7 @@ int32_t AudioServer::CreateHdiSourcePort(const std::string &deviceClass, const s
         "refused for %{public}d", callingUid);
 
     captureId = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(deviceClass,
-        static_cast<SourceType>(attr.sourceType), idInfo, true);
+        static_cast<SourceType>(attr.sourceType), idInfo, true, attr.routeFlag);
     CHECK_AND_RETURN_RET(captureId != HDI_INVALID_ID, SUCCESS);
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(captureId, true);
     if (source == nullptr) {
