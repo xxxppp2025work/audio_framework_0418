@@ -2763,6 +2763,59 @@ HWTEST_F(AudioPipeSelectorUnitTest, AdjustConcedeActionByStatus_011, TestSize.Le
 }
 
 /**
+ * @tc.name: AdjustConcedeActionByStatus_012
+ * @tc.desc: Test existing loopback stream concurrency should force PLAY_BOTH.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, AdjustConcedeActionByStatus_012, TestSize.Level1)
+{
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    ASSERT_NE(audioPipeSelector, nullptr);
+    AudioPipeManager::GetPipeManager()->switchStreamMap_.clear();
+
+    auto existingStream = std::make_shared<AudioStreamDescriptor>();
+    existingStream->sessionId_ = 100021;
+    existingStream->streamStatus_ = STREAM_STATUS_STARTED;
+    existingStream->rendererInfo_.isLoopback = true;
+
+    auto incomingStream = std::make_shared<AudioStreamDescriptor>();
+    incomingStream->sessionId_ = 100022;
+    incomingStream->streamStatus_ = STREAM_STATUS_STARTED;
+
+    ConcurrencyAction action = CONCEDE_INCOMING;
+    audioPipeSelector->AdjustConcedeActionByStatus(existingStream, incomingStream, action);
+
+    EXPECT_EQ(action, PLAY_BOTH);
+}
+
+/**
+ * @tc.name: AdjustConcedeActionByStatus_013
+ * @tc.desc: Test when both streams are not loopback, action follows original status-based logic.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, AdjustConcedeActionByStatus_013, TestSize.Level1)
+{
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    ASSERT_NE(audioPipeSelector, nullptr);
+    AudioPipeManager::GetPipeManager()->switchStreamMap_.clear();
+
+    auto existingStream = std::make_shared<AudioStreamDescriptor>();
+    existingStream->sessionId_ = 100031;
+    existingStream->streamStatus_ = STREAM_STATUS_STARTED;
+    existingStream->rendererInfo_.isLoopback = false;
+
+    auto incomingStream = std::make_shared<AudioStreamDescriptor>();
+    incomingStream->sessionId_ = 100032;
+    incomingStream->streamStatus_ = STREAM_STATUS_STARTED;
+    incomingStream->rendererInfo_.isLoopback = false;
+
+    ConcurrencyAction action = CONCEDE_EXISTING;
+    audioPipeSelector->AdjustConcedeActionByStatus(existingStream, incomingStream, action);
+
+    EXPECT_EQ(action, CONCEDE_EXISTING);
+}
+
+/**
  * @tc.name: GetIncomingStreamPriority_001
  * @tc.desc: Test GetIncomingStreamPriority when existingStream played earlier than incomingStream.
  * @tc.type: FUNC
