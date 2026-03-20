@@ -42,6 +42,7 @@ public:
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
     int32_t GetSessionId(uint32_t &sessionId);
+    int32_t SetMuteHint(bool mute);
     int32_t Start();
     int32_t Pause();
     int32_t Flush();
@@ -126,7 +127,7 @@ private:
     int64_t lastOverflowTime_ = 0;
     bool resetTime_ = false;
     uint64_t resetTimestamp_ = 0;
-    uint32_t overFlowLogFlag_ = 0;
+    int32_t overFlowLogFlag_ = 0;
     std::unique_ptr<AudioRingCache> ringCache_ = nullptr;
     size_t cacheSizeInBytes_ = 0;
     std::unique_ptr<uint8_t []> dischargeBuffer_ = nullptr;
