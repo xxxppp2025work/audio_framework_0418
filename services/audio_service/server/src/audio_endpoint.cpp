@@ -1455,9 +1455,10 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
     bool isVirtualKeyboard = clientConfig.rendererInfo.isVirtualKeyboard;
     int32_t appUid = clientConfig.appInfo.appUid;
     AudioVolumeMode volumeMode = clientConfig.rendererInfo.volumeMode;
+    uint32_t sessionId = processList_[i]->GetAudioSessionId();
 
     int32_t doNotDisturbStatusVolume = static_cast<int32_t>(AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(
-        streamType, appUid, processList_[i]->GetAudioSessionId()));
+        streamType, appUid, sessionId));
     float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
     float appVolume = AudioVolume::GetInstance()->GetAppVolume(appUid, volumeMode);
     int32_t volumeFromOhaudioBuffer = processBufferList_[i]->GetStreamVolume() *
@@ -1475,11 +1476,11 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
         result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume * vol.volumeFloat);
     }
     AUDIO_DEBUG_LOG("sessionId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
-        processList_[i]->GetAudioSessionId(), result.volumeStart, volumeFromOhaudioBuffer);
+        sessionId, result.volumeStart, volumeFromOhaudioBuffer);
     result.muteFlag = processList_[i]->GetMuteState();
     result.volumeEnd = volumeFromOhaudioBuffer;
     result.volumeHap = result.muteFlag ? 0 : volumeFromOhaudioBuffer;
-    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(processList_[i]->GetAudioSessionId(), result.volumeStart);
+    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, result.volumeStart);
 
     return result;
 }
