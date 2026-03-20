@@ -139,6 +139,9 @@ public:
     void RegisterMuteStateChangeCallback(uint32_t sessionId, const MuteStateChangeCallbck &callback);
     void SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag);
     void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
+    void SetStreamVolume(float streamVolume) override;
+    void SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs) override;
+    void SetStreamVolumeMute(float muteFactor) override;
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t UnloadModernInnerCapSink(int32_t innerCapId);
     int32_t UnloadModernOffloadCapSource();

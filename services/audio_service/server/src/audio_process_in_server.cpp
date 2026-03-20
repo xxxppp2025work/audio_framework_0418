@@ -1568,5 +1568,24 @@ int32_t AudioProcessInServer::ResetStaticPlayPosition()
     staticBufferProvider_->NeedProcessFadeIn();
     return SUCCESS;
 }
+
+int32_t AudioProcessInServer::SetStreamVolume(float streamVolume)
+{
+    AudioService::GetInstance()->SetStreamVolume(sessionId_, streamVolume);
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs)
+{
+    AudioService::GetInstance()->SetStreamVolumeDuckFactor(sessionId_, duckFactor, durationMs);
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::SetStreamVolumeMute(float muteFactor)
+{
+    AudioService::GetInstance()->SetStreamVolumeMute(sessionId_, muteFactor);
+    return SUCCESS;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

@@ -1911,5 +1911,20 @@ int32_t AudioService::RequestUserPrivacyAuthority(uint32_t sessionId)
 
     return capturerInServer->RequestUserPrivacyAuthority();
 }
+
+void AudioService::SetStreamVolume(float streamVolume)
+{
+    AudioVolume::GetInstance()->SetStreamVolume(sessionId_, streamVolume);
+}
+
+void AudioService::SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs)
+{
+    AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(sessionId_, duckFactor, durationMs);
+}
+
+void AudioService::SetStreamVolumeMute(float muteFactor)
+{
+    AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId_, muteFactor);
+}
 } // namespace AudioStandard
 } // namespace OHOS

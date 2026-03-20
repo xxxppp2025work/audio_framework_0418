@@ -193,6 +193,11 @@ public:
     int32_t SetStaticRenderRate(uint32_t renderRate) override;
 
     int32_t ResetStaticPlayPosition() override;
+
+    int32_t SetStreamVolume(float streamVolume) override;
+    int32_t SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs) override;
+    int32_t SetStreamVolumeMute(float muteFactor) override;
+
 public:
     const AudioProcessConfig processConfig_;
 
