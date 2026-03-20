@@ -828,11 +828,8 @@ void AudioDeviceDescriptor::BuildCapabilitiesFromDeviceStreamInfo()
             capabilities_.push_back(cap);
         }
     } else if (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        capabilities_.clear();
         AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM,
-            AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
-        capabilities_.push_back(cap);
-    } else {
-        AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM,
             AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
         capabilities_.push_back(cap);
     }
