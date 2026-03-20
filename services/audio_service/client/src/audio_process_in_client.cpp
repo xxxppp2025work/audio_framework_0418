@@ -509,7 +509,9 @@ int32_t AudioProcessInClientInner::GetLatency(uint64_t &latency)
 
 int32_t AudioProcessInClientInner::SetVolume(float vol)
 {
-    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is null.");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetVolume processProxy_ is nullptr");
+    processProxy_->SetStreamVolume(vol);
+
     float minVol = 0.0f;
     float maxVol = 1.0f;
     CHECK_AND_RETURN_RET_LOG(vol >= minVol && vol <= maxVol, ERR_INVALID_PARAM,
@@ -523,7 +525,6 @@ int32_t AudioProcessInClientInner::SetVolume(float vol)
 
         CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ret, "audiobuffer_ is null");
         audioBuffer_->SetStreamVolume(vol);
-        processProxy_->SetStreamVolume(vol);
     }
     return ret;
 }
@@ -535,7 +536,7 @@ float AudioProcessInClientInner::GetVolume()
 
 int32_t AudioProcessInClientInner::SetMute(bool mute)
 {
-    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is null.");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetMute processProxy_ is nullptr");
     muteVolumeInFloat_ = mute ? 0.0f : 1.0f;
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, SUCCESS, "audiobuffer_ is null");
     audioBuffer_->SetMuteFactor(muteVolumeInFloat_);
@@ -556,7 +557,7 @@ int32_t AudioProcessInClientInner::SetSourceDuration(int64_t duration)
 
 int32_t AudioProcessInClientInner::SetDuckVolume(float vol)
 {
-    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is null.");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetDuckVolume processProxy_ is nullptr");
     float minVol = 0.0f;
     float maxVol = 1.0f;
     CHECK_AND_RETURN_RET_LOG(vol >= minVol && vol <= maxVol, ERR_INVALID_PARAM,
