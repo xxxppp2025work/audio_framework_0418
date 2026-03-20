@@ -1457,12 +1457,72 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
     AudioVolumeMode volumeMode = clientConfig.rendererInfo.volumeMode;
     uint32_t sessionId = processList_[i]->GetAudioSessionId();
 
+    // shared_lock volumeMutex_
+    // 判断 AudioVolume::isDoNotDisturbStatus_ 是否在免打扰模式
+    // 从 AudioVolume::streamVolume_ 按sessionId查找流
+    // 从 AudioVolume::doNotDisturbStatusWhiteListVolume_ 按appuid查找是否在白名单
+    // 返回 0/1
     int32_t doNotDisturbStatusVolume = static_cast<int32_t>(AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(
         streamType, appUid, sessionId));
+    
     float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
+
+    // 应用音量处理：AudioProcessInClientInner 中不处理应用音量，从AudioVolume获取，在AudioVolume中维护
+
+    // shared_lock volumeMutex_
+    // AudioVolume::GetAppVolumeInternal 从 AudioVolume::appVolume_ 中按照appUid查找
     float appVolume = AudioVolume::GetInstance()->GetAppVolume(appUid, volumeMode);
+
+    // TODO: AudioVolume::appVolume_ 和 StreamVolume::appVolume_ 是什么关系?
+    // AddStreamVolume 时 StreamVolume::appVolume_ = AudioVolume::GetAppVolumeInternal 也就是从 AudioVolume::appVolume_ 里查出来的
+
+    // 这个 GetStreamVolume 就是 AudioProcessInClientInner::SetVolume 传入的float [0.0-1.0] * GetFactorFromRamp 
+    // TODO: 看下 OHAudioBufferBase::GetFactorFromRamp OHAudioBufferBase::GetMuteFactor 为什么要*65536?
+    
+    
+    // processBufferList_ 在 AudioEndpointInner::AddProcessStreamToList 函数中 push_back processBuffer
+    // 调用链： 
+    //  AudioServer::CreateAudioStream
+    //      -> AudioService::GetAudioProcess process = AudioProcessInServer::Create
+    //          -> AudioService::LinkProcessToEndpoint
+    //              -> LinkProcessStream 
+    //                  -> AddEndpointStreamVolume -> AudioVolume::AddStreamVolume ===============================> 内部设置应用音量 这里将流音量加入AudioVolume管理
+    //                  -(endpointStatus_ == IDEL)-> AddProcessStreamToList
+    //                  -(endpointStatus_ == RUNNING)-> LinkProcessStreamExt -> AddProcessStreamToList
+
+    // GetStreamVolume & SetStreamVolume
+    //  AudioProcessInClientInner::SetVolume 传入 vol (0.0f, 1.0f) ===============================> TODO: 在这里怎加一个IPC将传入的流音量传到AudioVolume
+    //      -> OHAudioBuffer::SetStreamVolume
+    //          -> OHAudioBufferBase::SetStreamVolume
+
+    // AudioVolume中streamvolume管理：
+    //  AddStreamVolume ==============================> [√] 调用链上会调用该方法将低时延的流音量纳入AudioVolume管理
+    //  RemoveStreamVolume ===========================> [ ]
+    //  SetStreamVolume ==============================> [ ]
+    //  SetStreamVolumeDuctFactor ====================> [ ]
+    //  SetStreamVolumeLowPowerFactor ================> [ ]
+    //  SetStreamVolumeMute ==========================> [ ]
+    //  SetNonInterruptMute ==========================> [ ]
+    //  SetDualStreamVolumeMute ======================> [ ]
+
+    // AudioVolume::StreamVolume 到 OHAudioBufferBase 变量映射
+    //  duckFactor_ & durationMs_  AudioVolume::SetStreamVolumeDuckFactor AudioProcessInClientInner::SetDuckVolume (DUCK_UNDUCK_DURATION_MS = 500 ms) ===============================> TODO: 在这里怎加一个IPC将传入的duckfactor传到AudioVolume
+    //  muteFactor AudioVolume::SetStreamVolumeMute AudioProcessInClientInner::SetMute ===============================> TODO: 在这里怎加一个IPC将传入的mute传到AudioVolume
+
+#define __REFACTOR__
+
+#ifndef __REFACTOR__
+    // GetStreamVolume = OHAudioBufferBase::streamVolume * GetFactorFromRamp()
+    // GetMuteFactor 用 AudioVolume 替换
     int32_t volumeFromOhaudioBuffer = processBufferList_[i]->GetStreamVolume() *
         processBufferList_[i]->GetMuteFactor() * (1 << VOLUME_SHIFT_NUMBER);
+#else
+    // streamVolume = volume_ * duckFactor_ * lowPowerFactor_ 
+    int32_t streamVolume = AudioVolume::GetInstance().GetStreamVolume(sessionId);
+#endif
+
+    // AudioVolume::GetVolumeValues
+    // volumes->volume = sysVolume * volumes->volumeStream * doNotDisturbStatusVolume * mdmMuteFactor;
     float baseVolume = volumeFromOhaudioBuffer * appVolume * doNotDisturbStatusVolume * mdmMuteFactor;
 
     VolumeResult result;
