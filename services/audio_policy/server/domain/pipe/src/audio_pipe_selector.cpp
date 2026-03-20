@@ -209,6 +209,10 @@ void AudioPipeSelector::CheckFastStreamOverLimitToNormal(
     int32_t fastOutputNum = 0;
     int32_t fastInputNum = 0;
     for (auto &streamDesc : streamDescs) {
+        CHECK_AND_CONTINUE(streamDesc != nullptr);
+        bool isLoopback = streamDesc->capturerInfo_.isLoopback || streamDesc->rendererInfo_.isLoopback;
+        CHECK_AND_CONTINUE(!isLoopback);
+
         if (streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST && ++fastOutputNum > MAX_FAST_STREAM_COUNT) {
             AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
             streamDesc->ResetToNormalRoute(false);
@@ -680,6 +684,15 @@ ConcurrencyAction AudioPipeSelector::DetermineConcurrencyAction(
 void AudioPipeSelector::AdjustConcedeActionByStatus(std::shared_ptr<AudioStreamDescriptor> existingStream,
     std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action)
 {
+    bool isExistingStreamIsLoopback = existingStream->capturerInfo_.isLoopback ||
+        existingStream->rendererInfo_.isLoopback;
+    bool isIncomingStreamIsLoopback = incomingStream->capturerInfo_.isLoopback ||
+        incomingStream->rendererInfo_.isLoopback;
+    if (isExistingStreamIsLoopback || isIncomingStreamIsLoopback) {
+        action = PLAY_BOTH;
+        AUDIO_INFO_LOG("[AdjustConcedeActionByStatus] loopback stream concurrent, action: %{public}d", action);
+        return;
+    }
     CHECK_AND_RETURN(action == CONCEDE_INCOMING || action == CONCEDE_EXISTING);
     
     std::shared_ptr<AudioStreamDescriptor> targetStream =
@@ -1034,11 +1047,18 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
 
         MatchRemoteOffloadPipe(streamPropInfo, pipeInfo, streamDesc);
 
+        bool isIncomingLoopback = streamDesc->capturerInfo_.isLoopback || streamDesc->rendererInfo_.isLoopback;
         if (((pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST) || (pipeInfo->GetRoute() & AUDIO_INPUT_FLAG_FAST)) &&
-            pipeInfo->streamDescriptors_.size() == MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
-            streamDesc->ResetToNormalRoute(false);
-            return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
+            !isIncomingLoopback) {
+            int32_t fastNonLoopbackCount = static_cast<int32_t>(std::count_if(pipeInfo->streamDescriptors_.begin(),
+                pipeInfo->streamDescriptors_.end(), [](const std::shared_ptr<AudioStreamDescriptor> &desc) {
+                    return desc != nullptr && !desc->capturerInfo_.isLoopback && !desc->rendererInfo_.isLoopback;
+                }));
+            if (fastNonLoopbackCount >= MAX_FAST_STREAM_COUNT) {
+                AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
+                streamDesc->ResetToNormalRoute(false);
+                return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
+            }
         }
         MatchUltraFastPipe(pipeInfo, streamDesc);
 
