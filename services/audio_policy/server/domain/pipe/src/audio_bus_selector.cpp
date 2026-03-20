@@ -56,6 +56,13 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
         return {};
     }
 
+    if (streamDesc->IsRecording()) {
+        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
+        CHECK_AND_RETURN_RET(deviceDesc != nullptr && !deviceDesc->macAddress_.empty(), {});
+        AUDIO_INFO_LOG("Stream is recording, bus address of %{public}u is %{public}s.", streamDesc->sessionId_, deviceDesc->macAddress_.c_str());
+        return {deviceDesc->macAddress_};
+    }
+
     std::string zoneName = audioZoneService_.FindAudioZoneNameByUid(streamDesc->callerUid_);
     std::lock_guard<std::mutex> lock(audioMixMutex_);
     auto iter = audioMixMap_.find(zoneName);
