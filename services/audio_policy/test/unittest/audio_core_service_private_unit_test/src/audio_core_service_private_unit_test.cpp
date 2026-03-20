@@ -15,6 +15,8 @@
 
 #include "audio_core_service_private_unit_test.h"
 #include "hisysevent.h"
+#include "mock_audio_arm_device_behavior.h"
+#include "audio_device_factory.h"
 
 using namespace testing::ext;
 
@@ -4446,5 +4448,41 @@ HWTEST_F(AudioCoreServicePrivateTest, ReEvaluateVoipBypassByAppMuteHint_001, Tes
     audioCoreService->ReEvaluateVoipBypassByAppMuteHint();
     EXPECT_FALSE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7010));
 }
+
+
+/**
+ * @tc.name  : ReEvaluateVoipBypassByAppMuteHint_001
+ * @tc.number: ReEvaluateVoipBypassByAppMuteHint_001
+ * @tc.desc  : Test AudioCoreService::ReEvaluateVoipBypassByAppMuteHint prunes stale mute hint state.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, DecidedAudioFlagForStreams_001, TestSize.Level1)
+{
+    deviceDesc->deviceId_ = 1;
+    deviceDesc->deviceTypeName_ = "usb_arm_headset";
+
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    //创建Mock对象
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+
+    //设置Mock期望:Activatedevice应该被调用一次并返回SUCCESS
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(testing::_, testing::_))
+        .Willonce(testing::Return(SUCCESS));
+    
+    //直接操作 devicebehaviorCache_
+mockDeviceBehavior.deviceType = DEVICE_TYPE_USB_ARM_HEADSET;
+
+
+
+    ASSERT_NE(audioCoreService, nullptr);
+    
+
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
+    audioCoreService->DecidedAudioFlagForStreams(streamDescs);
+    EXPECT_NE(audioCoreService, nullptr);
+}
+
+
+
 } // namespace AudioStandard
 } // namespace OHOS
