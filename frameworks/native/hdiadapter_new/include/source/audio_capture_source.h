@@ -122,6 +122,8 @@ private:
     bool IsCaptureInvalid(void) override;
     static AudioInputType MappingAudioInputType(std::string hdiSourceType);
     uint32_t GenerateUniqueIDByHdiSource(AudioInputType hdiSource) const;
+    void UpdateRawSampleAttr(struct AudioSampleAttributes &param);
+    void UpdateEcSampleAttr(struct AudioSampleAttributes &param);
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -178,6 +180,8 @@ private:
 #endif
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
+    FILE *micInDumpFile_ = nullptr;
+    std::string micInDumpFileName_ = "";
     FILE *ecDumpFile_ = nullptr;
     std::string ecDumpFileName_ = "";
     DeviceType currentActiveDevice_ = DEVICE_TYPE_INVALID;

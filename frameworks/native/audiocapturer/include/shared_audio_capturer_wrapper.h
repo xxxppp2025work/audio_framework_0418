@@ -177,6 +177,18 @@ public:
         return sharedAudioCapturer_->GetBufferDesc(bufDesc);
     }
 
+    int32_t GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize) override
+    {
+        return sharedAudioCapturer_->GetMicInBufferSize(bufDesc, processBufSize, micInBufSize, ecBufSize);
+    }
+
+    int32_t DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc) override
+    {
+        return sharedAudioCapturer_->DeinterleaveBuffer(bufDesc, processBufDesc, micInBufDesc, ecBufferDesc);
+    }
+
     int32_t Enqueue(const BufferDesc &bufDesc) override
     {
         return sharedAudioCapturer_->Enqueue(bufDesc);
@@ -273,6 +285,13 @@ public:
         return sharedAudioCapturer_->SetInterruptStrategy(strategy);
     }
 
+    int32_t SetMuteHint(bool mute) override
+    {
+        CHECK_AND_RETURN_RET_LOG(sharedAudioCapturer_ != nullptr,
+            ERR_MEMORY_ALLOC_FAILED, "sharedAudioCapturer_ is nullptr");
+        return sharedAudioCapturer_->SetMuteHint(mute);
+    }
+
     FastStatus GetFastStatus() override
     {
         return FASTSTATUS_NORMAL;
@@ -324,6 +343,11 @@ public:
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override
     {
         return;
+    }
+
+    int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const override
+    {
+        return sharedAudioCapturer_->SelectInputDevice(desc);
     }
 
     ~SharedCapturerWrapper() override = default;

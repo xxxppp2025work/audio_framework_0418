@@ -190,6 +190,13 @@ int32_t AudioCoreService::EventEntry::SetDefaultOutputDevice(const DeviceType de
     return ret;
 }
 
+int32_t AudioCoreService::EventEntry::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    return coreService_->SetOffloadAllowedForUid(uid, allowed);
+}
+
 int32_t AudioCoreService::EventEntry::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
@@ -686,6 +693,13 @@ int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t sessionId)
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
     return coreService_->CaptureConcurrentCheck(sessionId);
+}
+
+int32_t AudioCoreService::EventEntry::SetCapturerMuteHint(uint32_t sessionId, bool mute)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    return coreService_->SetCapturerMuteHint(sessionId, mute);
 }
 
 void AudioCoreService::EventEntry::HandleDeviceConfigChanged(const std::shared_ptr<AudioDeviceDescriptor>

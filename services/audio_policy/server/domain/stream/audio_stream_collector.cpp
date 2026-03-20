@@ -603,8 +603,6 @@ int32_t AudioStreamCollector::UpdateRendererDeviceInfo(AudioDeviceDescriptor &ou
         if (!(*it)->outputDeviceInfo.IsSameDeviceInfo(outputDeviceInfo)) {
             AUDIO_DEBUG_LOG("UpdateRendererDeviceInfo: old device: %{public}d new device: %{public}d",
                 (*it)->outputDeviceInfo.deviceType_, outputDeviceInfo.deviceType_);
-            CHECK_AND_CONTINUE_LOG(!AudioZoneService::GetInstance().CheckDeviceInAudioZone(
-                (*it)->outputDeviceInfo), "skip callback when device in zone");
             (*it)->outputDeviceInfo = outputDeviceInfo;
             deviceInfoUpdated = true;
         }
@@ -1365,6 +1363,11 @@ bool AudioStreamCollector::IsStreamActive(AudioStreamType volumeType)
     for (auto &changeInfo: audioRendererChangeInfos_) {
         if (changeInfo->rendererState != RENDERER_RUNNING) {
             continue;
+        }
+        if (volumeType == STREAM_ALL) {
+            AUDIO_INFO_LOG("For STREAM_ALL matched clientUid: %{public}d sessionId: %{public}d",
+                changeInfo->clientUID, changeInfo->sessionId);
+            return true;
         }
         AudioVolumeType rendererVolumeType = GetVolumeTypeFromContentUsage((changeInfo->rendererInfo).contentType,
             (changeInfo->rendererInfo).streamUsage);

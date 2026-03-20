@@ -22,6 +22,7 @@
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "OHAudioDeviceDescriptor.h"
+#include "OHAudioCommon.h"
 static const int32_t START_RESULT_SUCCESS = 0;
 
 using OHOS::AudioStandard::Timestamp;
@@ -113,6 +114,20 @@ OH_AudioStream_Result OH_AudioCapturer_SetInputDevice(
         return AUDIOSTREAM_ERROR_SYSTEM;
     }
     return AUDIOSTREAM_SUCCESS;
+}
+
+OH_AudioStream_Result OH_AudioCapturer_SetMuteHint(OH_AudioCapturer* capturer, bool mute)
+{
+    OHOS::AudioStandard::OHAudioCapturer *audioCapturer = convertCapturer(capturer);
+    CHECK_AND_RETURN_RET_LOG(audioCapturer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert Capturer failed");
+    int32_t ret = audioCapturer->SetMuteHint(mute);
+    if (ret == OHOS::AudioStandard::ERROR_ILLEGAL_STATE) {
+        return AUDIOSTREAM_ERROR_ILLEGAL_STATE;
+    }
+    if (ret == OHOS::AudioStandard::ERROR_INVALID_PARAM) {
+        return AUDIOSTREAM_ERROR_INVALID_PARAM;
+    }
+    return ret == OHOS::AudioStandard::SUCCESS ? AUDIOSTREAM_SUCCESS : AUDIOSTREAM_ERROR_SYSTEM;
 }
 
 OH_AudioStream_Result OH_AudioCapturer_GetFastStatus(OH_AudioCapturer *capturer,
@@ -253,6 +268,35 @@ OH_AudioStream_Result OH_AudioCapturer_GetFramesRead(OH_AudioCapturer* capturer,
     CHECK_AND_RETURN_RET_LOG(audioCapturer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert capturer failed");
 
     *frames = audioCapturer->GetFramesRead();
+    return AUDIOSTREAM_SUCCESS;
+}
+
+OH_AudioStream_Result OH_AudioCapturer_SetIndependentAudioSessionStrategy(
+    OH_AudioCapturer* capturer, const OH_AudioSession_Strategy *strategy, uint32_t behavior)
+{
+    OHOS::AudioStandard::OHAudioCapturer *audioCapturer = convertCapturer(capturer);
+    CHECK_AND_RETURN_RET_LOG(audioCapturer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert capturer failed");
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr,
+        AUDIOSTREAM_ERROR_INVALID_PARAM, "strategy is nullptr");
+    CHECK_AND_RETURN_RET_LOG(behavior < (OH_AudioSession_BehaviorFlags::MUTE_WHEN_INTERRUPTED << 1),
+        AUDIOSTREAM_ERROR_INVALID_PARAM, "param behavior is invalid");
+
+    OHOS::AudioStandard::AudioSessionStrategy audioStrategy;
+    audioStrategy.concurrencyMode =
+        static_cast<OHOS::AudioStandard::AudioConcurrencyMode>(strategy->concurrencyMode);
+    switch (audioStrategy.concurrencyMode) {
+        case OHOS::AudioStandard::AudioConcurrencyMode::DEFAULT:
+        case OHOS::AudioStandard::AudioConcurrencyMode::MIX_WITH_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::DUCK_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::PAUSE_OTHERS:
+            break;
+        default:
+            AUDIO_ERR_LOG("concurrencyMode is invalid");
+            return AUDIOSTREAM_ERROR_INVALID_PARAM;
+    }
+    int32_t ret = audioCapturer->SetIndependentAudioSessionStrategy(audioStrategy, behavior);
+    CHECK_AND_RETURN_RET_LOG(ret == OHOS::AudioStandard::SUCCESS,
+        AUDIOSTREAM_ERROR_ILLEGAL_STATE, "Set independent audio session strategy failed");
     return AUDIOSTREAM_SUCCESS;
 }
 
@@ -422,6 +466,12 @@ int32_t OHAudioCapturer::SetInputDevice(DeviceType deviceType)
     return audioCapturer_->SetInputDevice(deviceType);
 }
 
+int32_t OHAudioCapturer::SetMuteHint(bool mute)
+{
+    CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERROR, "capturer client is nullptr");
+    return audioCapturer_->SetMuteHint(mute);
+}
+
 FastStatus OHAudioCapturer::GetFastStatus()
 {
     CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, FASTSTATUS_INVALID, "capturer client is nullptr");
@@ -438,6 +488,12 @@ int32_t OHAudioCapturer::Enqueue(const BufferDesc &bufDesc) const
 {
     CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERROR, "capturer client is nullptr");
     return audioCapturer_->Enqueue(bufDesc);
+}
+
+int32_t OHAudioCapturer::SelectInputDevice(OH_AudioDeviceDescriptor *desc) const
+{
+    CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERR_INVALID_PARAM, "capturer client is nullptr");
+    return audioCapturer_->SelectInputDevice(OHAudioCommon::ConvertDevice(desc));
 }
 
 uint32_t OHAudioCapturer::GetOverflowCount() const
@@ -745,6 +801,13 @@ bool OHAudioCapturer::IsModernInnerCapturer()
     CHECK_AND_RETURN_RET(audioCapturer_->GetCapturerInfo(capturerInfo) == SUCCESS, false);
     CHECK_AND_RETURN_RET(capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE && isModernInnerCapturer_, false);
     return true;
+}
+
+int32_t OHAudioCapturer::SetIndependentAudioSessionStrategy(
+    const AudioSessionStrategy &strategy, const uint32_t behavior)
+{
+    CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERROR, "capturer client is nullptr");
+    return audioCapturer_->SetIndependentAudioSessionStrategy(strategy, behavior);
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

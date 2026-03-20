@@ -157,6 +157,11 @@ int32_t AudioSessionManager::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     return AudioSessionClientManager::GetInstance().EnableMuteSuggestionWhenMixWithOthers(enable);
 }
 
+int32_t AudioSessionManager::SetCapturerMuteHint(bool mute)
+{
+    return AudioSessionClientManager::GetInstance().SetCapturerMuteHint(mute);
+}
+
 void AudioSessionManager::RegisterAudioPolicyServerDiedCb()
 {
     AudioSessionClientManager::GetInstance().RegisterAudioPolicyServerDiedCb();
@@ -175,6 +180,11 @@ void AudioSessionManager::OnAudioSessionDeactive(const AudioSessionDeactiveEvent
 void AudioSessionManager::OnAudioSessionStateChanged(const AudioSessionStateChangedEvent &stateChangedEvent)
 {
     AudioSessionClientManager::GetInstance().OnAudioSessionStateChanged(stateChangedEvent);
+}
+
+int32_t AudioSessionManager::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    return AudioSessionClientManager::GetInstance().SetAudioSessionBehavior(behavior);
 }
 
 } // namespace AudioStandard

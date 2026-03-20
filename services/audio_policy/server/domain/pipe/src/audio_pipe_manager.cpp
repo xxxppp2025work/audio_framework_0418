@@ -288,7 +288,6 @@ AudioStreamInfo AudioPipeManager::DecideStreamInfo(const std::shared_ptr<AudioPi
             return streamInfo;
         }
         streamInfo.samplingRate = static_cast<AudioSamplingRate>(rate);
-        CHECK_AND_RETURN_RET(streamInfo.samplingRate > AudioSamplingRate::SAMPLE_RATE_48000, streamInfo);
         const std::string &format = pipeInfo->moduleInfo_.format;
         auto it = AudioDefinitionPolicyUtils::formatStrToEnum.find(format);
         CHECK_AND_RETURN_RET_LOG(it != AudioDefinitionPolicyUtils::formatStrToEnum.end(), streamInfo,
@@ -342,7 +341,7 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutp
     for (auto &it : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(it != nullptr, "pipeInfo is nullptr");
         CHECK_AND_CONTINUE(it->pipeRole_ == PIPE_ROLE_OUTPUT);
-        for (auto &desc : it->streamDescriptors_) {
+        for (auto desc : it->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
             std::shared_ptr<AudioStreamDescriptor> tmp = std::make_shared<AudioStreamDescriptor>();
             tmp->newDeviceDescs_ = desc->newDeviceDescs_;
@@ -1000,6 +999,14 @@ void AudioPipeManager::UpdateNewDeviceDesc(std::shared_ptr<AudioStreamDescriptor
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->UpdateNewDeviceWithoutCheck(newDeviceDesc);
+}
+
+void AudioPipeManager::UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc)
+{
+    std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    streamDesc->UpdateNewDevice(newDeviceDesc);
 }
 
 } // namespace AudioStandard

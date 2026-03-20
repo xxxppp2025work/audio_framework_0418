@@ -222,6 +222,8 @@ public:
     int32_t GetDevicesInner(int32_t deviceFlag,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
 
+    int32_t IsEnhancedRoutingSupported(bool &ret) override;
+
     int32_t SetDeviceActive(int32_t deviceType, bool active, int32_t uid) override;
 
     int32_t IsDeviceActive(int32_t deviceType, bool &active) override;
@@ -282,6 +284,7 @@ public:
     int32_t SetAudioSessionScene(int32_t audioSessionScene) override;
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable) override;
+    int32_t SetAudioSessionCapturerMuteHint(bool mute) override;
 
     int32_t GetDefaultOutputDevice(int32_t &deviceType) override;
 
@@ -296,6 +299,7 @@ public:
         bool isUpdatedAudioStrategy) override;
 
     int32_t SetAppConcurrencyMode(const int32_t appUid, const int32_t mode = 0) override;
+    int32_t SetOffloadAllowedForUid(uint32_t uid, bool allowed) override;
 
     int32_t SetAppSilentOnDisplay(const int32_t displayId = -1) override;
 
@@ -687,6 +691,9 @@ public:
 
     int32_t IsCollaborativePlaybackSupported(bool &ret) override;
 
+    int32_t IsCollaborativePlaybackSupportedForDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &isSupported) override;
+
     int32_t RestoreDistributedDeviceInfo() override;
 
     bool IsPublishCalled() const;
@@ -764,6 +771,7 @@ public:
     void HandleDataShareReadyEvent();
     int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes) override;
+    int32_t SetAudioSessionBehavior(const uint32_t behavior) override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     void RegisterParamCallback();
@@ -895,7 +903,8 @@ private:
 
     int32_t SetRingerModeInner(AudioRingerMode ringMode);
     void AddSystemAbilityListeners();
-    void OnAddSystemAbilityExtract(int32_t systemAbilityId, const std::string &deviceId);
+    void AddSystemAbilityListenerAfterAudioServerStart();
+    void HandleAudioServerRelatedSystemAbility(int32_t systemAbilityId, const std::string &deviceId);
 
     // for updating default device selection state when game audio stream is muted
     void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
@@ -909,6 +918,7 @@ private:
     int32_t UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
         const AudioSessionStrategy &strategy, const bool isStandalone);
     bool IsScreenOnAdjustVolume();
+    bool ShouldNotifyForLegacyVolume(int32_t volumeLevel);
 
     AudioEffectService &audioEffectService_;
     AudioAffinityManager &audioAffinityManager_;
