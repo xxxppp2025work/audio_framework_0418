@@ -509,13 +509,10 @@ int32_t AudioProcessInClientInner::GetLatency(uint64_t &latency)
 
 int32_t AudioProcessInClientInner::SetVolume(float vol)
 {
+    CHECK_AND_RETURN_RET_LOG(vol >= MIN_FLOAT_VOLUME && vol <= MAX_FLOAT_VOLUME, ERR_INVALID_PARAM,
+        "SetVolume failed to with invalid volume:%{public}f", vol);
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetVolume processProxy_ is nullptr");
     processProxy_->SetStreamVolume(vol);
-
-    float minVol = 0.0f;
-    float maxVol = 1.0f;
-    CHECK_AND_RETURN_RET_LOG(vol >= minVol && vol <= maxVol, ERR_INVALID_PARAM,
-        "SetVolume failed to with invalid volume:%{public}f", vol);
     int32_t volumeInt = static_cast<int32_t>(vol * PROCESS_VOLUME_MAX);
     int32_t ret = SetVolume(volumeInt);
     if (ret == SUCCESS) {
@@ -558,19 +555,16 @@ int32_t AudioProcessInClientInner::SetSourceDuration(int64_t duration)
 
 int32_t AudioProcessInClientInner::SetDuckVolume(float vol)
 {
-    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetDuckVolume processProxy_ is nullptr");
-    float minVol = 0.0f;
-    float maxVol = 1.0f;
-    CHECK_AND_RETURN_RET_LOG(vol >= minVol && vol <= maxVol, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(vol >= MIN_FLOAT_VOLUME && vol <= MAX_FLOAT_VOLUME, ERR_INVALID_PARAM,
         "SetDuckVolume failed to with invalid volume:%{public}f", vol);
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetDuckVolume processProxy_ is nullptr");
+    processProxy_->SetStreamVolumeDuckFactor(vol, DUCK_UNDUCK_DURATION_MS);
     SaveAdjustStreamVolumeInfo(vol, sessionId_, GetTime(),
         static_cast<uint32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO));
     duckVolumeInFloat_ = vol;
 
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, SUCCESS, "audiobuffer_ is null");
     audioBuffer_->SetDuckFactor(vol, DUCK_UNDUCK_DURATION_MS);
-    processProxy_->SetStreamVolumeDuckFactor(vol, DUCK_UNDUCK_DURATION_MS);
-
     return SUCCESS;
 }
 
