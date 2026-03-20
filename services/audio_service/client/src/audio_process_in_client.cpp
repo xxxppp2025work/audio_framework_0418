@@ -537,10 +537,11 @@ float AudioProcessInClientInner::GetVolume()
 int32_t AudioProcessInClientInner::SetMute(bool mute)
 {
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "SetMute processProxy_ is nullptr");
+    processProxy_->SetStreamVolumeMute(mute);
+
     muteVolumeInFloat_ = mute ? 0.0f : 1.0f;
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, SUCCESS, "audiobuffer_ is null");
     audioBuffer_->SetMuteFactor(muteVolumeInFloat_);
-    processProxy_->SetStreamVolumeMute(muteVolumeInFloat_);
     return SUCCESS;
 }
 

@@ -46,5 +46,5 @@ interface IAudioProcess {
     void ResetStaticPlayPosition();
     void SetStreamVolume([in] float streamVolume);
     void SetStreamVolumeDuckFactor([in] float duckFactor, [in] unsigned int durationMs);
-    void SetStreamVolumeMute([in] float muteFactor);
+    void SetStreamVolumeMute([in] boolean isMute);
 }

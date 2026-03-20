@@ -196,7 +196,7 @@ public:
 
     int32_t SetStreamVolume(float streamVolume) override;
     int32_t SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs) override;
-    int32_t SetStreamVolumeMute(float muteFactor) override;
+    int32_t SetStreamVolumeMute(bool isMute) override;
 
 public:
     const AudioProcessConfig processConfig_;

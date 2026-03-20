@@ -1581,9 +1581,9 @@ int32_t AudioProcessInServer::SetStreamVolumeDuckFactor(float duckFactor, uint32
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::SetStreamVolumeMute(float muteFactor)
+int32_t AudioProcessInServer::SetStreamVolumeMute(bool isMute)
 {
-    AudioService::GetInstance()->SetStreamVolumeMute(sessionId_, muteFactor);
+    AudioService::GetInstance()->SetStreamVolumeMute(sessionId_, isMute);
     return SUCCESS;
 }
 

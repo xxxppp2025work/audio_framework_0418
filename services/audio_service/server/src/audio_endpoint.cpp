@@ -1499,7 +1499,7 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
     //  AddStreamVolume ==============================> [√] 调用链上会调用该方法将低时延的流音量纳入AudioVolume管理
     //  RemoveStreamVolume ===========================> [ ]
     //  SetStreamVolume ==============================> [ ]
-    //  SetStreamVolumeDuctFactor ====================> [ ]
+    //  SetStreamVolumeDuckFactor ====================> [ ]
     //  SetStreamVolumeLowPowerFactor ================> [ ]
     //  SetStreamVolumeMute ==========================> [ ]
     //  SetNonInterruptMute ==========================> [ ]

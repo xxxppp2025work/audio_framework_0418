@@ -141,7 +141,7 @@ public:
     void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
     void SetStreamVolume(float streamVolume) override;
     void SetStreamVolumeDuckFactor(float duckFactor, uint32_t durationMs) override;
-    void SetStreamVolumeMute(float muteFactor) override;
+    void SetStreamVolumeMute(bool isMute) override;
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t UnloadModernInnerCapSink(int32_t innerCapId);
     int32_t UnloadModernOffloadCapSource();

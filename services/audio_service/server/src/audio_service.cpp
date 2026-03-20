@@ -1922,9 +1922,9 @@ void AudioService::SetStreamVolumeDuckFactor(float duckFactor, uint32_t duration
     AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(sessionId_, duckFactor, durationMs);
 }
 
-void AudioService::SetStreamVolumeMute(float muteFactor)
+void AudioService::SetStreamVolumeMute(bool isMute)
 {
-    AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId_, muteFactor);
+    AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId_, isMute);
 }
 } // namespace AudioStandard
 } // namespace OHOS
