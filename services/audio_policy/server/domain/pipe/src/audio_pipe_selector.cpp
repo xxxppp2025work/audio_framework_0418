@@ -286,6 +286,11 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
     if (streamDesc->IsRecording()) {
         std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
         busPipeIter = FindPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+            if (!busAddresses.empty()) {
+                return std::any_of(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
+                    return newPipeInfo->moduleInfo_.busAddress == busAddress;
+                });
+            }
             return IsPipeMatch(streamDesc, newPipeInfo, streamDescAdapterName);
         });
     } else if (busAddresses.size() == 1) {
@@ -1028,6 +1033,9 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
         CHECK_AND_CONTINUE(pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
                                pipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                                pipeInfo->audioStreamInfo_.channels == streamPropInfo->channels_);
+        if (streamDesc->IsRecording() && !pipeInfo->moduleInfo_.busAddress.empty()) {
+            CHECK_AND_CONTINUE(pipeInfoPtr->paProp_.busAddress_ == pipeInfo->moduleInfo_.busAddress);
+        }
 #else
         CHECK_AND_CONTINUE(IsPipeMatch(streamDesc, pipeInfo, adapterInfoPtr->adapterName));
 #endif
