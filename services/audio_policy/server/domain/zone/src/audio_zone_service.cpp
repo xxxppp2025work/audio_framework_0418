@@ -815,6 +815,7 @@ AudioScene AudioZoneService::GetAudioSceneFromAllZones()
 
 void AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
 {
+    AUDIO_INFO_LOG("in");
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
