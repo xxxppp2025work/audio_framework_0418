@@ -37,7 +37,6 @@
 #include "audio_common_utils.h"
 #include "audio_params_utils.h"
 
-
 #define AUDIO_MS_PER_SECOND 1000
 #define AUDIO_US_PER_SECOND 1000000
 #define AUDIO_NS_PER_MILLISECOND 1000000

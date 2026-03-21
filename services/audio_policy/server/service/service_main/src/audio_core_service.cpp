@@ -309,7 +309,6 @@ AudioCoreService::AudioCoreService()
     AUDIO_INFO_LOG("Ctor");
 }
 
-
 AudioCoreService::~AudioCoreService()
 {
     AUDIO_INFO_LOG("Dtor");
@@ -384,11 +383,6 @@ void AudioCoreService::DumpPipeManager(std::string &dumpString)
 void AudioCoreService::SetConfigParserFlag()
 {
     isPolicyConfigParsered_ = true;
-}
-
-std::shared_ptr<AudioPipeManager> AudioCoreService::GetPipeManager() const
-{
-    return pipeManager_;
 }
 
 void AudioCoreService::SetEcEnableState(bool ecEnableState)

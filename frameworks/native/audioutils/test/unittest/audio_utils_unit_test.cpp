@@ -239,11 +239,11 @@ HWTEST(AudioUtilsUnitTest, GetSysPara_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test GetEcEnableParam API
-* @tc.type  : FUNC
-* @tc.number: GetEcEnableParam_001
-* @tc.desc  : Test GetEcEnableParam interface.
-*/
+ * @tc.name  : Test GetEcEnableParam API
+ * @tc.type  : FUNC
+ * @tc.number: GetEcEnableParam_001
+ * @tc.desc  : Test GetEcEnableParam interface.
+ */
 HWTEST(AudioUtilsUnitTest, GetEcEnableParam_001, TestSize.Level1)
 {
     bool ret = GetEcEnableParam();
@@ -251,11 +251,11 @@ HWTEST(AudioUtilsUnitTest, GetEcEnableParam_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test GetHasEarpieceParam API
-* @tc.type  : FUNC
-* @tc.number: GetHasEarpieceParam_001
-* @tc.desc  : Test GetHasEarpieceParam interface.
-*/
+ * @tc.name  : Test GetHasEarpieceParam API
+ * @tc.type  : FUNC
+ * @tc.number: GetHasEarpieceParam_001
+ * @tc.desc  : Test GetHasEarpieceParam interface.
+ */
 HWTEST(AudioUtilsUnitTest, GetHasEarpieceParam_001, TestSize.Level1)
 {
     bool ret = GetHasEarpieceParam();
@@ -263,13 +263,11 @@ HWTEST(AudioUtilsUnitTest, GetHasEarpieceParam_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test UpdateMaxAmplitude API
-
-
-* @tc.type  : FUNC
-* @tc.number: UpdateMaxAmplitude_001
-* @tc.desc  : Test UpdateMaxAmplitude interface  when adapterFormat is SAMPLE_U8_C.
-*/
+ * @tc.name  : Test UpdateMaxAmplitude API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateMaxAmplitude_001
+ * @tc.desc  : Test UpdateMaxAmplitude interface  when adapterFormat is SAMPLE_U8_C.
+ */
 HWTEST(AudioUtilsUnitTest, UpdateMaxAmplitude_001, TestSize.Level0)
 {
     ConvertHdiFormat adapterFormat = SAMPLE_U8_C;

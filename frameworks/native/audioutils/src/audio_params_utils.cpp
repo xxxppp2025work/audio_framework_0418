@@ -23,7 +23,6 @@
 #include <climits>
 #include <cstdlib>
 
-
 #include "audio_common_log.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -31,12 +30,12 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace {
-const char *FAST_CONTROL_PARAM = "persist.multimedia.audioflag.fastcontrolled";
-const char *FWK_EC_ENABLE_PARAM = "const.multimedia.audio.fwk_ec.enable";
+const char *PARAM_FAST_CONTROL = "persist.multimedia.audioflag.fastcontrolled";
+const char *PARAM_FWK_EC_ENABLE = "const.multimedia.audio.fwk_ec.enable";
 #ifdef SUPPORT_OLD_ENGINE
-const char *ENGINE_FLAG_PARAM = "const.multimedia.audio.proaudioEnable";
+const char *PARAM_ENGINE_FLAG = "const.multimedia.audio.proaudioEnable";
 #endif
-const char *HAS_EARPIECE_PARAM = "const.multimedia.audio.has_earpiece";
+const char *PARAM_HAS_EARPIECE = "const.multimedia.audio.has_earpiece";
 
 bool GetInt32ParameterValue(const char *key, int32_t &value)
 {
@@ -57,13 +56,13 @@ bool GetInt32ParameterValue(const char *key, int32_t &value)
 bool GetFastControlParam()
 {
     int32_t fastControlFlag = 1;
-    GetInt32ParameterValue(FAST_CONTROL_PARAM, fastControlFlag);
+    GetInt32ParameterValue(PARAM_FAST_CONTROL, fastControlFlag);
     return fastControlFlag != 0;
 }
 
 bool GetEcEnableParam()
 {
-    return system::GetBoolParameter(FWK_EC_ENABLE_PARAM, false);
+    return system::GetBoolParameter(PARAM_FWK_EC_ENABLE, false);
 }
 
 int32_t GetEngineFlag()
@@ -71,9 +70,9 @@ int32_t GetEngineFlag()
 #ifdef SUPPORT_OLD_ENGINE
     static int32_t engineFlag = -1;
     if (engineFlag == -1) {
-        bool res = GetInt32ParameterValue(ENGINE_FLAG_PARAM, engineFlag);
-        AUDIO_INFO_LOG("get %{public}s = %{public}d", ENGINE_FLAG_PARAM, engineFlag);
-        CHECK_AND_RETURN_RET_LOG(res, engineFlag, "get %{public}s fail", ENGINE_FLAG_PARAM);
+        bool res = GetInt32ParameterValue(PARAM_ENGINE_FLAG, engineFlag);
+        AUDIO_INFO_LOG("get %{public}s = %{public}d", PARAM_ENGINE_FLAG, engineFlag);
+        CHECK_AND_RETURN_RET_LOG(res, engineFlag, "get %{public}s fail", PARAM_ENGINE_FLAG);
     }
     return engineFlag;
 #else
@@ -81,10 +80,9 @@ int32_t GetEngineFlag()
 #endif
 }
 
-
 bool GetHasEarpieceParam()
 {
-    return system::GetBoolParameter(HAS_EARPIECE_PARAM, false);
+    return system::GetBoolParameter(PARAM_HAS_EARPIECE, false);
 }
 } // namespace AudioStandard
 } // namespace OHOS

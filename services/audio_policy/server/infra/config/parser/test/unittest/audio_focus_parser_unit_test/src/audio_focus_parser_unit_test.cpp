@@ -325,7 +325,6 @@ HWTEST_F(AudioFocusParserUnitTest, AudioFocusParserUnitTest_012, TestSize.Level4
     EXPECT_FALSE(parser.GetHasEarpiece());
 }
 
-
 /**
  * @tc.name  : Test AudioPolicyConfigParser.
  * @tc.number: AudioFocusParserUnitTest_013
