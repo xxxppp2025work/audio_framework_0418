@@ -277,6 +277,9 @@ ohos_shared_library("audio_stream_client") {
     "client/src/offline_stream_in_client.cpp",
     "client/src/renderer_in_client.cpp",
     "client/src/renderer_in_client_public.cpp",
+    "client/src/audio_talkback_stream_manager.cpp",
+    "client/src/audio_talkback_capturer.cpp",
+    "client/src/audio_talkback_renderer.cpp",
   ]
 
   if (audio_framework_feature_low_latency) {
