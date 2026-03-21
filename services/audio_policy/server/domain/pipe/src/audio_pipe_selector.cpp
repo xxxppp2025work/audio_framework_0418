@@ -540,16 +540,22 @@ AudioPipeType AudioPipeSelector::GetInputNormalPipeType(uint32_t flag)
         } else {
             return PIPE_TYPE_IN_LOWLATENCY;
         }
+    } else if (flag & AUDIO_INPUT_FLAG_VOIP) {
+        return PIPE_TYPE_IN_VOIP;
     } else if (flag & AUDIO_INPUT_FLAG_AI) {
         return PIPE_TYPE_IN_NORMAL_AI;
-    } else if (flag & AUDIO_INPUT_FLAG_ULTRASONIC) {
-        return PIPE_TYPE_IN_NORMAL_ULTRASONIC;
     } else if (flag & AUDIO_INPUT_FLAG_UNPROCESS) {
         return PIPE_TYPE_IN_NORMAL_UNPROCESS;
+    } else if (flag & AUDIO_INPUT_FLAG_ULTRASONIC) {
+        return PIPE_TYPE_IN_NORMAL_ULTRASONIC;
     } else if (flag & AUDIO_INPUT_FLAG_VOICE_RECOGNITION) {
         return PIPE_TYPE_IN_NORMAL_VOICE_RECOGNITION;
     } else if (flag & AUDIO_INPUT_FLAG_RAW_AI) {
-            return PIPE_TYPE_IN_NORMAL_RAW_AI;
+        return PIPE_TYPE_IN_NORMAL_RAW_AI;
+    } else if (flag & AUDIO_INPUT_FLAG_OFFLOAD) {
+        return PIPE_TYPE_IN_NORMAL_OFFLOAD;
+    } else if (flag & AUDIO_INPUT_FLAG_INTERPHONE) {
+        return PIPE_TYPE_IN_INTERPHONE;
     } else {
         return PIPE_TYPE_IN_NORMAL;
     }
