@@ -1979,7 +1979,7 @@ bool AudioCoreService::CheckOffloadPipeUidAllowed(const std::shared_ptr<AudioStr
         JUDGE_AND_INFO_LOG(isCreateProcess_, "the extra uid not support offload.");
         return false;
     }
-    if (!AudioCoreConfigManager::GetInstance().NeedUidCheckForOffloadPipe(streamDesc)) {
+    if (!pipeManager_->NeedUidCheckForOffloadPipe(streamDesc)) {
         return true;
     }
     if (IsOffloadAllowedForUid(realUid)) {
