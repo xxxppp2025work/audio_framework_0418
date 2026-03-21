@@ -24,7 +24,7 @@
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
-namespace OHOS {xx
+namespace OHOS {
 namespace AudioStandard {
 
 constexpr int32_t MS_PER_S = 1000;
