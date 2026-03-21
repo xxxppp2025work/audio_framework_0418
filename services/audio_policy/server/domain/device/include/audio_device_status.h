@@ -108,7 +108,7 @@ private:
         audioIOHandleMap_(AudioIOHandleMap::GetInstance()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
-        audioConfigManager_(AudioCoreConfigManager::GetInstance()),
+        audioConfigManager_(AudioPolicyConfigManager::GetInstance()),
         audioRouteMap_(AudioRouteMap::GetInstance()),
         audioUsrSelectManager_(AudioUsrSelectManager::GetAudioUsrSelectManager()) {}
     ~AudioDeviceStatus() {}
