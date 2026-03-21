@@ -31,6 +31,7 @@
 #include "manager/hdi_adapter_manager.h"
 #include "adapter/i_device_manager.h"
 #include "audio_stream_enum.h"
+#include "audio_params_utils.h"
 
 using namespace OHOS::HDI::Audio_Bluetooth;
 

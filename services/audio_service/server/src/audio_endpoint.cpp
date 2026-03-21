@@ -25,6 +25,7 @@
 #include "audio_schedule.h"
 #include "audio_qosmanager.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "manager/hdi_adapter_manager.h"
 #include "format_converter.h"
 #include "policy_handler.h"

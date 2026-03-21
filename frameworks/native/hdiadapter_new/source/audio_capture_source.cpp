@@ -37,6 +37,7 @@
 #include "audio_setting_provider.h"
 #include "capturer_clock_manager.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "audio_stream_enum.h"
 
 namespace OHOS {

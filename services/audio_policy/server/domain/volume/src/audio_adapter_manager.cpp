@@ -27,6 +27,7 @@
 #include "audio_policy_server.h"
 #include "audio_volume.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "audio_zone_service.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_server_proxy.h"

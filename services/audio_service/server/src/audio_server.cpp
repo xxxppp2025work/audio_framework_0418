@@ -43,6 +43,7 @@
 #include "audio_info.h"
 #include "audio_schedule.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "async_action_handler.h"
 #include "audio_asr.h"
 

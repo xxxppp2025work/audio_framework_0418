@@ -13,10 +13,10 @@
  * limitations under the License.
  */
 #ifndef LOG_TAG
-#define LOG_TAG "AudioPolicyConfigManager"
+#define LOG_TAG "AudioCoreConfigManager"
 #endif
 
-#include "audio_policy_config_manager.h"
+#include "audio_core_config_manager.h"
 #include "audio_policy_config_parser.h"
 #include "audio_source_strategy_parser.h"
 #include "audio_policy_utils.h"

@@ -25,6 +25,7 @@
 #include "audio_common_log.h"
 #include "audio_info.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include <set>
 #include <unordered_map>
 #ifdef SUPPORT_OLD_ENGINE

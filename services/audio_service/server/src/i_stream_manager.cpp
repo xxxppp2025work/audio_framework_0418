@@ -14,6 +14,7 @@
  */
 
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "audio_engine_log.h"
 #ifdef SUPPORT_OLD_ENGINE
 #include "pa_adapter_manager.h"

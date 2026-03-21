@@ -35,6 +35,7 @@
 #include "ipc_skeleton.h"
 #include "audio_volume.h"
 #include "audio_bundle_manager.h"
+#include "audio_params_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {

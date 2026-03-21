@@ -32,6 +32,7 @@
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
 #include "audio_stream_enum.h"
+#include "audio_params_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {

@@ -48,6 +48,7 @@
 #include "audio_policy_datashare_listener.h"
 #include "audio_zone_service.h"
 #include "audio_policy_manager_listener.h"
+#include "audio_params_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {

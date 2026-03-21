@@ -24,6 +24,7 @@
 #include "audio_errors.h"
 #include "audio_renderer_log.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "audio_service.h"
 #include "futex_tool.h"
 #include "xperf_adapter.h"

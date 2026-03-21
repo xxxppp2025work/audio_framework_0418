@@ -32,8 +32,7 @@ constexpr std::string_view PRIMARY_DEFAULT_BUS = "bus0_media_out";
 }
 AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 {
-    static AudioBusSelector instance(AudioZoneService::GetInstance(), AudioPipeManager::GetPipeManager(),
-                                    AudioPolicyConfigManager::GetInstance());
+    static AudioBusSelector instance(AudioZoneService::GetInstance(), AudioPipeManager::GetPipeManager());
     return instance;
 }
 
