@@ -360,118 +360,24 @@ private:
 private:
 #ifdef HAS_FEATURE_INNERCAPTURER
     bool HandleCheckCaptureLimit(AudioProcessConfig &resetConfig,
-        const AudioPlaybackCaptureConfig &filterConfig);
-    int32_t InnerCheckCaptureLimit(const AudioPlaybackCaptureConfig &config, int32_t &innerCapId);
-#endif
-    int32_t GetAudioEnhancePropertyArray(AudioEffectPropertyArrayV3 &propertyArray,
-        const DeviceType& deviceType);
-    int32_t GetAudioEffectPropertyArray(AudioEffectPropertyArrayV3 &propertyArray);
-    int32_t SetAudioEffectChainProperty(const AudioEffectPropertyArrayV3 &propertyArray);
-    int32_t SetAudioEnhanceChainProperty(const AudioEffectPropertyArrayV3 &propertyArray,
-        const DeviceType& deviceType);
-
-    void SetA2dpAudioParameter(const std::string &renderValue);
-    bool CheckAndPreStoreA2dpParam(std::shared_ptr<IAudioRenderSink> btSink,
-        AudioParamKey parmKey, const std::string &renderValue);
-    bool VerifyClientPermission(const std::string &permissionName,
-        Security::AccessToken::AccessTokenID tokenId = Security::AccessToken::INVALID_TOKENID);
+        const AudioPlaybackCaptureConfig &filterConfig, int32_t &innerCapId);
+    bool CheckAndPreStoreA2dpParam(std::shared_ptr<IAIAudioRenderSink> btSink,
+        const AudioProcessConfig &config);
     bool PermissionChecker(const AudioProcessConfig &config);
     bool CheckPlaybackPermission(const AudioProcessConfig &config);
-    int32_t CheckInnerRecorderPermission(const AudioProcessConfig &config);
     bool CheckRecorderPermission(const AudioProcessConfig &config);
     bool HandleCheckRecorderBackgroundCapture(const AudioProcessConfig &config);
     bool CheckVoiceCallRecorderPermission(Security::AccessToken::AccessTokenID tokenId);
-    void RegisterSinkLatencyFetcher(uint32_t renderId);
-    void RegisterSinkLatencyFetcher(uint32_t renderId, uint32_t sinkLatency);
-
-    void ResetRecordConfig(AudioProcessConfig &config,
-        const AudioPlaybackCaptureConfig &filterConfig);
-    AudioProcessConfig ResetProcessConfig(const AudioProcessConfig &config,
-        const AudioPlaybackCaptureConfig &filterConfig);
     bool CheckStreamInfoFormat(const AudioProcessConfig &config);
     bool CheckRendererFormat(const AudioProcessConfig &config);
     bool CheckRecorderFormat(const AudioProcessConfig &config);
     bool CheckConfigFormat(const AudioProcessConfig &config);
-    int32_t GetHapBuildApiVersion(int32_t callerUid);
-
-    // Server callbacks
-    void AudioServerDied(pid_t pid, pid_t uid);
-    void RegisterPolicyServerDeathRecipient();
-    void RegisterAudioCapturerSourceCallback();
-    void RegisterAudioRendererSinkCallback();
-    void RegisterDataTransferStateChangeCallback();
-    void RemoveCallbackHandle(pid_t pid);
-    void DispatchOutputPipeChangeEvent(AudioPipeChangeType changeType,
-        std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo);
-    void DispatchInputPipeChangeEvent(AudioPipeChangeType changeType,
-        std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo);
-
-    int32_t SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
-        BluetoothOffloadState a2dpOffloadFlag, const std::string &deviceName = "",
-        const std::string &networkId = LOCAL_NETWORK_ID);
-    int32_t SetIORoutes(DeviceType type, DeviceFlag flag, std::vector<DeviceType> deviceTypes,
-        BluetoothOffloadState a2dpOffloadFlag, const std::string &deviceName = "");
-    int32_t SetIORoutesForRemote(DeviceType type, DeviceFlag flag, std::vector<DeviceType> &deviceTypes,
-        const std::string &networkId);
-    const std::string GetDPParameter(const std::string &condition);
-    const std::string GetUsbParameter(const std::string &condition);
-    void WriteServiceStartupError();
-    void ParseAudioParameter();
-    bool CacheExtraParameters(const std::string &key,
-        const std::vector<std::pair<std::string, std::string>> &kvpairs);
     bool IsNormalIpcStream(const AudioProcessConfig &config) const;
-    void RecognizeAudioEffectType(const std::string &mainkey, const std::string &subkey,
-        const std::string &extraSceneType);
     bool IsFastBlocked(int32_t uid, PlayerType playerType);
-    int32_t SetVolumeInfoForEnhanceChain(const AudioStreamType &streamType);
-    int32_t SetMicrophoneMuteForEnhanceChain(const bool &isMute);
-    void InitMaxRendererStreamCntPerUid();
     bool IsSatellite(const AudioProcessConfig &config, int32_t callingUid);
-    void SendCreateErrorInfo(const AudioProcessConfig &config, int32_t errorCode);
-    int32_t CheckMaxRendererInstances();
-    int32_t CheckMaxLoopbackInstances(AudioMode audioMode);
-    bool SetPcmDumpParameter(const std::vector<std::pair<std::string, std::string>> &params);
-    bool GetPcmDumpParameter(const std::vector<std::string> &subKeys,
-        std::vector<std::pair<std::string, std::string>> &result);
-    int32_t GetTaskIdParameter(const std::vector<std::string> &subKeys,
-        std::vector<std::pair<std::string, std::string>> &result);
-    sptr<IRemoteObject> CreateAudioStream(const AudioProcessConfig &config, int32_t callingUid,
-        std::shared_ptr<PipeInfoGuard> &pipeInfoGuard);
-    int32_t SetAsrVoiceSuppressionControlMode(const AudioParamKey paramKey, AsrVoiceControlMode asrVoiceControlMode,
-        bool on, int32_t modifyVolume);
-    int32_t CheckAndWaitAudioPolicyReady();
-    void NotifyProcessStatus();
-    bool ProcessKeyValuePairs(const std::string &key, const std::vector<std::pair<std::string, std::string>> &kvpairs,
-        const std::unordered_map<std::string, std::set<std::string>> &subKeyMap, std::string &value);
-    bool SetEffectLiveParameter(const std::vector<std::pair<std::string, std::string>> &params);
-    bool GetEffectLiveParameter(const std::vector<std::string> &subKeys,
-        std::vector<std::pair<std::string, std::string>> &result);
-    int32_t CreateAudioWorkgroup(const sptr<IRemoteObject> &object, int32_t &workgroupId) override;
-    int32_t ReleaseAudioWorkgroup(int32_t workgroupId) override;
-    int32_t AddThreadToGroup(int32_t workgroupId, int32_t tokenId) override;
-    int32_t RemoveThreadFromGroup(int32_t workgroupId, int32_t tokenId) override;
-    int32_t StartGroup(int32_t workgroupId, uint64_t startTime, uint64_t deadlineTime) override;
-    int32_t StopGroup(int32_t workgroupId) override;
-    bool NeedDelayCreateSink(const uint32_t idBase, const uint32_t idType, const std::string &idInfo);
-    bool NeedDelayCreateSource(const uint32_t idBase, const uint32_t idType, const std::string &idInfo);
-    const std::string GetAudioParameterInner(const std::string &key);
-    const std::string GetAudioParameterInner(const std::string& networkId, const AudioParamKey key,
-        const std::string& condition);
-    bool UpdateAudioParameterInfo(const std::string &key, const std::string &value,
-        AudioParamKey &parmKey, std::string &valueNew, std::string &halName);
-    const std::string GetVAParameter(const std::string &key);
-    int32_t SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadState a2dpOffloadFlag, bool scoExcludeFlag);
-    sptr<IRemoteObject> CreateAudioProcessInner(const AudioProcessConfig &config, int32_t &errorCode,
-        const AudioPlaybackCaptureConfig &filterConfig);
-    int32_t GetExtraParametersInner(const std::string &mainKey,
-        const std::vector<std::string> &subKeys, std::vector<std::pair<std::string, std::string>> &result);
-    int32_t ImproveAudioWorkgroupPrio(const std::unordered_map<int32_t, bool> &threads) override;
-    int32_t RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads) override;
-    int32_t GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret) override;
-    int32_t SetAudioBalanceStatus();
-    int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
-    void OnStartExpansion();
     bool AudioParameterValueCheck(const std::string &key, const std::string &value);
+    
+    bool IsNoDataStream(AudioMode mode, uint32_t routeFlag) const;
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;
