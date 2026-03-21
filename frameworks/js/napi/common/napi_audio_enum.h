@@ -77,6 +77,7 @@ public:
         USAGE_VOICE_CALL_ASSISTANT = 21,
         USAGE_ANNOUNCEMENT = 22,
         USAGE_EMERGENCY = 23,
+        USAGE_INTERPHONE = 24,
         USAGE_MAX = 100
     };
 
