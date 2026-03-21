@@ -15,6 +15,7 @@
 
 #include "audio_core_service_private_unit_test.h"
 #include "hisysevent.h"
+#include "audio_utils.h"
 
 using namespace testing::ext;
 
@@ -42,7 +43,7 @@ static void MakeDeviceInfoMap(AudioPolicyConfigData &configData, std::shared_ptr
     std::shared_ptr<PolicyAdapterInfo> &policyAdapterInfo)
 {
     uint32_t routerFlag = AUDIO_OUTPUT_FLAG_LOWPOWER;
-    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    AudioCoreConfigManager &manager = AudioCoreConfigManager::GetInstance();
     EXPECT_EQ(manager.Init(true), true);
     configData.Reorganize();
 
@@ -1095,16 +1096,13 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_064, TestSize.Leve
 /**
  * @tc.name : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_065
- * @tc.desc : Test AudioCoreService::GetFastControlParam
+ * @tc.desc : Test AudioUtils::GetFastControlParam
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_065, TestSize.Level1)
 {
-    auto audioCoreService = AudioCoreService::GetCoreService();
-    audioCoreService->isFastControlled_ = true;
-
     SetSysPara("persist.multimedia.audioflag.fastcontrolled", 0);
 
-    bool result = audioCoreService->GetFastControlParam();
+    bool result = GetFastControlParam();
 
     EXPECT_EQ(result, false);
 }
@@ -1112,18 +1110,27 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_065, TestSize.Leve
 /**
  * @tc.name : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_066
- * @tc.desc : Test AudioCoreService::GetFastControlParam
+ * @tc.desc : Test AudioUtils::GetFastControlParam
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_066, TestSize.Level1)
 {
-    auto audioCoreService = AudioCoreService::GetCoreService();
-    audioCoreService->isFastControlled_ = true;
-
     SetSysPara("persist.multimedia.audioflag.fastcontrolled", 1);
 
-    bool result = audioCoreService->GetFastControlParam();
+    bool result = GetFastControlParam();
 
     EXPECT_EQ(result, true);
+}
+
+/**
+ * @tc.name : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_GetEcEnableParam_001
+ * @tc.desc : Test AudioUtils::GetEcEnableParam
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_GetEcEnableParam_001, TestSize.Level1)
+{
+    bool result = GetEcEnableParam();
+
+    EXPECT_EQ(result, OHOS::system::GetBoolParameter("const.multimedia.audio.fwk_ec.enable", 0));
 }
 
 /**
@@ -1132,6 +1139,7 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_066, TestSize.Leve
  * @tc.desc : Test AudioCoreService::NeedRehandleA2DPDevice
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_067, TestSize.Level1)
+
 {
     auto desc = std::make_shared<AudioDeviceDescriptor>();
 

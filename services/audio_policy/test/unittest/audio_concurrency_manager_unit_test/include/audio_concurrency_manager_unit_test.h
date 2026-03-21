@@ -13,16 +13,16 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_CONCURRENCY_SERVICE_UNIT_TEST_H
-#define AUDIO_CONCURRENCY_SERVICE_UNIT_TEST_H
+#ifndef AUDIO_CONCURRENCY_MANAGER_UNIT_TEST_H
+#define AUDIO_CONCURRENCY_MANAGER_UNIT_TEST_H
 #include "gtest/gtest.h"
-#include "audio_concurrency_service.h"
+#include "audio_concurrency_manager.h"
 
 
 namespace OHOS {
 namespace AudioStandard {
 
-class AudioConcurrencyServiceUnitTest : public testing::Test {
+class AudioConcurrencyManagerUnitTest : public testing::Test {
 public:
     // SetUpTestCase: Called before all test cases
     static void SetUpTestCase(void);
@@ -35,4 +35,4 @@ public:
 };
 } // namespace AudioStandard
 } // namespace OHOS
-#endif //AUDIO_CONCURRENCY_SERVICE_UNIT_TEST_H
+#endif //AUDIO_CONCURRENCY_MANAGER_UNIT_TEST_H
