@@ -214,9 +214,14 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
     config.originalSessionId = curStreamParams_.originalSessionId;
 
     config.audioMode = AUDIO_MODE_PLAYBACK;
-
+    
+    if (rendererInfo_.streamUsage == STREAM_USAGE_INTERPHONE) {
+        rendererInfo_.rendererFlags = AUDIO_OUTPUT_FLAG_INTERPHONE;
+    }
+    
     if (rendererInfo_.rendererFlags != AUDIO_FLAG_NORMAL && rendererInfo_.rendererFlags != AUDIO_FLAG_VOIP_DIRECT &&
-        rendererInfo_.rendererFlags != AUDIO_FLAG_DIRECT && rendererInfo_.rendererFlags != AUDIO_FLAG_3DA_DIRECT) {
+        rendererInfo_.rendererFlags != AUDIO_FLAG_DIRECT && rendererInfo_.rendererFlags != AUDIO_FLAG_3DA_DIRECT &&
+        rendererInfo_.streamUsage != STREAM_USAGE_INTERPHONE && rendererInfo_.rendererFlags != AUDIO_OUTPUT_FLAG_INTERPHONE) {
         AUDIO_WARNING_LOG("ConstructConfig find renderer flag invalid:%{public}d", rendererInfo_.rendererFlags);
         rendererInfo_.rendererFlags = 0;
     }

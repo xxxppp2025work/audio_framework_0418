@@ -219,6 +219,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_INTERPHONE,
 };
 
 static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
@@ -1947,8 +1948,9 @@ bool AudioServer::CheckRecorderFormat(const AudioProcessConfig &config)
         SendCreateErrorInfo(config, ERR_INVALID_PARAM);
         return false;
     }
-    if (config.capturerInfo.capturerFlags != AUDIO_FLAG_NORMAL && NotContain(AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES,
-        config.capturerInfo.sourceType)) {
+    if (config.capturerInfo.capturerFlags != AUDIO_FLAG_NORMAL && 
+        config.capturerInfo.capturerFlags != AUDIO_INPUT_FLAG_INTERPHONE &&
+        NotContain(AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES, config.capturerInfo.sourceType)) {
         AUDIO_ERR_LOG("Check format failed invalid fast sourceType:%{public}d", config.capturerInfo.sourceType);
         SendCreateErrorInfo(config, ERR_INVALID_PARAM);
         return false;
@@ -2045,6 +2047,25 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
     if (callingUid != MEDIA_SERVICE_UID) {
         appUid = callingUid;
     }
+    
+    // Check if this is an interphone stream
+    bool isInterphoneStream = false;
+    if (config.audioMode == AUDIO_MODE_PLAYBACK) {
+        isInterphoneStream = (config.rendererInfo.rendererFlags == AUDIO_OUTPUT_FLAG_INTERPHONE);
+    } else if (config.audioMode == AUDIO_MODE_RECORD) {
+        isInterphoneStream = (config.capturerInfo.capturerFlags == AUDIO_INPUT_FLAG_INTERPHONE);
+    }
+    
+    // Interphone streams should go through normal flow to ensure sessionId is saved correctly
+    // Data processing will be handled at IpcStream level for modem data transfer
+    if (isInterphoneStream) {
+        AUDIO_INFO_LOG("Interphone stream detected, mode: %{public}d", config.audioMode);
+        
+        // Don't return nullptr, let interphone streams go through normal flow
+        // This ensures sessionId is saved correctly to pipeManager
+        // Data processing will be skipped at IpcStream level
+    }
+    
     if (IsNormalIpcStream(config)) {
         AUDIO_INFO_LOG("Create normal ipc stream, isFastControlled: %{public}d", isFastControlled_);
         int32_t ret = 0;
@@ -2241,12 +2262,45 @@ bool AudioServer::IsNormalIpcStream(const AudioProcessConfig &config) const
         return config.rendererInfo.rendererFlags == AUDIO_FLAG_NORMAL ||
             config.rendererInfo.rendererFlags == AUDIO_FLAG_VOIP_DIRECT ||
             config.rendererInfo.rendererFlags == AUDIO_FLAG_DIRECT ||
-            config.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT;
+            config.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT ||
+            config.rendererInfo.rendererFlags == AUDIO_OUTPUT_FLAG_INTERPHONE;
     } else if (config.audioMode == AUDIO_MODE_RECORD) {
-        return config.capturerInfo.capturerFlags == AUDIO_FLAG_NORMAL;
+        return config.capturerInfo.capturerFlags == AUDIO_FLAG_NORMAL ||
+            config.capturerInfo.capturerFlags == AUDIO_INPUT_FLAG_INTERPHONE;
     }
-
+    
     return false;
+}
+
+bool AudioServer::IsNoDataStream(AudioMode mode, uint32_t routeFlag) const
+{
+    if (mode == AUDIO_MODE_PLAYBACK) {
+        return routeFlag == AUDIO_OUTPUT_FLAG_INTERPHONE;
+    } else if (mode == AUDIO_MODE_RECORD) {
+        return routeFlag == AUDIO_INPUT_FLAG_INTERPHONE;
+    }
+    
+    return false;
+}
+
+sptr<IRemoteObject> AudioServer::CreateNoDataStream(const AudioProcessConfig &config, int32_t callingUid,
+    std::shared_ptr<PipeInfoGuard> &pipeInfoGuard)
+{
+    CHECK_AND_RETURN_RET_LOG(pipeInfoGuard != nullptr, nullptr, "PipeInfoGuard is nullptr");
+    
+    AUDIO_INFO_LOG("Create no data stream for interphone, mode: %{public}d", config.audioMode);
+    
+    int32_t ret = SUCCESS;
+    sptr<IpcStreamInServer> ipcStream = AudioService::GetInstance()->GetIpcStream(config, ret);
+    if (ipcStream == nullptr) {
+        HILOG_COMM_ERROR("[CreateNoDataStream]GetIpcStream failed.");
+        return nullptr;
+    }
+    
+    sptr<IRemoteObject> remoteObject = ipcStream->AsObject();
+    pipeInfoGuard->SetReleaseFlag(false);
+    
+    return remoteObject;
 }
 
 int32_t AudioServer::CheckRemoteDeviceState(const std::string &networkId, int32_t deviceRole, bool isStartDevice)
