@@ -158,7 +158,7 @@ void AudioAdapterManager::InitBootAnimationVolume()
     int32_t bootAnimationVolume = GetStreamVolume(typeForBootAnimation);
     AUDIO_DEBUG_LOG("Init: Type[%{public}d],volume[%{public}d]", typeForBootAnimation, bootAnimationVolume);
     std::string defaultVolume = std::to_string(bootAnimationVolume);
-    auto ret = GetParameter("persist.multimedia.audio.ringtonevolume", defaultVolume.c_str(),
+    auto ret = GetParameter("persist.multimedia.audio.notificationvolume", defaultVolume.c_str(),
         currentVolumeValue, sizeof(currentVolumeValue));
     if (ret > 0) {
         auto desc = audioActiveDevice_.GetDeviceForVolume(typeForBootAnimation);
@@ -343,21 +343,21 @@ int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, std::
     return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType);
 }
 
-void AudioAdapterManager::SaveRingtoneVolumeToLocal(std::shared_ptr<AudioDeviceDescriptor> &device,
+void AudioAdapterManager::SaveNotificationVolumeToLocal(std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioVolumeType volumeType, int32_t volumeLevel)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
     AudioVolumeType audioVolumeMap = VolumeUtils::GetVolumeTypeFromStreamType(volumeType);
     // PC Boot Animation Volume use STREAM_SYSTEM
-    if ((volumeType == STREAM_RING && !VolumeUtils::IsPCVolumeEnable()) || (audioVolumeMap == STREAM_SYSTEM &&
+    if ((volumeType == STREAM_NOTIFICATION && !VolumeUtils::IsPCVolumeEnable()) || (audioVolumeMap == STREAM_SYSTEM &&
         device->deviceType_ == DEVICE_TYPE_SPEAKER)) {
         int32_t volumeLevel =
             GetStreamVolumeInternal(device, audioVolumeMap) * (GetStreamMuteInternal(device, audioVolumeMap) ? 0 : 1);
-        int32_t ret = SetParameter("persist.multimedia.audio.ringtonevolume", std::to_string(volumeLevel).c_str());
+        int32_t ret = SetParameter("persist.multimedia.audio.notificationvolume", std::to_string(volumeLevel).c_str());
         if (ret == 0) {
-            AUDIO_INFO_LOG("Save ringtone volume for boot success %{public}d", volumeLevel);
+            AUDIO_INFO_LOG("Save notification volume for boot success %{public}d", volumeLevel);
         } else {
-            AUDIO_ERR_LOG("Save ringtone volume for boot failed, result %{public}d", ret);
+            AUDIO_ERR_LOG("Save notification volume for boot failed, result %{public}d", ret);
         }
     }
 }
@@ -628,11 +628,11 @@ void AudioAdapterManager::HandleStreamMuteStatus(AudioStreamType streamType, boo
 
 void AudioAdapterManager::HandleRingerMode(AudioRingerMode ringerMode)
 {
-    auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_MUSIC);
+    auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_NOTIFICATION);
     int32_t volumeLevel =
-        volumeDataMaintainer_.LoadVolumeFromMap(desc, STREAM_RING) * ((ringerMode != RINGER_MODE_NORMAL) ? 0 : 1);
+        volumeDataMaintainer_.LoadVolumeFromMap(desc, STREAM_NOTIFICATION) * ((ringerMode != RINGER_MODE_NORMAL) ? 0 : 1);
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(desc, STREAM_RING, volumeLevel);
+    SaveNotificationVolumeToLocal(desc, STREAM_NOTIFICATION, volumeLevel);
 
     volumeDataMaintainer_.SaveRingerMode(ringerMode);
 }
@@ -706,7 +706,7 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
     int32_t muteFactor = GetStreamMuteInternal(device, streamType) ? 0 : 1;
     int32_t volumeLevel = GetStreamVolumeInternal(device, streamType) * muteFactor;
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(device, streamType, volumeLevel);
+    SaveNotificationVolumeToLocal(device, streamType, volumeLevel);
 
     bool useSpeaker = Util::IsDualToneStreamType(streamType);
     DeviceType deviceType = useSpeaker ? DEVICE_TYPE_SPEAKER : device->deviceType_;
@@ -2448,11 +2448,11 @@ void AudioAdapterManager::InitRingerMode(bool isFirstBoot)
     }
 
     ringerMode_.store(ringerMode);
-    auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_RING);
+    auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_NOTIFICATION);
     int32_t volumeLevel =
-        GetStreamVolumeInternal(desc, STREAM_RING) * ((ringerMode_ != RINGER_MODE_NORMAL) ? 0 : 1);
+        GetStreamVolumeInternal(desc, STREAM_NOTIFICATION) * ((ringerMode_ != RINGER_MODE_NORMAL) ? 0 : 1);
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(desc, STREAM_RING, volumeLevel);
+    SaveNotificationVolumeToLocal(desc, STREAM_NOTIFICATION, volumeLevel);
 }
 
 void AudioAdapterManager::CloneVolumeMap(void)
@@ -3734,7 +3734,7 @@ int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDev
     }
     int32_t volumeLevel =
         GetStreamVolumeInternal(desc, streamType) * (GetStreamMuteInternal(desc, streamType) ? 0 : 1);
-    SaveRingtoneVolumeToLocal(desc, streamType, volumeLevel);
+    SaveNotificationVolumeToLocal(desc, streamType, volumeLevel);
     return SUCCESS;
 }
 
