@@ -298,6 +298,7 @@ public:
     int32_t PauseClient(uint32_t sessionId);
     int32_t StopClient(uint32_t sessionId);
     int32_t ReleaseClient(uint32_t sessionId, SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT,
+    void ForceStopInterphoneRenderer();
         bool needRemoveFromMap = false);
 
     // ICoreServiceProvider from EventEntry
