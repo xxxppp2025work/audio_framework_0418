@@ -1753,7 +1753,7 @@ void AudioStreamCollector::WriteCaptureStreamReleaseSysEvent(
 bool AudioStreamCollector::IsCallStreamUsage(StreamUsage usage)
 {
     if (usage == STREAM_USAGE_VOICE_COMMUNICATION || usage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        usage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        usage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION || usage == STREAM_USAGE_INTERPHONE) {
         return true;
     }
     return false;
@@ -1992,10 +1992,59 @@ bool AudioStreamCollector::IsVoipStreamActive()
 bool AudioStreamCollector::IsStreamRunning(StreamUsage streamUsage)
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
-    for (auto &changeInfo: audioRendererChangeInfos_) {
+    for (auto &changeInfo : audioRendererChangeInfos_) {
         if (changeInfo != nullptr &&
             ((changeInfo->rendererInfo).streamUsage == streamUsage &&
             changeInfo->rendererState == RENDERER_RUNNING)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AudioStreamCollector::IsInterphoneStreamActive()
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    for (auto &changeInfo : audioRendererChangeInfos_) {
+        if (changeInfo != nullptr &&
+        changeInfo->rendererInfo.streamUsage == STREAM_USAGE_INTERPHONE &&
+        changeInfo->rendererState == RENDERER_RUNNING) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AudioStreamCollector::IsVoipOrCellularStreamActive()
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    for (auto &changeInfo : audioRendererChangeInfos_) {
+        if (changeInfo != nullptr &&
+        (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+        changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) &&
+        changeInfo->rendererState == RENDERER_RUNNING) {
+            return true;
+        }
+    }
+    for (auto &changeInfo : audioCapturerChangeInfos_) {
+        if (changeInfo != nullptr &&
+        (changeInfo->capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        changeInfo->capturerInfo.sourceType == SOURCE_TYPE_VOICE_CALL) &&
+        changeInfo->capturerState == CAPTURER_RUNNING) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AudioStreamCollector::IsInterphoneCapturerActive()
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    for (auto &changeInfo : audioCapturerChangeInfos_) {
+        if (changeInfo != nullptr &&
+        changeInfo->capturerInfo.sourceType == SOURCE_TYPE_INTERPHONE &&
+        changeInfo->capturerState == CAPTURER_RUNNING) {
             return true;
         }
     }
