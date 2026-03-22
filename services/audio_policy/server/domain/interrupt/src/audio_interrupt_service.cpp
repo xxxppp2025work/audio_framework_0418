@@ -30,6 +30,7 @@
 #include "app_mgr_client.h"
 #include "dfx_msg_manager.h"
 #include "audio_bundle_manager.h"
+#include "audio_volume_manager.h"
 #include "istandard_audio_service.h"
 #include "audio_zone_service.h"
 #include "audio_server_proxy.h"
@@ -1526,9 +1527,7 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
             // if the steam is not active or the active stream is an audio capturer stream, skip it.
             continue;
         }
-        if (uid != 0 && (iter->first).uid != uid) {
-            continue;
-        }
+        CHECK_AND_CONTINUE(!(uid != 0 && (iter->first).uid != uid));
         if ((iter->first).audioFocusType.streamType == STREAM_VOICE_ASSISTANT &&
             !CheckoutSystemAppUtil::CheckoutSystemApp((iter->first).uid)) {
             (iter->first).audioFocusType.streamType = STREAM_MUSIC;
@@ -1536,6 +1535,9 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
         if (iter->first.isAudioSessionInterrupt) {
             std::vector<AudioInterrupt> sessionStreams = sessionService_.GetStreams(iter->first.pid);
             for (auto stream : sessionStreams) {
+                CHECK_AND_CONTINUE_PRELOG(!(stream.audioFocusType.streamType == STREAM_NOTIFICATION &&
+                    AudioVolumeManager::GetInstance().GetSystemVolumeLevel(STREAM_NOTIFICATION) == 0),
+                    "Skip the notification type because its volume is 0.");
                 int32_t curPriority = GetStreamTypePriority(stream.audioFocusType.streamType);
                 if (curPriority < focusPriority) {
                     focusPriority = curPriority;
@@ -1544,6 +1546,9 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
                 }
             }
         } else {
+            CHECK_AND_CONTINUE_PRELOG(!((iter->first).audioFocusType.streamType == STREAM_NOTIFICATION &&
+                AudioVolumeManager::GetInstance().GetSystemVolumeLevel(STREAM_NOTIFICATION) == 0),
+                "Skip the notification type because its volume is 0.");
             int32_t curPriority = GetStreamTypePriority((iter->first).audioFocusType.streamType);
             if (curPriority < focusPriority) {
                 focusPriority = curPriority;
