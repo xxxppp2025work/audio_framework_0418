@@ -53,6 +53,8 @@ std::mutex g_activehfpDeviceLock;
 std::mutex g_activeA2dpDeviceLock;
 std::mutex g_a2dpPlayingStateChangedLock;
 static const int32_t BT_SET_ACTIVE_DEVICE_TIMEOUT = 8; //BtService SetActiveDevice 8s timeout
+inline static const std::string EMPTY_ADDRESS{"00:00:00:00:00:00"};
+inline static const std::string NULL_ADDRESS{""};
 
 static bool GetAudioStreamInfo(A2dpCodecInfo codecInfo, AudioStreamInfo &audioStreamInfo)
 {
@@ -153,13 +155,26 @@ void AudioA2dpManager::DisconnectBluetoothA2dpSource()
     A2dpInBluetoothDeviceManager::ClearAllA2dpInStreamInfo();
 }
 
+bool AudioA2dpManager::IsEmptyAddress(const std::string &macAddress)
+{
+    if (macAddress == NULL_ADDRESS) {
+        return true;
+    }
+
+    if (macAddress == EMPTY_ADDRESS) {
+        return true;
+    }
+
+    return false;
+}
+
 int32_t AudioA2dpManager::SetActiveA2dpDevice(const std::string& macAddress)
 {
     std::lock_guard<std::mutex> a2dpDeviceLock(g_activeA2dpDeviceLock);
     HILOG_COMM_WARN("[SetActiveA2dpDevice]incoming device:%{public}s, current device:%{public}s",
         GetEncryptAddr(macAddress).c_str(), GetEncryptAddr(activeA2dpDevice_.GetDeviceAddr()).c_str());
     BluetoothRemoteDevice device;
-    if (macAddress != "") {
+    if (!IsEmptyAddress(macAddress)) {
         int32_t tmp = MediaBluetoothDeviceManager::GetConnectedA2dpBluetoothDevice(macAddress, device);
         if (tmp != SUCCESS) {
             HILOG_COMM_ERROR("[SetActiveA2dpDevice]the configuring A2DP device doesn't exist.");

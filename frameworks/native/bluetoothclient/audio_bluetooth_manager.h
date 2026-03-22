@@ -59,6 +59,7 @@ public:
     static void UnregisterBluetoothA2dpListener();
     static void DisconnectBluetoothA2dpSink();
     static void DisconnectBluetoothA2dpSource();
+    static bool IsEmptyAddress(const std::string &macAddress);
     static int32_t SetActiveA2dpDevice(const std::string& macAddress);
     static std::string GetActiveA2dpDevice();
     static std::string GetActiveA2dpDeviceLocal();

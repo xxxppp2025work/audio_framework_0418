@@ -482,13 +482,16 @@ void AudioDeviceStatus::UpdateActiveA2dpDeviceWhenDisconnecting(const std::strin
 {
     AUDIO_INFO_LOG("In");
     audioA2dpDevice_.DelA2dpDevice(macAddress);
+    if (macAddress == Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal()) {
+#ifdef BLUETOOTH_ENABLE
+        Bluetooth::AudioA2dpManager::SetActiveA2dpDevice("");
+#endif
+    }
     if (!audioDeviceManager_.HasConnectedA2dp()) {
-        audioActiveDevice_.SetActiveBtDeviceMac("");
         audioIOHandleMap_.ClosePortAndEraseIOHandle(BLUETOOTH_SPEAKER);
         audioPolicyManager_.SetAbsVolumeScene(false, 0);
         audioVolumeManager_.SetSharedAbsVolumeScene(false);
 #ifdef BLUETOOTH_ENABLE
-        Bluetooth::AudioA2dpManager::SetActiveA2dpDevice("");
         AudioServerProxy::GetInstance().SetBtHdiInvalidState();
         AudioServerProxy::GetInstance().UnloadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_BLUETOOTH, "bt_a2dp", true);
         AudioServerProxy::GetInstance().UnloadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_BLUETOOTH, "bt_a2dp_fast", true);
@@ -771,7 +774,7 @@ void AudioDeviceStatus::ReloadA2dpOffloadOnDeviceChanged(DeviceType deviceType, 
 void AudioDeviceStatus::OnDeviceConfigurationChanged(DeviceType deviceType, const std::string &macAddress,
     const std::string &deviceName, const AudioStreamInfo &streamInfo)
 {
-    std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+    std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
     AUDIO_INFO_LOG("[ADeviceEvent] device[%{public}d] currentOutputDevice[%{public}d] "
         "macAddress:[%{public}s], activeBTDevice:[%{public}s]",
         deviceType, audioActiveDevice_.GetCurrentOutputDeviceType(),

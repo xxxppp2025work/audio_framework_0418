@@ -362,10 +362,6 @@ void debugPrintMemoryVariable()
                 it != GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.end(); ++it) {
         AUDIO_INFO_LOG("debugPrintMemoryVariable() connectedA2dpDevice:%{public}s", it->first.c_str());
     }
-    // activeBTDevice_
-    AUDIO_INFO_LOG("debugPrintMemoryVariable() activeBTDevice_:%{public}s, addr:%{private}p",
-        GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_.c_str(),
-        &GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_);
 }
 
 /**
@@ -396,8 +392,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, SetStreamMute_001, TestSize.Level1)
     GetServerPtr()->audioVolumeManager_.GetStreamMute(STREAM_MUSIC);
     GetServerPtr()->audioVolumeManager_.SetStreamMute(STREAM_MUSIC, true);
 
-    // modify activeBTDevice_ and connectedA2dpDeviceMap_
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "activeBTDevice";
+    // modify connectedA2dpDeviceMap_
     AudioStreamInfo audioStreamInfo = {};
     audioStreamInfo.samplingRate =  AudioSamplingRate::SAMPLE_RATE_48000;
     audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
@@ -436,26 +431,24 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetActiveA2dpDeviceStreamInfo_001, TestSize
         streamInfoRet);
     EXPECT_EQ(false, ret);
 
-    // clear activeBTDevice_ and connectedA2dpDeviceMap_
+    // clear connectedA2dpDeviceMap_
     // deviceType use DEVICE_TYPE_BLUETOOTH_A2DP
     GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.clear();
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "";
     ret = GetServerPtr()->
         audioPolicyService_.audioActiveDevice_.GetActiveA2dpDeviceStreamInfo(DEVICE_TYPE_BLUETOOTH_A2DP,
         streamInfoRet);
     EXPECT_EQ(false, ret);
 
-    // modify activeBTDevice_ and connectedA2dpDeviceMap_
+    // modify connectedA2dpDeviceMap_
     // deviceType use DEVICE_TYPE_BLUETOOTH_A2DP
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "activeBTDevice";
     AudioStreamInfo audioStreamInfo = {};
     audioStreamInfo.samplingRate =  AudioSamplingRate::SAMPLE_RATE_48000;
     audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
     audioStreamInfo.channels = AudioChannel::STEREO;
     A2dpDeviceConfigInfo configInfo = {audioStreamInfo, true};
-    GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"activeBTDevice",
+    GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"00:00:00:00:00:00",
         configInfo});
-    GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"A2dpDeviceCommon", {}});
+    GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"", {}});
     ret = GetServerPtr()->
         audioPolicyService_.audioActiveDevice_.GetActiveA2dpDeviceStreamInfo(DEVICE_TYPE_BLUETOOTH_A2DP,
         streamInfoRet);
@@ -1882,8 +1875,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnDeviceConfigurationChanged_001, TestSize.
     GetServerPtr()->audioPolicyService_.audioDeviceStatus_.Init(
         GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_,
         GetServerPtr()->audioPolicyService_.audioPolicyServerHandler_);
-    // clear activeBTDevice_ and connectedA2dpDeviceMap_
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "";
+    // clear connectedA2dpDeviceMap_
     GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.clear();
 
     // modify currentActiveDevice_.deviceType_
@@ -1906,8 +1898,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnDeviceConfigurationChanged_001, TestSize.
             deviceType, macAddress, deviceName, audioStreamInfo);
     }
 
-    // modify activeBTDevice_ and connectedA2dpDeviceMap_
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "AA-BB-CC-DD-EE-FF";
+    // modify connectedA2dpDeviceMap_
     GetServerPtr()->
         audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"AA-BB-CC-DD-EE-FF", configInfo});
     GetServerPtr()->

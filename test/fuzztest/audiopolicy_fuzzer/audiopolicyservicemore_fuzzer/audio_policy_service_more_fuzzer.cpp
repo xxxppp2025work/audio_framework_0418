@@ -160,7 +160,6 @@ void InitGetServerService(DeviceRole deviceRole, AudioStreamInfo audioStreamInfo
     audioStreamInfo.format = GetData<AudioSampleFormat>();
     audioStreamInfo.channels = GetData<AudioChannel>();
 
-    GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_ = "activeBTDevice";
     A2dpDeviceConfigInfo configInfo = {audioStreamInfo, false};
     GetServerPtr()->audioPolicyService_.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"activeBTDevice",
         configInfo});
@@ -278,11 +277,11 @@ void AudioPolicyServiceTest(FuzzedDataProvider& fdp)
     audioStreamInfo.channels = AudioChannel::STEREO;
     InitGetServerService(deviceRole, audioStreamInfo);
     GetServerPtr()->audioPolicyService_.OnDeviceConfigurationChanged(DEVICE_TYPE_BLUETOOTH_A2DP,
-        GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "DeviceName", audioStreamInfo);
+        "", "DeviceName", audioStreamInfo);
 
     shared_ptr<AudioDeviceDescriptor> dis = make_shared<AudioDeviceDescriptor>();
     dis->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    dis->macAddress_ = GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_;
+    dis->macAddress_ = "";
     dis->deviceRole_ = OUTPUT_DEVICE;
     GetServerPtr()->audioPolicyService_.audioDeviceManager_.connectedDevices_.push_back(dis);
 
@@ -292,8 +291,7 @@ void AudioPolicyServiceTest(FuzzedDataProvider& fdp)
     };
     uint32_t deviceTypeInt = GetData<uint32_t>() % DeviceTypeVec.size();
     DeviceType deviceType = DeviceTypeVec[deviceTypeInt];
-    GetServerPtr()-> audioPolicyService_.OnForcedDeviceSelected(deviceType,
-        GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_);
+    GetServerPtr()-> audioPolicyService_.OnForcedDeviceSelected(deviceType, "");
     AudioPolicyServiceSecondTest(audioStreamInfo, remoteDeviceDescriptor);
     AudioPolicyServiceThirdTest();
 }
@@ -323,7 +321,7 @@ void AudioPolicyServiceTestII(FuzzedDataProvider& fdp)
         capturerChangeInfo->capturerState = CAPTURER_PREPARED;
     }
     GetServerPtr()->audioPolicyService_.OnReceiveUpdateDeviceNameEvent(
-        GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "deviceName");
+        "", "deviceName");
     GetServerPtr()->audioPolicyService_.GetAudioEffectOffloadFlag();
     int32_t sessionId = GetData<int32_t>();
     GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->IsA2dpOffloadConnecting(sessionId);
@@ -376,7 +374,7 @@ void AudioPolicyServiceTestIII(FuzzedDataProvider& fdp)
     audioStreamInfo.channels = AudioChannel::STEREO;
     DeviceType deviceType = GetData<DeviceType>();
     GetServerPtr()->audioPolicyService_.audioDeviceStatus_.ReloadA2dpOffloadOnDeviceChanged(deviceType,
-        GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "DeviceName", audioStreamInfo);
+        "", "DeviceName", audioStreamInfo);
 
     int32_t sessionId = GetData<int32_t>();
     RestoreInfo restoreInfo;
@@ -402,7 +400,7 @@ void AudioPolicyServiceTestIV(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.CloseWakeUpAudioCapturer();
     AudioDeviceDescriptor newDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     newDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
-    newDeviceInfo.macAddress_ = GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_;
+    newDeviceInfo.macAddress_ = "";
     int32_t sessionId = GetData<int32_t>();
     AudioPolicyUtils::GetInstance().GetSinkName(newDeviceInfo, sessionId);
     AudioDeviceDescriptor ads;

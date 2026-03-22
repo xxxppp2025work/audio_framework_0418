@@ -245,7 +245,7 @@ int32_t AudioVolumeManager::GetSystemVolumeLevel(AudioStreamType streamType, int
     auto volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     {
         DeviceType curOutputDeviceType = audioActiveDevice_.GetDeviceForVolume(volumeType)->deviceType_;
-        std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+        std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
         if (volumeType == STREAM_MUSIC &&
             curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
             A2dpDeviceConfigInfo info;
@@ -460,7 +460,7 @@ int32_t AudioVolumeManager::HandleA2dpAbsVolume(AudioStreamType streamType, cons
     DeviceType curOutputDeviceType)
 {
     int32_t volumeLevel = volume.VolumeLevel();
-    std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+    std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
     VolumeScale buffedVolume = volume;
     int32_t result = SetA2dpDeviceVolume(btDevice, buffedVolume, true);
 
@@ -1368,7 +1368,7 @@ int32_t AudioVolumeManager::DisableSafeMediaVolume()
 void AudioVolumeManager::SetAbsVolumeSceneAsync(const std::string &macAddress, const bool support, int32_t volume)
 {
     usleep(SET_BT_ABS_SCENE_DELAY_MS);
-    std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+    std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
     AUDIO_INFO_LOG("success for macAddress:[%{public}s], support: %{public}d, active bt:[%{public}s]",
         GetEncryptAddr(macAddress).c_str(), support, GetEncryptAddr(btDevice).c_str());
 
@@ -1449,7 +1449,7 @@ int32_t AudioVolumeManager::HandleStreamMute(AudioStreamType streamType, bool mu
     DeviceType curOutputDeviceType = deviceType;
 
     if (volType == STREAM_MUSIC && curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
-        std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+        std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
         if (audioA2dpDevice_.SetA2dpDeviceMute(btDevice, mute)) {
             audioPolicyManager_.SetAbsVolumeMute(mute);
             Volume vol = {false, 1.0f, 0};
@@ -1501,7 +1501,7 @@ bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneI
     DeviceType curOutputDeviceType = (audioActiveDevice_.GetDeviceForVolume(streamType))->deviceType_;
     if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
         curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
-        std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+        std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
         A2dpDeviceConfigInfo info;
         bool ret = audioA2dpDevice_.GetA2dpDeviceInfo(btDevice, info);
         if (ret == false || !info.absVolumeSupport) {
@@ -1917,7 +1917,7 @@ int32_t AudioVolumeManager::GetSystemVolumeDegree(AudioStreamType streamType, in
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     {
         DeviceType curOutputDeviceType = audioActiveDevice_.GetDeviceForVolume(volumeType)->deviceType_;
-        std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
+        std::string btDevice = Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal();
         if (volumeType == STREAM_MUSIC &&
             curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
             A2dpDeviceConfigInfo info;

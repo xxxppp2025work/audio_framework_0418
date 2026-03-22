@@ -272,5 +272,17 @@ HWTEST_F(BluetoothA2dpManagerTest, BluetoothA2dpManagerTest_012, TestSize.Level1
 
     EXPECT_EQ(AudioA2dpManager::Connect(A2DP_DEVICE_MAC1), SUCCESS);
 }
+
+/**
+ * @tc.name  : Test BluetoothA2dpManagerTest.
+ * @tc.number: IsEmptyAddress_001
+ * @tc.desc  : Test IsEmptyAddress method.
+ */
+HWTEST_F(BluetoothA2dpManagerTest, IsEmptyAddress_001, TestSize.Level1)
+{
+    EXPECT_EQ(AudioA2dpManager::IsEmptyAddress(""), true);
+    EXPECT_EQ(AudioA2dpManager::IsEmptyAddress("00:00:00:00:00:00"), true);
+    EXPECT_EQ(AudioA2dpManager::IsEmptyAddress("11:22:33:44:55:66"), false);
+}
 } // namespace Bluetooth
 } // namespace OHOS
