@@ -119,6 +119,9 @@ public:
     bool IsMediaPlaying();
     bool IsVoipStreamActive();
     bool IsStreamRunning(StreamUsage streamUsage);
+    bool IsInterphoneStreamActive();
+    bool IsInterphoneCapturerActive();
+    bool IsVoipOrCellularStreamActive();
     void UpdateAppVolume(int32_t appUid, int32_t volume);
 
 private:
