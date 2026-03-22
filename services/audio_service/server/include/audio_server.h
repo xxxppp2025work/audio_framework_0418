@@ -472,6 +472,9 @@ private:
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
     bool AudioParameterValueCheck(const std::string &key, const std::string &value);
+    bool CheckAndPreStoreA2dpParam(std::shared_ptr<IAIAudioRenderSink> btSink,
+        const AudioProcessConfig &config);
+    bool IsNoDataStream(AudioMode mode, uint32_t routeFlag) const;
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;

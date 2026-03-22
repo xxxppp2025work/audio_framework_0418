@@ -2045,6 +2045,19 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
     if (callingUid != MEDIA_SERVICE_UID) {
         appUid = callingUid;
     }
+    
+    uint32_t routeFlag = (config.audioMode == AUDIO_MODE_PLAYBACK) ? 
+        config.rendererInfo.rendererFlags : config.capturerInfo.capturerFlags;
+    
+    if (IsNoDataStream(config.audioMode, routeFlag)) {
+        AUDIO_INFO_LOG("No data stream for interphone, mode: %{public}d, routeFlag: 0x%{public}x", 
+            config.audioMode, routeFlag);
+        
+        pipeInfoGuard->SetReleaseFlag(false);
+        
+        return nullptr;
+    }
+    
     if (IsNormalIpcStream(config)) {
         AUDIO_INFO_LOG("Create normal ipc stream, isFastControlled: %{public}d", isFastControlled_);
         int32_t ret = 0;
@@ -2244,6 +2257,17 @@ bool AudioServer::IsNormalIpcStream(const AudioProcessConfig &config) const
             config.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT;
     } else if (config.audioMode == AUDIO_MODE_RECORD) {
         return config.capturerInfo.capturerFlags == AUDIO_FLAG_NORMAL;
+    }
+
+    return false;
+}
+
+bool AudioServer::IsNoDataStream(AudioMode mode, uint32_t routeFlag) const
+{
+    if (mode == AUDIO_MODE_PLAYBACK) {
+        return (routeFlag & AUDIO_OUTPUT_FLAG_INTERPHONE) != 0;
+    } else if (mode == AUDIO_MODE_RECORD) {
+        return (routeFlag & AUDIO_INPUT_FLAG_INTERPHONE) != 0;
     }
 
     return false;
