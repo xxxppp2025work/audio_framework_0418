@@ -548,8 +548,14 @@ uint32_t AudioPolicyConfigManager::GetRouteFlag(std::shared_ptr<AudioStreamDescr
         }
     }
     if (flag == AUDIO_FLAG_NONE) {
-        flag = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
-            AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
+        if (desc->audioFlag_ == AUDIO_INPUT_FLAG_INTERPHONE) {
+            flag = AUDIO_INPUT_FLAG_INTERPHONE;
+        } else if (desc->audioFlag_ == AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            flag = AUDIO_OUTPUT_FLAG_INTERPHONE;
+        } else {
+            flag = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
+                AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
+        }
     }
     AUDIO_INFO_LOG("SessionID: %{public}d, flag:0x%{public}x, target flag:0x%{public}x", desc->sessionId_,
         desc->audioFlag_, flag);
@@ -783,6 +789,29 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
     CHECK_AND_RETURN_LOG(deviceInfo != nullptr, "Find device failed, none streamProp");
 
     auto pipeIt = deviceInfo->supportPipeMap_.find(desc->routeFlag_);
+    
+    if (pipeIt == deviceInfo->supportPipeMap_.end()) {
+        if (desc->audioFlag_ == AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            AUDIO_INFO_LOG("Interphone renderer stream detected, using default pipe config");
+            info->format_ = SAMPLE_S16LE;
+            info->sampleRate_ = SAMPLE_RATE_48000;
+            info->channels_ = STEREO;
+            info->channelLayout_ = CH_LAYOUT_STEREO;
+            info->bufferSize_ = BUFFER_CALC_20MS * SAMPLE_RATE_48000 / MS_PER_S * STEREO *
+                AudioPolicyUtils::GetInstance().PcmFormatToBytes(SAMPLE_S16LE);
+            return;
+        } else if (desc->audioFlag_ == AUDIO_INPUT_FLAG_INTERPHONE) {
+            AUDIO_INFO_LOG("Interphone capturer stream detected, using default pipe config");
+            info->format_ = SAMPLE_S16LE;
+            info->sampleRate_ = SAMPLE_RATE_48000;
+            info->channels_ = STEREO;
+            info->channelLayout_ = CH_LAYOUT_STEREO;
+            info->bufferSize_ = BUFFER_CALC_20MS * SAMPLE_RATE_48000 / MS_PER_S * STEREO *
+                AudioPolicyUtils::GetInstance().PcmFormatToBytes(SAMPLE_S16LE);
+            return;
+        }
+    }
+    
     CHECK_AND_RETURN_LOG(pipeIt != deviceInfo->supportPipeMap_.end(), "Find no support pipe for stream %{public}u, "
         "route %{public}u", desc->GetSessionId(), desc->GetRoute());
 

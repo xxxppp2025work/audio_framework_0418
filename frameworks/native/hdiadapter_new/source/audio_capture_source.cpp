@@ -1103,6 +1103,11 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
     param.interleaved = true;
     param.streamId = static_cast<int32_t>(GetUniqueIdBySourceType());
     param.type = AUDIO_IN_MEDIA;
+    AUDIO_INFO_LOG("wjj test capturer AUDIO_D2D 11 routeFlag:{public}d", attr_.routeFlag);
+    if (attr_.routeFlag == AUDIO_INPUT_FLAG_INTERPHONE) { //AUDIO_INPUT_FLAG_INTERPHONE
+        AUDIO_INFO_LOG("wjj test capturer AUDIO_D2D 22");
+    param.type = AUDIO_D2D;
+    }
     param.period = DEEP_BUFFER_CAPTURE_PERIOD_SIZE;
     param.frameSize = PCM_16_BIT * param.channelCount / PCM_8_BIT;
     param.isBigEndian = false;

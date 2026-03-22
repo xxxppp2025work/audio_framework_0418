@@ -1010,5 +1010,39 @@ void AudioPipeManager::UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamD
     streamDesc->UpdateNewDevice(newDeviceDesc);
 }
 
+std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetStreamDescsByStreamUsage(StreamUsage streamUsage)
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> result;
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto &pipeInfo : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        for (auto &desc : pipeInfo->streamDescriptors_) {
+            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
+            if (desc->audioMode_ == AUDIO_MODE_PLAYBACK &&
+                desc->rendererInfo_.streamUsage == streamUsage) {
+                result.push_back(desc);
+            }
+        }
+    }
+    return result;
+}
+
+std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetStreamDescsBySourceType(SourceType sourceType)
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> result;
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto &pipeInfo : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        for (auto &desc : pipeInfo->streamDescriptors_) {
+            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
+            if (desc->audioMode_ == AUDIO_MODE_RECORD &&
+                desc->capturerInfo_.sourceType == sourceType) {
+                result.push_back(desc);
+            }
+        }
+    }
+    return result;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
