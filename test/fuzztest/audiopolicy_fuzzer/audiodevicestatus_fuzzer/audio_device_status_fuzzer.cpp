@@ -518,7 +518,6 @@ void AudioDeviceStatusOnDeviceConfigurationChangedFuzzTest(FuzzedDataProvider& f
     std::string macAddress = "00:11:22:33:44:55";
     std::string deviceName = "testDevice";
     AudioStreamInfo streamInfo;
-    audioDeviceStatus.audioActiveDevice_.SetActiveBtDeviceMac("00:11:22:33:44:50");
     audioDeviceStatus.audioA2dpOffloadManager_ = std::make_shared<AudioA2dpOffloadManager>();
 
     audioDeviceStatus.OnDeviceConfigurationChanged(deviceType, macAddress, deviceName, streamInfo);

@@ -82,9 +82,6 @@ int32_t AudioA2dpDeviceBehavior::SwitchActiveA2dpDevice(std::shared_ptr<AudioDev
 
     int32_t result = ERROR;
 #ifdef BLUETOOTH_ENABLE
-    std::string lastActiveA2dpDevice = AudioActiveDevice::GetInstance().GetActiveBtDeviceMac();
-    AudioActiveDevice::GetInstance().SetActiveBtDeviceMac(deviceDesc->macAddress_);
-
     if (Bluetooth::AudioA2dpManager::GetActiveA2dpDevice() == deviceDesc->macAddress_ &&
         AudioIOHandleMap::GetInstance().CheckIOHandleExist(BLUETOOTH_SPEAKER)) {
         AUDIO_INFO_LOG("[%{public}s] [%{public}s] already active",
@@ -103,11 +100,10 @@ int32_t AudioA2dpDeviceBehavior::SwitchActiveA2dpDevice(std::shared_ptr<AudioDev
 
     result = Bluetooth::AudioA2dpManager::SetActiveA2dpDevice(deviceDesc->macAddress_);
     if (result != SUCCESS) {
-        AudioActiveDevice::GetInstance().SetActiveBtDeviceMac(lastActiveA2dpDevice);
         AUDIO_ERR_LOG("Active [%{public}s] failed, using original [%{public}s] device",
+            AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceDesc->macAddress_).c_str(),
             AudioPolicyUtils::GetInstance().GetEncryptAddr(
-                AudioActiveDevice::GetInstance().GetActiveBtDeviceMac()).c_str(),
-            AudioPolicyUtils::GetInstance().GetEncryptAddr(lastActiveA2dpDevice).c_str());
+                Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal()).c_str());
         return result;
     }
 
@@ -266,7 +262,7 @@ AudioIOHandle AudioA2dpDeviceBehavior::ReloadOrOpenAudioPort(int32_t engineFlag,
 
 int32_t AudioA2dpDeviceBehavior::DeactivateDevice()
 {
-    if (Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal() != EMPTY_ADDRESS) {
+    if (!Bluetooth::AudioA2dpManager::IsEmptyAddress(Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal())) {
         AudioPolicyManagerFactory::GetAudioPolicyManager().StopAudioPort(BLUETOOTH_SPEAKER);
         Bluetooth::AudioA2dpManager::SetActiveA2dpDevice(NULL_ADDRESS);
     }

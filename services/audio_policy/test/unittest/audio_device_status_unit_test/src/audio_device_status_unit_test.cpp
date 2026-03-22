@@ -1409,7 +1409,6 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_056, TestSize.Level1)
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
 
     audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
-    audioDeviceStatus.audioActiveDevice_.SetActiveBtDeviceMac(device);
 
     result = audioDeviceStatus.IsConfigurationUpdated(deviceType, streamInfo);
     EXPECT_EQ(result, false);
@@ -1433,7 +1432,6 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_057, TestSize.Level1)
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
 
     audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
-    audioDeviceStatus.audioActiveDevice_.SetActiveBtDeviceMac(device);
 
     result = audioDeviceStatus.IsConfigurationUpdated(deviceType, streamInfo);
     EXPECT_EQ(result, false);
@@ -1457,7 +1455,6 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_058, TestSize.Level1)
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
 
     audioDeviceStatus.audioA2dpDevice_.AddA2dpInDevice(device, config);
-    audioDeviceStatus.audioActiveDevice_.SetActiveBtDeviceMac(device);
 
     result = audioDeviceStatus.IsConfigurationUpdated(deviceType, streamInfo);
     EXPECT_EQ(result, false);

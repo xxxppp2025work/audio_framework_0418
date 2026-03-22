@@ -50,7 +50,7 @@ bool AudioActiveDevice::GetActiveA2dpDeviceStreamInfo(DeviceType deviceType, Aud
 {
     if (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
         A2dpDeviceConfigInfo info;
-        if (audioA2dpDevice_.GetA2dpDeviceInfo(activeBTDevice_, info)) {
+        if (audioA2dpDevice_.GetA2dpDeviceInfo(Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal(), info)) {
             streamInfo.samplingRate = *info.streamInfo.samplingRate.rbegin();
             streamInfo.format = info.streamInfo.format;
             streamInfo.channels = *info.streamInfo.GetChannels().rbegin();
@@ -66,16 +66,6 @@ bool AudioActiveDevice::GetActiveA2dpDeviceStreamInfo(DeviceType deviceType, Aud
         }
     }
     return false;
-}
-
-std::string AudioActiveDevice::GetActiveBtDeviceMac()
-{
-    return activeBTDevice_;
-}
-
-void AudioActiveDevice::SetActiveBtDeviceMac(const std::string macAddress)
-{
-    activeBTDevice_ = macAddress;
 }
 
 void AudioActiveDevice::SetActiveBtInDeviceMac(const std::string macAddress)

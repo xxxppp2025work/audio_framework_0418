@@ -2817,10 +2817,10 @@ void AudioCoreService::DeactivateBluetoothDevice(bool isRunning)
 {
     CHECK_AND_RETURN(isRunning);
     audioPolicyManager_.StopAudioPort(BLUETOOTH_SPEAKER);
-    if (Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal() != EMPTY_ADDRESS) {
+    if (!Bluetooth::AudioA2dpManager::IsEmptyAddress(Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal())) {
         Bluetooth::AudioA2dpManager::SetActiveA2dpDevice(NULL_ADDRESS);
     }
-    if (Bluetooth::AudioHfpManager::GetActiveHfpDeviceLocal() != EMPTY_ADDRESS) {
+    if (!Bluetooth::AudioA2dpManager::IsEmptyAddress(Bluetooth::AudioHfpManager::GetActiveHfpDeviceLocal())) {
         Bluetooth::AudioHfpManager::SetActiveHfpDevice(NULL_ADDRESS);
     }
 }
@@ -2846,7 +2846,7 @@ bool AudioCoreService::DeactivateA2dpAfterExclude(
     }
 
     audioPolicyManager_.StopAudioPort(BLUETOOTH_SPEAKER);
-    if (Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal() != EMPTY_ADDRESS) {
+    if (!Bluetooth::AudioA2dpManager::IsEmptyAddress(Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal())) {
         Bluetooth::AudioA2dpManager::SetActiveA2dpDevice(NULL_ADDRESS);
     }
     return true;

@@ -133,7 +133,6 @@ void AudioVolumeManagerSetAbsVolumeSceneAsyncFuzzTest(FuzzedDataProvider& fdp)
     bool support = g_fuzzUtils.GetData<bool>();
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.audioActiveDevice_.SetActiveBtDeviceMac(macAddress);
     audioVolumeManager.SetAbsVolumeSceneAsync(macAddress, support, 0);
 }
 
@@ -159,7 +158,6 @@ void AudioVolumeManagerSetDeviceAbsVolumeSupportedFuzzTest(FuzzedDataProvider& f
     bool support = g_fuzzUtils.GetData<bool>();
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.audioActiveDevice_.SetActiveBtDeviceMac(macAddress);
     audioVolumeManager.SetDeviceAbsVolumeSupported(macAddress, support, 0);
 }
 
@@ -171,7 +169,6 @@ void AudioVolumeManagerSetStreamMuteFuzzTest(FuzzedDataProvider& fdp)
     StreamUsage streamUsage = g_fuzzUtils.GetData<StreamUsage>();
     DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
     std::string macAddress = "11:22:33:44:55:66";
-    audioVolumeManager.audioActiveDevice_.SetActiveBtDeviceMac(macAddress);
     A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
     a2dpDeviceConfigInfo.absVolumeSupport = g_fuzzUtils.GetData<bool>();
     audioVolumeManager.audioA2dpDevice_.connectedA2dpDeviceMap_.insert({macAddress, a2dpDeviceConfigInfo});

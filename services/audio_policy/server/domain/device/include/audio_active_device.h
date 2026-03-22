@@ -60,8 +60,6 @@ public:
         const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
     bool IsDeviceActive(DeviceType deviceType);
     float GetMaxAmplitude(const int32_t deviceId, const AudioInterrupt audioInterrupt);
-    std::string GetActiveBtDeviceMac();
-    void SetActiveBtDeviceMac(const std::string macAddress);
     void SetActiveBtInDeviceMac(const std::string macAddress);
     int32_t SetDeviceActive(DeviceType deviceType, bool active, const int32_t uid = INVALID_UID);
     int32_t SetCallDeviceActive(DeviceType deviceType, bool active, std::string address,
@@ -125,7 +123,6 @@ private:
     int32_t volumeAdjustZoneId_ = 0;
     std::mutex deviceForVolumeMutex_;
 
-    std::string activeBTDevice_;
     std::string activeBTInDevice_;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> activeOutputDevices_;
     std::unordered_map<AudioVolumeType, std::vector<std::shared_ptr<AudioDeviceDescriptor>>> volumeTypeDeviceMap_;
