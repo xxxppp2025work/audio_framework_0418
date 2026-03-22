@@ -925,7 +925,6 @@ bool AudioPipeManager::IsStreamUseUltraFastRoute(uint32_t sessionId)
 
 bool AudioPipeManager::HasRunningRecognitionCapturerStream()
 {
-    Trace trace("AudioPipeManager::HasRunningRecognitionCapturerStream");
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     bool hasRunningRecognitionCapturerStream = false;
     for (auto &pipeInfo : curPipeList_) {
@@ -1007,6 +1006,23 @@ void AudioPipeManager::UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamD
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->UpdateNewDevice(newDeviceDesc);
+}
+
+bool AudioPipeManager::HasRunningScoStream()
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    bool hasRunningScoStream = false;
+    for (auto &pipeInfo : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        for (auto &desc : pipeInfo->streamDescriptors_) {
+            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
+            if ((desc->streamStatus_ == STREAM_STATUS_STARTED) &&
+                desc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace AudioStandard

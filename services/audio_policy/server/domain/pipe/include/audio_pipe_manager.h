@@ -102,6 +102,7 @@ public:
     uint32_t GetPaIndexByName(std::string portName);
     bool HasPrimarySink();
     bool HasRunningStream();
+    bool HasRunningScoStream();
     bool HasFastOutputPipe();
     bool HasUltraFastStreamRequest();
     bool IsStreamUseUltraFastRoute(uint32_t sessionId);

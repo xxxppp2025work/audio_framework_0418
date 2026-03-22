@@ -1096,6 +1096,9 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
         ReloadCaptureSession(sessionId, SESSION_OPERATION_PAUSE);
     }
     pipeManager_->PauseClient(sessionId);
+    if (!pipeManager_->HasRunningScoStream()) {
+        Bluetooth::AudioHfpManager::UpdateAudioScene(audioSceneManager_.GetAudioScene(true), false);
+    }
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
@@ -1114,6 +1117,9 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
         ReloadCaptureSession(sessionId, SESSION_OPERATION_STOP);
     }
     pipeManager_->StopClient(sessionId);
+    if (!pipeManager_->HasRunningScoStream()) {
+        Bluetooth::AudioHfpManager::UpdateAudioScene(audioSceneManager_.GetAudioScene(true), false);
+    }
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
@@ -1141,6 +1147,9 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     }
     ForceRemoveSleStreamType(streamDesc);
     pipeManager_->RemoveClient(sessionId);
+    if (!pipeManager_->HasRunningScoStream()) {
+        Bluetooth::AudioHfpManager::UpdateAudioScene(audioSceneManager_.GetAudioScene(true), false);
+    }
     audioOffloadStream_.UnsetOffloadStatus(sessionId);
 
     HandlePlaybackStoppingOperations(streamDesc, "ReleaseClient");

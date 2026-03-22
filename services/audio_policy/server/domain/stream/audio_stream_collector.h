@@ -116,6 +116,7 @@ public:
     bool HasRunningRecognitionCapturerStream();
     bool HasRunningNormalCapturerStream(DeviceType type);
     bool HasRunningCapturerStreamByUid(int32_t uid = INVALID_UID);
+    bool HasRunningScoStream();
     bool IsMediaPlaying();
     bool IsVoipStreamActive();
     bool IsStreamRunning(StreamUsage streamUsage);

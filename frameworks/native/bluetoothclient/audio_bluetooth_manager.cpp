@@ -610,17 +610,17 @@ int32_t AudioHfpManager::Connect(const std::string &macAddress)
     return SUCCESS;
 }
 
-int32_t AudioHfpManager::UpdateAudioScene(AudioScene scene, bool isRecordScene)
+int32_t AudioHfpManager::UpdateAudioScene(AudioScene scene, bool forceSelected)
 {
     if (scene_.load() != scene) {
         AUDIO_INFO_LOG("update audio scene from %{public}d to %{public}d with recordscene",
             scene_.load(), scene);
     }
-    if (isRecordScene_.load() != isRecordScene) {
-        AUDIO_INFO_LOG("%{public}s record scene", isRecordScene ? "is" : "not");
+    if (isRecordScene_.load() != forceSelected) {
+        AUDIO_INFO_LOG("%{public}s forceSelected", forceSelected ? "is" : "not");
     }
     scene_.store(scene);
-    isRecordScene_.store(isRecordScene);
+    isRecordScene_.store(forceSelected);
     return TryUpdateScoCategory();
 }
 
