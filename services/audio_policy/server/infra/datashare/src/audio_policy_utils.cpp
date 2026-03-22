@@ -289,6 +289,7 @@ bool AudioPolicyUtils::IsVoiceSourceType(SourceType sourceType)
     switch (sourceType) {
         case SourceType::SOURCE_TYPE_VOICE_CALL:
         case SourceType::SOURCE_TYPE_VOICE_COMMUNICATION:
+        case SourceType::SOURCE_TYPE_INTERPHONE:
             result = true;
             break;
         default:
@@ -819,6 +820,7 @@ PreferredType AudioPolicyUtils::GetPreferredTypeByStreamUsage(StreamUsage stream
         case StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION:
         case StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION:
         case StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_INTERPHONE:
             return AUDIO_CALL_RENDER;
         default:
             return AUDIO_MEDIA_RENDER;
