@@ -542,14 +542,16 @@ AudioPipeType AudioPipeSelector::GetInputNormalPipeType(uint32_t flag)
         }
     } else if (flag & AUDIO_INPUT_FLAG_AI) {
         return PIPE_TYPE_IN_NORMAL_AI;
-    } else if (flag & AUDIO_INPUT_FLAG_ULTRASONIC) {
-        return PIPE_TYPE_IN_NORMAL_ULTRASONIC;
     } else if (flag & AUDIO_INPUT_FLAG_UNPROCESS) {
         return PIPE_TYPE_IN_NORMAL_UNPROCESS;
+    } else if (flag & AUDIO_INPUT_FLAG_ULTRASONIC) {
+        return PIPE_TYPE_IN_NORMAL_ULTRASONIC;
     } else if (flag & AUDIO_INPUT_FLAG_VOICE_RECOGNITION) {
         return PIPE_TYPE_IN_NORMAL_VOICE_RECOGNITION;
     } else if (flag & AUDIO_INPUT_FLAG_RAW_AI) {
-            return PIPE_TYPE_IN_NORMAL_RAW_AI;
+        return PIPE_TYPE_IN_NORMAL_RAW_AI;
+    } else if (flag & AUDIO_INPUT_FLAG_INTERPHONE) {
+        return PIPE_TYPE_IN_TALKBACK;
     } else {
         return PIPE_TYPE_IN_NORMAL;
     }
@@ -576,6 +578,8 @@ AudioPipeType AudioPipeSelector::GetPipeType(uint32_t flag, AudioMode audioMode)
             return PIPE_TYPE_OUT_OFFLOAD;
         } else if (flag & AUDIO_OUTPUT_FLAG_MODEM_COMMUNICATION) {
             return PIPE_TYPE_OUT_CELLULAR_CALL;
+        } else if (flag & AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            return PIPE_TYPE_OUT_TALKBACK;
         } else {
             return PIPE_TYPE_OUT_NORMAL;
         }

@@ -465,7 +465,11 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
     config.originalSessionId = streamParams_.originalSessionId;
 
     config.audioMode = AUDIO_MODE_RECORD;
-
+    
+    if (capturerInfo_.sourceType == SOURCE_TYPE_INTERPHONE) {
+        capturerInfo_.capturerFlags = AUDIO_INPUT_FLAG_INTERPHONE;
+    }
+    
     if (capturerInfo_.capturerFlags != 0) {
         AUDIO_WARNING_LOG("ConstructConfig find Capturer flag invalid:%{public}d", capturerInfo_.capturerFlags);
         capturerInfo_.capturerFlags = 0;
