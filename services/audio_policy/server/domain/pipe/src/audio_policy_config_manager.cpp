@@ -548,8 +548,14 @@ uint32_t AudioPolicyConfigManager::GetRouteFlag(std::shared_ptr<AudioStreamDescr
         }
     }
     if (flag == AUDIO_FLAG_NONE) {
-        flag = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
-            AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
+        if (desc->audioFlag_ == AUDIO_INPUT_FLAG_INTERPHONE) {
+            flag = AUDIO_INPUT_FLAG_INTERPHONE;
+        } else if (desc->audioFlag_ == AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            flag = AUDIO_OUTPUT_FLAG_INTERPHONE;
+        } else {
+            flag = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
+                AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
+        }
     }
     AUDIO_INFO_LOG("SessionID: %{public}d, flag:0x%{public}x, target flag:0x%{public}x", desc->sessionId_,
         desc->audioFlag_, flag);

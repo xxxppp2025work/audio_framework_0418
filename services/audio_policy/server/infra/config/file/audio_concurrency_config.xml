@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Copyright (c) 2024-2026 Huawei Device Co., Ltd.
+      Licensed under the Apache License, Version 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *     Unless required by applicable law or agreed to in writing, software
+ *     distributed under the License is distributed on an "AS IS" BASIS,
+ *      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *     See the License for the specific language governing permissions and
+ *     limitations under the License.
+ -->
+<audioConcurrencyPolicy version="1.0">
+    <existingStream name="talkback out">
+        <incomingStream name="talkback in" action="play both"/>
+        <incomingStream name="primary out" action="concede existing"/>
+        <incomingStream name="fast out normal" action="concede existing"/>
+        <incomingStream name="voip out" action="concede existing"/>
+        <incomingStream name="cellular call out" action="concede existing"/>
+        <incomingStream name="offload out" action="concede existing"/>
+        <incomingStream name="multichannel out" action="concede existing"/>
+        <incomingStream name="direct out normal" action="concede existing"/>
+    </existingStream>
+    <existingStream name="talkback in">
+        <incomingStream name="talkback out" action="play both"/>
+        <incomingStream name="primary in" action="concede existing"/>
+        <incomingStream name="fast in normal" action="concede existing"/>
+        <incomingStream name="voip in" action="concede existing"/>
+        <incomingStream name="cellular call in" action="concede existing"/>
+        <incomingStream name="primary in AI" action="concede existing"/>
+        <incomingStream name="primary in unprocess" action="concede existing"/>
+        <incomingStream name="primary in ULTRASONIC" action="concede existing"/>
+        <incomingStream name="primary in voice recognition" action="concede existing"/>
+        <incomingStream name="primary in raw ai" action="concede existing"/>
+    </existingStream>
+    <existingStream name="primary out">
+        <incomingStream name="talkback out" action="concede incoming"/>
+    </existingStream>
+    <existingStream name="primary in">
+        <incomingStream name="talkback in" action="concede incoming"/>
+    </existingStream>
+    <existingStream name="voip out">
+        <incomingStream name="talkback out" action="concede incoming"/>
+    </existingStream>
+    <existingStream name="voip in">
+        <incomingStream name="talkback in" action="concede incoming"/>
+    </existingStream>
+    <existingStream name="cellular call out">
+        <incomingStream name="talkback out" action="concede incoming"/>
+    </existingStream>
+    <existingStream name="cellular call in">
+        <incomingStream name="talkback in" action="concede incoming"/>
+    </existingStream>
+</audioConcurrencyPolicy>
