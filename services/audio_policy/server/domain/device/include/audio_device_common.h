@@ -49,7 +49,6 @@
 #include "audio_adapter_manager.h"
 #include "audio_pipe_manager.h"
 #include "audio_usr_select_manager.h"
-#include "audio_policy_config_manager.h"
 namespace OHOS {
 namespace AudioStandard {
 
