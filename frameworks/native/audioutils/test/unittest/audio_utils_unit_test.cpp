@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 #include "gmock/gmock.h"
 #include "audio_utils.h"
+#include "audio_params_utils.h"
 #include "parameter.h"
 #include "audio_channel_blend.h"
 #include "volume_ramp.h"
@@ -236,6 +237,66 @@ HWTEST(AudioUtilsUnitTest, GetSysPara_001, TestSize.Level1)
     std::string strValue = "100";
     bool result4 = GetSysPara(key, strValue);
     EXPECT_EQ(true, result4);
+}
+
+/**
+ * @tc.name  : Test GetFastControlParam API
+ * @tc.type  : FUNC
+ * @tc.number: GetFastControlParam_001
+ * @tc.desc  : Test GetFastControlParam interface.
+ */
+HWTEST(AudioUtilsUnitTest, GetFastControlParam_001, TestSize.Level1)
+{
+    bool ret = GetFastControlParam();
+    int32_t fastControlFlag = 1;
+    GetInt32ParameterValue("persist.multimedia.audioflag.fastcontrolled", fastControlFlag);
+    EXPECT_EQ(ret, fastControlFlag != 0);
+}
+
+/**
+ * @tc.name  : Test GetEcEnableParam API
+ * @tc.type  : FUNC
+ * @tc.number: GetEcEnableParam_001
+ * @tc.desc  : Test GetEcEnableParam interface.
+ */
+HWTEST(AudioUtilsUnitTest, GetEcEnableParam_001, TestSize.Level1)
+{
+    bool ret = GetEcEnableParam();
+    EXPECT_EQ(ret, system::GetBoolParameter("const.multimedia.audio.fwk_ec.enable", false));
+}
+
+/**
+ * @tc.name  : Test GetHasEarpieceParam API
+ * @tc.type  : FUNC
+ * @tc.number: GetHasEarpieceParam_001
+ * @tc.desc  : Test GetHasEarpieceParam interface with default value false.
+ */
+HWTEST(AudioUtilsUnitTest, GetHasEarpieceParam_001, TestSize.Level1)
+{
+    bool ret = GetHasEarpieceParam();
+    EXPECT_EQ(ret, system::GetBoolParameter("const.multimedia.audio.has_earpiece", false));
+}
+
+/**
+ * @tc.name  : Test GetEngineFlag API
+ * @tc.type  : FUNC
+ * @tc.number: GetEngineFlag_001
+ * @tc.desc  : Test GetEngineFlag interface.
+ */
+HWTEST(AudioUtilsUnitTest, GetEngineFlag_001, TestSize.Level1)
+{
+    int32_t engineFlag = GetEngineFlag();
+#ifdef SUPPORT_OLD_ENGINE
+    int32_t expectedFlag = -1;
+    GetInt32ParameterValue("const.multimedia.audio.proaudioEnable", expectedFlag);
+    if (expectedFlag == -1) {
+        EXPECT_EQ(engineFlag, 1);
+    } else {
+        EXPECT_EQ(engineFlag, expectedFlag);
+    }
+#else
+    EXPECT_EQ(engineFlag, 1);
+#endif
 }
 
 /**
