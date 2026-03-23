@@ -311,7 +311,8 @@ void AudioZoneEnableSystemVolumeProxyFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioZoneClientManager> zoneClientManager;
     std::shared_ptr<AudioZone> zone =
         std::make_shared<AudioZone>(zoneClientManager, name, context);
-    zone->EnableSystemVolumeProxy(clientPid, enable);
+    DeviceType deviceType = GetData<DeviceType>();
+    zone->EnableSystemVolumeProxy(clientPid, deviceType, enable);
 }
 
 void AudioZoneSetSystemVolumeLevelFuzzTest(FuzzedDataProvider& fdp)
