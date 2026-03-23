@@ -23,7 +23,7 @@
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "audio_definition_adapter_info.h"
-#include "audio_device_manager.h"
+#include "audio_core_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
