@@ -2163,7 +2163,7 @@ int32_t AudioPolicyServer::GetDevices(int32_t deviceFlagIn,
                 desc->deviceType_ = DEVICE_TYPE_SYSTEM_PRIVATE;
             }
         }
-        desc->deviceType_= audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType;
+        desc->deviceType_= audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType_;
     }
 
     bool hasBTPermission = PermissionUtil::VerifyBluetoothPermission();
@@ -2239,7 +2239,7 @@ int32_t AudioPolicyServer::GetInputDevice(const sptr<AudioCapturerFilter> &audio
         if (desc->IsAudioDeviceDescriptor()) {
             desc->deviceType_ = audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
         }
-        desc->deviceType_ = audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType;
+        desc->deviceType_ = audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType_;
     }
 
     return SUCCESS;
@@ -2287,7 +2287,7 @@ int32_t AudioPolicyServer::GetPreferredOutputDeviceDescriptors(const AudioRender
         if (!hasSystemPermission && desc->deviceType_ == DEVICE_TYPE_BT_SPP) {
             desc->deviceType_ = DEVICE_TYPE_SYSTEM_PRIVATE;
         }
-        desc->deviceType_ = audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType;
+        desc->deviceType_ = audioConfigManager_.IsDeviceSimulated(desc) ? DEVICE_TYPE_INVALID : desc->deviceType_;
     }
 
     return SUCCESS;
