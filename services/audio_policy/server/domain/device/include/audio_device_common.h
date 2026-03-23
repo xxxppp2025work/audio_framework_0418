@@ -49,6 +49,7 @@
 #include "audio_adapter_manager.h"
 #include "audio_pipe_manager.h"
 #include "audio_usr_select_manager.h"
+#include "audio_policy_config_manager.h"
 namespace OHOS {
 namespace AudioStandard {
 
@@ -120,7 +121,8 @@ private:
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
         pipeManager_(AudioPipeManager::GetPipeManager()),
-        audioUsrSelectManager_(AudioUsrSelectManager::GetAudioUsrSelectManager()) {}
+        audioUsrSelectManager_(AudioUsrSelectManager::GetAudioUsrSelectManager()),
+        audioPolicyConfigManager_(AudioPolicyConfigManager::GetInstance()) {}
     ~AudioDeviceCommon() {}
 
     void UpdateConnectedDevicesWhenConnectingForOutputDevice(const AudioDeviceDescriptor &updatedDesc,
@@ -198,6 +200,7 @@ private:
     std::shared_ptr<AudioPipeManager> pipeManager_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;
     AudioUsrSelectManager& audioUsrSelectManager_;
+    AudioPolicyConfigManager& audioPolicyConfigManager_;
 };
 
 }

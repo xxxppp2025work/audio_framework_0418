@@ -1050,6 +1050,11 @@ DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioRendererChangeInfo> &
     bool isSupportedDevice);
 {
     switch (desc->deviceType_) {
+        case DEVICE_TYPE_SPEAKER:
+        case DEVICE_TYPE_EARPIECE:
+            if(audioPolicyConfigManager_.IsDeviceSimulated(desc)) {
+                return DEVICE_TYPE_INVALID;
+            }
         case DEVICE_TYPE_USB_HEADSET:
         case DEVICE_TYPE_USB_ARM_HEADSET:
             if (!desc->hasPair_ && apiVersion >= API_VERSION_18) {
