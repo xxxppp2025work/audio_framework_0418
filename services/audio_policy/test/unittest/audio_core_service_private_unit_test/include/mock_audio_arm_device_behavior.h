@@ -30,7 +30,7 @@ class MockAudioArmDeviceBehavior : public IDeviceBehaviorBase {
     MOCK_METHOD(int32_t, ActivateDevice,
         (const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason), (override));
-    MOCK_METHOD(int32_t, DeactivateDevice, (), (override));                                                                                                   ▀
+    MOCK_METHOD(int32_t, DeactivateDevice, (), (override));
 
     MOCK_METHOD(int32_t, DeactivateDevice,
         (const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc), (override));
