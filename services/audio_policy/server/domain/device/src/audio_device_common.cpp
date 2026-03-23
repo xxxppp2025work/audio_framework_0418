@@ -1052,7 +1052,7 @@ DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioRendererChangeInfo> &
     switch (desc->deviceType_) {
         case DEVICE_TYPE_SPEAKER:
         case DEVICE_TYPE_EARPIECE:
-            if(audioPolicyConfigManager_.IsDeviceSimulated(desc)) {
+            if (audioPolicyConfigManager_.IsDeviceSimulated(desc)) {
                 return DEVICE_TYPE_INVALID;
             }
         case DEVICE_TYPE_USB_HEADSET:
