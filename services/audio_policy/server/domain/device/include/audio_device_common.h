@@ -122,7 +122,6 @@ private:
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
         pipeManager_(AudioPipeManager::GetPipeManager()),
         audioUsrSelectManager_(AudioUsrSelectManager::GetAudioUsrSelectManager()),
-        audioPolicyConfigManager_(AudioPolicyConfigManager::GetInstance()) {}
     ~AudioDeviceCommon() {}
 
     void UpdateConnectedDevicesWhenConnectingForOutputDevice(const AudioDeviceDescriptor &updatedDesc,
@@ -200,7 +199,6 @@ private:
     std::shared_ptr<AudioPipeManager> pipeManager_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;
     AudioUsrSelectManager& audioUsrSelectManager_;
-    AudioPolicyConfigManager& audioPolicyConfigManager_;
 };
 
 }
