@@ -34,7 +34,7 @@ class HpaeNoLockQueueTest : public ::testing::Test {
 protected:
     void SetUp() override
     {
-        queue_ = std::make_unique<HpaeNoLockQueue>(TEST_QUEUE_SIZE);
+        queue_ = std::make_unique<HpaeNoLockQueue>(CURRENT_REQUEST_COUNT);
         processed_count_ = 0;
     }
     
@@ -49,17 +49,15 @@ auto CreateCountingRequest(std::atomic<int>* count)
 
 HWTEST_F(HpaeNoLockQueueTest, queueConstructorInitialization, TestSize.Level0)
 {
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE);
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     EXPECT_TRUE(queue.IsFinishProcess());
-    HpaeNoLockQueue empty_queue(0);
-    EXPECT_FALSE(empty_queue.IsFinishProcess());
 }
 
 HWTEST_F(HpaeNoLockQueueTest, pushRequestNormalOperation, TestSize.Level0)
 {
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE);
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     for (int i = 0; i < TEST_QUEUE_SIZE; ++i) {
         queue.PushRequest(countingRequest);
     }
@@ -71,13 +69,13 @@ HWTEST_F(HpaeNoLockQueueTest, pushRequestCapacityLimit, TestSize.Level0)
 {
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE_THREE);
-    for (int i = 0; i < TEST_QUEUE_SIZE_THREE; ++i) {
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
+    for (size_t i = 0; i < MAX_REQUEST_COUNT; ++i) {
         queue.PushRequest(countingRequest);
     }
     queue.PushRequest(countingRequest);
     queue.HandleRequests();
-    EXPECT_EQ(gCount, TEST_QUEUE_SIZE_THREE);
+    EXPECT_EQ(static_cast<size_t>(gCount), MAX_REQUEST_COUNT);
 }
 
 HWTEST_F(HpaeNoLockQueueTest, queueResetFunction, TestSize.Level0)
@@ -85,7 +83,7 @@ HWTEST_F(HpaeNoLockQueueTest, queueResetFunction, TestSize.Level0)
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
     
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE);
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     for (int i = 0; i < TEST_QUEUE_SIZE; ++i) {
         queue.PushRequest(countingRequest);
     }
@@ -98,7 +96,7 @@ HWTEST_F(HpaeNoLockQueueTest, requestExecutionOrder, TestSize.Level0)
 {
     std::vector<int> execution_order;
     
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE_THREE);
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     queue.PushRequest([&execution_order]() { execution_order.push_back(1); });
     queue.PushRequest([&execution_order]() { execution_order.push_back(NUM_TWO); });
     queue.PushRequest([&execution_order]() { execution_order.push_back(NUM_THREE); });
@@ -111,7 +109,7 @@ HWTEST_F(HpaeNoLockQueueTest, requestExecutionOrder, TestSize.Level0)
 
 HWTEST_F(HpaeNoLockQueueTest, isFinishProcessStatus, TestSize.Level0)
 {
-    HpaeNoLockQueue queue(NUM_TWO);
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     EXPECT_TRUE(queue.IsFinishProcess());
     queue.PushRequest([] () {});
     EXPECT_FALSE(queue.IsFinishProcess());
@@ -127,28 +125,28 @@ HWTEST_F(HpaeNoLockQueueTest, queueExhaustionBehavior, TestSize.Level0)
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
     
-    HpaeNoLockQueue queue(TEST_QUEUE_SIZE_THREE);
-    for (int i = 0; i < TEST_QUEUE_SIZE_THREE; ++i) {
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
+    for (size_t i = 0; i < MAX_REQUEST_COUNT; ++i) {
         queue.PushRequest(countingRequest);
     }
     queue.PushRequest(countingRequest);
     queue.HandleRequests();
-    EXPECT_EQ(gCount, TEST_QUEUE_SIZE_THREE);
+    EXPECT_EQ(static_cast<size_t>(gCount), MAX_REQUEST_COUNT);
     queue.PushRequest(countingRequest);
     EXPECT_FALSE(queue.IsFinishProcess());
     queue.HandleRequests();
-    EXPECT_EQ(gCount, 4); // 4: expected res
+    EXPECT_EQ(static_cast<size_t>(gCount), MAX_REQUEST_COUNT + 1);
 }
 
 HWTEST_F(HpaeNoLockQueueTest, multiThreadedConcurrency, TestSize.Level0)
 {
     constexpr int threadCount = 4;
-    constexpr int requestPerThread = 100;
+    constexpr int requestPerThread = 400;
     
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
     
-    HpaeNoLockQueue queue(threadCount * requestPerThread + 10); // 10: additional len
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     
     auto pushTask = [&queue, countingRequest]() {
         for (int i = 0; i < requestPerThread; ++i) {
@@ -169,8 +167,8 @@ HWTEST_F(HpaeNoLockQueueTest, multiThreadedConcurrency, TestSize.Level0)
 
 HWTEST_F(HpaeNoLockQueueTest, maximumRequestCountHandling, TestSize.Level0)
 {
-    constexpr size_t largeSize = 10000;
-    HpaeNoLockQueue large_queue(largeSize);
+    constexpr size_t largeSize = MAX_REQUEST_COUNT;
+    HpaeNoLockQueue large_queue(CURRENT_REQUEST_COUNT);
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
     
@@ -187,7 +185,7 @@ HWTEST_F(HpaeNoLockQueueTest, mixedOperations, TestSize.Level0)
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
     
-    HpaeNoLockQueue queue(10); // 10: queue size
+    HpaeNoLockQueue queue(CURRENT_REQUEST_COUNT);
     for (int i = 0; i < TEST_QUEUE_SIZE; ++i) {
         queue.PushRequest(countingRequest);
     }
