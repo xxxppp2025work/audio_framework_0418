@@ -2214,8 +2214,8 @@ int32_t AudioPolicyServer::GetOutputDevice(const sptr<AudioRendererFilter> &audi
         desc->SetClientInfo(clientInfo);
         if (desc->IsAudioDeviceDescriptor()) {
             audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
+        }
     }
-
     return SUCCESS;
 }
 
