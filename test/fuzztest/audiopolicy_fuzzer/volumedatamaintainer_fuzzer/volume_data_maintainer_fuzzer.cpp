@@ -90,6 +90,22 @@ const vector<AudioStreamType> g_testStreamTypes = {
 };
 
 template<class T>
+T GetData()
+{
+    T object {};
+    size_t objectSize = sizeof(object);
+    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
+        return object;
+    }
+    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
+    if (ret != EOK) {
+        return {};
+    }
+    g_pos += objectSize;
+    return object;
+}
+
+template<class T>
 uint32_t GetArrLength(T& arr)
 {
     if (arr == nullptr) {
@@ -306,7 +322,8 @@ void VolumeDataMaintainerLoadDeviceVolumeMapFromDbFuzzTest(const uint8_t *rawDat
     device->networkId_ = "testId";
     uint32_t index = static_cast<uint32_t>(size) % g_testDeviceTypes.size();
     device->deviceType_ =  g_testDeviceTypes[index];
-    volumeDataMaintainerRet->LoadDeviceVolumeMapFromDb(device);
+    int32_t zoneId = GetData<int32_t>();
+    volumeDataMaintainerRet->LoadDeviceVolumeMapFromDb(device, zoneId);
 }
 
 void VolumeDataMaintainerInitDeviceMuteMapFuzzTest(const uint8_t *rawData, size_t size)
@@ -327,7 +344,8 @@ void VolumeDataMaintainerLoadDeviceMuteMapFromDbFuzzTest(const uint8_t *rawData,
     device->networkId_ = "testId";
     uint32_t index = static_cast<uint32_t>(size) % g_testDeviceTypes.size();
     device->deviceType_ =  g_testDeviceTypes[index];
-    volumeDataMaintainerRet->LoadDeviceMuteMapFromDb(device);
+    int32_t zoneId = GetData<int32_t>();
+    volumeDataMaintainerRet->LoadDeviceMuteMapFromDb(device, zoneId);
 }
 
 void VolumeDataMaintainerLoadVolumeDegreeFromDbFuzzTest(const uint8_t *rawData, size_t size)
