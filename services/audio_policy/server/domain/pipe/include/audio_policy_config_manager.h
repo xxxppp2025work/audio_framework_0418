@@ -187,3 +187,53 @@ private:
 } // namespace OHOS
 
 #endif // AUDIO_POLICY_CONFIG_MANAGER_H
+	Line 7347: 03-23 22:40:07.547  1503 10044 I C02B82/media_service/AudioCapturer: StreamClientState for Capturer::Release. id 100003
+	Line 7348: 03-23 22:40:07.547   873   889 I C02B87/audio_server/AudioInterruptService: [DeactivateAudioInterrupt]sessionId: 100003 pid: 9890 streamType: -1 usage: 0 source: 0
+	Line 7349: 03-23 22:40:07.547   873   889 W C02B87/audio_server/AudioSessionService: [IsAudioSessionActivated]The audio seesion of pid 9890 is not found!
+	Line 7350: 03-23 22:40:07.547   873   889 I C02B8B/audio_server/AudioInterruptDfxCollector: [FlushDfxMsg]FlushDfxMsg..., index=100003, appUid=20020085, size=3
+	Line 7355: 03-23 22:40:07.548   873   889 I C02B86/audio_server/AudioService: [RemoveCapturer]Capturer: 100003 will be removed.
+	Line 7356: 03-23 22:40:07.548   873   889 W C02B86/audio_server/AudioService: [RemoveIdFromMuteControlSet]Session id 100003 not in the set
+	Line 7357: 03-23 22:40:07.548   873   889 I C02B86/audio_server/CapturerInServer: [Release]Start release capturer
+	Line 7358: 03-23 22:40:07.548   873   889 I C02B83/audio_server/AudioStreamMonitor: [DeleteCheckForMonitor]Find checker and delete, sessionId = 100003
+	Line 7359: 03-23 22:40:07.548   873   889 I C02B83/audio_server/AudioStreamMonitor: [DeleteCheckForMonitor]Can not find checker, sessionId = 100003
+	Line 7360: 03-23 22:40:07.548   873   889 I C02B88/audio_server/HpaeCapturerStreamImpl: [Release][100003] Enter
+	Line 7361: 03-23 22:40:07.548   873   889 I C02B88/audio_server/HpaeAdapterManager: [ReleaseCapturer]Release the last stream
+	Line 7362: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioCoreServiceEntry: [UpdateSessionOperation]withlock sessionId 100003, operation OPERATION_RELEASE, msg MSG_DEFAULT
+	Line 7363: 03-23 22:40:07.548   873   889 I C02B87/audio_server/AudioUsrSelectManager: [UpdateRecordDeviceInfo]UpdateRecordDeviceInfo updateType:5
+	Line 7364: 03-23 22:40:07.548   873   889 I C02B84/audio_server/AudioPipeManager: [RemoveClient]Cur pipe list size 2, sessionId 100003
+	Line 7365: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioCoreServicePrivate: [DeleteSessionId]DeleteSessionId: 100003
+	Line 7366: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioCoreService: [ReloadCaptureSession]prepare reload session: 100003 with operation: 3
+	Line 7367: 03-23 22:40:07.548   873   889 E C02B8B/audio_server/AudioCoreService: [ReloadCaptureSession]The session of 100003 is special or no stream, no need reload.
+	Line 7368: 03-23 22:40:07.548   873   889 W C02B86/audio_server/CapturerInServer: [TurnOffMicIndicator]MicIndicator:already off, Stream:100003
+	Line 7369: 03-23 22:40:07.548   873  1522 I C02B88/audio_server/HpaeManager: [operator()]DestroyStream streamClassType 1, sessionId 100003
+	Line 7370: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeCapturerManager: [DeleteOutputSession]delete output node:100003, source name:primary
+	Line 7371: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeSourceOutputNode nodeId:124
+	Line 7372: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Remove node 124 success
+	Line 7374: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceProcessCluster: [GetOutputPort]sourceOutput:[1_48000_2_1_0] mixerNode:[1_48000_2_1_0]
+	Line 7375: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceProcessCluster: [GetOutputPort]Config of sourceOutputNode is same with capture mixerNode
+	Line 7376: 03-23 22:40:07.548   873 10048 E C02B88/audio_server/HpaeSourceOutputNode: [DisConnectWithInfo]100003 has disconnected with preNode
+	Line 7378: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceInputCluster: [GetOutputPort]sourceinput:[1_48000_2_1_0] preNodeKey:[1_48000_2_1_0]
+	Line 7379: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceInputCluster: [GetOutputPort]sourceInputNode is same as preNode
+	Line 7380: 03-23 22:40:07.548   873 10048 E C02B85/audio_server/HpaeMixerNode: [DisConnectWithInfo]HpaeMixerNode[127] has disconnected with preNode
+	Line 7381: 03-23 22:40:07.548   873 10048 E C02B88/audio_server/HpaeSourceProcessCluster: [CaptureEffectRelease]captureEffectNode_ is nullptr
+	Line 7382: 03-23 22:40:07.548   873 10048 E C02B88/audio_server/HpaeCapturerManager: [CaptureEffectRelease]sceneType[21] release failed
+	Line 7383: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceProcessCluster: [~HpaeSourceProcessCluster]NodeId: 125 NodeName: HpaeSourceProcessCluster destructed.
+	Line 7384: 03-23 22:40:07.548   873 10048 I C02B85/audio_server/HpaeMixerNode: [~HpaeMixerNode]NodeId: 127 NodeName: hpaeMixerNode destructed.
+	Line 7385: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeMixerNode nodeId:127
+	Line 7386: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Remove node 127 success
+	Line 7387: 03-23 22:40:07.548   873 10048 E C02B88/audio_server/HpaeCapturerManager: [CapturerSourceStopForRemote]not remote source
+	Line 7388: 03-23 22:40:07.548   873 10048 E C02B88/audio_server/HpaeCapturerManager: [CapturerSourceStop]capturer source is already stopped
+	Line 7389: 03-23 22:40:07.548   873   889 I C02B87/audio_server/AudioPolicyServer: [GetAppVolumeLevel]GetAppVolumeLevel appUid : 0
+	Line 7390: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/HpaeSourceOutputNode: [~HpaeSourceOutputNode]NodeId: 124 NodeName: hpaeSourceOutputNode destructed.
+	Line 7391: 03-23 22:40:07.548   873 10048 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeSourceOutputNode nodeId:124
+	Line 7392: 03-23 22:40:07.548   873   889 I C02B83/audio_server/AudioStreamCollector: [UpdateCapturerStream] client 20020085 state 4 session 100003
+	Line 7393: 03-23 22:40:07.548   873 10048 W C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Node 124 not found
+	Line 7394: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioBluetoothManager: [TryUpdateScoCategoryNoLock]current device: 00:00:**:**:**:00 is invalid
+	Line 7395: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioCoreServicePrivate: [UpdateTracker][ADeviceEvent] fetch device for capturer stream 100003 released
+	Line 7396: 03-23 22:40:07.548   873   889 I C02B87/audio_server/AudioDeviceManager: [RemoveSelectedInputDevice]AudioDeviceManager::RemoveSelectedInputDevice 100003
+	Line 7397: 03-23 22:40:07.548   873   889 I C02B8B/audio_server/AudioCoreService: [FetchInputDeviceAndRoute][DeviceFetchStart] by UpdateTracker for 0 input streams, in devices device type:id:role:(category:constate:enable:exceptionflag:deviceusage) 1:3:2 15:2:1 2:1:2 
+	Line 7398: 03-23 22:40:07.549   873   889 I C02B87/audio_server/AudioDeviceManager: [IsConnectedDevices]Connected list device type:id:role:(category:constate:enable:exceptionflag:deviceusage) 1:3:2 15:2:1 2:1:2 
+	Line 7399: 03-23 22:40:07.549   873   889 I  02B87/audio_server/AudioRouterCenter: [FetchInputDevice]source:0 uid:-1 fetch type:15 id:2 router:1
+	Line 7400: 03-23 22:40:07.549   873  9633 I C02B8B/audio_server/AudioCoreService: [OnCapturerSessionRemoved]sessionid:100003
+	Line 7401: 03-23 22:40:07.549   873  9633 I C02B8B/audio_server/AudioCoreService: [OnCapturerSessionRemoved]Sessionid:100003 not added, directly placed into capturerSessionIdisRemovedSet_
+	Line 7404: 03-23 22:40:07.549   873 10093 I C02B87/audio_server/AudioBaikaliSupervisor: [HandleAudioCaptureChangeCallback]start
