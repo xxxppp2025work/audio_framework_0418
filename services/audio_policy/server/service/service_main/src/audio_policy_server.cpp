@@ -5847,7 +5847,6 @@ int32_t AudioPolicyServer::GetVADeviceController(const std::string& macAddress, 
     return SUCCESS;
 }
 
-
 int32_t AudioPolicyServer::SelectPrivateDevice(int32_t devType, const std::string &macAddress)
 {
     eventEntry_->OnPrivacyDeviceSelected(static_cast<DeviceType>(devType), macAddress, "Nearlink");

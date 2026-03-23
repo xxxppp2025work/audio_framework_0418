@@ -400,8 +400,8 @@ void AudioPolicyConfigParser::ParseDevices(std::shared_ptr<AudioXmlNode> curNode
                 deviceInfo.address_ = address;
             }
             std::string isSimulated;
- 	        curNode->GetProp("isSimulated", isSimulated);
- 	        deviceInfo.isSimulated_ = isSimulated == "true";
+            curNode->GetProp("isSimulated", isSimulated);
+            deviceInfo.isSimulated_ = isSimulated == "true";
             deviceInfos.push_back(std::make_shared<AdapterDeviceInfo>(deviceInfo));
         }
         curNode->MoveToNext();

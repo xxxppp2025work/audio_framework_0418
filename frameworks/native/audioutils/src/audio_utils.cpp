@@ -533,24 +533,24 @@ bool PermissionUtil::VerifySelfPermission()
 
 bool PermissionUtil::VerifyBluetoothPermission()
 {
- 	uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
- 	if (callingUid == UID_MEDIA || callingUid == BOOTUP_MUSIC_UID) {
- 	    // bootup use media kit
- 	    return false;
- 	}
+    uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
+    if (callingUid == UID_MEDIA || callingUid == BOOTUP_MUSIC_UID) {
+        // bootup use media kit
+        return false;
+    }
 #ifdef AUDIO_BUILD_VARIANT_ROOT
- 	// root user case for auto test
- 	if (callingUid == ROOT_UID) {
- 	         return true;
- 	}
+    // root user case for auto test
+    if (callingUid == ROOT_UID) {
+            return true;
+    }
 #endif
- 	uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
- 	 
- 	WatchTimeout guard("VerifyBluetooth");
- 	int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, "ohos.permission.USE_BLUETOOTH");
- 	CHECK_AND_RETURN_RET(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED, false);
- 	 
- 	return true;
+    uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
+     
+    WatchTimeout guard("VerifyBluetooth");
+    int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, "ohos.permission.USE_BLUETOOTH");
+    CHECK_AND_RETURN_RET(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED, false);
+    
+    return true;
 }
 bool PermissionUtil::VerifySystemPermission()
 {
