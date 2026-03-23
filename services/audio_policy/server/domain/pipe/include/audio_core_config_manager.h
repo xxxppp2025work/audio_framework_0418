@@ -23,7 +23,7 @@
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "audio_definition_adapter_info.h"
-#include "audio_core_manager.h"
+#include "audio_device_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -125,7 +125,7 @@ public:
         std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<AdapterPipeInfo> &info,
         AudioChannelLayout channelLayout);
     AudioPolicyConfigData &GetAudioPolicyConfigData() const { return audioPolicyConfig_; }
-    bool IsDeviceSimulated(std::shared_ptr<AudioStreamDescriptor> desc);
+    bool IsDeviceSimulated(std::shared_ptr<AudioStreamDescriptor> &desc);
     AudioCoreConfigManager() : audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
         audioPolicyConfig_(AudioPolicyConfigData::GetInstance())
     {
