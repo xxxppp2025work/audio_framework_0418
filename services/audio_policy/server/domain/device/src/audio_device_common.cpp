@@ -1046,7 +1046,7 @@ bool AudioDeviceCommon::GetVirtualCall(pid_t uid)
 {
     return Bluetooth::AudioHfpManager::IsVirtualCall();
 }
-DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioRendererChangeInfo> &desc, int32_t apiVersion,
+DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t apiVersion,
     bool isSupportedDevice);
 {
     switch (desc->deviceType_) {
