@@ -2153,7 +2153,7 @@ int32_t AudioPolicyServer::GetDevices(int32_t deviceFlagIn,
             desc->deviceType_, hasSystemPermission);
         desc->SetClientInfo(clientInfo);
         if (desc->IsAudioDeviceDescriptor()) {
-            audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
+            desc->deviceType_ = audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
         }
         if (!hasSystemPermission) {
             desc->networkId_ = "";
@@ -2213,7 +2213,7 @@ int32_t AudioPolicyServer::GetOutputDevice(const sptr<AudioRendererFilter> &audi
             desc->deviceType_, true);
         desc->SetClientInfo(clientInfo);
         if (desc->IsAudioDeviceDescriptor()) {
-            audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
+            desc->deviceType_ = audioDeviceCommon_.ProcessDeviceInfoForReturn(desc, apiVersion);
         }
     }
     return SUCCESS;
@@ -5734,6 +5734,7 @@ int32_t AudioPolicyServer::IsAcousticEchoCancelerSupported(int32_t sourceType, b
     ret = AudioServerProxy::GetInstance().IsAcousticEchoCancelerSupported(static_cast<SourceType>(sourceType));
     return SUCCESS;
 }
+
 
 int32_t AudioPolicyServer::SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret)
 {
