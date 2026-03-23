@@ -191,7 +191,8 @@ void AudioZoneClientManagerGetSystemVolumeDegreeFuzzTest(FuzzedDataProvider& fdp
     pid_t clientPid = GetData<pid_t>();
     int32_t zoneId = GetData<int32_t>();
     AudioVolumeType volumeType  = GetData<AudioVolumeType>();
-    audioZoneClientManager.GetSystemVolumeDegree(clientPid, zoneId, volumeType);
+    DeviceType deviceType = GetData<DeviceType>();
+    audioZoneClientManager.GetSystemVolumeDegree(clientPid, zoneId, deviceType, volumeType);
 }
 
 void Test(FuzzedDataProvider& fdp)
