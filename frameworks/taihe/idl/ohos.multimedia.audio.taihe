@@ -892,6 +892,8 @@ interface AudioSessionManager {
   SetDefaultOutputDeviceSync(deviceType: DeviceType): void;
 
   EnableMuteSuggestionWhenMixWithOthers(enable: bool): void;
+  @gen_promise("setCapturerMuteHint")
+  SetCapturerMuteHintSync(mute: bool): void;
 
   SetAudioSessionBehavior(behavior: i32): void;
 
@@ -1010,6 +1012,9 @@ interface AudioCapturer {
 
   @gen_promise("setWillMuteWhenInterrupted")
   SetWillMuteWhenInterruptedSync(muteWhenInterrupted: bool): void;
+
+  @gen_promise("setMuteHint")
+  SetMuteHintSync(mute: bool): void;
 
   GetCurrentInputDevices(): Array<AudioDeviceDescriptor>;
 
