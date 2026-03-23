@@ -20,6 +20,7 @@
 #include "audio_device_factory.h"
 
 using namespace testing::ext;
+using namespace testing;
 
 namespace OHOS {
 namespace AudioStandard {
@@ -3422,14 +3423,15 @@ HWTEST_F(AudioCoreServicePrivateTest, ActivateOutputDevice_001, TestSize.Level1)
     streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
 
     auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
-    ASSERT_EQ(mockDeviceBehavior, nullptr);
+    ASSERT_NE(mockDeviceBehavior, nullptr);
 
     EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).Willonce(Return(SUCCESS));
 
     auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
 
     int32_t ret = audioCoreService->ActivateOutputDevice(streamDesc);
-    ASSERT_NE(ret, nullptr);
+    ASSERT_NE(audioCoreService, nullptr);
     ASSERT_EQ(ret, SUCCESS);
 }
 
