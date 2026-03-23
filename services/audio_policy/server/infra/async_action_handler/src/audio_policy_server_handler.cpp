@@ -106,12 +106,19 @@ int32_t AudioPolicyServerHandler::RemoveExternInterruptCbsMap(int32_t clientId)
     return SUCCESS;
 }
 
-void AudioPolicyServerHandler::AddAvailableDeviceChangeMap(int32_t clientId, const AudioDeviceUsage usage,
-    const std::shared_ptr<AudioPolicyManagerListenerCallback> &callback)
+int32_t AudioPolicyServerHandler::AddAvailableDeviceChangeMap(int32_t clientId, const AudioDeviceUsage usage,
+    const sptr<IRemoteObject> &object, bool hasBTPermission);
 {
+    if (callback != nullptr) {
+    auto cb = std::make_shared<AudioPolicyManagerListenerCallback>(callback);
+    CHECK_AND_RETURN_RET_LOG(cb != nullptr, SUCCESS, "AudioPolicyManagerListenerCallback create failed");
+    cb->hasBTPermission_ = hasBTPermission;
     std::lock_guard<std::mutex> lock(handleMapMutex_);
-    availableDeviceChangeCbsMap_[{clientId, usage}] = callback;
-    AUDIO_INFO_LOG("AddAvailableDeviceChangeMap, group data num [%{public}zu]", availableDeviceChangeCbsMap_.size());
+    availableDeviceChangeCbsMap_[{clientId, usage}] = cb;
+    AUDIO_INFO_LOG("AddAvailableDeviceChangeMap, group data num [%{public}zu]",
+        availableDeviceChangeCbsMap_.size());
+    }
+    return SUCCESS;
 }
 
 void AudioPolicyServerHandler::RemoveAvailableDeviceChangeMap(const int32_t clientId, AudioDeviceUsage usage)

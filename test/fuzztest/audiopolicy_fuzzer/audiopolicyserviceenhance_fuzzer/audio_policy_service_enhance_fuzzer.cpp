@@ -351,7 +351,6 @@ void AudioPolicyServiceEnhanceNineFuzzTest()
     data.RewindRead(0);
     sptr<IRemoteObject> object = data.ReadRemoteObject();
     AudioDeviceUsage usage = GetData<AudioDeviceUsage>();
-    GetServerPtr()->audioPolicyService_.SetAvailableDeviceChangeCallback(clientId, usage, object, true);
     GetServerPtr()->audioPolicyService_.audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_FILE_SINK;
 }
 

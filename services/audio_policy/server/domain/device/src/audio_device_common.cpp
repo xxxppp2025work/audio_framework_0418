@@ -57,6 +57,7 @@ static const int VOLUME_LEVEL_MID_SIZE = 12;
 static const int VOLUME_LEVEL_MAX_SIZE = 15;
 static const int32_t DISTRIBUTED_DEVICE = 1003;
 static const int DEFAULT_ADJUST_TIMES = 10;
+static const int API_VERSION_18 = 18;
 
 static std::string GetEncryptAddr(const std::string &addr)
 {
@@ -1044,6 +1045,39 @@ int32_t AudioDeviceCommon::SetVirtualCall(pid_t uid, const bool isVirtual)
 bool AudioDeviceCommon::GetVirtualCall(pid_t uid)
 {
     return Bluetooth::AudioHfpManager::IsVirtualCall();
+}
+DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioRendererChangeInfo> &desc, int32_t apiVersion,
+    bool isSupportedDevice);
+{
+    switch (desc->deviceType_) {
+        case DEVICE_TYPE_USB_HEADSET:
+        case DEVICE_TYPE_USB_ARM_HEADSET:
+            if (!desc->hasPair_ && apiVersion >= API_VERSION_18) {
+#ifdef DETECT_SOUNDBOX
+                return DEVICE_TYPE_USB_DEVICE;
+#else
+                if (desc->deviceRole_ == INPUT_DEVICE) {
+                    return DEVICE_TYPE_USB_DEVICE;
+                }
+#endif
+            }
+            return DEVICE_TYPE_USB_HEADSET;
+        case DEVICE_TYPE_BLUETOOTH_A2DP_IN:
+            return DEVICE_TYPE_BLUETOOTH_A2DP;
+        case DEVICE_TYPE_HEARING_AID:
+            if (!isSupportedDevice) {
+                return DEVICE_TYPE_BLUETOOTH_SCO;
+            }
+            return DEVICE_TYPE_HEARING_AID;
+        case DEVICE_TYPE_NEARLINK:
+        case DEVICE_TYPE_NEARLINK_IN:
+            if (!isSupportedDevice) {
+                return DEVICE_TYPE_BLUETOOTH_SCO;
+            }
+            return DEVICE_TYPE_NEARLINK;
+        default:
+            return desc->deviceType_;
+    }
 }
 }
 }

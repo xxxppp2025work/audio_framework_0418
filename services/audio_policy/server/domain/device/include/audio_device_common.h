@@ -99,6 +99,8 @@ public:
     int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
     bool GetVirtualCall(pid_t uid);
     void NotifyDistributedOutputChange(const AudioDeviceDescriptor &deviceDesc);
+    DeviceType ProcessDeviceInfoForReturn(std::shared_ptr<AudioRendererChangeInfo> &desc, int32_t apiVersion,
+        bool isSupportedDevice = true);
 private:
     AudioDeviceCommon() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),

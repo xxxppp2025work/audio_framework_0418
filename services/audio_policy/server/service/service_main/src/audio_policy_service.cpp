@@ -456,24 +456,6 @@ void AudioPolicyService::LoadEffectLibrary()
     AudioCollaborativeService::GetAudioCollaborativeService().Init(supportedEffectConfig.effectChains);
 }
 
-int32_t AudioPolicyService::SetAvailableDeviceChangeCallback(const int32_t clientId, const AudioDeviceUsage usage,
-    const sptr<IRemoteObject> &object, bool hasBTPermission)
-{
-    sptr<IStandardAudioPolicyManagerListener> callback = iface_cast<IStandardAudioPolicyManagerListener>(object);
-
-    if (callback != nullptr) {
-        auto cb = std::make_shared<AudioPolicyManagerListenerCallback>(callback);
-        CHECK_AND_RETURN_RET_LOG(cb != nullptr, SUCCESS, "AudioPolicyManagerListenerCallback create failed");
-        cb->hasBTPermission_ = hasBTPermission;
-
-        if (audioPolicyServerHandler_ != nullptr) {
-            audioPolicyServerHandler_->AddAvailableDeviceChangeMap(clientId, usage, cb);
-        }
-    }
-
-    return SUCCESS;
-}
-
 int32_t AudioPolicyService::SetQueryClientTypeCallback(const sptr<IRemoteObject> &object)
 {
 #ifdef FEATURE_APPGALLERY

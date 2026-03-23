@@ -164,8 +164,8 @@ public:
     void RemoveAudioPolicyClientProxyMap(pid_t clientPid);
     void AddExternInterruptCbsMap(int32_t clientId, const std::shared_ptr<AudioInterruptCallback> &callback);
     int32_t RemoveExternInterruptCbsMap(int32_t clientId);
-    void AddAvailableDeviceChangeMap(int32_t clientId, const AudioDeviceUsage usage,
-        const std::shared_ptr<AudioPolicyManagerListenerCallback> &callback);
+    int32_t AddAvailableDeviceChangeMap(int32_t clientId, const AudioDeviceUsage usage,
+        const sptr<IRemoteObject> &object, bool hasBTPermission);
     void RemoveAvailableDeviceChangeMap(const int32_t clientId, AudioDeviceUsage usage);
     void AddDistributedRoutingRoleChangeCbsMap(int32_t clientId,
         const sptr<IStandardAudioRoutingManagerListener> &callback);

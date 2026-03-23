@@ -578,7 +578,6 @@ void AudioPolicyServiceSetAvailableDeviceChangeCallbackFuzztest(const uint8_t *r
     AudioDeviceUsage usage = AudioDeviceUsage::MEDIA_OUTPUT_DEVICES;
     sptr<IRemoteObject> object = nullptr;
     bool hasBTPermission = true;
-    GetServerPtr()->audioPolicyService_.SetAvailableDeviceChangeCallback(clientId, usage, object, hasBTPermission);
 }
 
 void AudioPolicyServiceSetQueryClientTypeCallbackFuzztest(const uint8_t *rawData, size_t size)

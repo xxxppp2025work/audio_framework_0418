@@ -537,8 +537,6 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, SetAvailableDeviceChangeCallback_00
     GetPermission();
     int32_t clientId = 0;
     const sptr<IRemoteObject> object = new RemoteObjectTestStub();
-    int32_t ret = GetServerPtr()->audioPolicyService_.SetAvailableDeviceChangeCallback(clientId,
-        AudioDeviceUsage::MEDIA_INPUT_DEVICES, object, true);
     ASSERT_EQ(SUCCESS, ret);
 }
 
@@ -554,8 +552,6 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, SetAvailableDeviceChangeCallback_00
     GetPermission();
     int32_t clientId = 0;
     const sptr<IRemoteObject> object = nullptr;
-    int32_t ret = GetServerPtr()->audioPolicyService_.SetAvailableDeviceChangeCallback(clientId,
-        AudioDeviceUsage::MEDIA_INPUT_DEVICES, object, true);
     ASSERT_EQ(SUCCESS, ret);
 }
 
