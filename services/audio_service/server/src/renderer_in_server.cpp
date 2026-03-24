@@ -444,6 +444,10 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
         case OPERATION_OFFLOAD_FLUSH_END:
             HandleIsWriteFirst(false);
             break;
+        case OFFLOAD_INACTIVE_BACKGROUND_RUNNING:
+            offloadState_ = OFFLOAD_INACTIVE_BACKGROUND_RUNNING;
+        case OFFLOAD_ACTIVE_FOREGROUND_RUNNING:
+            offloadState_ = OFFLOAD_ACTIVE_FOREGROUND_RUNNING;
         default:
             AUDIO_INFO_LOG("Invalid operation %{public}u", operation);
             status_ = I_STATUS_INVALID;
@@ -525,14 +529,34 @@ void RendererInServer::StandByCheck()
     }
 }
 
+void RendererInServer::ReportExceptionForOffload()
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
+    bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 bool RendererInServer::ShouldEnableStandBy()
 {
+    uint32_t offloadStanby_ = 50;
     int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
     uint32_t maxStandByCounter = 50; // for 20ms, 50 * 20 = 1000ms
     int64_t timeLimit = 1000000000; // 1s
     if (offloadEnable_) {
         maxStandByCounter = 400; // for 20ms, 50 * 400 = 8000ms
         timeLimit = 8 * AUDIO_NS_PER_SECOND; // for 20ms 8s
+    }
+
+    if (offloadState_ == OFFLOAD_ACTIVE_FOREGROUND_RUNNING && standByCounter_ >= offloadStanby_) {
+        ReportExceptionForOffload();
+    } else if (offloadState_ == OFFLOAD_INACTIVE_BACKGROUND_RUNNING && timeCost >= 7 * AUDIO_NS_PER_SECOND) {
+        ReportExceptionForOffload();
     }
     if (standByCounter_ >= maxStandByCounter && timeCost >= timeLimit) {
         AUDIO_INFO_LOG("sessionId:%{public}u reach the limit of stand by: %{public}u time:%{public}" PRId64"ns",
