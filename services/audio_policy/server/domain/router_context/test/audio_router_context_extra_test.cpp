@@ -227,5 +227,88 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognition
     EXPECT_EQ(result, nullptr);
 }
 
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognitionInputDevice_002,
+    TestSize.Level1)
+{
+    auto a2dp = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_A2DP_IN, INPUT_DEVICE, "00:00:00:00:00:01");
+
+    AudioRouterFollowStrategy strategy;
+;
+    strategy.SetRecognitionInputDevice(a2dp);
+
+    auto result = strategy.GetRecognitionInputDevice();
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_A2DP_IN);
+    EXPECT_EQ(result->deviceId_, a2dp->deviceId_);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_001,
+    TestSize.Level1)
+{
+    auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
+    auto earpiece = AddDeviceDescriptor(DEVICE_TYPE_EARPIECE, OUTPUT_DEVICE, "00:00:00:00:00:02");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, 1, speaker);
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, 2, earpiece);
+
+    auto result1 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 1);
+    ASSERT_NE(result1, nullptr);
+    EXPECT_EQ(result1->deviceType_, DEVICE_TYPE_SPEAKER);
+
+    auto result2 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 2);
+    ASSERT_NE(result2, nullptr);
+    EXPECT_EQ(result2->deviceType_, DEVICE_TYPE_EARPIECE);
+
+    auto result3 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 3);
+    EXPECT_EQ(result3, nullptr);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_002,
+    TestSize.Level1)
+{
+    auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, 1, speaker);
+
+    auto result1 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 1);
+    ASSERT_NE(result1, nullptr);
+    EXPECT_EQ(result1->deviceType_, DEVICE_TYPE_SPEAKER);
+
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, 1, nullptr);
+
+    auto result2 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 1);
+    EXPECT_EQ(result2, nullptr);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_003,
+    TestSize.Level1)
+{
+    auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
+    auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE, "00:00:00:00:00:02");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, 1, speaker);
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10002, 2, bluetooth);
+
+    auto result1 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 1);
+    ASSERT_NE(result1, nullptr);
+    EXPECT_EQ(result1->deviceType_, DEVICE_TYPE_SPEAKER);
+
+    auto result2 = strategy.GetStreamDefaultDevice(TEST_APP_UID_10002, 2);
+    ASSERT_NE(result2, nullptr);
+    EXPECT_EQ(result2->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetStreamDefaultDevice_004,
+    TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+
+    auto result = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, 1);
+    EXPECT_EQ(result, nullptr);
+}
+
 }
 }
