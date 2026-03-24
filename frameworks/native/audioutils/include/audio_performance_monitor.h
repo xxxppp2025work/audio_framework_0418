@@ -19,6 +19,9 @@
 #include <map>
 #include <deque>
 #include <mutex>
+#include <atomic>
+#include <thread>
+#include <condition_variable>
 #include "audio_stream_info.h"
 
 namespace OHOS {
@@ -71,6 +74,8 @@ struct FrameRecordInfo {
 class AudioPerformanceMonitor {
 public:
     static AudioPerformanceMonitor &GetInstance();
+    AudioPerformanceMonitor();
+    ~AudioPerformanceMonitor();
 
     // silence Monitor records if server gets valid data from client
     void RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType, uint32_t uid);
@@ -86,12 +91,24 @@ public:
     void DumpMonitorInfo(std::string &dumpString);
 
 private:
+    struct PendingEvent {
+        DetectEvent reasonCode;
+        int32_t periodMs;
+        AudioPipeType pipeType;
+        AdapterType adapterType;
+        uint32_t uid;
+        uint32_t sessionId;
+    };
+
     // all public funcs should hold this mutex
     std::mutex monitorMutex_;
     std::map<uint32_t /*sessionId*/, FrameRecordInfo> silenceDetectMap_{};
     std::map<AdapterType, int64_t /*lastWrittenTimeStamp*/> overTimeDetectMap_{};
 
     void JudgeNoise(uint32_t index, bool curState, uint32_t uid);
+    void EnqueueEvent(const PendingEvent &event);
+    void ReportEventLoop();
+    void HandleReportEvent(const PendingEvent &event);
     void ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType, AdapterType adapterType,
         uint32_t uid = 0, uint32_t sessionId = 0);
     std::string GetRunningHapNames(AdapterType adapterType);
@@ -120,6 +137,12 @@ private:
         {ADAPTER_TYPE_FAST, PIPE_TYPE_OUT_LOWLATENCY},
         {ADAPTER_TYPE_VOIP_FAST, PIPE_TYPE_OUT_VOIP},
     };
+
+    std::mutex reportQueueMutex_;
+    std::condition_variable reportQueueCv_;
+    std::deque<PendingEvent> pendingReportEvents_{};
+    std::atomic<bool> stopReportThread_ = false;
+    std::thread reportThread_{};
 };
 
 } // namespace AudioStandard
