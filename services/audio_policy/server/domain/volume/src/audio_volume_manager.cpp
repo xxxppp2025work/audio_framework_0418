@@ -485,6 +485,7 @@ void AudioVolumeManager::FlushSystemAppVolume()
 {
     if (systemAppVolumeDirty_) {
         audioPolicyManager_.SaveSystemAppVolumeLevelToDb();
+        audioPolicyManager_.SaveSystemAppVolumeMuteStatusToDb();
         systemAppVolumeDirty_ = false;
     }
     systemAppVolumeFlushScheduled_ = false;
