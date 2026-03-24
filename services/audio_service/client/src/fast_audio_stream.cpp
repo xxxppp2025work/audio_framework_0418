@@ -1464,5 +1464,10 @@ bool FastAudioStream::ResetStaticPlayPosition()
     return true;
 }
 
+int32_t FastAudioStream::ReportInnerCapturerChoice(int32_t sessionId, bool choice)
+{
+    AUDIO_ERR_LOG("Unsupported operation: ReportInnerCapturerChoice");
+    return ERR_NOT_SUPPORTED;
+}
 } // namespace AudioStandard
 } // namespace OHOS

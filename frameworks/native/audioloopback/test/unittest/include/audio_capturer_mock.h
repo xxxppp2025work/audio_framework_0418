@@ -94,6 +94,7 @@ public:
     MOCK_METHOD(int32_t, StartWithError, (), (override));
     MOCK_METHOD(int32_t, StopWithError, (), (const, override));
     MOCK_METHOD(int32_t, ReleaseWithError, (), (override));
+    MOCK_METHOD(int32_t, ReportInnerCapturerChoice, (int32_t sessionId, bool choice), (override));
 };
 
 } // namespace AudioStandard
