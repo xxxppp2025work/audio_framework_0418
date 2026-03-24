@@ -25,11 +25,10 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
-class AudioRouterContextExtraTest : public AudioRouterContextTestBase {
+class AudioRouterSelectStrategyExtraTest : public AudioRouterContextTestBase {
 };
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentOutputDevice_001,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentOutputDevice_001, TestSize.Level1)
 {
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
     auto earpiece = AddDeviceDescriptor(DEVICE_TYPE_EARPIECE, OUTPUT_DEVICE, "00:00:00:00:00:02");
@@ -50,8 +49,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentO
     EXPECT_TRUE(result2.empty());
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentOutputDevice_002,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentOutputDevice_002, TestSize.Level1)
 {
     AudioRouterFollowStrategy strategy;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> emptyDevices;
@@ -62,8 +60,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentO
     EXPECT_TRUE(result.empty());
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentOutputDevice_004,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentOutputDevice_004, TestSize.Level1)
 {
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
     auto earpiece = AddDeviceDescriptor(DEVICE_TYPE_EARPIECE, OUTPUT_DEVICE, "00:00:00:00:00:02");
@@ -86,8 +83,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentO
     EXPECT_EQ(result2[0]->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentInputDevice_001,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentInputDevice_001, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
     auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
@@ -108,7 +104,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentI
     EXPECT_TRUE(result2.empty());
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentInputDevice_002, TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentInputDevice_002, TestSize.Level1)
 {
     AudioRouterFollowStrategy strategy;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> emptyDevices;
@@ -120,8 +116,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentI
 }
 
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentInputDevice_004,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentInputDevice_004, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
     auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
@@ -144,8 +139,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentI
     EXPECT_EQ(result2[0]->deviceType_, DEVICE_TYPE_BLUETOOTH_A2DP_IN);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentInputDevice_007,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentInputDevice_007, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
     auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
@@ -165,8 +159,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentI
     EXPECT_TRUE(result2.empty());
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_001,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SetRecognitionInputDevice_001, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
 
@@ -179,8 +172,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognition
     EXPECT_EQ(result->deviceId_, mic->deviceId_);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_002,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SetRecognitionInputDevice_002, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
     auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
@@ -200,8 +192,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognition
     EXPECT_EQ(result2->deviceId_, bluetooth->deviceId_);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_003,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SetRecognitionInputDevice_003, TestSize.Level1)
 {
     auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
 
@@ -218,8 +209,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognition
     EXPECT_EQ(result2, nullptr);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognitionInputDevice_001,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetRecognitionInputDevice_001, TestSize.Level1)
 {
     AudioRouterFollowStrategy strategy;
 
@@ -227,13 +217,12 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognition
     EXPECT_EQ(result, nullptr);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognitionInputDevice_002,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetRecognitionInputDevice_002, TestSize.Level1)
 {
     auto a2dp = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_A2DP_IN, INPUT_DEVICE, "00:00:00:00:00:01");
 
     AudioRouterFollowStrategy strategy;
-;
+
     strategy.SetRecognitionInputDevice(a2dp);
 
     auto result = strategy.GetRecognitionInputDevice();
@@ -242,8 +231,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognition
     EXPECT_EQ(result->deviceId_, a2dp->deviceId_);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_001,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateStreamDefaultDevice_001, TestSize.Level1)
 {
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
     auto earpiece = AddDeviceDescriptor(DEVICE_TYPE_EARPIECE, OUTPUT_DEVICE, "00:00:00:00:00:02");
@@ -264,8 +252,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDe
     EXPECT_EQ(result3, nullptr);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_002,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateStreamDefaultDevice_002, TestSize.Level1)
 {
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
 
@@ -282,8 +269,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDe
     EXPECT_EQ(result2, nullptr);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDefaultDevice_003,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateStreamDefaultDevice_003, TestSize.Level1)
 {
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:01");
     auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE, "00:00:00:00:00:02");
@@ -301,8 +287,7 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateStreamDe
     EXPECT_EQ(result2->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
 }
 
-HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetStreamDefaultDevice_004,
-    TestSize.Level1)
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetStreamDefaultDevice_004, TestSize.Level1)
 {
     AudioRouterFollowStrategy strategy;
 
