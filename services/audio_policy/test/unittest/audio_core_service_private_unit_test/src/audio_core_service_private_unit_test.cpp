@@ -2753,6 +2753,14 @@ HWTEST_F(AudioCoreServicePrivateTest, ActivateInputDevice_001, TestSize.Level4)
     EXPECT_NE(deviceDesc, nullptr);
     streamDesc->newDeviceDescs_.push_back(deviceDesc);
 
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).Willonce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
+
     auto result = audioCoreService->ActivateInputDevice(streamDesc);
     ASSERT_EQ(result, SUCCESS);
     AUDIO_INFO_LOG("AudioCoreServicePrivateTest ActivateInputDevice_001 end");
