@@ -2412,5 +2412,13 @@ int32_t AudioCapturerPrivate::SetIndependentAudioSessionStrategy(
         sessionID_, static_cast<int32_t>(strategy.concurrencyMode));
     return SUCCESS;
 }
+
+int32_t AudioCapturerPrivate::ReportInnerCapturerChoice(int32_t sessionId, bool choice)
+{
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    int32_t ret = currentStream->ReportInnerCapturerChoice(sessionId, choice);
+    return ret;
+}
 }  // namespace AudioStandard
 }  // namespace OHOS

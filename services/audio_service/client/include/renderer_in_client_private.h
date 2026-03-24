@@ -241,6 +241,7 @@ public:
     void SetBundleName(std::string &name) override;
 
     bool ResetStaticPlayPosition() override;
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, bool choice) override;
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);
     void UpdateTracker(const std::string &updateCase);
