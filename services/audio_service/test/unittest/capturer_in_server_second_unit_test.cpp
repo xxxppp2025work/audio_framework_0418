@@ -1150,7 +1150,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, RequestUserPrivacyAuthority_001, TestSi
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    int32_t result = capturerInServer_->RequestUserPrivacyAuthority();
+    int32_t result = capturerInServer_->RequestUserPrivacyAuthority(1);
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
 }
 
