@@ -171,5 +171,14 @@ int32_t AudioSystemClientEngineManager::GenerateSessionId(uint32_t &sessionId)
     CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get sessionId failed");
     return 0;
 }
+
+int32_t AudioSystemClientEngineManager::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_INFO_LOG("AudioSystemClientEngineManager::ReportInnerCapturerChoice Id:%{public}d choice:%{public}d", sessionId, choice);
+    const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    int32_t res = gasp->ReportInnerCapturerChoice(sessionId, choice);
+    return res;
+}
 } // namespace AudioStandard
 } // namespace OHOS
