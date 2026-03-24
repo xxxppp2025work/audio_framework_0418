@@ -165,5 +165,67 @@ HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_UpdateCurrentI
     EXPECT_TRUE(result2.empty());
 }
 
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_001,
+    TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetRecognitionInputDevice(mic);
+
+    auto result = strategy.GetRecognitionInputDevice();
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(result->deviceId_, mic->deviceId_);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_002,
+    TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
+    auto bluetooth = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetRecognitionInputDevice(mic);
+
+    auto result1 = strategy.GetRecognitionInputDevice();
+    ASSERT_NE(result1, nullptr);
+    EXPECT_EQ(result1->deviceType_, DEVICE_TYPE_MIC);
+
+    strategy.SetRecognitionInputDevice(bluetooth);
+
+    auto result2 = strategy.GetRecognitionInputDevice();
+    ASSERT_NE(result2, nullptr);
+    EXPECT_EQ(result2->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
+    EXPECT_EQ(result2->deviceId_, bluetooth->deviceId_);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_SetRecognitionInputDevice_003,
+    TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:01");
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetRecognitionInputDevice(mic);
+
+    auto result1 = strategy.GetRecognitionInputDevice();
+    ASSERT_NE(result1, nullptr);
+    EXPECT_EQ(result1->deviceType_, DEVICE_TYPE_MIC);
+
+    strategy.SetRecognitionInputDevice(nullptr);
+
+    auto result2 = strategy.GetRecognitionInputDevice();
+    EXPECT_EQ(result2, nullptr);
+}
+
+HWTEST_F(AudioRouterContextExtraTest, AudioRouterContextExtraTest_GetRecognitionInputDevice_001,
+    TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+
+    auto result = strategy.GetRecognitionInputDevice();
+    EXPECT_EQ(result, nullptr);
+}
+
 }
 }
