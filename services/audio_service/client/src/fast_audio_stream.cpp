@@ -309,6 +309,7 @@ State FastAudioStream::GetState()
 
 bool FastAudioStream::GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
+    CheckAndReportTimestamp();
     CHECK_AND_RETURN_RET_LOG(base == Timestamp::MONOTONIC, false,
         "%{public}s: failed: invalid base", logTag_.c_str());
 

@@ -69,6 +69,7 @@ public:
     void RegisteredTrackerClientDied(int32_t uid, int32_t pid);
     int32_t UpdateStreamState(int32_t clientUid, StreamSetStateEventInternal &streamSetStateEventInternal);
     void HandleAppStateChange(int32_t uid, int32_t pid, bool mute, bool &notifyMute, bool hasBackTask);
+    void ReportExceptionForBackMute(uint32_t sessionId, uint32_t usage, int32_t uid);
     void HandleKaraokeAppToBack(int32_t uid, int32_t pid);
     void HandleForegroundUnmute(int32_t uid, int32_t pid);
     void HandleFreezeStateChange(int32_t pid, bool mute, bool hasSession);

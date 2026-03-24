@@ -251,6 +251,8 @@ private:
     void MarkStaticFadeIn();
     void HandleIsWriteFirst(bool isWriteFirst);
     void HandleStreamUnderrun();
+    void HandleOffloadStateUpdate();
+    void ReportExceptionForOffload();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
