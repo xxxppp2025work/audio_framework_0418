@@ -669,6 +669,7 @@ audio_ohos_library("audio_process_service") {
     "samgr:samgr_proxy",
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
+    "ability_runtime:extension_manager",
   ]
 
   if (!audio_framework_feature_new_engine_flag) {
