@@ -222,6 +222,17 @@ int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, Device
     return audioPolicyManager_.GetMaxVolumeLevel(volumeType, deviceType);
 }
 
+int32_t AudioVolumeManager::ClearLoudVolumeHoldMapForCall()
+{
+#ifdef FEATURE_MULTIMODALINPUT_INPUT
+    if (loudVolumeManager_ != nullptr) {
+        loudVolumeManager_->ClearLoudVolumeHoldMap(LoudVolumeHoldType::LOUD_VOLUME_MODE_VOICE);
+    }
+    return SUCCESS;
+#endif
+    return SUCCESS;
+}
+
 int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
 {
     if (volumeType == STREAM_ALL) {
