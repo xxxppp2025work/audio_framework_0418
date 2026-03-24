@@ -58,6 +58,70 @@ HWTEST_F(AudioPipeManagerUnitTest, GetHasEarpiece_001, TestSize.Level1)
     EXPECT_FALSE(audioPipeManager->GetHasEarpiece());
 }
 
+/**
+ * @tc.name: OnIsChipGenneralConfig_001
+ * @tc.desc: Test OnIsChipGenneralConfig sets isChipGeneralConfig_ flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeManagerUnitTest, OnIsChipGenneralConfig_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    audioPipeManager->audioConfigManager_.OnIsChipGenneralConfig(true);
+    EXPECT_TRUE(audioPipeManager->audioConfigManager_.isChipGeneralConfig_);
+
+    audioPipeManager->audioConfigManager_.OnIsChipGenneralConfig(false);
+    EXPECT_FALSE(audioPipeManager->audioConfigManager_.isChipGeneralConfig_);
+}
+
+/**
+ * @tc.name: UpdateHasEarpieceForChipProp_001
+ * @tc.desc: Test UpdateHasEarpieceForChipProp skips update when isChipGeneralConfig_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeManagerUnitTest, UpdateHasEarpieceForChipProp_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    audioPipeManager->audioConfigManager_.isChipGeneralConfig_ = true;
+    audioPipeManager->audioConfigManager_.hasEarpiece_ = false;
+    audioPipeManager->audioConfigManager_.UpdateHasEarpieceForChipProp();
+    EXPECT_FALSE(audioPipeManager->audioConfigManager_.hasEarpiece_);
+
+    audioPipeManager->audioConfigManager_.isChipGeneralConfig_ = true;
+    audioPipeManager->audioConfigManager_.hasEarpiece_ = true;
+    audioPipeManager->audioConfigManager_.UpdateHasEarpieceForChipProp();
+    EXPECT_TRUE(audioPipeManager->audioConfigManager_.hasEarpiece_);
+}
+
+/**
+ * @tc.name: UpdateHasEarpieceForChipProp_002
+ * @tc.desc: Test UpdateHasEarpieceForChipProp updates hasEarpiece_ from chip prop config
+ *          when isChipGeneralConfig_ is false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeManagerUnitTest, UpdateHasEarpieceForChipProp_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    audioPipeManager->audioConfigManager_.isChipGeneralConfig_ = false;
+    audioPipeManager->audioConfigManager_.hasEarpiece_ = false;
+    audioPipeManager->audioConfigManager_.UpdateHasEarpieceForChipProp();
+    // No earpiece device in UT config, should remain false
+    EXPECT_FALSE(audioPipeManager->audioConfigManager_.hasEarpiece_);
+}
+
+/**
+ * @tc.name: GetHasEarpiece_002
+ * @tc.desc: Test GetHasEarpiece returns default false when hasEarpiece_ is not set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetHasEarpiece_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->audioConfigManager_.hasEarpiece_ = false;
+    EXPECT_FALSE(audioPipeManager->GetHasEarpiece());
+}
 
 /**
  * @tc.name: RemoveAudioPipeInfo_001

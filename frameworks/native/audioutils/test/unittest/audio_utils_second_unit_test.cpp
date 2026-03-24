@@ -642,13 +642,18 @@ HWTEST(AudioUtilsUnitTest, GetEcEnableParam_001, TestSize.Level1)
  * @tc.name  : Test GetHasEarpieceParam API
  * @tc.type  : FUNC
  * @tc.number: GetHasEarpieceParam_001
- * @tc.desc  : Test GetHasEarpieceParam interface.
+ * @tc.desc  : Test GetHasEarpieceParam default value is false.
  */
 HWTEST(AudioUtilsUnitTest, GetHasEarpieceParam_001, TestSize.Level1)
 {
+    // 未设置系统参数时，默认值应为 false
+    SetSysPara("const.multimedia.audio.has_earpiece", 0);
+    bool ret = GetHasEarpieceParam();
+    EXPECT_EQ(ret, false);
+
     // 测试设置为1 (true)
     SetSysPara("const.multimedia.audio.has_earpiece", 1);
-    bool ret = GetHasEarpieceParam();
+    ret = GetHasEarpieceParam();
     EXPECT_EQ(ret, true);
 
     // 测试设置为0 (false)
