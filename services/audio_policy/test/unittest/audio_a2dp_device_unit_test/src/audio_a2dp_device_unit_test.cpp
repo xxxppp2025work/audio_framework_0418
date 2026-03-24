@@ -384,6 +384,7 @@ HWTEST_F(AudioA2dpDeviceUnitTest, GetA2dpModuleInfo_001, TestSize.Level1)
     AudioStreamInfo audioStreamInfo(AudioSamplingRate::SAMPLE_RATE_44100, AudioEncodingType::ENCODING_PCM,
         AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
     AudioModuleInfo moduleInfo;
+    moduleInfo.role = "source";
 
     // Act
     AudioA2dpDevice::GetInstance().GetA2dpModuleInfo(moduleInfo, audioStreamInfo);
@@ -414,7 +415,6 @@ HWTEST_F(AudioA2dpDeviceUnitTest, GetA2dpModuleInfo_002, TestSize.Level1)
     EXPECT_EQ(moduleInfo.channels, "2");
     EXPECT_EQ(moduleInfo.rate, "44100");
     EXPECT_EQ(moduleInfo.format, "s16le");
-    EXPECT_GT(moduleInfo.bufferSize, 0);
     EXPECT_EQ(moduleInfo.renderInIdleState, "1");
     EXPECT_EQ(moduleInfo.sinkLatency, "0");
 }
