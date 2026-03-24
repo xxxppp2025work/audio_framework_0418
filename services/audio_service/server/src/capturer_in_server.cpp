@@ -35,10 +35,13 @@
 #include "volume_tools.h"
 #include "core_service_handler.h"
 #include "stream_dfx_manager.h"
+#include "audio_privacy_ui_ext_connection.h"
 #ifdef FEATURE_CALL_MANAGER
 #include "call_manager_client.h"
 #endif
 #include "app_mgr_client.h"
+#include "extension_manager_client.h"
+#include "want.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -961,24 +964,31 @@ int32_t CapturerInServer::GetLatency(uint64_t &latency)
     return stream_->GetLatency(latency);
 }
 
-int32_t CapturerInServer::RequestUserPrivacyAuthority()
+int32_t CapturerInServer::RequestUserPrivacyAuthority(int32_t sessionId)
 {
+    AUDIO_INFO_LOG("RequestUserPrivacyAuthority called");
+
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
-    CHECK_AND_RETURN_RET_LOG(stateListener != nullptr, ERR_OPERATION_FAILED, "IStreamListener is nullptr");
-    if (status_ == I_STATUS_STARTING || status_ == I_STATUS_STARTED) {
-        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_FAILED);
-        AUDIO_ERR_LOG("Inner capturer already start");
-        return SUCCESS;
-    }
-    if (PermissionUtil::VerifyPermission(CAPTURE_SERVER_PLAYBACK_PERMISSION, IPCSkeleton::GetCallingTokenID())) {
+    CHECK_AND_RETURN_RET_LOG(stateListener != nullptr, ERR_OPERATION_FAILED, 
+        "IStreamListener is nullptr");
+
+    if (PermissionUtil::VerifyPermission(CAPTURE_SERVER_PLAYBACK_PERMISSION, 
+            IPCSkeleton::GetCallingTokenID())) {
         hasRequestUserPrivacyAuthority_ = true;
         stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_SUCCESS);
-        AUDIO_INFO_LOG("request user privacy authority success");
-    } else {
+        AUDIO_INFO_LOG("Has static permission, granted");
+        return SUCCESS;
+    }
+
+    int32_t ret = StartPrivacyWindow(sessionId);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("Start privacy window failed, ret=%{public}d", ret);
         hasRequestUserPrivacyAuthority_ = false;
         stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_NOT_AUTHORIZED);
-        AUDIO_ERR_LOG("request user privacy authority failed");
+        return ERR_OPERATION_FAILED;
     }
+
+    AUDIO_INFO_LOG("Privacy window started, waiting for user choice");
     return SUCCESS;
 }
 
@@ -1115,6 +1125,61 @@ void CapturerInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
     std::lock_guard<std::mutex> lock(runnerMutex_);
     CHECK_AND_RETURN(callbackHandler_ != nullptr);
     callbackHandler_->SendCallbackEvent(NOTIFY_VOIP_START, uid);
+}
+
+int32_t CapturerInServer::StartPrivacyWindow(int32_t sessionId)
+{
+    AAFwk::Want want;
+    want.SetElementName("com.ohos.sceneboard", "com.ohos.sceneboard.systemdialog");
+
+    auto connectionHolder = std::make_shared<sptr<AudioPrivacyUIExtConnection>>();
+
+    *connectionHolder = sptr<AudioPrivacyUIExtConnection>(
+        new (std::nothrow) AudioPrivacyUIExtConnection(sessionId)
+    );
+    
+    if (*connectionHolder == nullptr) {
+        AUDIO_ERR_LOG("Failed to create connection");
+        return ERR_NO_MEMORY;
+    }
+
+    auto ret = OHOS::AAFwk::ExtensionManagerClient::GetInstance()
+        .ConnectServiceExtensionAbility(want, *connectionHolder, nullptr, -1);
+
+    if (ret != 0) {
+        AUDIO_ERR_LOG("Connection failed");
+        *connectionHolder = nullptr;
+        return ret;
+    }
+
+    return ret;
+}
+ 
+void CapturerInServer::OnPrivacyAuthorityResult(bool isAllowed)
+{
+    AUDIO_INFO_LOG("========== OnPrivacyAuthorityResult: %{public}s ==========", 
+        isAllowed ? "Allow" : "Deny");
+    
+    std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
+    CHECK_AND_RETURN_LOG(stateListener != nullptr, "IStreamListener is nullptr");
+    
+    if (isAllowed) {
+        hasRequestUserPrivacyAuthority_ = true;
+        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_SUCCESS);
+        AUDIO_INFO_LOG("User granted audio privacy authority");
+    } else {
+        hasRequestUserPrivacyAuthority_ = false;
+        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_NOT_AUTHORIZED);
+        AUDIO_WARNING_LOG("User denied audio privacy authority");
+    }
+}
+ 
+int32_t CapturerInServer::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_ERR_LOG("call CapturerInServer::ReportInnerCapturerChoice");
+    AUDIO_ERR_LOG("ReportInnerCapturerChoice choice:%{public}d", choice);
+    OnPrivacyAuthorityResult((bool)choice);
+    return SUCCESS;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

@@ -909,6 +909,7 @@ public:
         return 0;
     }
 
+    virtual int32_t ReportInnerCapturerChoice(int32_t sessionId, bool choice) = 0;
 protected:
     static AudioStreamType FindStreamTypeBySourceType(SourceType sourceType);
 

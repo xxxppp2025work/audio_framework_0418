@@ -350,6 +350,11 @@ public:
         return sharedAudioCapturer_->SelectInputDevice(desc);
     }
 
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, bool choice) override
+    {
+        return 0;
+    }
+
     ~SharedCapturerWrapper() override = default;
 
     SharedCapturerWrapper(const SharedCapturerWrapper&) = delete;

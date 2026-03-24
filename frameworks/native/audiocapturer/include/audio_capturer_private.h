@@ -122,6 +122,7 @@ public:
     int32_t StartPlaybackCapture() override;
     int32_t SetInMainThreadState(bool isInMainThread) override;
     int32_t SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior) override;
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, bool choice) override;
 
     std::shared_ptr<IAudioStream> audioStream_;
     AudioCapturerInfo capturerInfo_ = {};
