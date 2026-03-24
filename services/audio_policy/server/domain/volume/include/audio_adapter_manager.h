@@ -99,11 +99,11 @@ public:
 
     int32_t IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute);
 
-    int32_t GetSystemAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
+    int32_t GetSystemAppVolumeLevel(int32_t appUid, int32_t &volumeLevel); 
+ 
+    int32_t SetSystemAppVolumeLevel(int32_t appUid, int32_t volumeLevel); 
 
-    int32_t SetSystemAppVolumeLevel(int32_t appUid, int32_t volumeLevel);
-
-    int32_t SetSystemAppVolumeMuted(int32_t appUid, bool muted);
+    int32_t SetSystemAppVolumeMuted(int32_t appUid, bool muted); 
 
     int32_t IsSystemAppVolumeMuted(int32_t appUid, bool &isMute);
 
@@ -324,7 +324,7 @@ public:
     void RegisterDoNotDisturbStatusWhiteList();
     void RegisterMdmMuteSwitchCallback();
     void MdmMuteSwitchCallback(bool isMute);
-    void RegisterAppIndividualVolumeEnableObserver();
+    void RegisterAppIndividualVolumeEnableObserver(); 
     void HandleAppIndividualVolumeSettingChanged();
     int32_t SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object);
     void SetSleVoiceStatusFlag(bool isSleVoiceStatus);
@@ -440,7 +440,7 @@ private:
     void SetAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType, float volumeDb);
     void SetAppAudioVolume(int32_t appUid, float volumeDb);
     void SetAppAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device, int32_t appUid, float volumeDb);
-    int32_t SetSystemAppVolumeDb(int32_t appUid);
+    int32_t SetSystemAppVolumeDb(int32_t appUid); 
     void SetSystemAppAudioVolume(int32_t appUid, float volumeDb);
     void SetOffloadVolume(AudioStreamType streamType, float volumeDb, const std::string &deviceClass,
         const std::string &networkId = LOCAL_NETWORK_ID);
@@ -510,7 +510,7 @@ private:
     void SaveSpecifiedDeviceVolumeInner(AudioStreamType streamType, int32_t volumeLevel,
         DeviceType deviceType);
     void SaveSystemAppVolumeLevelToDb();
-    void SaveSystemAppVolumeMuteStatusToDbAsync();
+    void SaveSystemAppVolumeMuteStatusToDb(bool isAsync);
     int32_t RestoreSystemAppVolumeLevel();
     int32_t RestoreSystemAppVolumeMuteStatus();
 
