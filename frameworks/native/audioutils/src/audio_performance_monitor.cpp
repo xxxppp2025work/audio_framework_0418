@@ -19,6 +19,7 @@
 #include "audio_performance_monitor.h"
 #include "audio_performance_monitor_c.h"
 #include "xperf_adapter.h"
+#include "async_action_handler.h"
 #include <memory>
 #include <string>
 #include "audio_errors.h"
@@ -32,11 +33,23 @@
 #define LOG_DOMAIN 0xD002B83
 namespace OHOS {
 namespace AudioStandard {
-namespace {
 const int32_t FAST_DURATION_MS = 5; // 5ms
 const int32_t NORMAL_DURAION_MS = 20; // 20ms
-const size_t MAX_PENDING_REPORT_EVENTS = 128;
-}
+
+class ReportEventAction : public AsyncActionHandler::AsyncAction {
+public:
+    ReportEventAction(AudioPerformanceMonitor &monitor, const AudioPerformanceMonitor::PendingEvent &event)
+        : monitor_(monitor), event_(event) {}
+
+    void Exec() override
+    {
+        monitor_.HandleReportEvent(event_);
+    }
+
+private:
+    AudioPerformanceMonitor &monitor_;
+    AudioPerformanceMonitor::PendingEvent event_;
+};
 
 AudioPerformanceMonitor &AudioPerformanceMonitor::GetInstance()
 {
@@ -46,16 +59,12 @@ AudioPerformanceMonitor &AudioPerformanceMonitor::GetInstance()
 
 AudioPerformanceMonitor::AudioPerformanceMonitor()
 {
-    reportThread_ = std::thread(&AudioPerformanceMonitor::ReportEventLoop, this);
+    reportHandler_ = std::make_shared<AsyncActionHandler>("AudioPerformanceMonitorReportHandler");
 }
 
 AudioPerformanceMonitor::~AudioPerformanceMonitor()
 {
-    stopReportThread_.store(true);
-    reportQueueCv_.notify_all();
-    if (reportThread_.joinable()) {
-        reportThread_.join();
-    }
+    reportHandler_ = nullptr;
 }
 
 void AudioPerformanceMonitor::RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType,
@@ -237,37 +246,17 @@ void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint3
 void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType,
     AdapterType adapterType, uint32_t uid, uint32_t sessionId)
 {
-    EnqueueEvent(PendingEvent { reasonCode, periodMs, pipeType, adapterType, uid, sessionId });
-}
-
-void AudioPerformanceMonitor::EnqueueEvent(const PendingEvent &event)
-{
-    std::lock_guard<std::mutex> lock(reportQueueMutex_);
-    if (pendingReportEvents_.size() >= MAX_PENDING_REPORT_EVENTS) {
-        pendingReportEvents_.pop_front();
-        AUDIO_WARNING_LOG("pending report event queue full, drop oldest event");
-    }
-    pendingReportEvents_.push_back(event);
-    reportQueueCv_.notify_one();
-}
-
-void AudioPerformanceMonitor::ReportEventLoop()
-{
-    while (true) {
-        PendingEvent event {};
-        {
-            std::unique_lock<std::mutex> lock(reportQueueMutex_);
-            reportQueueCv_.wait(lock, [this] {
-                return stopReportThread_.load() || !pendingReportEvents_.empty();
-            });
-            if (stopReportThread_.load()) {
-                pendingReportEvents_.clear();
-                return;
-            }
-            event = pendingReportEvents_.front();
-            pendingReportEvents_.pop_front();
-        }
-        HandleReportEvent(event);
+    CHECK_AND_RETURN_LOG(reportHandler_ != nullptr, "reportHandler_ is null");
+    auto action = std::make_shared<ReportEventAction>(
+        *this, PendingEvent { reasonCode, periodMs, pipeType, adapterType, uid, sessionId });
+    AsyncActionHandler::AsyncActionDesc desc;
+    desc.action = action;
+    desc.delayTimeMs = 0;
+    desc.priority = AsyncActionHandler::ActionPriority::LOW;
+    bool ret = reportHandler_->PostAsyncAction(desc);
+    if (!ret) {
+        AUDIO_WARNING_LOG("post async report event failed, fallback to sync report");
+        HandleReportEvent(PendingEvent { reasonCode, periodMs, pipeType, adapterType, uid, sessionId });
     }
 }
 
@@ -275,7 +264,6 @@ void AudioPerformanceMonitor::HandleReportEvent(const PendingEvent &event)
 {
     int64_t curRealTime = ClockTime::GetRealNano();
     std::string hapNames = "";
-    NotifyXperf(event.reasonCode, event.uid, event.sessionId);
     {
         std::lock_guard<std::mutex> lock(monitorMutex_);
         switch (event.reasonCode) {
@@ -295,6 +283,7 @@ void AudioPerformanceMonitor::HandleReportEvent(const PendingEvent &event)
                 return;
         }
     }
+    NotifyXperf(event.reasonCode, event.uid, event.sessionId);
 
     switch (event.reasonCode) {
         case SILENCE_EVENT:

@@ -19,13 +19,12 @@
 #include <map>
 #include <deque>
 #include <mutex>
-#include <atomic>
-#include <thread>
-#include <condition_variable>
+#include <memory>
 #include "audio_stream_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
+class AsyncActionHandler;
 
 const int64_t AUDIO_NS_PER_MS = 1000 * 1000;
 const int64_t INIT_LASTWRITTEN_TIME = -1;
@@ -100,14 +99,14 @@ private:
         uint32_t sessionId;
     };
 
+    friend class ReportEventAction;
+
     // all public funcs should hold this mutex
     std::mutex monitorMutex_;
     std::map<uint32_t /*sessionId*/, FrameRecordInfo> silenceDetectMap_{};
     std::map<AdapterType, int64_t /*lastWrittenTimeStamp*/> overTimeDetectMap_{};
 
     void JudgeNoise(uint32_t index, bool curState, uint32_t uid);
-    void EnqueueEvent(const PendingEvent &event);
-    void ReportEventLoop();
     void HandleReportEvent(const PendingEvent &event);
     void ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType, AdapterType adapterType,
         uint32_t uid = 0, uint32_t sessionId = 0);
@@ -137,12 +136,7 @@ private:
         {ADAPTER_TYPE_FAST, PIPE_TYPE_OUT_LOWLATENCY},
         {ADAPTER_TYPE_VOIP_FAST, PIPE_TYPE_OUT_VOIP},
     };
-
-    std::mutex reportQueueMutex_;
-    std::condition_variable reportQueueCv_;
-    std::deque<PendingEvent> pendingReportEvents_{};
-    std::atomic<bool> stopReportThread_ = false;
-    std::thread reportThread_{};
+    std::shared_ptr<AsyncActionHandler> reportHandler_ = nullptr;
 };
 
 } // namespace AudioStandard
