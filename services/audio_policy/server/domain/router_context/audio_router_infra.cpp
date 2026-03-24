@@ -117,6 +117,7 @@ void AudioRouterInfra::ClearSystemSelectDevice(SelectDeviceType type,
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
+    AUDIO_INFO_LOG("clear system select device for type: %{public}d", type);
     switch (type) {
         case SelectDeviceType::MEDIA_INPUT:
             if (device == nullptr ||(systemSelectDevice_.mediaInput_.device_ != nullptr &&
@@ -157,6 +158,7 @@ void AudioRouterInfra::ClearAllAppSelectDevice(SelectDeviceType type,
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
+    AUDIO_INFO_LOG("clear app select device for type: %{public}d", type);
     for (auto& [uid, context] : appContexts_) {
         auto &appSelect = context->appSelectDevice_;
         switch (type) {
