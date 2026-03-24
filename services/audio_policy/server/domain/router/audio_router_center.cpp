@@ -45,6 +45,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchMediaRenderDevice(
         }
         shared_ptr<AudioDeviceDescriptor> desc = router->GetMediaRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (RouterBase::CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Media render device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -61,6 +65,18 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallRenderDevice(Strea
                 bypassType, bypassWithSco);
             continue;
         }
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetCallRenderDevice(streamUsage, clientUID);
+        if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (RouterBase::CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Call render device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
+            routerType = router->GetRouterType();
+            return desc;
+        }
+    }
+    return make_shared<AudioDeviceDescriptor>();
+}
         shared_ptr<AudioDeviceDescriptor> desc = router->GetCallRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             routerType = router->GetRouterType();

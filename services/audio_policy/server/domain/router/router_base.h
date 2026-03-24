@@ -21,6 +21,7 @@
 #include "audio_policy_log.h"
 #include "audio_state_manager.h"
 #include "audio_policy_utils.h"
+#include "conflict_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -155,6 +156,29 @@ public:
         AUDIO_INFO_LOG("Wired cast, ALARM, NOTIFICATION, ENFORCED_TONE and VOICE_ASSISTANT sound on local device");
         return true;
     }
+
+    static void RegisterConflictHandler(std::shared_ptr<ConflictHandler> handler)
+    {
+        handlers.push_back(handler);
+    }
+
+    static void ClearConflictHandler()
+    {
+        handlers.clear();
+    }
+
+    static bool CheckConflict(std::shared_ptr<AudioDeviceDescriptor> device, RouterType routerType)
+    {
+        for (auto &handler : handlers) {
+            if (handler != nullptr && handler->Detect(device, routerType)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    static std::vector<std::shared_ptr<ConflictHandler>> handlers;
 };
 } // namespace AudioStandard
 } // namespace OHOS
