@@ -59,6 +59,16 @@ enum CallbackHandlerEvent : uint32_t {
 };
 }
 
+#define REPORT_RUNNING_TIMEOUT (3 * 60 * 1000 * 1000 * 1000)
+static inline const std::unordered_set<StreamUsage> NEED_REPORT_TIMEOUT_EXCEPTION_USAGE = {
+    STREAM_USAGE_MUSIC,
+    STREAM_USAGE_AUDIOBOOK,
+    STREAM_USAGE_MOVIE,
+    STREAM_USAGE_NAVIGATION,
+    STREAM_USAGE_RINGTONE,
+    STREAM_USAGE_ALARM
+}
+
 sptr<AudioProcessInServer> AudioProcessInServer::Create(const AudioProcessConfig &processConfig,
     ProcessReleaseCallback *releaseCallback)
 {
@@ -588,6 +598,21 @@ int32_t AudioProcessInServer::Resume()
     return result;
 }
 
+void AudioProcessInServer::ReportExceptionForFast()
+{
+    bool isTimeout = ((ClockTime::GetCurNano() - runningStamp_) >= REPORT_RUNNING_TIMEOUT);
+    CHECK_AND_RETURN(NEED_REPORT_TIMEOUT_EXCEPTION_USAGE.count(GetUsage()) > 0 && isTimeout);
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", GetUsage());
+    bean->Add("STREAM_TYPE", processConfig_.streamType);
+    bean->Add("TYPE", TYPE_FAST_ABUSE);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 int32_t AudioProcessInServer::Stop(int32_t stageIn)
 {
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
@@ -633,6 +658,8 @@ int32_t AudioProcessInServer::Stop(int32_t stageIn)
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
     HILOG_COMM_INFO("[Stop]Stop in server success!");
     streamStatusInServer_ = STREAM_STOPPED;
+    ReportExceptionForFast();
+    runningStamp_ = 0;
     RemoveStreamInfo();
     return SUCCESS;
 }

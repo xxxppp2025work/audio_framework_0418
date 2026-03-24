@@ -341,6 +341,7 @@ private:
     void UpdateStopState();
 
     void NotifyStreamSilentChange();
+    void ReportExceptionForInterval();
 private:
     AudioStreamType eStreamType_ = AudioStreamType::STREAM_DEFAULT;
     int32_t appUid_ = 0;
@@ -576,6 +577,8 @@ private:
     std::string bundleName = "";
 
     std::atomic<bool> needNotifyStreamSilentChange_ = true;
+    std::chrono::nanoseconds lastTriggerTime_;
+    bool logStopCallCount_ = false;
 };
 
 class SpatializationStateChangeCallbackImpl : public AudioSpatializationStateChangeCallback {

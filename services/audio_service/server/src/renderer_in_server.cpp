@@ -398,6 +398,38 @@ void RendererInServer::HandleOperationStarted()
     }
 }
 
+void RendererInServer::ReportExceptionForOffload()
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.streamType);
+    bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+void RendererInServer::HandleOffloadStateUpdate()
+{
+    AudioOffloadType statePolicy = offloadStatePolicy_.load();
+    int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
+    uint32_t offloadStandbyCount_ = 20;
+    int64_t timeLimit = 7000000000;
+    if (statePolicy == OFFLOAD_ACTIVE_FOREGROUND) {
+        offloadStandby_ ++;
+        if (offloadStandby_ >= offloadStandbyCount_) {
+            ReportExceptionForOffload();
+            offloadStandby_ = 0;
+        }
+    } else if (statePolicy == OFFLOAD_INACTIVE_BACKGROUND) {
+        if (timeCost >= timeLimit) {
+            ReportExceptionForOffload();
+        }
+    }
+
+}
 void RendererInServer::OnStatusUpdateSub(IOperation operation)
 {
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
@@ -444,6 +476,8 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
         case OPERATION_OFFLOAD_FLUSH_END:
             HandleIsWriteFirst(false);
             break;
+        case OPERATION_OFFLOAD_STATE_UPDATE:
+            HandleOffloadStateUpdate();
         default:
             AUDIO_INFO_LOG("Invalid operation %{public}u", operation);
             status_ = I_STATUS_INVALID;
