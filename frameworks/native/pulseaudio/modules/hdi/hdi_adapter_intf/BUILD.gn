@@ -40,7 +40,7 @@ ohos_shared_library("sink_adapter") {
 
   sources = [
     "sink/sink_adapter.cpp",
-    "sink/sink_intf.c",
+    "sink/sink_intf.cpp",
   ]
 
   deps = [ "../../../../hdiadapter_new:hdiadapter_new" ]
@@ -81,7 +81,7 @@ ohos_shared_library("source_adapter") {
 
   sources = [
     "source/source_adapter.cpp",
-    "source/source_intf.c",
+    "source/source_intf.cpp",
   ]
 
   deps = [

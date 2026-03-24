@@ -18,7 +18,7 @@
 
 #include <iostream>
 #include <cstring>
-#include <v6_0/iaudio_manager.h>
+#include <v7_0/iaudio_manager.h>
 #include "audio_utils.h"
 #include "sink/i_audio_render_sink.h"
 #include "util/audio_running_lock.h"

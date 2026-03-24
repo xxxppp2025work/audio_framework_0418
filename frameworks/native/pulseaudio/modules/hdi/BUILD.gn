@@ -52,8 +52,8 @@ ohos_shared_library("module-hdi-sink") {
     debug = false
   }
   sources = [
-    "hdi_sink.c",
-    "module_hdi_sink.c",
+    "hdi_sink.cpp",
+    "module_hdi_sink.cpp",
   ]
 
   configs = [ ":hdi_config" ]
@@ -79,7 +79,7 @@ ohos_shared_library("module-hdi-sink") {
   external_deps = [
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
-    "drivers_interface_audio:libaudio_proxy_6.0",
+    "drivers_interface_audio:libaudio_proxy_7.0",
     "hilog:libhilog",
     "init:libbegetutil",
   ]
@@ -108,8 +108,8 @@ ohos_shared_library("module-hdi-source") {
     debug = false
   }
   sources = [
-    "hdi_source.c",
-    "module_hdi_source.c",
+    "hdi_source.cpp",
+    "module_hdi_source.cpp",
   ]
 
   defines = []
@@ -132,7 +132,7 @@ ohos_shared_library("module-hdi-source") {
 
   external_deps = [
     "bounds_checking_function:libsec_shared",
-    "drivers_interface_audio:libaudio_proxy_6.0",
+    "drivers_interface_audio:libaudio_proxy_7.0",
     "hdf_core:libhdf_utils",
     "hilog:libhilog",
   ]
@@ -156,7 +156,7 @@ ohos_shared_library("module-split-stream-sink") {
     cfi_vcall_icall_only = true
     debug = false
   }
-  sources = [ "module_split_stream_sink.c" ]
+  sources = [ "module_split_stream_sink.cpp" ]
 
   configs = [ ":hdi_config" ]
 
