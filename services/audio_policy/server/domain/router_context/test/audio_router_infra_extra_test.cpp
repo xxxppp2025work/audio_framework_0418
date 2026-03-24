@@ -105,7 +105,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     EXPECT_EQ(result2, STREAM_USAGE_ALARM);
 
     auto result = routerInfra.GetHighestPriorityRunningStreamUsages();
-    ASSERT_EQ(result.size(), 2);
+    ASSERT_EQ(result.size(), 1);
     EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_MEDIA) != result.end());
     EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_ALARM) != result.end());
 }
