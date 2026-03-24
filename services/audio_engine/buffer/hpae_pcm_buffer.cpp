@@ -57,6 +57,7 @@ HpaePcmBuffer::HpaePcmBuffer(HpaePcmBuffer &&other)
     other.dataByteSize_ = 0;
 }
 
+// initpcmprocess
 void HpaePcmBuffer::InitPcmProcess()
 {
     size_t ch = GetChannelCount();
