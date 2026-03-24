@@ -135,6 +135,8 @@ constexpr int32_t UID_TELEPHONY = 1001;
 constexpr int32_t UID_DMSDP = 7071;
 constexpr int32_t UID_TV_SERVICE = 7501;
 constexpr int32_t UID_AAM_CONN_SVC = 7878;
+constexpr int32_t MAX_RETRIES = 5;
+constexpr int32_t RETRY_INTERVAL_SECONDS_S = 3; // 3 s
 static const int32_t DATASHARE_SERVICE_TIMEOUT_SECONDS = 10; // 10s is better
 const std::set<int32_t> CALLBACK_TRUST_LIST = {
     UID_MEDIA,
@@ -580,6 +582,10 @@ int32_t AudioPolicyServer::RegisterVolumeKeyEvents(const int32_t keyType)
         keyName.c_str(), RegistrationTime.c_str(), keySubId, keySubId >= 0 ? "true" : "false");
 
     if (keySubId < 0) {
+        std::lock_guard<std::mutex> lock(registerMapMutex_);
+        (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) ?
+            keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP] = false :
+            keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN] = false;
         AUDIO_ERR_LOG("key: %{public}s failed", (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) ? "up" : "down");
         return ERR_MMI_SUBSCRIBE;
     }
@@ -793,6 +799,8 @@ int32_t AudioPolicyServer::RegisterVolumeKeyMuteEvents()
         keyType.c_str(), RegistrationTime.c_str(), muteKeySubId, muteKeySubId >= 0 ? "true" : "false");
 
     if (muteKeySubId < 0) {
+        std::lock_guard<std::mutex> lock(registerMapMutex_);
+        keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_MUTE] = false;
         AUDIO_ERR_LOG("SubscribeKeyEvent: subscribing for mute failed ");
         return ERR_MMI_SUBSCRIBE;
     }
@@ -820,10 +828,70 @@ void AudioPolicyServer::SubscribeVolumeKeyEvents()
         hasSubscribedVolumeKeyEvents_.store(true);
     } else {
         AUDIO_ERR_LOG("SubscribeVolumeKeyEvents: failed to subscribe key events.");
-        hasSubscribedVolumeKeyEvents_.store(false);
+        std::thread registrationThread(&AudioPolicyServer::RegisterKeyEventsInThread, this);
+        registrationThread.detach();
     }
 }
 #endif
+
+void AudioPolicyServer::RegisterKeyEventsInThread()
+{
+    int32_t retryCount = 0;
+    bool isSuccess = false;
+    while (retryCount < MAX_RETRIES) {
+        std::vector<int32_t> failedKeys;
+        {
+            std::lock_guard<std::mutex> lock(registerMapMutex_);
+            for (const auto& [key, success] : keyEventRegistrationMap_) {
+                if (!success) {
+                    failedKeys.push_back(key);
+                }
+            }
+        }
+        for (auto key : failedKeys) {
+            RegisterKeyEvent(key);
+        }
+        {
+            std::lock_guard<std::mutex> lock(registerMapMutex_);
+            isSuccess = true;
+            for (const auto& [key, success] : keyEventRegistrationMap_) {
+                if (!success) {
+                    isSuccess = false;
+                    break;
+                }
+            }
+        }
+        if (isSuccess) {
+            hasSubscribedVolumeKeyEvents_.store(true);
+            AUDIO_INFO_LOG("RegisterKeyEventsInThread:"
+                " All key events registered successfully after %{public}d retry(s).", retryCount + 1);
+            break;
+        }
+        retryCount++;
+        if (retryCount < MAX_RETRIES) {
+            std::this_thread::sleep_for(std::chrono::seconds(RETRY_INTERVAL_SECONDS_S));
+        }
+    }
+    if (!isSuccess) {
+        hasSubscribedVolumeKeyEvents_.store(false);
+        AUDIO_ERR_LOG("RegisterKeyEventsInThread: Failed to register key events after %{public}d attempts.",
+            MAX_RETRIES);
+    }
+}
+
+void AudioPolicyServer::RegisterKeyEvent(int32_t key)
+{
+    int32_t result = (key == OHOS::MMI::KeyEvent::KEYCODE_MUTE)
+        ? RegisterVolumeKeyMuteEvents()
+        : RegisterVolumeKeyEvents(key);
+    if (result >= 0) {
+        std::lock_guard<std::mutex> lock(registerMapMutex_);
+        keyEventRegistrationMap_[key] = true;
+        AUDIO_INFO_LOG("RegisterKeyEventsInThread: Successfully registered key event: %{public}d", key);
+    } else {
+        AUDIO_INFO_LOG("RegisterKeyEventsInThread: Failed to register key event: %{public}d", key);
+    }
+}
 
 void AudioPolicyServer::SendMonitrtEvent(const int32_t keyType, int32_t resultOfVolumeKey)
 {

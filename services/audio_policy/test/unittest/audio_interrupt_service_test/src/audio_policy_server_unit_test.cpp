@@ -5925,5 +5925,56 @@ HWTEST(AudioPolicyUnitTest, ProcessVolumeKeyEvents_009, TestSize.Level1)
     audioPolicyServer->isScreenOn_ = false;
     audioPolicyServer->ProcessVolumeKeyEvents(keyType);
 }
+
+/**
+* @tc.name  : Test RegisterKeyEventsInThread.
+* @tc.number: RegisterKeyEventsInThread_001
+* @tc.desc  : Test RegisterKeyEventsInThread.
+*/
+HWTEST(AudioPolicyUnitTest, RegisterKeyEventsInThread_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    server->hasSubscribedVolumeKeyEvents_.store(false);
+    server->RegisterKeyEventsInThread();
+
+    server->hasSubscribedVolumeKeyEvents_.store(true);
+    server->RegisterKeyEventsInThread();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: RegisterKeyEventsInThread_002
+* @tc.desc  : Test RegisterKeyEventsInThread.
+*/
+HWTEST(AudioPolicyUnitTest, RegisterKeyEventsInThread_002, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    server->hasSubscribedVolumeKeyEvents_.store(false);
+    server->keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_MUTE] = false;
+    server->keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP] = false;
+    server->keyEventRegistrationMap_[OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN] = false;
+    server->RegisterKeyEventsInThread();
+
+    server->hasSubscribedVolumeKeyEvents_.store(true);
+    server->RegisterKeyEventsInThread();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: RegisterKeyEvent_001
+* @tc.desc  : Test RegisterKeyEvent.
+*/
+HWTEST(AudioPolicyUnitTest, RegisterKeyEvent_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    server->RegisterKeyEvent(OHOS::MMI::KeyEvent::KEYCODE_MUTE);
+    server->RegisterKeyEvent(OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN);
+}
 } // AudioStandard
 } // OHOS

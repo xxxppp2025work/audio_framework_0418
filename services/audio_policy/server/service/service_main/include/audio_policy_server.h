@@ -896,6 +896,8 @@ private:
         const AudioSessionStrategy &strategy, const bool isStandalone);
     bool IsScreenOnAdjustVolume();
     bool ShouldNotifyForLegacyVolume(int32_t volumeLevel);
+    void RegisterKeyEventsInThread();
+    void RegisterKeyEvent(int32_t key);
 
     AudioEffectService &audioEffectService_;
     AudioAffinityManager &audioAffinityManager_;
@@ -956,6 +958,7 @@ private:
     std::mutex micStateChangeMutex_;
     std::mutex clientDiedListenerStateMutex_;
     std::mutex subscribeVolumeKey_;
+    std::mutex registerMapMutex_;
 
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_;
     bool volumeApplyToAll_ = false;
@@ -971,6 +974,7 @@ private:
     std::map<std::u16string, DumpFunc> dumpFuncMap;
     pid_t lastMicMuteSettingPid_ = 0;
     std::shared_ptr<AudioOsAccountInfo> accountObserver_ = nullptr;
+    std::map<int32_t, bool> keyEventRegistrationMap_;
 
     int32_t micRefEnableState_ = 0;
     int32_t sessionIdByRemote_ = -1;
