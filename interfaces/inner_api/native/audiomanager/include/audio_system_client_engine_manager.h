@@ -162,6 +162,8 @@ public:
      * @since 9
      */
     void SetAudioParameter(const std::string &key, const std::string &value);
+
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, int32_t choice);
 private:
     AudioSystemClientEngineManager() = default;
     ~AudioSystemClientEngineManager() = default;

@@ -2046,6 +2046,18 @@ int32_t CapturerInClientInner::SetInMainThreadState(bool isInMainThread)
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_ILLEGAL_STATE, "IpcStream is nullptr");
     return ipcStream_->SetInMainThreadState(isInMainThread);
 }
+
+int32_t CapturerInClientInner::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_ERR_LOG("call CapturerInClientInner::ReportInnerCapturerChoice");
+    sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
+    if (gasp == nullptr) {
+        AUDIO_ERR_LOG("LatencyMeas failed to get AudioServerProxy");
+        return ERROR;
+    }
+    gasp->ReportInnerCapturerChoice(sessionId, choice);
+    return 0;
+}
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // FAST_AUDIO_STREAM_H

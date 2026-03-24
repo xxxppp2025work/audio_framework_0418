@@ -2146,5 +2146,10 @@ bool RendererInClientInner::ResetStaticPlayPosition()
     return true;
 }
 
+int32_t RendererInClientInner::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_ERR_LOG("Unsupported operation!");
+    return ERR_NOT_SUPPORTED;
+}
 } // namespace AudioStandard
 } // namespace OHOS

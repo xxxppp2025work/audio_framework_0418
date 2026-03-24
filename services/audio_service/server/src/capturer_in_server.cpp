@@ -39,6 +39,10 @@
 #include "call_manager_client.h"
 #endif
 #include "app_mgr_client.h"
+#include "extension_manager_client.h"
+#include "want.h"
+#include "ability_connect_callback_interface.h"
+#include "ability_connect_callback_stub.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -58,6 +62,79 @@ enum CallbackHandlerEvent : uint32_t {
     NOTIFY_VOIP_START = 0,
 };
 }
+
+class AudioPrivacyUIExtConnection : public OHOS::AAFwk::AbilityConnectionStub {
+public:
+    AudioPrivacyUIExtConnection(int32_t sessionId)
+        : sessionId_(sessionId)
+    {
+        AUDIO_INFO_LOG("AudioPrivacyUIExtConnection created");
+    }
+    
+    virtual ~AudioPrivacyUIExtConnection()
+    {
+        AUDIO_INFO_LOG("AudioPrivacyUIExtConnection destroyed");
+    }
+ 
+    void OnAbilityConnectDone(const OHOS::AppExecFwk::ElementName &element,
+        const OHOS::sptr<OHOS::IRemoteObject> &remoteObject, int32_t resultCode) override
+    {
+        AUDIO_INFO_LOG("========== OnAbilityConnectDone called ==========");
+        AUDIO_INFO_LOG("resultCode=%{public}d", resultCode);
+        
+        CHECK_AND_RETURN_LOG(remoteObject != nullptr, "remoteObject is nullptr");
+        
+        outRemote_ = remoteObject;
+        
+        MessageParcel data;
+        MessageParcel reply;
+        MessageOption option;
+        
+        AUDIO_INFO_LOG("Preparing parameters for UIExtension");
+        
+        // ============ 关键修改：增加参数数量和 callerProxy ============
+        data.WriteInt32(4);  // 参数数量改为 4
+        
+        // 参数 1: bundleName
+        data.WriteString16(u"bundleName");
+        data.WriteString16(u"com.huawei.hmos.mediacontroller");
+        
+        // 参数 2: abilityName
+        data.WriteString16(u"abilityName");
+        data.WriteString16(u"InnerCapturerDialogExtension");
+        
+        // 参数 3: parameters (JSON)
+        data.WriteString16(u"parameters");
+        nlohmann::json param;
+        param["ability.want.params.uiExtensionType"] = "sys/commonUI";
+        param["sysDialogZOrder"] = 2;
+        param["sessionId"] = sessionId_;
+        //param["sessionId"] = sessionId_;
+        std::string paramStr = param.dump();
+        std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> converter;
+        data.WriteString16(converter.from_bytes(paramStr));
+ 
+        AUDIO_INFO_LOG("Sending request to UIExtension");
+        auto ret = remoteObject->SendRequest(
+            IAbilityConnection::ON_ABILITY_CONNECT_DONE,
+            data, reply, option
+        );
+        
+        AUDIO_INFO_LOG("SendRequest ret=%{public}d", ret);
+        AUDIO_INFO_LOG("========== OnAbilityConnectDone END ==========");
+    }
+ 
+    void OnAbilityDisconnectDone(const AppExecFwk::ElementName &element,
+        int32_t resultCode) override
+    {
+        AUDIO_INFO_LOG("========== OnAbilityDisconnectDone called, resultCode=%{public}d ==========", resultCode);
+        outRemote_ = nullptr;
+    }
+ 
+private:
+    int32_t sessionId_;
+    OHOS::sptr<OHOS::IRemoteObject> outRemote_ = nullptr;
+};
 
 CapturerInServer::CapturerInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
 {
@@ -961,24 +1038,33 @@ int32_t CapturerInServer::GetLatency(uint64_t &latency)
     return stream_->GetLatency(latency);
 }
 
-int32_t CapturerInServer::RequestUserPrivacyAuthority()
+int32_t CapturerInServer::RequestUserPrivacyAuthority(int32_t sessionId)
 {
+    AUDIO_INFO_LOG("RequestUserPrivacyAuthority called");
+
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
-    CHECK_AND_RETURN_RET_LOG(stateListener != nullptr, ERR_OPERATION_FAILED, "IStreamListener is nullptr");
-    if (status_ == I_STATUS_STARTING || status_ == I_STATUS_STARTED) {
-        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_FAILED);
-        AUDIO_ERR_LOG("Inner capturer already start");
-        return SUCCESS;
-    }
-    if (PermissionUtil::VerifyPermission(CAPTURE_SERVER_PLAYBACK_PERMISSION, IPCSkeleton::GetCallingTokenID())) {
+    CHECK_AND_RETURN_RET_LOG(stateListener != nullptr, ERR_OPERATION_FAILED, 
+        "IStreamListener is nullptr");
+
+    // 检查静态权限
+    if (PermissionUtil::VerifyPermission(CAPTURE_SERVER_PLAYBACK_PERMISSION, 
+            IPCSkeleton::GetCallingTokenID())) {
         hasRequestUserPrivacyAuthority_ = true;
         stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_SUCCESS);
-        AUDIO_INFO_LOG("request user privacy authority success");
-    } else {
+        AUDIO_INFO_LOG("Has static permission, granted");
+        return SUCCESS;
+    }
+
+    // 启动弹窗
+    int32_t ret = StartPrivacyWindow(sessionId);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("Start privacy window failed, ret=%{public}d", ret);
         hasRequestUserPrivacyAuthority_ = false;
         stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_NOT_AUTHORIZED);
-        AUDIO_ERR_LOG("request user privacy authority failed");
+        return ERR_OPERATION_FAILED;
     }
+
+    AUDIO_INFO_LOG("Privacy window started, waiting for user choice");
     return SUCCESS;
 }
 
@@ -1115,6 +1201,73 @@ void CapturerInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
     std::lock_guard<std::mutex> lock(runnerMutex_);
     CHECK_AND_RETURN(callbackHandler_ != nullptr);
     callbackHandler_->SendCallbackEvent(NOTIFY_VOIP_START, uid);
+}
+
+int32_t CapturerInServer::StartPrivacyWindow(int32_t sessionId)
+{
+    AUDIO_INFO_LOG("========== StartPrivacyWindow START ==========");
+    
+    AAFwk::Want want;
+    want.SetElementName("com.ohos.sceneboard", "com.ohos.sceneboard.systemdialog");
+    
+    // ============ 关键：创建 shared_ptr 包装 sptr ============
+    // 这个 shared_ptr 会被 lambda 捕获，延长生命周期
+    auto connectionHolder = std::make_shared<sptr<AudioPrivacyUIExtConnection>>();
+ 
+    // ============ 创建连接对象 ============
+    *connectionHolder = sptr<AudioPrivacyUIExtConnection>(
+        new (std::nothrow) AudioPrivacyUIExtConnection(sessionId)
+    );
+    
+    if (*connectionHolder == nullptr) {
+        AUDIO_ERR_LOG("Failed to create connection");
+        return ERR_NO_MEMORY;
+    }
+    
+    AUDIO_INFO_LOG("AudioPrivacyUIExtConnection created");
+    
+    // ============ 连接到 UIExtension ============
+    auto ret = OHOS::AAFwk::ExtensionManagerClient::GetInstance()
+        .ConnectServiceExtensionAbility(want, *connectionHolder, nullptr, -1);
+    
+    AUDIO_INFO_LOG("ConnectServiceExtensionAbility ret=%{public}d", ret);
+    
+    if (ret != 0) {
+        AUDIO_ERR_LOG("Connection failed");
+        *connectionHolder = nullptr;
+        return ret;
+    }
+    
+    AUDIO_INFO_LOG("========== StartPrivacyWindow END ==========");
+    
+    return ret;
+}
+ 
+void CapturerInServer::OnPrivacyAuthorityResult(bool isAllowed)
+{
+    AUDIO_INFO_LOG("========== OnPrivacyAuthorityResult: %{public}s ==========", 
+        isAllowed ? "Allow" : "Deny");
+    
+    std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
+    CHECK_AND_RETURN_LOG(stateListener != nullptr, "IStreamListener is nullptr");
+    
+    if (isAllowed) {
+        hasRequestUserPrivacyAuthority_ = true;
+        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_SUCCESS);
+        AUDIO_INFO_LOG("User granted audio privacy authority");
+    } else {
+        hasRequestUserPrivacyAuthority_ = false;
+        stateListener->OnOperationHandled(USER_PRIVACY_AUTHORITY, START_STATE_NOT_AUTHORIZED);
+        AUDIO_WARNING_LOG("User denied audio privacy authority");
+    }
+}
+ 
+int32_t CapturerInServer::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_ERR_LOG("call CapturerInServer::ReportInnerCapturerChoice");
+    AUDIO_ERR_LOG("ReportInnerCapturerChoice choice:%{public}d", choice);
+    OnPrivacyAuthorityResult((bool)choice);
+    return SUCCESS;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

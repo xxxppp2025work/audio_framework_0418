@@ -1014,5 +1014,11 @@ int32_t AudioSystemManager::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamV
 {
     return AudioVolumeClientManager::GetInstance().GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
 }
+
+int32_t AudioSystemManager::ReportInnerCapturerChoice(int32_t sessionId, int32_t choice)
+{
+    AUDIO_INFO_LOG("AudioSystemManager::ReportInnerCapturerChoice Id:%{public}d choice:%{public}d", sessionId, choice);
+    return AudioSystemClientEngineManager::GetInstance().ReportInnerCapturerChoice(sessionId, choice);
+}
 } // namespace AudioStandard
 } // namespace OHOS

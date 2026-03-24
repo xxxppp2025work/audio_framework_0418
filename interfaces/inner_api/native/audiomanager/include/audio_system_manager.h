@@ -1568,6 +1568,7 @@ public:
     std::shared_ptr<WorkgroupPrioRecorder> GetRecorderByGrpId(int32_t grpId);
     int32_t ExecuteAudioWorkgroupPrioImprove(int32_t workgroupId,
         const std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, int32_t choice);
 
 private:
     AudioSystemManager();

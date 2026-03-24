@@ -250,6 +250,7 @@ public:
     void SetBundleName(std::string &name) override;
 
     bool ResetStaticPlayPosition() override;
+    int32_t ReportInnerCapturerChoice(int32_t sessionId, int32_t choice) override;
 
 private:
     void UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &registerTrackerInfo);
