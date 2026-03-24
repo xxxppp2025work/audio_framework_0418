@@ -33,7 +33,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         STREAM_USAGE_MEDIA, StreamState::STARTED);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_2,
-        STREAM_USAGE_MUSIC, StreamState::STARTED);
+        STREAM_USAGE_ALARM, StreamState::STARTED);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_3,
         STREAM_USAGE_VOICE_COMMUNICATION, StreamState::STARTED);
 
@@ -42,7 +42,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     auto result3 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_3);
 
     EXPECT_EQ(result1, STREAM_USAGE_MEDIA);
-    EXPECT_EQ(result2, STREAM_USAGE_MUSIC);
+    EXPECT_EQ(result2, STREAM_USAGE_ALARM);
     EXPECT_EQ(result3, STREAM_USAGE_VOICE_COMMUNICATION);
 }
 
@@ -75,7 +75,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
         STREAM_USAGE_MEDIA, StreamState::STARTED);
     auto result2 = routerInfra.HasRunningStreamUsage(streamUsages1);
     EXPECT_TRUE(result2);
-    std::vector<StreamUsage> streamUsages2 = { STREAM_USAGE_MUSIC };
+    std::vector<StreamUsage> streamUsages2 = { STREAM_USAGE_ALARM };
     auto result3 = routerInfra.HasRunningStreamUsage(streamUsages2);
     EXPECT_FALSE(result3);
     auto result4 = routerInfra.GetHighestPriorityRunningStreamUsages();
@@ -96,18 +96,18 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         STREAM_USAGE_MEDIA, StreamState::STARTED);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2,
-        STREAM_USAGE_MUSIC, StreamState::STARTED);
+        STREAM_USAGE_ALARM, StreamState::STARTED);
 
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     auto result2 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10002, TEST_STREAM_ID_2);
 
     EXPECT_EQ(result1, STREAM_USAGE_MEDIA);
-    EXPECT_EQ(result2, STREAM_USAGE_MUSIC);
+    EXPECT_EQ(result2, STREAM_USAGE_ALARM);
 
     auto result = routerInfra.GetHighestPriorityRunningStreamUsages();
     ASSERT_EQ(result.size(), 2);
     EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_MEDIA) != result.end());
-    EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_MUSIC) != result.end());
+    EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_ALARM) != result.end());
 }
 
 HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_HasRunningStreamUsage,
@@ -118,7 +118,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_HasRunningStreamUs
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         STREAM_USAGE_MEDIA, StreamState::STARTED);
 
-    std::vector<StreamUsage> streamUsages = { STREAM_USAGE_MUSIC, STREAM_USAGE_MEDIA };
+    std::vector<StreamUsage> streamUsages = { STREAM_USAGE_ALARM, STREAM_USAGE_MEDIA };
     auto result = routerInfra.HasRunningStreamUsage(streamUsages);
     EXPECT_TRUE(result);
 }

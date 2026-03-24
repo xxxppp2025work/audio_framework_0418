@@ -43,7 +43,7 @@ HWTEST_F(AudioRouterSelectStrategyExtraTest, UpdateCurrentOutputDevice_001, Test
     EXPECT_EQ(result[0]->deviceType_, DEVICE_TYPE_SPEAKER);
     EXPECT_EQ(result[0]->deviceId_, speaker->deviceId_);
     EXPECT_EQ(result[1]->deviceType_, DEVICE_TYPE_EARPIECE);
-    EXPECT_EQ(result[1]->deviceId_, earpiece->->deviceId_);
+    EXPECT_EQ(result[1]->deviceId_, earpiece->deviceId_);
 
     auto result2 = strategy.GetCurrentOutputDevice(TEST_APP_UID_10002);
     EXPECT_TRUE(result2.empty());

@@ -279,7 +279,7 @@ void AudioRouterSelectStrategy::ExcludeDevices(const std::vector<std::shared_ptr
             { CALL_OUTPUT_DEVICES, SelectDeviceType::CALL_OUTPUT },
             { CALL_INPUT_DEVICES, SelectDeviceType::CALL_INPUT },
         };
-        for (const auto type : types) {
+        for (const auto &type : types) {
             if ((usage & type.first) != 0) {
                 routerInfra.ClearAllSelectSelectDevice(type.second, simpleDesc);
             }
@@ -294,7 +294,7 @@ void AudioRouterSelectStrategy::ExcludePairDevice(const std::shared_ptr<AudioDev
     auto &routerInfra = AudioRouterInfra::GetInstance();
     auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
 
-    auto onLineDevice = deviceManager->FindConnectedDeviceById(device->deviceId_);
+    auto onLineDevice = deviceManager.FindConnectedDeviceById(device->deviceId_);
     if (onLineDevice == nullptr) {
         AUDIO_ERR_LOG("no online device for type %{public}d and role %{public}d",
             device->deviceType_, device->deviceRole_);
@@ -340,7 +340,7 @@ void AudioRouterSelectStrategy::UnexcludePairDevice(const std::shared_ptr<AudioD
     auto &routerInfra = AudioRouterInfra::GetInstance();
     auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
 
-    auto onLineDevice = deviceManager->FindConnectedDeviceById(device->deviceId_);
+    auto onLineDevice = deviceManager.FindConnectedDeviceById(device->deviceId_);
     if (onLineDevice == nullptr) {
         AUDIO_ERR_LOG("no online device for type %{public}d and role %{public}d",
             device->deviceType_, device->deviceRole_);

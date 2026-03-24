@@ -77,7 +77,7 @@ void AudioRouterInfra::RefreshAppSelectDevice(SelectDeviceType type, int32_t uid
         it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, true)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     switch (type) {
         case SelectDeviceType::MEDIA_INPUT:
             appContext->appSelectDevice_.mediaInput_.device_ = device;
@@ -240,7 +240,7 @@ AudioSelectDeviceInfo AudioRouterInfra::GetAppSelectDevice(SelectDeviceType type
         return AudioSelectDeviceInfo();
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     switch (type) {
         case SelectDeviceType::MEDIA_INPUT:
             return appContext->appSelectDevice_.mediaInput_;
@@ -319,10 +319,10 @@ void AudioRouterInfra::UpdateCurrentOutputDevice(int32_t uid,
 
     auto it = appContexts_.find(uid);
     if (it == appContexts_.end()) {
-        return;
+        it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, false)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     appContext->currentOutputDevices_ = devices;
 }
 
@@ -335,7 +335,7 @@ std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> AudioRouterInfra::GetC
         return {};
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     return appContext->currentOutputDevices_;
 }
 
@@ -346,10 +346,10 @@ void AudioRouterInfra::UpdateCurrentInputDevice(int32_t uid,
 
     auto it = appContexts_.find(uid);
     if (it == appContexts_.end()) {
-        return;
+        it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, false)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     appContext->currentInputDevices_ = devices;
 }
 
@@ -362,7 +362,7 @@ std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> AudioRouterInfra::GetC
         return {};
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     return appContext->currentInputDevices_;
 }
 
@@ -376,7 +376,7 @@ void AudioRouterInfra::UpdateInputStreamState(int32_t uid, uint32_t streamId,
         it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, true)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     if (state == StreamState::STARTED) {
         appContext->inputStreams_[streamId] = sourceType;
     } else if (state == StreamState::STOPPED || state == StreamState::PAUSED) {
@@ -397,7 +397,7 @@ void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
         it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, true)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     if (state == StreamState::STARTED) {
         appContext->outputStreams_[streamId] = streamUsage;
     } else if (state == StreamState::STOPPED || state == StreamState::PAUSED) {
@@ -648,7 +648,7 @@ void AudioRouterInfra::UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
         it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, true)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     appContext->streamSelectDevices_[streamId] = device;
 }
 
@@ -662,7 +662,7 @@ void AudioRouterInfra::UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
         it = appContexts_.emplace(uid, std::make_shared<AudioAppRouterContext>(0, uid, true)).first;
     }
 
-    auto& appContext = it->second;
+    auto &appContext = it->second;
     appContext->streamDefaultDevices_[streamId] = device;
 }
 
