@@ -1377,6 +1377,14 @@ void AudioDeviceStatus::OnConnectFailed(AudioDeviceDescriptor &desc)
     audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
 }
 
+void AudioDeviceStatus::OnVehiclePriorityChanged(bool enable)
+{
+    AUDIO_INFO_LOG("OnVehiclePriorityChanged enable = %{public}d", enable);
+    AudioStreamDeviceChangeReasonExt reason{AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN};
+    AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnVehiclePriorityChanged", reason);
+    AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("OnVehiclePriorityChanged", reason);
+}
+
 void AudioDeviceStatus::UpdateDeviceList(AudioDeviceDescriptor &updatedDesc,  bool isConnected,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb,
     AudioStreamDeviceChangeReasonExt &reason)

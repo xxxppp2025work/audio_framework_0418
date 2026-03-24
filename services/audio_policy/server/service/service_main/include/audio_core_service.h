@@ -148,6 +148,7 @@ public:
         void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
             const std::string &caller = "") override;
         void OnConnectFailed(AudioDeviceDescriptor &desc) override;
+        void OnVehiclePriorityChanged(bool enable) override;
         uint32_t GetPaIndexByPortName(const std::string &portName) override;
 
         // Functions related to assignment operations - device related

@@ -393,6 +393,11 @@ void AudioPolicyService::OnConnectFailed(AudioDeviceDescriptor &desc)
     audioDeviceLock_.OnConnectFailed(desc);
 }
 
+void AudioPolicyService::OnVehiclePriorityChanged(bool enable)
+{
+    audioDeviceLock_.OnVehiclePriorityChanged(enable);
+}
+
 void AudioPolicyService::LoadEffectLibrary()
 {
     // IPC -> audioservice load library

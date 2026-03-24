@@ -152,6 +152,12 @@ void AudioDeviceLock::OnConnectFailed(AudioDeviceDescriptor &desc)
     audioDeviceStatus_.OnConnectFailed(desc);
 }
 
+void AudioDeviceLock::OnVehiclePriorityChanged(bool enable)
+{
+    std::lock_guard<std::shared_mutex> deviceLock(deviceStatusUpdateSharedMutex_);
+    audioDeviceStatus_.OnVehiclePriorityChanged(enable);
+}
+
 int32_t AudioDeviceLock::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {

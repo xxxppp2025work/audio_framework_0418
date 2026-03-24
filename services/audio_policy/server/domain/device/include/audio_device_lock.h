@@ -82,6 +82,7 @@ public:
         const std::string &caller = "");
     void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command);
     void OnConnectFailed(AudioDeviceDescriptor &desc);
+    void OnVehiclePriorityChanged(bool enable);
     void UpdateAppVolume(int32_t appUid, int32_t volume);
     /*****IDeviceStatusObserver*****/
 private:

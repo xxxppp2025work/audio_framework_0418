@@ -1219,6 +1219,11 @@ void AudioCoreService::OnConnectFailed(AudioDeviceDescriptor &desc)
     audioDeviceStatus_.OnConnectFailed(desc);
 }
 
+void AudioCoreService::OnVehiclePriorityChanged(bool enable)
+{
+    audioDeviceStatus_.OnVehiclePriorityChanged(enable);
+}
+
 void AudioCoreService::UpdateRemoteOffloadModuleName(std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &moduleName)
 {
     CHECK_AND_RETURN(pipeInfo && pipeInfo->moduleInfo_.className == "remote_offload");
