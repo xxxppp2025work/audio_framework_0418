@@ -1033,6 +1033,8 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
     "googletest:gmock",
+    "ability_runtime:extension_manager",
+    "init:libbegetutil",
   ]
 
   defines = []
@@ -1192,6 +1194,8 @@ ohos_unittest("audio_process_in_client_second_unit_test") {
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
     "googletest:gmock",
+    "ability_runtime:extension_manager",
+    "init:libbegetutil",
   ]
 
   defines = []
@@ -1337,6 +1341,8 @@ ohos_unittest("capturer_in_server_unit_test") {
     "qos_manager:concurrent_task_client",
     "power_manager:power_setting",
     "power_manager:powermgr_client",
+    "ability_runtime:extension_manager",
+    "init:libbegetutil",
   ]
 
   defines = []
