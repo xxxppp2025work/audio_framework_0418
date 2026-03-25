@@ -58,7 +58,7 @@ static string ReadTextFile(const string &file)
 static void FillSoundCard(const string &path, SoundCard &card)
 {
     DIR *dir = opendir(path.c_str());
-    CHECK_AND_RETURN_RET(dir != nullptr, );
+    CHECK_AND_RETURN_RET(dir != nullptr,);
     struct dirent *tmp;
     while ((tmp = readdir(dir)) != nullptr) {
         string file(tmp->d_name);
@@ -310,7 +310,7 @@ void AudioUsbManager::RefreshUsbAudioDevices()
             toAdd.push_back(device);
         }
     }
-    CHECK_AND_RETURN_RET(!toAdd.empty(), );
+    CHECK_AND_RETURN_RET(!toAdd.empty(),);
     auto cardMap = GetUsbSoundCardMap(isHdfAudioDriver_);
     for (auto &device : toAdd) {
         if (!FillUsbAudioDevice(cardMap, device)) { continue; }
