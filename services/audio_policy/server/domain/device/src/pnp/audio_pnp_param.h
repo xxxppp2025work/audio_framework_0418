@@ -67,6 +67,8 @@
 #define DP_PATH                 "/sys/class/switch/hdmi_audio"
 #define DEVICE_PORT             "device_port="
 
+#define FILE_BUFFER_SIZE       256
+
 #include <string>
 
 namespace OHOS {

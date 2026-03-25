@@ -827,6 +827,8 @@ uint32_t AudioRenderSink::GetUniqueId(void) const
         return GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_USB);
     } else if (halName_ == HDI_ID_INFO_DP) {
         return GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_DP);
+    } else if (halName_ == HDI_ID_INFO_HDMI) {
+        return GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_HDMI);
     } else if (halName_ == HDI_ID_INFO_VOIP) {
         return GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_VOIP);
     } else if (halName_ == HDI_ID_INFO_DIRECT) {
@@ -881,6 +883,8 @@ void AudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
         deviceDesc.pins = PIN_OUT_USB_HEADSET;
     } else if (halName_ == HDI_ID_INFO_DP) {
         deviceDesc.pins = PIN_OUT_DP;
+    } else if (halName_ == HDI_ID_INFO_HDMI) {
+        deviceDesc.pins = PIN_OUT_HDMI;
     }
 }
 
@@ -898,6 +902,11 @@ void AudioRenderSink::InitSceneDesc(struct AudioSceneDescriptor &sceneDesc, Audi
         port = PIN_OUT_USB_HEADSET;
     } else if (halName_ == HDI_ID_INFO_DP) {
         port = PIN_OUT_DP;
+    } else if (halName_ == HDI_ID_INFO_HDMI) {
+        port = PIN_OUT_HDMI;
+    }
+    if (currentActiveDevice_ == DEVICE_TYPE_WIRED_HEADSET || currentActiveDevice_ ==  DEVICE_TYPE_WIRED_HEADPHONES) {
+        port = PIN_OUT_HEADSET;
     }
     AUDIO_DEBUG_LOG("port: %{public}d", port);
     sceneDesc.desc.pins = port;
@@ -915,6 +924,8 @@ void AudioRenderSink::SetAudioRouteInfoForEnhanceChain(void)
             audioEnhanceChainManager->SetOutputDevice(renderId_, DEVICE_TYPE_USB_ARM_HEADSET);
         } else if (halName_ == HDI_ID_INFO_DP) {
             audioEnhanceChainManager->SetOutputDevice(renderId_, DEVICE_TYPE_DP);
+        } else if (halName_ == HDI_ID_INFO_HDMI) {
+            audioEnhanceChainManager->SetOutputDevice(renderId_, DEVICE_TYPE_HDMI);
         } else {
             audioEnhanceChainManager->SetOutputDevice(renderId_, currentActiveDevice_);
         }
@@ -948,12 +959,38 @@ int32_t AudioRenderSink::CreateRender(void)
 
 int32_t AudioRenderSink::DoSetOutputRoute(std::vector<DeviceType> &outputDevices)
 {
+    CHECK_AND_RETURN_RET(!outputDevices.empty(), ERR_INVALID_PARAM);
     ChangePipeDevice(outputDevices);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
     int32_t ret = deviceManager->SetOutputRoute(adapterNameCase_, outputDevices,
         GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_PRIMARY));
+
+    AUDIO_INFO_LOG("device type: %{public}d", outputDevices.front());
+    if (outputDevices.front() == DEVICE_TYPE_WIRED_HEADSET || outputDevices.front() == DEVICE_TYPE_WIRED_HEADPHONES ||
+        outputDevices.front() == DEVICE_TYPE_SPEAKER) {
+        struct AudioSceneDescriptor sceneDesc;
+
+        sceneDesc.scene.id = AUDIO_IN_MEDIA;
+        static const char emptyStr[] = "";
+        sceneDesc.desc.desc = const_cast<char*>(emptyStr);
+        if (outputDevices.front() == DEVICE_TYPE_WIRED_HEADSET) {
+            sceneDesc.desc.pins = PIN_OUT_HEADSET;
+        }
+        if (outputDevices.front() == DEVICE_TYPE_WIRED_HEADPHONES) {
+            sceneDesc.desc.pins = PIN_OUT_HEADPHONE;
+        }
+        if (outputDevices.front() == DEVICE_TYPE_SPEAKER) {
+            sceneDesc.desc.pins = PIN_OUT_SPEAKER;
+        }
+        AUDIO_INFO_LOG("device pins: %{public}d", sceneDesc.desc.pins);
+
+        CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+        ret = audioRender_->SelectScene(audioRender_, &sceneDesc);
+        CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
+
+    }
     return ret;
 }
 
@@ -976,6 +1013,9 @@ int32_t AudioRenderSink::InitRender(void)
             ret = UpdateActiveDevice(outputDevices);
         } else if (halName_ == HDI_ID_INFO_DP) {
             outputDevices.push_back(DEVICE_TYPE_DP);
+            ret = UpdateActiveDevice(outputDevices);
+        } else if (halName_ == HDI_ID_INFO_HDMI) {
+            outputDevices.push_back(DEVICE_TYPE_HDMI);
             ret = UpdateActiveDevice(outputDevices);
         } else if (halName_ == HDI_ID_INFO_VOIP) {
             // voip hal do not need to SetOutputRoute when create render, will SetOutputRoute when start stream
@@ -1199,6 +1239,8 @@ std::string AudioRenderSink::GetRouting(void) const
             return "2";
         case DEVICE_TYPE_WIRED_HEADSET:
             return "4";
+        case DEVICE_TYPE_HDMI:
+            return "8";
         case DEVICE_TYPE_USB_ARM_HEADSET:
             return "67108864";
         case DEVICE_TYPE_USB_HEADSET:
