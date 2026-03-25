@@ -27,6 +27,7 @@
 #include "audio_utils.h"
 #include "audio_utils_c.h"
 #include "audio_bundle_manager.h"
+#include "app_mgr_client.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -61,7 +62,8 @@ void AudioPerformanceMonitor::RecordSilenceState(uint32_t sessionId, bool isSile
     JudgeNoise(sessionId, isSilence, uid);
 }
 
-void AudioPerformanceMonitor::StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId)
+void AudioPerformanceMonitor::StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId, int32_t appPid,
+    uint32_t rendererFlag, bool hasDdl)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
     if (silenceDetectMap_.find(sessionId) == silenceDetectMap_.end()) {
@@ -71,6 +73,9 @@ void AudioPerformanceMonitor::StartSilenceMonitor(uint32_t sessionId, uint32_t t
     silenceDetectMap_[sessionId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
     silenceDetectMap_[sessionId].historyStateDeque.clear();
     silenceDetectMap_[sessionId].tokenId = tokenId; // record tokenId to get bundle name
+    silenceDetectMap_[sessionId].appPid = appPid;
+    silenceDetectMap_[sessionId].rendererFlag = rendererFlag;
+    silenceDetectMap_[sessionId].hasDdl = hasDdl;
     silenceDetectMap_[sessionId].isRunning = true;
 }
 
@@ -214,6 +219,59 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
     return hapNames.str();
 }
 
+bool AudioPerformanceMonitor::IsAppBackgroundByPid(int32_t appPid)
+{
+    if (appPid <= 0) {
+        return false;
+    }
+    AppExecFwk::AppMgrClient appManager;
+    AppExecFwk::RunningProcessInfo infos;
+    appManager.GetRunningProcessInfoByPid(appPid, infos);
+    uint8_t state = static_cast<uint8_t>(infos.state_);
+    return state == static_cast<uint8_t>(AppExecFwk::AppProcessState::APP_STATE_BACKGROUND);
+}
+
+uint8_t AudioPerformanceMonitor::GetJankReason(DetectEvent reasonCode, uint32_t sessionId, AdapterType adapterType)
+{
+    uint8_t reason = REASON_PLAYBACK_JANK_DEFAULT;
+    if (reasonCode == SILENCE_EVENT) {
+        reason |= REASON_PLAYBACK_JANK_SILENCE;
+    } else if (reasonCode == OVERTIME_EVENT) {
+        reason |= REASON_PLAYBACK_JANK_OVERTIME;
+        reason |= REASON_PLAYBACK_JANK_WRITE_CALLBACK_LONG;
+    }
+
+    auto appendReasonBySession = [&reason](const FrameRecordInfo &info, bool isBackground) {
+        reason |= isBackground ? REASON_PLAYBACK_JANK_BACKGROUND : 0;
+        if (!info.hasDdl) {
+            reason |= REASON_PLAYBACK_JANK_NO_DDL;
+            // ArkTS write callback is usually bound to app main-thread when no ddl scheduling is integrated.
+            reason |= REASON_PLAYBACK_JANK_ARKTS_MAINTHREAD;
+        }
+        reason |= (info.rendererFlag != 0) ? REASON_PLAYBACK_JANK_RENDERER_FLAG : 0;
+    };
+
+    if (reasonCode == SILENCE_EVENT) {
+        auto it = silenceDetectMap_.find(sessionId);
+        if (it == silenceDetectMap_.end()) {
+            return reason;
+        }
+        bool isBackground = IsAppBackgroundByPid(it->second.appPid);
+        appendReasonBySession(it->second, isBackground);
+        return reason;
+    }
+
+    AudioPipeType pipeType = PIPE_TYPE_MAP[adapterType];
+    for (const auto &item : silenceDetectMap_) {
+        if (!item.second.isRunning || item.second.pipeType != pipeType) {
+            continue;
+        }
+        bool isBackground = IsAppBackgroundByPid(item.second.appPid);
+        appendReasonBySession(item.second, isBackground);
+    }
+    return reason;
+}
+
 void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId)
 {
     XperfAdapter::GetInstance().ReportFaultEvent(faultcode, uid, sessionId);
@@ -246,7 +304,7 @@ void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t period
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::EventId::JANK_PLAYBACK,
         Media::MediaMonitor::EventType::FAULT_EVENT);
-    bean->Add("REASON", reasonCode);
+    bean->Add("REASON", GetJankReason(reasonCode, sessionId, adapterType));
     bean->Add("PERIOD_MS", periodMs);
     bean->Add("PIPE_TYPE", pipeType);
     bean->Add("HDI_ADAPTER", adapterType);

@@ -237,6 +237,7 @@ private:
     void InitCallbackHandler();
     void ReleaseCallbackHandler();
     void NotifyVoIPStart(SourceType sourceType, int32_t uid);
+    void ReportExceptionForFast();
 private:
     std::atomic<bool> muteFlag_ = false;
     std::atomic<bool> silentModeAndMixWithOthers_ = false;
@@ -309,6 +310,7 @@ private:
     std::atomic<bool> rebuildFlag_ = false;
 
     std::string logUtilsTag_ = "";
+    int64_t runningStamp_ = 0;
 
     mutable int64_t volumeDataCount_ = 0;
 

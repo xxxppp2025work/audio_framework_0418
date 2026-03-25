@@ -321,9 +321,10 @@ State RendererInClientInner::GetState()
 
 bool RendererInClientInner::GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
+    CheckAndReportTimestamp();
     CHECK_AND_RETURN_RET_LOG(paramsIsSet_ == true, false, "Params is not set");
     CHECK_AND_RETURN_RET_LOG(state_ != STOPPED, false, "Invalid status:%{public}d", state_.load());
-    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, false, "Now in injection mode.​​");
+    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, false, "Now in injection mode.");
     uint64_t readPos = 0;
     int64_t handleTime = 0;
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, false, "invalid buffer status");
@@ -402,6 +403,7 @@ bool RendererInClientInner::GetHWDecodingTime(Timestamp &timestamp, Timestamp::T
 bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, false, "Renderer stream state is not RUNNING");
+    CheckAndReportTimestamp();
     CHECK_AND_RETURN_RET_LOG(base >= 0 && base < Timestamp::Timestampbase::BASESIZE,
         ERR_INVALID_PARAM, "Timestampbase is not allowed");
     RETURN_RET_IF(isHWDecodingType_, GetHWDecodingTime(timestamp, base));
@@ -1172,6 +1174,19 @@ bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
     return true;
 }
 
+void RendererInClientInner::ReportExceptionForInterval()
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", rendererInfo_.streamUsage);
+    bean->Add("TYPE", TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 bool RendererInClientInner::StopAudioStream()
 {
     Trace trace("RendererInClientInner::StopAudioStream " + std::to_string(sessionId_));
@@ -1223,6 +1238,10 @@ bool RendererInClientInner::StopAudioStream()
     HILOG_COMM_INFO("[StopAudioStream]Stop SUCCESS, sessionId: %{public}d, uid: %{public}d, "
         "volume data counts: %{public}" PRId64, sessionId_, clientUid_, volumeDataCount_);
     UpdateTracker("STOPPED");
+    if (logStopCallCount_) {
+        ReportExceptionForInterval();
+    }
+    logStopCallCount_ = false;
     return true;
 }
 
@@ -1933,7 +1952,7 @@ error:
 
 int32_t RendererInClientInner::SetDefaultOutputDevice(const DeviceType defaultOutputDevice, bool skipForce)
 {
-    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.​​");
+    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.​�?);
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_ILLEGAL_STATE, "ipcStream is not inited!");
     int32_t ret = ipcStream_->SetDefaultOutputDevice(defaultOutputDevice, skipForce);
     if (ret == SUCCESS) {
@@ -1952,10 +1971,21 @@ DeviceType RendererInClientInner::GetDefaultOutputDevice()
     return defaultOutputDevice_;
 }
 
+void RendererInClientInner::CheckAndReportTimestamp()
+{
+    CHECK_AND_RETURN(state_ == RUNNING);
+    auto currentTime = ClockTime::GetCurNano();
+    auto duration = currentTime - lastTriggerTime_;
+    if (duration <= std::chrono::milliseconds(150)) {
+        logStopCallCount_ = true;
+    }
+    lastTriggerTime_ = currentTime;
+}
 int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
-    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.​​");
+    CHECK_AND_RETURN_RET_LOG(renderTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.​�?);
     CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "Renderer stream state is not RUNNING");
+    CheckAndReportTimestamp();
     CHECK_AND_RETURN_RET_LOG(base >= 0 && base < Timestamp::Timestampbase::BASESIZE,
         ERR_INVALID_PARAM, "Timestampbase is not allowed");
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_ILLEGAL_STATE, "ipcStream is not inited!");
@@ -2148,3 +2178,4 @@ bool RendererInClientInner::ResetStaticPlayPosition()
 
 } // namespace AudioStandard
 } // namespace OHOS
+

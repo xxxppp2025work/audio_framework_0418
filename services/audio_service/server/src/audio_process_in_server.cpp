@@ -26,6 +26,7 @@
 #include "audio_errors.h"
 #include "audio_capturer_log.h"
 #include "audio_service.h"
+#include "audio_resource_service.h"
 #include "audio_schedule.h"
 #include "audio_utils.h"
 #include "audio_info.h"
@@ -57,6 +58,25 @@ static const int32_t TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID = 4005;
 enum CallbackHandlerEvent : uint32_t {
     NOTIFY_VOIP_START = 0,
 };
+}
+
+#define REPORT_RUNNING_TIMEOUT (3 * 60 * 1000 * 1000 * 1000)
+static inline const std::unordered_set<StreamUsage> NEED_REPORT_TIMEOUT_EXCEPTION_USAGE = {
+    STREAM_USAGE_MUSIC,
+    STREAM_USAGE_AUDIOBOOK,
+    STREAM_USAGE_MOVIE,
+    STREAM_USAGE_NAVIGATION,
+    STREAM_USAGE_RINGTONE,
+    STREAM_USAGE_ALARM
+};
+
+static inline bool IsLowLatencyPlaybackForReport(const AudioProcessConfig &config)
+{
+    if (config.audioMode != AUDIO_MODE_PLAYBACK) {
+        return false;
+    }
+    // NOTE: ultraFast is a different mode and should not be counted as low-latency here.
+    return config.rendererInfo.originalFlag == AUDIO_FLAG_MMAP;
 }
 
 sptr<AudioProcessInServer> AudioProcessInServer::Create(const AudioProcessConfig &processConfig,
@@ -427,6 +447,7 @@ int32_t AudioProcessInServer::Start()
     }
     lastWriteMuteFrame_ = 0;
     streamStatusInServer_ = STREAM_RUNNING;
+    runningStamp_ = IsLowLatencyPlaybackForReport(processConfig_) ? ClockTime::GetCurNano() : 0;
     return ret;
 }
 
@@ -477,7 +498,9 @@ int32_t AudioProcessInServer::StartInner()
 
     RebuildCaptureInjector();
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
     return result;
 }
@@ -551,6 +574,7 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
     HILOG_COMM_INFO("[Pause]Pause in server success!");
     streamStatusInServer_ = STREAM_PAUSED;
+    runningStamp_ = 0;
     RemoveStreamInfo();
     return SUCCESS;
 }
@@ -580,12 +604,32 @@ int32_t AudioProcessInServer::Resume()
     for (size_t i = 0; i < listenerList_.size(); i++) {
         result = listenerList_[i]->OnStart(this);
     }
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_START, false);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
     streamStatusInServer_ = STREAM_RUNNING;
+    runningStamp_ = IsLowLatencyPlaybackForReport(processConfig_) ? ClockTime::GetCurNano() : 0;
     return result;
+}
+
+void AudioProcessInServer::ReportExceptionForFast()
+{
+    CHECK_AND_RETURN(IsLowLatencyPlaybackForReport(processConfig_));
+    CHECK_AND_RETURN(runningStamp_ > 0);
+    bool isTimeout = ((ClockTime::GetCurNano() - runningStamp_) >= REPORT_RUNNING_TIMEOUT);
+    CHECK_AND_RETURN(NEED_REPORT_TIMEOUT_EXCEPTION_USAGE.count(GetUsage()) > 0 && isTimeout);
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.streamType);
+    bean->Add("TYPE", TYPE_FAST_ABUSE);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
 int32_t AudioProcessInServer::Stop(int32_t stageIn)
@@ -633,6 +677,8 @@ int32_t AudioProcessInServer::Stop(int32_t stageIn)
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
     HILOG_COMM_INFO("[Stop]Stop in server success!");
     streamStatusInServer_ = STREAM_STOPPED;
+    ReportExceptionForFast();
+    runningStamp_ = 0;
     RemoveStreamInfo();
     return SUCCESS;
 }
