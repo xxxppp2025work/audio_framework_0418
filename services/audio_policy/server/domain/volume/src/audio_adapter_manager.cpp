@@ -619,8 +619,6 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, co
     int32_t volumeLevel = volume.VolumeLevel();
     Trace trace("KeyAction AudioAdapterManager::SetSystemVolumeLevel streamType:"
         + std::to_string(streamType) + ", volumeLevel:" + std::to_string(volumeLevel));
-    AUDIO_INFO_LOG("In");
-    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
     volDeviceDesc = desc;
     AUDIO_INFO_LOG("streamType: %{public}d, device: %{public}s, volumeLevel:%{public}d",
@@ -3953,9 +3951,16 @@ void AudioAdapterManager::SaveVolumeToDbAsync(std::shared_ptr<AudioDeviceDescrip
     AudioStreamType streamType, const VolumeScale &volume, int32_t zoneId)
 {
     std::thread([this, desc, streamType, volume, zoneId]() {
+        AUDIO_INFO_LOG("In");
+        std::lock_guard<std::mutex> lock(deviceConnectMutex_);
         VolumeScale buffedVolume = {volume.VolumeLevel(), volume.VolumeDegree(),
             GetMaxVolumeLevel(streamType, desc, zoneId)};
         volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, buffedVolume, zoneId);
+        if (volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, streamType, zoneId) != buffedVolume.VolumeDegree()) {
+            AUDIO_INFO_LOG("volumeDegree not match, update as %{public}d", buffedVolume.VolumeDegree());
+            volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, buffedVolume, zoneId);
+            SetVolumeDbForDeviceInPipe(desc, streamType, zoneId);
+        }
     }).detach();
 }
 
