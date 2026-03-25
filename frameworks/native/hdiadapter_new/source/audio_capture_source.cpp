@@ -720,8 +720,32 @@ int32_t AudioCaptureSource::SetAudioScene(AudioScene audioScene, bool scoExclude
 
 int32_t AudioCaptureSource::UpdateActiveDevice(DeviceType inputDevice)
 {
+    int32_t ret;
     std::lock_guard<std::mutex> lock(statusMutex_);
-    return UpdateActiveDeviceWithoutLock(inputDevice);
+
+    ret = UpdateActiveDeviceWithoutLock(inputDevice);
+
+    if (inputDevice == DEVICE_TYPE_WIRED_HEADSET ||
+        inputDevice == DEVICE_TYPE_MIC) {
+        struct AudioSceneDescriptor sceneDesc;
+
+        sceneDesc.scene.id = AUDIO_IN_MEDIA;
+        sceneDesc.desc.desc = const_cast<char *>("");
+        if (inputDevice == DEVICE_TYPE_WIRED_HEADSET) {
+            sceneDesc.desc.pins = PIN_IN_HS_MIC;
+        }
+        if (inputDevice == DEVICE_TYPE_WIRED_HEADPHONES) {
+            sceneDesc.desc.pins = PIN_IN_MIC;
+        }
+        if (inputDevice == DEVICE_TYPE_MIC) {
+            sceneDesc.desc.pins = PIN_IN_MIC;
+        }
+        CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
+        ret = audioCapture_->SelectScene(audioCapture_, &sceneDesc);
+        CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
+    }
+
+    return ret;
 }
 
 int32_t AudioCaptureSource::UpdateSourceType(SourceType sourceType)
@@ -1111,7 +1135,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
     }
     param.stopThreshold = INT_MAX;
-    int silenceThreTest = 4096;
+    int silenceThreTest = 3528;
     param.silenceThreshold = silenceThreTest;
     param.sourceType = SOURCE_TYPE_MIC;
 
@@ -1246,6 +1270,31 @@ int32_t AudioCaptureSource::DoSetInputRoute(DeviceType inputDevice)
     AUDIO_INFO_LOG("adapterName: %{public}s, inputDevice: %{public}d, streamId: %{public}d, inputType: %{public}d",
         attr_.adapterName.c_str(), inputDevice, streamId, inputType);
     int32_t ret = deviceManager->SetInputRoute(adapterNameCase_, inputDevice, streamId, inputType);
+
+    AUDIO_INFO_LOG("device type: %{public}d", inputDevice);
+    if (inputDevice == DEVICE_TYPE_WIRED_HEADSET || inputDevice == DEVICE_TYPE_WIRED_HEADPHONES ||
+        inputDevice == DEVICE_TYPE_MIC) {
+        struct AudioSceneDescriptor sceneDesc;
+
+        sceneDesc.scene.id = AUDIO_IN_MEDIA;
+        sceneDesc.desc.desc = const_cast<char *>("");
+        if (inputDevice == DEVICE_TYPE_WIRED_HEADSET) {
+            sceneDesc.desc.pins = PIN_IN_HS_MIC;
+        }
+        if (inputDevice == DEVICE_TYPE_WIRED_HEADPHONES) {
+            sceneDesc.desc.pins = PIN_IN_MIC;
+        }
+        if (inputDevice == DEVICE_TYPE_MIC) {
+            sceneDesc.desc.pins = PIN_IN_MIC;
+        }
+        AUDIO_INFO_LOG("device pins: %{public}d", sceneDesc.desc.pins);
+
+        CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
+        ret = audioCapture_->SelectScene(audioCapture_, &sceneDesc);
+        CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
+
+    }
+
     return ret;
 }
 

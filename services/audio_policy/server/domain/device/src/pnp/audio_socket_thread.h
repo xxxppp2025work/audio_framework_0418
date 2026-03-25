@@ -36,6 +36,7 @@ public:
     static bool AudioPnpUeventParse(const char *msg, const ssize_t strLength);
     static void UpdateDeviceState(AudioEvent audioEvent);
     static int32_t DetectAnalogHeadsetState(AudioEvent *audioEvent);
+    static int32_t DetectHDMIState(AudioEvent *audioEvent);
     static int32_t DetectDPState(AudioEvent *audioEvent);
     static void SetAudioPnpUevent(AudioEvent *audioEvent, char switchState);
     static AudioEvent audioSocketEvent_;
