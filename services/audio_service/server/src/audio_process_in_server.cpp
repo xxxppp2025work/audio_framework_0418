@@ -382,7 +382,7 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
         AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", sessionId_);
     } else {
         CHECK_AND_RETURN_RET_LOG(RecordingPrivacyManager::GetInstance().StartRecord(processConfig_, sessionId_),
-            false, "NotifyPrivacyStart failed!");
+            false, "StartRecord failed!");
         AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", sessionId_);
         isMicIndicatorOn_ = true;
     }
