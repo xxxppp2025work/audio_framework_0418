@@ -36,6 +36,7 @@
 #include "stream_dfx_manager.h"
 #include "audio_stream_concurrency_detector.h"
 #include "format_converter.h"
+#include "recording_privacy_manager.h"
 #include "volume_tools.h"
 #ifdef RESSCHE_ENABLE
 #include "res_type.h"
@@ -380,7 +381,7 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
     if (isMicIndicatorOn_) {
         AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", sessionId_);
     } else {
-        CHECK_AND_RETURN_RET_LOG(PermissionUtil::NotifyPrivacyStart(tokenId, sessionId_),
+        CHECK_AND_RETURN_RET_LOG(RecordingPrivacyManager::GetInstance().StartRecord(processConfig_, sessionId_),
             false, "NotifyPrivacyStart failed!");
         AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", sessionId_);
         isMicIndicatorOn_ = true;
@@ -401,7 +402,7 @@ bool AudioProcessInServer::TurnOffMicIndicator(CapturerState capturerState)
     };
     SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_FINISHED);
     if (isMicIndicatorOn_) {
-        PermissionUtil::NotifyPrivacyStop(tokenId, sessionId_);
+        RecordingPrivacyManager::GetInstance().StopRecord(processConfig_, sessionId_);
         AUDIO_INFO_LOG("MicIndicator:turn off, Stream:%{public}u", sessionId_);
         isMicIndicatorOn_ = false;
     } else {

@@ -85,6 +85,8 @@ namespace OHOS {
 namespace AudioStandard {
 constexpr int32_t UID_MSDP_SA = 6699;
 constexpr int32_t INTELL_VOICE_SERVICR_UID = 1042;
+constexpr int32_t UID_CAAS_SA = 5527;
+constexpr int32_t UID_VASSISTANT_SA = 3001;
 constexpr uint32_t DEFAULT_SINK_LATENCY_MS = 40;
 constexpr uint32_t PRIMARY_SINK_LATENCY_MS = 100;
 uint32_t AudioServer::paDaemonTid_;
@@ -149,7 +151,10 @@ enum PermissionStatus {
 };
 
 const std::set<int32_t> RECORD_PASS_APPINFO_LIST = {
-    UID_MEDIA_SA
+    UID_MEDIA_SA,
+    INTELL_VOICE_SERVICR_UID,
+    UID_CAAS_SA,
+    UID_VASSISTANT_SA,
 };
 
 const std::set<SourceType> VALID_SOURCE_TYPE = {
@@ -1874,6 +1879,11 @@ AudioProcessConfig AudioServer::ResetProcessConfig(const AudioProcessConfig &con
         AUDIO_INFO_LOG("Check forward calling for uid:%{public}d", callerUid);
         resetConfig.appInfo.appTokenId = IPCSkeleton::GetFirstTokenID();
         resetConfig.appInfo.appFullTokenId = IPCSkeleton::GetFirstFullTokenID();
+        if (resetConfig.appInfo.appTokenId == 0 || resetConfig.appInfo.appFullTokenId == 0) {
+            AUDIO_WARNING_LOG("First token invalid, fallback calling token for uid:%{public}d", callerUid);
+            resetConfig.appInfo.appTokenId = IPCSkeleton::GetCallingTokenID();
+            resetConfig.appInfo.appFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+        }
     } else {
         AUDIO_INFO_LOG("Use true client appInfo instead for pid:%{public}d uid:%{public}d", callerPid, callerUid);
         resetConfig.appInfo.appPid = callerPid;
