@@ -1292,7 +1292,6 @@ int32_t AudioCaptureSource::DoSetInputRoute(DeviceType inputDevice)
         CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
         ret = audioCapture_->SelectScene(audioCapture_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
-
     }
 
     return ret;

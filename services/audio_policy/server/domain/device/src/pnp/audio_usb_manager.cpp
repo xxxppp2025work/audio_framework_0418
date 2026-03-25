@@ -38,6 +38,7 @@ namespace AudioStandard {
 using namespace USB;
 constexpr int32_t MAX_RETRY = 10;
 constexpr int32_t DELAY_MS = 10;
+constexpr int32_t MAX_RETRY_USB_DEVICE_NUM = 10;
 
 static string ReadTextFile(const string &file)
 {
@@ -57,7 +58,7 @@ static string ReadTextFile(const string &file)
 static void FillSoundCard(const string &path, SoundCard &card)
 {
     DIR *dir = opendir(path.c_str());
-    CHECK_AND_RETURN_RET(dir != nullptr,);
+    CHECK_AND_RETURN_RET(dir != nullptr, );
     struct dirent *tmp;
     while ((tmp = readdir(dir)) != nullptr) {
         string file(tmp->d_name);
@@ -76,7 +77,7 @@ static void FillSoundCard(const string &path, SoundCard &card)
 
 static string Trim(const string &str)
 {
-    static const set<char> WHITE_SPACE{' ', '\r', '\n', '\t'};
+    static const set<char> WHITE_SPACE {' ', '\r', '\n', '\t'};
     size_t pos = 0;
     size_t end = str.length();
     for (; pos < end; pos++) {
@@ -98,8 +99,9 @@ void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card)
     struct DirDeleter {
         void operator()(DIR *dir)
         {
-            if (dir)
+            if (dir != nullptr) {
                 closedir(dir);
+            }
         }
     };
     std::unique_ptr<DIR, DirDeleter> dirPtr(opendir(devDirectory.c_str()));
@@ -123,7 +125,7 @@ void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card)
 
         if (std::regex_match(nodeName, match, nodePattern)) {
             const std::string &numStr = match[1].str();
-            if (numStr.length() > 10) {
+            if (numStr.length() > MAX_RETRY_USB_DEVICE_NUM) {
                 AUDIO_ERR_LOG("Device number too long: %{public}s", nodeName.c_str());
                 continue;
             }
@@ -328,7 +330,7 @@ void AudioUsbManager::SubscribeEvent()
 
 void AudioUsbManager::NotifySoundCardChange(const std::string &cardNumStr, bool isAttach)
 {
-    int cardNum{0};
+    int cardNum {0};
     CHECK_AND_RETURN_LOG(StrToInt(cardNumStr, cardNum), "Invalid cardNum");
     AUDIO_INFO_LOG("cardNum=%{public}d, isAttach=%{public}d", cardNum, isAttach);
     if (isAttach) {
@@ -416,10 +418,10 @@ bool AudioUsbManager::IsAvailableUsbDevice(const UsbAudioDevice &device)
     return itDisable == disableUsbDeviceSet.end();
 }
 
-map<UsbAddr, SoundCard> AudioUsbManager::GetUsbSoundCardMap()
+map<UsbAddr, SoundCard> AudioUsbManager::GetUsbSoundCardMap(bool &hdfAudioDeviceTag)
 {
     map<UsbAddr, SoundCard> cardMap;
-    auto cardList = GetUsbSoundCards();
+    auto cardList = GetUsbSoundCards(hdfAudioDeviceTag);
     for (auto &card : cardList) {
         cardMap[GetUsbAddr(card.usbBus_)] = card;
     }
@@ -430,8 +432,8 @@ int32_t AudioUsbManager::GetUsbAudioDevices(vector<UsbAudioDevice> &result)
 {
     vector<USB::UsbDevice> deviceList;
     auto ret = UsbSrvClient::GetInstance().GetDevices(deviceList);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
-        "GetDevices failed. ret=%{public}d. size=%{public}zu", ret, deviceList.size());
+    CHECK_AND_RETURN_RET_LOG(
+        ret == SUCCESS, ret, "GetDevices failed. ret=%{public}d. size=%{public}zu", ret, deviceList.size());
     for (auto &usbDevice : deviceList) {
         if (IsAudioDevice(usbDevice)) {
             result.push_back({
@@ -447,7 +449,7 @@ void AudioUsbManager::EventSubscriber::OnReceiveEvent(const EventFwk::CommonEven
 {
     string action = data.GetWant().GetAction();
     AUDIO_INFO_LOG("OnReceiveEvent Entry. action=%{public}s", action.c_str());
-    bool isAttach{false};
+    bool isAttach {false};
     if (action == EventFwk::CommonEventSupport::COMMON_EVENT_USB_DEVICE_ATTACHED) {
         isAttach = true;
     } else if (action == EventFwk::CommonEventSupport::COMMON_EVENT_USB_DEVICE_DETACHED) {
@@ -540,9 +542,9 @@ void AudioUsbManager::UpdateDevice(const UsbAudioDevice &dev, std::__wrap_iter<U
 
 void AudioUsbManager::AddDeviceBySoundCard(uint32_t cardNum)
 {
-    auto path = string{"/proc/asound/card"} + to_string(cardNum);
+    auto path = string {"/proc/asound/card"} + to_string(cardNum);
     WaitFile(path + "/" + "usbbus");
-    SoundCard card{.cardNum_ = cardNum};
+    SoundCard card {.cardNum_ = cardNum};
     FillSoundCard(path, card);
     CHECK_AND_RETURN_LOG(!card.usbBus_.empty(), "No sound card[%{public}s]", path.c_str());
     auto usbAddr = GetUsbAddr(card.usbBus_);
