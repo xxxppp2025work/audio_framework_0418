@@ -141,6 +141,7 @@ public:
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t UnloadModernInnerCapSink(int32_t innerCapId);
     int32_t UnloadModernOffloadCapSource();
+    bool HasVoipNoPrivacyRenderer();
 #endif
     void RenderersCheckForAudioWorkgroup(int32_t pid);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);

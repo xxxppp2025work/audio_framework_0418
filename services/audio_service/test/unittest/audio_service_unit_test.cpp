@@ -1980,6 +1980,125 @@ HWTEST(AudioServiceUnitTest, CheckShouldCap_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test CheckShouldCap API
+ * @tc.type  : FUNC
+ * @tc.number: CheckShouldCap_002
+ * @tc.desc  : Test modern inner-cap only captures public voip renderers.
+ */
+HWTEST(AudioServiceUnitTest, CheckShouldCap_002, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    ASSERT_NE(audioService, nullptr);
+
+    audioService->workingConfigs_.clear();
+    audioService->allRendererMap_.clear();
+
+    AudioPlaybackCaptureConfig audioPlaybackCaptureConfig;
+    audioPlaybackCaptureConfig.isModernInnerCapturer = true;
+    audioPlaybackCaptureConfig.filterOptions.usages.push_back(STREAM_USAGE_VOICE_COMMUNICATION);
+    audioService->workingConfigs_.insert(std::make_pair(1, audioPlaybackCaptureConfig));
+
+    AudioProcessConfig rendererConfig;
+    rendererConfig.audioMode = AUDIO_MODE_PLAYBACK;
+    rendererConfig.streamType = STREAM_VOICE_COMMUNICATION;
+    rendererConfig.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    rendererConfig.originalSessionId = MIN_STREAMID;
+
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder =
+        std::make_shared<StreamListenerHolder>();
+    std::weak_ptr<IStreamListener> streamListener = streamListenerHolder;
+
+    rendererConfig.rendererInfo.voipNoPrivacyFlag = false;
+    auto privateRenderer = std::make_shared<RendererInServer>(rendererConfig, streamListener);
+    audioService->allRendererMap_[rendererConfig.originalSessionId] = privateRenderer;
+    EXPECT_FALSE(audioService->CheckShouldCap(rendererConfig, 1));
+
+    rendererConfig.rendererInfo.voipNoPrivacyFlag = true;
+    auto publicRenderer = std::make_shared<RendererInServer>(rendererConfig, streamListener);
+    audioService->allRendererMap_[rendererConfig.originalSessionId] = publicRenderer;
+    EXPECT_TRUE(audioService->CheckShouldCap(rendererConfig, 1));
+
+    audioService->allRendererMap_.clear();
+    audioService->workingConfigs_.clear();
+}
+
+/**
+ * @tc.name  : Test CheckShouldCap API
+ * @tc.type  : FUNC
+ * @tc.number: CheckShouldCap_003
+ * @tc.desc  : Test modern inner-cap fallback to fast process voip flag.
+ */
+HWTEST(AudioServiceUnitTest, CheckShouldCap_003, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    ASSERT_NE(audioService, nullptr);
+
+    audioService->workingConfigs_.clear();
+    audioService->allRendererMap_.clear();
+    audioService->allProcessInServer_.clear();
+
+    AudioPlaybackCaptureConfig audioPlaybackCaptureConfig;
+    audioPlaybackCaptureConfig.isModernInnerCapturer = true;
+    audioPlaybackCaptureConfig.filterOptions.usages.push_back(STREAM_USAGE_VOICE_COMMUNICATION);
+    audioService->workingConfigs_.insert(std::make_pair(1, audioPlaybackCaptureConfig));
+
+    AudioProcessConfig processConfig;
+    processConfig.audioMode = AUDIO_MODE_PLAYBACK;
+    processConfig.streamType = STREAM_VOICE_COMMUNICATION;
+    processConfig.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    processConfig.rendererInfo.voipNoPrivacyFlag = true;
+    processConfig.originalSessionId = MIN_STREAMID + 2;
+
+    sptr<AudioProcessInServer> audioProcess = AudioProcessInServer::Create(processConfig, audioService);
+    ASSERT_NE(audioProcess, nullptr);
+    audioService->allProcessInServer_[processConfig.originalSessionId] = audioProcess;
+
+    EXPECT_TRUE(audioService->CheckShouldCap(processConfig, 1));
+
+    audioService->allProcessInServer_.clear();
+    audioService->workingConfigs_.clear();
+}
+
+/**
+ * @tc.name  : Test HasVoipNoPrivacyRenderer API
+ * @tc.type  : FUNC
+ * @tc.number: HasVoipNoPrivacyRenderer_001
+ * @tc.desc  : Test renderer-side and fast-process-side voip flag scanning.
+ */
+HWTEST(AudioServiceUnitTest, HasVoipNoPrivacyRenderer_001, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    ASSERT_NE(audioService, nullptr);
+
+    audioService->allRendererMap_.clear();
+    audioService->allProcessInServer_.clear();
+    EXPECT_FALSE(audioService->HasVoipNoPrivacyRenderer());
+
+    AudioProcessConfig rendererConfig;
+    rendererConfig.audioMode = AUDIO_MODE_PLAYBACK;
+    rendererConfig.streamType = STREAM_VOICE_COMMUNICATION;
+    rendererConfig.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    rendererConfig.rendererInfo.voipNoPrivacyFlag = true;
+    rendererConfig.originalSessionId = MIN_STREAMID + 3;
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder =
+        std::make_shared<StreamListenerHolder>();
+    std::weak_ptr<IStreamListener> streamListener = streamListenerHolder;
+    auto renderer = std::make_shared<RendererInServer>(rendererConfig, streamListener);
+    audioService->allRendererMap_[rendererConfig.originalSessionId] = renderer;
+    EXPECT_TRUE(audioService->HasVoipNoPrivacyRenderer());
+
+    audioService->allRendererMap_.clear();
+    rendererConfig.originalSessionId = MIN_STREAMID + 4;
+    sptr<AudioProcessInServer> audioProcess = AudioProcessInServer::Create(rendererConfig, audioService);
+    ASSERT_NE(audioProcess, nullptr);
+    audioService->allProcessInServer_[rendererConfig.originalSessionId] = audioProcess;
+    EXPECT_TRUE(audioService->HasVoipNoPrivacyRenderer());
+
+    audioService->allRendererMap_.clear();
+    audioService->allProcessInServer_.clear();
+}
+
+/**
  * @tc.name  : Test FilterAllFastProcess API
  * @tc.type  : FUNC
  * @tc.number: FilterAllFastProcess_002

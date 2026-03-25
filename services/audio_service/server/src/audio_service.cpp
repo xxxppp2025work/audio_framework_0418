@@ -19,6 +19,7 @@
 #include "audio_service.h"
 #include "audio_stream_common.h"
 
+#include <algorithm>
 #include <thread>
 
 #include "ipc_skeleton.h"
@@ -73,6 +74,17 @@ static inline const std::unordered_set<AudioStreamType> workgroupSupportStreamTy
     STREAM_VOICE_COMMUNICATION,
 };
 const size_t MAX_FG_LIST_SIZE = 10;
+
+bool IsVoipDownlinkUsage(StreamUsage usage)
+{
+    return usage == STREAM_USAGE_VOICE_COMMUNICATION || usage == STREAM_USAGE_VIDEO_COMMUNICATION;
+}
+
+bool IsVoipDownlinkConfig(const AudioProcessConfig &config)
+{
+    return config.audioMode == AUDIO_MODE_PLAYBACK &&
+        (config.streamType == STREAM_VOICE_COMMUNICATION || IsVoipDownlinkUsage(config.rendererInfo.streamUsage));
+}
 }
 
 AudioService *AudioService::GetInstance()
@@ -583,6 +595,28 @@ bool AudioService::ShouldBeInnerCap(const AudioProcessConfig &rendererConfig, st
 bool AudioService::CheckShouldCap(const AudioProcessConfig &rendererConfig, int32_t innerCapId)
 {
     InnerCapFilterPolicy filterPolicy = GetInnerCapFilterPolicy(innerCapId);
+    auto configIt = workingConfigs_.find(innerCapId);
+    if (configIt != workingConfigs_.end() && configIt->second.isModernInnerCapturer &&
+        IsVoipDownlinkConfig(rendererConfig)) {
+        bool voipNoPrivacyFlag = false;
+        auto rendererInServer = GetRendererInServerBySessionId(rendererConfig.originalSessionId);
+        if (rendererInServer != nullptr) {
+            voipNoPrivacyFlag = rendererInServer->GetVoipNoPrivacyFlag();
+        }
+#ifdef SUPPORT_LOW_LATENCY
+        if (!voipNoPrivacyFlag) {
+            auto processInServer = GetProcessInServerBySessionId(rendererConfig.originalSessionId);
+            if (processInServer != nullptr) {
+                voipNoPrivacyFlag = processInServer->GetVoipNoPrivacyFlag();
+            }
+        }
+#endif
+        if (!voipNoPrivacyFlag) {
+            AUDIO_INFO_LOG("Skip modern inner-cap for voip stream without no-privacy flag, sessionId:%{public}u capId:%{public}d",
+                rendererConfig.originalSessionId, innerCapId);
+            return false;
+        }
+    }
     bool res = false;
     switch (filterPolicy) {
         case POLICY_INVALID:
@@ -604,6 +638,34 @@ bool AudioService::CheckShouldCap(const AudioProcessConfig &rendererConfig, int3
     AUDIO_INFO_LOG("pid:%{public}d usage:%{public}d result:%{public}s capId:%{public}d",
         rendererConfig.appInfo.appPid, rendererConfig.rendererInfo.streamUsage, res ? "true" : "false", innerCapId);
     return res;
+}
+
+bool AudioService::HasVoipNoPrivacyRenderer()
+{
+    {
+        std::lock_guard<std::mutex> lock(rendererMapMutex_);
+        for (const auto &[sessionId, weakRenderer] : allRendererMap_) {
+            auto renderer = weakRenderer.lock();
+            if (renderer != nullptr && IsVoipDownlinkConfig(renderer->processConfig_) &&
+                renderer->GetVoipNoPrivacyFlag()) {
+                return true;
+            }
+        }
+    }
+
+#ifdef SUPPORT_LOW_LATENCY
+    {
+        std::lock_guard<std::mutex> lock(processListMutex_);
+        for (const auto &[sessionId, weakProcess] : allProcessInServer_) {
+            auto process = weakProcess.promote();
+            if (process != nullptr && IsVoipDownlinkConfig(process->processConfig_) &&
+                process->GetVoipNoPrivacyFlag()) {
+                return true;
+            }
+        }
+    }
+#endif
+    return false;
 }
 #endif
 

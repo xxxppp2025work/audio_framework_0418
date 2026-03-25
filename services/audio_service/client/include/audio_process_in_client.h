@@ -158,6 +158,8 @@ public:
 
     virtual void SetRebuildFlag() = 0;
 
+    virtual void SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag) = 0;
+
     virtual bool IsRestoreNeeded() = 0;
 
     virtual void GetKeepRunning(bool &keepRunning) = 0;

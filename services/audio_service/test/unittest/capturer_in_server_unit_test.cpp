@@ -13,13 +13,17 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+
 #include "gtest/gtest.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "pa_capturer_stream_impl.h"
 #include "pa_adapter_manager.h"
 #include "capturer_in_server.h"
+#include "audio_service.h"
 #include "core_service_handler.h"
+#include "renderer_in_server.h"
 
 using namespace testing::ext;
 
@@ -783,6 +787,47 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_024, TestSize.Level1
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(result, ERR_PERMISSION_DENIED);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: CapturerInServerUnitTest_UpdatePlaybackCaptureConfig_AddVoipUsage
+ * @tc.desc  : Test modern inner-capture auto-adds public voip usages.
+ */
+HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_UpdatePlaybackCaptureConfig_AddVoipUsage, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    ASSERT_NE(audioService, nullptr);
+    audioService->allRendererMap_.clear();
+
+    AudioProcessConfig rendererConfig;
+    rendererConfig.audioMode = AUDIO_MODE_PLAYBACK;
+    rendererConfig.streamType = STREAM_VOICE_COMMUNICATION;
+    rendererConfig.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    rendererConfig.rendererInfo.voipNoPrivacyFlag = true;
+    rendererConfig.originalSessionId = MIN_STREAMID + 1;
+    std::weak_ptr<IStreamListener> rendererListener;
+    auto renderer = std::make_shared<RendererInServer>(rendererConfig, rendererListener);
+    audioService->allRendererMap_[rendererConfig.originalSessionId] = renderer;
+
+    AudioProcessConfig processConfig;
+    std::weak_ptr<IStreamListener> streamListener;
+    AudioPlaybackCaptureConfig config;
+    config.isModernInnerCapturer = true;
+    processConfig.innerCapMode = MODERN_INNER_CAP;
+    processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_NE(std::find(capturerInServer_->filterConfig_.filterOptions.usages.begin(),
+        capturerInServer_->filterConfig_.filterOptions.usages.end(), STREAM_USAGE_VOICE_COMMUNICATION),
+        capturerInServer_->filterConfig_.filterOptions.usages.end());
+    EXPECT_NE(std::find(capturerInServer_->filterConfig_.filterOptions.usages.begin(),
+        capturerInServer_->filterConfig_.filterOptions.usages.end(), STREAM_USAGE_VIDEO_COMMUNICATION),
+        capturerInServer_->filterConfig_.filterOptions.usages.end());
+
+    audioService->allRendererMap_.clear();
 }
 #endif
 

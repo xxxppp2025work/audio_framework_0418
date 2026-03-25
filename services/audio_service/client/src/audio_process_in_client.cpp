@@ -164,6 +164,8 @@ public:
 
     void SetRebuildFlag() override;
 
+    void SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag) override;
+
     void GetKeepRunning(bool &keepRunning) override;
 
     bool IsRestoreNeeded() override;
@@ -1843,6 +1845,12 @@ void AudioProcessInClientInner::SetRebuildFlag()
 {
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetRebuildFlag processProxy_ is nullptr");
     processProxy_->SetRebuildFlag();
+}
+
+void AudioProcessInClientInner::SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag)
+{
+    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetVoipNoPrivacyFlag processProxy_ is nullptr");
+    processProxy_->SetVoipNoPrivacyFlag(voipNoPrivacyFlag);
 }
 
 void AudioProcessInClientInner::GetKeepRunning(bool &keepRunning)
