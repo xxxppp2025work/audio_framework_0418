@@ -19,12 +19,14 @@
 #include "renderer_in_server.h"
 #include <chrono>
 #include <cinttypes>
+#include <unordered_set>
 #include "securec.h"
 #include <format>
 #include "audio_errors.h"
 #include "audio_renderer_log.h"
 #include "audio_utils.h"
 #include "audio_service.h"
+#include "audio_resource_service.h"
 #include "futex_tool.h"
 #include "xperf_adapter.h"
 #include "i_stream_manager.h"
@@ -80,6 +82,10 @@ namespace {
     constexpr int32_t MAX_CACHED_BUFFER_COUNT = 5;
     constexpr int32_t MAX_CAHCED_COUNT = 6;
     static const int32_t THREE_DA_BYTES_PER_FRAME = 1;
+    static const std::unordered_set<StreamUsage> NEED_REPORT_OFFLOAD_EXCEPTION_USAGE = {
+        STREAM_USAGE_MUSIC,
+        STREAM_USAGE_AUDIOBOOK
+    };
 }
 
 RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
@@ -360,7 +366,9 @@ void RendererInServer::OnStatusUpdateExt(IOperation operation, std::shared_ptr<I
         stateListener->OnOperationHandled(DRAIN_STREAM, 0);
     }
     afterDrain = true;
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
 }
 
 void RendererInServer::HandleOperationStarted()
@@ -398,6 +406,45 @@ void RendererInServer::HandleOperationStarted()
     }
 }
 
+void RendererInServer::ReportExceptionForOffload()
+{
+    CHECK_AND_RETURN(offloadEnable_ && processConfig_.rendererInfo.originalFlag == AUDIO_FLAG_PCM_OFFLOAD);
+    CHECK_AND_RETURN(NEED_REPORT_OFFLOAD_EXCEPTION_USAGE.count(processConfig_.rendererInfo.streamUsage) > 0);
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
+    bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+void RendererInServer::HandleOffloadStateUpdate()
+{
+    AudioOffloadType statePolicy = offloadStatePolicy_.load();
+    CHECK_AND_RETURN(lastWriteTime_ > 0);
+    int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
+    uint32_t offloadStandbyCount_ = 20;
+    int64_t timeLimit = 7 * AUDIO_NS_PER_SECOND;
+    if (statePolicy == OFFLOAD_ACTIVE_FOREGROUND) {
+        if (timeCost < timeLimit) {
+            offloadStandby_ = 0;
+            return;
+        }
+        offloadStandby_++;
+        if (offloadStandby_ >= offloadStandbyCount_) {
+            ReportExceptionForOffload();
+            offloadStandby_ = 0;
+        }
+    } else if (statePolicy == OFFLOAD_INACTIVE_BACKGROUND) {
+        if (timeCost >= timeLimit) {
+            ReportExceptionForOffload();
+        }
+    }
+
+}
 void RendererInServer::OnStatusUpdateSub(IOperation operation)
 {
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
@@ -444,6 +491,8 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
         case OPERATION_OFFLOAD_FLUSH_END:
             HandleIsWriteFirst(false);
             break;
+        case OPERATION_OFFLOAD_STATE_UPDATE:
+            HandleOffloadStateUpdate();
         default:
             AUDIO_INFO_LOG("Invalid operation %{public}u", operation);
             status_ = I_STATUS_INVALID;
@@ -571,7 +620,9 @@ void RendererInServer::HandleOperationFlushed()
         default:
             AUDIO_WARNING_LOG("Invalid status before flusing");
     }
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
 }
 
 void RendererInServer::HandleOperationStopped(RendererStage stage)
@@ -1274,7 +1325,9 @@ int32_t RendererInServer::StartInner()
     enterStandbyTime_ = 0;
 
     dualToneStreamInStart();
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
     return SUCCESS;
 }
 
@@ -1484,7 +1537,9 @@ int32_t RendererInServer::Drain(bool stopFlag)
     }
     DrainAudioBuffer();
     drainedTime_ = ClockTime::GetCurNano();
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId);
+    bool hasDdl = AudioResourceService::GetInstance()->IsProcessInWorkgroup(processConfig_.appInfo.appPid);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_, processConfig_.appInfo.appTokenId,
+        processConfig_.appInfo.appPid, processConfig_.rendererInfo.originalFlag, hasDdl);
     int ret = stream_->Drain(stopFlag);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Drain stream failed, reason: %{public}d", ret);
     {
@@ -2121,6 +2176,7 @@ void RendererInServer::HandleOffloadStream(const int32_t captureId, const Captur
 int32_t RendererInServer::SetOffloadMode(int32_t state, bool isAppBack)
 {
     AUDIO_INFO_LOG("SetOffloadMode, status: %{public}u", status_.load());
+    offloadStatePolicy_.store(isAppBack ? OFFLOAD_INACTIVE_BACKGROUND : OFFLOAD_ACTIVE_FOREGROUND);
     int32_t ret = stream_->SetOffloadMode(state, isAppBack);
     {
         std::lock_guard<std::mutex> lock(dupMutex_);
@@ -2142,6 +2198,8 @@ int32_t RendererInServer::SetOffloadMode(int32_t state, bool isAppBack)
 int32_t RendererInServer::UnsetOffloadMode()
 {
     AUDIO_INFO_LOG("UnsetOffloadMode, status: %{public}u", status_.load());
+    offloadStatePolicy_.store(OFFLOAD_DEFAULT);
+    offloadStandby_ = 0;
     int32_t ret = stream_->UnsetOffloadMode();
 
     for (auto &softInfo : softLinkInfos_) {

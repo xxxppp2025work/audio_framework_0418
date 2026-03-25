@@ -1172,6 +1172,26 @@ int32_t AudioStreamCollector::UpdateStreamState(int32_t clientUid,
     return SUCCESS;
 }
 
+void AudioStreamCollector::ReportExceptionForBackMute(uint32_t sessionId, uint32_t usage, int32_t uid,
+    bool hasSession, bool hasBackTask)
+{
+    CHECK_AND_RETURN_LOG(!hasSession && !hasBackTask,
+        "skip report, hasSession:%{public}d hasBackTask:%{public}d", hasSession, hasBackTask);
+    std::string appName = AppBundleManager::GetBundleNameFromUid(uid);
+    AUDIO_WARNING_LOG("mute stream: %{public}u usage: %{public}u app: %{public}s uid: %{public}d "
+        "hasSession:%{public}d hasBackTask:%{public}d", sessionId, usage, appName, uid, hasSession, hasBackTask);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", usage);
+    bean->Add("TYPE", TYPE_BACKGROUND_PLAYBACK);
+    bean->Add("HAS_SESSION", static_cast<int32_t>(hasSession));
+    bean->Add("HAS_BACK_TASK", static_cast<int32_t>(hasBackTask));
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 void AudioStreamCollector::HandleAppStateChange(int32_t uid, int32_t pid, bool mute, bool &notifyMute, bool hasBackTask)
 {
     if (VolumeUtils::IsPCVolumeEnable()) {
@@ -1195,6 +1215,7 @@ void AudioStreamCollector::HandleAppStateChange(int32_t uid, int32_t pid, bool m
             setStateEvent.streamSetState = StreamSetState::STREAM_PAUSE;
             setStateEvent.streamUsage = changeInfo->rendererInfo.streamUsage;
             if (mute && !changeInfo->backMute) {
+                ReportExceptionForBackMute(changeInfo->sessionId, setStateEvent.streamUsage, uid, false, hasBackTask);
                 AUDIO_INFO_LOG("Mute the stream in uid=%{public}d", uid);
                 setStateEvent.streamSetState = StreamSetState::STREAM_MUTE;
                 callback->MuteStreamImpl(setStateEvent);

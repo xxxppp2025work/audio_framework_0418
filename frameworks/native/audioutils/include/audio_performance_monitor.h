@@ -46,6 +46,17 @@ enum DetectEvent : uint8_t {
     SILENCE_EVENT = 1,
 };
 
+enum JankPlaybackReason : uint8_t {
+    REASON_PLAYBACK_JANK_DEFAULT = 1 << 0,
+    REASON_PLAYBACK_JANK_OVERTIME = 1 << 1,
+    REASON_PLAYBACK_JANK_SILENCE = 1 << 2,
+    REASON_PLAYBACK_JANK_BACKGROUND = 1 << 3,
+    REASON_PLAYBACK_JANK_NO_DDL = 1 << 4,
+    REASON_PLAYBACK_JANK_ARKTS_MAINTHREAD = 1 << 5,
+    REASON_PLAYBACK_JANK_WRITE_CALLBACK_LONG = 1 << 6,
+    REASON_PLAYBACK_JANK_RENDERER_FLAG = 1 << 7,
+};
+
 enum AdapterType : uint8_t {
     ADAPTER_TYPE_UNKNOWN = 0,
     ADAPTER_TYPE_PRIMARY = 1,
@@ -66,6 +77,9 @@ struct FrameRecordInfo {
     AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
     uint32_t tokenId = 0;
     bool isRunning = false;
+    int32_t appPid = -1;
+    uint32_t rendererFlag = 0;
+    bool hasDdl = false;
 };
 
 class AudioPerformanceMonitor {
@@ -74,7 +88,8 @@ public:
 
     // silence Monitor records if server gets valid data from client
     void RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType, uint32_t uid);
-    void StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId);
+    void StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId, int32_t appPid = -1, uint32_t rendererFlag = 0,
+        bool hasDdl = false);
     void PauseSilenceMonitor(uint32_t sessionId);
     void DeleteSilenceMonitor(uint32_t sessionId);
 
@@ -95,6 +110,8 @@ private:
     void ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType, AdapterType adapterType,
         uint32_t uid = 0, uint32_t sessionId = 0);
     std::string GetRunningHapNames(AdapterType adapterType);
+    uint8_t GetJankReason(DetectEvent reasonCode, uint32_t sessionId, AdapterType adapterType);
+    bool IsAppBackgroundByPid(int32_t appPid);
     void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId);
     int64_t silenceLastReportTime_ = -1;
     int64_t overTimeLastReportTime_ = -1;

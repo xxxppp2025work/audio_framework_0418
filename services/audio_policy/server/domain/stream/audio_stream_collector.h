@@ -29,7 +29,8 @@ inline const std::vector<StreamUsage> BACKGROUND_MUTE_STREAM_USAGE {
     STREAM_USAGE_MUSIC,
     STREAM_USAGE_MOVIE,
     STREAM_USAGE_GAME,
-    STREAM_USAGE_AUDIOBOOK
+    STREAM_USAGE_AUDIOBOOK,
+    STREAM_USAGE_NAVIGATION
 };
 
 struct StartStreamInfo {
@@ -69,6 +70,8 @@ public:
     void RegisteredTrackerClientDied(int32_t uid, int32_t pid);
     int32_t UpdateStreamState(int32_t clientUid, StreamSetStateEventInternal &streamSetStateEventInternal);
     void HandleAppStateChange(int32_t uid, int32_t pid, bool mute, bool &notifyMute, bool hasBackTask);
+    void ReportExceptionForBackMute(uint32_t sessionId, uint32_t usage, int32_t uid,
+        bool hasSession, bool hasBackTask);
     void HandleKaraokeAppToBack(int32_t uid, int32_t pid);
     void HandleForegroundUnmute(int32_t uid, int32_t pid);
     void HandleFreezeStateChange(int32_t pid, bool mute, bool hasSession);

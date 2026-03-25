@@ -250,6 +250,8 @@ private:
     void MarkStaticFadeIn();
     void HandleIsWriteFirst(bool isWriteFirst);
     void HandleStreamUnderrun();
+    void HandleOffloadStateUpdate();
+    void ReportExceptionForOffload();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -259,6 +261,8 @@ private:
     mutable int64_t volumeDataCount_ = 0;
     std::atomic<IStatus> status_ = I_STATUS_IDLE;
     bool offloadEnable_ = false;
+    std::atomic<AudioOffloadType> offloadStatePolicy_ = OFFLOAD_DEFAULT;
+    uint32_t offloadStandby_ = 0;
     std::atomic<bool> standByEnable_ = false;
     std::atomic<bool> muteFlag_ = false;
 

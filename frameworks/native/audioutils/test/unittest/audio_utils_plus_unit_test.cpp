@@ -794,6 +794,63 @@ HWTEST(AudioUtilsPlusUnitTest, ReportEvent_001, TestSize.Level4)
 }
 
 /**
+* @tc.name  : Test StartSilenceMonitor with extended context
+* @tc.type  : FUNC
+* @tc.number: StartSilenceMonitor_002
+* @tc.desc  : verify appPid/rendererFlag/hasDdl are stored
+*/
+HWTEST(AudioUtilsPlusUnitTest, StartSilenceMonitor_002, TestSize.Level3)
+{
+    uint32_t sessionId = 222221;
+    uint32_t tokenId = 200001;
+    int32_t appPid = 12345;
+    uint32_t rendererFlag = 7;
+    bool hasDdl = true;
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId, appPid, rendererFlag, hasDdl);
+
+    EXPECT_EQ(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].appPid, appPid);
+    EXPECT_EQ(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].rendererFlag, rendererFlag);
+    EXPECT_EQ(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].hasDdl, hasDdl);
+}
+
+/**
+* @tc.name  : Test GetJankReason for overtime without active session
+* @tc.type  : FUNC
+* @tc.number: GetJankReason_001
+* @tc.desc  : should include default/overtime/write-callback-long only
+*/
+HWTEST(AudioUtilsPlusUnitTest, GetJankReason_001, TestSize.Level3)
+{
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    uint8_t reason = AudioPerformanceMonitor::GetInstance().GetJankReason(
+        OVERTIME_EVENT, 0, ADAPTER_TYPE_PRIMARY);
+    uint8_t expected = REASON_PLAYBACK_JANK_DEFAULT |
+        REASON_PLAYBACK_JANK_OVERTIME | REASON_PLAYBACK_JANK_WRITE_CALLBACK_LONG;
+    EXPECT_EQ(reason, expected);
+}
+
+/**
+* @tc.name  : Test GetJankReason for silence with no DDL and renderer flag
+* @tc.type  : FUNC
+* @tc.number: GetJankReason_002
+* @tc.desc  : should include no-ddl/arkts-mainthread/renderer-flag bits
+*/
+HWTEST(AudioUtilsPlusUnitTest, GetJankReason_002, TestSize.Level3)
+{
+    uint32_t sessionId = 222222;
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    // appPid = -1 forces IsAppBackgroundByPid false branch.
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, 0, -1, 1, false);
+    uint8_t reason = AudioPerformanceMonitor::GetInstance().GetJankReason(
+        SILENCE_EVENT, sessionId, ADAPTER_TYPE_UNKNOWN);
+    uint8_t expected = REASON_PLAYBACK_JANK_DEFAULT | REASON_PLAYBACK_JANK_SILENCE |
+        REASON_PLAYBACK_JANK_NO_DDL | REASON_PLAYBACK_JANK_ARKTS_MAINTHREAD |
+        REASON_PLAYBACK_JANK_RENDERER_FLAG;
+    EXPECT_EQ(reason, expected);
+}
+
+/**
 * @tc.name  : Test GetStreamUsageByVolumeTypeForFetchDevice
 * @tc.type  : FUNC
 * @tc.number: GetStreamUsageByVolumeTypeForFetchDevice
