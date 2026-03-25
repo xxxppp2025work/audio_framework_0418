@@ -258,31 +258,13 @@ void AudioPolicyServerSetVolumeInternalByKeyEventFuzzTest()
     audioPolicyServer->SetVolumeInternalByKeyEvent(streamInFocus, zoneId, keyType);
 }
 
-void AudioPolicyServerSubscribeSafeVolumeEventFuzzTest()
-{
-    auto audioPolicyServer = GetServerPtr();
-    CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    AudioStreamType streamInFocus = AudioStreamType::STREAM_ALL;
-    int32_t zoneId = GetData<int32_t>();
-    int32_t keyType = GetData<int32_t>();
-    audioPolicyServer->SubscribeSafeVolumeEvent();
-}
-
-void AudioPolicyServerIsVolumeTypeValidFuzzTest()
-{
-    auto audioPolicyServer = GetServerPtr();
-    CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    AudioStreamType streamInFocus = AudioStreamType::STREAM_ALL;
-    audioPolicyServer->IsVolumeTypeValid(streamInFocus);
-}
-
 void AudioPolicyServerIsVolumeLevelValidFuzzTest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
     AudioStreamType streamInFocus = AudioStreamType::STREAM_ALL;
     int32_t volumeLevel = GetData<int32_t>();
-    audioPolicyServer->IsVolumeLevelValid(streamInFocus, volumeLevel);
+    audioPolicyServer->audioVolumeManager_.IsVolumeLevelValid(streamInFocus, volumeLevel);
 }
 
 void AudioPolicyServerIsRingerModeValidFuzzTest()
@@ -415,13 +397,13 @@ void AudioPolicyServerGetSystemVolumeLevelInternalFuzzTest()
     audioPolicyServer->GetSystemVolumeLevelInternal(streamInFocus, zoneId);
 }
 
-void AudioPolicyServerGetAppVolumeLevelInternalFuzzTest()
+void AudioPolicyServerGetSelfAppVolumeLevelInternalFuzzTest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
     int32_t appUid = GetData<int32_t>();
     int32_t volumeLevel = GetData<int32_t>();
-    audioPolicyServer->GetAppVolumeLevelInternal(appUid, volumeLevel);
+    audioPolicyServer->GetSelfAppVolumeLevelInternal(appUid, volumeLevel);
 }
 
 void AudioPolicyServerSetLowPowerVolumeFuzzTest()
@@ -559,17 +541,17 @@ void AudioPolicyServerSetSelfAppVolumeLevelFuzztest()
     audioPolicyServer->SetSelfAppVolumeLevel(volumeLevel, volumeFlag);
 }
 
-void AudioPolicyServerSetAppVolumeLevelInternalFuzztest()
+void AudioPolicyServerSetSelfAppVolumeLevelInternalFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
     bool isUpdateUi = GetData<bool>();
-    bool muted = GetData<bool>();
+    int32_t volumeLevel = GetData<int32_t>();
     int32_t appUid = GetData<int32_t>();
-    audioPolicyServer->SetAppVolumeLevelInternal(appUid, muted, isUpdateUi);
+    audioPolicyServer->SetSelfAppVolumeLevelInternal(appUid, volumeLevel, isUpdateUi);
 }
 
-void AudioPolicyServerSetSystemVolumeLevelInternalFuzztest()
+void AudioPolicyServerSetSystemVolumeLevelWithOptionFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
@@ -578,7 +560,7 @@ void AudioPolicyServerSetSystemVolumeLevelInternalFuzztest()
     int32_t volumeLevel = 0;
     int32_t zoneId = GetData<int32_t>();
     VolumeUpdateOption info = { isUpdateUi };
-    audioPolicyServer->SetSystemVolumeLevelInternal(streamType, volumeLevel, zoneId, info);
+    audioPolicyServer->audioVolumeManager_.SetSystemVolumeLevelWithOption(streamType, volumeLevel, zoneId, info);
 }
 
 void AudioPolicyServerSetSystemVolumeLevelWithDeviceInternalFuzztest()
@@ -612,31 +594,21 @@ void AudioPolicyServerUpdateMuteStateAccordingToVolLevelFuzztest()
     int32_t volumeLevel = 0;
     bool mute = false;
     VolInfoForUpdateMute muteInfo = { streamType, volumeLevel, mute, zoneId };
-    audioPolicyServer->UpdateMuteStateAccordingToVolLevel(muteInfo, isUpdateUi);
+    audioPolicyServer->audioVolumeManager_.UpdateMuteStateAccordingToVolLevel(muteInfo, isUpdateUi);
     volumeLevel = 1;
     mute = true;
     VolInfoForUpdateMute unmuteInfo = { streamType, volumeLevel, mute, zoneId };
-    audioPolicyServer->UpdateMuteStateAccordingToVolLevel(unmuteInfo, isUpdateUi);
+    audioPolicyServer->audioVolumeManager_.UpdateMuteStateAccordingToVolLevel(unmuteInfo, isUpdateUi);
 }
 
 void AudioPolicyServerProcUpdateRingerModeFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    audioPolicyServer->supportVibrator_ = true;
-    audioPolicyServer->ProcUpdateRingerMode();
-    audioPolicyServer->supportVibrator_ = false;
-    audioPolicyServer->ProcUpdateRingerMode();
-}
-
-void AudioPolicyServerSetAppSingleStreamVolumeFuzztest()
-{
-    auto audioPolicyServer = GetServerPtr();
-    CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    int32_t volumeLevel = GetData<int32_t>();
-    bool isUpdateUi = GetData<bool>();
-    int32_t appUid = GetData<int32_t>();
-    audioPolicyServer->SetAppSingleStreamVolume(appUid, volumeLevel, isUpdateUi);
+    audioPolicyServer->audioVolumeManager_.supportVibrator_ = true;
+    audioPolicyServer->audioVolumeManager_.ProcUpdateRingerMode();
+    audioPolicyServer->audioVolumeManager_.supportVibrator_ = false;
+    audioPolicyServer->audioVolumeManager_.ProcUpdateRingerMode();
 }
 
 void AudioPolicyServerSetSingleStreamVolumeFuzztest()
@@ -648,8 +620,8 @@ void AudioPolicyServerSetSingleStreamVolumeFuzztest()
     bool mute = GetData<bool>();
     int32_t zoneId = GetData<int32_t>();
     VolumeUpdateOption option{isUpdateUi, mute, zoneId};
-    audioPolicyServer->SetSingleStreamVolume(AudioStreamType::STREAM_RING, volumeLevel, option);
-    audioPolicyServer->SetSingleStreamVolume(AudioStreamType::STREAM_VOICE_ASSISTANT, volumeLevel,
+    audioPolicyServer->audioVolumeManager_.SetSingleStreamVolume(AudioStreamType::STREAM_RING, volumeLevel, option);
+    audioPolicyServer->audioVolumeManager_.SetSingleStreamVolume(AudioStreamType::STREAM_VOICE_ASSISTANT, volumeLevel,
         option);
 }
 
@@ -1566,7 +1538,8 @@ void AudioPolicyServerEnableSystemVolumeProxyFuzzTest()
     int32_t zoneId = 0;
     server->CreateAudioZone(zoneName, context, zoneId, 0);
     bool enable = GetData<bool>();
-    server->EnableSystemVolumeProxy(zoneId, enable);
+    DeviceType deviceType = GetData<DeviceType>();
+    server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     server->ReleaseAudioZone(zoneId);
 }
 
@@ -2085,8 +2058,6 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerTriggerMuteCheckFuzzTest,
     AudioPolicyServerProcessVolumeKeyEventsFuzzTest,
     AudioPolicyServerSetVolumeInternalByKeyEventFuzzTest,
-    AudioPolicyServerSubscribeSafeVolumeEventFuzzTest,
-    AudioPolicyServerIsVolumeTypeValidFuzzTest,
     AudioPolicyServerIsVolumeLevelValidFuzzTest,
     AudioPolicyServerIsRingerModeValidFuzzTest,
     AudioPolicyServerSubscribeOsAccountChangeEventsFuzzTest,
@@ -2103,7 +2074,7 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerGetSystemVolumeLevelFuzzTest,
     AudioPolicyServerGetSystemVolumeLevelNoMuteStateFuzzTest,
     AudioPolicyServerGetSystemVolumeLevelInternalFuzzTest,
-    AudioPolicyServerGetAppVolumeLevelInternalFuzzTest,
+    AudioPolicyServerGetSelfAppVolumeLevelInternalFuzzTest,
     AudioPolicyServerSetLowPowerVolumeFuzzTest,
     AudioPolicyServerGetLowPowerVolumeFuzzTest,
     AudioPolicyServerGetSingleStreamVolumeFuzzTest,
@@ -2118,13 +2089,12 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerProcUpdateRingerModeForMuteFuzzTest,
     AudioPolicyServerGetSystemVolumeDbFuzzTest,
     AudioPolicyServerSetSelfAppVolumeLevelFuzztest,
-    AudioPolicyServerSetAppVolumeLevelInternalFuzztest,
-    AudioPolicyServerSetSystemVolumeLevelInternalFuzztest,
+    AudioPolicyServerSetSelfAppVolumeLevelInternalFuzztest,
+    AudioPolicyServerSetSystemVolumeLevelWithOptionFuzztest,
     AudioPolicyServerSetSystemVolumeLevelWithDeviceInternalFuzztest,
     AudioPolicyServerSendVolumeKeyEventCbWithUpdateUiOrNotFuzztest,
     AudioPolicyServerUpdateMuteStateAccordingToVolLevelFuzztest,
     AudioPolicyServerProcUpdateRingerModeFuzztest,
-    AudioPolicyServerSetAppSingleStreamVolumeFuzztest,
     AudioPolicyServerSetSingleStreamVolumeFuzztest,
     AudioPolicyServerSetSingleStreamVolumeWithDeviceFuzztest,
     AudioPolicyServerGetStreamMuteFuzztest,

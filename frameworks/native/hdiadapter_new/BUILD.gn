@@ -122,7 +122,7 @@ ohos_shared_library("hdiadapter_new") {
       "source/remote_fast_audio_capture_source.cpp",
     ]
     external_deps +=
-        [ "drivers_interface_distributed_audio:libdaudio_proxy_1.0" ]
+        [ "drivers_interface_distributed_audio:libdaudio_proxy_2.0" ]
     defines += [ "FEATURE_DISTRIBUTE_AUDIO" ]
   }
   if (use_libfuzzer || use_clang_coverage) {
@@ -136,7 +136,10 @@ ohos_shared_library("hdiadapter_new") {
   if(!audio_framework_feature_new_engine_flag) {
     defines += [ "SUPPORT_OLD_ENGINE" ]
   }
-
+  if (audio_framework_feature_multi_bus) {
+    defines += [ "MULTI_BUS_ENABLE" ]
+  }
+  
   part_name = "audio_framework"
   subsystem_name = "multimedia"
   version_script = "libhdiadapter_new.versionscript"
@@ -244,7 +247,7 @@ ohos_unittest("hdiadapter_unit_test") {
       "test/unittest/source/remote_audio_capture_source_unit_test.cpp",
       "test/unittest/source/remote_fast_audio_capture_source_unit_test.cpp",
     ]
-    external_deps += [ "drivers_interface_distributed_audio:libdaudio_proxy_1.0" ]
+    external_deps += [ "drivers_interface_distributed_audio:libdaudio_proxy_2.0" ]
     defines += [ "FEATURE_DISTRIBUTE_AUDIO" ]
   }
 

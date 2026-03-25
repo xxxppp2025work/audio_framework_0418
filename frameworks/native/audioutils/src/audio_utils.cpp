@@ -62,7 +62,10 @@ const int32_t SIGNAL_DATA_SIZE = 96;
 const size_t TIME_TEXT_LENGTH = 32;
 const size_t DATE_LENGTH = 17;
 static uint32_t g_sessionToMock = 0;
+<<<<<<< HEAD
 constexpr int32_t ROOT_UID = 0;
+=======
+>>>>>>> upstream/master
 constexpr int32_t UID_MEDIA = 1013;
 constexpr int32_t UID_AUDIO = 1041;
 constexpr int32_t UID_AUDIO_BROKER = 5557;
@@ -541,17 +544,17 @@ bool PermissionUtil::VerifyBluetoothPermission()
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     // root user case for auto test
     if (callingUid == ROOT_UID) {
-            return true;
+        return true;
     }
 #endif
     uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
-     
-    WatchTimeout guard("VerifyBluetooth");
+
     int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, "ohos.permission.USE_BLUETOOTH");
     CHECK_AND_RETURN_RET(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED, false);
-    
+
     return true;
 }
+
 bool PermissionUtil::VerifySystemPermission()
 {
     auto tokenId = IPCSkeleton::GetCallingTokenID();
@@ -569,6 +572,32 @@ bool PermissionUtil::VerifySystemPermission()
 
 bool PermissionUtil::VerifyPermission(const std::string &permissionName, uint32_t tokenId)
 {
+    int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, permissionName);
+    CHECK_AND_RETURN_RET_LOG(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED,
+        false, "Permission denied [%{public}s]", permissionName.c_str());
+
+    return true;
+}
+
+bool PermissionUtil::VerifyGeneralPermission(const std::string &permissionName, uint32_t tokenId, bool isRecording)
+{
+    AUDIO_DEBUG_LOG("Verify permission [%{public}s]", permissionName.c_str());
+
+    uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
+    if (callingUid == UID_AUDIO) {
+        return true;
+    }
+
+    if (!isRecording) {
+#ifdef AUDIO_BUILD_VARIANT_ROOT
+        // root user case for auto test
+        if (callingUid == ROOT_UID) {
+            return true;
+        }
+#endif
+        tokenId = IPCSkeleton::GetCallingTokenID();
+    }
+
     int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, permissionName);
     CHECK_AND_RETURN_RET_LOG(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED,
         false, "Permission denied [%{public}s]", permissionName.c_str());
@@ -1874,7 +1903,11 @@ std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::defaultVolumeM
     {STREAM_MOVIE, STREAM_MUSIC},
     {STREAM_GAME, STREAM_MUSIC},
     {STREAM_SPEECH, STREAM_MUSIC},
+#ifdef FEATURE_AUDIO_ZONE
+    {STREAM_NAVIGATION, STREAM_NAVIGATION},
+#else
     {STREAM_NAVIGATION, STREAM_MUSIC},
+#endif
     {STREAM_VOICE_MESSAGE, STREAM_MUSIC},
 
     {STREAM_VOICE_ASSISTANT, STREAM_VOICE_ASSISTANT},
@@ -1937,6 +1970,17 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
         STREAM_USAGE_ENFORCED_TONE,
         STREAM_USAGE_DTMF,
         STREAM_USAGE_VOICE_RINGTONE}},
+#ifdef FEATURE_AUDIO_ZONE
+    {STREAM_MUSIC, {
+        STREAM_USAGE_UNKNOWN,
+        STREAM_USAGE_MUSIC,
+        STREAM_USAGE_MOVIE,
+        STREAM_USAGE_AUDIOBOOK,
+        STREAM_USAGE_GAME,
+        STREAM_USAGE_VOICE_MESSAGE}},
+    {STREAM_NAVIGATION, {
+        STREAM_USAGE_NAVIGATION}},
+#else
     {STREAM_MUSIC, {
         STREAM_USAGE_UNKNOWN,
         STREAM_USAGE_MUSIC,
@@ -1945,6 +1989,7 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
         STREAM_USAGE_GAME,
         STREAM_USAGE_NAVIGATION,
         STREAM_USAGE_VOICE_MESSAGE}},
+#endif
     {STREAM_VOICE_ASSISTANT, {
         STREAM_USAGE_VOICE_ASSISTANT}},
     {STREAM_ALARM, {
@@ -2139,6 +2184,10 @@ std::map<AudioVolumeType, std::vector<StreamUsage>> VolumeUtils::streamToStreamU
 #ifdef MULTI_ALARM_LEVEL
     {STREAM_ANNOUNCEMENT, {STREAM_USAGE_ANNOUNCEMENT}},
     {STREAM_EMERGENCY, {STREAM_USAGE_EMERGENCY}},
+#endif
+
+#ifdef FEATURE_AUDIO_ZONE
+    {STREAM_NAVIGATION, {STREAM_USAGE_NAVIGATION}},
 #endif
 };
 

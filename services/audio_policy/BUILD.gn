@@ -73,6 +73,7 @@ config("audio_policy_public_config") {
     "server/domain/device/src/sco",
     "server/domain/device/src/sle",
     "server/domain/router",
+    "server/domain/router_context",
     "server/include/service/service",
     "server/domain/zone/include",
     "server/domain/device/include",
@@ -250,6 +251,11 @@ audio_ohos_library("audio_policy_service") {
     "server/domain/router/public_priority_router.cpp",
     "server/domain/router/stream_filter_router.cpp",
     "server/domain/router/user_select_router.cpp",
+    "server/domain/router_context/audio_device_simple_descriptor.cpp",
+    "server/domain/router_context/audio_router_follow_strategy.cpp",
+    "server/domain/router_context/audio_router_independent_strategy.cpp",
+    "server/domain/router_context/audio_router_infra.cpp",
+    "server/domain/router_context/audio_router_select_strategy.cpp",
     "server/domain/device/src/a2dp/audio_a2dp_device.cpp",
     "server/domain/pipe/src/audio_a2dp_offload_flag.cpp",
     "server/domain/pipe/src/audio_a2dp_offload_manager.cpp",
@@ -269,6 +275,7 @@ audio_ohos_library("audio_policy_service") {
     "server/domain/tone/audio_tone_manager.cpp",
     "server/domain/volume/src/audio_volume_manager.cpp",
     "server/domain/volume/src/audio_loud_volume_manager.cpp",
+    "server/domain/volume/src/audio_safe_volume_event_subscriber.cpp",
     "server/domain/device/src/a2dp/audio_a2dp_device_behavior.cpp",
     "server/domain/device/src/pnp/audio_arm_device_behavior.cpp",
     "server/domain/device/src/hearing_aid/audio_hearing_aid_device_behavior.cpp",
@@ -291,6 +298,7 @@ audio_ohos_library("audio_policy_service") {
     "server/service/service_main/src/audio_core_service_entry.cpp",
     "server/service/service_main/src/audio_core_service_private.cpp",
     "server/service/service_main/src/audio_core_service_utils.cpp",
+    "server/service/service_main/src/audio_select_interface_service.cpp",
     "server/domain/pipe/src/audio_pipe_manager.cpp",
     "server/domain/pipe/src/audio_pipe_selector.cpp",
     "server/service/service_main/src/audio_injector_policy.cpp",
@@ -304,6 +312,10 @@ audio_ohos_library("audio_policy_service") {
   if (audio_framework_feature_multi_bus) {
     defines += [ "MULTI_BUS_ENABLE" ]
     sources += [ "server/domain/pipe/src/audio_bus_selector.cpp" ]
+  }
+
+  if (audio_framework_feature_multi_zone) {
+    defines += [ "FEATURE_AUDIO_ZONE" ]
   }
 
   if (audio_framework_feature_wired_audio) {
@@ -344,6 +356,10 @@ audio_ohos_library("audio_policy_service") {
 
   if (audio_framework_feature_multi_alarm_level) {
     defines += [ "MULTI_ALARM_LEVEL" ]
+  }
+
+  if (audio_framework_feature_input_independent_routing_rule) {
+    defines += [ "INPUT_FEATURE_INDEPENDENT_MODE" ]
   }
 
   public_configs = [ ":audio_policy_public_config" ]
@@ -675,6 +691,7 @@ group("audio_policy_test_packages") {
     "server/domain/effect/test:audio_spatialization_service_extended_test",
     "server/domain/device/test:audio_active_device_new_unit_test",
     "server/domain/router/test:audio_router_unittest_packages",
+    "server/domain/router_context/test:audio_router_context_test",
     "server/domain/session/test:audio_policy_session_unit_test",
     "server/domain/volume/test:audio_volume_unittest_packages",
     "server/service/service_main/test:audio_policy_dump_unit_test",
@@ -873,6 +890,10 @@ ohos_shared_library("audio_manager_client") {
   defines = []
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
+  }
+
+  if (audio_framework_feature_multi_zone) {
+    defines += [ "FEATURE_AUDIO_ZONE" ]
   }
 
   cflags = [ "-Os" ]

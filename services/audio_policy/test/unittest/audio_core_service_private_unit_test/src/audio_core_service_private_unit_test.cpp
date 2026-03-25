@@ -16,8 +16,11 @@
 #include "audio_core_service_private_unit_test.h"
 #include "hisysevent.h"
 #include "audio_utils.h"
+#include "mock_audio_arm_device_behavior.h"
+#include "audio_device_factory.h"
 
 using namespace testing::ext;
+using namespace testing;
 
 namespace OHOS {
 namespace AudioStandard {
@@ -2653,6 +2656,48 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_126, TestSize.Leve
 
 /**
  * @tc.name  : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_127
+ * @tc.desc  : Test AudioCoreService::OpenNewAudioPortAndRoute()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_127, TestSize.Level1)
+{
+    uint32_t sessionIDTest = 100;
+ 
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    AudioStreamInfo audioStreamInfo = {};
+    audioStreamInfo.samplingRate =  AudioSamplingRate::SAMPLE_RATE_48000;
+    audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    audioStreamInfo.channels = AudioChannel::STEREO;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    ASSERT_NE(pipeInfo, nullptr);
+    auto audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(audioStreamDescriptor, nullptr);
+    audioStreamDescriptor->streamInfo_ = audioStreamInfo;
+    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
+    pipeInfo->moduleInfo_.name = BLUETOOTH_MIC;
+ 
+    auto audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(audioStreamDescriptor, nullptr);
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    pipeInfo->streamDescriptors_[0]->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+ 
+    AudioDeviceDescriptor curDesc(DeviceType::DEVICE_TYPE_MIC, DeviceRole::INPUT_DEVICE);
+    audioCoreService->audioActiveDevice_.SetCurrentInputDevice(curDesc);
+    uint32_t paIndex = 0;
+    auto ret = audioCoreService->OpenNewAudioPortAndRoute(pipeInfo, paIndex);
+    EXPECT_NE(ret, sessionIDTest);
+ 
+    AudioDeviceDescriptor curDesc1(DeviceType::DEVICE_TYPE_ACCESSORY, DeviceRole::INPUT_DEVICE);
+    audioCoreService->audioActiveDevice_.SetCurrentInputDevice(curDesc1);
+    ret = audioCoreService->OpenNewAudioPortAndRoute(pipeInfo, paIndex);
+    EXPECT_NE(ret, sessionIDTest);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
  * @tc.number: IsRingerOrAlarmerDualDevicesRange_001.
  * @tc.desc  : Test IsRingerOrAlarmerDualDevicesRange.
  */
@@ -2749,6 +2794,14 @@ HWTEST_F(AudioCoreServicePrivateTest, ActivateInputDevice_001, TestSize.Level4)
         DeviceRole::INPUT_DEVICE);
     EXPECT_NE(deviceDesc, nullptr);
     streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
 
     auto result = audioCoreService->ActivateInputDevice(streamDesc);
     ASSERT_EQ(result, SUCCESS);
@@ -3410,12 +3463,25 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndUpdateHearingAidCall_001, TestSize
  */
 HWTEST_F(AudioCoreServicePrivateTest, ActivateOutputDevice_001, TestSize.Level1)
 {
+    auto audioCoreService = std::make_shared<AudioCoreService>();
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    newDeviceDesc->deviceType_ = DEVICE_TYPE_HEARING_AID;
+    newDeviceDesc->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    newDeviceDesc->deviceId_ = 1;
+    newDeviceDesc->deviceName_ = "usb_arm_headset";
+
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
-    auto audioCoreService = std::make_shared<AudioCoreService>();
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
+
     int32_t ret = audioCoreService->ActivateOutputDevice(streamDesc);
+    ASSERT_NE(audioCoreService, nullptr);
     ASSERT_EQ(ret, SUCCESS);
 }
 

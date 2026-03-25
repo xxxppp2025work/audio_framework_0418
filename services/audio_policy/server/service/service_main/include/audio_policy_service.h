@@ -73,6 +73,7 @@
 #include "audio_global_config_manager.h"
 #include "sle_audio_device_manager.h"
 #include "va_device_manager.h"
+#include "audio_pipe_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -167,6 +168,8 @@ public:
     // override for IPolicyProvider
     int32_t GetProcessDeviceInfo(const AudioProcessConfig &config, bool lockFlag, AudioDeviceDescriptor &deviceInfo);
 
+    int32_t GetRealUid(const AudioProcessConfig &config);
+
     int32_t GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName);
 
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
@@ -182,7 +185,7 @@ public:
     void RegisterRemoteDevStatusCallback();
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredInputDeviceDescriptors(
-        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID);
+        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredOutputDeviceDescInner(
         AudioRendererInfo &rendererInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);
@@ -238,8 +241,6 @@ public:
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
 
 
-    void OnReceiveEvent(const EventFwk::CommonEventData &eventData);
-    void SubscribeSafeVolumeEvent();
     int32_t NotifyCapturerRemoved(uint64_t sessionId);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -284,7 +285,8 @@ private:
         audioDeviceLock_(AudioDeviceLock::GetInstance()),
         audioDeviceStatus_(AudioDeviceStatus::GetInstance()),
         sleAudioDeviceManager_(SleAudioDeviceManager::GetInstance()),
-        vaDeviceManager_(VADeviceManager::GetInstance())
+        vaDeviceManager_(VADeviceManager::GetInstance()),
+        pipeManager_(AudioPipeManager::GetPipeManager())
     {
         deviceStatusListener_ = std::make_unique<DeviceStatusListener>(*this);
     }
@@ -414,19 +416,9 @@ private:
     AudioDeviceStatus& audioDeviceStatus_;
     SleAudioDeviceManager& sleAudioDeviceManager_;
     VADeviceManager& vaDeviceManager_;
+    std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
 };
 
-class SafeVolumeEventSubscriber : public EventFwk::CommonEventSubscriber {
-public:
-    explicit SafeVolumeEventSubscriber(const EventFwk::CommonEventSubscribeInfo &subscribeInfo,
-        std::function<void(const EventFwk::CommonEventData&)> receiver)
-        : EventFwk::CommonEventSubscriber(subscribeInfo), eventReceiver_(receiver) {}
-    ~SafeVolumeEventSubscriber() {}
-    void OnReceiveEvent(const EventFwk::CommonEventData &eventData) override;
-private:
-    SafeVolumeEventSubscriber() = default;
-    std::function<void(const EventFwk::CommonEventData&)> eventReceiver_;
-};
 } // namespace AudioStandard
 } // namespace OHOS
 

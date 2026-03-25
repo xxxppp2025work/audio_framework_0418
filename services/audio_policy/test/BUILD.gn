@@ -3572,6 +3572,7 @@ ohos_unittest("volume_data_maintainer_unit_test") {
   include_dirs = [
     "../../audio_policy/server/infra/datashare/include",
     "./unittest/volume_data_maintainer_unit_test/include",
+    "../../audio_policy/server/include",
   ]
 
   use_exceptions = true
@@ -3633,6 +3634,7 @@ ohos_unittest("volume_data_maintainer_unit_test") {
   deps = [
     "../../../frameworks/native/bluetoothclient:audio_bluetooth_client",
     "../../audio_policy:audio_policy_service_static",
+    "../../audio_service/idl:audio_framework_interface",
   ]
 
   if (bluetooth_part_enable == true) {
@@ -4244,6 +4246,10 @@ ohos_unittest("audio_volume_manager_unit_test") {
   ]
 
   defines = [ "BLUETOOTH_ENABLE" ]
+  if (audio_framework_feature_input) {
+    defines += [ "FEATURE_MULTIMODALINPUT_INPUT" ]
+    external_deps += [ "input:libmmi-client" ]
+  }
 }
 
 ohos_unittest("audio_volume_manager_ext_unit_test") {
@@ -4536,6 +4542,12 @@ ohos_unittest("audio_adapter_manager_ext_unit_test") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
+
+  defines = []
+  if (audio_framework_feature_input) {
+    defines += [ "FEATURE_MULTIMODALINPUT_INPUT" ]
+    external_deps += [ "input:libmmi-client" ]
+  }
 }
 
 ohos_unittest("audio_pipe_selector_unit_test") {
