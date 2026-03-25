@@ -1,3 +1,75 @@
+
+
+
+Line 15632: 03-23 22:35:00.217  1774 32314 I C02B82/media_service/AudioCapturer: StreamClientState for Capturer::Release. id 100038
+	Line 15633: 03-23 22:35:00.217   903   905 I C02B87/audio_server/AudioInterruptService: [DeactivateAudioInterrupt]sessionId: 100038 pid: 32188 streamType: -1 usage: 0 source: 0
+	Line 15634: 03-23 22:35:00.217   903   905 W C02B87/audio_server/AudioSessionService: [IsAudioSessionActivated]The audio seesion of pid 32188 is not found!
+	Line 15635: 03-23 22:35:00.217   903   905 I C02B8B/audio_server/AudioInterruptDfxCollector: [FlushDfxMsg]FlushDfxMsg..., index=100038, appUid=20020085, size=3
+	Line 15636: 03-23 22:35:00.218   903   905 I C02B86/audio_server/AudioService: [RemoveCapturer]Capturer: 100038 will be removed.
+	Line 15637: 03-23 22:35:00.218   903   905 W C02B86/audio_server/AudioService: [RemoveIdFromMuteControlSet]Session id 100038 not in the set
+	Line 15638: 03-23 22:35:00.218   903   905 I C02B86/audio_server/CapturerInServer: [Release]Start release capturer
+	Line 15639: 03-23 22:35:00.218   903   905 I C02B83/audio_server/AudioStreamMonitor: [DeleteCheckForMonitor]Find checker and delete, sessionId = 100038
+	Line 15640: 03-23 22:35:00.218   903   905 I C02B83/audio_server/AudioStreamMonitor: [DeleteCheckForMonitor]Can not find checker, sessionId = 100038
+	Line 15641: 03-23 22:35:00.218   903   905 I C02B88/audio_server/HpaeCapturerStreamImpl: [Release][100038] Enter
+	Line 15642: 03-23 22:35:00.218   903   905 I C02B88/audio_server/HpaeAdapterManager: [ReleaseCapturer]Release the last stream
+	Line 15643: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioCoreServiceEntry: [UpdateSessionOperation]withlock sessionId 100038, operation OPERATION_RELEASE, msg MSG_DEFAULT
+	Line 15644: 03-23 22:35:00.218   903  1253 I C02B88/audio_server/HpaeManager: [operator()]DestroyStream streamClassType 1, sessionId 100038
+	Line 15645: 03-23 22:35:00.218   903   905 I C02B87/audio_server/AudioUsrSelectManager: [UpdateRecordDeviceInfo]UpdateRecordDeviceInfo updateType:5
+	Line 15646: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeCapturerManager: [DeleteOutputSession]delete output node:100038, source name:primary
+	Line 15647: 03-23 22:35:00.218   903   905 I C02B84/audio_server/AudioPipeManager: [RemoveClient]Cur pipe list size 2, sessionId 100038
+	Line 15648: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeSourceOutputNode nodeId:269
+	Line 15649: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioCoreServicePrivate: [DeleteSessionId]DeleteSessionId: 100038
+	Line 15650: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Remove node 269 success
+	Line 15651: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioCoreService: [ReloadCaptureSession]prepare reload session: 100038 with operation: 3
+	Line 15652: 03-23 22:35:00.218   903   905 E C02B8B/audio_server/AudioCoreService: [ReloadCaptureSession]The session of 100038 is special or no stream, no need reload.
+	Line 15653: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceProcessCluster: [GetOutputPort]sourceOutput:[1_48000_2_1_0] mixerNode:[1_48000_2_1_0]
+	Line 15654: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceProcessCluster: [GetOutputPort]Config of sourceOutputNode is same with capture mixerNode
+	Line 15655: 03-23 22:35:00.218   903   905 W C02B86/audio_server/CapturerInServer: [TurnOffMicIndicator]MicIndicator:already off, Stream:100038
+	Line 15656: 03-23 22:35:00.218   903 28202 E C02B88/audio_server/HpaeSourceOutputNode: [DisConnectWithInfo]100038 has disconnected with preNode
+	Line 15657: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceInputCluster: [GetOutputPort]sourceinput:[1_48000_2_1_0] preNodeKey:[1_48000_2_1_0]
+	Line 15658: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceInputCluster: [GetOutputPort]sourceInputNode is same as preNode
+	Line 15659: 03-23 22:35:00.218   903 28202 E C02B85/audio_server/HpaeMixerNode: [DisConnectWithInfo]HpaeMixerNode[272] has disconnected with preNode
+	Line 15660: 03-23 22:35:00.218   903 28202 E C02B88/audio_server/HpaeSourceProcessCluster: [CaptureEffectRelease]captureEffectNode_ is nullptr
+	Line 15661: 03-23 22:35:00.218   903 28202 E C02B88/audio_server/HpaeCapturerManager: [CaptureEffectRelease]sceneType[21] release failed
+	Line 15662: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceProcessCluster: [~HpaeSourceProcessCluster]NodeId: 270 NodeName: HpaeSourceProcessCluster destructed.
+	Line 15663: 03-23 22:35:00.218   903 28202 I C02B85/audio_server/HpaeMixerNode: [~HpaeMixerNode]NodeId: 272 NodeName: hpaeMixerNode destructed.
+	Line 15664: 03-23 22:35:00.218   903 31036 I C02B8B/audio_server/AudioCoreService: [OnCapturerSessionRemoved]sessionid:100038
+	Line 15665: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeMixerNode nodeId:272
+	Line 15666: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Remove node 272 success
+	Line 15667: 03-23 22:35:00.218   903 31036 I C02B8B/audio_server/AudioCoreService: [OnCapturerSessionRemoved]Sessionid:100038 not added, directly placed into capturerSessionIdisRemovedSet_
+	Line 15670: 03-23 22:35:00.218   903 28202 E C02B88/audio_server/HpaeCapturerManager: [CapturerSourceStopForRemote]not remote source
+	Line 15671: 03-23 22:35:00.218   903 28202 E C02B88/audio_server/HpaeCapturerManager: [CapturerSourceStop]capturer source is already stopped
+	Line 15672: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/HpaeSourceOutputNode: [~HpaeSourceOutputNode]NodeId: 269 NodeName: hpaeSourceOutputNode destructed.
+	Line 15673: 03-23 22:35:00.218   903 28202 I C02B88/audio_server/IHpaeCapturerManager: [OnNotifyDfxNodeAdmin]Remove node, nodeName:hpaeSourceOutputNode nodeId:269
+	Line 15674: 03-23 22:35:00.218   903 28202 W C02B88/audio_server/HpaeDfxMapTree: [RemoveNode]Node 269 not found
+	Line 15675: 03-23 22:35:00.218   903   905 I C02B87/audio_server/AudioPolicyServer: [GetAppVolumeLevel]GetAppVolumeLevel appUid : 0
+	Line 15676: 03-23 22:35:00.218   903   905 I C02B83/audio_server/AudioStreamCollector: [UpdateCapturerStream] client 20020085 state 4 session 100038
+	Line 15677: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioBluetoothManager: [TryUpdateScoCategoryNoLock]current device: 00:00:**:**:**:00 is invalid
+	Line 15678: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioCoreServicePrivate: [UpdateTracker][ADeviceEvent] fetch device for capturer stream 100038 released
+	Line 15679: 03-23 22:35:00.218   903   905 I C02B87/audio_server/AudioDeviceManager: [RemoveSelectedInputDevice]AudioDeviceManager::RemoveSelectedInputDevice 100038
+	Line 15680: 03-23 22:35:00.218   903   905 I C02B8B/audio_server/AudioCoreService: [FetchInputDeviceAndRoute][DeviceFetchStart] by UpdateTracker for 0 input streams, in devices device type:id:role:(category:constate:enable:exceptionflag:deviceusage) 1:3:2 15:2:1 2:1:2 
+	Line 15681: 03-23 22:35:00.218   903   905 I C02B87/audio_server/AudioDeviceManager: [IsConnectedDevices]Connected list device type:id:role:(category:constate:enable:exceptionflag:deviceusage) 1:3:2 15:2:1 2:1:2 
+	Line 15685: 03-23 22:35:00.219   903   905 I  02B87/audio_server/AudioRouterCenter: [FetchInputDevice]source:0 uid:-1 fetch type:15 id:2 router:1
+	Line 15688: 03-23 22:35:00.219   903 32366 I C02B87/audio_server/AudioBaikaliSupervisor: [HandleAudioCaptureChangeCallback]start
+	Line 15689: 03-23 22:35:00.219   903 32366 I C02B87/audio_server/AudioBaikaliSupervisor: [CoolingCaseDisableCheckAndExecute]get COOLINGCASE SUSPEND suspend = 0
+	Line 15696: 03-23 22:35:00.219   903   905 I C02B87/audio_server/AudioPolicyServerHandler: [SetClientCallbacksEnable]Set clientId:1774, callbacks:3, enable:false
+	Line 15699: 03-23 22:35:00.219   903   905 I C02B87/audio_server/AudioPolicyServerHandler: [SetClientCallbacksEnable]Set clientId:1774, callbacks:18, enable:false
+	Line 15705: 03-23 22:35:00.219   903 32366 I C02B87/audio_server/AudioBaikaliSupervisor: [CoolingCaseDisableCheckAndExecute]set COOLINGCASE NORMAL result = 1 setvalue = 0
+	Line 15706: 03-23 22:35:00.219   903   905 I C02B86/audio_server/IpcStreamInServer: [~IpcStreamInServer]~IpcStreamInServer(), uid: 20020085
+	Line 15707: 03-23 22:35:00.219   903   905 I C02B86/audio_server/AudioService: [RemoveCapturer]Capturer: 100038 will be removed.
+	Line 15708: 03-23 22:35:00.219   903   905 W C02B86/audio_server/AudioService: [RemoveCapturer]Capturer in not in map!
+	Line 15710: 03-23 22:35:00.219   903   905 I C02B86/audio_server/CapturerInServer: [Release]Already released
+	Line 15718: 03-23 22:35:00.219   903   905 W C02B86/audio_server/CapturerInServer: [TurnOffMicIndicator]MicIndicator:already off, Stream:100038
+	Line 15719: 03-23 22:35:00.219   903   905 I C02B8B/audio_server/PlayerDfxWriter: [~RecorderDfxWriter]enter deconstruct
+	Line 15720: 03-23 22:35:00.219   903   905 I C02B8B/audio_server/AudioCapturerDfxCollector: [FlushDfxMsg]FlushDfxMsg..., index=100038, appUid=20020085, size=2
+	Line 15728: 03-23 22:35:00.219   903   905 I C02B88/audio_server/HpaeCapturerStreamImpl: [~HpaeCapturerStreamImpl]~HpaeCapturerStreamImpl [100038]
+	Line 15876: 03-23 22:35:00.226   903 31036 I C02B87/audio_server/CommonEventSupervisor: [OnReceiveEvent]stateCode = 0, action = usual.event.BATTERY_CHANGED
+	Line 15877: 03-23 22:35:00.226   903 31036 I C02B87/audio_server/CommonEventSupervisor: [AddCoolCaseParam]data.GetWant().GetStringParam = SUBSYSTEM=power_supply
+	Line 15878: 03-23 22:35:00.226   903 31036 I C02B87/audio_server/CommonEventSupervisor: [CommonEventSetExtraParameters]CommonEvent SetExtraParameters Start
+	Line 15880: 03-23 22:35:00.226   903 31036 E C02B87/audio_server/AudioServer: [SetExtraParameters]invalid subkey or value
+	Line 15940: 03-23 22:35:00.242   903 32364 I C02B87/audio_server/AudioServer: [OnCaptureState]captureId: 4096, preNum: 1, curNum: 0, isActive: 0
+	Line 15941: 03-23 22:35:00.242   903 32364 E C02B87/audio_server/AudioServer: [OnCapturerState]OnCapturerState callback is nullptr.
+
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
