@@ -30,8 +30,8 @@
 #include "usb_srv_client.h"
 
 #include "audio_errors.h"
-#include "audio_policy_config_manager.h"
-#include "audio_policy_log.h"
+ #include "audio_policy_log.h"
+ #include "audio_core_config_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -96,35 +96,56 @@ static string Trim(const string &str)
 void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card)
 {
     const std::string devDirectory = "/dev";
-    DIR *dir = opendir(devDirectory.c_str());
-
-    if (dir == nullptr) {
-        AUDIO_ERR_LOG("Failed to open /dev directory.");
+    struct DirDeleter {
+        void operator()(DIR *dir)
+        {
+            if (dir)
+                closedir(dir);
+        }
+    };
+    std::unique_ptr<DIR, DirDeleter> dirPtr(opendir(devDirectory.c_str()));
+    if (dirPtr == nullptr) {
+        AUDIO_ERR_LOG("Failed to open /dev directory: %{public}s", strerror(errno));
         return;
     }
 
+    std::regex nodePattern(baseName + R"((\d+))");
+    std::smatch match;
     struct dirent *entry;
-    std::regex node_pattern(baseName + "(\\d+)"); // Regex to match hdf_usb_codec_service_* where * is a digit
 
-    while ((entry = readdir(dir)) != nullptr) {
-        if (entry->d_type == DT_CHR || entry->d_type == DT_BLK) { // Check for character/block devices
-            std::string nodeName(entry->d_name);
-            std::smatch match;
-            if (std::regex_match(nodeName, match, node_pattern)) {
-                AUDIO_INFO_LOG("nodeName: %{public}s", nodeName.c_str());
-                AUDIO_INFO_LOG("number: %{public}d", std::stoi(match[1].str()));
-                card.cardNum_ = std::stoi(match[1].str());
-                card.usbBus_ = "001/00" + std::to_string(card.cardNum_);
-                card.isCapturer_ = true;
-                card.isPlayer_ = true;
-                closedir(dir);
-                return; // Assuming you want to stop after finding the first match
+    while ((entry = readdir(dirPtr.get())) != nullptr) {
+        if (entry->d_type != DT_CHR && entry->d_type != DT_BLK) {
+            continue;
+        }
+        const std::string nodeName(entry->d_name);
+        if (nodeName.compare(0, baseName.size(), baseName) != 0) {
+            continue;
+        }
+
+        if (std::regex_match(nodeName, match, nodePattern)) {
+            const std::string &numStr = match[1].str();
+            if (numStr.length() > 10) {
+                AUDIO_ERR_LOG("Device number too long: %{public}s", nodeName.c_str());
+                continue;
             }
+
+            int num = 0;
+            auto [ptr, ec] = std::from_chars(numStr.data(), numStr.data() + numStr.size(), num);
+            if (ec != std::errc()) {
+                AUDIO_ERR_LOG("Invalid device number: %{public}s", nodeName.c_str());
+                continue;
+            }
+
+            card.cardNum_ = static_cast<uint32_t>(num);
+            card.usbBus_ = "001/00" + std::to_string(card.cardNum_);
+            card.isCapturer_ = true;
+            card.isPlayer_ = true;
+            AUDIO_INFO_LOG("Found USB device: %{public}s, card number: %{public}d", nodeName.c_str(), card.cardNum_);
+            return;
         }
     }
 
     AUDIO_ERR_LOG("No matching device node found.");
-    closedir(dir);
 }
 
 static vector<SoundCard> GetUsbSoundCards(bool &hdfAudioDriverTag)
