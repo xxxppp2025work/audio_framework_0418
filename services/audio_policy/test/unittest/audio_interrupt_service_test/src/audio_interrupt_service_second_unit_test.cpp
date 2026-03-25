@@ -1801,6 +1801,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_066, TestSize.
     audioInterruptService->zonesMap_[zoneId] = nullptr;
     audioInterruptService->zonesMap_[0] = audioInterruptZone;
     audioInterruptService->RemoveClient(zoneId, streamId);
+    audioInterruptService->RemoveClient(0, streamId);
     EXPECT_EQ(false, audioInterrupt.isAudioSessionInterrupt);
 
     audioInterruptService->zonesMap_[zoneId] = audioInterruptZone;
