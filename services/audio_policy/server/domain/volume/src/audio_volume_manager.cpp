@@ -2078,19 +2078,20 @@ bool AudioVolumeManager::GetStreamMuteInterface(AudioStreamType streamType, int3
     return isMuted;
 }
 
-int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool hasUpdatedVolume)
+int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool hasUpdatedRingtoneVolume)
 {
     // PC ringmode not support silent or vibrate
     AudioRingerMode ringerMode = VolumeUtils::IsPCVolumeEnable() ? RINGER_MODE_NORMAL : inputRingerMode;
-    AUDIO_INFO_LOG("Set ringer mode to %{public}d. hasUpdatedVolume %{public}d", ringerMode, hasUpdatedVolume);
+    AUDIO_INFO_LOG("Set ringer mode to %{public}d. hasUpdatedRingtoneVolume %{public}d",
+        ringerMode, hasUpdatedRingtoneVolume);
     std::shared_ptr<AudioCoreService> coreService = AudioCoreService::GetCoreService();
     CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_UNKNOWN, "coreService is nullptr");
     int32_t ret = coreService->SetRingerMode(ringerMode);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set ringer mode!");
 
-    if (!hasUpdatedVolume) {
-        // need to set volume according to ringermode
-        bool muteState = (ringerMode == RINGER_MODE_NORMAL) ? false : true;
+    // need to set volume according to ringermode
+    bool muteState = (ringerMode == RINGER_MODE_NORMAL) ? false : true;
+    if (!hasUpdatedRingtoneVolume) {
         AudioInterrupt audioInterrupt;
         int32_t zoneID = 0;
         CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERR_UNKNOWN, "interruptService is nullptr");
@@ -2101,7 +2102,10 @@ int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool 
             VolumeUpdateOption info = { false };
             SetSystemVolumeLevelWithOption(STREAM_RING, 1, DEFAULT_ZONE_ID, info);
         }
+        SendVolumeKeyEventCbWithUpdateUiOrNot(STREAM_RING);
     }
+    SetStreamMute(STREAM_NOTIFICATION, muteState);
+    SendVolumeKeyEventCbWithUpdateUiOrNot(STREAM_NOTIFICATION);
 
     if (audioPolicyServerHandler_ != nullptr) {
         audioPolicyServerHandler_->SendRingerModeUpdatedCallback(ringerMode);
@@ -2287,6 +2291,10 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelWithOption(AudioStreamType strea
     bool adjustable = audioPolicyManager_.IsVolumeUnadjustable();
     if (adjustable) {
         AUDIO_ERR_LOG("Unadjustable device, not allow set volume");
+        return ERR_OPERATION_FAILED;
+    }
+    if (streamType == STREAM_NOTIFICATION && audioPolicyManager_.GetRingerMode() != RINGER_MODE_NORMAL) {
+        AUDIO_INFO_LOG("Cannot adjust the notification volume because of the SILENT or VIBRATE mode");
         return ERR_OPERATION_FAILED;
     }
     bool mute = GetStreamMuteInterface(streamType, zoneId);
