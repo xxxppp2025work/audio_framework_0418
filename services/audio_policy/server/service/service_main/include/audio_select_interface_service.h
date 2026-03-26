@@ -16,8 +16,14 @@
 #define AUDIO_SELECT_INTERFACE_SERVICE_H
 
 #include "audio_device_info.h"
+#include "audio_info.h"
 #include "audio_stream_descriptor.h"
 #include "audio_stream_types.h"
+#include "audio_router_select_strategy.h"
+#include "istandard_audio_policy_manager_listener.h"
+#include "audio_scene_manager.h"
+#include "audio_active_device.h"
+#include "audio_policy_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -29,6 +35,8 @@ public:
         return instance;
     };
 
+    void Init(std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager);
+    void DeInit();
     // AudioRoutingManager#setCommunicationDevice & AudioManager#setDeviceActive (deprecated)
     int32_t SetDeviceActive(DeviceType deviceType, bool active, const std::string &address = "",
         const int32_t uid = INVALID_UID);
@@ -70,6 +78,49 @@ public:
         sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "");
     void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
         const std::string &caller = "");
+
+    int32_t SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback);
+    int32_t GetPreferredUid(int32_t uid);
+    int32_t UnexcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
+
+private:
+    AudioSelectInterfaceService() : audioPolicyUtils_(AudioPolicyUtils::GetInstance()),
+        audioActiveDevice_(AudioActiveDevice::GetInstance()),
+        audioSceneManager_(AudioSceneManager::GetInstance()),
+        audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
+        audioStateManager_(AudioStateManager::GetAudioStateManager()) {}
+    ~AudioSelectInterfaceService() {}
+    
+    void HandleActiveBt(DeviceType deviceType, std::string macAddress);
+    void HandleNegtiveBt(DeviceType deviceType);
+    void SelectOutputDeviceLog(sptr<AudioRendererFilter> audioRendererFilter,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors,
+        const int32_t audioDeviceSelectMode = 0);
+    void WriteUnexcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
+        const std::shared_ptr<AudioDeviceDescriptor> &desc);
+    void SetDeviceEnableAndUsage(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc);
+    void RestoreSelectRendererDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, const int32_t uid);
+    int32_t SelectOutputDeviceByFilterInner(sptr<AudioRendererFilter> audioRendererFilter,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc);
+    int32_t SelectOutputDeviceForFastInner(sptr<AudioRendererFilter> audioRendererFilter,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc);
+    int32_t SetRenderDeviceForUsage(StreamUsage streamUsage, std::shared_ptr<AudioDeviceDescriptor> desc,
+        const int32_t uid = -1);
+    int32_t SelectFastOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
+        std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
+    int32_t ConnectVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &desc);
+    void HandleFetchDeviceChange(const AudioStreamDeviceChangeReason &reason, const std::string &caller);
+    void WriteSelectOutputSysEvents(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &selectedDesc,
+        StreamUsage strUsage);
+
+    AudioPolicyUtils &audioPolicyUtils_;
+    AudioActiveDevice &audioActiveDevice_;
+    AudioSceneManager &audioSceneManager_;
+    AudioDeviceManager &audioDeviceManager_;
+    AudioStateManager &audioStateManager_;
+    std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager_ = nullptr;
+    sptr<IStandardAudioPolicyManagerListener> audioClientInfoMgrCallback_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

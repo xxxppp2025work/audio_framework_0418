@@ -157,12 +157,15 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is null");
     int32_t ret = SUCCESS;
     bool mediaControllerFlag = IsSelectedByMediaController();
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
     switch (preferredType) {
         case AUDIO_MEDIA_RENDER:
-            audioStateManager_.SetPreferredMediaRenderDevice(desc);
+            Strategy.SetMediaOutputDevice(SYSTEM_UID, INVAILD_STREAMID, desc);
+            // audioStateManager_.SetPreferredMediaRenderDevice(desc);
             break;
         case AUDIO_CALL_RENDER:
-            audioStateManager_.SetPreferredCallRenderDevice(desc, uid, caller);
+            Strategy.SetCallOutputDevice(uid, INVAILD_STREAMID, desc);
+            // audioStateManager_.SetPreferredCallRenderDevice(desc, uid, caller);
             break;
         case AUDIO_CALL_CAPTURE:
             audioStateManager_.SetPreferredCallCaptureDevice(desc);

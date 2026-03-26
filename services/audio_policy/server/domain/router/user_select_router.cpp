@@ -30,8 +30,8 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
         AUDIO_INFO_LOG("Ringtone skip user select");
         return make_shared<AudioDeviceDescriptor>();
     }
-    shared_ptr<AudioDeviceDescriptor> perDev_ =
-        AudioStateManager::GetAudioStateManager().GetPreferredMediaRenderDevice();
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
+    shared_ptr<AudioDeviceDescriptor> perDev_ = Strategy.GetMediaOutputDevice(clientUID, INVAILD_STREAMID, streamUsage);
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
     bool ret = CheckStreamUsage(perDev_, streamUsage);
     CHECK_AND_RETURN_RET(ret, make_shared<AudioDeviceDescriptor>());
@@ -51,8 +51,8 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
 
 shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
-    shared_ptr<AudioDeviceDescriptor> perDev_ =
-        AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
+    shared_ptr<AudioDeviceDescriptor> perDev_ = Strategy.GetCallInputDevice(clientUID, INVAILD_STREAMID);
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
     vector<shared_ptr<AudioDeviceDescriptor>> callDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetAvailableDevicesByUsage(CALL_OUTPUT_DEVICES);

@@ -149,6 +149,7 @@ void AudioPolicyService::Deinit(void)
     audioRecoveryDevice_.DeInit();
     audioDeviceStatus_.DeInit();
     audioDeviceLock_.DeInit();
+    audioSelectInterfaceService_.DeInit();
     return;
 }
 

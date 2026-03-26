@@ -289,7 +289,8 @@ private:
         audioDeviceStatus_(AudioDeviceStatus::GetInstance()),
         sleAudioDeviceManager_(SleAudioDeviceManager::GetInstance()),
         vaDeviceManager_(VADeviceManager::GetInstance()),
-        pipeManager_(AudioPipeManager::GetPipeManager())
+        pipeManager_(AudioPipeManager::GetPipeManager()),
+        audioSelectInterfaceService_(AudioSelectInterfaceService::GetInstance())
     {
         deviceStatusListener_ = std::make_unique<DeviceStatusListener>(*this);
     }
@@ -420,6 +421,7 @@ private:
     SleAudioDeviceManager& sleAudioDeviceManager_;
     VADeviceManager& vaDeviceManager_;
     std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
+    AudioSelectInterfaceService &audioSelectInterfaceService_;
 };
 
 } // namespace AudioStandard
