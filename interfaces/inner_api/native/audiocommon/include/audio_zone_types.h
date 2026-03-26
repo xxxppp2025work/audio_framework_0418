@@ -146,6 +146,8 @@ public:
         const std::vector<AudioZoneVolumeConfig> &configs) const = 0;
 
     virtual int32_t TriggerAudioZoneVolumeSync() const = 0;
+
+    virtual std::vector<int32_t> GetAudioZoneUserIds(const std::vector<int32_t> &userIds) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

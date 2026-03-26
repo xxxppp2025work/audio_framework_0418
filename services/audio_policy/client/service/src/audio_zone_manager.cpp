@@ -108,6 +108,8 @@ public:
 
     int32_t TriggerAudioZoneVolumeSync() const override;
 
+    std::vector<int32_t> GetAudioZoneUserIds(const std::vector<int32_t> &userIds) override;
+
 private:
     sptr<AudioZoneClient> client_;
     std::mutex clientMutex_;
@@ -195,7 +197,6 @@ void AudioZoneManagerInner::ReleaseAudioZone(int32_t zoneId)
 void AudioZoneManagerInner::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_LOG(zoneId > 0, "zoneId is invalid");
     AudioPolicyManager::GetInstance().UpdateContextForAudioZone(zoneId, context);
 }
 
@@ -507,6 +508,13 @@ int32_t AudioZoneManagerInner::TriggerAudioZoneVolumeSync() const
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
         "TriggerAudioZoneVolumeSync result:%{public}d", result);
     return result;
+}
+
+std::vector<int32_t> AudioZoneManagerInner::GetAudioZoneUserIds(const std::vector<int32_t> &userIds)
+{
+    AUDIO_INFO_LOG("in");
+
+    return AudioPolicyManager::GetInstance().GetAudioZoneUserIds(userIds);
 }
 } // namespace AudioStandard
 } // namespace OHOS
