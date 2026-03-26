@@ -657,11 +657,11 @@ napi_value NapiAudioSpatializationManager::updatePersonalizedSpatializationEnabl
         CHECK_AND_RETURN_LOG(CheckAudioSpatializationManagerStatus(napiAudioSpatializationManager, context),
             "audio spatialization manager state is error.");
         if (argc == ARGS_TWO) {
-            bool isSpatializationSupported = napiAudioSpatializationManager->
+            bool isPersonalizedSpatializationSupported = napiAudioSpatializationManager->
                 audioSpatializationMngr_->IsPersonalizedSpatializationSupportedForDevice(context->deviceDescriptor);
-            context->intValue = isSpatializationSupported ? napiAudioSpatializationManager->audioSpatializationMngr_->
-                SetPersonalizedSpatializationEnabled(context->deviceDescriptor,
-                context->personalizedSpatializationEnable) : ERR_DEVICE_NOT_SUPPORTED;
+            context->intValue = isPersonalizedSpatializationSupported ?
+                napiAudioSpatializationManager->audioSpatializationMngr_->SetPersonalizedSpatializationEnabled(
+                context->deviceDescriptor, context->personalizedSpatializationEnable) : ERR_DEVICE_NOT_SUPPORTED;
         } else {
             context->SignError(NAPI_ERR_INPUT_INVALID);
         }
