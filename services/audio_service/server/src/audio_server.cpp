@@ -2312,6 +2312,12 @@ void AudioServer::OnCaptureSourceParamChange(const std::string &networkId, const
     callback->OnAudioParameterChange(networkId, key, condition, value);
 }
 
+void AudioServer::OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen)
+{
+    CHECK_AND_RETURN(data != nullptr && dataLen > 0);
+    AUDIO_DEBUG_LOG("OnCaptureCamcorderMetadata callback, dataLen: %{public}zu", dataLen);
+}
+
 void AudioServer::OnHdiRouteStateChange(const std::string &networkId, bool enable)
 {
     std::shared_ptr<AudioParameterCallback> callback = nullptr;

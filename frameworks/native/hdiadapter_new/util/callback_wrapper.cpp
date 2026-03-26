@@ -217,6 +217,23 @@ void SourceCallbackWrapper::OnCaptureState(bool isActive)
     }
 }
 
+void SourceCallbackWrapper::OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen)
+{
+    std::scoped_lock lock(cbMtx_, rawCbMtx_);
+    for (auto &cb : cbs_) {
+        if (cb.second == nullptr) {
+            continue;
+        }
+        cb.second->OnCaptureCamcorderMetadata(data, dataLen);
+    }
+    for (auto &cb : rawCbs_) {
+        if (cb.second == nullptr) {
+            continue;
+        }
+        cb.second->OnCaptureCamcorderMetadata(data, dataLen);
+    }
+}
+
 void SourceCallbackWrapper::OnWakeupClose(void)
 {
     std::scoped_lock lock(cbMtx_, rawCbMtx_);
