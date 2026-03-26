@@ -50,10 +50,11 @@ public:
 
     void UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
-    void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
+    void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId, SelectDeviceType type,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamSelectDevice(int32_t uid, uint32_t streamId);
-    std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId,
+        SelectDeviceType type);
     void ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
 
     void UpdatePreferredInputCategory(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);

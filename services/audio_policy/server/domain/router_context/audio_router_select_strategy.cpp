@@ -209,16 +209,52 @@ void AudioRouterSelectStrategy::UpdateStreamDefaultDevice(int32_t uid, uint32_t 
     AudioRouterInfra::GetInstance().UpdateStreamDefaultDevice(uid, streamId, simpleDesc);
 }
 
-std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefaultDevice(
+void AudioRouterSelectStrategy::UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
+    const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    auto simpleDesc = ConvertDeviceToSimple(device);
+    AudioRouterInfra::GetInstance().UpdateStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::MEDIA_OUTPUT, simpleDesc);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetMediaDefaulOutputtDevice(
     int32_t uid, uint32_t streamId)
 {
     AudioRouterInfra::GetInstance().Lock();
     
-    auto simpleDesc = AudioRouterInfra::GetInstance().GetStreamDefaultDevice(uid, streamId);
+    auto simpleDesc = AudioRouterInfra::GetInstance().GetStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::MEDIA_OUTPUT);
     auto result = ConvertSimpleToDevice(simpleDesc);
     
     AudioRouterInfra::GetInstance().Unlock();
     return result;
+}
+
+void AudioRouterSelectStrategy::UpdateCallDefaultOutputDevice(int32_t uid, uint32_t streamId,
+    const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    auto simpleDesc = ConvertDeviceToSimple(device);
+    AudioRouterInfra::GetInstance().UpdateStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::CALL_OUTPUT, simpleDesc);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetCallDefaultOutputDevice(
+    int32_t uid, uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().Lock();
+    
+    auto simpleDesc = AudioRouterInfra::GetInstance().GetStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::CALL_OUTPUT);
+    auto result = ConvertSimpleToDevice(simpleDesc);
+    
+    AudioRouterInfra::GetInstance().Unlock();
+    return result;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefaultDevice(
+    int32_t uid, uint32_t streamId)
+{
+
 }
 
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,

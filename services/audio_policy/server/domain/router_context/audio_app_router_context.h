@@ -45,7 +45,8 @@ struct AudioAppRouterContext {
     std::map<uint32_t, StreamUsage> outputStreams_;
 
     std::map<uint32_t, std::shared_ptr<AudioDeviceSimpleDescriptor>> streamSelectDevices_;
-    std::map<uint32_t, std::shared_ptr<AudioDeviceSimpleDescriptor>> streamDefaultDevices_;
+    std::map<uint32_t, std::shared_ptr<AudioDeviceSimpleDescriptor>> mediaDefaultDevices_;
+    std::map<uint32_t, std::shared_ptr<AudioDeviceSimpleDescriptor>> callDefaultDevices_;
 
     AudioAppRouterContext() = default;
     AudioAppRouterContext(int32_t pid, int32_t uid, bool isForeground)

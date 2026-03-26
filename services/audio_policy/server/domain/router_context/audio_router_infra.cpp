@@ -627,7 +627,7 @@ void AudioRouterInfra::UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
     appContext->streamSelectDevices_[streamId] = device;
 }
 
-void AudioRouterInfra::UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
+void AudioRouterInfra::UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId, SelectDeviceType type,
     const std::shared_ptr<AudioDeviceSimpleDescriptor>& device)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -638,7 +638,11 @@ void AudioRouterInfra::UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
     }
 
     auto &appContext = it->second;
-    appContext->streamDefaultDevices_[streamId] = device;
+    if (type == SelectDeviceType::MEDIA_OUTPUT) {
+        appContext->mediaDefaultDevices_[streamId] = device;
+    } else if (type == SelectDeviceType::CALL_OUTPUT) {
+        appContext->callDefaultDevices_[streamId] = device;
+    }
 }
 
 std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetStreamSelectDevice(int32_t uid,
@@ -660,7 +664,7 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetStreamSelectDe
 }
 
 std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetStreamDefaultDevice(int32_t uid,
-    uint32_t streamId)
+    uint32_t streamId, SelectDeviceType type)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
@@ -670,11 +674,20 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetStreamDefaultD
     }
 
     auto& appContext = it->second;
-    auto streamIt = appContext->streamDefaultDevices_.find(streamId);
-    if (streamIt == appContext->streamDefaultDevices_.end()) {
-        return nullptr;
+    if (type == SelectDeviceType::MEDIA_OUTPUT) {
+        auto streamIt = appContext->mediaDefaultDevices_.find(streamId);
+        if (streamIt == appContext->mediaDefaultDevices_.end()) {
+            return nullptr;
+        }
+        return streamIt->second;
+    } else if (type == SelectDeviceType::CALL_OUTPUT) {
+        auto streamIt = appContext->callDefaultDevices_.find(streamId);
+        if (streamIt == appContext->callDefaultDevices_.end()) {
+            return nullptr;
+        }
+        return streamIt->second;
     }
-    return streamIt->second;
+    return nullptr;
 }
 
 void AudioRouterInfra::ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device)
