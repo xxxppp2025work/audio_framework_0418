@@ -18,6 +18,7 @@
 #endif
 
 #include "audio_router_follow_strategy.h"
+#include "audio_bundle_manager.h"
 #include "audio_router_infra.h"
 #include "audio_policy_log.h"
 #include "audio_scene_manager.h"
