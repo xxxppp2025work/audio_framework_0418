@@ -24,16 +24,7 @@ namespace OHOS {
 namespace AudioStandard {
 bool WirelessConflictHandler::Detect(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
 {
-    if (device == nullptr || device->macAddress_.empty()) {
-        return false;
-    }
-
-    auto it = selectedDevices_.find(device->macAddress_);
-    if (it == selectedDevices_.end()) {
-        return false;
-    }
-
-    return it->second != routerType;
+    return false;
 }
 
 void WirelessConflictHandler::SetSelectedDevice(const std::string &macAddress, RouterType routerType)
