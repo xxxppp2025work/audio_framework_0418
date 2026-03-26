@@ -42,7 +42,7 @@ public:
 
     std::shared_ptr<AudioDeviceDescriptor> GetCallOutputDevice(int32_t uid, uint32_t streamId) override;
     void SetCallOutputDevice(int32_t uid, uint32_t streamId,
-        const std::shared_ptr<AudioDeviceDescriptor> &device) override;
+        const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller = "") override;
 
 private:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceWhenHasRunningStream(
@@ -50,7 +50,7 @@ private:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceWhenNoRunningStream(
         int32_t uid, BluetoothAndNearlinkPreferredRecordCategory &category);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetCallLatestOutputDevice(int32_t uid);
-    void ClearCallOutputDevice(int32_t uid, uint32_t streamId);
+    void ClearCallOutputDevice(int32_t uid, uint32_t streamId, const std::string caller);
     void RefreshCallOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);
 };
