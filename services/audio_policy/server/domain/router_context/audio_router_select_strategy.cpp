@@ -202,13 +202,6 @@ void AudioRouterSelectStrategy::SetRecognitionInputDevice(
     AudioRouterInfra::GetInstance().SetRecognitionCaptureDevice(simpleDesc);
 }
 
-void AudioRouterSelectStrategy::UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
-    const std::shared_ptr<AudioDeviceDescriptor> &device)
-{
-    auto simpleDesc = ConvertDeviceToSimple(device);
-    AudioRouterInfra::GetInstance().UpdateStreamDefaultDevice(uid, streamId, simpleDesc);
-}
-
 void AudioRouterSelectStrategy::UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
@@ -249,12 +242,6 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetCallDefault
     
     AudioRouterInfra::GetInstance().Unlock();
     return result;
-}
-
-std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefaultDevice(
-    int32_t uid, uint32_t streamId)
-{
-
 }
 
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,
