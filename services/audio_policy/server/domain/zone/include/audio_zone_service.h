@@ -111,6 +111,7 @@ public:
     void NotifyStreamSilentChange(uint32_t streamId);
     int32_t GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType);
     AudioScene GetAudioSceneFromAllZones();
+    std::vector<int32_t> GetAudioZoneUserIds(const std::vector<int32_t> &userIds);
 
 private:
     AudioZoneService()

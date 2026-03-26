@@ -447,5 +447,22 @@ void AudioInterruptZoneManager::MoveAudioInterruptToZone(const AudioInterrupt &i
     focusInfoList.emplace_back(std::make_pair(interrupt, state));
 }
 
+int32_t AudioInterruptZoneManager::GetAudioZoneUserId(const int32_t userId)
+{
+    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, -1, "service is nullptr");
+    CHECK_AND_RETURN_RET_LOG(CheckAudioInterruptZonePermission(), -1, "audio zone permission deny");
+
+    auto &tempMap = service_->zonesMap_;
+    CHECK_AND_RETURN_RET_LOG(tempMap.find(AudioInterruptService::ZONEID_DEFAULT) != tempMap.end() &&
+        tempMap[AudioInterruptService::ZONEID_DEFAULT] != nullptr, -1, "zone default not exist");
+
+    int32_t defaultUserId = tempMap[AudioInterruptService::ZONEID_DEFAULT]->context.userId_;
+
+    for (const auto &zone : service_->zonesMap_) {
+        CHECK_AND_CONTINUE(zone.second != nullptr);
+        CHECK_AND_RETURN_RET(zone.second->context.userId_ != userId, userId);
+    }
+    return defaultUserId;
+}
 } // namespace AudioStandard
 } // namespace OHOS

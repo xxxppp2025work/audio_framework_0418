@@ -156,6 +156,7 @@ public:
     int32_t FindAudioZoneByStreamId(const uint32_t streamId);
     bool IsAudioStreamActive(const AudioFocuState &state);
     int32_t SetAudioSessionBehavior(const int32_t callerPid, const uint32_t behavior);
+    int32_t GetAudioZoneUserId(const int32_t userId);
 
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;

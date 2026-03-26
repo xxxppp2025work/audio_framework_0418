@@ -594,6 +594,8 @@ public:
     int32_t InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &interrupts);
 
+    std::vector<int32_t> GetAudioZoneUserIds(const std::vector<int32_t> &userIds);
+
     int32_t SetCallDeviceActive(InternalDeviceType deviceType, bool active, std::string address,
         const int32_t uid = INVALID_UID);
 

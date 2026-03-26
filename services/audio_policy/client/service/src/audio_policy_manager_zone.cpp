@@ -265,5 +265,16 @@ int32_t AudioPolicyManager::InjectInterruptToAudioZone(int32_t zoneId, const std
     auto ipcInterrupts = ToIpcInterrupts(interrupts);
     return gsp->InjectInterruptToAudioZone(zoneId, deviceTag, ipcInterrupts);
 }
+
+std::vector<int32_t> AudioPolicyManager::GetAudioZoneUserIds(const std::vector<int32_t> &userIds)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+
+    std::vector<int32_t> retUserIds;
+    gsp->GetAudioZoneUserIds(userIds, retUserIds);
+    return retUserIds;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
