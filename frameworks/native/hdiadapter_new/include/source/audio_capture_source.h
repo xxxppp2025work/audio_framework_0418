@@ -17,6 +17,8 @@
 #define AUDIO_CAPTURE_SOURCE_H
 
 #include "source/i_audio_capture_source.h"
+#include <cstdint>
+#include <functional>
 #include <iostream>
 #include <cstring>
 #include <mutex>
@@ -31,6 +33,12 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct CamcorderMetadataHdiCallback {
+    struct IAudioCaptureCallback callback_;
+    std::function<void(const CaptureCallbackType type, const unsigned char data[])> serviceCallback_;
+    void *source_ = nullptr;
+};
 
 class AudioCaptureSource : public IAudioCaptureSource {
 public:
@@ -124,6 +132,11 @@ private:
     uint32_t GenerateUniqueIDByHdiSource(AudioInputType hdiSource) const;
     void UpdateRawSampleAttr(struct AudioSampleAttributes &param);
     void UpdateEcSampleAttr(struct AudioSampleAttributes &param);
+    int32_t RegisterCamcorderMetadataCallback();
+    static int32_t CamcorderMetadataCallbackEntry(struct IAudioCaptureCallback *self,
+        enum CaptureCallbackType type, uint8_t data[], uint32_t *dataLen);
+    void HandleCamcorderMetadataCallback(enum CaptureCallbackType type, const unsigned char data[]);
+    void ResetCamcorderMetadataCallbackState();
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -193,6 +206,7 @@ private:
 
     std::shared_ptr<AudioCapturerSourceClock> audioSrcClock_ = nullptr;
     static const std::unordered_map<std::string, AudioInputType> audioInputTypeMap_;
+    CamcorderMetadataHdiCallback camcorderMetadataHdiCb_ = {};
 };
 
 } // namespace AudioStandard

@@ -17,6 +17,8 @@
 #define ST_AUDIO_SERVER_H
 
 
+#include <cstddef>
+#include <cstdint>
 #include <condition_variable>
 #include <pthread.h>
 
@@ -164,6 +166,7 @@ public:
     void OnWakeupClose() override;
     void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) override;
+    void OnCaptureCamcorderMetadata(CaptureCallbackType type, const unsigned char data[]) override;
     void OnInputPipeChange(AudioPipeChangeType changeType,
         std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) override;
 

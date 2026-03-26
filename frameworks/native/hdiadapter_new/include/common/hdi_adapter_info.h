@@ -97,6 +97,10 @@ enum RenderCallbackType {
     CB_ERROR_OCCUR = 4,
 };
 
+enum CaptureCallbackType {
+    CB_CAMCORDER_METADATA = 0,
+};
+
 enum AudioFormatBit : uint32_t {
     PCM_8_BIT = 8,
     PCM_16_BIT = 16,
