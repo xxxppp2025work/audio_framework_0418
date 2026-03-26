@@ -23,6 +23,8 @@
 #include "audio_iohandle_map.h"
 #include "audio_core_config_manager.h"
 #include "audio_policy_utils.h"
+#include "audio_pipe_manager.h"
+
 #include "audio_arm_device_behavior.h"
 
 namespace OHOS {
@@ -60,11 +62,13 @@ int32_t AudioArmDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStream
     std::string address = deviceDesc->GetMacAddress();
     DeviceRole role = deviceDesc->getRole();
     AUDIO_INFO_LOG("address=%{public}s, role=%{public}d",
-        AudioPolicyUtils::GetInstance().GetEncryptAddr(address).c_str(), role);
+        AudioPolicyUtils::GetInstance().EncUsbAddr(address).c_str(), role);
     string &activeArmAddr = role == INPUT_DEVICE ? activeArmInputAddr_ : activeArmOutputAddr_;
-    CHECK_AND_RETURN_RET_LOG(address != activeArmAddr, ERR_INVALID_PARAM, "usb device addr already active");
+    CHECK_AND_RETURN_RET_LOG(address != activeArmAddr, SUCCESS, "usb device addr already active");
     std::list<AudioModuleInfo> moduleInfoList;
-    bool ret = AudioCoreConfigManager::GetInstance().GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
+    auto pipeManager = AudioPipeManager::GetInstance();
+    CHECK_AND_RETURN_LOG(pipeManager != nullptr, "pipeManager is nullptr");
+    bool ret = pipeManager->GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
     CHECK_AND_RETURN_RET_LOG(ret, ERR_INVALID_PARAM, "GetModuleListByType empty");
     for (auto &moduleInfo : moduleInfoList) {
         DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
@@ -91,7 +95,7 @@ int32_t AudioArmDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStream
             } else {
                 AUDIO_INFO_LOG("just save arm usb source module info, rate=%{public}s", moduleInfo.rate.c_str());
                 coreService->SetUsbSourceModuleInfo(moduleInfo);
-                AudioCoreConfigManager::GetInstance().UpdateDynamicCapturerConfig(ClassType::TYPE_USB, moduleInfo);
+                pipeManager->UpdateDynamicCapturerConfig(ClassType::TYPE_USB, moduleInfo);
             }
         } else {
             int32_t ret = AudioIOHandleMap::GetInstance().OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
@@ -146,7 +150,24 @@ int32_t AudioArmDeviceBehavior::DeactivateDevice()
 
 int32_t AudioArmDeviceBehavior::DeactivateDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
 {
-    return SUCCESS;
+    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_INVALID_PARAM, "deviceDesc is nullptr");
+    AUDIO_INFO_LOG("address=%{public}s, role=%{public}d",
+        AudioPolicyUtils::GetInstance().EncUsbAddr(deviceDesc->GetMacAddress()).c_str(), deviceDesc->getRole());
+    string &activeArmAddr = deviceDesc->getRole() == INPUT_DEVICE ? activeArmInputAddr_ : activeArmOutputAddr_;
+    CHECK_AND_RETURN_RET_LOG(deviceDesc->GetMacAddress() == activeArmAddr, SUCCESS, "usb device addr not match");
+    std::list<AudioModuleInfo> moduleInfoList;
+    auto pipeManager = AudioPipeManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_INVALID_PARAM, "pipeManager is nullptr");
+    bool ret = pipeManager->GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
+    CHECK_AND_RETURN_RET_LOG(ret, ERR_INVALID_PARAM, "GetModuleListByType Failed");
+    for (auto &moduleInfo : moduleInfoList) {
+        DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
+        if (configRole != deviceDesc->getRole()) {continue;}
+        if (AudioIOHandleMap::GetInstance().CheckIOHandleExist(moduleInfo.name)) {
+            AudioIOHandleMap::GetInstance().ClosePortAndEraseIOHandle(moduleInfo.name);
+        }
+    }
+    activeArmAddr = "";
 }
 
 } // namespace AudioStandard
