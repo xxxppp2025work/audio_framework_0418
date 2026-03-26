@@ -160,10 +160,15 @@ napi_value NapiAudioSpatializationManager::Init(napi_env env, napi_value exports
         DECLARE_NAPI_FUNCTION("setSpatializationEnabled", SetSpatializationEnabled),
         DECLARE_NAPI_FUNCTION("isHeadTrackingEnabled", IsHeadTrackingEnabled),
         DECLARE_NAPI_FUNCTION("setHeadTrackingEnabled", SetHeadTrackingEnabled),
+        DECLARE_NAPI_FUNCTION("isPersonalizedSpatializationEnabled", IsPersonalizedSpatializationEnabled),
+        DECLARE_NAPI_FUNCTION("setPersonalizedSpatializationEnabled", SetPersonalizedSpatializationEnabled),
         DECLARE_NAPI_FUNCTION("isSpatializationSupported", IsSpatializationSupported),
         DECLARE_NAPI_FUNCTION("isSpatializationSupportedForDevice", IsSpatializationSupportedForDevice),
         DECLARE_NAPI_FUNCTION("isHeadTrackingSupported", IsHeadTrackingSupported),
         DECLARE_NAPI_FUNCTION("isHeadTrackingSupportedForDevice", IsHeadTrackingSupportedForDevice),
+        DECLARE_NAPI_FUNCTION("isPersonalizedSpatializationSupported", IsPersonalizedSpatializationSupported),
+        DECLARE_NAPI_FUNCTION("isPersonalizedSpatializationSupportedForDevice",
+            IsPersonalizedSpatializationSupportedForDevice),
         DECLARE_NAPI_FUNCTION("updateSpatialDeviceState", UpdateSpatialDeviceState),
         DECLARE_NAPI_FUNCTION("getSpatializationSceneType", GetSpatializationSceneType),
         DECLARE_NAPI_FUNCTION("setSpatializationSceneType", SetSpatializationSceneType),
@@ -174,6 +179,10 @@ napi_value NapiAudioSpatializationManager::Init(napi_env env, napi_value exports
             OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
         DECLARE_NAPI_FUNCTION("offAdaptiveSpatialRenderingEnabledChangeForAnyDevice",
             OffAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
+        DECLARE_NAPI_FUNCTION("onPersonalizedSpatializationEnabledChangeForAnyDevice",
+            onPersonalizedSpatializationEnabledChangeForAnyDevice),
+        DECLARE_NAPI_FUNCTION("offPersonalizedSpatializationEnabledChangeForAnyDevice",
+            offPersonalizedSpatializationEnabledChangeForAnyDevice),
         DECLARE_NAPI_FUNCTION("on", On),
         DECLARE_NAPI_FUNCTION("off", Off),
     };
@@ -557,6 +566,121 @@ napi_value NapiAudioSpatializationManager::updateAdaptiveSpatialRenderingEnabled
     return NapiAsyncWork::Enqueue(env, context, "SetAdaptiveSpatialRenderingEnabled", executor, complete);
 }
 
+napi_value NapiAudioSpatializationManager::IsPersonalizedSpatializationEnabled(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("in");
+    napi_value result = nullptr;
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    bool isPersonalizedSpatializationEnabled = false;
+    const size_t requireArgc = ARGS_ONE;
+    size_t argc = PARAM1;
+    napi_value args[ARGS_ONE] = {};
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+
+    if (argc == requireArgc) {
+        bool argTransFlag = true;
+        napi_valuetype valueType = napi_undefined;
+        napi_typeof(env, args[PARAM0], &valueType);
+        CHECK_AND_RETURN_RET_LOG(valueType == napi_object, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of deviceDescriptor must be object"), "invalid valueType");
+
+        std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+        NapiParamUtils::GetAudioDeviceDescriptor(env, selectedAudioDevice, argTransFlag, args[PARAM0]);
+        CHECK_AND_RETURN_RET_LOG(argTransFlag == true, NapiAudioError::ThrowErrorAndReturn(env,
+            NAPI_ERR_INVALID_PARAM,
+            "parameter verification failed: The param of deviceDescriptor must be interface AudioDeviceDescriptor"),
+            "invalid parameter");
+
+        isPersonalizedSpatializationEnabled = napiAudioSpatializationManager->audioSpatializationMngr_
+            ->IsPersonalizedSpatializationEnabled(selectedAudioDevice);
+    } else {
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID, "invalid arguments");
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+    NapiParamUtils::SetValueBoolean(env, isPersonalizedSpatializationEnabled, result);
+    return result;
+}
+
+napi_value NapiAudioSpatializationManager::SetPersonalizedSpatializationEnabled(napi_env env, napi_callback_info info)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    size_t requireArgc = ARGS_TWO;
+    auto context = std::make_shared<AudioSpatializationManagerAsyncContext>();
+    if (context == nullptr) {
+        AUDIO_ERR_LOG("SetPersonalizedSpatializationEnabled failed : no memory");
+        NapiAudioError::ThrowError(env, "SetPersonalizedSpatializationEnabled failed : no memory",
+            NAPI_ERR_NO_MEMORY);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    auto inputParser = [env, context, &requireArgc](size_t argc, napi_value *argv) {
+        NAPI_CHECK_ARGS_RETURN_VOID(context, argc == requireArgc, "mandatory parameters are left unspecified",
+            NAPI_ERR_INPUT_INVALID);
+        bool argTransFlag = true;
+        context->status = NapiParamUtils::GetAudioDeviceDescriptor(env, context->deviceDescriptor, argTransFlag,
+            argv[PARAM0]);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+            "incorrect parameter types: The param of deviceDescriptor must be interface AudioDeviceDescriptor",
+            NAPI_ERR_INPUT_INVALID);
+        context->status = NapiParamUtils::GetValueBoolean(env,
+            context->personalizedSpatializationEnable, argv[PARAM1]);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+            "incorrect parameter types: The type of enable must be boolean",
+            NAPI_ERR_INPUT_INVALID);
+    };
+    context->GetCbInfo(env, info, inputParser);
+    if (context->status != napi_ok) {
+        NapiAudioError::ThrowError(env, context->errCode);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    return updatePersonalizedSpatializationEnabled(env, context);
+}
+
+napi_value NapiAudioSpatializationManager::updatePersonalizedSpatializationEnabled(napi_env env,
+    std::shared_ptr<AudioSpatializationManagerAsyncContext> &context)
+{
+    auto executor = [context]() {
+        CHECK_AND_RETURN_LOG(CheckContextStatus(context), "context object state is error.");
+        auto obj = reinterpret_cast<NapiAudioSpatializationManager*>(context->native);
+        ObjectRefMap objectGuard(obj);
+        auto *napiAudioSpatializationManager = objectGuard.GetPtr();
+        CHECK_AND_RETURN_LOG(CheckAudioSpatializationManagerStatus(napiAudioSpatializationManager, context),
+            "audio spatialization manager state is error.");
+        if (argc == ARGS_TWO) {
+            bool isSpatializationSupported = napiAudioSpatializationManager->
+                audioSpatializationMngr_->IsPersonalizedSpatializationSupportedForDevice(context->deviceDescriptor);
+            context->intValue = isSpatializationSupported ? napiAudioSpatializationManager->audioSpatializationMngr_->
+                SetPersonalizedSpatializationEnabled(context->deviceDescriptor,
+                context->personalizedSpatializationEnable) : ERR_DEVICE_NOT_SUPPORTED;
+        } else {
+            context->SignError(NAPI_ERR_INPUT_INVALID);
+        }
+
+        if (context->intValue == ERR_PERMISSION_DENIED) {
+            context->SignError(NAPI_ERR_NO_PERMISSION);
+        } else if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM);
+        } else if (context->intValue == ERR_DEVICE_NOT_SUPPORTED) {
+            context->SignError(NAPI_ERR_UNAVAILABLE_ON_DEVICE);
+        }
+    };
+
+    auto complete = [env](napi_value &output) {
+        output = NapiParamUtils::GetUndefinedValue(env);
+    };
+    return NapiAsyncWork::EnqueuePromise(env, context, "SetPersonalizedSpatializationEnabled", executor, complete);
+}
+
 napi_value NapiAudioSpatializationManager::IsSpatializationSupported(napi_env env, napi_callback_info info)
 {
     AUDIO_DEBUG_LOG("in");
@@ -676,6 +800,66 @@ napi_value NapiAudioSpatializationManager::IsHeadTrackingSupportedForDevice(napi
     bool isHeadTrackingSupportedForDevice = napiAudioSpatializationManager
         ->audioSpatializationMngr_->IsHeadTrackingSupportedForDevice(selectedAudioDevice);
     NapiParamUtils::SetValueBoolean(env, isHeadTrackingSupportedForDevice, result);
+    return result;
+}
+
+napi_value NapiAudioSpatializationManager::IsPersonalizedSpatializationSupported(napi_env env, napi_callback_info info)
+{
+    AUDIO_DEBUG_LOG("in");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    napi_value result = nullptr;
+    size_t argc = PARAM0;
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, nullptr);
+    CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID), "invalid arguments");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+    bool isPersonalizedSpatializationSupported =
+        napiAudioSpatializationManager->audioSpatializationMngr_->IsPersonalizedSpatializationSupported();
+    NapiParamUtils::SetValueBoolean(env, isPersonalizedSpatializationSupported, result);
+
+    return result;
+}
+
+napi_value NapiAudioSpatializationManager::IsPersonalizedSpatializationSupportedForDevice(
+    napi_env env, napi_callback_info info)
+{
+    AUDIO_DEBUG_LOG("IsPersonalizedSpatializationSupportedForDevice");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    napi_value result = nullptr;
+    bool argTransFlag = true;
+    size_t argc = ARGS_ONE;
+    napi_value args[ARGS_ONE] = {};
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID, "mandatory parameters are left unspecified"), "invalid arguments");
+
+    napi_valuetype valueType = napi_undefined;
+    napi_typeof(env, args[PARAM0], &valueType);
+    CHECK_AND_RETURN_RET_LOG(valueType == napi_object, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID,
+        "incorrect parameter types: The type of deviceDescriptor must be object"), "invalid valueType");
+
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    NapiParamUtils::GetAudioDeviceDescriptor(env, selectedAudioDevice, argTransFlag, args[PARAM0]);
+    CHECK_AND_RETURN_RET_LOG(argTransFlag == true, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INVALID_PARAM,
+        "parameter verification failed: The param of deviceDescriptor must be interface AudioDeviceDescriptor"),
+        "invalid parameter");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+
+    bool isPersonalizedSpatializationSupportedForDevice = napiAudioSpatializationManager
+        ->audioSpatializationMngr_->IsPersonalizedSpatializationSupportedForDevice(selectedAudioDevice);
+    NapiParamUtils::SetValueBoolean(env, isPersonalizedSpatializationSupportedForDevice, result);
     return result;
 }
 
