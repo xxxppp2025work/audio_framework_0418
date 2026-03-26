@@ -53,12 +53,14 @@ public:
     virtual std::shared_ptr<AudioDeviceDescriptor> GetRecognitionInputDevice();
     virtual void SetRecognitionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
 
-    void UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
+    virtual void UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);
-    std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputtDevice(int32_t uid, uint32_t streamId);
-    void UpdateCallDefaultOutputDevice(int32_t uid, uint32_t streamId,
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputtDevice(int32_t uid,
+        uint32_t streamId);
+    virtual void UpdateCallDefaultOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);
-    std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid, uint32_t streamId);
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid,
+        uint32_t streamId);
 
     void UpdateCurrentOutputDevice(int32_t uid,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices);
