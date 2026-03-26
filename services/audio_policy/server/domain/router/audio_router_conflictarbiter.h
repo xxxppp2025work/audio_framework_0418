@@ -23,14 +23,13 @@
 #include "audio_pipe_manager.h"
 #include "audio_device_descriptor.h"
 #include "audio_info.h"
-#include "wireless_conflict_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
 class AudioRouterConflictArbiter {
 public:
-    AudioRouterConflictArbiter() {};
-    ~AudioRouterConflictArbiter() {};
+    AudioRouterConflictArbiter() = default;
+    ~AudioRouterConflictArbiter() = default;
     void StartArbiterContext();
     void StopArbiterContext();
 
@@ -39,15 +38,16 @@ private:
     void FetchInputDevices();
     void SelectOptimalWirelessDevice();
     void RegisterConflictHandlers();
-    std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
+
     struct StreamDeviceInfo {
-        int32_t uid;
-        uint32_t sessionId;
-        StreamUsage streamUsage;
-        SourceType sourceType;
-        std::shared_ptr<AudioDeviceDescriptor> device;
-        RouterType routerType;
+        int32_t uid = -1;
+        uint32_t sessionId = 0;
+        StreamUsage streamUsage = STREAM_USAGE_UNKNOWN;
+        SourceType sourceType = SOURCE_TYPE_INVALID;
+        std::shared_ptr<AudioDeviceDescriptor> device = nullptr;
+        RouterType routerType = ROUTER_TYPE_NONE;
     };
+
     std::vector<StreamDeviceInfo> outputStreamDevices_;
     std::vector<StreamDeviceInfo> inputStreamDevices_;
 };

@@ -167,7 +167,7 @@ public:
         handlers.clear();
     }
 
-    static bool CheckConflict(std::shared_ptr<AudioDeviceDescriptor> device, RouterType routerType)
+    static bool CheckConflict(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
     {
         for (auto &handler : handlers) {
             if (handler != nullptr && handler->Detect(device, routerType)) {

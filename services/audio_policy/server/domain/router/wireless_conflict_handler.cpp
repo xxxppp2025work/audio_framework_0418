@@ -22,7 +22,7 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
-bool WirelessConflictHandler::Detect(std::shared_ptr<AudioDeviceDescriptor> device, RouterType routerType)
+bool WirelessConflictHandler::Detect(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
 {
     if (device == nullptr || device->macAddress_.empty()) {
         return false;

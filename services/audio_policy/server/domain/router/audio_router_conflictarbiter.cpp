@@ -20,6 +20,7 @@
 #include "audio_router_center.h"
 #include "router_base.h"
 #include "audio_pipe_manager.h"
+#include "wireless_conflict_handler.h"
 
 using namespace std;
 
@@ -40,6 +41,8 @@ void AudioRouterConflictArbiter::StopArbiterContext()
     if (wirelessConflictHandler_ != nullptr) {
         wirelessConflictHandler_->ClearSelectedDevices();
     }
+    outputStreamDevices_.clear();
+    inputStreamDevices_.clear();
 }
 
 void AudioRouterConflictArbiter::FetchOutputDevices()
