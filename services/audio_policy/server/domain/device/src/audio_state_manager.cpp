@@ -125,48 +125,64 @@ void AudioStateManager::SetPreferredToneRenderDevice(const std::shared_ptr<Audio
     preferredToneRenderDevice_ = deviceDescriptor;
 }
 
-void AudioStateManager::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-    vector<shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
+shared_ptr<AudioDeviceDescriptor> AudioStateManager::GetPreferredMediaRenderDevice()
 {
-    if ((audioDevUsage & MEDIA_OUTPUT_DEVICES) || (audioDevUsage & CALL_OUTPUT_DEVICES)) {
-        ExcludeDevices(audioDevUsage, audioDeviceDescriptors);
-    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    shared_ptr<AudioDeviceDescriptor> devDesc = make_shared<AudioDeviceDescriptor>(preferredMediaRenderDevice_);
+    return devDesc;
 }
 
-void AudioStateManager::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-    vector<shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
+shared_ptr<AudioDeviceDescriptor> AudioStateManager::GetPreferredCallRenderDevice()
 {
-    if ((audioDevUsage & MEDIA_OUTPUT_DEVICES) || (audioDevUsage & CALL_OUTPUT_DEVICES)) {
-        UnexcludeDevices(audioDevUsage, audioDeviceDescriptors);
-    }
-}
-
-void AudioStateManager::ExcludeDevices(uint32_t usages, const vector<shared_ptr<AudioDeviceDescriptor>> &descs)
-{
-    for (auto item : EXCLUDED_DEVICE_USAGES) {
-        CHECK_AND_CONTINUE(item & usages);
-        auto devs = FindExcludedDevices(item);
-        CHECK_AND_RETURN(devs);
-        lock_guard<shared_mutex> lock(devs->sMtx_);
-        for (const auto &desc : descs) {
-            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            devs->devices_.insert(desc);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (ownerUid_ == 0) {
+        if (!forcedDeviceMapList_.empty()) {
+            AUDIO_INFO_LOG("ownerUid_: 0, deviceType: %{public}d, Uid: %{public}d",
+                forcedDeviceMapList_.rbegin()->begin()->second->deviceType_,
+                forcedDeviceMapList_.rbegin()->begin()->first);
+            return make_shared<AudioDeviceDescriptor>(std::move(forcedDeviceMapList_.rbegin()->begin()->second));
+        }
+    } else {
+        for (auto it = forcedDeviceMapList_.begin(); it != forcedDeviceMapList_.end(); ++it) {
+            if (ownerUid_ == it->begin()->first) {
+                AUDIO_INFO_LOG("deviceType: %{public}d, ownerUid_: %{public}d", it->begin()->second->deviceType_,
+                    ownerUid_);
+                return make_shared<AudioDeviceDescriptor>(std::move(it->begin()->second));
+            }
+        }
+        for (auto it = forcedDeviceMapList_.begin(); it != forcedDeviceMapList_.end(); ++it) {
+            if (SYSTEM_UID == it->begin()->first) {
+                AUDIO_INFO_LOG("bluetooth already force selected, deviceType: %{public}d",
+                    it->begin()->second->deviceType_);
+                return make_shared<AudioDeviceDescriptor>(std::move(it->begin()->second));
+            }
         }
     }
+    return std::make_shared<AudioDeviceDescriptor>();
 }
 
-void AudioStateManager::UnexcludeDevices(uint32_t usages, const vector<shared_ptr<AudioDeviceDescriptor>> &descs)
+shared_ptr<AudioDeviceDescriptor> AudioStateManager::GetPreferredCallRenderDeviceForUid(const int32_t clientUid)
 {
-    for (auto item : EXCLUDED_DEVICE_USAGES) {
-        CHECK_AND_CONTINUE(item & usages);
-        auto devs = FindExcludedDevices(item);
-        CHECK_AND_RETURN(devs);
-        lock_guard<shared_mutex> lock(devs->sMtx_);
-        for (const auto &desc : descs) {
-            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            devs->devices_.erase(desc);
+    std::lock_guard<std::mutex> lock(mutex_);
+    CHECK_AND_RETURN_RET_LOG(!forcedDeviceMapList_.empty(), std::make_shared<AudioDeviceDescriptor>(),
+        "ForcedDeviceMapList_ is empty");
+    for (auto it = forcedDeviceMapList_.begin(); it != forcedDeviceMapList_.end(); ++it) {
+        if (clientUid == it->begin()->first) {
+            CHECK_AND_CONTINUE(it->begin()->second != nullptr);
+            AUDIO_INFO_LOG("deviceType: %{public}d, clientUid: %{public}d", it->begin()->second->deviceType_,
+                clientUid);
+            return make_shared<AudioDeviceDescriptor>(it->begin()->second);
         }
     }
+    for (auto it = forcedDeviceMapList_.begin(); it != forcedDeviceMapList_.end(); ++it) {
+        if (SYSTEM_UID == it->begin()->first) {
+            CHECK_AND_CONTINUE(it->begin()->second != nullptr);
+            AUDIO_INFO_LOG("system force selected, deviceType: %{public}d",
+                it->begin()->second->deviceType_);
+            return make_shared<AudioDeviceDescriptor>(it->begin()->second);
+        }
+    }
+    return std::make_shared<AudioDeviceDescriptor>();
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioStateManager::GetPreferredMediaRenderDevice()
@@ -322,50 +338,28 @@ void AudioStateManager::UpdatePreferredRecordCaptureDeviceConnectState(ConnectSt
     preferredRecordCaptureDevice_->connectState_ = state;
 }
 
-vector<shared_ptr<AudioDeviceDescriptor>> AudioStateManager::GetExcludedDevices(AudioDeviceUsage usage)
+
+int32_t AudioStateManager::GetAudioSceneOwnerUid()
 {
-    vector<shared_ptr<AudioDeviceDescriptor>> devices;
-    for (auto item : EXCLUDED_DEVICE_USAGES) {
-        CHECK_AND_CONTINUE(item & usage);
-        auto devs = FindExcludedDevices(item);
-        CHECK_AND_RETURN_RET(devs, devices);
-        shared_lock<shared_mutex> lock(devs->sMtx_);
-        for (const auto &desc : devs->devices_) {
-            devices.push_back(make_shared<AudioDeviceDescriptor>(*desc));
-        }
-    }
-    return devices;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return ownerUid_;
 }
 
-ExcludedDevices *AudioStateManager::FindExcludedDevices(AudioDeviceUsage usage)
+void AudioStateManager::SetAudioSceneOwnerUid(const int32_t uid)
 {
-    switch (usage) {
-        case MEDIA_OUTPUT_DEVICES:
-            return &excludedMediaOutputDevices_;
-        case MEDIA_INPUT_DEVICES:
-            return &excludedMediaInputDevices_;
-        case CALL_OUTPUT_DEVICES:
-            return &excludedCallOutputDevices_;
-        case CALL_INPUT_DEVICES:
-            return &excludedCallInputDevices_;
-        default:
-            return nullptr;
+    std::lock_guard<std::mutex> lock(mutex_);
+    AUDIO_INFO_LOG("ownerUid_: %{public}d, uid: %{public}d", ownerUid_, uid);
+    ownerUid_ = uid;
+    if (uid == AUDIO_UID) {
+        ownerUid_ = ANCO_SERVICE_BROKER_UID;
     }
 }
 
-bool AudioStateManager::IsExcludedDevice(AudioDeviceUsage audioDevUsage,
-    const shared_ptr<AudioDeviceDescriptor> &audioDeviceDescriptor)
+int32_t AudioStateManager::SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback)
 {
-    for (auto item : EXCLUDED_DEVICE_USAGES) {
-        CHECK_AND_CONTINUE(item & audioDevUsage);
-        auto devs = FindExcludedDevices(item);
-        CHECK_AND_RETURN_RET(devs, false);
-        shared_lock<shared_mutex> lock(devs->sMtx_);
-        if (devs->devices_.contains(audioDeviceDescriptor)) {
-            return true;
-        }
-    }
-    return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    audioClientInfoMgrCallback_ = callback;
+    return 0;
 }
 
 int32_t AudioStateManager::GetAudioSceneOwnerUid()
