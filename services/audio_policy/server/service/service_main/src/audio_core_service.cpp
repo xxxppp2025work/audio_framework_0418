@@ -2029,6 +2029,10 @@ void AudioCoreService::HandleA2dpRestore()
 
 int32_t AudioCoreService::FetchInputDeviceAndRoute(std::string caller, const AudioStreamDeviceChangeReasonExt reason)
 {
+    if (isEcFeatureEnable_) {
+        return FetchInputDeviceAndRouteForMultiStream(caller, reason);
+    }
+
     std::vector<std::shared_ptr<AudioStreamDescriptor>> inputStreamDescs = pipeManager_->GetAllInputStreamDescs();
     AUDIO_INFO_LOG("[DeviceFetchStart] by %{public}s for %{public}zu input streams, in devices %{public}s",
         caller.c_str(), inputStreamDescs.size(), audioDeviceManager_.GetConnDevicesStr().c_str());
@@ -3125,6 +3129,18 @@ void AudioCoreService::ReloadSourceForDeviceChange(const AudioDeviceDescriptor &
         return;
     }
 
+    AudioDeviceDescriptor oldInputDevice;
+    {
+        std::lock_guard<std::mutex> lock(audioEcInfoMutex_);
+        oldInputDevice = audioEcInfo_.inputDevice;
+    }
+    bool isMicRefToOnboardMic = std::find(MIC_REF_DEVICES.begin(), MIC_REF_DEVICES.end(), oldInputDevice.deviceType_) !=
+        MIC_REF_DEVICES.end() && inputDevice.deviceType_ == DEVICE_TYPE_MIC;
+    if (isMicRefToOnboardMic) {
+        HandleMicRefDeviceChange(oldInputDevice, inputDevice);
+        return;
+    }
+
     std::pair<SourceType, uint32_t> targetSessionInfo = GetTargetSessionForEc();
     CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSessionInfo.first),
         "reload ignore for source not voip or mic");
@@ -3529,7 +3545,7 @@ void AudioCoreService::UpdateAudioEcInfo(const AudioDeviceDescriptor &inputDevic
     }
     audioEcInfo_.inputDevice = inputDevice;
     audioEcInfo_.outputDevice = outputDevice;
-    audioEcInfo_.ecType = GetEcType(inputDevice.deviceType_, outputDevice.deviceType_);
+    audioEcInfo_.ecType = GetEcTypeByAdapter(inputDevice, outputDevice);
     audioEcInfo_.ecInputAdapter = GetHalNameForDevice(ROLE_SOURCE, inputDevice.deviceType_);
     audioEcInfo_.ecOutputAdapter = GetHalNameForDevice(ROLE_SINK, outputDevice.deviceType_);
     std::shared_ptr<AdapterPipeInfo> pipeInfo;
@@ -3776,6 +3792,53 @@ std::string AudioCoreService::ShouldOpenMicRef(SourceType source)
     return shouldOpen;
 }
 
+void AudioCoreService::CloseMicRefPipe()
+{
+    std::shared_ptr<AudioPipeInfo> pipeInfo = pipeManager_->GetNormalSourceInfo(isEcFeatureEnable_);
+    CHECK_AND_RETURN_LOG(pipeInfo != nullptr, "normal source pipe not found");
+    AUDIO_INFO_LOG("close mic ref pipe, module:%{public}s id:%{public}u paIndex:%{public}u",
+        pipeInfo->moduleInfo_.name.c_str(), pipeInfo->id_, pipeInfo->paIndex_);
+    audioPolicyManager_.CloseAudioPort(pipeInfo->id_, pipeInfo->paIndex_);
+    pipeManager_->RemoveAudioPipeInfo(pipeInfo);
+    audioIOHandleMap_.DelIOHandleInfo(pipeInfo->moduleInfo_.name);
+}
+
+void AudioCoreService::HandleMicRefDeviceChange(const AudioDeviceDescriptor &oldDevice,
+    const AudioDeviceDescriptor &newDevice)
+{
+    if (!isMicRefFeatureEnable_) {
+        return;
+    }
+
+    bool isUsingMicRef = std::find(MIC_REF_DEVICES.begin(), MIC_REF_DEVICES.end(), oldDevice.deviceType_) !=
+        MIC_REF_DEVICES.end();
+    bool isOnboardMic = newDevice.deviceType_ == DEVICE_TYPE_MIC;
+    if (!isUsingMicRef || !isOnboardMic) {
+        return;
+    }
+
+    std::pair<SourceType, uint32_t> targetSessionInfo = GetTargetSessionForEc();
+    CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSessionInfo.first),
+        "micRef reload ignore for source not voip or mic");
+    CHECK_AND_RETURN_LOG(specialSourceTypeSet_.count(targetSessionInfo.first) == 0,
+        "micRef reload ignore for special source");
+    if (targetSessionInfo.first == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AudioDeviceDescriptor currentOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
+        CHECK_AND_RETURN_LOG(IsVoipDeviceChanged(newDevice, currentOutputDevice),
+            "micRef voip reload ignore for device not ready or not changed");
+    }
+
+    uint64_t targetSessionId = targetSessionInfo.second;
+    CHECK_AND_RETURN_LOG(targetSessionId != SESSION_ID_INVALID, "target session invalid");
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(
+        static_cast<uint32_t>(targetSessionId));
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    SessionInfo targetSession = ConstructSessionByStream(streamDesc);
+    CloseMicRefPipe();
+    ReloadSourceForSession(targetSession, static_cast<uint32_t>(targetSessionId));
+    SetOpenedNormalSourceSessionId(targetSessionId);
+}
+
 std::string AudioCoreService::GetEcFormat(const std::string &halName,
     std::shared_ptr<PipeStreamPropInfo> &outModuleInfo)
 {
@@ -3878,6 +3941,31 @@ EcType AudioCoreService::GetEcType(const DeviceType inputDevice, const DeviceTyp
     return ecType;
 }
 
+std::string AudioCoreService::GetAdapterNameByDeviceType(DeviceType deviceType)
+{
+    std::string adapterName = GetHalNameForDevice(ROLE_SOURCE, deviceType);
+    if (!adapterName.empty()) {
+        return adapterName;
+    }
+    return GetHalNameForDevice(ROLE_SINK, deviceType);
+}
+
+EcType AudioCoreService::GetEcTypeByAdapter(
+    const AudioDeviceDescriptor &inputDevice, const AudioDeviceDescriptor &outputDevice)
+{
+    std::string inputAdapter = GetAdapterNameByDeviceType(inputDevice.deviceType_);
+    std::string outputAdapter = GetAdapterNameByDeviceType(outputDevice.deviceType_);
+    if (inputAdapter.empty() || outputAdapter.empty()) {
+        AUDIO_WARNING_LOG("adapter info empty, fallback to device-type ec mapping, input:%{public}d, output:%{public}d",
+            inputDevice.deviceType_, outputDevice.deviceType_);
+        return GetEcType(inputDevice.deviceType_, outputDevice.deviceType_);
+    }
+
+    EcType ecType = (inputAdapter == outputAdapter) ? EC_TYPE_SAME_ADAPTER : EC_TYPE_DIFF_ADAPTER;
+    AUDIO_INFO_LOG("GetEcTypeByAdapter inputAdapter:%{public}s outputAdapter:%{public}s ecType:%{public}d",
+        inputAdapter.c_str(), outputAdapter.c_str(), ecType);
+    return ecType;
+}
 
 int32_t AudioCoreService::GetPipeInfoByDeviceTypeForEc(const std::string &role, const DeviceType deviceType,
     std::shared_ptr<AdapterPipeInfo> &pipeInfo)

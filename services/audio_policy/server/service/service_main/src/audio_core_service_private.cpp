@@ -320,6 +320,8 @@ int32_t AudioCoreService::FetchCapturerPipesAndExecute(
             ProcessInputPipeUpdate(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_NEW) {
             ProcessInputPipeNew(pipeInfo, audioFlag);
+        } else if (pipeInfo->pipeAction_ == PIPE_ACTION_RELOAD) {
+            ProcessInputPipeReload(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_DEFAULT) {
             // Do nothing
         }
@@ -328,6 +330,61 @@ int32_t AudioCoreService::FetchCapturerPipesAndExecute(
     RemoveUnusedPipe();
 
     audioInjectorPolicy_.FetchCapDeviceInjectPostProc(pipeInfos, removeFlag, fetchStreamId);
+    return SUCCESS;
+}
+
+int32_t AudioCoreService::FetchInputDeviceAndRouteForMultiStream(
+    std::string caller, const AudioStreamDeviceChangeReasonExt reason)
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> inputStreamDescs = pipeManager_->GetAllInputStreamDescs();
+    AUDIO_INFO_LOG("[DeviceFetchStart][MultiStream] by %{public}s for %{public}zu input streams, in devices %{public}s",
+        caller.c_str(), inputStreamDescs.size(), audioDeviceManager_.GetConnDevicesStr().c_str());
+    if (inputStreamDescs.empty()) {
+        return HandleFetchInputWhenNoRunningStream();
+    }
+
+    for (auto &streamDesc : inputStreamDescs) {
+        CHECK_AND_CONTINUE_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+        streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
+        pipeManager_->UpdateNewDeviceDesc(streamDesc, {});
+
+        RecordDeviceInfo info {
+            .uid_ = GetRealUid(streamDesc),
+            .sourceType_ = streamDesc->capturerInfo_.sourceType,
+            .activeSelectedDevice_ = audioStateManager_.GetPreferredRecordCaptureDevice()
+        };
+        audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::START_CLIENT, info);
+
+        std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = audioRouterCenter_.FetchInputDevice(
+            streamDesc->capturerInfo_.sourceType, GetRealUid(streamDesc), streamDesc->sessionId_);
+        CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+        pipeManager_->UpdateNewDeviceDesc(streamDesc, {inputDeviceDesc});
+
+        AUDIO_INFO_LOG("[DeviceFetchInfo][MultiStream] device %{public}s for stream %{public}d with status %{public}u",
+            streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->sessionId_, streamDesc->streamStatus_);
+
+        UpdateRecordStreamInfo(streamDesc);
+        if (!HandleInputStreamInRunning(streamDesc)) {
+            continue;
+        }
+
+        int32_t inputRet = ActivateInputDevice(streamDesc, reason);
+        CHECK_AND_RETURN_RET_LOG(inputRet == SUCCESS, inputRet, "Activate input device failed");
+    }
+
+    int32_t ret = FetchCapturerPipesAndExecute(inputStreamDescs);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchCapturerPipesAndExecute failed");
+
+    for (auto &streamDesc : inputStreamDescs) {
+        CHECK_AND_CONTINUE_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
+        CHECK_AND_CONTINUE_LOG(deviceDesc != nullptr, "deviceDesc is nullptr");
+
+        CheckAndSetCurrentInputDevice(deviceDesc, GetRealUid(streamDesc));
+        audioActiveDevice_.UpdateActiveDeviceRoute(deviceDesc->deviceType_, DeviceFlag::INPUT_DEVICES_FLAG,
+            deviceDesc->deviceName_, deviceDesc->networkId_);
+        streamCollector_.UpdateCapturerDeviceInfo(deviceDesc);
+    }
     return SUCCESS;
 }
 
@@ -848,6 +905,8 @@ int32_t AudioCoreService::FetchCapturerPipeAndExecute(std::shared_ptr<AudioStrea
             ProcessInputPipeUpdate(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_NEW) {
             ProcessInputPipeNew(pipeInfo, audioFlag);
+        } else if (pipeInfo->pipeAction_ == PIPE_ACTION_RELOAD) {
+            ProcessInputPipeReload(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_DEFAULT) {
             // Do nothing
         }
@@ -925,6 +984,16 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
         }
     }
     pipeManager_->UpdateAudioPipeInfo(pipeInfo);
+}
+
+void AudioCoreService::ProcessInputPipeReload(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag)
+{
+    pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
+    uint32_t paIndex = pipeInfo->paIndex_;
+    int32_t ret = audioPolicyManager_.ReloadAudioPort(pipeInfo->moduleInfo_, paIndex);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "Reload audio port failed");
+    pipeInfo->paIndex_ = paIndex;
+    ProcessInputPipeUpdate(pipeInfo, flag);
 }
 
 void AudioCoreService::RemoveUnusedPipe()

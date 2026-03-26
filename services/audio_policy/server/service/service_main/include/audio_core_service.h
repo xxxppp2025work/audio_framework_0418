@@ -470,8 +470,12 @@ private:
     void ClearModuleInfoForEc(AudioModuleInfo &moduleInfo);
     void ClearModuleInfoForMicRef(AudioModuleInfo &moduleInfo);
     std::string ShouldOpenMicRef(SourceType source);
+    void HandleMicRefDeviceChange(const AudioDeviceDescriptor &oldDevice, const AudioDeviceDescriptor &newDevice);
+    void CloseMicRefPipe();
 
     EcType GetEcType(const DeviceType inputDevice, const DeviceType outputDevice);
+    EcType GetEcTypeByAdapter(const AudioDeviceDescriptor &inputDevice, const AudioDeviceDescriptor &outputDevice);
+    std::string GetAdapterNameByDeviceType(DeviceType deviceType);
     std::string GetEcSamplingRate(const std::string &halName, std::shared_ptr<PipeStreamPropInfo> &outModuleInfo);
     std::string GetEcFormat(const std::string &halName, std::shared_ptr<PipeStreamPropInfo> &outModuleInfo);
     std::string GetEcChannels(const std::string &halName, std::shared_ptr<PipeStreamPropInfo> &outModuleInfo);
@@ -489,6 +493,8 @@ private:
     int32_t FetchRendererPipesAndExecute(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
     int32_t FetchCapturerPipesAndExecute(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
+    int32_t FetchInputDeviceAndRouteForMultiStream(std::string caller,
+        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
     int32_t ScoInputDeviceFetchedForRecongnition(
         bool handleFlag, const std::string &address, ConnectState connectState, bool isVrSupported = true);
     void CheckModemScene(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
@@ -526,6 +532,7 @@ private:
         std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId);
     void ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
     void ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
+    void ProcessInputPipeReload(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
     void RemoveUnusedPipe();
     void RemoveUnusedRecordPipe();
     void MoveStreamSink(std::shared_ptr<AudioStreamDescriptor> streamDesc,
