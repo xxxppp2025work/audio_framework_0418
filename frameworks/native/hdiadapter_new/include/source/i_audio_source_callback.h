@@ -17,6 +17,7 @@
 #define I_AUDIO_SOURCE_CALLBACK_H
 
 #include <string>
+#include "v6_0/iaudio_manager.h"
 #include "audio_info.h"
 #include "audio_errors.h"
 #include "audio_engine_callback_types.h"
@@ -29,6 +30,7 @@ public:
     virtual void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) {}
     virtual void OnCaptureState(bool isActive) {}
+    virtual void OnCaptureCamcorderMetadata(enum AudioCaptureCallbackType type, const unsigned char data[]) {}
     virtual void OnWakeupClose(void) {}
     virtual void OnInputPipeChange(AudioPipeChangeType changeType,
         std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) {};
