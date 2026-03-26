@@ -45,6 +45,33 @@ static constexpr int32_t MAXIMUM_BUFFER_SIZE_MSEC = 20;
 static constexpr int32_t UID_MEDIA_SA = 1013;
 static constexpr uint8_t AUDIO_MAX_CAPTURE_CHANNELS = 16;
 static constexpr int32_t APP_SELECT_INDEPENDENT = 1;
+static constexpr uint32_t WAKEUP_STAGE_FWK_CREATE_BEGIN = 1101;
+static constexpr uint32_t WAKEUP_STAGE_FWK_CREATE_SUCCESS = 1102;
+static constexpr uint32_t WAKEUP_STAGE_FWK_CREATE_FAIL = 1103;
+static constexpr uint32_t WAKEUP_STAGE_FWK_START_BEGIN = 1201;
+static constexpr uint32_t WAKEUP_STAGE_FWK_START_SUCCESS = 1202;
+static constexpr uint32_t WAKEUP_STAGE_FWK_START_FAIL = 1203;
+static constexpr int32_t WAKEUP_RESULT_SUCCESS = 0;
+static constexpr int32_t WAKEUP_RESULT_FAIL = 1;
+
+static inline bool IsWakeupSource(const SourceType sourceType)
+{
+    return sourceType == SOURCE_TYPE_WAKEUP;
+}
+
+static inline void WriteWakeupFlowLog(uint32_t stageCode, int32_t wakeupResult, int32_t errorCode,
+    SourceType sourceType, uint32_t sessionId, const char *message)
+{
+    if (wakeupResult == WAKEUP_RESULT_FAIL) {
+        AUDIO_ERR_LOG("WakeupFlow stageCode:%{public}u wakeupResult:%{public}d errorCode:%{public}d "
+            "sourceType:%{public}d sessionId:%{public}u msg:%{public}s",
+            stageCode, wakeupResult, errorCode, sourceType, sessionId, message);
+        return;
+    }
+    AUDIO_INFO_LOG("WakeupFlow stageCode:%{public}u wakeupResult:%{public}d errorCode:%{public}d "
+        "sourceType:%{public}d sessionId:%{public}u msg:%{public}s",
+        stageCode, wakeupResult, errorCode, sourceType, sessionId, message);
+}
 
 std::map<AudioStreamType, SourceType> AudioCapturerPrivate::streamToSource_ = {
     {AudioStreamType::STREAM_MUSIC, SourceType::SOURCE_TYPE_MIC},
@@ -324,23 +351,43 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
 {
     Trace trace("KeyAction AudioCapturer::Create");
     auto sourceType = capturerOptions.capturerInfo.sourceType;
+    if (IsWakeupSource(sourceType)) {
+        WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_BEGIN, WAKEUP_RESULT_SUCCESS, SUCCESS,
+            sourceType, INVALID_SESSION_ID, "enter_framework_create");
+    }
     if (sourceType == SOURCE_TYPE_VIRTUAL_CAPTURE) {
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, ERR_INVALID_PARAM,
+                sourceType, INVALID_SESSION_ID, "invalid_source_virtual_capture");
+        }
         AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
         return nullptr;
     }
     if (sourceType < SOURCE_TYPE_MIC || sourceType > SOURCE_TYPE_MAX ||
         sourceType == AUDIO_SOURCE_TYPE_INVALID_5) {
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, ERR_INVALID_PARAM,
+                sourceType, INVALID_SESSION_ID, "invalid_source_type");
+        }
         AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
         AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
         return nullptr;
     }
     if (sourceType == SOURCE_TYPE_ULTRASONIC && getuid() != UID_MSDP_SA) {
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, ERR_INVALID_PARAM,
+                sourceType, INVALID_SESSION_ID, "ultrasonic_permission_denied");
+        }
         AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
         AUDIO_ERR_LOG("Create failed: SOURCE_TYPE_ULTRASONIC can only be used by MSDP");
         return nullptr;
     }
 
     if (!CheckMicInEcParam(sourceType, capturerOptions)) {
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, ERR_INVALID_PARAM,
+                sourceType, INVALID_SESSION_ID, "invalid_micin_ec_param");
+        }
         return nullptr;
     }
 
@@ -362,16 +409,34 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
 
     if (capturer == nullptr) {
         AudioCapturer::SendCapturerCreateError(sourceType, ERR_OPERATION_FAILED);
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, ERR_OPERATION_FAILED,
+                sourceType, INVALID_SESSION_ID, "create_capturer_object_failed");
+        }
         AUDIO_ERR_LOG("Failed to create capturer object");
         return nullptr;
     }
     capturer->SetCapturerInfoByOptions(capturerOptions, appInfo);
-    if (capturer->SetParams(params) != SUCCESS) {
+    int32_t setParamRet = capturer->SetParams(params);
+    if (setParamRet != SUCCESS) {
         AudioCapturer::SendCapturerCreateError(sourceType, ERR_OPERATION_FAILED);
+        if (IsWakeupSource(sourceType)) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_FAIL, WAKEUP_RESULT_FAIL, setParamRet,
+                sourceType, INVALID_SESSION_ID, "set_params_failed");
+        }
         capturer = nullptr;
     }
     if (capturer != nullptr && AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
         capturer->isChannelChange_ = true;
+    }
+    if (capturer != nullptr && IsWakeupSource(sourceType)) {
+        uint32_t sessionId = INVALID_SESSION_ID;
+        int32_t getSessionRet = capturer->GetAudioStreamId(sessionId);
+        if (getSessionRet != SUCCESS) {
+            sessionId = INVALID_SESSION_ID;
+        }
+        WriteWakeupFlowLog(WAKEUP_STAGE_FWK_CREATE_SUCCESS, WAKEUP_RESULT_SUCCESS, SUCCESS,
+            sourceType, sessionId, "create_success");
     }
     return capturer;
 }
@@ -1036,24 +1101,69 @@ int32_t AudioCapturerPrivate::StartImpl()
     }
     HILOG_COMM_INFO("StreamClientState for Capturer::Start. id %{public}u, sourceType: %{public}d",
         sessionID_, audioInterrupt_.audioFocusType.sourceType);
+    const bool isWakeupSource = IsWakeupSource(capturerInfo_.sourceType);
+    if (isWakeupSource) {
+        WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_BEGIN, WAKEUP_RESULT_SUCCESS, SUCCESS,
+            capturerInfo_.sourceType, sessionID_, "enter_framework_start");
+    }
 
     CapturerState state = GetStatusInner();
-    CHECK_AND_RETURN_RET_LOG((state == CAPTURER_PREPARED) || (state == CAPTURER_STOPPED) || (state == CAPTURER_PAUSED),
-        ERR_ILLEGAL_STATE, "Start failed. Illegal state %{public}u.", state);
+    if (!((state == CAPTURER_PREPARED) || (state == CAPTURER_STOPPED) || (state == CAPTURER_PAUSED))) {
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_FAIL, WAKEUP_RESULT_FAIL, ERR_ILLEGAL_STATE,
+                capturerInfo_.sourceType, sessionID_, "illegal_state");
+        }
+        AUDIO_ERR_LOG("Start failed. Illegal state %{public}u.", state);
+        return ERR_ILLEGAL_STATE;
+    }
 
-    CHECK_AND_RETURN_RET_LOG(!isSwitching_, ERR_ILLEGAL_STATE, "Operation failed, in switching");
+    if (isSwitching_) {
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_FAIL, WAKEUP_RESULT_FAIL, ERR_ILLEGAL_STATE,
+                capturerInfo_.sourceType, sessionID_, "in_switching");
+        }
+        AUDIO_ERR_LOG("Operation failed, in switching");
+        return ERR_ILLEGAL_STATE;
+    }
 
-    CHECK_AND_RETURN_RET(audioInterrupt_.audioFocusType.sourceType != SOURCE_TYPE_INVALID &&
-        audioInterrupt_.streamId != INVALID_SESSION_ID, ERR_ILLEGAL_STATE);
+    if (audioInterrupt_.audioFocusType.sourceType == SOURCE_TYPE_INVALID ||
+        audioInterrupt_.streamId == INVALID_SESSION_ID) {
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_FAIL, WAKEUP_RESULT_FAIL, ERR_ILLEGAL_STATE,
+                capturerInfo_.sourceType, sessionID_, "invalid_audio_interrupt");
+        }
+        return ERR_ILLEGAL_STATE;
+    }
     std::unique_lock<std::mutex> audioInterruptLock(audioInterruptMutex_);
     AudioInterrupt audioInterrupt = audioInterrupt_;
     audioInterruptLock.unlock();
     int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == 0, ERROR, HILOG_COMM_ERROR("[Start]ActivateAudioInterrupt Failed"));
+    if (ret != 0) {
+        HILOG_COMM_ERROR("[Start]ActivateAudioInterrupt Failed");
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_FAIL, WAKEUP_RESULT_FAIL, ret,
+                capturerInfo_.sourceType, sessionID_, "activate_audio_interrupt_failed");
+        }
+        return ERROR;
+    }
 
     // When the cellular call stream is starting, only need to activate audio interrupt.
-    CHECK_AND_RETURN_RET(!isVoiceCallCapturer_, SUCCESS);
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR, "audioStream_ is null");
+    if (isVoiceCallCapturer_) {
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_SUCCESS, WAKEUP_RESULT_SUCCESS, SUCCESS,
+                capturerInfo_.sourceType, sessionID_, "voice_call_capturer_start_success");
+        }
+        return SUCCESS;
+    }
+
+    if (audioStream_ == nullptr) {
+        if (isWakeupSource) {
+            WriteWakeupFlowLog(WAKEUP_STAGE_FWK_START_FAIL, WAKEUP_RESULT_FAIL, ERROR,
+                capturerInfo_.sourceType, sessionID_, "audio_stream_null");
+        }
+        AUDIO_ERR_LOG("audioStream_ is null");
+        return ERROR;
+    }
     if (state == CAPTURER_STOPPED && getuid() == UID_MEDIA_SA) {
         AUDIO_INFO_LOG("Media SA is startting, flush data.");
         audioStream_->FlushAudioStream();
@@ -1067,7 +1177,14 @@ int32_t AudioCapturerPrivate::StartImpl()
         }
     }
 
-    return result ? SUCCESS : ERROR;
+    int32_t startRet = result ? SUCCESS : ERROR;
+    if (isWakeupSource) {
+        WriteWakeupFlowLog(result ? WAKEUP_STAGE_FWK_START_SUCCESS : WAKEUP_STAGE_FWK_START_FAIL,
+            result ? WAKEUP_RESULT_SUCCESS : WAKEUP_RESULT_FAIL, startRet,
+            capturerInfo_.sourceType, sessionID_, result ? "start_audio_stream_success" : "start_audio_stream_failed");
+    }
+
+    return startRet;
 }
 
 int32_t AudioCapturerPrivate::Read(uint8_t &buffer, size_t userSize, bool isBlockingRead)

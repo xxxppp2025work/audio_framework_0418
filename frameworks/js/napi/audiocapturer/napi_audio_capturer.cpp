@@ -43,6 +43,33 @@ mutex NapiAudioCapturer::createMutex_;
 int32_t NapiAudioCapturer::isConstructSuccess_ = SUCCESS;
 std::atomic<bool> NapiAudioCapturer::firstReadCalled_{false};
 std::atomic<bool> NapiAudioCapturer::firstRegReadCbCalled_{false};
+static constexpr uint32_t WAKEUP_STAGE_NAPI_ENTER_FRAMEWORK_CREATE = 1001;
+static constexpr uint32_t WAKEUP_STAGE_NAPI_EXIT_TO_HAP_CREATE = 1002;
+static constexpr uint32_t WAKEUP_STAGE_NAPI_EXIT_TO_HAP_CREATE_FAIL = 1003;
+static constexpr uint32_t WAKEUP_STAGE_NAPI_ENTER_FRAMEWORK_START = 1204;
+static constexpr uint32_t WAKEUP_STAGE_NAPI_EXIT_TO_HAP_START = 1205;
+static constexpr uint32_t WAKEUP_STAGE_NAPI_EXIT_TO_HAP_START_FAIL = 1206;
+static constexpr int32_t WAKEUP_RESULT_SUCCESS = 0;
+static constexpr int32_t WAKEUP_RESULT_FAIL = 1;
+
+static inline bool IsWakeupSourceForNapi(const SourceType sourceType)
+{
+    return sourceType == SOURCE_TYPE_WAKEUP;
+}
+
+static inline void WriteWakeupNapiFlowLog(uint32_t stageCode, int32_t wakeupResult, int32_t errorCode,
+    SourceType sourceType, const char *message)
+{
+    if (wakeupResult == WAKEUP_RESULT_FAIL) {
+        AUDIO_ERR_LOG("WakeupNapiFlow stageCode:%{public}u wakeupResult:%{public}d errorCode:%{public}d "
+            "sourceType:%{public}d msg:%{public}s",
+            stageCode, wakeupResult, errorCode, sourceType, message);
+        return;
+    }
+    AUDIO_INFO_LOG("WakeupNapiFlow stageCode:%{public}u wakeupResult:%{public}d errorCode:%{public}d "
+        "sourceType:%{public}d msg:%{public}s",
+        stageCode, wakeupResult, errorCode, sourceType, message);
+}
 
 NapiAudioCapturer::NapiAudioCapturer()
     : audioCapturer_(nullptr),  sourceType_(SOURCE_TYPE_MIC), env_(nullptr) {}
@@ -315,6 +342,12 @@ napi_value NapiAudioCapturer::CreateAudioCapturerWrapper(napi_env env, const Aud
     lock_guard<mutex> lock(createMutex_);
     napi_value result = nullptr;
     napi_value constructor = nullptr;
+    const SourceType sourceType = capturerOptions.capturerInfo.sourceType;
+    const bool isWakeupSource = IsWakeupSourceForNapi(sourceType);
+    if (isWakeupSource) {
+        WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_ENTER_FRAMEWORK_CREATE, WAKEUP_RESULT_SUCCESS, SUCCESS,
+            sourceType, "hap_enter_framework_create");
+    }
 
     napi_status status = napi_get_reference_value(env, g_capturerConstructor, &constructor);
     if (status != napi_ok) {
@@ -332,9 +365,22 @@ napi_value NapiAudioCapturer::CreateAudioCapturerWrapper(napi_env env, const Aud
         AUDIO_ERR_LOG("napi_new_instance failed");
         goto fail;
     }
+    if (isWakeupSource) {
+        if (NapiAudioCapturer::isConstructSuccess_ == SUCCESS) {
+            WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_EXIT_TO_HAP_CREATE, WAKEUP_RESULT_SUCCESS, SUCCESS,
+                sourceType, "framework_exit_to_hap_create");
+        } else {
+            WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_EXIT_TO_HAP_CREATE_FAIL, WAKEUP_RESULT_FAIL,
+                NapiAudioCapturer::isConstructSuccess_, sourceType, "framework_exit_to_hap_create_failed");
+        }
+    }
     return result;
 
 fail:
+    if (isWakeupSource) {
+        WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_EXIT_TO_HAP_CREATE_FAIL, WAKEUP_RESULT_FAIL, NAPI_ERR_SYSTEM,
+            sourceType, "framework_exit_to_hap_create_failed");
+    }
     napi_get_undefined(env, &result);
     return result;
 }
@@ -536,13 +582,27 @@ napi_value NapiAudioCapturer::Start(napi_env env, napi_callback_info info)
         auto *napiAudioCapturer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioCapturerStatus(napiAudioCapturer, context),
             "context object state is error.");
+        context->sourceType = napiAudioCapturer->sourceType_;
+        if (IsWakeupSourceForNapi(context->sourceType)) {
+            WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_ENTER_FRAMEWORK_START, WAKEUP_RESULT_SUCCESS, SUCCESS,
+                context->sourceType, "hap_enter_framework_start");
+        }
         context->intValue = napiAudioCapturer->audioCapturer_->StartWithError();
         if (context->intValue != SUCCESS) {
             context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
 
-    auto complete = [env](napi_value &output) {
+    auto complete = [env, context](napi_value &output) {
+        if (IsWakeupSourceForNapi(context->sourceType)) {
+            if (context->intValue == SUCCESS) {
+                WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_EXIT_TO_HAP_START, WAKEUP_RESULT_SUCCESS, SUCCESS,
+                    context->sourceType, "framework_exit_to_hap_start");
+            } else {
+                WriteWakeupNapiFlowLog(WAKEUP_STAGE_NAPI_EXIT_TO_HAP_START_FAIL, WAKEUP_RESULT_FAIL,
+                    context->intValue, context->sourceType, "framework_exit_to_hap_start_failed");
+            }
+        }
         output = NapiParamUtils::GetUndefinedValue(env);
     };
 #ifdef FEATURE_HIVIEW_ENABLE

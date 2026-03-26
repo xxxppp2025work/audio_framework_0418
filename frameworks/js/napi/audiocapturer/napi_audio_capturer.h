@@ -53,8 +53,8 @@ private:
         {
             AUDIO_DEBUG_LOG("~AudioCapturerAsyncContext enter");
         }
-        uint64_t time;
-        int32_t intValue;
+        uint64_t time = 0;
+        int32_t intValue = SUCCESS;
         uint32_t userSize;
         uint8_t *buffer = nullptr;
         size_t bytesRead;
@@ -62,7 +62,7 @@ private:
         uint32_t audioStreamId;
         bool isBlocking;
         bool isTrue;
-        SourceType sourceType;
+        SourceType sourceType = SOURCE_TYPE_INVALID;
         AudioCapturerOptions capturerOptions;
         AudioCapturerInfo capturerInfo;
         AudioStreamInfo streamInfo;
