@@ -45,6 +45,8 @@ namespace AudioStandard {
 static constexpr uint32_t DECIMAL_BASE = 10;
 static constexpr uint32_t RAW_CHANNEL_COUNT = 1;
 static constexpr uint32_t MICIN_CHANNEL_COUNT = 4;
+static constexpr uint32_t MAX_CAMCORDER_METADATA_SIZE = 1024 * 1024;
+
 static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_CHANNEL = {
     {AudioChannelLayout::CH_LAYOUT_MONO, AudioChannel::MONO},
     {AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
@@ -199,6 +201,7 @@ void AudioCaptureSource::DeInit(void)
     }
     sourceInited_ = false;
     started_.store(false);
+    ResetCamcorderMetadataCallbackState();
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN(deviceManager != nullptr);
@@ -1235,6 +1238,59 @@ int32_t AudioCaptureSource::CreateCapture(void)
     return SUCCESS;
 }
 
+int32_t AudioCaptureSource::RegisterCamcorderMetadataCallback()
+{
+    CHECK_AND_RETURN_RET(attr_.sourceType == SOURCE_TYPE_CAMCORDER, SUCCESS);
+    CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
+
+    std::lock_guard<std::mutex> lock(camcorderMetadataCbMtx_);
+    CHECK_AND_RETURN_RET(!camcorderMetadataCbRegistered_, SUCCESS);
+
+    camcorderMetadataHdiCb_ = {
+        .callback_.CaptureCallback = &AudioCaptureSource::CamcorderMetadataCallbackEntry,
+        .source_ = this,
+    };
+    int32_t ret = audioCapture_->RegCallback(audioCapture_, &camcorderMetadataHdiCb_.callback_, static_cast<int8_t>(0));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "register camcorder metadata callback fail");
+    camcorderMetadataCbRegistered_ = true;
+    AUDIO_INFO_LOG("register camcorder metadata callback success");
+    return SUCCESS;
+}
+
+int32_t AudioCaptureSource::CamcorderMetadataCallbackEntry(struct IAudioCaptureCallback *self,
+    enum AudioCaptureCallbackType type, uint8_t *data, uint32_t dataLen)
+{
+    auto *impl = reinterpret_cast<CamcorderMetadataHdiCallback *>(self);
+    CHECK_AND_RETURN_RET_LOG(impl != nullptr, ERR_OPERATION_FAILED, "camcorder callback impl is nullptr");
+    auto *source = reinterpret_cast<AudioCaptureSource *>(impl->source_);
+    CHECK_AND_RETURN_RET_LOG(source != nullptr, ERR_OPERATION_FAILED, "camcorder callback source is nullptr");
+    if (type != AUDIO_CAPTURE_CALLBACK_CAMCORDER_METADATA) {
+        return SUCCESS;
+    }
+    source->HandleCamcorderMetadataCallback(data, dataLen);
+    return SUCCESS;
+}
+
+void AudioCaptureSource::HandleCamcorderMetadataCallback(const uint8_t *data, uint32_t dataLen)
+{
+    bool isRegistered = false;
+    {
+        std::lock_guard<std::mutex> lock(camcorderMetadataCbMtx_);
+        isRegistered = camcorderMetadataCbRegistered_;
+    }
+    CHECK_AND_RETURN(isRegistered);
+    CHECK_AND_RETURN_LOG(data != nullptr && dataLen > 0 && dataLen <= MAX_CAMCORDER_METADATA_SIZE,
+        "invalid camcorder metadata callback payload, len: %{public}u", dataLen);
+    callback_.OnCaptureCamcorderMetadata(data, dataLen);
+}
+
+void AudioCaptureSource::ResetCamcorderMetadataCallbackState()
+{
+    std::lock_guard<std::mutex> lock(camcorderMetadataCbMtx_);
+    camcorderMetadataCbRegistered_ = false;
+    camcorderMetadataHdiCb_ = {};
+}
+
 int32_t AudioCaptureSource::DoSetInputRoute(DeviceType inputDevice)
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
@@ -1257,6 +1313,10 @@ int32_t AudioCaptureSource::InitCapture(void)
     }
     int32_t ret = CreateCapture();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create capture fail");
+    if (attr_.sourceType == SOURCE_TYPE_CAMCORDER) {
+        ret = RegisterCamcorderMetadataCallback();
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "register camcorder metadata callback fail");
+    }
     if (openMic_) {
         ret = SUCCESS;
         DeviceType inputDevice;

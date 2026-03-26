@@ -325,6 +325,7 @@ HWTEST_F(UtilUnitTest, CallbackWrapperUnitTest_002, TestSize.Level1)
 
     sourceCbWrapper.OnCaptureSourceParamChange("", NONE, "", "");
     sourceCbWrapper.OnCaptureState(false);
+    sourceCbWrapper.OnCaptureCamcorderMetadata(nullptr, 0);
     sourceCbWrapper.OnWakeupClose();
 }
 

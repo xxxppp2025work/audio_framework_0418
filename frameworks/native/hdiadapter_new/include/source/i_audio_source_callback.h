@@ -16,6 +16,8 @@
 #ifndef I_AUDIO_SOURCE_CALLBACK_H
 #define I_AUDIO_SOURCE_CALLBACK_H
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include "audio_info.h"
 #include "audio_errors.h"
@@ -29,6 +31,7 @@ public:
     virtual void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) {}
     virtual void OnCaptureState(bool isActive) {}
+    virtual void OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen) {}
     virtual void OnWakeupClose(void) {}
     virtual void OnInputPipeChange(AudioPipeChangeType changeType,
         std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) {};
