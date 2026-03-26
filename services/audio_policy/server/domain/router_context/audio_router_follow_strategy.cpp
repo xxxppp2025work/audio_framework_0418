@@ -18,6 +18,7 @@
 #endif
 
 #include "audio_router_follow_strategy.h"
+#include "audio_bundle_manager.h"
 #include "audio_router_infra.h"
 #include "audio_policy_log.h"
 #include "audio_scene_manager.h"
@@ -195,13 +196,13 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetCallL
 }
 
 void AudioRouterFollowStrategy::SetCallOutputDevice(int32_t uid,
-    uint32_t streamId, const std::shared_ptr<AudioDeviceDescriptor> &device)
+    uint32_t streamId, const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller)
 {
     AudioRouterInfra::GetInstance().Lock();
     auto &routerInfra = AudioRouterInfra::GetInstance();
 
     if (device == nullptr || device->deviceType_ == DEVICE_TYPE_NONE) {
-        ClearCallOutputDevice(uid, streamId);
+        ClearCallOutputDevice(uid, streamId, caller);
     } else {
         RefreshCallOutputDevice(uid, streamId, device);
     }
@@ -209,10 +210,16 @@ void AudioRouterFollowStrategy::SetCallOutputDevice(int32_t uid,
     AudioRouterInfra::GetInstance().Unlock();
 }
 
-void AudioRouterFollowStrategy::ClearCallOutputDevice(int32_t uid, uint32_t streamId)
+void AudioRouterFollowStrategy::ClearCallOutputDevice(int32_t uid, uint32_t streamId, const std::string caller)
 {
     auto &routerInfra = AudioRouterInfra::GetInstance();
     auto callOwnerUid = AudioSceneManager::GetInstance().GetAudioSceneOwnerUid();
+    auto callerPid = IPCSkeleton::GetCallingPid();
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
+    AUDIO_INFO_LOG(
+        "callerUid: %{public}d, callerPid: %{public}d, ownerUid:%{public}d,\
+        bundle name: %{public}s, caller: %{public}s",
+        uid, callerPid, callOwnerUid, bundleName.c_str(), caller.c_str());
     if (uid == CLEAR_UID) {
         routerInfra.ClearAllSelectSelectDevice(SelectDeviceType::CALL_OUTPUT);
     } else if (uid == SYSTEM_UID || uid == callOwnerUid) {

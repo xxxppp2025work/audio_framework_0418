@@ -48,7 +48,7 @@ public:
 
     virtual std::shared_ptr<AudioDeviceDescriptor> GetCallOutputDevice(int32_t uid, uint32_t streamId) = 0;
     virtual void SetCallOutputDevice(int32_t uid, uint32_t streamId,
-        const std::shared_ptr<AudioDeviceDescriptor> &device) = 0;
+        const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller = "") = 0;
 
     virtual std::shared_ptr<AudioDeviceDescriptor> GetRecognitionInputDevice();
     virtual void SetRecognitionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
@@ -70,6 +70,8 @@ public:
         AudioDeviceUsage usage);
     bool IsDeviceExcluded(const std::shared_ptr<AudioDeviceDescriptor> &device,
         AudioDeviceUsage usage);
+    void SetScoExcluded(bool scoExcluded);
+    bool GetScoExcluded();
 
 protected:
     std::shared_ptr<AudioDeviceDescriptor> ConvertSimpleToDevice(
