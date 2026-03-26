@@ -120,11 +120,6 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_ParamAbrnormal_001
     auto result2 = routerInfra.GetAppSelectDevice(SelectDeviceType::INVALID_TYPE, TEST_APP_UID_10001);
     EXPECT_EQ(result2.device_, nullptr);
 
-    auto result3 = routerInfra.GetHighestPrioritySelectDevice(SelectDeviceType::MEDIA_INPUT);
-    EXPECT_EQ(result3.device_, nullptr);
-    auto result4 = routerInfra.GetHighestPrioritySelectDevice(SelectDeviceType::MEDIA_OUTPUT);
-    EXPECT_EQ(result4.device_, nullptr);
-
     routerInfra.UpdatePreferredInputCategory(TEST_APP_UID_10001, PREFERRED_NONE);
     auto result5 = routerInfra.GetHighestPriorityPreferredInputCategory();
     EXPECT_EQ(result5, PREFERRED_NONE);

@@ -257,25 +257,6 @@ AudioSelectDeviceInfo AudioRouterInfra::GetAppSelectDevice(SelectDeviceType type
     }
 }
 
-AudioSelectDeviceInfo AudioRouterInfra::GetHighestPrioritySelectDevice(SelectDeviceType type)
-{
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-
-    if (type == SelectDeviceType::MEDIA_INPUT || type == SelectDeviceType::CALL_INPUT) {
-        if (inputPriorityList_.empty()) {
-            return AudioSelectDeviceInfo();
-        }
-        int32_t highestUid = inputPriorityList_.front();
-        return GetAppSelectDevice(type, highestUid);
-    } else {
-        if (outputPriorityList_.empty()) {
-            return AudioSelectDeviceInfo();
-        }
-        int32_t highestUid = outputPriorityList_.front();
-        return GetAppSelectDevice(type, highestUid);
-    }
-}
-
 void AudioRouterInfra::UpdatePreferredInputCategory(int32_t uid,
     BluetoothAndNearlinkPreferredRecordCategory category)
 {
@@ -409,6 +390,15 @@ void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
     AdjustOutputPriority(uid, hasRunningStream, appContext->isForeground_, false);
 }
 
+int32_t AudioRouterInfra::GetHighestInputPriorityApp()
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (inputPriorityList_.empty()) {
+        return INVALID_UID;
+    }
+    return inputPriorityList_.front();
+}
+
 bool AudioRouterInfra::HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -461,18 +451,7 @@ std::vector<SourceType> AudioRouterInfra::GetHighestPriorityRunningSourceTypes()
     if (inputPriorityList_.empty()) {
         return {};
     }
-
-    int32_t highestUid = inputPriorityList_.front();
-    auto it = appContexts_.find(highestUid);
-    if (it == appContexts_.end()) {
-        return {};
-    }
-
-    std::vector<SourceType> sourceTypes;
-    for (const auto& [streamId, sourceType] : it->second->inputStreams_) {
-        sourceTypes.push_back(sourceType);
-    }
-    return sourceTypes;
+    return GetAppRunningSourceTypesNoLock(inputPriorityList_.front());
 }
 
 std::vector<StreamUsage> AudioRouterInfra::GetHighestPriorityRunningStreamUsages()
@@ -494,6 +473,29 @@ std::vector<StreamUsage> AudioRouterInfra::GetHighestPriorityRunningStreamUsages
         streamUsages.push_back(streamUsage);
     }
     return streamUsages;
+}
+
+std::vector<SourceType> AudioRouterInfra::GetAppRunningSourceTypes(int32_t uid)
+{
+    if (uid == INVALID_UID) {
+        return {};
+    }
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    return GetAppRunningSourceTypesNoLock(uid);
+}
+
+std::vector<SourceType> AudioRouterInfra::GetAppRunningSourceTypesNoLock(int32_t uid)
+{
+    auto it = appContexts_.find(uid);
+    if (it == appContexts_.end()) {
+        return {};
+    }
+
+    std::vector<SourceType> sourceTypes;
+    for (const auto& [streamId, sourceType] : it->second->inputStreams_) {
+        sourceTypes.push_back(sourceType);
+    }
+    return sourceTypes;
 }
 
 SourceType AudioRouterInfra::GetStreamSourceType(int32_t uid, uint32_t streamId)

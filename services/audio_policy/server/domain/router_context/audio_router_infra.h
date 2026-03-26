@@ -46,7 +46,6 @@ public:
     void SetRecognitionCaptureDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     AudioSelectDeviceInfo GetSystemSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetAppSelectDevice(SelectDeviceType type, int32_t uid);
-    AudioSelectDeviceInfo GetHighestPrioritySelectDevice(SelectDeviceType type);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetRecognitionCaptureDevice();
 
     void UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
@@ -79,9 +78,11 @@ public:
     void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, StreamState state);
     void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, StreamState state);
 
+    int32_t GetHighestInputPriorityApp();
     bool HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes);
     std::vector<SourceType> GetHighestPriorityRunningSourceTypes();
     std::vector<StreamUsage> GetHighestPriorityRunningStreamUsages();
+    std::vector<SourceType> GetAppRunningSourceTypes(int32_t uid);
     SourceType GetStreamSourceType(int32_t uid, uint32_t streamId);
     StreamUsage GetStreamStreamUsage(int32_t uid, uint32_t streamId);
     SourceType GetFirstAppRunningSourceType(int32_t uid);
@@ -112,6 +113,7 @@ private:
     bool HasRunningInputStream(int32_t uid);
     bool HasRunningOutputStream(int32_t uid);
     int64_t GetCurrentTimeMs() const;
+    std::vector<SourceType> GetAppRunningSourceTypesNoLock(int32_t uid)
 
     struct CompareExcludedSimpleDevice {
         bool operator()(const std::shared_ptr<AudioDeviceSimpleDescriptor> &a,

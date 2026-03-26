@@ -39,8 +39,30 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMedia
         SOURCE_TYPE_MIC, SOURCE_TYPE_CAMCORDER, SOURCE_TYPE_LIVE
     };
     bool isSystemSelectActive = routerInfra.HasHighestPriorityRunningSourceType(checkSourceTypes);
+    int32_t uid = routerInfra.GetHighestInputPriorityApp();
+    return GetMediaInputDeviceWhenByPriority(uid, category, isSystemSelectActive);
+}
 
-    auto appSelectInfo = routerInfra.GetHighestPrioritySelectDevice(SelectDeviceType::MEDIA_INPUT);
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMediaInputDeviceWhenNoRunningStream(
+    int32_t uid, BluetoothAndNearlinkPreferredRecordCategory &category, SourceType sourceType)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    if (uid == INVALID_UID) {
+        auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::MEDIA_INPUT);
+        return systemSelectInfo.device_;
+    }
+
+    category = routerInfra.GetPreferredInputCategory(uid);
+    bool isSystemSelectActive = (sourceType == SOURCE_TYPE_MIC) ||
+        (sourceType == SOURCE_TYPE_CAMCORDER) || (sourceType == SOURCE_TYPE_LIVE);
+    return GetMediaInputDeviceWhenByPriority(uid, category, isSystemSelectActive);
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMediaInputDeviceWhenByPriority(
+    int uid, BluetoothAndNearlinkPreferredRecordCategory &category, bool isSystemSelectActive)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    auto appSelectInfo = routerInfra.GetAppSelectDevice(SelectDeviceType::MEDIA_INPUT, uid);
     auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::MEDIA_INPUT);
 
     std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
@@ -64,28 +86,6 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMedia
     return simpleDesc;
 }
 
-std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMediaInputDeviceWhenNoRunningStream(
-    int32_t uid, BluetoothAndNearlinkPreferredRecordCategory &category)
-{
-    auto &routerInfra = AudioRouterInfra::GetInstance();
-    if (uid == INVALID_UID) {
-        auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::MEDIA_INPUT);
-        return systemSelectInfo.device_;
-    }
-
-    category = routerInfra.GetPreferredInputCategory(uid);
-    auto appSelectInfo = routerInfra.GetAppSelectDevice(SelectDeviceType::MEDIA_INPUT, uid);
-    std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
-
-    if (appSelectInfo.device_ != nullptr) {
-        simpleDesc = appSelectInfo.device_;
-    } else {
-        simpleDesc = ConvertDeviceToSimple(GetPreferDevice(category));
-    }
-
-    return simpleDesc;
-}
-
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaInputDevice(int32_t uid,
     uint32_t streamId, SourceType sourceType)
 {
@@ -99,10 +99,11 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaInputD
     BluetoothAndNearlinkPreferredRecordCategory category =
         BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE;
 
-    if (!routerInfra.GetHighestPriorityRunningSourceTypes().empty()) {
+    auto appSourceTypes = routerInfra.GetAppRunningSourceTypes(uid);
+    if (!appSourceTypes.empty()) {
         simpleDesc = GetMediaInputDeviceWhenHasRunningStream(effectiveSourceType, category);
     } else {
-        simpleDesc = GetMediaInputDeviceWhenNoRunningStream(uid, category);
+        simpleDesc = GetMediaInputDeviceWhenNoRunningStream(uid, category, sourceType);
     }
 
     if (simpleDesc != nullptr) {
