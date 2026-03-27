@@ -459,6 +459,7 @@ public:
     int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
 
 private:
+    friend class AudioArmDeviceBehavior;
     void UpdateEnhanceEffectState(SourceType source);
     void UpdatePrimaryMicModuleInfo(std::shared_ptr<AudioPipeInfo> &pipeInfo, SourceType sourceType);
     void UpdateStreamCommonInfo(AudioModuleInfo &moduleInfo, PipeStreamPropInfo &targetInfo, SourceType sourceType);
@@ -479,7 +480,8 @@ private:
     int32_t GetPipeInfoByDeviceTypeForEc(const std::string &role, const DeviceType deviceType,
         std::shared_ptr<AdapterPipeInfo> &pipeInfo);
 
-    void UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, AudioModuleInfo &moduleInfo);
+    void UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, AudioModuleInfo &moduleInfo,
+        const std::shared_ptr<AudioStreamDescriptor> &streamDesc = nullptr);
     std::string GetHalNameForDevice(const std::string &role, const DeviceType deviceType);
     std::string GetPipeNameByDeviceForEc(const std::string &role, const DeviceType deviceType);
 
