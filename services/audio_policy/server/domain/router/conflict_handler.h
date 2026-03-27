@@ -16,7 +16,6 @@
 #ifndef ST_CONFLICT_HANDLER_H
 #define ST_CONFLICT_HANDLER_H
 
-#include "router_base.h"
 #include "audio_device_descriptor.h"
 
 namespace OHOS {
