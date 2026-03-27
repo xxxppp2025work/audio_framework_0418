@@ -87,7 +87,7 @@ vector<shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchRingRenderDevi
         CHECK_AND_CONTINUE_LOG(!descs.empty(), "FetchRingRenderDevices is empty.");
         if (descs.front() != nullptr && descs.front()->deviceType_ != DEVICE_TYPE_NONE) {
             AUDIO_INFO_LOG("RingRender streamUsage %{public}d clientUID %{public}d"
-                " fetch descs front:%{public}d", streamUsage, clientUIDity, descs.front()->deviceType_);
+                " fetch descs front:%{public}d", streamUsage, clientUID, descs.front()->deviceType_);
             if (router->CheckConflict(descs.front(), router->GetRouterType())) {
                 AUDIO_INFO_LOG("Ring render device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
