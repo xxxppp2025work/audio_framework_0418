@@ -268,6 +268,11 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetMediaDefaul
     return result;
 }
 
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetMediaDefaulOutputDevice()
+{
+    return nullptr;
+}
+
 void AudioRouterSelectStrategy::UpdateCallDefaultOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
@@ -287,6 +292,11 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetCallDefault
     
     AudioRouterInfra::GetInstance().Unlock();
     return result;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetCallDefaultOutputDevice()
+{
+    return nullptr;
 }
 
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,

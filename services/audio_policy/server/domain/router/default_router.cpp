@@ -17,6 +17,7 @@
 #endif
 
 #include "default_router.h"
+#include "audio_router_select_strategy.h"
 
 using namespace std;
 
@@ -25,7 +26,7 @@ namespace AudioStandard {
 
 shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
-    shared_ptr<AudioDeviceDescriptor> desc = AudioDeviceManager::GetAudioDeviceManager().GetSelectedMediaRenderDevice();
+    auto desc = AudioRouterSelectStrategy::GetInstance().GetMediaDefaulOutputDevice();
     if (desc == nullptr) {
         desc = AudioDeviceManager::GetAudioDeviceManager().GetRenderDefaultDevice();
     }
@@ -36,7 +37,7 @@ shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetMediaRenderDevice(StreamUsag
 
 shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
-    shared_ptr<AudioDeviceDescriptor> desc = AudioDeviceManager::GetAudioDeviceManager().GetSelectedCallRenderDevice();
+    auto desc = AudioRouterSelectStrategy::GetInstance().GetCallDefaultOutputDevice();
     if (desc == nullptr) {
         desc = AudioDeviceManager::GetAudioDeviceManager().GetCommRenderDefaultDevice(streamUsage);
     }

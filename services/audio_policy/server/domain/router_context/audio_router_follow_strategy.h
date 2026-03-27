@@ -46,8 +46,10 @@ public:
 
     std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputDevice(int32_t uid,
         uint32_t streamId) override;
+    std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputDevice() override;
     std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid,
         uint32_t streamId) override;
+    std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice() override;
 
 private:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceWhenHasRunningStream(
