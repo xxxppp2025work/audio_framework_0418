@@ -623,7 +623,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(Aud
             return volumeTypeDeviceMap_[type].front();
         }
     }
-    
+
     std::vector<StreamUsage> usages = VolumeUtils::GetStreamUsageByVolumeTypeForFetchDevice(type);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices;
     for (auto usage : usages) {
@@ -678,8 +678,9 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume()
         STREAM_USAGE_ENFORCED_TONE,
 #ifdef MULTI_ALARM_LEVEL
         STREAM_USAGE_ANNOUNCEMENT,
-        STREAM_USAGE_EMERGENCY
+        STREAM_USAGE_EMERGENCY,
 #endif
+        STREAM_USAGE_INTERPHONE,
     };
     {
         std::lock_guard<std::mutex> lock(deviceForVolumeMutex_);
@@ -689,7 +690,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume()
             return streamUsageDeviceMap_[usage].front();
         }
     }
-    
+
     return AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(
         STREAM_USAGE_MUSIC, -1, "GetDeviceForVolumeByTopPriority").front();
 }
@@ -738,7 +739,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioActiveDevice::GetActive
     std::lock_guard<std::mutex> lock(deviceForVolumeMutex_);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> copy;
     copy.reserve(activeOutputDevices_.size()); // 预留空间，提高效率
-    
+
     for (const auto& devicePtr : activeOutputDevices_) {
         CHECK_AND_CONTINUE(devicePtr != nullptr);
         auto newDevice = std::make_shared<AudioDeviceDescriptor>(*devicePtr);

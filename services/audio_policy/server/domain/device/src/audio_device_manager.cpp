@@ -832,7 +832,7 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetCommRenderDefaultDevice
     }
 
     shared_ptr<AudioDeviceDescriptor> devDesc;
-    if (hasEarpiece_ && streamUsage != STREAM_USAGE_VIDEO_COMMUNICATION) {
+    if (hasEarpiece_ && streamUsage != STREAM_USAGE_VIDEO_COMMUNICATION && streamUsage != STREAM_USAGE_INTERPHONE) {
         devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
     } else {
         devDesc = make_shared<AudioDeviceDescriptor>(speaker_);
@@ -1567,7 +1567,7 @@ int32_t AudioDeviceManager::SetDefaultOutputDevice(const DeviceType deviceType, 
             return NEED_TO_FETCH;
         }
     } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION || streamUsage == STREAM_USAGE_INTERPHONE) {
         // select call default output device
         auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
             [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
@@ -1612,7 +1612,7 @@ int32_t AudioDeviceManager::UpdateDefaultOutputDeviceWhenStarting(const uint32_t
             selectedMediaDefaultOutputDevice_, deviceType, sessionID);
         selectedMediaDefaultOutputDevice_ = deviceType;
     } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION || streamUsage == STREAM_USAGE_INTERPHONE) {
         // select call default output device
         auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
             [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
@@ -1656,7 +1656,7 @@ int32_t AudioDeviceManager::UpdateDefaultOutputDeviceWhenStopping(const uint32_t
             selectedMediaDefaultOutputDevice_, currDeviceType, sessionID);
         selectedMediaDefaultOutputDevice_ = currDeviceType;
     } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION || streamUsage == STREAM_USAGE_INTERPHONE) {
         // select call default output device
         auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
             [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {

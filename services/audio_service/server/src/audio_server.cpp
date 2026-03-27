@@ -168,6 +168,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_INTERPHONE,
 };
 
 const std::set<std::string> ASR_FORBIDDEN_KEYS = {
@@ -219,6 +220,7 @@ static const std::vector<SourceType> AUDIO_SUPPORTED_SOURCE_TYPES = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_INTERPHONE,
 };
 
 static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = {
@@ -232,6 +234,7 @@ static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = 
     SOURCE_TYPE_CAMCORDER,
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
+    SOURCE_TYPE_INTERPHONE,
 };
 
 static bool IsVoiceModemCommunication(StreamUsage streamUsage, int32_t callingUid)
@@ -670,6 +673,7 @@ void DataTransferStateChangeCallbackInnerImpl::OnDataTransferStateChange(
             "%{public}s not in whitelist", bundleName.c_str());
         if (((info.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION) ||
             (info.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) ||
+            (info.streamUsage == STREAM_USAGE_INTERPHONE) ||
             (info.streamUsage == STREAM_USAGE_NOTIFICATION_RINGTONE) ||
             (info.streamUsage == STREAM_USAGE_RINGTONE) ||
             (info.streamUsage == STREAM_USAGE_NOTIFICATION)) && info.isBackground) {

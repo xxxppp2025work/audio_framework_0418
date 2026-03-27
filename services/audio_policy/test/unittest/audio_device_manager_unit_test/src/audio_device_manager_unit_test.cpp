@@ -664,5 +664,16 @@ HWTEST_F(AudioDeviceManagerUnitTest, AudioDeviceManagerUnitTest_020, TestSize.Le
     desc1 = audioDeviceManager.GetCommRenderDefaultDevice(STREAM_USAGE_VIDEO_COMMUNICATION);
     EXPECT_EQ(make_shared<AudioDeviceDescriptor>(audioDeviceManager.speaker_), desc1);
 }
+
+/**
+* @tc.name  : Test AudioDeviceManager.
+* @tc.number: AudioDeviceManagerUnitTest_021.
+* @tc.desc  : Test GetCommRenderDefaultDevice with STREAM_USAGE_INTERPHONE.
+*/
+HWTEST_F(AudioDeviceManagerUnitTest, AudioDeviceManagerUnitTest_021, TestSize.Level1)
+{
+    AudioDeviceManager &audioDeviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    shared_ptr<AudioDeviceDescriptor> desc = audioDeviceManager.GetCommRenderDefaultDevice(STREAM_USAGE_INTERPHONE);
+    EXPECT_EQ(make_shared<AudioDeviceDescriptor>(audioDeviceManager.speaker_), desc);
 } // namespace AudioStandard
 } // namespace OHOS

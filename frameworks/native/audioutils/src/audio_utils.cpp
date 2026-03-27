@@ -1850,6 +1850,9 @@ const std::string AudioInfoDumpUtils::GetSourceName(SourceType sourceType)
         case SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT:
             name = "SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT";
             break;
+        case SOURCE_TYPE_INTERPHONE:
+            name = "INTERPHONE";
+            break;
         default:
             name = "UNKNOWN";
     }
@@ -1956,7 +1959,8 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
     {STREAM_VOICE_CALL, {
         STREAM_USAGE_VOICE_COMMUNICATION,
         STREAM_USAGE_VIDEO_COMMUNICATION,
-        STREAM_USAGE_VOICE_MODEM_COMMUNICATION}},
+        STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
+        STREAM_USAGE_INTERPHONE}},
     {STREAM_VOICE_CALL_ASSISTANT, {
         STREAM_USAGE_VOICE_CALL_ASSISTANT}},
     {STREAM_RING, {
@@ -2019,7 +2023,8 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::pcVolume
         STREAM_USAGE_ACCESSIBILITY,
         STREAM_USAGE_NAVIGATION,
         STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
-        STREAM_USAGE_VOICE_RINGTONE}},
+        STREAM_USAGE_VOICE_RINGTONE,
+        STREAM_USAGE_INTERPHONE}},
     {STREAM_SYSTEM, {
         STREAM_USAGE_SYSTEM,
         STREAM_USAGE_NOTIFICATION,
@@ -2063,6 +2068,7 @@ std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ = 
     {STREAM_USAGE_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
     {STREAM_USAGE_EMERGENCY, STREAM_EMERGENCY},
 #endif
+    {STREAM_USAGE_INTERPHONE, STREAM_VOICE_COMMUNICATION},
 };
 
 std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {

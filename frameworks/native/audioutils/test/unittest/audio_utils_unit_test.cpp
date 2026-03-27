@@ -251,12 +251,12 @@ HWTEST(AudioUtilsUnitTest, GetEngineFlag_001, TestSize.Level1)
     // 测试默认返回值
     int32_t result = GetEngineFlag();
     EXPECT_GE(result, 0);
-    
+
     // 测试设置为0
     SetSysPara("const.multimedia.audio.proaudioEnable", 0);
     result = GetEngineFlag();
     EXPECT_EQ(result, 0);
-    
+
     // 测试设置为1
     SetSysPara("const.multimedia.audio.proaudioEnable", 1);
     result = GetEngineFlag();
@@ -1268,17 +1268,45 @@ HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_007, TestSize.Level0
 }
 
 /**
- * @tc.name  : Test AudioInfoDumpUtils::GetSourceName  API
- * @tc.type  : FUNC
- * @tc.number: AudioInfoDumpUtils_GetSourceName_008
- * @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return SOURCE_TYPE_UNPROCESSED
- *             when sourceType is SOURCE_TYPE_UNPROCESSED
- */
+* @tc.name  : Test AudioInfoDumpUtils::GetSourceName  API
+* @tc.type  : FUNC
+* @tc.number: AudioInfoDumpUtils_GetSourceName_008
+* @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return SOURCE_TYPE_UNPROCESSED
+*             when sourceType is SOURCE_TYPE_UNPROCESSED
+*/
 HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_008, TestSize.Level0)
 {
     SourceType sourceType = SOURCE_TYPE_UNPROCESSED;
     const std::string sourceName = AudioInfoDumpUtils::GetSourceName(sourceType);
     EXPECT_EQ(sourceName, "SOURCE_TYPE_UNPROCESSED");
+}
+
+/**
+* @tc.name  : Test AudioInfoDumpUtils::GetSourceName  API
+* @tc.type  : FUNC
+* @tc.number: AudioInfoDumpUtils_GetSourceName_009
+* @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return INTERPHONE
+*             when sourceType is SOURCE_TYPE_INTERPHONE
+*/
+HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_009, TestSize.Level0)
+{
+    SourceType sourceType = SOURCE_TYPE_INTERPHONE;
+    const std::string sourceName = AudioInfoDumpUtils::GetSourceName(sourceType);
+    EXPECT_EQ(sourceName, "INTERPHONE");
+}
+
+/**
+* @tc.name  : Test AudioInfoDumpUtils::GetSourceName  API
+* @tc.type  : FUNC
+* @tc.number: AudioInfoDumpUtils_GetSourceName_010
+* @tc.desc  : Test AudioInfoDumpUtils GetSourceName API,Return UNKNOWN
+*             when sourceType is other number
+*/
+HWTEST(AudioUtilsUnitTest, AudioInfoDumpUtils_GetSourceName_010, TestSize.Level0)
+{
+    SourceType sourceType = static_cast<SourceType>(SOURCE_TYPE_INTERPHONE + 99);
+    const std::string sourceName = AudioInfoDumpUtils::GetSourceName(sourceType);
+    EXPECT_EQ(sourceName, "UNKNOWN");
 }
 
 /**

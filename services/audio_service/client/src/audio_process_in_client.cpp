@@ -959,7 +959,9 @@ bool AudioProcessInClient::CheckIfSupport(const AudioProcessConfig &config)
 {
     if (config.rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
         config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        config.rendererInfo.streamUsage == STREAM_USAGE_INTERPHONE ||
+        config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        config.capturerInfo.sourceType == SOURCE_TYPE_INTERPHONE) {
         return true;
     }
 

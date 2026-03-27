@@ -854,11 +854,13 @@ int32_t AudioService::OnCapturerFilterRemove(uint32_t sessionId, int32_t innerCa
 bool AudioService::IsEndpointTypeVoip(const AudioProcessConfig &config, AudioDeviceDescriptor &deviceInfo)
 {
     if (config.rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
-        config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
+        config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+        config.rendererInfo.streamUsage == STREAM_USAGE_INTERPHONE) {
         return config.rendererInfo.originalFlag == AUDIO_FLAG_VOIP_FAST || deviceInfo.networkId_ != LOCAL_NETWORK_ID;
     }
 
-    if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+    if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        config.capturerInfo.sourceType == SOURCE_TYPE_INTERPHONE) {
         return config.capturerInfo.originalFlag == AUDIO_FLAG_VOIP_FAST || deviceInfo.networkId_ != LOCAL_NETWORK_ID;
     }
     return false;

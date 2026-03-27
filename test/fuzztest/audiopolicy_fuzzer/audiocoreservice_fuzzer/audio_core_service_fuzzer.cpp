@@ -236,6 +236,18 @@ void AudioCoreServiceOnCapturerSessionAddedFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
 }
 
+void AudioCoreServiceOnCapturerSessionAddedInterphoneFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint64_t sessionID = 0;
+    SessionInfo sessionInfo;
+    sessionInfo.sourceType = SOURCE_TYPE_INTERPHONE;
+    sessionInfo.rate = GetData<uint32_t>() % NUM_2;
+    sessionInfo.channels = GetData<uint32_t>() % NUM_2;
+    AudioStreamInfo streamInfo;
+    audioCoreService->Init();
+    audioCoreService->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+}
+
 void AudioCoreServiceSetAudioDeviceAnahsCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     sptr<IRemoteObject> object =new RemoteObjectFuzzTestStub();
@@ -510,53 +522,77 @@ void AudioCoreServiceOnCheckActiveMusicTimeFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->FetchAndActivateOutputDevice(deviceDesc, streamDesc);
 }
 
+void AudioCoreServiceCheckInterphoneFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    audioCoreService->Init();
+
+    StreamUsage streamUsage = GetData<StreamUsage>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
+    desc->deviceType_ = GetData<DeviceType>();
+    desc->deviceRole_ = GetData<DeviceRole>();
+    desc->networkId_ = fdp.ConsumeRandomLengthString(10);
+    desc->deviceCategory_ = GetData<DeviceCategory>();
+
+    bool hasPairDevice = GetData<bool>();
+    if (hasPairDevice) {
+        desc->pairDeviceDescriptor_ = std::make_shared<AudioDeviceDescriptor>();
+        desc->pairDeviceDescriptor_->deviceType_ = GetData<DeviceType>();
+        desc->pairDeviceDescriptor_->deviceRole_ = GetData<DeviceRole>();
+    }
+
+    AudioPolicyUtils::CheckInterphone(streamUsage, desc);
+}
+
 void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
-    AudioCoreServiceDeInitFuzzTest,
-    AudioCoreServiceDumpPipeManagerFuzzTest,
-    AudioCoreServiceCheckAndSetCurrentOutputDeviceFuzzTest,
-    AudioCoreServiceCheckAndSetCurrentInputDeviceFuzzTest,
-    AudioCoreServiceSetCallDeviceActiveFuzzTest,
-    AudioCoreServiceGetExcludedDevicesFuzzTest,
-    AudioCoreServiceExcludeOutputDevicesFuzzTest,
-    AudioCoreServiceUnexcludeOutputDevicesFuzzTest,
-    AudioCoreServiceOnReceiveUpdateDeviceNameEventFuzzTest,
-    AudioCoreServiceNotifyRemoteRenderStateFuzzTest,
-    AudioCoreServiceOnCapturerSessionAddedFuzzTest,
-    AudioCoreServiceOnCapturerSessionRemovedFuzzTest,
-    AudioCoreServiceTriggerFetchDeviceFuzzTest,
-    AudioCoreServiceSetAudioDeviceAnahsCallbackFuzzTest,
-    AudioCoreServiceUnsetAudioDeviceAnahsCallbackFuzzTest,
-    AudioCoreServiceOnUpdateAnahsSupportFuzzTest,
-    AudioCoreServiceIsNoRunningStreamFuzzTest,
-    AudioCoreServiceBluetoothServiceCrashedCallbackFuzzTest,
-    AudioCoreServiceSetPreferredInputDeviceIfValidFuzzTest,
-    AudioCoreServiceParsePreferredInputDeviceHistoryFuzzTest,
-    AudioCoreServiceWriteDesignateAudioCaptureDeviceEventFuzzTest,
-    AudioCoreServiceGetFlagForMmapStreamFuzzTest,
-    AudioCoreServiceGetPaIndexByPortNameFuzzTest,
-    AudioCoreServiceNotifyDistributedOutputChangeFuzzTest,
-    AudioCoreServiceSelectInputDeviceFuzzTest,
-    AudioCoreServiceGetPreferBluetoothAndNearlinkRecordByUidFuzzTest,
-    AudioCoreServiceCloseWakeUpAudioCapturerFuzzTest,
-    AudioCoreServiceUnregisterBluetoothListenerFuzzTest,
-    AudioCoreServiceConfigDistributedRoutingRoleFuzzTest,
-    AudioCoreServiceHandleA2dpSuspendWhenLoadFuzzTest,
-    AudioCoreServiceHandleA2dpRestoreFuzzTest,
-    AudioCoreServiceCaptureConcurrentCheckFuzzTest,
-    AudioCoreServiceUpdateStreamPropInfoFuzzTest,
-    AudioCoreServiceGetStreamPropInfoSizeFuzzTest,
-    AudioCoreServiceIsA2dpOffloadStreamFuzzTest,
-    AudioCoreServiceSetRendererTargetFuzzTest,
-    AudioCoreServiceStartInjectionFuzzTest,
-    AudioCoreServiceRemoveIdForInjectorFuzzTest,
-    AudioCoreServiceReleaseCaptureInjectorFuzzTest,
-    AudioCoreServiceRebuildCaptureInjectorFuzzTest,
-    AudioCoreServiceA2dpOffloadGetRenderPositionFuzzTest,
-    AudioCoreServiceInVideoCommFastBlockListFuzzTest,
-    AudioCoreServiceSetQueryBundleNameListCallbackFuzzTest,
-    AudioCoreServiceOnCheckActiveMusicTimeFuzzTest,
+        AudioCoreServiceDeInitFuzzTest,
+        AudioCoreServiceDumpPipeManagerFuzzTest,
+        AudioCoreServiceCheckAndSetCurrentOutputDeviceFuzzTest,
+        AudioCoreServiceCheckAndSetCurrentInputDeviceFuzzTest,
+        AudioCoreServiceSetCallDeviceActiveFuzzTest,
+        AudioCoreServiceGetExcludedDevicesFuzzTest,
+        AudioCoreServiceExcludeOutputDevicesFuzzTest,
+        AudioCoreServiceUnexcludeOutputDevicesFuzzTest,
+        AudioCoreServiceOnReceiveUpdateDeviceNameEventFuzzTest,
+        AudioCoreServiceNotifyRemoteRenderStateFuzzTest,
+        AudioCoreServiceOnCapturerSessionAddedFuzzTest,
+        AudioCoreServiceOnCapturerSessionAddedInterphoneFuzzTest,
+        AudioCoreServiceOnCapturerSessionRemovedFuzzTest,
+        AudioCoreServiceTriggerFetchDeviceFuzzTest,
+        AudioCoreServiceSetAudioDeviceAnahsCallbackFuzzTest,
+        AudioCoreServiceUnsetAudioDeviceAnahsCallbackFuzzTest,
+        AudioCoreServiceOnUpdateAnahsSupportFuzzTest,
+        AudioCoreServiceIsNoRunningStreamFuzzTest,
+        AudioCoreServiceBluetoothServiceCrashedCallbackFuzzTest,
+        AudioCoreServiceSetPreferredInputDeviceIfValidFuzzTest,
+        AudioCoreServiceParsePreferredInputDeviceHistoryFuzzTest,
+        AudioCoreServiceWriteDesignateAudioCaptureDeviceEventFuzzTest,
+        AudioCoreServiceGetFlagForMmapStreamFuzzTest,
+        AudioCoreServiceGetPaIndexByPortNameFuzzTest,
+        AudioCoreServiceNotifyDistributedOutputChangeFuzzTest,
+        AudioCoreServiceSelectInputDeviceFuzzTest,
+        AudioCoreServiceGetPreferBluetoothAndNearlinkRecordByUidFuzzTest,
+        AudioCoreServiceCloseWakeUpAudioCapturerFuzzTest,
+        AudioCoreServiceUnregisterBluetoothListenerFuzzTest,
+        AudioCoreServiceConfigDistributedRoutingRoleFuzzTest,
+        AudioCoreServiceHandleA2dpSuspendWhenLoadFuzzTest,
+        AudioCoreServiceHandleA2dpRestoreFuzzTest,
+        AudioCoreServiceCaptureConcurrentCheckFuzzTest,
+        AudioCoreServiceUpdateStreamPropInfoFuzzTest,
+        AudioCoreServiceGetStreamPropInfoSizeFuzzTest,
+        AudioCoreServiceIsA2dpOffloadStreamFuzzTest,
+        AudioCoreServiceSetRendererTargetFuzzTest,
+        AudioCoreServiceStartInjectionFuzzTest,
+        AudioCoreServiceRemoveIdForInjectorFuzzTest,
+        AudioCoreServiceReleaseCaptureInjectorFuzzTest,
+        AudioCoreServiceRebuildCaptureInjectorFuzzTest,
+        AudioCoreServiceA2dpOffloadGetRenderPositionFuzzTest,
+        AudioCoreServiceInVideoCommFastBlockListFuzzTest,
+        AudioCoreServiceSetQueryBundleNameListCallbackFuzzTest,
+        AudioCoreServiceOnCheckActiveMusicTimeFuzzTest,
+        AudioCoreServiceCheckInterphoneFuzzTest,
     });
     func(fdp);
 }

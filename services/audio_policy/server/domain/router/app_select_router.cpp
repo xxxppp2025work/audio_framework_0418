@@ -39,6 +39,8 @@ shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallRenderDevice(StreamUsa
 {
     shared_ptr<AudioDeviceDescriptor> device =
         AudioAffinityManager::GetAudioAffinityManager().GetRendererDevice(clientUID);
+    CHECK_AND_RETURN_RET(AudioPolicyUtils::CheckInterphone(streamUsage, device),
+        make_shared<AudioDeviceDescriptor>());
     return device;
 }
 

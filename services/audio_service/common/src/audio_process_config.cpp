@@ -56,6 +56,7 @@ static std::map<StreamUsage, std::string> USAGE_TO_STRING_MAP = {
     {STREAM_USAGE_ANNOUNCEMENT, "ANNOUNCEMENT"},
     {STREAM_USAGE_EMERGENCY, "EMERGENCY"},
 #endif
+    {STREAM_USAGE_INTERPHONE, "INTERPHONE"},
 };
 }
 

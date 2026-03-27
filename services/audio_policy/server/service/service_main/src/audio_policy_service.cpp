@@ -565,7 +565,8 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
     AudioStreamInfo targetStreamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     if (config.audioMode == AUDIO_MODE_PLAYBACK) {
         if (config.rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
-            config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
+            config.rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+            config.rendererInfo.streamUsage == STREAM_USAGE_INTERPHONE) {
             AudioRendererInfo rendererInfo = config.rendererInfo;
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> preferredDeviceList =
                 (lockFlag ? audioDeviceLock_.GetPreferredOutputDeviceDescriptors(rendererInfo, LOCAL_NETWORK_ID)
