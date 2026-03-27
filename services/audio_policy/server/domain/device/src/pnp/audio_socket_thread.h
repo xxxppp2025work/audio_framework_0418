@@ -22,6 +22,8 @@
 #include "hdf_types.h"
 #include "v6_0/audio_types.h"
 #include "audio_pnp_param.h"
+#include "audio_pnp_server.h"
+#include "<mutex>"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -36,14 +38,23 @@ public:
     static bool AudioPnpUeventParse(const char *msg, const ssize_t strLength);
     static void UpdateDeviceState(AudioEvent audioEvent);
     static int32_t DetectAnalogHeadsetState(AudioEvent *audioEvent);
+    static int32_t DetectPostAudioDevices(AudioEvent *audioEvent);
     static int32_t DetectDPState(AudioEvent *audioEvent);
     static void SetAudioPnpUevent(AudioEvent *audioEvent, char switchState);
     static AudioEvent audioSocketEvent_;
 
 private:
+    static int32_t ProcessSwitchDeviceConfig(AudioEvent *audioEvent, const char *switchName,
+        char switchState, const char *devName, const char *eventName);
     static int32_t SetAudioPnpServerEventValue(AudioEvent *audioEvent, struct AudioPnpUevent *audioPnpUevent);
     static int32_t AudioAnalogHeadsetDetectDevice(struct AudioPnpUevent *audioPnpUevent);
+    static int32_t AudioMicInDetectDevice(struct AudioPnpUevent *audioPnpUevent);
+    static int32_t AudioLineInDetectDevice(struct AudioPnpUevent *audioPnpUevent);
+    static int32_t AudioLineOutDetectDevice(struct AudioPnpUevent *audioPnpUevent);
+    static int32_t DetectSwitchDeviceState(const char* switchPath, const char* switchName,
+        AudioEvent* audioEvent, const char* logPrefix);
     static int32_t AudioDpDetectDevice(struct AudioPnpUevent *audioPnpUevent);
+    static std::mutex eventMutex_;
 #ifdef USB_ENABLE
     static int32_t AudioDetectUsbSoundCard(const AudioPnpUevent &audioPnpUevent);
 #endif
@@ -54,6 +65,8 @@ private:
     static int32_t ReadAndScanDpName(const std::string &path, std::string &name);
     static int32_t AudioNnDetectDevice(struct AudioPnpUevent *audioPnpUevent);
     static int32_t AudioMicBlockDevice(struct AudioPnpUevent *audioPnpUevent);
+    static bool ProcessSwitchSubsystem(const struct AudioPnpUevent *uevent);
+    static bool ProcessOtherSubsystem(const struct AudioPnpUevent *uevent);
 };
 
 } // namespace AudioStandard
