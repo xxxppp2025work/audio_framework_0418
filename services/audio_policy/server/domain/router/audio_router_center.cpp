@@ -462,7 +462,8 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchVoiceMessageCaptureDev
         shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("voicemessage capture device conflict detected, skip router %{public}d", router->GetRouterType());
+                AUDIO_INFO_LOG("voicemessage capture device conflict detected, skip router %{public}d",
+                    router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
