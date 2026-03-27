@@ -17,11 +17,15 @@
 #endif
 
 #include "audio_select_interface_service.h"
-
+#include "audio_router_select_strategy.h"
 #include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
+AudioSelectInterfaceService::AudioSelectInterfaceService()
+{
+}
+
 int32_t AudioSelectInterfaceService::SetDeviceActive(DeviceType deviceType, bool active,
     const std::string &address, const int32_t uid)
 {
@@ -69,6 +73,41 @@ int32_t AudioSelectInterfaceService::SetDefaultOutputDevice(
     const DeviceType deviceType, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
     bool skipForce)
 {
+    auto &pipeManager = AudioPipeManager::GetPipeManager();
+    CHECK_AND_RETURN_RET_LOG(pipeManager->GetHasEarpiece(), ERR_NOT_SUPPORTED, "the device has no earpiece");
+    CHECK_AND_RETURN_RET_LOG(pipeManager->GetStreamDescById(sessionID) != nullptr, ERR_NOT_SUPPORTED,
+        "sessionId is not exist");
+
+    auto &audioSessionService = OHOS::Singleton<AudioSessionService>::GetInstance();
+    if (!audioSessionService.IsStreamAllowedToSetDevice(sessionID)) {
+        AUDIO_ERR_LOG("current stream is contained in a session which had set default output device");
+        return ERR_NOT_SUPPORTED;
+    }
+
+    AUDIO_INFO_LOG("[ADeviceEvent] device %{public}d for %{public}s stream %{public}u", deviceType,
+        isRunning ? "running" : "not running", sessionID);
+    vector<shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
+    auto &streamCollector = AudioStreamCollector::GetAudioStreamCollector();
+    streamCollector.GetCurrentRendererChangeInfos(audioRendererChangeInfos);
+    bool forceFetch = false;
+    for (auto &changeInfo : audioRendererChangeInfos) {
+        if (changeInfo->sessionId == static_cast<int32_t>(sessionID) &&
+            (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+                changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+                changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION)) {
+            CHECK_AND_CONTINUE(!skipForce);
+            AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
+                std::make_shared<AudioDeviceDescriptor>(), changeInfo->clientUID, "SetDefaultOutputDevice");
+            forceFetch = true;
+        }
+    }
+    int32_t ret = AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(deviceType, sessionID,
+        streamUsage, isRunning);
+    if (ret == NEED_TO_FETCH || forceFetch) {
+        AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
+            AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);
+        return SUCCESS;
+    }
     return SUCCESS;
 }
 
