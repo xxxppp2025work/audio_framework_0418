@@ -157,17 +157,17 @@ public:
         return true;
     }
 
-    static void RegisterConflictHandler(std::shared_ptr<ConflictHandler> handler)
+    void RegisterConflictHandler(std::shared_ptr<ConflictHandler> handler)
     {
         handlers.push_back(handler);
     }
 
-    static void ClearConflictHandler()
+    void ClearConflictHandler()
     {
         handlers.clear();
     }
 
-    static bool CheckConflict(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
+    bool CheckConflict(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
     {
         for (auto &handler : handlers) {
             if (handler != nullptr && handler->Detect(device, routerType)) {
@@ -178,7 +178,7 @@ public:
     }
 
 private:
-    static std::vector<std::shared_ptr<ConflictHandler>> handlers;
+    std::vector<std::shared_ptr<ConflictHandler>> handlers;
 };
 } // namespace AudioStandard
 } // namespace OHOS

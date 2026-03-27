@@ -28,7 +28,7 @@ namespace OHOS {
 namespace AudioStandard {
 void AudioRouterConflictArbiter::StartArbiterContext()
 {
-    RouterBase::ClearConflictHandler();
+    AudioRouterCenter::GetAudioRouterCenter().ClearConflictHandlers();
     FetchOutputDevices();
     FetchInputDevices();
     SelectOptimalWirelessDevice();
@@ -37,7 +37,7 @@ void AudioRouterConflictArbiter::StartArbiterContext()
 
 void AudioRouterConflictArbiter::StopArbiterContext()
 {
-    RouterBase::ClearConflictHandler();
+    AudioRouterCenter::GetAudioRouterCenter().ClearConflictHandlers();
     if (wirelessConflictHandler_ != nullptr) {
         wirelessConflictHandler_->ClearSelectedDevices();
     }
