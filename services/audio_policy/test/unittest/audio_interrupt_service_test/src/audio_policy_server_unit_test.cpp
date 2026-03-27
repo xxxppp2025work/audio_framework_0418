@@ -990,12 +990,12 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_038, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioPolicyServer.
-* @tc.number: SetSystemVolumeLevelInternal_001
-* @tc.desc  : Test AudioPolicyServer::SetSystemVolumeLevelInternal
+* @tc.number: SetSystemVolumeLevelWithOption_001
+* @tc.desc  : Test AudioPolicyServer::SetSystemVolumeLevelWithOption
 */
-HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_001, TestSize.Level1)
+HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelWithOption_001, TestSize.Level1)
 {
-    AUDIO_INFO_LOG("SetSystemVolumeLevelInternal_001 start");
+    AUDIO_INFO_LOG("SetSystemVolumeLevelWithOption_001 start");
     int32_t systemAbilityId = 3009;
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
@@ -1004,19 +1004,19 @@ HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_001, TestSize.Level1)
     int32_t volumeLevel = 5;
     bool isUpdateUi = true;
     VolumeUpdateOption info = { isUpdateUi };
-    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(STREAM_VOICE_CALL,
+    auto ret = ptrAudioPolicyServer->audioVolumeManager_.SetSystemVolumeLevelWithOption(STREAM_VOICE_CALL,
         volumeLevel, DEFAULT_ZONE_ID, info);
     EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
 * @tc.name  : Test AudioPolicyServer.
-* @tc.number: SetSystemVolumeLevelInternal_002
-* @tc.desc  : Test AudioPolicyServer::SetSystemVolumeLevelInternal
+* @tc.number: SetSystemVolumeLevelWithOption_002
+* @tc.desc  : Test AudioPolicyServer::SetSystemVolumeLevelWithOption
 */
-HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_002, TestSize.Level1)
+HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelWithOption_002, TestSize.Level1)
 {
-    AUDIO_INFO_LOG("SetSystemVolumeLevelInternal_002 start");
+    AUDIO_INFO_LOG("SetSystemVolumeLevelWithOption_002 start");
     int32_t systemAbilityId = 3009;
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
@@ -1026,7 +1026,7 @@ HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_002, TestSize.Level1)
     bool isUpdateUi = true;
     VolumeUtils::SetPCVolumeEnable(true);
     VolumeUpdateOption info = { isUpdateUi };
-    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(STREAM_VOICE_CALL,
+    auto ret = ptrAudioPolicyServer->audioVolumeManager_.SetSystemVolumeLevelWithOption(STREAM_VOICE_CALL,
         volumeLevel, DEFAULT_ZONE_ID, info);
     VolumeUtils::SetPCVolumeEnable(false);
     EXPECT_EQ(ret, SUCCESS);
@@ -1139,22 +1139,6 @@ HWTEST(AudioPolicyUnitTest, TranslateErrorCode_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test IsVolumeTypeValid.
-* @tc.number: IsVolumeTypeValid_001
-* @tc.desc  : Test AudioPolicyServer::IsVolumeTypeValid
-*/
-HWTEST(AudioPolicyUnitTest, IsVolumeTypeValid_001, TestSize.Level1)
-{
-    int32_t systemAbilityId = 3009;
-    bool runOnCreate = false;
-    auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
-
-    EXPECT_NE(ptrAudioPolicyServer, nullptr);
-    bool result = ptrAudioPolicyServer->IsVolumeTypeValid(static_cast<AudioStreamType>(-1));
-    EXPECT_FALSE(result);
-}
-
-/**
 * @tc.name  : Test UpdateMuteStateAccordingToVolLevel.
 * @tc.number: UpdateMuteStateAccordingToVolLevel_001
 * @tc.desc  : Test AudioPolicyServer::UpdateMuteStateAccordingToVolLevel
@@ -1169,7 +1153,7 @@ HWTEST(AudioPolicyUnitTest, UpdateMuteStateAccordingToVolLevel_001, TestSize.Lev
     int32_t volumeLevel = 1;
     bool mute = true;
     VolInfoForUpdateMute info = { streamType, volumeLevel, mute, 0 };
-    ptrAudioPolicyServer->UpdateMuteStateAccordingToVolLevel(info);
+    ptrAudioPolicyServer->audioVolumeManager_.UpdateMuteStateAccordingToVolLevel(info);
 }
 
 /**
@@ -1187,7 +1171,7 @@ HWTEST(AudioPolicyUnitTest, UpdateMuteStateAccordingToVolLevel_002, TestSize.Lev
     int32_t volumeLevel = 0;
     bool mute = false;
     VolInfoForUpdateMute info = { streamType, volumeLevel, mute, 0 };
-    ptrAudioPolicyServer->UpdateMuteStateAccordingToVolLevel(info);
+    ptrAudioPolicyServer->audioVolumeManager_.UpdateMuteStateAccordingToVolLevel(info);
 }
 
 /**
@@ -1205,7 +1189,7 @@ HWTEST(AudioPolicyUnitTest, UpdateMuteStateAccordingToVolLevel_003, TestSize.Lev
     int32_t volumeLevel = 1;
     bool mute = false;
     VolInfoForUpdateMute info = { streamType, volumeLevel, mute, 0 };
-    ptrAudioPolicyServer->UpdateMuteStateAccordingToVolLevel(info);
+    ptrAudioPolicyServer->audioVolumeManager_.UpdateMuteStateAccordingToVolLevel(info);
 }
 
 /**
@@ -1261,7 +1245,7 @@ HWTEST(AudioPolicyUnitTest, IsVolumeLevelValid_001, TestSize.Level1)
     EXPECT_NE(ptrAudioPolicyServer, nullptr);
     AudioStreamType streamType = AudioStreamType::STREAM_MUSIC;
     int32_t volumeLevel = 20;
-    bool result = ptrAudioPolicyServer->IsVolumeLevelValid(streamType, volumeLevel);
+    bool result = ptrAudioPolicyServer->audioVolumeManager_.IsVolumeLevelValid(streamType, volumeLevel);
     EXPECT_FALSE(result);
 }
 
@@ -2755,31 +2739,10 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_134, TestSize.Level1)
 
     server->coreService_ = std::make_shared<AudioCoreService>();
     server->supportVibrator_ = true;
-    server->ProcUpdateRingerMode();
+    server->audioVolumeManager_.ProcUpdateRingerMode();
 
     server->supportVibrator_ = false;
-    server->ProcUpdateRingerMode();
-}
-
-/**
-* @tc.name  : Test AudioPolicyServer.
-* @tc.number: AudioPolicyServer_135
-* @tc.desc  : Test SetAppSingleStreamVolume.
-*/
-HWTEST(AudioPolicyUnitTest, AudioPolicyServer_135, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    int32_t appUid = 0;
-    int32_t volumeLevel = 1;
-    server->audioPolicyServerHandler_ = nullptr;
-    auto ret = server->SetAppSingleStreamVolume(appUid, volumeLevel, true);
-    EXPECT_EQ(ret, SUCCESS);
-
-    server->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    ret = server->SetAppSingleStreamVolume(appUid, volumeLevel, true);
-    EXPECT_EQ(ret, SUCCESS);
+    server->audioVolumeManager_.ProcUpdateRingerMode();
 }
 
 /**
@@ -2794,13 +2757,14 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_136, TestSize.Level1)
 
     int32_t volumeLevel = 1;
     VolumeUpdateOption option{true, false};
-    auto ret = server->SetSingleStreamVolume(AudioStreamType::STREAM_VOICE_ASSISTANT, volumeLevel, option);
+    auto ret = server->audioVolumeManager_.SetSingleStreamVolume(
+        AudioStreamType::STREAM_VOICE_ASSISTANT, volumeLevel, option);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = server->SetSingleStreamVolume(AudioStreamType::STREAM_RING, volumeLevel, option);
+    ret = server->audioVolumeManager_.SetSingleStreamVolume(AudioStreamType::STREAM_RING, volumeLevel, option);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = server->SetSingleStreamVolume(AudioStreamType::STREAM_VOICE_RING, volumeLevel, option);
+    ret = server->audioVolumeManager_.SetSingleStreamVolume(AudioStreamType::STREAM_VOICE_RING, volumeLevel, option);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -3202,16 +3166,16 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_160, TestSize.Level1)
 
     int32_t keyType = OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP;
     int32_t resultOfVolumeKey = 0;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = OHOS::MMI::KeyEvent::KEYCODE_MUTE;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = -1;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 }
 
 /**
@@ -3629,48 +3593,6 @@ HWTEST(AudioPolicyUnitTest, GetBundleNameFromUidandGetBundleInfoFromUid_001, Tes
     bundleInfo = AudioBundleManager::GetBundleInfoFromUid(666);
     callerName = AudioBundleManager::GetBundleNameFromUid(666);
     EXPECT_EQ(callerName, "");
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_001
-* @tc.desc  : VerifyBluetoothPermission for UID_BOOTUP_MUSIC
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_001, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_BOOTUP_MUSIC = 1003;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_BOOTUP_MUSIC));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_002
-* @tc.desc  : VerifyBluetoothPermission for UID_MEDIA
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_002, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MEDIA = 1013;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MEDIA));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_003
-* @tc.desc  : VerifyBluetoothPermission for UID_MCU
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_003, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MCU = 7500;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MCU));
 }
 
 /**
@@ -4994,13 +4916,14 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_001, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
     // Test zoneId = 0
-    int32_t ret = server->EnableSystemVolumeProxy(0, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(0, deviceType, enable);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
     // Test zoneId < 0
-    ret = server->EnableSystemVolumeProxy(-1, enable);
+    ret = server->EnableSystemVolumeProxy(-1, deviceType, enable);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 
@@ -5018,8 +4941,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_002, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5038,8 +4962,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_003, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5058,8 +4983,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_004, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = false;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5960,6 +5886,37 @@ HWTEST(AudioPolicyUnitTest, ProcessVolumeKeyEvents_009, TestSize.Level1)
     audioPolicyServer->screenOffAdjustVolumeEnable_ = true;
     audioPolicyServer->isScreenOn_ = false;
     audioPolicyServer->ProcessVolumeKeyEvents(keyType);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyServer.
+ * @tc.number: SetAudioZoneVolumeConfig_001
+ * @tc.desc  : Call SetAudioZoneVolumeConfig with empty/typical params, ensure it returns a non-error code.
+ */
+HWTEST(AudioPolicyUnitTest, SetAudioZoneVolumeConfig_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    std::string zoneName = "UnitTestZone";
+    std::vector<AudioZoneVolumeConfig> configs; // empty vector is a valid quick-check
+
+    int32_t ret = server->SetAudioZoneVolumeConfig(zoneName, configs);
+    EXPECT_NE(ret, ERROR);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyServer.
+ * @tc.number: TriggerAudioZoneVolumeSync_001
+ * @tc.desc  : Call TriggerAudioZoneVolumeSync and expect SUCCESS (no crash, triggers sync).
+ */
+HWTEST(AudioPolicyUnitTest, TriggerAudioZoneVolumeSync_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    int32_t ret = server->TriggerAudioZoneVolumeSync();
+    EXPECT_EQ(ret, SUCCESS);
 }
 } // AudioStandard
 } // OHOS

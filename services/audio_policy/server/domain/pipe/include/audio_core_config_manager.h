@@ -92,6 +92,8 @@ public:
     void OnIsChipGenneralConfig(bool isChipGeneral);
     bool GetHasEarpiece();
     bool GetUltraFastFlag();
+    void UpdateHasEarpieceForChipProp();
+    void OnIsChipGenneralConfig(bool isChipGeneral);
     bool IsFastStreamSupported(AudioStreamInfo &streamInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     bool GetFastStreamSupport(AudioStreamInfo &streamInfo, std::shared_ptr<AdapterDeviceInfo> &deviceInfo);
@@ -127,6 +129,7 @@ public:
         std::shared_ptr<AudioStreamDescriptor> &desc, std::shared_ptr<AdapterPipeInfo> &info,
         AudioChannelLayout channelLayout);
     AudioPolicyConfigData &GetAudioPolicyConfigData() const { return audioPolicyConfig_; }
+    bool IsDeviceSimulated(std::shared_ptr<AudioDeviceDescriptor> desc);
 
     AudioCoreConfigManager() : audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
         audioPolicyConfig_(AudioPolicyConfigData::GetInstance())

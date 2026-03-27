@@ -27,6 +27,7 @@
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
+#include "audio_active_device.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -573,6 +574,8 @@ void AudioDeviceManager::RemoveVirtualConnectedDevice(const shared_ptr<AudioDevi
 
 void AudioDeviceManager::AddNewDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
 {
+    deviceDescriptor->connectState_ = AudioCoreConfigManager::GetInstance().IsDeviceSimulated(deviceDescriptor)
+        ? SIMULATED_CONNECTED : deviceDescriptor->connectState_;
     shared_ptr<AudioDeviceDescriptor> devDesc = make_shared<AudioDeviceDescriptor>(deviceDescriptor);
     CHECK_AND_RETURN_LOG(devDesc != nullptr, "Memory allocation failed");
 
@@ -1868,6 +1871,10 @@ bool AudioDeviceManager::ExistSameRemoteDeviceByMacAddress(std::shared_ptr<Audio
 
 int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    if (AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId() != 0 &&
+        AudioZoneService::GetInstance().CheckDeviceInAudioZone(*desc)) {
+        return PRIORITY_APP;
+    }
     if (desc->deviceType_ == DEVICE_TYPE_DP && AudioZoneService::GetInstance().CheckDeviceInAudioZone(*desc)) {
         return PRIORITY_DISTRIBUTED;
     }
