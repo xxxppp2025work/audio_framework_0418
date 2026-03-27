@@ -22,12 +22,26 @@
 #include <unordered_set>
 #include <vector>
 #include <mutex>
-#include "v6_0/iaudio_manager.h"
+#include "v7_0/iaudio_manager.h"
 #include "hdf_remote_service.h"
 #include "adapter/i_device_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+enum class AudioHdiVersion : int32_t {
+    HDF_AUDIO_V5_0 = 0,
+    HDF_AUDIO_V6_0 = 1,
+    HDF_AUDIO_V7_0 = 2,
+    HDF_AUDIO_V8_0 = 3,  // reserved for future
+    HDF_AUDIO_V9_0 = 4,  // reserved for future
+};
+
+static constexpr AudioHdiVersion HDF_AUDIO_VERSION_MAX = AudioHdiVersion::HDF_AUDIO_V7_0;
+static constexpr AudioHdiVersion HDF_AUDIO_VERSION_MIN = AudioHdiVersion::HDF_AUDIO_V6_0;
+
+extern AudioHdiVersion g_audioHdiVersion;
+
 typedef struct LocalAdapterWrapper {
     struct IAudioAdapter *adapter_ = nullptr;
     std::mutex adapterMtx_;
@@ -52,6 +66,7 @@ public:
     ~LocalDeviceManager() = default;
 
     int32_t LoadAdapter(const std::string &adapterName) override;
+    int32_t LoadAdapterV7_0(const std::string &adapterName);
     void UnloadAdapter(const std::string &adapterName, bool force = false) override;
 
     void AllAdapterSetMicMute(bool isMute) override;
@@ -85,6 +100,9 @@ public:
         uint32_t size, uint32_t offset) override;
 private:
     void InitAudioManager(void);
+    struct IAudioManager *GetAudioManagerByVersion(void);
+    struct IAudioManager *GetAudioManagerByVersionEnum(AudioHdiVersion version);
+    std::string GetAudioManagerByVersionName(AudioHdiVersion version);
     std::shared_ptr<LocalAdapterWrapper> GetAdapter(const std::string &adapterName, bool tryCreate = false);
     int32_t SwitchAdapterDesc(struct AudioAdapterDescriptor *descs, const std::string &adapterName, uint32_t size);
     uint32_t GetPortId(const std::string &adapterName, enum AudioPortDirection portFlag);

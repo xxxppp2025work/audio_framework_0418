@@ -33,7 +33,7 @@
 #include "i_hpae_manager.h"
 
 namespace {
-    #include "v6_0/iaudio_manager.h"
+    #include "v7_0/iaudio_manager.h"
 }
 
 namespace OHOS {

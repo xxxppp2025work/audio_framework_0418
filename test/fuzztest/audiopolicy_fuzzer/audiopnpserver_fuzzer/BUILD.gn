@@ -42,6 +42,7 @@ ohos_fuzztest("AudioPnpServerFuzzTest") {
   external_deps = [
     "c_utils:utils",
     "drivers_interface_audio:libaudio_proxy_6.0",
+    "drivers_interface_audio:libaudio_proxy_7.0",
     "hdf_core:libhdf_host",
     "hdf_core:libhdf_utils",
     "hilog:libhilog",

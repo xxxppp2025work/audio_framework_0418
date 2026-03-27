@@ -222,5 +222,119 @@ HWTEST_F(AdapterUnitTest, ReportBundleNameEvent_003, TestSize.Level1)
     EXPECT_EQ(value, "output_mute=false");
 }
 
+/**
+ * @tc.name   : Test AudioHdiVersion enum values
+ * @tc.number : AudioHdiVersion_001
+ * @tc.desc   : Verify enum ordering and constexpr version bounds
+ */
+HWTEST_F(AdapterUnitTest, AudioHdiVersion_001, TestSize.Level1)
+{
+    EXPECT_LT(static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V5_0),
+              static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V6_0));
+    EXPECT_LT(static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V6_0),
+              static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V7_0));
+    EXPECT_LT(static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V7_0),
+              static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V8_0));
+    EXPECT_LT(static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V8_0),
+              static_cast<int32_t>(AudioHdiVersion::HDF_AUDIO_V9_0));
+
+    EXPECT_GE(static_cast<int32_t>(HDF_AUDIO_VERSION_MAX),
+              static_cast<int32_t>(HDF_AUDIO_VERSION_MIN));
+    EXPECT_EQ(HDF_AUDIO_VERSION_MAX, AudioHdiVersion::HDF_AUDIO_V7_0);
+    EXPECT_EQ(HDF_AUDIO_VERSION_MIN, AudioHdiVersion::HDF_AUDIO_V6_0);
+}
+
+/**
+ * @tc.name   : Test g_audioHdiVersion default value
+ * @tc.number : AudioHdiVersion_002
+ * @tc.desc   : Verify global version variable defaults to V6.0
+ */
+HWTEST_F(AdapterUnitTest, AudioHdiVersion_002, TestSize.Level1)
+{
+    EXPECT_EQ(g_audioHdiVersion, AudioHdiVersion::HDF_AUDIO_V6_0);
+}
+
+/**
+ * @tc.name   : Test LoadAdapterV7_0 without HDI service
+ * @tc.number : LoadAdapterV7_0_001
+ * @tc.desc   : LoadAdapterV7_0 should fail when no HDI audio service available
+ */
+HWTEST_F(AdapterUnitTest, LoadAdapterV7_0_001, TestSize.Level1)
+{
+    LocalDeviceManager manager;
+    int32_t ret = manager.LoadAdapterV7_0("primary");
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name   : Test LoadAdapter with g_audioHdiVersion V7.0
+ * @tc.number : LoadAdapterV7_0_002
+ * @tc.desc   : LoadAdapter should call LoadAdapterV7_0 path when version >= V7.0
+ */
+HWTEST_F(AdapterUnitTest, LoadAdapterV7_0_002, TestSize.Level1)
+{
+    // Save original version
+    AudioHdiVersion savedVersion = g_audioHdiVersion;
+
+    // Set version to V7.0 to trigger LoadAdapterV7_0 path
+    g_audioHdiVersion = AudioHdiVersion::HDF_AUDIO_V7_0;
+    LocalDeviceManager manager;
+    int32_t ret = manager.LoadAdapter("primary");
+    EXPECT_NE(ret, SUCCESS);
+
+    // Restore original version
+    g_audioHdiVersion = savedVersion;
+}
+
+/**
+ * @tc.name   : Test LoadAdapter with g_audioHdiVersion V6.0
+ * @tc.number : LoadAdapterV6_0_001
+ * @tc.desc   : LoadAdapter should use original V6.0 path when version < V7.0
+ */
+HWTEST_F(AdapterUnitTest, LoadAdapterV6_0_001, TestSize.Level1)
+{
+    // Save original version
+    AudioHdiVersion savedVersion = g_audioHdiVersion;
+
+    // Set version to V6.0 to trigger original LoadAdapter path
+    g_audioHdiVersion = AudioHdiVersion::HDF_AUDIO_V6_0;
+    LocalDeviceManager manager;
+    int32_t ret = manager.LoadAdapter("primary");
+    EXPECT_NE(ret, SUCCESS);
+
+    // Restore original version
+    g_audioHdiVersion = savedVersion;
+}
+
+/**
+ * @tc.name   : Test LoadAdapter with g_audioHdiVersion V5.0
+ * @tc.number : LoadAdapterV5_0_001
+ * @tc.desc   : LoadAdapter should use original V6.0 path when version < V7.0
+ */
+HWTEST_F(AdapterUnitTest, LoadAdapterV5_0_001, TestSize.Level1)
+{
+    AudioHdiVersion savedVersion = g_audioHdiVersion;
+
+    // V5.0 < V7.0, should also use original path
+    g_audioHdiVersion = AudioHdiVersion::HDF_AUDIO_V5_0;
+    LocalDeviceManager manager;
+    int32_t ret = manager.LoadAdapter("primary");
+    EXPECT_NE(ret, SUCCESS);
+
+    g_audioHdiVersion = savedVersion;
+}
+
+/**
+ * @tc.name   : Test LoadAdapter version comparison with V8.0/V9.0
+ * @tc.number : AudioHdiVersion_003
+ * @tc.desc   : Verify that version >= V7.0 includes V8.0 and V9.0 reserved values
+ */
+HWTEST_F(AdapterUnitTest, AudioHdiVersion_003, TestSize.Level1)
+{
+    EXPECT_GE(AudioHdiVersion::HDF_AUDIO_V8_0, AudioHdiVersion::HDF_AUDIO_V7_0);
+    EXPECT_GE(AudioHdiVersion::HDF_AUDIO_V9_0, AudioHdiVersion::HDF_AUDIO_V7_0);
+    EXPECT_GE(AudioHdiVersion::HDF_AUDIO_V9_0, AudioHdiVersion::HDF_AUDIO_V8_0);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

@@ -129,8 +129,8 @@ void AudioCoreConfigManager::OnAudioLatencyParsed(uint64_t latency)
 
 void AudioCoreConfigManager::OnFastFormatParsed(AudioSampleFormat format)
 {
-    fastFormat_ = format;
     AUDIO_INFO_LOG("fast format is %{public}d", fastFormat_);
+    fastFormat_ = format;
 }
 
 AudioSampleFormat AudioCoreConfigManager::GetFastFormat() const
@@ -165,7 +165,7 @@ void AudioCoreConfigManager::OnUpdateRouteSupport(bool isSupported)
     isEnhancedRoutingSupported_ = isSupported;
 }
 
-void AudioCoreConfigManager::SetEnhancedRoutingSupported(bool isSupported)
+void AudioPolicyConfigManager::SetEnhancedRoutingSupported(bool isSupported)
 {
     isEnhancedRoutingSupported_ = isSupported;
 }
@@ -198,31 +198,8 @@ void AudioCoreConfigManager::OnUpdateEac3Support(bool isSupported)
 
 void AudioCoreConfigManager::OnHasEarpiece()
 {
-    UpdateHasEarpieceForChipProp();
     audioDeviceManager_.UpdateEarpieceStatus(hasEarpiece_);
 }
-void AudioCoreConfigManager::UpdateHasEarpieceForChipProp()
-{
-    CHECK_AND_RETURN_LOG(!isChipGeneralConfig_, "use chip general config");
-    std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> adapterInfoMap;
-    audioPolicyConfig_.GetAudioAdapterInfos(adapterInfoMap);
-    for (const auto &adapterInfo : adapterInfoMap) {
-        hasEarpiece_ = std::any_of(adapterInfo.second->deviceInfos.begin(), adapterInfo.second->deviceInfos.end(),
-            [](const auto& deviceInfo) {
-            return deviceInfo->type_ == DEVICE_TYPE_EARPIECE;
-        });
-        if (hasEarpiece_) {
-            break;
-        }
-    }
-    AUDIO_INFO_LOG("get hasEarpiece_:%{public}s from chip prop config", hasEarpiece_ ? "true" : "false");
-}
-
-void AudioCoreConfigManager::OnIsChipGenneralConfig(bool isChipGeneral)
-{
-    isChipGeneralConfig_ = isChipGeneral;
-}
-
 
 
 void AudioCoreConfigManager::OnSupportUltraFast(bool supportUltraFast)
@@ -445,12 +422,16 @@ bool AudioCoreConfigManager::GetUpdateRouteSupport()
     return isUpdateRouteSupported_;
 }
 
-bool AudioCoreConfigManager::GetEnhancedRoutingSupported()
+<<<<<<< ours
+bool AudioPolicyConfigManager::GetEnhancedRoutingSupported()
 {
     return isEnhancedRoutingSupported_;
 }
 
+bool AudioPolicyConfigManager::GetAdapterInfoFlag()
+=======
 bool AudioCoreConfigManager::GetAdapterInfoFlag()
+>>>>>>> theirs
 {
     return isAdapterInfoMap_.load();
 }
@@ -838,27 +819,26 @@ void AudioCoreConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescri
 
     if (SupportImplicitConversion(desc->routeFlag_)) {
         info = pipeIt->second->streamPropInfos_.front();
-        return;
     }
 
-    desc->routeFlag_ = desc->audioMode_ == AUDIO_MODE_PLAYBACK ? AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
-    pipeIt = deviceInfo->supportPipeMap_.find(desc->routeFlag_);
-    AudioStreamInfo streamInfo(desc->streamInfo_.samplingRate, ENCODING_PCM, desc->streamInfo_.format,
-        desc->streamInfo_.channels);
-    auto streamProp = GetStreamPropInfoFromPipe(pipeIt->second, streamInfo);
-    if (streamProp != nullptr) {
-        AUDIO_INFO_LOG("Select primary attribute");
-        info = streamProp;
-        return;
+    if (info->format_ == INVALID_WIDTH && info->sampleRate_ == 0 && info->channelLayout_ == CH_LAYOUT_UNKNOWN &&
+        desc->routeFlag_ != (AUDIO_OUTPUT_FLAG_NORMAL || AUDIO_INPUT_FLAG_NORMAL)) {
+        AUDIO_INFO_LOG("Find streamPropInfo failed, choose normal flag");
+        desc->routeFlag_ = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
+            AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
+        AudioStreamInfo streamInfo(desc->streamInfo_.samplingRate, ENCODING_PCM, desc->streamInfo_.format,
+            desc->streamInfo_.channels);
+        auto streamProp = GetStreamPropInfoFromPipe(pipeIt->second, streamInfo);
+        if (streamProp != nullptr) {
+            info = streamProp;
+            return;
+        }
     }
-
-    if (!pipeIt->second->streamPropInfos_.empty()) {
-        AUDIO_INFO_LOG("Select primary first attribute");
+    if (info->format_ == INVALID_WIDTH && info->sampleRate_ == 0 && info->channelLayout_ == CH_LAYOUT_UNKNOWN &&
+        desc->routeFlag_ == (AUDIO_OUTPUT_FLAG_NORMAL || AUDIO_INPUT_FLAG_NORMAL) &&
+        !pipeIt->second->streamPropInfos_.empty()) {
         info = pipeIt->second->streamPropInfos_.front();
-        return;
-    }
-    AUDIO_ERR_LOG("Pipe:%{public}s Not Support StreamProp", pipeIt->second->name_.c_str());
-    return;
+    } // if not match, choose first?
 }
 
 bool AudioCoreConfigManager::GetSupportMultSupMode()
@@ -1252,7 +1232,7 @@ bool AudioCoreConfigManager::IsOffloadPlaybackSupported(AudioStreamInfo &streamI
     return isSupported;
 }
 
-bool AudioCoreConfigManager::NeedUidCheckForOffloadPipe(const std::shared_ptr<AudioStreamDescriptor> &desc)
+bool AudioPolicyConfigManager::NeedUidCheckForOffloadPipe(const std::shared_ptr<AudioStreamDescriptor> &desc)
 {
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "desc is nullptr");
     CHECK_AND_RETURN_RET_LOG(!desc->newDeviceDescs_.empty(), false, "newDeviceDescs is empty");
@@ -1270,15 +1250,6 @@ bool AudioCoreConfigManager::NeedUidCheckForOffloadPipe(const std::shared_ptr<Au
         }
     }
     return false;
-}
-
-bool AudioCoreConfigManager::IsDeviceSimulated(std::shared_ptr<AudioDeviceDescriptor> desc)
-{
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "desc is nullptr");
-    std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(
-        desc->deviceType_, desc->deviceRole_, desc->networkId_, AUDIO_FLAG_NONE);
-    CHECK_AND_RETURN_RET(deviceInfo != nullptr, false);
-    return deviceInfo->isSimulated_;
 }
 }
 }

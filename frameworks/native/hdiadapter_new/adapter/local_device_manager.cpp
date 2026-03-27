@@ -28,8 +28,16 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+AudioHdiVersion g_audioHdiVersion = AudioHdiVersion::HDF_AUDIO_V6_0;
+
 int32_t LocalDeviceManager::LoadAdapter(const std::string &adapterName)
 {
+    if (g_audioHdiVersion >= AudioHdiVersion::HDF_AUDIO_V7_0) {
+        AUDIO_INFO_LOG("use V7.0 LoadAdapter for adapter: %{public}s", adapterName.c_str());
+        return LoadAdapterV7_0(adapterName);
+    }
+
     CHECK_AND_RETURN_RET_LOG(adapters_.count(adapterName) == 0 || adapters_[adapterName] == nullptr, SUCCESS,
         "adapter %{public}s already loaded", adapterName.c_str());
 
@@ -54,6 +62,45 @@ int32_t LocalDeviceManager::LoadAdapter(const std::string &adapterName)
     adapterMtx_.lock();
     adapters_[adapterName] = std::make_shared<LocalAdapterWrapper>();
     adapters_[adapterName]->adapterDesc_ = descs[index];
+    adapters_[adapterName]->adapter_ = adapter;
+    adapterMtx_.unlock();
+    // LCOV_EXCL_START
+    std::lock_guard<std::mutex> lock(reSetParamsMtx_);
+    for (auto it = reSetParams_.begin(); it != reSetParams_.end();) {
+        if (it->adapterName_ == adapterName) {
+            SetAudioParameter(adapterName, it->key_, it->condition_, it->value_);
+            it = reSetParams_.erase(it);
+            continue;
+        }
+        ++it;
+    }
+    // LCOV_EXCL_STOP
+    AUDIO_INFO_LOG("load adapter %{public}s success", adapterName.c_str());
+    return SUCCESS;
+}
+
+int32_t LocalDeviceManager::LoadAdapterV7_0(const std::string &adapterName)
+{
+    CHECK_AND_RETURN_RET_LOG(adapters_.count(adapterName) == 0 || adapters_[adapterName] == nullptr, SUCCESS,
+        "adapter %{public}s already loaded", adapterName.c_str());
+
+    if (audioManager_ == nullptr) {
+        InitAudioManager();
+    }
+    CHECK_AND_RETURN_RET(audioManager_ != nullptr, ERR_INVALID_HANDLE);
+
+    struct AudioAdapterDescriptor adapterDesc = {};
+    adapterDesc.adapterName = const_cast<char*>(adapterName.c_str());
+
+    struct IAudioAdapter *adapter = nullptr;
+    AUDIO_INFO_LOG("load adapter:%{public}s", adapterName.c_str());
+    int32_t ret = audioManager_->LoadAdapter(audioManager_, &adapterDesc, &adapter);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && adapter != nullptr, ERR_NOT_STARTED, "load adapter fail");
+    ret = adapter->InitAllPorts(adapter);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "init all ports fail");
+    adapterMtx_.lock();
+    adapters_[adapterName] = std::make_shared<LocalAdapterWrapper>();
+    adapters_[adapterName]->adapterDesc_ = adapterDesc;
     adapters_[adapterName]->adapter_ = adapter;
     adapterMtx_.unlock();
     // LCOV_EXCL_START
@@ -402,7 +449,8 @@ void LocalDeviceManager::InitAudioManager(void)
 {
     CHECK_AND_RETURN_LOG(audioManager_ == nullptr, "audio manager already inited");
     AUDIO_INFO_LOG("init audio manager");
-    audioManager_ = IAudioManagerGet(false);
+
+    audioManager_ = GetAudioManagerByVersion();
     if (audioManager_ == nullptr) {
         HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, 0,
             "get hdi manager fail");
@@ -417,7 +465,60 @@ void LocalDeviceManager::InitAudioManager(void)
     hdfDeathRecipient_->OnRemoteDied = AudioHostOnRemoteDied;
     HdfRemoteServiceAddDeathRecipient(hdfRemoteService_, hdfDeathRecipient_);
 
-    AUDIO_INFO_LOG("init audio manager succ");
+    AUDIO_INFO_LOG("init audio manager succ, audio HDI version: V%{public}s",
+        g_audioHdiVersion >= AudioHdiVersion::HDF_AUDIO_V7_0 ? "7.0" : "6.0");
+}
+
+struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
+{
+    AUDIO_INFO_LOG("try to get audio manager from version max to min");
+    for (int32_t ver = static_cast<int32_t>(HDF_AUDIO_VERSION_MAX);
+         ver >= static_cast<int32_t>(HDF_AUDIO_VERSION_MIN); --ver) {
+        AudioHdiVersion version = static_cast<AudioHdiVersion>(ver);
+        AUDIO_INFO_LOG("try to get audio manager via V%{public}s",
+            GetAudioManagerByVersionName(version).c_str());
+
+        struct IAudioManager *manager = GetAudioManagerByVersionEnum(version);
+        if (manager != nullptr) {
+            g_audioHdiVersion = version;
+            AUDIO_INFO_LOG("get audio manager via V%{public}s success",
+                GetAudioManagerByVersionName(version).c_str());
+            return manager;
+        }
+        AUDIO_INFO_LOG("get audio manager via V%{public}s failed, try next",
+            GetAudioManagerByVersionName(version).c_str());
+    }
+
+    AUDIO_ERR_LOG("get audio manager failed for all supported versions");
+    return nullptr;
+}
+
+struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersionEnum(AudioHdiVersion version)
+{
+    switch (version) {
+        case AudioHdiVersion::HDF_AUDIO_V7_0:
+            return GetAudioManagerV70();
+        case AudioHdiVersion::HDF_AUDIO_V6_0:
+            return GetAudioManagerV60();
+        // case AudioHdiVersion::HDF_AUDIO_V8_0:
+        //     return GetAudioManagerV80();
+        // case AudioHdiVersion::HDF_AUDIO_V9_0:
+        //     return GetAudioManagerV90();
+        default:
+            return nullptr;
+    }
+}
+
+std::string LocalDeviceManager::GetAudioManagerByVersionName(AudioHdiVersion version)
+{
+    switch (version) {
+        case AudioHdiVersion::HDF_AUDIO_V5_0: return "5.0";
+        case AudioHdiVersion::HDF_AUDIO_V6_0: return "6.0";
+        case AudioHdiVersion::HDF_AUDIO_V7_0: return "7.0";
+        case AudioHdiVersion::HDF_AUDIO_V8_0: return "8.0";
+        case AudioHdiVersion::HDF_AUDIO_V9_0: return "9.0";
+        default: return "unknown";
+    }
 }
 
 std::shared_ptr<LocalAdapterWrapper> LocalDeviceManager::GetAdapter(const std::string &adapterName, bool tryCreate)

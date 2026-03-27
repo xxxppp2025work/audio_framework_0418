@@ -110,6 +110,7 @@ ohos_unittest("audio_active_device_new_unit_test") {
     "data_share:datashare_common",
     "data_share:datashare_consumer",
     "drivers_interface_audio:libaudio_proxy_6.0",
+    "drivers_interface_audio:libaudio_proxy_7.0",
     "eventhandler:libeventhandler",
     "googletest:gmock",
     "hdf_core:libhdf_host",
