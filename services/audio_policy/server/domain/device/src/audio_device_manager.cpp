@@ -1538,25 +1538,12 @@ int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDevice
     return SUCCESS;
 }
 
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedMediaRenderDevice()
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetBuiltinOutputDevice(DeviceType devType)
 {
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
     shared_ptr<AudioDeviceDescriptor> devDesc = nullptr;
-    if (selectedMediaDefaultOutputDevice_ == DEVICE_TYPE_EARPIECE) {
+    if (devType == DEVICE_TYPE_EARPIECE) {
         devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
-    } else if (selectedMediaDefaultOutputDevice_ == DEVICE_TYPE_SPEAKER) {
-        devDesc = make_shared<AudioDeviceDescriptor>(speaker_);
-    }
-    return devDesc;
-}
-
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCallRenderDevice()
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    shared_ptr<AudioDeviceDescriptor> devDesc = nullptr;
-    if (selectedCallDefaultOutputDevice_ == DEVICE_TYPE_EARPIECE) {
-        devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
-    } else if (selectedCallDefaultOutputDevice_ == DEVICE_TYPE_SPEAKER) {
+    } else if (devType == DEVICE_TYPE_SPEAKER) {
         devDesc = make_shared<AudioDeviceDescriptor>(speaker_);
     }
     return devDesc;
@@ -1648,22 +1635,6 @@ int32_t AudioDeviceManager::RemovePreferredInputDevice(const uint32_t sessionID)
 
 void AudioDeviceManager::Dump(std::string &dumpString)
 {
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    AppendFormat(dumpString, " MediaDefaultOutputDevices:\n");
-    for (auto it : mediaDefaultOutputDevices_) {
-        AppendFormat(dumpString, "  sessionId: %u, device type: %s\n", it.first,
-            AudioInfoDumpUtils::GetDeviceTypeName(it.second).c_str());
-    }
-    AppendFormat(dumpString, "current media default output device: %s\n",
-        AudioInfoDumpUtils::GetDeviceTypeName(selectedMediaDefaultOutputDevice_).c_str());
-
-    AppendFormat(dumpString, " CallDefaultOutputDevices:\n");
-    for (auto it : callDefaultOutputDevices_) {
-        AppendFormat(dumpString, "  sessionId: %u, device type: %s\n", it.first,
-            AudioInfoDumpUtils::GetDeviceTypeName(it.second).c_str());
-    }
-    AppendFormat(dumpString, "current call default output device: %s\n",
-        AudioInfoDumpUtils::GetDeviceTypeName(selectedCallDefaultOutputDevice_).c_str());
 }
 
 void AudioDeviceManager::GetAllConnectedDeviceByType(std::string networkId, DeviceType deviceType,
@@ -1680,12 +1651,6 @@ void AudioDeviceManager::GetAllConnectedDeviceByType(std::string networkId, Devi
         it = find_if(std::next(it), connectedDevices_.end(), isPresent);
     }
     return;
-}
-
-bool AudioDeviceManager::IsSessionSetDefaultDevice(uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    return selectedDefaultOutputDeviceInfo_.find(sessionId) != selectedDefaultOutputDeviceInfo_.end();
 }
 
 bool AudioDeviceManager::ExistsByType(DeviceType devType)

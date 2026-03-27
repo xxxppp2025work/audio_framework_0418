@@ -2786,35 +2786,6 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_010, TestSize.Level1)
 }
 
 /**
- * @tc.name: HandlePlaybackStoppingOperations_001
- * @tc.desc: Test condition1: Set device then RELEASED removes it.
- * @tc.type: FUNC
- */
-HWTEST_F(AudioCoreServiceUnitTest, HandlePlaybackStoppingOperations_001, TestSize.Level1)
-{
-    auto audioCoreService = GetServerPtr()->coreService_;
-    ASSERT_NE(audioCoreService, nullptr);
-    audioCoreService->Init();
-
-    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
-
-    audioCoreService->audioDeviceManager_.SetDefaultOutputDevice(DEVICE_TYPE_SPEAKER, TEST_SESSION_ID,
-        STREAM_USAGE_MUSIC, true);
-    EXPECT_TRUE(audioCoreService->audioDeviceManager_.IsSessionSetDefaultDevice(TEST_SESSION_ID));
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = TEST_SESSION_ID;
-    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
-    streamDesc->streamStatus_ = STREAM_STATUS_RELEASED;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
-
-    audioCoreService->HandlePlaybackStoppingOperations(streamDesc, "TestCaller");
-
-    EXPECT_FALSE(audioCoreService->audioDeviceManager_.IsSessionSetDefaultDevice(TEST_SESSION_ID));
-}
-
-/**
  * @tc.name: HandlePlaybackStoppingOperations_002
  * @tc.desc: Test condition1 NOT released: device should NOT be removed.
  * @tc.type: FUNC

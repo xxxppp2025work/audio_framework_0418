@@ -234,6 +234,19 @@ int32_t AudioRouterSelectStrategy::UpdateDefaultOutputDevice(DeviceType deviceTy
     return SUCCESS;
 }
 
+bool AudioRouterSelectStrategy::IsStreamSetDefaultOutputDevice(int32_t uid, uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().Lock();
+    auto mediaOutputDevice = AudioRouterInfra::GetInstance().GetStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::MEDIA_OUTPUT);
+    auto callOutputDevice = AudioRouterInfra::GetInstance().GetStreamDefaultDevice(uid, streamId,
+        SelectDeviceType::CALL_OUTPUT);
+    
+    bool isSetDefault = (mediaOutputDevice != nullptr) || (callOutputDevice != nullptr);
+    AudioRouterInfra::GetInstance().Unlock();
+    return isSetDefault;
+}
+
 void AudioRouterSelectStrategy::UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {

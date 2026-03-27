@@ -31,6 +31,7 @@
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
 #include "audio_router_infra.h"
+#include "audio_router_select_strategy.h"
 #include "i_hpae_manager.h"
 
 namespace {
@@ -1111,7 +1112,9 @@ void AudioCoreService::FetchDeviceForSessionUseDefault(
     AudioRouterInfra().GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
         streamDesc->rendererInfo_.streamUsage, RendererState::RENDERER_RUNNING);
     // A stream set default device special case
-    if (audioDeviceManager_.IsSessionSetDefaultDevice(sessionId)) {
+    
+    if (AudioRouterSelectStrategy.GetInstance().IsStreamSetDefaultOutputDevice(GetRealUid(streamDesc),
+        sessionId)) {
         std::vector<std::shared_ptr<AudioStreamDescriptor>> outputDescs = pipeManager_->GetAllOutputStreamDescs();
         FetchOutputDevicesForDescs(streamDesc, outputDescs);
     }
