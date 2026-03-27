@@ -78,8 +78,8 @@ public:
         const std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>>& devices);
     std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> GetCurrentInputDevice(int32_t uid);
 
-    void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, StreamState state);
-    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, StreamState state);
+    void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, CapturerState state);
+    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, RendererState state);
 
     int32_t GetHighestInputPriorityApp();
     int32_t GetHighestOutputPriorityApp();

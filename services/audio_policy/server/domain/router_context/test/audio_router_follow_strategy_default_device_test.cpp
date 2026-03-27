@@ -39,7 +39,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
 
     auto result = strategy.GetMediaDefaulOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
@@ -58,9 +58,9 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10002, TEST_STREAM_ID_2, earpiece);
 
@@ -83,7 +83,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, earpiece);
 
     auto result = strategy.GetMediaDefaulOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
@@ -99,7 +99,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
 
     auto result = strategy.GetMediaDefaulOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result, nullptr);
@@ -115,9 +115,9 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
 
     auto result1 = strategy.GetMediaDefaulOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
@@ -153,9 +153,9 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetMediaDefaultOutputDevice
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_MEDIA,
-        StreamState::STOPPED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
     strategy.UpdateMediaDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, earpiece);
 
@@ -189,7 +189,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetCallDefaultOutputDevice_
 
     sceneManager.SetAudioSceneOwnerUid(TEST_APP_UID_10001);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_VOICE_COMMUNICATION,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
 
     auto result = strategy.GetCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
@@ -212,7 +212,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetCallDefaultOutputDevice_
 
     sceneManager.SetAudioSceneOwnerUid(TEST_APP_UID_10001);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_VOICE_COMMUNICATION,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     strategy.UpdateCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
     strategy.UpdateCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, earpiece);
 
@@ -245,7 +245,7 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetCallDefaultOutputDevice_
 
     sceneManager.SetAudioSceneOwnerUid(TEST_APP_UID_10001);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_VOICE_COMMUNICATION,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
 
     auto result = strategy.GetCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result, nullptr);
@@ -311,9 +311,9 @@ HWTEST_F(AudioRouterFollowStrategyDefaultDeviceTest, GetCallDefaultOutputDevice_
 
     sceneManager.SetAudioSceneOwnerUid(TEST_APP_UID_10001);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_VOICE_COMMUNICATION,
-        StreamState::STARTED);
+        RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, STREAM_USAGE_VOICE_COMMUNICATION,
-        StreamState::STOPPED);
+        RendererState::RENDERER_STOPPED);
     strategy.UpdateCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, speaker);
 
     auto result = strategy.GetCallDefaultOutputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);

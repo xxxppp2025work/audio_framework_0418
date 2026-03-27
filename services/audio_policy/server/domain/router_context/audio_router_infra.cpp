@@ -349,7 +349,7 @@ std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> AudioRouterInfra::GetC
 }
 
 void AudioRouterInfra::UpdateInputStreamState(int32_t uid, uint32_t streamId,
-    SourceType sourceType, StreamState state)
+    SourceType sourceType, CapturerState state)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
@@ -359,18 +359,25 @@ void AudioRouterInfra::UpdateInputStreamState(int32_t uid, uint32_t streamId,
     }
 
     auto &appContext = it->second;
-    if (state == StreamState::STARTED) {
+    if (state == CapturerState::CAPTURER_RUNNING) {
         appContext->inputStreams_[streamId] = sourceType;
-    } else if (state == StreamState::STOPPED || state == StreamState::PAUSED) {
+        AdjustInputPriority(uid, true, appContext->isForeground_, false);
+    } else if (state == CapturerState::CAPTURER_STOPPED || state == CapturerState::CAPTURER_PAUSED) {
         appContext->inputStreams_.erase(streamId);
+    } else if (state == CapturerState::CAPTURER_RELEASED) {
+        appContext->inputStreams_.erase(streamId);
+        appContext->streamSelectDevices_.erase(streamId);
+        appContext->mediaDefaultDevices_.erase(streamId);
+        appContext->callDefaultDevices_.erase(streamId);
     }
 
-    bool hasRunningStream = HasRunningInputStream(uid);
-    AdjustInputPriority(uid, hasRunningStream, appContext->isForeground_, false);
+    if (!HasRunningInputStream(uid)) {
+        AdjustInputPriority(uid, false, appContext->isForeground_, false);
+    }
 }
 
 void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
-    StreamUsage streamUsage, StreamState state)
+    StreamUsage streamUsage, RendererState state)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
@@ -380,14 +387,21 @@ void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
     }
 
     auto &appContext = it->second;
-    if (state == StreamState::STARTED) {
+    if (state == RendererState::RENDERER_RUNNING) {
         appContext->outputStreams_[streamId] = streamUsage;
-    } else if (state == StreamState::STOPPED || state == StreamState::PAUSED) {
+        AdjustOutputPriority(uid, true, appContext->isForeground_, false);
+    } else if (state == RendererState::RENDERER_STOPPED || state == RendererState::RENDERER_PAUSED) {
         appContext->outputStreams_.erase(streamId);
+    } else if (state == RendererState::RENDERER_RELEASED) {
+        appContext->outputStreams_.erase(streamId);
+        appContext->streamSelectDevices_.erase(streamId);
+        appContext->mediaDefaultDevices_.erase(streamId);
+        appContext->callDefaultDevices_.erase(streamId);
     }
 
-    bool hasRunningStream = HasRunningOutputStream(uid);
-    AdjustOutputPriority(uid, hasRunningStream, appContext->isForeground_, false);
+    if (!HasRunningOutputStream(uid)) {
+        AdjustOutputPriority(uid, false, appContext->isForeground_, false);
+    }
 }
 
 int32_t AudioRouterInfra::GetHighestInputPriorityApp()

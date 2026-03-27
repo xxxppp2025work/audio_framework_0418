@@ -27,12 +27,6 @@
 namespace OHOS {
 namespace AudioStandard {
 
-enum class StreamState {
-    STARTED,
-    PAUSED,
-    STOPPED,
-};
-
 struct AudioAppRouterContext {
     bool isForeground_ = true;
 

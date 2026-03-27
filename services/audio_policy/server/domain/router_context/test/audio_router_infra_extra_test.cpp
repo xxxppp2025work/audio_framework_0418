@@ -31,11 +31,11 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     auto &routerInfra = AudioRouterInfra::GetInstance();
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::STARTED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_2,
-        STREAM_USAGE_ALARM, StreamState::STARTED);
+        STREAM_USAGE_ALARM, RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_3,
-        STREAM_USAGE_VOICE_COMMUNICATION, StreamState::STARTED);
+        STREAM_USAGE_VOICE_COMMUNICATION, RendererState::RENDERER_RUNNING);
 
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     auto result2 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_2);
@@ -52,9 +52,9 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     auto &routerInfra = AudioRouterInfra::GetInstance();
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::STARTED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::STOPPED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_STOPPED);
 
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result1, STREAM_USAGE_INVALID);
@@ -71,13 +71,13 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
 
     std::vector<StreamUsage> streamUsages1 = { STREAM_USAGE_MEDIA };
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::STARTED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_RUNNING);
     auto result1 = routerInfra.GetAppRunningStreamUsages(routerInfra.GetHighestOutputPriorityApp());
     ASSERT_EQ(result1.size(), 1);
     EXPECT_EQ(result1[0], STREAM_USAGE_MEDIA);
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::PAUSED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_PAUSED);
     auto result2 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result2, STREAM_USAGE_INVALID);
 }
@@ -91,9 +91,9 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     routerInfra.UpdateAppForegroundState(TEST_APP_UID_10001, false);
 
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
-        STREAM_USAGE_MEDIA, StreamState::STARTED);
+        STREAM_USAGE_MEDIA, RendererState::RENDERER_RUNNING);
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2,
-        STREAM_USAGE_ALARM, StreamState::STARTED);
+        STREAM_USAGE_ALARM, RendererState::RENDERER_RUNNING);
 
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     auto result2 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10002, TEST_STREAM_ID_2);

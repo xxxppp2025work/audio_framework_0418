@@ -132,10 +132,10 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, mic);
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     auto app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_CAMCORDER);
@@ -146,7 +146,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     EXPECT_EQ(app10002Result, nullptr);
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STOPPED);
+        CapturerState::CAPTURER_STOPPED);
 
     app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_CAMCORDER);
@@ -181,7 +181,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, mic);
 
@@ -194,7 +194,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     EXPECT_EQ(app10001Result->deviceId_, sco->deviceId_);
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STOPPED);
+        CapturerState::CAPTURER_STOPPED);
 
     app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
@@ -214,7 +214,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     strategy.SetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID, sco);
     usleep(10000); // sleep 10ms
@@ -250,7 +250,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, sco);
 
@@ -276,7 +276,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_CAMCORDER,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, sco);
 
@@ -302,7 +302,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_00
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_LIVE,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, sco);
 
@@ -325,7 +325,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     routerInfra.UpdatePreferredInputCategory(TEST_APP_UID_10001, PREFERRED_HIGH_QUALITY);
 
@@ -356,11 +356,11 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, mic);
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
     routerInfra.UpdatePreferredInputCategory(TEST_APP_UID_10002, PREFERRED_LOW_LATENCY);
 
     auto app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
@@ -376,7 +376,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     EXPECT_EQ(app10002Result->deviceId_, sco->deviceId_);
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_2, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STOPPED);
+        CapturerState::CAPTURER_STOPPED);
 
     app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
@@ -402,7 +402,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, mic);
     strategy.SetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID, sco);
 
@@ -413,7 +413,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     EXPECT_EQ(app10001Result->deviceId_, mic->deviceId_);
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_VOICE_MESSAGE,
-        StreamState::STOPPED);
+        CapturerState::CAPTURER_STOPPED);
 
     app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_VOICE_MESSAGE);
@@ -448,7 +448,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     routerInfra.UpdatePreferredInputCategory(TEST_APP_UID_10001, PREFERRED_NONE);
 
@@ -468,7 +468,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     AudioRouterFollowStrategy strategy;
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     routerInfra.UpdatePreferredInputCategory(TEST_APP_UID_10001, PREFERRED_HIGH_QUALITY);
 
@@ -490,7 +490,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:02");
 
     routerInfra.UpdateInputStreamState(TEST_APP_UID_10002, TEST_STREAM_ID_1, SOURCE_TYPE_MIC,
-        StreamState::STARTED);
+        CapturerState::CAPTURER_RUNNING);
 
     AudioRouterFollowStrategy strategy;
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, sco);
