@@ -28,7 +28,7 @@
 #include "audio_ec_info.h"
 #include "microphone_descriptor.h"
 #include "audio_stream_change_info.h"
-#include "audio_active_device.h"
+#include "audio" active_device.h"
 #include "audio_scene_manager.h"
 #include "audio_usr_select_manager.h"
 #include "audio_volume_manager.h"
@@ -54,6 +54,7 @@
 #include "audio_injector_policy.h"
 #include "client_type_manager.h"
 #include "async_action_handler.h"
+#include "audio_select_interface_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
