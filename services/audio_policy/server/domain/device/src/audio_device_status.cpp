@@ -35,6 +35,7 @@
 #include "sle_audio_device_manager.h"
 #include "audio_zone_service.h"
 #include "audio_collaborative_service.h"
+#include "audio_router_select_strategy.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -1437,10 +1438,11 @@ void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const D
         if (desc.deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
             AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(desc.macAddress_);
         }
+        auto &Strategy = AudioRouterSelectStrategy::GetInstance();
         shared_ptr<AudioDeviceDescriptor> userSelectMediaDevice =
-            AudioStateManager::GetAudioStateManager().GetPreferredMediaRenderDevice();
+            Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID);
         shared_ptr<AudioDeviceDescriptor> userSelectCallDevice =
-            AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
+            Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID);
         if ((userSelectMediaDevice->deviceType_ == desc.deviceType_ &&
             userSelectMediaDevice->macAddress_ == desc.macAddress_ &&
             userSelectMediaDevice->isEnable_ == desc.isEnable_) ||
@@ -1502,9 +1504,12 @@ void AudioDeviceStatus::CheckForA2dpSuspend(AudioDeviceDescriptor &desc)
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceStatus::UserSelectDeviceMapInit()
 {
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
     AudioStateManager& stateManager = AudioStateManager::GetAudioStateManager();
-    shared_ptr<AudioDeviceDescriptor> userSelectMediaRenderDevice = stateManager.GetPreferredMediaRenderDevice();
-    shared_ptr<AudioDeviceDescriptor> userSelectCallRenderDevice = stateManager.GetPreferredCallRenderDevice();
+    shared_ptr<AudioDeviceDescriptor> userSelectMediaRenderDevice =
+        Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID);
+    shared_ptr<AudioDeviceDescriptor> userSelectCallRenderDevice =
+        Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID);
     shared_ptr<AudioDeviceDescriptor> userSelectCallCaptureDevice = stateManager.GetPreferredCallCaptureDevice();
     shared_ptr<AudioDeviceDescriptor> userSelectRecordCaptureDevice = stateManager.GetPreferredRecordCaptureDevice();
     vector<shared_ptr<AudioDeviceDescriptor>> userSelectDeviceMap;
@@ -1585,8 +1590,10 @@ void AudioDeviceStatus::ClearPreferredWhenCategoryUpdated(AudioDeviceDescriptor 
     auto mediaFetched = *AudioRouterCenter::GetAudioRouterCenter()
         .FetchOutputDevices(STREAM_USAGE_MEDIA, -1, "ClearPreferredWhenCategoryUpdated_1", ROUTER_TYPE_USER_SELECT)
         .front();
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
     if ((usage & MEDIA) == MEDIA &&
-        NeedClearPreferredWhenCategoryUpdated(*existed, mediaFetched, *stateManager.GetPreferredMediaRenderDevice())) {
+        NeedClearPreferredWhenCategoryUpdated(*existed, mediaFetched,
+            *Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
         AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_MEDIA_RENDER,
             std::make_shared<AudioDeviceDescriptor>());
     }
@@ -1596,7 +1603,8 @@ void AudioDeviceStatus::ClearPreferredWhenCategoryUpdated(AudioDeviceDescriptor 
             ROUTER_TYPE_USER_SELECT)
         .front();
     if ((usage & VOICE) == VOICE &&
-        NeedClearPreferredWhenCategoryUpdated(*existed, callFetched, *stateManager.GetPreferredCallRenderDevice())) {
+        NeedClearPreferredWhenCategoryUpdated(*existed, callFetched,
+            *Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
         AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
             std::make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "ClearPreferredWhenCategoryUpdated");
         AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(desc.macAddress_);
@@ -1835,15 +1843,16 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
     }
 
 #ifdef WIRELESS_DEFAULT_EXCLUDE
+    auto &Strategy = AudioRouterSelectStrategy::GetInstance();
     if (desc.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
-        if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredMediaRenderDevice())) {
+        if (desc.IsSameDeviceDescPtr(Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
         
         AudioDeviceDescriptor sco{DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE};
         sco.macAddress_ = desc.macAddress_;
         sco.networkId_ = desc.networkId_;
-        if (sco.IsSameDeviceDescPtr(audioStateManager_.GetPreferredCallRenderDevice())) {
+        if (sco.IsSameDeviceDescPtr(Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
 
@@ -1853,14 +1862,14 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
     }
 
     if (desc.deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
-        if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredCallRenderDevice())) {
+        if (desc.IsSameDeviceDescPtr(Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
         
         AudioDeviceDescriptor a2dp{DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE};
         a2dp.macAddress_ = desc.macAddress_;
         a2dp.networkId_ = desc.networkId_;
-        if (a2dp.IsSameDeviceDescPtr(audioStateManager_.GetPreferredMediaRenderDevice())) {
+        if (a2dp.IsSameDeviceDescPtr(Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
 
@@ -1870,11 +1879,11 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
     }
 
     if (desc.deviceType_ == DEVICE_TYPE_NEARLINK) {
-        if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredMediaRenderDevice())) {
+        if (desc.IsSameDeviceDescPtr(Strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
 
-        if (desc.IsSameDeviceDescPtr(audioStateManager_.GetPreferredCallRenderDevice())) {
+        if (desc.IsSameDeviceDescPtr(Strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             return false;
         }
 
