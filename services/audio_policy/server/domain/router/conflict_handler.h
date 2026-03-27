@@ -22,8 +22,6 @@ namespace OHOS {
 namespace AudioStandard {
 class ConflictHandler {
 public:
-    ConflictHandler() = default;
-    virtual ~ConflictHandler() = default;
     virtual bool Detect(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType) = 0;
 };
 } // namespace AudioStandard
