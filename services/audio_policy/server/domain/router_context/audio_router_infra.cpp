@@ -393,10 +393,21 @@ void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
 int32_t AudioRouterInfra::GetHighestInputPriorityApp()
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+
     if (inputPriorityList_.empty()) {
         return INVALID_UID;
     }
     return inputPriorityList_.front();
+}
+
+int32_t AudioRouterInfra::GetHighestOutputPriorityApp()
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+
+    if (outputPriorityList_.empty()) {
+        return INVALID_UID;
+    }
+    return outputPriorityList_.front();
 }
 
 bool AudioRouterInfra::HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes)
@@ -444,37 +455,6 @@ void AudioRouterInfra::Unlock()
     mutex_.unlock();
 }
 
-std::vector<SourceType> AudioRouterInfra::GetHighestPriorityRunningSourceTypes()
-{
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-
-    if (inputPriorityList_.empty()) {
-        return {};
-    }
-    return GetAppRunningSourceTypesNoLock(inputPriorityList_.front());
-}
-
-std::vector<StreamUsage> AudioRouterInfra::GetHighestPriorityRunningStreamUsages()
-{
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-
-    if (outputPriorityList_.empty()) {
-        return {};
-    }
-
-    int32_t highestUid = outputPriorityList_.front();
-    auto it = appContexts_.find(highestUid);
-    if (it == appContexts_.end()) {
-        return {};
-    }
-
-    std::vector<StreamUsage> streamUsages;
-    for (const auto& [streamId, streamUsage] : it->second->outputStreams_) {
-        streamUsages.push_back(streamUsage);
-    }
-    return streamUsages;
-}
-
 std::vector<SourceType> AudioRouterInfra::GetAppRunningSourceTypes(int32_t uid)
 {
     if (uid == INVALID_UID) {
@@ -496,6 +476,24 @@ std::vector<SourceType> AudioRouterInfra::GetAppRunningSourceTypesNoLock(int32_t
         sourceTypes.push_back(sourceType);
     }
     return sourceTypes;
+}
+
+std::vector<SourceType> AudioRouterInfra::GetAppRunningStreamUsages(int32_t uid)
+{
+    if (uid == INVALID_UID) {
+        return {};
+    }
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    auto it = appContexts_.find(uid);
+    if (it == appContexts_.end()) {
+        return {};
+    }
+
+    std::vector<StreamUsage> streamUsages;
+    for (const auto& [streamId, streamUsage] : it->second->outputStreams_) {
+        streamUsages.push_back(streamUsage);
+    }
+    return streamUsages;
 }
 
 SourceType AudioRouterInfra::GetStreamSourceType(int32_t uid, uint32_t streamId)
@@ -596,23 +594,6 @@ bool AudioRouterInfra::HasRunningOutputStream(int32_t uid)
     return !it->second->outputStreams_.empty();
 }
 
-
-SourceType AudioRouterInfra::GetFirstAppRunningSourceType(int32_t uid)
-{
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-
-    auto it = appContexts_.find(uid);
-    if (it == appContexts_.end()) {
-        return SourceType::SOURCE_TYPE_INVALID;
-    }
-
-    if (it->second->inputStreams_.empty()) {
-        return SourceType::SOURCE_TYPE_INVALID;
-    }
-
-    return it->second->inputStreams_.begin()->second;
-}
-
 void AudioRouterInfra::UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceSimpleDescriptor>& device)
 {
@@ -686,6 +667,33 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetStreamDefaultD
             return nullptr;
         }
         return streamIt->second;
+    }
+    return nullptr;
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetFirstRunningStreamDefaultDevice(
+    int32_t uid, SelectDeviceType type)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+
+    auto it = appContexts_.find(uid);
+    if (it == appContexts_.end()) {
+        return nullptr;
+    }
+
+    auto& appContext = it->second;
+    if (type == SelectDeviceType::MEDIA_OUTPUT) {
+        for (const auto& [streamId, device] : appContext->mediaDefaultDevices_) {
+            if (appContext->outputStreams_.find(streamId) != appContext->outputStreams_.end()) {
+                return device;
+            }
+        }
+    } else if (type == SelectDeviceType::CALL_OUTPUT) {
+        for (const auto& [streamId, device] : appContext->callDefaultDevices_) {
+            if (appContext->outputStreams_.find(streamId) != appContext->outputStreams_.end()) {
+                return device;
+            }
+        }
     }
     return nullptr;
 }

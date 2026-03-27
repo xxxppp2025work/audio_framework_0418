@@ -30,7 +30,8 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetMedia
     SourceType &effectiveSourceType, BluetoothAndNearlinkPreferredRecordCategory &category)
 {
     auto &routerInfra = AudioRouterInfra::GetInstance();
-    auto highestPrioritySourceTypes = routerInfra.GetHighestPriorityRunningSourceTypes();
+    int32_t highestUid = routerInfra.GetHighestInputPriorityApp();
+    auto highestPrioritySourceTypes = routerInfra.GetAppRunningSourceTypes(highestUid);
     if (!highestPrioritySourceTypes.empty()) {
         effectiveSourceType = highestPrioritySourceTypes[0];
     }
@@ -242,6 +243,44 @@ void AudioRouterFollowStrategy::RefreshCallOutputDevice(int32_t uid, uint32_t st
     }
 
     routerInfra.RefreshSelectDevice(SelectDeviceType::CALL_OUTPUT, uid, simpleDesc);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaDefaulOutputtDevice(
+    int32_t uid, uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().Lock();
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
+
+    if (routerInfra.GetStreamStreamUsage(uid, streamId) != StreamUsage::STREAM_USAGE_INVALID) {
+        int32_t highestPriorityUid = routerInfra.GetHighestOutputPriorityApp();
+        simpleDesc = routerInfra.GetFirstRunningStreamDefaultDevice(highestPriorityUid,
+            SelectDeviceType::MEDIA_OUTPUT);
+    } else {
+        simpleDesc = routerInfra.GetStreamDefaultDevice(uid, streamId, SelectDeviceType::MEDIA_OUTPUT);
+    }
+
+    AudioRouterInfra::GetInstance().Unlock();
+    return ConvertSimpleToDevice(simpleDesc);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetCallDefaultOutputDevice(
+    int32_t uid, uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().Lock();
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
+    
+    if (AudioSceneManager::GetInstance().IsInAudioCallScene()) {
+        auto callOwnerUid = AudioSceneManager::GetInstance().GetAudioSceneOwnerUid();
+        simpleDesc = routerInfra.GetFirstRunningStreamDefaultDevice(callOwnerUid,
+            SelectDeviceType::CALL_OUTPUT);
+    } else {
+        simpleDesc = routerInfra.GetStreamDefaultDevice(uid, streamId, SelectDeviceType::CALL_OUTPUT);
+    }
+    
+    AudioRouterInfra::GetInstance().Unlock();
+    return ConvertSimpleToDevice(simpleDesc);
 }
 
 }

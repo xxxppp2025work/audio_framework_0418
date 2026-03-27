@@ -55,6 +55,8 @@ public:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamSelectDevice(int32_t uid, uint32_t streamId);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId,
         SelectDeviceType type);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetFirstRunningStreamDefaultDevice(
+        int32_t uid, SelectDeviceType type);
     void ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
 
     void UpdatePreferredInputCategory(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
@@ -80,13 +82,12 @@ public:
     void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, StreamState state);
 
     int32_t GetHighestInputPriorityApp();
+    int32_t GetHighestOutputPriorityApp();
     bool HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes);
-    std::vector<SourceType> GetHighestPriorityRunningSourceTypes();
-    std::vector<StreamUsage> GetHighestPriorityRunningStreamUsages();
     std::vector<SourceType> GetAppRunningSourceTypes(int32_t uid);
+    std::vector<SourceType> GetAppRunningStreamUsages(int32_t uid);
     SourceType GetStreamSourceType(int32_t uid, uint32_t streamId);
     StreamUsage GetStreamStreamUsage(int32_t uid, uint32_t streamId);
-    SourceType GetFirstAppRunningSourceType(int32_t uid);
 
     void UpdateAppForegroundState(int32_t uid, bool isForeground);
     void OnAppDied(int32_t uid);

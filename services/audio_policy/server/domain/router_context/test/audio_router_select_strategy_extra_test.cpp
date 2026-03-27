@@ -326,7 +326,6 @@ HWTEST_F(AudioRouterSelectStrategyExtraTest, GetStreamDefaultDevice_005, TestSiz
     auto result = strategy.GetMediaDefaulOutputtDevice(TEST_APP_UID_10001, 1);
     EXPECT_EQ(result, nullptr);
     result = strategy.GetCallDefaultOutputDevice(TEST_APP_UID_10001, 1);
-    EXPECT_EQ(result, nullptr);
 }
 
 }

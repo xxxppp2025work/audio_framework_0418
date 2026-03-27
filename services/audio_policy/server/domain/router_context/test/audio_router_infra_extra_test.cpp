@@ -58,7 +58,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
 
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result1, STREAM_USAGE_INVALID);
-    auto result2 = routerInfra.GetHighestPriorityRunningStreamUsages();
+    auto result2 = routerInfra.GetAppRunningStreamUsages(routerInfra.GetHighestOutputPriorityApp());
     EXPECT_TRUE(result2.empty());
     auto result3 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10002, TEST_STREAM_ID_1);
     EXPECT_EQ(result3, STREAM_USAGE_INVALID);
@@ -72,7 +72,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     std::vector<StreamUsage> streamUsages1 = { STREAM_USAGE_MEDIA };
     routerInfra.UpdateOutputStreamState(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         STREAM_USAGE_MEDIA, StreamState::STARTED);
-    auto result1 = routerInfra.GetHighestPriorityRunningStreamUsages();
+    auto result1 = routerInfra.GetAppRunningStreamUsages(routerInfra.GetHighestOutputPriorityApp());
     ASSERT_EQ(result1.size(), 1);
     EXPECT_EQ(result1[0], STREAM_USAGE_MEDIA);
 
@@ -101,7 +101,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     EXPECT_EQ(result1, STREAM_USAGE_MEDIA);
     EXPECT_EQ(result2, STREAM_USAGE_ALARM);
 
-    auto result = routerInfra.GetHighestPriorityRunningStreamUsages();
+    auto result = routerInfra.GetAppRunningStreamUsages(routerInfra.GetHighestOutputPriorityApp());
     ASSERT_EQ(result.size(), 1);
     EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_MEDIA) == result.end());
     EXPECT_TRUE(std::find(result.begin(), result.end(), STREAM_USAGE_ALARM) != result.end());
@@ -134,9 +134,11 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_ParamAbrnormal_002
     auto result1 = routerInfra.HasHighestPriorityRunningSourceType(sourceTypes);
     EXPECT_EQ(result1, false);
 
-    auto result3 = routerInfra.GetHighestPriorityRunningSourceTypes();
+    int32_t highestUid = routerInfra.GetHighestInputPriorityApp();
+    auto result3 = routerInfra.GetAppRunningSourceTypes(highestUid);
     EXPECT_EQ(result3.size(), 0);
-    auto result4 = routerInfra.GetHighestPriorityRunningStreamUsages();
+    highestUid = routerInfra.GetHighestOutputPriorityApp();
+    auto result4 = routerInfra.GetAppRunningStreamUsages(highestUid);
     EXPECT_EQ(result4.size(), 0);
 
     auto result5 = routerInfra.GetStreamSourceType(TEST_APP_UID_10001, TEST_STREAM_ID_1);
