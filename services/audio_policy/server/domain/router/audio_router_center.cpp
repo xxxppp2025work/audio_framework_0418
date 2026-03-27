@@ -45,6 +45,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchMediaRenderDevice(
         }
         shared_ptr<AudioDeviceDescriptor> desc = router->GetMediaRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (router->CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Media render device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -63,6 +67,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallRenderDevice(Strea
         }
         shared_ptr<AudioDeviceDescriptor> desc = router->GetCallRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (router->CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Call render device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -80,6 +88,10 @@ vector<shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchRingRenderDevi
         if (descs.front() != nullptr && descs.front()->deviceType_ != DEVICE_TYPE_NONE) {
             AUDIO_INFO_LOG("RingRender streamUsage %{public}d clientUID %{public}d"
                 " fetch descs front:%{public}d", streamUsage, clientUID, descs.front()->deviceType_);
+            if (router->CheckConflict(descs.front(), router->GetRouterType())) {
+                AUDIO_INFO_LOG("Ring render device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             if (descs.size() > 1 && VolumeUtils::IsPCVolumeEnable()) {
                 vector<shared_ptr<AudioDeviceDescriptor>> newDescs;
@@ -412,6 +424,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallCaptureDevice(Sour
     for (auto &router : callCaptureRouters_) {
         shared_ptr<AudioDeviceDescriptor> desc = router->GetCallCaptureDevice(sourceType, clientUID, sessionID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (router->CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Call capture device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -428,6 +444,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchRecordCaptureDevice(So
             continue;
         }
         if (desc->deviceType_ != DEVICE_TYPE_NONE) {
+            if (router->CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("Record capture device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -441,6 +461,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchVoiceMessageCaptureDev
     for (auto &router : voiceMessageRouters_) {
         shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
+            if (router->CheckConflict(desc, router->GetRouterType())) {
+                AUDIO_INFO_LOG("voicemessage capture device conflict detected, skip router %{public}d", router->GetRouterType());
+                continue;
+            }
             routerType = router->GetRouterType();
             return desc;
         }
@@ -482,6 +506,100 @@ int32_t AudioRouterCenter::GetSplitInfo(std::string &splitInfo)
     }
 
     return audioDeviceRefinerCb_->GetSplitInfoRefined(splitInfo);
+}
+
+void AudioRouterCenter::RegisterConflictHandlers(std::shared_ptr<ConflictHandler> handler)
+{
+    if (handler == nullptr) {
+        return;
+    }
+    
+    for (auto &router : mediaRenderRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : callRenderRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : callCaptureRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : ringRenderRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : toneRenderRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : recordCaptureRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+    
+    for (auto &router : voiceMessageRouters_) {
+        if (router != nullptr) {
+            router->RegisterConflictHandler(handler);
+        }
+    }
+}
+
+void AudioRouterCenter::ClearConflictHandlers()
+{
+    for (auto &router : mediaRenderRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : callRenderRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : callCaptureRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : ringRenderRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : toneRenderRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : recordCaptureRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
+    
+    for (auto &router : voiceMessageRouters_) {
+        if (router != nullptr) {
+            router->ClearConflictHandler();
+        }
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

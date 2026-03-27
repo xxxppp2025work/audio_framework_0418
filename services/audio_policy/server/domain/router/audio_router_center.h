@@ -55,6 +55,8 @@ public:
     int32_t NotifyDistributedOutputChange(bool isRemote);
 
     bool IsConfigRouterStrategy(SourceType sourceType);
+    void RegisterConflictHandlers(std::shared_ptr<ConflictHandler> handler);
+    void ClearConflictHandlers();
 private:
     AudioRouterCenter()
     {
