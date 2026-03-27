@@ -201,8 +201,6 @@ int32_t AudioSession::Activate(const AudioSessionStrategy strategy)
 void AudioSession::UpdateSingleVoipStreamDefaultOutputDevice(const AudioInterrupt &interrupt)
 {
     if (CanCurrentStreamSetDefaultOutputDevice(interrupt)) {
-        deviceManager_.UpdateDefaultOutputDeviceWhenStopping(interrupt.streamId);
-
         CHECK_AND_RETURN_LOG(pipeManager_ != nullptr, "pipeManager_ is nullptr");
 
         std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor =
@@ -221,7 +219,6 @@ void AudioSession::UpdateVoipStreamsDefaultOutputDevice()
     for (auto interrupt : streamsInSession_) {
         UpdateSingleVoipStreamDefaultOutputDevice(interrupt);
     }
-    deviceManager_.UpdateDefaultOutputDeviceWhenStopping(fakeStreamId_);
 }
 
 int32_t AudioSession::Deactivate()

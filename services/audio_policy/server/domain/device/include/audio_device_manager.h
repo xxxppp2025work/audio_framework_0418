@@ -89,9 +89,6 @@ public:
     bool HasConnectedA2dp();
     bool IsVirtualConnectedDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedDesc);
     int32_t UpdateDeviceDescDeviceId(std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
-    int32_t UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
-    int32_t UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID);
-    int32_t RemoveSelectedDefaultOutputDevice(const uint32_t sessionID);
     shared_ptr<AudioDeviceDescriptor> GetSelectedMediaRenderDevice();
     shared_ptr<AudioDeviceDescriptor> GetSelectedCallRenderDevice();
     int32_t SetDeviceVolumeBehavior(const std::string &networkId, DeviceType deviceType, VolumeBehavior volumeBehavior);

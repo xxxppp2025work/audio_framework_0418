@@ -3257,14 +3257,10 @@ bool AudioInterruptService::ShouldCallbackToClient(uint32_t uid, int32_t streamI
         case INTERRUPT_HINT_RESUME:
             muteFlag = false;
             SetNonInterruptMute(streamId, muteFlag);
-            policyServer_->UpdateDefaultOutputDeviceWhenStarting(streamId);
             break;
         case INTERRUPT_HINT_PAUSE:
         case INTERRUPT_HINT_STOP: {
             SetNonInterruptMute(streamId, muteFlag);
-            stopFuture_ = std::async(std::launch::async, [this, streamId] {
-                policyServer_->UpdateDefaultOutputDeviceWhenStopping(streamId);
-            });
             break;
         }
         default:

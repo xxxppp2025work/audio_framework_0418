@@ -5542,18 +5542,6 @@ int32_t AudioPolicyServer::SetSourceOutputStreamMute(int32_t uid, bool mute)
     return audioPolicyService_.SetSourceOutputStreamMute(uid, mute);
 }
 
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
-{
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(sessionID);
-    TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
-}
-
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID)
-{
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(sessionID);
-    TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
-}
-
 int32_t AudioPolicyServer::IsAcousticEchoCancelerSupported(int32_t sourceType, bool &ret)
 {
     ret = AudioServerProxy::GetInstance().IsAcousticEchoCancelerSupported(static_cast<SourceType>(sourceType));
