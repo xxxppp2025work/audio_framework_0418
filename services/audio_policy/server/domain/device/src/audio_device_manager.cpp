@@ -1180,10 +1180,9 @@ bool AudioDeviceManager::GetScoState()
     return false;
 }
 
-AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand)
+bool AudioDeviceManager::UpdateDevicesListInfo(const std::shared_ptr<AudioDeviceDescriptor> &devDesc,
+    const DeviceInfoUpdateCommand updateCommand, AudioStreamDeviceChangeReasonExt &reason)
 {
-    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, reason, "desc is nullptr");
 
     bool ret = false;
@@ -1191,18 +1190,22 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     switch (updateCommand) {
         case CATEGORY_UPDATE:
             ret = UpdateDeviceCategory(devDesc);
+            reason = devDesc->deviceCategory_ == BT_UNWEAR_HEADPHONE ?
+                AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE : AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE;
             break;
         case CONNECTSTATE_UPDATE:
             ret = UpdateConnectState(devDesc);
             break;
         case ENABLE_UPDATE:
             ret = UpdateEnableState(devDesc);
+            reason = devDesc->isEnable_ ? AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE :
+                AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE;
             break;
         case EXCEPTION_FLAG_UPDATE:
             ret = UpdateExceptionFlag(devDesc);
             break;
         case USAGE_UPDATE:
-            reason = UpdateDeviceUsage(devDesc);
+            ret = UpdateDeviceUsage(devDesc, reason);
             break;
         default:
             break;
@@ -1213,7 +1216,7 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
             devDesc->deviceType_, audioId, GetEncryptStr(devDesc->macAddress_).c_str(),
             GetEncryptStr(devDesc->networkId_).c_str());
     }
-    return reason;
+    return ret;
 }
 
 void AudioDeviceManager::UpdateDeviceConnectTimestamp(AudioDeviceDescriptor &desc)
@@ -1344,10 +1347,9 @@ bool AudioDeviceManager::UpdateExceptionFlag(const shared_ptr<AudioDeviceDescrip
     return updateFlag;
 }
 
-AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDeviceUsage(
-    const shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+bool AudioDeviceManager::UpdateDeviceUsage(const shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+    AudioStreamDeviceChangeReasonExt &reason)
 {
-    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, reason, "device is nullptr");
     bool updateFlag = false;
     for (const auto &desc : connectedDevices_) {

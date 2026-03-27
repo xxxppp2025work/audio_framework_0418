@@ -19,6 +19,7 @@
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
 #include "router_base.h"
+#include "audio_router_select_strategy.h"
 
 #include <thread>
 #include <memory>
@@ -80,7 +81,8 @@ HWTEST(UserSelectRouterExtUnitTest, GetCallCaptureDevice_003, TestSize.Level3)
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 1;
     preferredDevice->deviceUsage_ = VOICE;
-    AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(preferredDevice);
+    AudioRouterSelectStrategy::GetInstance().SetCallOutputDevice(
+        SYSTEM_UID, INVALID_SESSION_ID, preferredDevice, "");
     auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
     EXPECT_NE(result, nullptr);
 }
@@ -100,7 +102,8 @@ HWTEST(UserSelectRouterExtUnitTest, GetCallCaptureDevice_004, TestSize.Level4)
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
-    AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(preferredDevice);
+    AudioRouterSelectStrategy::GetInstance().SetCallOutputDevice(
+        SYSTEM_UID, INVALID_SESSION_ID, preferredDevice, "");
 
     auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
     EXPECT_NE(result, nullptr);
@@ -222,86 +225,6 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_004, TestSize.Level3)
     audioStateManager.preferredMediaRenderDevice_->deviceId_ = 1;
     audioStateManager.preferredMediaRenderDevice_->deviceUsage_ = MEDIA;
     auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
-    EXPECT_NE(result, nullptr);
-}
-
-/**
- * @tc.name  : Test GetMediaRenderDevice.
- * @tc.number: GetCallRenderDevice_005
- * @tc.desc  : GetCallRenderDevice
- */
-HWTEST(UserSelectRouterExtUnitTest, GetCallRenderDevice_005, TestSize.Level3)
-{
-    UserSelectRouter userSelectRouter;
-    int32_t clientUID = 1;
-    auto& audioStateManager = AudioStateManager::GetAudioStateManager();
-    audioStateManager.ownerUid_ = 0;
-    audioStateManager.forcedDeviceMapList_.clear();
-    std::shared_ptr<AudioDeviceDescriptor> descriptor = std::make_shared<AudioDeviceDescriptor>();
-    descriptor->deviceType_ = DEVICE_TYPE_EARPIECE;
-    descriptor->deviceId_ = 1;
-    
-    std::map<int32_t, std::shared_ptr<AudioDeviceDescriptor>> forcedDeviceMap = {{0, descriptor}};
-    audioStateManager.forcedDeviceMapList_.push_back(forcedDeviceMap);
-
-    auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
-    EXPECT_NE(perDev->deviceId_, 0);
-
-    auto result = userSelectRouter.GetCallRenderDevice(STREAM_USAGE_VOICE_MESSAGE, clientUID);
-    EXPECT_NE(result, nullptr);
-}
-
-/**
- * @tc.name  : Test GetMediaRenderDevice.
- * @tc.number: GetCallRenderDevice_006
- * @tc.desc  : GetCallRenderDevice
- */
-HWTEST(UserSelectRouterExtUnitTest, GetCallRenderDevice_006, TestSize.Level3)
-{
-    UserSelectRouter userSelectRouter;
-    int32_t clientUID = 1;
-    auto& audioStateManager = AudioStateManager::GetAudioStateManager();
-    audioStateManager.ownerUid_ = 0;
-    audioStateManager.forcedDeviceMapList_.clear();
-    std::shared_ptr<AudioDeviceDescriptor> descriptor = std::make_shared<AudioDeviceDescriptor>();
-    descriptor->deviceType_ = DEVICE_TYPE_EARPIECE;
-    descriptor->deviceId_ = 0;
-    descriptor->deviceUsage_ = static_cast<DeviceUsage>(0);
-    
-    std::map<int32_t, std::shared_ptr<AudioDeviceDescriptor>> forcedDeviceMap = {{0, descriptor}};
-    audioStateManager.forcedDeviceMapList_.push_back(forcedDeviceMap);
-
-    auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
-    EXPECT_EQ(perDev->deviceId_, 0);
-
-    auto result = userSelectRouter.GetCallRenderDevice(STREAM_USAGE_VOICE_MESSAGE, clientUID);
-    EXPECT_NE(result, nullptr);
-}
-
-/**
- * @tc.name  : Test GetMediaRenderDevice.
- * @tc.number: GetCallRenderDevice_007
- * @tc.desc  : GetCallRenderDevice
- */
-HWTEST(UserSelectRouterExtUnitTest, GetCallRenderDevice_007, TestSize.Level3)
-{
-    UserSelectRouter userSelectRouter;
-    int32_t clientUID = 1;
-    auto& audioStateManager = AudioStateManager::GetAudioStateManager();
-    audioStateManager.ownerUid_ = 0;
-    audioStateManager.forcedDeviceMapList_.clear();
-    std::shared_ptr<AudioDeviceDescriptor> descriptor = std::make_shared<AudioDeviceDescriptor>();
-    descriptor->deviceType_ = DEVICE_TYPE_EARPIECE;
-    descriptor->deviceId_ = 1;
-    descriptor->deviceUsage_ = static_cast<DeviceUsage>(0);
-    
-    std::map<int32_t, std::shared_ptr<AudioDeviceDescriptor>> forcedDeviceMap = {{0, descriptor}};
-    audioStateManager.forcedDeviceMapList_.push_back(forcedDeviceMap);
-
-    auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDevice();
-    EXPECT_NE(perDev->deviceId_, 0);
-
-    auto result = userSelectRouter.GetCallRenderDevice(STREAM_USAGE_VOICE_MESSAGE, clientUID);
     EXPECT_NE(result, nullptr);
 }
 

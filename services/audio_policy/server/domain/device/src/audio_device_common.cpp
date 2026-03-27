@@ -32,6 +32,7 @@
 #include "audio_recovery_device.h"
 #include "audio_bundle_manager.h"
 #include "audio_volume.h"
+#include "audio_router_select_strategy.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -201,7 +202,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
         if (preferredType == AUDIO_CALL_RENDER && uid >= 0) {
             bypassType = RouterType::ROUTER_TYPE_USER_SELECT;
             std::shared_ptr<AudioDeviceDescriptor> preferredDevice =
-                AudioStateManager::GetAudioStateManager().GetPreferredCallRenderDeviceForUid(uid);
+                AudioRouterSelectStrategy::GetInstance().GetCallOutputDevice(uid, INVALID_SESSION_ID);
             CHECK_AND_RETURN_RET_LOG(preferredDevice != nullptr, deviceList, "preferredDevice is nullptr.");
             auto device = audioDeviceManager_.FindConnectedDeviceById(preferredDevice->deviceId_);
             if (device != nullptr && audioDeviceManager_.IsDeviceAvailable(CALL_OUTPUT_DEVICES, device)) {
@@ -389,14 +390,15 @@ void AudioDeviceCommon::RemoveOfflineDevice(const AudioDeviceDescriptor& updated
 
 void AudioDeviceCommon::ClearPreferredDevices(const vector<shared_ptr<AudioDeviceDescriptor>> &descForCb)
 {
+    auto &strategy = AudioRouterSelectStrategy::GetInstance();
     for (const auto& desc : descForCb) {
-        if (audioStateManager_.GetPreferredMediaRenderDevice() != nullptr &&
-            desc->IsSameDeviceDesc(*audioStateManager_.GetPreferredMediaRenderDevice())) {
+        if (strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID) != nullptr &&
+            desc->IsSameDeviceDesc(*strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_MEDIA_RENDER,
                 std::make_shared<AudioDeviceDescriptor>());
         }
-        if (audioStateManager_.GetPreferredCallRenderDevice() != nullptr &&
-            desc->IsSameDeviceDesc(*audioStateManager_.GetPreferredCallRenderDevice())) {
+        if (strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID) != nullptr &&
+            desc->IsSameDeviceDesc(*strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID))) {
             AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
                 std::make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "UpdateConnectedDevicesWhenDisconnecting");
         }
@@ -487,8 +489,9 @@ void AudioDeviceCommon::UpdateConnectedDevicesWhenConnectingForOutputDevice(
         return;
     }
     DeviceUsage usage = audioDeviceManager_.GetDeviceUsage(updatedDesc);
-    if (NeedClearPreferredMediaRenderer(audioStateManager_.GetPreferredMediaRenderDevice(), audioDescriptor,
-        audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
+    if (NeedClearPreferredMediaRenderer(
+            AudioRouterSelectStrategy::GetInstance().GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID),
+        audioDescriptor, audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
             "UpdateConnectedDevicesWhenConnectingForOutputDevice_1", ROUTER_TYPE_USER_SELECT), usage)) {
         AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_MEDIA_RENDER,
             std::make_shared<AudioDeviceDescriptor>());
@@ -772,8 +775,11 @@ int32_t AudioDeviceCommon::OpenRemoteAudioDevice(std::string networkId, DeviceRo
 void AudioDeviceCommon::CheckAndNotifyUserSelectedDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
 {
-    shared_ptr<AudioDeviceDescriptor> userSelectedMediaDevice = audioStateManager_.GetPreferredMediaRenderDevice();
-    shared_ptr<AudioDeviceDescriptor> userSelectedCallDevice = audioStateManager_.GetPreferredCallRenderDevice();
+    auto &strategy = AudioRouterSelectStrategy::GetInstance();
+    shared_ptr<AudioDeviceDescriptor> userSelectedMediaDevice =
+        strategy.GetMediaOutputDevice(INVALID_UID, INVALID_SESSION_ID);
+    shared_ptr<AudioDeviceDescriptor> userSelectedCallDevice =
+        strategy.GetCallOutputDevice(INVALID_UID, INVALID_SESSION_ID);
     if (userSelectedMediaDevice != nullptr
         && userSelectedMediaDevice->connectState_ == VIRTUAL_CONNECTED
         && deviceDescriptor->IsSameDeviceDesc(*userSelectedMediaDevice)) {
