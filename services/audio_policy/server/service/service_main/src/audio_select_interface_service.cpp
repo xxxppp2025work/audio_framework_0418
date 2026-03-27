@@ -101,8 +101,12 @@ int32_t AudioSelectInterfaceService::SetDefaultOutputDevice(
             forceFetch = true;
         }
     }
-    int32_t ret = AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(deviceType, sessionID,
-        streamUsage, isRunning);
+
+    int32_t ret = SUCCESS;
+    if (isRunning) {
+        ret = AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(deviceType, sessionID,
+            streamUsage);
+    }
     if (ret == NEED_TO_FETCH || forceFetch) {
         AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
             AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);

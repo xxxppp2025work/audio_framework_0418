@@ -1538,57 +1538,6 @@ int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDevice
     return SUCCESS;
 }
 
-int32_t AudioDeviceManager::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
-    const StreamUsage streamUsage, bool isRunning)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    selectedDefaultOutputDeviceInfo_[sessionID] = std::make_pair(deviceType, streamUsage);
-    AUDIO_INFO_LOG("stream %{public}u with usage %{public}d selects output device %{public}d",
-        sessionID, streamUsage, deviceType);
-    if (!isRunning) {
-        AUDIO_WARNING_LOG("current stream has not started");
-        return SUCCESS;
-    }
-    if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {
-        // select media default output device
-        auto it = std::find_if(mediaDefaultOutputDevices_.begin(), mediaDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &mediaDefaultOutputDevice) {
-                return mediaDefaultOutputDevice.first == sessionID;
-            });
-        if (it != mediaDefaultOutputDevices_.end()) {
-            mediaDefaultOutputDevices_.erase(it);
-        }
-        mediaDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        if (selectedMediaDefaultOutputDevice_ != deviceType) {
-            AUDIO_WARNING_LOG("media default output device changes from %{public}d to %{public}d",
-                selectedMediaDefaultOutputDevice_, deviceType);
-            selectedMediaDefaultOutputDevice_ = deviceType;
-            return NEED_TO_FETCH;
-        }
-    } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
-        // select call default output device
-        auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
-                return callDefaultOutputDevice.first == sessionID;
-            });
-        if (it != callDefaultOutputDevices_.end()) {
-            callDefaultOutputDevices_.erase(it);
-        }
-        callDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        if (selectedCallDefaultOutputDevice_ != deviceType) {
-            AUDIO_WARNING_LOG("call default output device changes from %{public}d to %{public}d",
-                selectedCallDefaultOutputDevice_, deviceType);
-            selectedCallDefaultOutputDevice_ = deviceType;
-            return NEED_TO_FETCH;
-        }
-    } else {
-        AUDIO_ERR_LOG("Invalid stream usage %{public}d", streamUsage);
-        return ERROR;
-    }
-    return SUCCESS;
-}
-
 int32_t AudioDeviceManager::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
 {
     std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);

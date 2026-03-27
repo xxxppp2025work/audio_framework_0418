@@ -203,14 +203,10 @@ void AudioRouterSelectStrategy::SetRecognitionInputDevice(
 }
 
 int32_t AudioRouterSelectStrategy::UpdateDefaultOutputDevice(DeviceType deviceType, int32_t uid,
-    uint32_t streamId, StreamUsage streamUsage, bool isRunning)
+    uint32_t streamId, StreamUsage streamUsage)
 {
     AUDIO_INFO_LOG("stream %{public}u with usage %{public}d selects output device %{public}d",
         sessionID, streamUsage, deviceType);
-    if (!isRunning) {
-        AUDIO_WARNING_LOG("current stream has not started");
-        return SUCCESS;
-    }
 
     auto setDev = AudioDeviceManager::GetAudioDeviceManager().GetBuiltinOutpuDevice(deviceType);
     if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {

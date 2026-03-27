@@ -20,6 +20,7 @@
 #include "audio_policy_log.h"
 #include "audio_errors.h"
 #include "audio_session_state_monitor.h"
+#include "audio_router_select_strategy.h"
 #include "audio_stream_descriptor.h"
 #include "audio_active_device.h"
 #include "audio_device_common.h"
@@ -210,9 +211,8 @@ void AudioSession::UpdateSingleVoipStreamDefaultOutputDevice(const AudioInterrup
         CHECK_AND_RETURN_LOG(audioStreamDescriptor != nullptr, "cannot find stream desc of id %{public}d",
             interrupt.streamId);
 
-        deviceManager_.SetDefaultOutputDevice(DEVICE_TYPE_DEFAULT,
-            interrupt.streamId, audioStreamDescriptor->rendererInfo_.streamUsage,
-            audioStreamDescriptor->streamStatus_ == STREAM_STATUS_STARTED);
+        AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(DEVICE_TYPE_DEFAULT,
+            interrupt.streamId, audioStreamDescriptor->rendererInfo_.streamUsage);
     }
 }
 
@@ -263,10 +263,10 @@ int32_t AudioSession::EnableSingleVoipStreamDefaultOutputDevice(const AudioInter
     if (CanCurrentStreamSetDefaultOutputDevice(interrupt) && (pipeManager_ != nullptr)) {
         std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor =
             pipeManager_->GetStreamDescById(interrupt.streamId);
-        if (audioStreamDescriptor != nullptr) {
-            ret = deviceManager_.SetDefaultOutputDevice(defaultDeviceType_,
-                interrupt.streamId, audioStreamDescriptor->rendererInfo_.streamUsage,
-                audioStreamDescriptor->streamStatus_ == STREAM_STATUS_STARTED);
+        if (audioStreamDescriptor != nullptr &&
+            audioStreamDescriptor->streamStatus_ == STREAM_STATUS_STARTED) {
+            ret = AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(defaultDeviceType_,
+                interrupt.streamId, audioStreamDescriptor->rendererInfo_.streamUsage);
         }
     }
 
@@ -301,8 +301,8 @@ int32_t AudioSession::EnableDefaultDevice(bool forceFetch)
         return SUCCESS;
     }
 
-    int32_t ret = deviceManager_.SetDefaultOutputDevice(defaultDeviceType_, fakeStreamId_,
-        GetStreamUsageInner(), true);
+    int32_t ret = AudioRouterSelectStrategy::GetInstance().SetDefaultOutputDevice(defaultDeviceType_,
+        fakeStreamId_, GetStreamUsageInner(), true);
     AUDIO_INFO_LOG("enable default output device for session %d, ret is %d", fakeStreamId_, ret);
     if (ret == NEED_TO_FETCH || forceFetch) {
         needToFetch_ = true;
