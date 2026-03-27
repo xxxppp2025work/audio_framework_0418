@@ -46,6 +46,7 @@ public:
     void SetRecognitionCaptureDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     AudioSelectDeviceInfo GetSystemSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetAppSelectDevice(SelectDeviceType type, int32_t uid);
+    AudioSelectDeviceInfo GetLatestAppSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetHighestPrioritySelectDevice(SelectDeviceType type);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetRecognitionCaptureDevice();
 
@@ -112,6 +113,8 @@ private:
     bool HasRunningInputStream(int32_t uid);
     bool HasRunningOutputStream(int32_t uid);
     int64_t GetCurrentTimeMs() const;
+    void WriteSelectOutputSysEvents(
+        const std::shared_ptr<AudioDeviceSimpleDescriptor>& device, SelectDeviceType type);
 
     struct CompareExcludedSimpleDevice {
         bool operator()(const std::shared_ptr<AudioDeviceSimpleDescriptor> &a,

@@ -22,6 +22,7 @@
 #include "audio_policy_log.h"
 #include "audio_scene_manager.h"
 #include "audio_info.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -126,22 +127,26 @@ void AudioRouterFollowStrategy::SetMediaInputDevice(int32_t uid, uint32_t stream
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaOutputDevice(int32_t uid,
-    uint32_t streamId, StreamUsage streamUsage)
+    uint32_t streamId)
 {
+    AudioRouterInfra::GetInstance().Lock();
     auto systemSelectInfo = AudioRouterInfra::GetInstance().GetSystemSelectDevice(SelectDeviceType::MEDIA_OUTPUT);
     auto result = ConvertSimpleToDevice(systemSelectInfo.device_);
     return result;
+    AudioRouterInfra::GetInstance().Unlock();
 }
 
 void AudioRouterFollowStrategy::SetMediaOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    AudioRouterInfra::GetInstance().Lock();
     auto simpleDesc = ConvertDeviceToSimple(device);
-    if (uid != SYSTEM_UID && streamId != 0) {
+    if (uid != SYSTEM_UID && streamId != INVALID_SESSION_ID) {
         AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
     } else {
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::MEDIA_OUTPUT, SYSTEM_UID, simpleDesc);
     }
+    AudioRouterInfra::GetInstance().Unlock();
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetCallInputDevice(int32_t uid, uint32_t streamId)
@@ -168,13 +173,12 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetCallOutputD
     if (uid == INVALID_UID) {
         if (AudioSceneManager::GetInstance().IsInAudioCallScene()) {
             auto callOwnerUid = AudioSceneManager::GetInstance().GetAudioSceneOwnerUid();
-            simpleDesc = GetCallLatestOutputDevice(callOwnerUid);
+            simpleDesc = GetCallOutputDeviceByUid(callOwnerUid);
         } else {
-            auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::CALL_OUTPUT);
-            simpleDesc = systemSelectInfo.device_;
+            simpleDesc = GetCallLatestOutputDevice();cd
         }
     } else {
-        simpleDesc = GetCallLatestOutputDevice(uid);
+        simpleDesc = GetCallOutputDeviceByUid(uid);
     }
     
     auto result = ConvertSimpleToDevice(simpleDesc);
@@ -182,8 +186,9 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetCallOutputD
     return result;
 }
 
-std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetCallLatestOutputDevice(int32_t uid)
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetCallOutputDeviceByUid(int32_t uid)
 {
+    AudioRouterInfra::GetInstance().Lock();
     std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
     auto &routerInfra = AudioRouterInfra::GetInstance();
 
@@ -194,28 +199,54 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetCallL
         auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::CALL_OUTPUT);
         simpleDesc = systemSelectInfo.device_;
     }
+    AudioRouterInfra::GetInstance().Unlock();
+    return simpleDesc;
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterFollowStrategy::GetCallLatestOutputDevice()
+{
+    AudioRouterInfra::GetInstance().Lock();
+    std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    auto systemSelectInfo = routerInfra.GetSystemSelectDevice(SelectDeviceType::CALL_OUTPUT);
+    auto latestAppSelectInfo = routerInfra.GetLatestAppSelectDevice(SelectDeviceType::CALL_OUTPUT);
+    if (latestAppSelectInfo.device_ != nullptr && systemSelectInfo.device_ != nullptr) {
+        if (latestAppSelectInfo.selectTime_ >= systemSelectInfo.selectTime_) {
+            simpleDesc = latestAppSelectInfo.device_;
+        } else {
+            simpleDesc = systemSelectInfo.device_;
+        }
+    } else if (latestAppSelectInfo.device_ != nullptr) {
+        simpleDesc = latestAppSelectInfo.device_;
+    } else if (systemSelectInfo.device_ != nullptr) {
+        simpleDesc = systemSelectInfo.device_;
+    }
+    AudioRouterInfra::GetInstance().Unlock();
     return simpleDesc;
 }
 
 void AudioRouterFollowStrategy::SetCallOutputDevice(int32_t uid,
-    uint32_t streamId, const std::shared_ptr<AudioDeviceDescriptor> &device)
+    uint32_t streamId, const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller)
 {
-    AudioRouterInfra::GetInstance().Lock();
-    auto &routerInfra = AudioRouterInfra::GetInstance();
-
     if (device == nullptr || device->deviceType_ == DEVICE_TYPE_NONE) {
-        ClearCallOutputDevice(uid, streamId);
+        ClearCallOutputDevice(uid, streamId, caller);
     } else {
         RefreshCallOutputDevice(uid, streamId, device);
     }
-
-    AudioRouterInfra::GetInstance().Unlock();
 }
 
-void AudioRouterFollowStrategy::ClearCallOutputDevice(int32_t uid, uint32_t streamId)
+void AudioRouterFollowStrategy::ClearCallOutputDevice(int32_t uid, uint32_t streamId,
+    const std::string caller)
 {
+    AudioRouterInfra::GetInstance().Lock();
     auto &routerInfra = AudioRouterInfra::GetInstance();
     auto callOwnerUid = AudioSceneManager::GetInstance().GetAudioSceneOwnerUid();
+    auto callerPid = IPCSkeleton::GetCallingPid();
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
+    AUDIO_INFO_LOG(
+ 	    "callerUid: %{public}d, callerPid: %{public}d, ownerUid:%{public}d,\
+ 	    bundle name: %{public}s, caller: %{public}s",
+ 	    uid, callerPid, callOwnerUid, bundleName.c_str(), caller.c_str());
     if (uid == CLEAR_UID) {
         routerInfra.ClearAllSelectSelectDevice(SelectDeviceType::CALL_OUTPUT);
     } else if (uid == SYSTEM_UID || uid == callOwnerUid) {
@@ -224,10 +255,13 @@ void AudioRouterFollowStrategy::ClearCallOutputDevice(int32_t uid, uint32_t stre
     } else {
         routerInfra.RefreshSelectDevice(SelectDeviceType::CALL_OUTPUT, uid, nullptr);
     }
+    AudioRouterInfra::GetInstance().Unlock();
 }
+
 void AudioRouterFollowStrategy::RefreshCallOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    AudioRouterInfra::GetInstance().Lock();
     auto simpleDesc = ConvertDeviceToSimple(device);
     auto &routerInfra = AudioRouterInfra::GetInstance();
     if (uid == SYSTEM_UID) {
@@ -241,7 +275,7 @@ void AudioRouterFollowStrategy::RefreshCallOutputDevice(int32_t uid, uint32_t st
     }
 
     routerInfra.RefreshSelectDevice(SelectDeviceType::CALL_OUTPUT, uid, simpleDesc);
+    AudioRouterInfra::GetInstance().Unlock();
 }
-
 }
 }
