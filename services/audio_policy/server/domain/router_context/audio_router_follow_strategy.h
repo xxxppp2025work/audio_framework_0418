@@ -44,7 +44,7 @@ public:
     void SetCallOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device) override;
 
-    std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputtDevice(int32_t uid,
+    std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaulOutputDevice(int32_t uid,
         uint32_t streamId) override;
     std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid,
         uint32_t streamId) override;

@@ -245,7 +245,7 @@ void AudioRouterFollowStrategy::RefreshCallOutputDevice(int32_t uid, uint32_t st
     routerInfra.RefreshSelectDevice(SelectDeviceType::CALL_OUTPUT, uid, simpleDesc);
 }
 
-std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaDefaulOutputtDevice(
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaDefaulOutputDevice(
     int32_t uid, uint32_t streamId)
 {
     AudioRouterInfra::GetInstance().Lock();

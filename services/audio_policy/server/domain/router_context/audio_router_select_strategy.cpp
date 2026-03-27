@@ -210,7 +210,7 @@ void AudioRouterSelectStrategy::UpdateMediaDefaultOutputDevice(int32_t uid, uint
         SelectDeviceType::MEDIA_OUTPUT, simpleDesc);
 }
 
-std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetMediaDefaulOutputtDevice(
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetMediaDefaulOutputDevice(
     int32_t uid, uint32_t streamId)
 {
     AudioRouterInfra::GetInstance().Lock();
