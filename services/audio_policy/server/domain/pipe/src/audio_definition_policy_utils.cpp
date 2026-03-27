@@ -56,6 +56,7 @@ std::unordered_map<std::string, DeviceType> AudioDefinitionPolicyUtils::deviceTy
     {"DEVICE_TYPE_EXTERN_CABLE", DEVICE_TYPE_EXTERN_CABLE},
     {"DEVICE_TYPE_DEFAULT", DEVICE_TYPE_DEFAULT},
     {"DEVICE_TYPE_USB_ARM_HEADSET", DEVICE_TYPE_USB_ARM_HEADSET},
+    {"DEVICE_TYPE_WIRED_MICIN", DEVICE_TYPE_WIRED_MICIN},
     {"DEVICE_TYPE_ACCESSORY", DEVICE_TYPE_ACCESSORY},
     {"DEVICE_TYPE_NEARLINK", DEVICE_TYPE_NEARLINK},
     {"DEVICE_TYPE_NEARLINK_IN", DEVICE_TYPE_NEARLINK_IN},
@@ -89,6 +90,7 @@ std::unordered_map<std::string, AudioPin> AudioDefinitionPolicyUtils::pinStrToEn
     {"PIN_IN_PENCIL", AUDIO_PIN_IN_PENCIL},
     {"PIN_IN_UWB", AUDIO_PIN_IN_UWB},
     {"PIN_IN_NEARLINK", AUDIO_PIN_IN_NEARLINK},
+    {"PIN_IN_REAR_MIC", AUDIO_PIN_IN_REAR_MIC},
 };
 
 std::unordered_map<std::string, AudioSampleFormat> AudioDefinitionPolicyUtils::formatStrToEnum = {
