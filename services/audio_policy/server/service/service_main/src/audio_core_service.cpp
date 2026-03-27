@@ -271,6 +271,23 @@ static void UpdateMicInEcModuleInfoByStreamDesc(const std::shared_ptr<AudioStrea
     }
 }
 
+static std::shared_ptr<AudioStreamDescriptor> GetVoiceRecognitionMicInEcStreamDesc(
+    const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
+{
+    std::shared_ptr<AudioStreamDescriptor> pendingStream = nullptr;
+    for (const auto &streamDesc : streamDescs) {
+        CHECK_AND_CONTINUE(streamDesc != nullptr);
+        CHECK_AND_CONTINUE(IsVoiceRecognitionMicInEcRequested(streamDesc));
+        if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
+            return streamDesc;
+        }
+        if (pendingStream == nullptr) {
+            pendingStream = streamDesc;
+        }
+    }
+    return pendingStream;
+}
+
 bool AudioCoreService::isBtListenerRegistered = false;
 bool AudioCoreService::isBtCrashed = false;
 #ifdef BLUETOOTH_ENABLE
@@ -3416,7 +3433,17 @@ void AudioCoreService::UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDesc
         moduleInfo.bufferSize = std::to_string(bufferSize);
         AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
     }
-    
+
+    if (pipeManager_ != nullptr) {
+        auto streamDesc = GetVoiceRecognitionMicInEcStreamDesc(pipeManager_->GetAllCapturerStreamDescs());
+        if (streamDesc != nullptr) {
+            UpdateMicInEcModuleInfoByStreamDesc(streamDesc, moduleInfo);
+            moduleInfo.sourceType = std::to_string(SOURCE_TYPE_VOICE_RECOGNITION);
+            AUDIO_INFO_LOG("update arm usb micin/ec for voice recognition sessionId:%{public}u",
+                streamDesc->sessionId_);
+        }
+    }
+
     moduleInfo.macAddress = deviceDesc->GetMacAddress();
 }
 
