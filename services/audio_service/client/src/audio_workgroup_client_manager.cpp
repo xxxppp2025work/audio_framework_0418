@@ -278,7 +278,7 @@ int32_t WorkgroupPrioRecorderManager::StartGroup(int32_t workgroupId, uint64_t s
         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline BeginFrame failed");
         return AUDIO_ERR;
     }
-    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(true);
+    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(workgroupId, true);
     return AUDIO_OK;
 }
 
@@ -288,7 +288,7 @@ int32_t WorkgroupPrioRecorderManager::StopGroup(int32_t workgroupId)
         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline EndFrame failed");
         return AUDIO_ERR;
     }
-    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(false);
+    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(workgroupId, false);
     return AUDIO_OK;
 }
 

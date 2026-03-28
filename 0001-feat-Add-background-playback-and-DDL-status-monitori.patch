@@ -1,0 +1,152 @@
+From 76ee34d3530aa12b9d6697e91f60e78ef9343a55 Mon Sep 17 00:00:00 2001
+From: wangwanliangw <wangwanliang2@h-partners.com>
+Date: Sat, 28 Mar 2026 12:34:10 +0800
+Subject: [PATCH] feat: Add background playback and DDL status monitoring
+
+- Add UpdateIsBackPlay and UpdateIsDDL methods to AudioPerformanceMonitor
+- Call UpdateIsBackPlay in AudioBackgroundManager when checking background playback
+- Call UpdateIsDDL in WorkgroupPrioRecorderManager when starting/stopping DDL
+- Add thread-safe member variables to track playback state
+---
+ .../audioutils/include/audio_performance_monitor.h | 12 ++++++++++--
+ .../audioutils/src/audio_performance_monitor.cpp   | 14 ++++++++++++++
+ .../appclient/include/audio_background_manager.h   |  1 +
+ .../appclient/src/audio_background_manager.cpp     |  5 ++++-
+ .../client/src/audio_workgroup_client_manager.cpp  |  3 +++
+ 5 files changed, 32 insertions(+), 3 deletions(-)
+
+diff --git a/frameworks/native/audioutils/include/audio_performance_monitor.h b/frameworks/native/audioutils/include/audio_performance_monitor.h
+index 86a8e4c560..411d032c34 100644
+--- a/frameworks/native/audioutils/include/audio_performance_monitor.h
++++ b/frameworks/native/audioutils/include/audio_performance_monitor.h
+@@ -79,12 +79,18 @@ public:
+     void DeleteSilenceMonitor(uint32_t sessionId);
+ 
+     void ReportWriteSlow(AdapterType adapterType, int32_t overtimeMs);
+-    // overTime Monitor records the interval between two writes to HAL
++    // overTime Monitor records interval between two writes to HAL
+     void RecordTimeStamp(AdapterType adapterType, int64_t curTimeStamp);
+     void DeleteOvertimeMonitor(AdapterType adapterType);
+ 
+     void DumpMonitorInfo(std::string &dumpString);
+ 
++    // Update background playback status
++    void UpdateIsBackPlay(bool isBackPlay);
++
++    // Update DDL (deadline) status
++    void UpdateIsDDL(bool isDDL);
++
+ private:
+     // all public funcs should hold this mutex
+     std::mutex monitorMutex_;
+@@ -98,6 +104,8 @@ private:
+     void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId);
+     int64_t silenceLastReportTime_ = -1;
+     int64_t overTimeLastReportTime_ = -1;
++    bool isBackPlay_ = false;
++    bool isDDL_ = false;
+ 
+     std::map<AdapterType, int64_t> MAX_WRITTEN_INTERVAL {
+         {ADAPTER_TYPE_PRIMARY, NORMAL_MAX_LASTWRITTEN_TIME * AUDIO_NS_PER_MS},      // 100ms
+@@ -124,4 +132,4 @@ private:
+ 
+ } // namespace AudioStandard
+ } // namespace OHOS
+-#endif // AUDIO_PERFORMANCE_MONITOR_H
+\ No newline at end of file
++#endif // AUDIO_PERFORMANCE_MONITOR_H
+diff --git a/frameworks/native/audioutils/src/audio_performance_monitor.cpp b/frameworks/native/audioutils/src/audio_performance_monitor.cpp
+index b4a4d0ee53..a3e3f43af8 100644
+--- a/frameworks/native/audioutils/src/audio_performance_monitor.cpp
++++ b/frameworks/native/audioutils/src/audio_performance_monitor.cpp
+@@ -214,6 +214,20 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
+     return hapNames.str();
+ }
+ 
++void AudioPerformanceMonitor::UpdateIsBackPlay(bool isBackPlay)
++{
++    std::lock_guard<std::mutex> lock(monitorMutex_);
++    isBackPlay_ = isBackPlay;
++    AUDIO_INFO_LOG("UpdateIsBackPlay: isBackPlay = %{public}d", isBackPlay);
++}
++
++void AudioPerformanceMonitor::UpdateIsDDL(bool isDDL)
++{
++    std::lock_guard<std::mutex> lock(monitorMutex_);
++    isDDL_ = isDDL;
++    AUDIO_INFO_LOG("UpdateIsDDL: isDDL = %{public}d", isDDL);
++}
++
+ void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId)
+ {
+     XperfAdapter::GetInstance().ReportFaultEvent(faultcode, uid, sessionId);
+diff --git a/services/audio_policy/server/infra/appclient/include/audio_background_manager.h b/services/audio_policy/server/infra/appclient/include/audio_background_manager.h
+index 01a7ec3455..fa0f52b53c 100644
+--- a/services/audio_policy/server/infra/appclient/include/audio_background_manager.h
++++ b/services/audio_policy/server/infra/appclient/include/audio_background_manager.h
+@@ -65,6 +65,7 @@ public:
+     void WriteAvSessionChangeSysEvent(int32_t pid, bool hasSession, bool isAdd);
+     void RecoveryAppState();
+     bool IsAppInBackState(int32_t pid);
++    void UpdateIsBackPlay(bool isBackPlay);
+ 
+ private:
+     AudioBackgroundManager() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
+diff --git a/services/audio_policy/server/infra/appclient/src/audio_background_manager.cpp b/services/audio_policy/server/infra/appclient/src/audio_background_manager.cpp
+index 61b4bc30fd..ba27c39db4 100644
+--- a/services/audio_policy/server/infra/appclient/src/audio_background_manager.cpp
++++ b/services/audio_policy/server/infra/appclient/src/audio_background_manager.cpp
+@@ -29,6 +29,7 @@
+ #include "background_task_subscriber.h"
+ #include "background_task_mgr_helper.h"
+ #include "media_monitor_manager.h"
++#include "audio_performance_monitor.h"
+ 
+ #undef LOG_DOMAIN
+ #define LOG_DOMAIN 0xD002B87
+@@ -83,11 +84,13 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
+     StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+     if (!(appState.isBack && !appState.isSystem)) {
+         streamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
++        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(false);
+         return true;
+     }
+-    bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
++        bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
+     if (appState.hasSession) {
+         streamCollector_.HandleStartStreamMuteState(startStreamInfo, mute, false, silentControl);
++        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(true);
+         return true;
+     }
+     bool mediaUsage = std::count(BACKGROUND_MUTE_STREAM_USAGE.begin(), BACKGROUND_MUTE_STREAM_USAGE.end(),
+diff --git a/services/audio_service/client/src/audio_workgroup_client_manager.cpp b/services/audio_service/client/src/audio_workgroup_client_manager.cpp
+index 4a9edaf7e4..e482aaa0aa 100644
+--- a/services/audio_service/client/src/audio_workgroup_client_manager.cpp
++++ b/services/audio_service/client/src/audio_workgroup_client_manager.cpp
+@@ -27,6 +27,7 @@
+ #include "audio_workgroup_callback_stub.h"
+ #include "audio_service_proxy.h"
+ #include "audio_workgroup_client_manager.h"
++#include "audio_performance_monitor.h"
+ 
+ using namespace OHOS::RME;
+ 
+@@ -277,6 +278,7 @@ int32_t WorkgroupPrioRecorderManager::StartGroup(int32_t workgroupId, uint64_t s
+         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline BeginFrame failed");
+         return AUDIO_ERR;
+     }
++    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(true);
+     return AUDIO_OK;
+ }
+ 
+@@ -286,6 +288,7 @@ int32_t WorkgroupPrioRecorderManager::StopGroup(int32_t workgroupId)
+         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline EndFrame failed");
+         return AUDIO_ERR;
+     }
++    AudioPerformanceMonitor::GetInstance().UpdateIsDDL(false);
+     return AUDIO_OK;
+ }
+ 
+-- 
+2.45.0.windows.1
+

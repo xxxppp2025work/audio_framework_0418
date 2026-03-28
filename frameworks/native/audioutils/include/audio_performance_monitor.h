@@ -86,10 +86,10 @@ public:
     void DumpMonitorInfo(std::string &dumpString);
 
     // Update background playback status
-    void UpdateIsBackPlay(bool isBackPlay);
+    void UpdateIsBackPlay(uint32_t sessionId, bool isBackPlay);
 
     // Update DDL (deadline) status
-    void UpdateIsDDL(bool isDDL);
+    void UpdateIsDDL(uint32_t sessionId, bool isDDL);
 
 private:
     // all public funcs should hold this mutex

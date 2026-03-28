@@ -65,7 +65,7 @@ public:
     void WriteAvSessionChangeSysEvent(int32_t pid, bool hasSession, bool isAdd);
     void RecoveryAppState();
     bool IsAppInBackState(int32_t pid);
-    void UpdateIsBackPlay(bool isBackPlay);
+    void UpdateIsBackPlay(uint32_t sessionId, bool isBackPlay);
 
 private:
     AudioBackgroundManager() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),

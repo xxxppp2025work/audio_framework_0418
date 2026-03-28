@@ -214,18 +214,18 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
     return hapNames.str();
 }
 
-void AudioPerformanceMonitor::UpdateIsBackPlay(bool isBackPlay)
+void AudioPerformanceMonitor::UpdateIsBackPlay(uint32_t sessionId, bool isBackPlay)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
     isBackPlay_ = isBackPlay;
-    AUDIO_INFO_LOG("UpdateIsBackPlay: isBackPlay = %{public}d", isBackPlay);
+    AUDIO_INFO_LOG("UpdateIsBackPlay: sessionId = %{public}u, isBackPlay = %{public}d", sessionId, isBackPlay);
 }
 
-void AudioPerformanceMonitor::UpdateIsDDL(bool isDDL)
+void AudioPerformanceMonitor::UpdateIsDDL(uint32_t sessionId, bool isDDL)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
     isDDL_ = isDDL;
-    AUDIO_INFO_LOG("UpdateIsDDL: isDDL = %{public}d", isDDL);
+    AUDIO_INFO_LOG("UpdateIsDDL: sessionId = %{public}u, isDDL = %{public}d", sessionId, isDDL);
 }
 
 void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId)

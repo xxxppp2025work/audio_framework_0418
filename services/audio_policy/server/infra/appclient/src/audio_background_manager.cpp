@@ -84,13 +84,13 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     StartStreamInfo startStreamInfo = {uid, pid, sessionId};
     if (!(appState.isBack && !appState.isSystem)) {
         streamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
-        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(false);
+        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(sessionId, false);
         return true;
     }
         bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
     if (appState.hasSession) {
         streamCollector_.HandleStartStreamMuteState(startStreamInfo, mute, false, silentControl);
-        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(true);
+        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(sessionId, true);
         return true;
     }
     bool mediaUsage = std::count(BACKGROUND_MUTE_STREAM_USAGE.begin(), BACKGROUND_MUTE_STREAM_USAGE.end(),
