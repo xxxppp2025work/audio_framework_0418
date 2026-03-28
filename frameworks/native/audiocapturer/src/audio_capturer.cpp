@@ -162,6 +162,48 @@ static inline bool IsMicInEcRequested(const AudioCapturerOptions &capturerOption
         capturerOptions.ecStreamInfo.channels > CHANNEL_UNKNOW;
 }
 
+static inline bool IsVoiceRecognitionMicInEcRequested(const AudioCapturerInfo &capturerInfo,
+    const AudioStreamParams &audioStreamParams)
+{
+    return capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
+        (audioStreamParams.micInChannels > CHANNEL_UNKNOW || audioStreamParams.ecChannels > CHANNEL_UNKNOW);
+}
+
+static inline bool NeedDegradeVoiceRecognitionMicInEcByDevice(const AudioDeviceDescriptor &deviceInfo)
+{
+    return deviceInfo.deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET || deviceInfo.networkId_ != LOCAL_NETWORK_ID;
+}
+
+static bool GetInputDeviceBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo)
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> changeInfos;
+    int32_t ret = AudioPolicyManager::GetInstance().GetCurrentCapturerChangeInfos(changeInfos);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetCurrentCapturerChangeInfos failed, ret:%{public}d", ret);
+    for (const auto &changeInfo : changeInfos) {
+        if (changeInfo != nullptr && changeInfo->sessionId == static_cast<int32_t>(sessionId)) {
+            deviceInfo = changeInfo->inputDeviceInfo;
+            return true;
+        }
+    }
+    AUDIO_WARNING_LOG("GetInputDeviceBySessionId failed, session:%{public}u not found", sessionId);
+    return false;
+}
+
+static void DegradeVoiceRecognitionMicInEcBySession(const AudioCapturerInfo &capturerInfo,
+    AudioStreamParams &audioStreamParams, uint32_t sessionId)
+{
+    CHECK_AND_RETURN(IsVoiceRecognitionMicInEcRequested(capturerInfo, audioStreamParams));
+    AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    CHECK_AND_RETURN(GetInputDeviceBySessionId(sessionId, deviceInfo));
+    CHECK_AND_RETURN(NeedDegradeVoiceRecognitionMicInEcByDevice(deviceInfo));
+    audioStreamParams.micInChannels = CHANNEL_UNKNOW;
+    audioStreamParams.ecChannels = CHANNEL_UNKNOW;
+    audioStreamParams.micInChannelLayout = CH_LAYOUT_UNKNOWN;
+    audioStreamParams.ecChannelLayout = CH_LAYOUT_UNKNOWN;
+    AUDIO_WARNING_LOG("degrade micIn/ec for session:%{public}u, devType:%{public}d, networkId:%{public}s",
+        sessionId, deviceInfo.deviceType_, GetEncryptStr(deviceInfo.networkId_).c_str());
+}
+
 static bool CheckMicInEcParam(SourceType sourceType, const AudioCapturerOptions &capturerOptions)
 {
     if (sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT &&
@@ -471,6 +513,7 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "CreateCapturerClient failed");
     HILOG_COMM_INFO("StreamClientState for Capturer::CreateClient. id %{public}u, flag :%{public}u",
         audioStreamParams.originalSessionId, flag);
+    DegradeVoiceRecognitionMicInEcBySession(capturerInfo_, audioStreamParams, audioStreamParams.originalSessionId);
 
     IAudioStream::StreamClass streamClass = DecideStreamClassAndUpdateCapturerInfo(flag);
     // check AudioStreamParams for fast stream
@@ -1859,6 +1902,7 @@ bool AudioCapturerPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     ret = AudioPolicyManager::GetInstance().CreateCapturerClient(
         streamDesc, flag, switchInfo.params.originalSessionId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "CreateCapturerClient failed");
+    DegradeVoiceRecognitionMicInEcBySession(capturerInfo_, switchInfo.params, switchInfo.params.originalSessionId);
 
     targetClass = DecideStreamClassAndUpdateCapturerInfo(flag);
     if (targetClass == IAudioStream::VOIP_STREAM) {
@@ -2342,6 +2386,7 @@ int32_t AudioCapturerPrivate::HandleCreateFastStreamError(AudioStreamParams &aud
         audioStreamParams.originalSessionId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "CreateCapturerClient failed");
     AUDIO_INFO_LOG("Create normal capturer, id: %{public}u", audioStreamParams.originalSessionId);
+    DegradeVoiceRecognitionMicInEcBySession(capturerInfo_, audioStreamParams, audioStreamParams.originalSessionId);
 
     audioStream_ = IAudioStream::GetRecordStream(streamClass, audioStreamParams, audioStreamType_, appInfo_.appUid);
     CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERR_INVALID_PARAM, "Get normal record stream failed");
