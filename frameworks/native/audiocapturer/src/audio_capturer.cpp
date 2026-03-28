@@ -150,6 +150,7 @@ void AudioCapturerPrivate::SetCapturerInfoByOptions(const AudioCapturerOptions &
     capturerInfo_.recorderType = capturerOptions.capturerInfo.recorderType;
     capturerInfo_.isLoopback = capturerOptions.capturerInfo.isLoopback;
     capturerInfo_.loopbackMode = capturerOptions.capturerInfo.loopbackMode;
+    capturerInfo_.appCustomFlag = capturerOptions.capturerInfo.appCustomFlag;
     // InitPlaybackCapturer will be replaced by UpdatePlaybackCaptureConfig.
     filterConfig_ = capturerOptions.playbackCaptureConfig;
     strategy_ = capturerOptions.strategy;
@@ -764,6 +765,7 @@ int32_t AudioCapturerPrivate::InitAudioInterruptCallback()
     audioInterrupt_.pid = appInfo_.appPid;
     audioInterrupt_.uid = appInfo_.appUid;
     audioInterrupt_.audioFocusType.sourceType = capturerInfo_.sourceType;
+    audioInterrupt_.pauseWhenDucked = capturerInfo_.appCustomFlag;
     audioInterrupt_.sessionStrategy = strategy_;
     audioInterrupt_.bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName(appInfo_.appUid);
     if (audioInterrupt_.bundleName.empty()) {
@@ -773,6 +775,8 @@ int32_t AudioCapturerPrivate::InitAudioInterruptCallback()
         isVoiceCallCapturer_ = true;
         audioInterrupt_.audioFocusType.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     }
+    AUDIO_INFO_LOG("InitAudioInterruptCallback streamId:%{public}u appCustomFlag:%{public}d",
+        audioInterrupt_.streamId, audioInterrupt_.pauseWhenDucked ? 1 : 0);
     if (audioInterruptCallback_ == nullptr) {
         audioInterruptCallback_ = std::make_shared<AudioCapturerInterruptCallbackImpl>(audioStream_);
         CHECK_AND_RETURN_RET_LOG(audioInterruptCallback_ != nullptr, ERROR,
