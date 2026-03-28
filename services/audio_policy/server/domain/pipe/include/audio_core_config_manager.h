@@ -15,7 +15,7 @@
 #ifndef AUDIO_CORE_CONFIG_MANAGER_H
 #define AUDIO_CORE_CONFIG_MANAGER_H
 
-#include <string>
+#include <string>xx
 #include "singleton.h"
 #include "audio_group_handle.h"
 #include "audio_info.h"
