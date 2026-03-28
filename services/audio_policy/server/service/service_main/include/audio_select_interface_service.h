@@ -101,6 +101,8 @@ private:
     int32_t SelectFastOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
         std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
     void HandleFetchDeviceChange(const AudioStreamDeviceChangeReason &reason, const std::string &caller);
+    static void WriteDesignateAudioCaptureDeviceEvent(SourceType sourceType, int32_t deviceType,
+        bool isNormalSelection);
 
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager_ = nullptr;
     sptr<IStandardAudioPolicyManagerListener> audioClientInfoMgrCallback_ = nullptr;
