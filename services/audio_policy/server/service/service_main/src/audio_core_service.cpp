@@ -15,7 +15,7 @@
 #ifndef LOG_TAG
 #define LOG_TAG "AudioCoreService"
 #endif
-zzz
+
 #include "audio_core_service.h"
 #include "audio_device_factory.h"
 #include "system_ability.h"
@@ -3327,6 +3327,28 @@ void AudioCoreService::GetTargetSourceTypeAndMatchingFlag(SourceType source,
             targetSource = SOURCE_TYPE_MIC;
             break;
     }
+}
+
+std::shared_ptr<PipeStreamPropInfo> GetAvailableStreamPropInfoForDevice(
+ 	    const std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
+ 	    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+ 	    if (streamPropInfos.empty()) {
+ 	        return nullptr;
+ 	    }
+ 	    if (deviceDesc == nullptr) {
+ 	        return streamPropInfos.front();
+ 	    }
+ 	    for (const auto &streamPropInfo : streamPropInfos) {
+ 	        if (streamPropInfo == nullptr) {
+ 	            continue;
+ 	        }
+ 	        auto it = streamPropInfo->supportDeviceMap_.find(deviceDesc->deviceType_);
+ 	        if (it != streamPropInfo->supportDeviceMap_.end()) {
+ 	            return streamPropInfo;
+ 	        }
+ 	    }
+ 	    return streamPropInfos.front();
 }
 
 int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo sessionInfo, PipeStreamPropInfo &targetInfo,
