@@ -46,7 +46,6 @@ public:
     // Set tone render device selected by the user
     void SetPreferredToneRenderDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
 
-
     // Get call capture device selected by the user
     shared_ptr<AudioDeviceDescriptor> GetPreferredCallCaptureDevice();
 
