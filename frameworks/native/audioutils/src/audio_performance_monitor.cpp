@@ -260,7 +260,7 @@ void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t period
     }
 #ifndef AUDIO_BUILD_VARIANT_ROOT
     int32_t reason = (silenceDetectMap_[sessionId].isBackPlay ? REASON_PLAYING_ISBACK : 0) |
-        (AudioResourceService::GetInstance->IsProcessInWorkgroup(isilenceDetectMap_[sessionId].appPid) ?
+        (AudioResourceService::GetInstance()->IsProcessInWorkgroup(isilenceDetectMap_[sessionId].appPid) ?
         0 : REASON_PLAYING_ISDDL) | (silenceDetectMap_[sessionId].isUseArk ? REASON_PLAYING_ISARK : 0) |
         (silenceDetectMap_[sessionId].isTimeoutCb ? REASON_PLAYING_IS_SLOW_CB | 0);
     AUDIO_WARNING_LOG("report reasonCode %{public}d for uid:%{public}d", reasonCode, uid);
