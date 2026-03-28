@@ -3,6 +3,33 @@
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
+std::shared_ptr<PipeStreamPropInfo> GetAvailableStreamPropInfoForDevice(
+    const std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+    if (streamPropInfos.empty()) {
+        return nullptr;
+    }
+    if (deviceDesc == nullptr) {
+        return streamPropInfos.front();
+    }
+    for (const auto &streamPropInfo : streamPropInfos) {
+        if (streamPropInfo == nullptr) {
+            continue;
+        }
+        auto it = streamPropInfo->supportDeviceMap_.find(deviceDesc->deviceType_);
+        if (it != streamPropInfo->supportDeviceMap_.end()) {
+            return streamPropInfo;
+        }
+    }
+    return streamPropInfos.front();
+}
+
+    shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(targetSourceType, -1);
+    std::shared_ptr<PipeStreamPropInfo> targetStreamPropInfo =
+        GetAvailableStreamPropInfoForDevice(streamPropInfoList, inputDesc);
+    CHECK_AND_RETURN_RET_LOG(targetStreamPropInfo != nullptr, ERROR, "targetStreamPropInfo is null");
+
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
  *
