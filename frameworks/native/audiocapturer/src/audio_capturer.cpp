@@ -150,6 +150,7 @@ void AudioCapturerPrivate::SetCapturerInfoByOptions(const AudioCapturerOptions &
     capturerInfo_.recorderType = capturerOptions.capturerInfo.recorderType;
     capturerInfo_.isLoopback = capturerOptions.capturerInfo.isLoopback;
     capturerInfo_.loopbackMode = capturerOptions.capturerInfo.loopbackMode;
+    capturerInfo_.appCustomFlag = capturerOptions.capturerInfo.appCustomFlag;
     // InitPlaybackCapturer will be replaced by UpdatePlaybackCaptureConfig.
     filterConfig_ = capturerOptions.playbackCaptureConfig;
     strategy_ = capturerOptions.strategy;

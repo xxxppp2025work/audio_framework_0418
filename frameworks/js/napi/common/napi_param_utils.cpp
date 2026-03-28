@@ -736,7 +736,14 @@ napi_status NapiParamUtils::GetCapturerInfo(const napi_env &env, AudioCapturerIn
 
     status = NapiParamUtils::GetValueInt32(env, "capturerFlags", capturerInfo->capturerFlags, in);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "GetCapturerInfo GetValueInt32 capturerFlags failed");
-    return status;
+
+    napi_value customFlagValue = nullptr;
+    if (napi_get_named_property(env, in, "appCustomFlag", &customFlagValue) == napi_ok) {
+        status = NapiParamUtils::GetValueBoolean(env, capturerInfo->appCustomFlag, customFlagValue);
+        CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "GetCapturerInfo GetValueBoolean appCustomFlag failed");
+    }
+
+    return napi_ok;
 }
 
 napi_status NapiParamUtils::SetCapturerInfo(const napi_env &env,
@@ -746,6 +753,7 @@ napi_status NapiParamUtils::SetCapturerInfo(const napi_env &env,
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetCapturerInfo napi_create_object failed");
     SetValueInt32(env, "source", static_cast<int32_t>(capturerInfo.sourceType), result);
     SetValueInt32(env, "capturerFlags", static_cast<int32_t>(capturerInfo.capturerFlags), result);
+    SetValueBoolean(env, "appCustomFlag", capturerInfo.appCustomFlag, result);
 
     return napi_ok;
 }
@@ -1127,6 +1135,14 @@ napi_status NapiParamUtils::GetAudioCapturerInfo(const napi_env &env, AudioCaptu
     status = GetValueInt32(env, "capturerFlags", intValue, in);
     if (status == napi_ok) {
         capturerInfo->capturerFlags = intValue;
+    }
+
+    if (napi_get_named_property(env, in, "appCustomFlag", &tempValue) == napi_ok) {
+        bool boolValue = false;
+        status = GetValueBoolean(env, boolValue, tempValue);
+        if (status == napi_ok) {
+            capturerInfo->appCustomFlag = boolValue;
+        }
     }
 
     return napi_ok;

@@ -156,6 +156,8 @@ int32_t CapturerInServer::InitBufferStatus()
 
 int32_t CapturerInServer::Init()
 {
+    AUDIO_INFO_LOG("capturer create appCustomFlag %{public}d",
+        processConfig_.capturerInfo.appCustomFlag ? 1 : 0);
     int32_t ret = IStreamManager::GetRecorderManager().CreateCapturer(processConfig_, stream_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && stream_ != nullptr, ERR_OPERATION_FAILED,
         "Construct CapturerInServer failed: %{public}d", ret);
