@@ -306,7 +306,7 @@ int32_t AudioSelectInterfaceService::SetRenderDeviceForUsage(StreamUsage streamU
 
 int32_t AudioSelectInterfaceService::SelectFastOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
     std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor)
-{    
+{
     AUDIO_INFO_LOG("Start for uid[%{public}d] device[%{public}s]", audioRendererFilter->uid,
         GetEncryptStr(deviceDescriptor->networkId_).c_str());
     // note: check if stream is already running
