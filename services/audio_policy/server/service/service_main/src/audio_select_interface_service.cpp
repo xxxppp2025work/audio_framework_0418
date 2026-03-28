@@ -212,8 +212,8 @@ void AudioSelectInterfaceService::SelectOutputDeviceLog(sptr<AudioRendererFilter
 
 void AudioSelectInterfaceService::SetDeviceEnableAndUsage(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
 {
-    deviceDesc->isEnable_ = true;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    deviceDesc->isEnable_ = true;
     AudioDeviceManager::GetAudioDeviceManager().UpdateDevicesListInfo(deviceDesc, ENABLE_UPDATE, reason);
     deviceDesc->deviceUsage_ = ALL_USAGE;
     AudioDeviceManager::GetAudioDeviceManager().UpdateDevicesListInfo(deviceDesc, USAGE_UPDATE, reason);
