@@ -1457,7 +1457,7 @@ void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const D
         OnPreferredStateUpdated(desc, command, reason);
     }
 #ifdef BLUETOOTH_ENABLE
-    ClearActiveHfpDevice(desc, updateCommand, reason);
+    ClearActiveHfpDevice(desc, command, reason);
 #endif
     UpdateChangeReasonForCollaboration(desc, command, reason);
     AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnDeviceInfoUpdated", reason);
