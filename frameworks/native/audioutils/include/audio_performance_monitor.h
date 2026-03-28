@@ -79,11 +79,17 @@ public:
     void DeleteSilenceMonitor(uint32_t sessionId);
 
     void ReportWriteSlow(AdapterType adapterType, int32_t overtimeMs);
-    // overTime Monitor records the interval between two writes to HAL
+    // overTime Monitor records interval between two writes to HAL
     void RecordTimeStamp(AdapterType adapterType, int64_t curTimeStamp);
     void DeleteOvertimeMonitor(AdapterType adapterType);
 
     void DumpMonitorInfo(std::string &dumpString);
+
+    // Update background playback status
+    void UpdateIsBackPlay(bool isBackPlay);
+
+    // Update DDL (deadline) status
+    void UpdateIsDDL(bool isDDL);
 
 private:
     // all public funcs should hold this mutex
@@ -98,6 +104,8 @@ private:
     void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId);
     int64_t silenceLastReportTime_ = -1;
     int64_t overTimeLastReportTime_ = -1;
+    bool isBackPlay_ = false;
+    bool isDDL_ = false;
 
     std::map<AdapterType, int64_t> MAX_WRITTEN_INTERVAL {
         {ADAPTER_TYPE_PRIMARY, NORMAL_MAX_LASTWRITTEN_TIME * AUDIO_NS_PER_MS},      // 100ms
