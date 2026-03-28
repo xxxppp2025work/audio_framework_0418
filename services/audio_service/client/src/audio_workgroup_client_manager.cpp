@@ -27,6 +27,7 @@
 #include "audio_workgroup_callback_stub.h"
 #include "audio_service_proxy.h"
 #include "audio_workgroup_client_manager.h"
+#include "audio_performance_monitor.h"
 
 using namespace OHOS::RME;
 
@@ -270,11 +271,13 @@ int32_t WorkgroupPrioRecorderManager::StartGroup(int32_t workgroupId, uint64_t s
 
     if (ExecuteAudioWorkgroupPrioImprove(workgroupId, threads, needUpdatePrio) != AUDIO_OK) {
         AUDIO_ERR_LOG("[WorkgroupInClient] execute audioworkgroup prio improve failed");
+        AudioPerformanceMonitor::GetInstance().UpdateIsIsDDL(workgroupId, true);
         return AUDIO_ERR;
     }
 
     if (RME::BeginFrameFreq(deadlineTime - startTime) != 0) {
         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline BeginFrame failed");
+        AudioPerformanceMonitor::GetInstance().UpdateIsIsDDL(workgroupId, true);
         return AUDIO_ERR;
     }
     return AUDIO_OK;
