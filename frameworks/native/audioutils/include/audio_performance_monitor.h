@@ -60,12 +60,23 @@ enum AdapterType : uint8_t {
     ADAPTER_TYPE_MAX = 10,
 };
 
+enum AudioReasonInfo : uint8_t {
+    REASON_PLAYING_ISBACK = 1 << 0,
+    REASON_PLAYING_ISDDL = 1 << 1,
+    REASON_PLAYING_ISARK = 1 << 2,
+    REASON_PLAYING_IS_SLOW_CB = 1 << 3,
+};
+
 struct FrameRecordInfo {
     uint64_t silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
     std::deque<bool> historyStateDeque{};
     AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
     uint32_t tokenId = 0;
     bool isRunning = false;
+    bool isBackPlay = false;
+    bool isUseArk = false;
+    bool isTimeoutCb = false;
+    uint32_t appPid = 0;
 };
 
 class AudioPerformanceMonitor {
@@ -74,7 +85,7 @@ public:
 
     // silence Monitor records if server gets valid data from client
     void RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType, uint32_t uid);
-    void StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId);
+    void StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId, uint32_t appPid);
     void PauseSilenceMonitor(uint32_t sessionId);
     void DeleteSilenceMonitor(uint32_t sessionId);
 
@@ -84,6 +95,9 @@ public:
     void DeleteOvertimeMonitor(AdapterType adapterType);
 
     void DumpMonitorInfo(std::string &dumpString);
+    void UpdateIsBackPlay(uint32_t sessionId, bool isBackPlay);
+    void UpdateIsUseArk(uint32_t sessionId, bool isUseArk);
+    void UpdateIsTimeoutCB(uint32_t sessionId, bool isTimeoutCb);
 
 private:
     // all public funcs should hold this mutex

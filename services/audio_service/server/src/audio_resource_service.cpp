@@ -25,6 +25,7 @@
 #include "iaudio_workgroup_callback.h"
 #include "audio_workgroup_callback.h"
 #include "audio_schedule.h"
+#include "audio_performance_monitor.h"
 
 namespace OHOS {
 namespace AudioStandard {
