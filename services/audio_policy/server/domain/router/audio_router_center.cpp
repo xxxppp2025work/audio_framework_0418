@@ -46,7 +46,6 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchMediaRenderDevice(
         shared_ptr<AudioDeviceDescriptor> desc = router->GetMediaRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("Media render device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
@@ -68,7 +67,6 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallRenderDevice(Strea
         shared_ptr<AudioDeviceDescriptor> desc = router->GetCallRenderDevice(streamUsage, clientUID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("Call render device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
@@ -89,7 +87,6 @@ vector<shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchRingRenderDevi
             AUDIO_INFO_LOG("RingRender streamUsage %{public}d clientUID %{public}d"
                 " fetch descs front:%{public}d", streamUsage, clientUID, descs.front()->deviceType_);
             if (router->CheckConflict(descs.front(), router->GetRouterType())) {
-                AUDIO_INFO_LOG("Ring render device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
@@ -425,7 +422,6 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallCaptureDevice(Sour
         shared_ptr<AudioDeviceDescriptor> desc = router->GetCallCaptureDevice(sourceType, clientUID, sessionID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("Call capture device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
@@ -462,8 +458,6 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchVoiceMessageCaptureDev
         shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("voicemessage capture device conflict detected, skip router %{public}d",
-                    router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
