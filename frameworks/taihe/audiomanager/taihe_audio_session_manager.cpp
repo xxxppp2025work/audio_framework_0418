@@ -182,7 +182,7 @@ void AudioSessionManagerImpl::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     }
 }
 
-void AudioSessionManagerImpl::SetCaptureMuteHintSync(bool mute)
+void AudioSessionManagerImpl::SetCapturerMuteHintSync(bool mute)
 {
     if (audioSessionMngr_ == nullptr) {
         AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
