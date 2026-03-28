@@ -129,6 +129,7 @@ public:
     AudioStreamType audioStreamType_;
     bool abortRestore_ = false;
     AudioSessionStrategy strategy_ = { AudioConcurrencyMode::INVALID };
+    bool cameraFlag_ = false;
     mutable std::shared_ptr<AudioDeviceDescriptor> selectedDevice_ = nullptr;
 
     AudioCapturerPrivate(AudioStreamType audioStreamType, const AppInfo &appInfo, bool createStream = true);
