@@ -15,7 +15,7 @@
 #ifndef AUDIO_CORE_CONFIG_MANAGER_H
 #define AUDIO_CORE_CONFIG_MANAGER_H
 
-#include <string>xx
+#include <string>
 #include "singleton.h"
 #include "audio_group_handle.h"
 #include "audio_info.h"
@@ -158,6 +158,9 @@ private:
         std::shared_ptr<PipeStreamPropInfo> &info);
     std::shared_ptr<PipeStreamPropInfo> GetDynamicStreamPropInfoFromPipeForViVid(
         std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo streamInfo);
+    std::shared_ptr<PipeStreamPropInfo> GetAvailableStreamPropInfo(
+        std::shared_ptr<AudioStreamDescriptor> desc,
+        std::shared_ptr<AdapterPipeInfo> adapterPipeInfo);
 
     bool xmlHasLoaded_ = false;
     bool ecEnableState_ = false;
