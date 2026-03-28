@@ -626,7 +626,7 @@ void AudioCoreConfigManager::CheckDynamicCapturerConfig(std::shared_ptr<AudioStr
         }
     }
 }
-
+xx
 void AudioCoreConfigManager::GetStreamPropInfoForRecord(
     std::shared_ptr<AudioStreamDescriptor> desc, std::shared_ptr<AdapterPipeInfo> adapterPipeInfo,
     std::shared_ptr<PipeStreamPropInfo> &info, const AudioStreamInfo &streamInfo)
