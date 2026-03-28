@@ -231,11 +231,38 @@ static bool IsRemoteOffloadActive(uint32_t remoteOffloadStreamPropSize, int32_t 
 static bool IsVoiceRecognitionMicInEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
-    bool isArmUsbInput = !streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr &&
-        streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET;
+    bool needDegradeForDevice = !streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr &&
+        (streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET ||
+        streamDesc->newDeviceDescs_.front()->networkId_ != LOCAL_NETWORK_ID);
     return streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
         (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW ||
-        streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW) && !isArmUsbInput;
+        streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW) && !needDegradeForDevice;
+}
+
+static bool IsVoiceRecognitionMicInEcRequestedRaw(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    return streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
+        (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW || streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW);
+}
+
+static bool NeedDegradeVoiceRecognitionMicInEc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    CHECK_AND_RETURN_RET(IsVoiceRecognitionMicInEcRequestedRaw(streamDesc), false);
+    CHECK_AND_RETURN_RET(!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr, false);
+    auto &deviceDesc = streamDesc->newDeviceDescs_.front();
+    return deviceDesc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET || deviceDesc->networkId_ != LOCAL_NETWORK_ID;
+}
+
+static void DegradeVoiceRecognitionMicInEcRequest(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    CHECK_AND_RETURN(NeedDegradeVoiceRecognitionMicInEc(streamDesc));
+    streamDesc->micInStreamInfo_ = {};
+    streamDesc->ecStreamInfo_ = {};
+    AUDIO_WARNING_LOG("degrade micin/ec request for session:%{public}u on unsupported input device",
+        streamDesc->sessionId_);
 }
 
 static bool IsVoiceRecognitionIndependentRouteSupported()
@@ -576,6 +603,7 @@ int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
     CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
     pipeManager_->UpdateNewDeviceDesc(streamDesc, {inputDeviceDesc});
+    DegradeVoiceRecognitionMicInEcRequest(streamDesc);
     HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
         streamDesc->GetNewDevicesTypeString().c_str(), sessionId);
 
@@ -2051,6 +2079,7 @@ int32_t AudioCoreService::FetchInputDeviceAndRoute(std::string caller, const Aud
                 streamDesc->sessionId_);
         CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
         pipeManager_->UpdateNewDeviceDesc(streamDesc, {inputDeviceDesc});
+        DegradeVoiceRecognitionMicInEcRequest(streamDesc);
         AUDIO_INFO_LOG("[DeviceFetchInfo] device %{public}s for stream %{public}d with status %{public}u",
             streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->sessionId_, streamDesc->streamStatus_);
 
