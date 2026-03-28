@@ -490,7 +490,7 @@ void AudioDeviceCommon::UpdateConnectedDevicesWhenConnectingForOutputDevice(
     }
     DeviceUsage usage = audioDeviceManager_.GetDeviceUsage(updatedDesc);
     if (NeedClearPreferredMediaRenderer(
-            AudioRouterSelectStrategy::GetInstance().GetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID),
+        AudioRouterSelectStrategy::GetInstance().GetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID),
         audioDescriptor, audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
             "UpdateConnectedDevicesWhenConnectingForOutputDevice_1", ROUTER_TYPE_USER_SELECT), usage)) {
         AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_MEDIA_RENDER,
