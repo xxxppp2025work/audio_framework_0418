@@ -155,8 +155,8 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
     auto audioDevUsage = AudioPolicyUtils::GetInstance().GetAudioDeviceUsageByStreamUsage(strUsage);
     vector<shared_ptr<AudioDeviceDescriptor>> unexcludeDevice = {
         make_shared<AudioDeviceDescriptor>(*selectedDesc[0])};
-    if (AudioStateManager::GetAudioStateManager().IsExcludedDevice(audioDevUsage, unexcludeDevice[0])) {
-        res = AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(audioDevUsage, unexcludeDevice);
+    if (AudioRouterSelectStrategy::GetInstance().IsDeviceExcluded(unexcludeDevice[0], audioDevUsage)) {
+        res = UnexcludeOutputDevicesInner(audioDevUsage, unexcludeDevice);
         CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "UnexcludeOutputDevicesInner fail");
     }
 
