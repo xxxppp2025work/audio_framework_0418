@@ -310,8 +310,8 @@ int32_t AudioSelectInterfaceService::SelectFastOutputDevice(sptr<AudioRendererFi
     // if is running, call moveProcessToEndpoint.
 
     // otherwises, keep router info in the map
-    int32_t res = AudioRouteMap::GetInstance().AddFastRouteMapInfo(audioRendererFilter->uid, deviceDescriptor->networkId_,
-        OUTPUT_DEVICE);
+    int32_t res = AudioRouteMap::GetInstance().AddFastRouteMapInfo(audioRendererFilter->uid,
+        deviceDescriptor->networkId_, OUTPUT_DEVICE);
     return res;
 }
 
