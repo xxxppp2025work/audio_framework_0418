@@ -47,6 +47,7 @@
 #include "audio_stream_enum.h"
 #include "audio_stream_concurrency_detector.h"
 #include "audio_effect_chain_manager.h"
+#include "app_bundle_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -58,6 +59,7 @@ namespace {
     static const int32_t NO_FADING = 0;
     static const int32_t DO_FADINGOUT = 1;
     static const int32_t FADING_OUT_DONE = 2;
+    static const int32_t OFFLOAD_COUNT = 7;
     static const float FADINGOUT_BEGIN = 1.0f;
     static const float FADINGOUT_END = 0.0f;
     static constexpr int32_t ONE_MINUTE = 60;
@@ -430,6 +432,17 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
             }
             StandByCheck(); // if stand by is enbaled here, stream will be paused and not recv UNDERFLOW any more.
             break;
+        default:
+            OnStatusUpdateSub(operation);
+    }
+}
+
+void RendererInServer::OnStatusUpdateSubs(IOperation operation)
+{
+    std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
+    CHECK_AND_RETURN_LOG(stateListener != nullptr, "StreamListener is nullptr!");
+    int32_t engineFlag = GetEngineFlag();
+    switch (operation) {
         case OPERATION_SET_OFFLOAD_ENABLE:
         case OPERATION_UNSET_OFFLOAD_ENABLE:
             offloadEnable_ = operation == OPERATION_SET_OFFLOAD_ENABLE ? true : false;
@@ -444,10 +457,15 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
         case OPERATION_OFFLOAD_FLUSH_END:
             HandleIsWriteFirst(false);
             break;
+        case OFFLOAD_INACTIVE_BACKGROUND_RUNNING:
+            offloadState_ = OFFLOAD_INACTIVE_BACKGROUND_RUNNING;
+            break;
+        case OFFLOAD_ACTIVE_FOREGROUND_RUNNING:
+            offloadState_ = OFFLOAD_ACTIVE_FOREGROUND_RUNNING;
+            break;
         default:
             AUDIO_INFO_LOG("Invalid operation %{public}u", operation);
             status_ = I_STATUS_INVALID;
-    }
 }
 
 void RendererInServer::ReConfigDupStreamCallback()
@@ -526,8 +544,22 @@ void RendererInServer::StandByCheck()
     }
 }
 
+void RendererInServer::ReportExceptionForOffload()
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::FAULT_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
+    bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 bool RendererInServer::ShouldEnableStandBy()
 {
+    uint32_t offloadStanby_ = 20;
     int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
     uint32_t maxStandByCounter = 50; // for 20ms, 50 * 20 = 1000ms
     int64_t timeLimit = 1000000000; // 1s
@@ -535,6 +567,11 @@ bool RendererInServer::ShouldEnableStandBy()
         maxStandByCounter = 400; // for 20ms, 50 * 400 = 8000ms
         timeLimit = 8 * AUDIO_NS_PER_SECOND; // for 20ms 8s
     }
+    if (offloadState_ == OFFLOAD_ACTIVE_FOREGROUND_RUNNING && standByCounter_ >= offloadStanby_) {
+        ReportExceptionForOffload();
+    } else if (offloadState_ == OFFLOAD_INACTIVE_BACKGROUND_RUNNING && timeCost >= OFFLOAD_COUNT * AUDIO_NS_PER_SECOND) {
+        ReportExceptionForOffload();
+        }
     if (standByCounter_ >= maxStandByCounter && timeCost >= timeLimit) {
         AUDIO_INFO_LOG("sessionId:%{public}u reach the limit of stand by: %{public}u time:%{public}" PRId64"ns",
             streamIndex_, standByCounter_.load(), timeCost);
