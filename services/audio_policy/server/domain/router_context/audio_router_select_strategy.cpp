@@ -53,7 +53,7 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterSelectStrategy::ConvertD
         return nullptr;
     }
     return std::make_shared<AudioDeviceSimpleDescriptor>(deviceDesc->deviceType_,
-        deviceDesc->deviceRole_, deviceDesc->deviceId_, deviceDesc->networkId_);
+        deviceDesc->deviceRole_, deviceDesc->deviceId_, deviceDesc->networkId_, deviceDesc->macAddress_);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterSelectStrategy::ConvertSimpleToDevice(
@@ -366,5 +366,11 @@ bool AudioRouterSelectStrategy::IsDeviceExcluded(const std::shared_ptr<AudioDevi
     return routerInfra.IsDeviceExcluded(simpleDesc, usage);
 }
 
+bool AudioRouterSelectStrategy::IsPreferredDevice(const AudioDeviceDescriptor &desc)
+{
+    auto simpleDesc = ConvertDeviceToSimple(std::make_shared<AudioDeviceDescriptor>(desc));
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    return routerInfra.IsPreferredDevice(simpleDesc);
+}
 }
 }
