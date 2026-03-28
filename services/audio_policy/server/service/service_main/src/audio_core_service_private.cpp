@@ -2644,13 +2644,23 @@ int32_t AudioCoreService::ActivateOutputDevice(std::shared_ptr<AudioStreamDescri
     const AudioStreamDeviceChangeReasonExt reason)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "Stream desc is nullptr");
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
 
-    auto result = AudioDeviceFactory::GetInstance().ActivateDevice(streamDesc, reason);
-    if (result == REFETCH_DEVICE) {
-        FetchOutputDeviceAndRoute("ActivateOutputDevice");
-        FetchInputDeviceAndRoute("ActivateOutputDevice");
+    std::string encryptMacAddr = GetEncryptAddr(deviceDesc->macAddress_);
+    int32_t bluetoothFetchResult = BluetoothDeviceFetchOutputHandle(streamDesc, reason, encryptMacAddr);
+    CHECK_AND_RETURN_RET(bluetoothFetchResult == BLUETOOTH_FETCH_RESULT_DEFAULT, ERR_OPERATION_FAILED);
+
+    int32_t nearlinkFetchResult = ActivateNearlinkDevice(streamDesc, reason);
+    CHECK_AND_RETURN_RET_LOG(nearlinkFetchResult == SUCCESS, REFETCH_DEVICE, "nearlink fetch output device failed");
+
+    if (deviceDesc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
+        ActivateArmDevice(deviceDesc, streamDesc);
     }
-    return result;
+    if (deviceDesc->deviceType_ == DEVICE_TYPE_HEARING_AID) {
+        SwitchActiveHearingAidDevice(std::make_shared<AudioDeviceDescriptor>(deviceDesc));
+    }
+    return SUCCESS;
+
 }
 
 int32_t AudioCoreService::ActivateInputDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -2658,13 +2668,20 @@ int32_t AudioCoreService::ActivateInputDevice(std::shared_ptr<AudioStreamDescrip
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() > 0 &&
         streamDesc->newDeviceDescs_[0] != nullptr, ERR_INVALID_PARAM, "Invalid stream desc");
-
-    auto result = AudioDeviceFactory::GetInstance().ActivateDevice(streamDesc, reason);
-    if (result == REFETCH_DEVICE) {
-        FetchOutputDeviceAndRoute("ActivateInputDevice");
-        FetchInputDeviceAndRoute("ActivateInputDevice");
+    if (streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        BluetoothScoFetch(streamDesc);
     }
-    return result;
+
+    int32_t nearlinkFetchResult = ActivateNearlinkDevice(streamDesc, reason);
+    CHECK_AND_RETURN_RET_LOG(nearlinkFetchResult == SUCCESS, REFETCH_DEVICE, "nearlink fetch input device failed");
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
+    if (deviceDesc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
+        ActivateArmDevice(deviceDesc, streamDesc);
+    }
+
+    return SUCCESS;
+
 }
 
 void AudioCoreService::OnAudioSceneChange(const AudioScene& audioScene)

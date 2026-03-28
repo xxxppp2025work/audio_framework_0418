@@ -262,6 +262,8 @@ public:
     void ResetAudioEcInfo();
 
     void PresetArmIdleInput(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc);
+    void ActivateArmDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+        const std::shared_ptr<AudioStreamDescriptor> &streamDesc = nullptr);
     void CloseUsbArmDevice(const AudioDeviceDescriptor &device);
     void GetTargetSourceTypeAndMatchingFlag(SourceType source, SourceType &targetSource, bool &useMatchingPropInfo);
 
@@ -459,7 +461,6 @@ public:
     int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
 
 private:
-    friend class AudioArmDeviceBehavior;
     void UpdateEnhanceEffectState(SourceType source);
     void UpdatePrimaryMicModuleInfo(std::shared_ptr<AudioPipeInfo> &pipeInfo, SourceType sourceType);
     void UpdateStreamCommonInfo(AudioModuleInfo &moduleInfo, PipeStreamPropInfo &targetInfo, SourceType sourceType);

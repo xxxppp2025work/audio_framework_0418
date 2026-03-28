@@ -3445,6 +3445,49 @@ void AudioCoreService::PresetArmIdleInput(const std::shared_ptr<AudioDeviceDescr
     }
 }
 
+void AudioCoreService::ActivateArmDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+    const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "AudioDeviceDescriptor is nullptr");
+    std::string address = deviceDesc->GetMacAddress();
+    DeviceRole role = deviceDesc->getRole();
+    AUDIO_INFO_LOG("address=%{public}s, role=%{public}d",
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(address).c_str(), role);
+    string &activeArmAddr = role == INPUT_DEVICE ? activeArmInputAddr_ : activeArmOutputAddr_;
+    CHECK_AND_RETURN_LOG(address != activeArmAddr, "usb device addr already active");
+    std::list<AudioModuleInfo> moduleInfoList;
+    bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
+    CHECK_AND_RETURN_LOG(ret, "GetModuleListByType empty");
+    for (auto &moduleInfo : moduleInfoList) {
+        DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
+        if (configRole != role) {continue;}
+        AUDIO_INFO_LOG("[module_reload]: module[%{public}s], role[%{public}d]", moduleInfo.name.c_str(), role);
+        if (!(isEcFeatureEnable_ && role == INPUT_DEVICE) && audioIOHandleMap_.CheckIOHandleExist(moduleInfo.name)) {
+            audioIOHandleMap_.MuteDefaultSinkPort(audioActiveDevice_.GetCurrentOutputDeviceNetworkId(),
+                AudioPolicyUtils::GetInstance().GetSinkPortName(audioActiveDevice_.GetCurrentOutputDeviceType()));
+            audioIOHandleMap_.ClosePortAndEraseIOHandle(moduleInfo.name);
+        }
+        UpdateArmModuleInfo(deviceDesc, moduleInfo, streamDesc);
+        if (isEcFeatureEnable_) {
+            if (role == OUTPUT_DEVICE) {
+                int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+                CHECK_AND_RETURN_LOG(ret == SUCCESS,
+                    "Load usb %{public}s failed %{public}d", moduleInfo.role.c_str(), ret);
+                usbSinkModuleInfo_ = moduleInfo;
+            } else {
+                AUDIO_INFO_LOG("just save arm usb source module info, rate=%{public}s", moduleInfo.rate.c_str());
+                usbSourceModuleInfo_ = moduleInfo;
+                audioConfigManager_.UpdateDynamicCapturerConfig(ClassType::TYPE_USB, moduleInfo);
+            }
+        } else {
+            int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+            CHECK_AND_RETURN_LOG(ret == SUCCESS,
+                "Load usb %{public}s failed %{public}d", moduleInfo.role.c_str(), ret);
+        }
+    }
+    activeArmAddr = address;
+}
+
 void AudioCoreService::CloseUsbArmDevice(const AudioDeviceDescriptor &device)
 {
     AUDIO_INFO_LOG("address=%{public}s, role=%{public}d",
