@@ -219,6 +219,26 @@ void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint3
     XperfAdapter::GetInstance().ReportFaultEvent(faultcode, uid, sessionId);
 }
 
+void AudioPerformanceMonitor::UpdateIsBackPlay(uint32_t sessionId, bool isBackPlay)
+{
+    isBackPlay_ = silenceDetectMap_[sessionId].isBackPlay;
+}
+
+void AudioPerformanceMonitor::UpdateIsIsDDL(uint32_t sessionId, bool isDdl)
+{
+    isDdl_ = silenceDetectMap_[sessionId].isDdl;
+}
+
+void AudioPerformanceMonitor::UpdateIsUseArk(uint32_t sessionId, bool isUseArk)
+{
+    isUseArk_ = silenceDetectMap_[sessionId].isUseArk;
+}
+
+void AudioPerformanceMonitor::UpdateIsTimeoutCB(uint32_t sessionId, bool isTimeoutCb)
+{
+    isTimeoutCb_ = silenceDetectMap_[sessionId].isTimeoutCb;
+}
+
 void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType,
     AdapterType adapterType, uint32_t uid, uint32_t sessionId)
 {
@@ -242,6 +262,8 @@ void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t period
             return;
     }
 #ifndef AUDIO_BUILD_VARIANT_ROOT
+    int32_t reason = (isBackPlay_ ? REASON_PLAYING_ISBACK : 0) | (isDdl_ ? REASON_PLAYING_ISDDL : 0) |
+        (isUseArk_ ? REASON_PLAYING_ISARK : 0) | (isTimeoutCb_ ? REASON_PLAYING_IS_SLOW_CB | 0);
     AUDIO_WARNING_LOG("report reasonCode %{public}d for uid:%{public}d", reasonCode, uid);
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::EventId::JANK_PLAYBACK,
@@ -252,6 +274,7 @@ void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t period
     bean->Add("HDI_ADAPTER", adapterType);
     bean->Add("POSITION", JANK_POSITON_CODE);
     bean->Add("UID", static_cast<int32_t>(uid));
+    bean->Add("EXTRAINFO", reason);
     if (reasonCode == OVERTIME_EVENT) {
         bean->Add("APP_NAMES", hapNames);
     }
