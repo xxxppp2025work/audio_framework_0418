@@ -47,6 +47,7 @@
 #include "audio_stream_enum.h"
 #include "audio_stream_concurrency_detector.h"
 #include "audio_effect_chain_manager.h"
+#include "app_bundle_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -444,6 +445,12 @@ void RendererInServer::OnStatusUpdateSub(IOperation operation)
         case OPERATION_OFFLOAD_FLUSH_END:
             HandleIsWriteFirst(false);
             break;
+        case OFFLOAD_INACTIVE_BACKGROUND_RUNNING:
+            offloadState_ = OFFLOAD_INACTIVE_BACKGROUND_RUNNING;
+            break;
+        case OFFLOAD_ACTIVE_FOREGROUND_RUNNING:
+            offloadState_ = OFFLOAD_ACTIVE_FOREGROUND_RUNNING;
+            break;
         default:
             AUDIO_INFO_LOG("Invalid operation %{public}u", operation);
             status_ = I_STATUS_INVALID;
@@ -526,8 +533,22 @@ void RendererInServer::StandByCheck()
     }
 }
 
+void RendererInServer::ReportExceptionForOffload()
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(processConfig_.appInfo.appUid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::FAULT_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
+    bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 bool RendererInServer::ShouldEnableStandBy()
 {
+    uint32_t offloadStanby_ = 20;
     int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
     uint32_t maxStandByCounter = 50; // for 20ms, 50 * 20 = 1000ms
     int64_t timeLimit = 1000000000; // 1s
@@ -535,6 +556,11 @@ bool RendererInServer::ShouldEnableStandBy()
         maxStandByCounter = 400; // for 20ms, 50 * 400 = 8000ms
         timeLimit = 8 * AUDIO_NS_PER_SECOND; // for 20ms 8s
     }
+    if (offloadState_ == OFFLOAD_ACTIVE_FOREGROUND_RUNNING && standByCounter_ >= offloadStanby_) {
+        ReportExceptionForOffload();
+    } else if (offloadState_ == OFFLOAD_INACTIVE_BACKGROUND_RUNNING && timeCost >= 7 * AUDIO_NS_PER_SECOND) {
+        ReportExceptionForOffload();
+        }
     if (standByCounter_ >= maxStandByCounter && timeCost >= timeLimit) {
         AUDIO_INFO_LOG("sessionId:%{public}u reach the limit of stand by: %{public}u time:%{public}" PRId64"ns",
             streamIndex_, standByCounter_.load(), timeCost);

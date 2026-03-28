@@ -77,6 +77,7 @@ constexpr int32_t RETRY_WAIT_TIME_MS = 500; // 500ms
 constexpr int32_t MAX_RETRY_COUNT = 8;
 static const int64_t STATIC_HEARTBEAT_INTERVAL_IN_MS = 1000; // 1s
 static const int32_t WECHAT_BUFFER_DURATION_IN_US = 120000;
+static const int64_t ONWRITEDATA_TIMEOUT_NS = 40000000;
 } // namespace
 
 static AppExecFwk::BundleInfo gBundleInfo_;
@@ -615,7 +616,13 @@ void RendererInClientInner::CallClientHandle()
         Trace traceCb("RendererInClientInner::OnWriteData");
         WatchTimeout guard("write interval too long"); // default time out 40ms
         size_t length = isHWDecodingType_ ? clientBuffer_->GetDataSize() : cbBufferSize_;
+        auto startRunning = ClockTime::GetCurNano();
         cb->OnWriteData(length);
+        auto endRunning = ClockTime::GetCurNano();
+        auto duration = endRunning - startRunning;
+        if (duration >= ONWRITEDATA_TIMEOUT_NS) {
+            AudioPerformanceMonitor::GetInstance().UpdateIsTimeoutCB(sessionId, true);
+        }
         guard.CheckCurrTimeout();
     }
 }
