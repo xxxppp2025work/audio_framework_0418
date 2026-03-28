@@ -24,6 +24,7 @@
 #include "audio_core_config_manager.h"
 #include "i_hpae_manager.h"
 #include "audio_volume.h"
+#include "audio_select_interface_service.h"
 using namespace testing::ext;
 
 namespace OHOS {
@@ -1017,7 +1018,7 @@ HWTEST_F(AudioCoreServiceUnitTest, SelectInputDevice_002, TestSize.Level1)
     audioCapturerFilter->capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION;
     audioCapturerFilter->capturerInfo.capturerFlags == 0;
     AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_DEFAULT);
-    auto ret = AudioRecoveryDevice::GetInstance().SelectInputDevice(audioCapturerFilter, devs);
+    auto ret = AudioSelectInterfaceService::GetInstance().SelectInputDevice(audioCapturerFilter, devs);
     EXPECT_EQ(ret, SUCCESS);
 }
 

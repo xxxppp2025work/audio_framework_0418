@@ -25,6 +25,7 @@
 #include "audio_policy_utils.h"
 #include "audio_event_utils.h"
 #include "audio_core_service.h"
+#include "audio_select_interface_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -141,7 +142,7 @@ int32_t AudioRecoveryDevice::HandleRecoveryPreferredDevices(int32_t preferredTyp
             audioCapturerFilter->uid = -1;
             audioCapturerFilter->capturerInfo.sourceType =
                 static_cast<SourceType>(usageOrSourceType);
-            result = SelectInputDevice(audioCapturerFilter, deviceDescriptorVector);
+            result = AudioSelectInterfaceService::GetInstance().SelectInputDevice(audioCapturerFilter, deviceDescriptorVector);
         }
     }
     return result;
@@ -413,57 +414,6 @@ int32_t AudioRecoveryDevice::SelectOutputDeviceByFilterInner(sptr<AudioRendererF
             AudioServerProxy::GetInstance().RestoreSessionProxy(changeInfo->sessionId, restoreInfo);
         }
     }
-    return SUCCESS;
-}
-
-int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc)
-{
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
-        ERROR, "ptr exception");
-    AUDIO_WARNING_LOG("uid[%{public}d] type[%{public}d] mac[%{public}s] pid[%{public}d]",
-        audioCapturerFilter->uid, selectedDesc[0]->deviceType_,
-        GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(), IPCSkeleton::GetCallingPid());
-    
-    // check size == 1 && input device
-    int32_t res = audioDeviceCommon_.DeviceParamsCheck(DeviceRole::INPUT_DEVICE, selectedDesc);
-    CHECK_AND_RETURN_RET(res == SUCCESS, res);
-    
-    // 业务逻辑已迁移到AudioSelectInterfaceService，这里只保留参数检查和日志记录
-    return SUCCESS;
-}
-        }
-        return SUCCESS;
-    }
-
-    SourceType srcType = audioCapturerFilter->capturerInfo.sourceType;
-
-    if (audioCapturerFilter->capturerInfo.capturerFlags == STREAM_FLAG_FAST && selectedDesc.size() == 1) {
-        SetCaptureDeviceForUsage(audioSceneManager_.GetAudioScene(true), srcType, selectedDesc[0]);
-        int32_t result = SelectFastInputDevice(audioCapturerFilter, selectedDesc[0]);
-        CheckAndWriteDeviceChangeExceptionEvent(result == SUCCESS, AudioStreamDeviceChangeReason::OVERRODE,
-            selectedDesc[0]->deviceType_, selectedDesc[0]->deviceRole_, result, "AddFastRouteMapInfo failed!");
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
-            "AddFastRouteMapInfo failed! fastRouteMap is too large!");
-        AUDIO_INFO_LOG("Success for uid[%{public}d] device[%{public}s]",
-            audioCapturerFilter->uid, GetEncryptStr(selectedDesc[0]->networkId_).c_str());
-        AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("SelectInputDevice_1");
-        AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
-            audioActiveDevice_.GetCurrentInputDevice(),
-            audioActiveDevice_.GetCurrentOutputDevice(), "SelectInputDevice fast");
-        return SUCCESS;
-    }
-    auto ret = RefreshVirtualDevice(selectedDesc[0]);
-    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
-    AudioScene scene = audioSceneManager_.GetAudioScene(true);
-    SetPreferredDevice(scene, srcType, audioCapturerFilter, selectedDesc[0]);
-    audioActiveDevice_.NotifyUserSelectionEventForInput(selectedDesc[0], srcType);
-    AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("SelectInputDevice_2");
-
-    WriteSelectInputSysEvents(selectedDesc, srcType, scene);
-    AudioCoreService::GetCoreService()->ReloadSourceForDeviceChange(
-        audioActiveDevice_.GetCurrentInputDevice(),
-        audioActiveDevice_.GetCurrentOutputDevice(), "SelectInputDevice");
     return SUCCESS;
 }
 
