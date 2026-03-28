@@ -2660,27 +2660,14 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_008, TestSize.
 
     staticBufferProviderTest->currentLoopTimes_ = 0;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = false;
+    EXPECT_TRUE(staticBufferProviderTest->NeedProvideData());
+
+    staticBufferProviderTest->currentLoopTimes_ = 1;
+    staticBufferProviderTest->totalLoopTimes_ = 1;
     EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
 
     staticBufferProviderTest->currentLoopTimes_ = 0;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = true;
-    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
-
-    staticBufferProviderTest->currentLoopTimes_ = 1;
-    staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = false;
-    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
-
-    staticBufferProviderTest->currentLoopTimes_ = 1;
-    staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = true;
-    EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
-
-    staticBufferProviderTest->currentLoopTimes_ = 0;
-    staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = false;
     staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_IDEL);
     staticBufferProviderTest->sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
     EXPECT_FALSE(staticBufferProviderTest->NeedProvideData());
@@ -2704,7 +2691,6 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_009, TestSize.
 
     staticBufferProviderTest->currentLoopTimes_ = 0;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->playFinished_ = false;
     staticBufferProviderTest->sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
 
     staticBufferProviderTest->sharedBuffer_->GetStreamStatus()->store(STREAM_RUNNING);
@@ -2757,13 +2743,13 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_MarkStaticFadeOut_001, 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(false);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_TRUE(rendererInServer->staticBufferProvider_->needFadeOut_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(false);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_FALSE(rendererInServer->staticBufferProvider_->needFadeOut_);
 }
 
@@ -2793,28 +2779,28 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_MarkStaticFadeOut_002, 
     rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(false);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
     rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(true);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
     rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(false);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
     rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
-    rendererInServer->MarkStaticFadeOut(true);
+    rendererInServer->MarkStaticFadeOut();
     EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 }
 

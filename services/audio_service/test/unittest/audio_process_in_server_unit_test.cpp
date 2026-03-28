@@ -2611,13 +2611,13 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_MarkStaticFadeOut_001,
     audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(false);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->needFadeOut_);
 
     audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(false);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->needFadeOut_);
 }
 
@@ -2651,28 +2651,28 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_MarkStaticFadeOut_002,
     audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(false);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
 
     audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
     audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(true);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
 
     audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
     audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(false);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
 
     audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
     audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
     audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
     audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
-    audioProcessInServerRet.MarkStaticFadeOut(true);
+    audioProcessInServerRet.MarkStaticFadeOut();
     EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
 }
 
