@@ -171,8 +171,8 @@ void AudioRouterInfra::ClearAllAppSelectDevice(SelectDeviceType type,
 
     AUDIO_INFO_LOG("clear app select device for type: %{public}d", type);
     for (auto& [uid, context] : appContexts_) {
-        auto &appSelect = context->appSelectDevice_;
         CHECK_AND_CONTINUE_LOG(context != nullptr, "null context found for uid: %{public}d", uid);
+        auto &appSelect = context->appSelectDevice_;
         switch (type) {
             case SelectDeviceType::MEDIA_INPUT:
                 if (device == nullptr ||(appSelect.mediaInput_.device_ != nullptr &&
