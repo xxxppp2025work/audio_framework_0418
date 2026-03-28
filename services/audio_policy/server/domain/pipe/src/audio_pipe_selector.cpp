@@ -54,8 +54,11 @@ static std::map<AudioSampleFormat, std::string> formatStrToHpae = {
 static bool IsVoiceRecognitionMicInEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    bool isArmUsbInput = !streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr &&
+        streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET;
     return streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
-        (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW || streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW);
+        (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW ||
+        streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW) && !isArmUsbInput;
 }
 
 static void UpdateMicInEcModuleInfo(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -872,13 +875,18 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     info.moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
         streamPropInfo->channelLayout_));
     info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
+    bool isRemoteInput = false;
+    if (!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_[0] != nullptr) {
+        const auto &deviceDesc = streamDesc->newDeviceDescs_[0];
+        isRemoteInput = deviceDesc->networkId_ != LOCAL_NETWORK_ID;
+    }
 
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
         info.moduleInfo_.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
         info.moduleInfo_.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
         info.moduleInfo_.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
         info.moduleInfo_.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
-    } else if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
+    } else if (IsVoiceRecognitionMicInEcRequested(streamDesc) && isRemoteInput) {
         UpdateMicInEcModuleInfo(streamDesc, info.moduleInfo_);
     }
 

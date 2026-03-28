@@ -96,9 +96,11 @@ static const std::set<std::string> supportUltraFastBundleSet_ = {
 static bool IsVoiceRecognitionMicInEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    bool isArmUsbInput = !streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr &&
+        streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET;
     return streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
         (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW ||
-        streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW);
+        streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW) && !isArmUsbInput;
 }
 }
 
