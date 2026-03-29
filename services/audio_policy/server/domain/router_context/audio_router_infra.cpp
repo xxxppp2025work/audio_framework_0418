@@ -924,8 +924,9 @@ bool AudioRouterInfra::IsPreferredDevice(const std::shared_ptr<AudioDeviceSimple
             return preferred && preferred->deviceType_ == desc->deviceType_ &&
                 preferred->macAddress_ == desc->macAddress_ && preferred->networkId_ == desc->networkId_;
         });
+        CHECK_AND_RETURN_RET(!isPreferred, isPreferred);
     }
-    return isPreferred;
+    return false;
 }
 }
 }
