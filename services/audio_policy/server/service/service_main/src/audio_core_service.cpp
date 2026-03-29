@@ -3330,25 +3330,25 @@ void AudioCoreService::GetTargetSourceTypeAndMatchingFlag(SourceType source,
 }
 
 std::shared_ptr<PipeStreamPropInfo> GetAvailableStreamPropInfoForDevice(
- 	    const std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
- 	    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+    const std::list<std::shared_ptr<PipeStreamPropInfo>> &streamPropInfos,
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
 {
  	    if (streamPropInfos.empty()) {
- 	        return nullptr;
+            return nullptr;
  	    }
  	    if (deviceDesc == nullptr) {
- 	        return streamPropInfos.front();
+            return nullptr;
  	    }
  	    for (const auto &streamPropInfo : streamPropInfos) {
  	        if (streamPropInfo == nullptr) {
- 	            continue;
+                continue;
  	        }
- 	        auto it = streamPropInfo->supportDeviceMap_.find(deviceDesc->deviceType_);
- 	        if (it != streamPropInfo->supportDeviceMap_.end()) {
- 	            return streamPropInfo;
+            auto it = streamPropInfo->supportDeviceMap_.find(deviceDesc->deviceType_);
+            if (it != streamPropInfo->supportDeviceMap_.end()) {
+                return streamPropInfo;
  	        }
  	    }
- 	    return streamPropInfos.front();
+            return streamPropInfos.front();
 }
 
 int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo sessionInfo, PipeStreamPropInfo &targetInfo,
@@ -3371,9 +3371,9 @@ int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo session
     bool useMatchingPropInfo = false;
     GetTargetSourceTypeAndMatchingFlag(sessionInfo.sourceType, targetSourceType, useMatchingPropInfo);
     shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(targetSourceType, -1);
- 	    std::shared_ptr<PipeStreamPropInfo> targetStreamPropInfo =
- 	        GetAvailableStreamPropInfoForDevice(streamPropInfoList, inputDesc);
- 	    CHECK_AND_RETURN_RET_LOG(targetStreamPropInfo != nullptr, ERROR, "targetStreamPropInfo is null");
+ 	std::shared_ptr<PipeStreamPropInfo> targetStreamPropInfo =
+        GetAvailableStreamPropInfoForDevice(streamPropInfoList, inputDesc);
+ 	CHECK_AND_RETURN_RET_LOG(targetStreamPropInfo != nullptr, ERROR, "targetStreamPropInfo is null");
 
     if (useMatchingPropInfo) {
         for (const auto &streamPropInfo : streamPropInfoList) {
