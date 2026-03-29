@@ -20,6 +20,7 @@
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
 
+
 namespace OHOS {
 namespace AudioStandard {
 class AudioEndpointPlusUnitTest : public testing::Test {
