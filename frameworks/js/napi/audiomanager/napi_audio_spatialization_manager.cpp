@@ -1096,6 +1096,34 @@ void NapiAudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledChan
     AUDIO_INFO_LOG("Register adaptive spatial rendering enabled callback is successful");
 }
 
+void NapiAudioSpatializationManager::RegisterPersonalizedSpatializationEnabledChangeCallback(napi_env env,
+    napi_value *args, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (!napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_) {
+        napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_ =
+            std::make_shared<NapiPersonalizedSpatializationEnabledChangeCallback>(env);
+        CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->
+            personalizedSpatializationEnabledChangeCallbackNapi_ != nullptr,
+            "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+
+        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+            RegisterPersonalizedSpatializationEnabledEventListener(
+            napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "NapiAudioSpatializationManager: Registering of Personalized "
+            "Spatialization Enabled Change Callback Failed");
+    }
+
+    std::shared_ptr<NapiPersonalizedSpatializationEnabledChangeCallback> cb =
+        std::static_pointer_cast<NapiPersonalizedSpatializationEnabledChangeCallback>
+        (napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_);
+    cb->SavePersonalizedSpatializationEnabledChangeCallbackReference(args[PARAM0]);
+    if (!cb->GetPersonalizedSpatializationTsfnFlag()) {
+        cb->CreatePersonalizedSpatializationTsfn(env);
+    }
+
+    AUDIO_INFO_LOG("Register personalized spatialization enabled callback is successful");
+}
+
 napi_value NapiAudioSpatializationManager::On(napi_env env, napi_callback_info info)
 {
     const size_t requireArgc = ARGS_TWO;
@@ -1256,6 +1284,29 @@ void NapiAudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledCh
     }
 }
 
+void NapiAudioSpatializationManager::UnregisterPersonalizedSpatializationEnabledChangeCallback(napi_env env,
+    napi_value callback, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_ != nullptr) {
+        std::shared_ptr<NapiPersonalizedSpatializationEnabledChangeCallback> cb =
+            std::static_pointer_cast<NapiPersonalizedSpatializationEnabledChangeCallback>(
+            napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_);
+        if (callback != nullptr) {
+            cb->RemovePersonalizedSpatializationEnabledChangeCallbackReference(env, callback);
+        }
+        if (callback == nullptr || cb->GetPersonalizedSpatializationEnabledChangeCbListSize() == 0) {
+            int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+                UnregisterPersonalizedSpatializationEnabledEventListener();
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterPersonalizedSpatializationEnabledEventListener Failed");
+            napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_.reset();
+            napiAudioSpatializationManager->personalizedSpatializationEnabledChangeCallbackNapi_ = nullptr;
+            cb->RemoveAllPersonalizedSpatialEnabledChangeCallbackReference();
+        }
+    } else {
+        AUDIO_ERR_LOG("UnregisterCallback: PersonalizedSpatializationEnabledChangeCallbackNapi_ is null");
+    }
+}
+
 napi_value NapiAudioSpatializationManager::Off(napi_env env, napi_callback_info info)
 {
     const size_t requireArgc = ARGS_ONE;
@@ -1398,6 +1449,88 @@ napi_value NapiAudioSpatializationManager::OffAdaptiveSpatialRenderingEnabledCha
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
     UnregisterAdaptiveSpatialRenderingEnabledChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
+    return undefinedResult;
+}
+
+napi_value NapiAudioSpatializationManager::OnPersonalizedSpatializationEnabledChangeForAnyDevice(
+    napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("OnPersonalizedSpatializationEnabledChangeForAnyDevice");
+    const size_t requireArgc = ARGS_ONE;
+    size_t argc = ARGS_TWO;
+    napi_value undefinedResult = nullptr;
+    napi_get_undefined(env, &undefinedResult);
+
+    napi_value args[requireArgc + 1] = {nullptr, nullptr};
+    napi_value jsThis = nullptr;
+    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
+    if (status != napi_ok || argc < requireArgc) {
+        AUDIO_ERR_LOG("On fail to napi_get_cb_info/Requires min 1 parameters");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "mandatory parameters are left unspecified");
+    }
+
+    napi_valuetype handler = napi_undefined;
+    if (napi_typeof(env, args[PARAM0], &handler) != napi_ok || handler != napi_function) {
+        AUDIO_ERR_LOG("On type mismatch for parameter 1");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of callback must be function");
+        return undefinedResult;
+    }
+    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
+    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
+    if ((status != napi_ok) || (napiAudioSpatializationManager == nullptr) ||
+        (napiAudioSpatializationManager->audioSpatializationMngr_ == nullptr)) {
+        AUDIO_ERR_LOG("NapiAudioSpatializationManager::Failed to retrieve audio spatialization manager napi instance.");
+        return undefinedResult;
+    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+    RegisterPersonalizedSpatializationEnabledChangeCallback(env, args, napiAudioSpatializationManager);
+    return undefinedResult;
+}
+
+napi_value NapiAudioSpatializationManager::OffPersonalizedSpatializationEnabledChangeForAnyDevice(
+    napi_env env, napi_callback_info info)
+{
+    const size_t requireArgc = ARGS_ZERO;
+    size_t argc = PARAM1;
+
+    napi_value undefinedResult = nullptr;
+    napi_get_undefined(env, &undefinedResult);
+
+    napi_value args[requireArgc + 1] = {nullptr};
+    napi_value jsThis = nullptr;
+    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("Off fail to napi_get_cb_info");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "mandatory parameters are left unspecified");
+        return undefinedResult;
+    }
+
+    napi_valuetype argsType = napi_undefined;
+    if (argc > requireArgc &&
+        (napi_typeof(env, args[PARAM0], &argsType) != napi_ok || argsType != napi_function)) {
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of callback must be function");
+        return undefinedResult;
+    }
+
+    if (argc == requireArgc) {
+        args[PARAM0] = nullptr;
+    }
+
+    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
+    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok && napiAudioSpatializationManager != nullptr, undefinedResult,
+        "Failed to retrieve napi instance.");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, undefinedResult,
+        "spatialization instance null.");
+
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+    UnregisterPersonalizedSpatializationEnabledChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
     return undefinedResult;
 }
 } // namespace AudioStandard

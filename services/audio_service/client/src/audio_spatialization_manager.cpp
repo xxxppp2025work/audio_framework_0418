@@ -132,6 +132,13 @@ int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEvent
     return AudioPolicyManager::GetInstance().RegisterAdaptiveSpatialRenderingEnabledEventListener(callback);
 }
 
+int32_t AudioSpatializationManager::RegisterPersonalizedSpatializationEnabledEventListener(
+    const std::shared_ptr<NapiPersonalizedSpatializationEnabledChangeCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterPersonalizedSpatializationEnabledEventListener(callback);
+}
+
 int32_t AudioSpatializationManager::UnregisterSpatializationEnabledEventListener()
 {
     return AudioPolicyManager::GetInstance().UnregisterSpatializationEnabledEventListener();
@@ -150,6 +157,11 @@ int32_t AudioSpatializationManager::UnregisterHeadTrackingEnabledEventListener()
 int32_t AudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledEventListener()
 {
     return AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterPersonalizedSpatializationEnabledEventListener()
+{
+    return AudioPolicyManager::GetInstance().UnregisterPersonalizedSpatializationEnabledEventListener();
 }
 
 bool AudioSpatializationManager::IsSpatializationSupported()

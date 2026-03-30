@@ -93,6 +93,23 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
 };
 
+
+class AudioPersonalizedSpatializationEnabledChangeCallback {
+public:
+    virtual ~AudioPersonalizedSpatializationEnabledChangeCallback() = default;
+
+    /**
+     * @brief AudioPersonalizedSpatializationEnabledChangeCallback will be executed
+     * when personalized spatialization enabled state changes
+     *
+     * @param deviceDescriptor audio device description.
+     * @param enabled the adaptive spatial rendering enabled state.
+     * @since 26
+     */
+    virtual void OnPersonalizedSpatializationEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
+};
+
 class HeadTrackingDataRequestedChangeCallback {
 public:
     virtual ~HeadTrackingDataRequestedChangeCallback() = default;
