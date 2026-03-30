@@ -382,6 +382,9 @@ enum AudioInputType FastAudioCaptureSource::ConvertToHDIAudioInputType(int32_t s
         case SOURCE_TYPE_CAMCORDER:
             hdiAudioInputType = AUDIO_INPUT_CAMCORDER_TYPE;
             break;
+        case SOURCE_TYPE_ONBOARD_MIC:
+            hdiAudioInputType = static_cast<AudioInputType>(AUDIO_INPUT_ONBOARD_MIC_TYPE);
+            break;
         default:
             hdiAudioInputType = AUDIO_INPUT_MIC_TYPE;
             break;

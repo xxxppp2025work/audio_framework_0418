@@ -17,6 +17,7 @@
 #include <mutex>
 #include <map>
 #include "audio_device_descriptor.h"
+#include "audio_errors.h"
 #include "audio_effect.h"
 #include "audio_policy_manager_factory.h"
 #include "iaudio_policy_interface.h"
@@ -52,6 +53,9 @@ public:
     bool IsCollaborativePlaybackOpenedOrReservedForDevice(
         const AudioDeviceDescriptor &selectedAudioDevice);
     void UpdateCollaborativeStateToHdi(bool collaborativeState);
+    int32_t SetCollaborativeCaptureEnabledForDevices(
+        const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+        const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice, bool enabled);
 private:
     AudioCollaborativeService()
         :audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager())
@@ -62,10 +66,24 @@ private:
     void RecoverCollaborativeState();
     void WriteCollaborativeStateSysEvents(std::string macAddress_, CollaborativeState state);
     void LoadCollaborationConfig();
+    int32_t OpenCollaborativeCapturePort();
+    int32_t CloseCollaborativeCapturePort();
+    int32_t SelectFallbackInputDeviceIfNeeded(const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+        const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice);
+    bool BuildOnboardMicModuleInfo(AudioModuleInfo &moduleInfo);
+    bool IsCollaborativeCaptureDevicePairValid(const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+        const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice) const;
+    bool IsExternalCollaborativeCaptureDevice(DeviceType deviceType) const;
+    std::shared_ptr<AudioDeviceDescriptor> ResolvePreferredInputDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+        const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice) const;
     bool isCollaborativePlaybackSupported_ = false;
     // same with current device in map
     bool isCollaborativeStateEnabled_ = false;
     std::string curDeviceAddress_;
+    AudioIOHandle collaborativeCaptureHandle_ = HDI_INVALID_ID;
+    uint32_t collaborativeCapturePaIndex_ = OPEN_PORT_FAILURE;
+    bool isCollaborativeCaptureEnabled_ = false;
     std::mutex collaborativeServiceMutex_;
     std::map<std::string, CollaborativeState> addressToCollaborativeEnabledMap_;
     IAudioPolicyInterface& audioPolicyManager_;

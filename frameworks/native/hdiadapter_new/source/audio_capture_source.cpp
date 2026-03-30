@@ -836,7 +836,8 @@ const std::unordered_map<std::string, AudioInputType> AudioCaptureSource::audioI
     {"AUDIO_INPUT_VOICE_TRANSCRIPTION", AUDIO_INPUT_VOICE_TRANSCRIPTION},
     {"AUDIO_INPUT_ULTRASONIC_TYPE",  AUDIO_INPUT_ULTRASONIC_TYPE},
     {"AUDIO_INPUT_RAW_AI_TYPE", AUDIO_INPUT_RAW_AI_TYPE},
-    {"AUDIO_INPUT_CAMCORDER_TYPE", AUDIO_INPUT_CAMCORDER_TYPE}
+    {"AUDIO_INPUT_CAMCORDER_TYPE", AUDIO_INPUT_CAMCORDER_TYPE},
+    {"AUDIO_INPUT_ONBOARD_MIC_TYPE", static_cast<AudioInputType>(AUDIO_INPUT_ONBOARD_MIC_TYPE)}
 };
 
 AudioInputType AudioCaptureSource::MappingAudioInputType(std::string hdiSourceType)
@@ -900,6 +901,9 @@ enum AudioInputType AudioCaptureSource::ConvertToHDIAudioInputType(int32_t sourc
             break;
         case SOURCE_TYPE_OFFLOAD_CAPTURE:
             hdiAudioInputType = AUDIO_INPUT_OFFLOAD_CAPTURE_TYPE;
+            break;
+        case SOURCE_TYPE_ONBOARD_MIC:
+            hdiAudioInputType = static_cast<AudioInputType>(AUDIO_INPUT_ONBOARD_MIC_TYPE);
             break;
         case SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT: // This configuration uses the old channel.
             hdiAudioInputType = AUDIO_INPUT_VOICE_TRANSCRIPTION;
@@ -1566,6 +1570,9 @@ enum AudioFlag AudioCaptureSource::ConvertToAudioInputRouteFlag(int32_t sourceTy
             break;
         case SOURCE_TYPE_OFFLOAD_CAPTURE:
             audioInputRouteFlag = AUDIO_INPUT_FLAG_OFFLOAD;
+            break;
+        case SOURCE_TYPE_ONBOARD_MIC:
+            audioInputRouteFlag = AUDIO_INPUT_FLAG_ONBOARD_MIC;
             break;
         default:
             audioInputRouteFlag = AUDIO_FLAG_NONE;

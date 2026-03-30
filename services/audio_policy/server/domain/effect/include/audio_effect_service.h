@@ -23,6 +23,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
+class AudioDeviceDescriptor;
+
 class AudioEffectService {
 public:
     explicit AudioEffectService();
@@ -54,6 +56,8 @@ public:
     bool GetEffectiveAppMuteHint(uint32_t streamId) const;
     void EvaluateVoipBypassByAppMuteHint(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
     void UpdateVoipBypassByAppMuteHint(bool enable);
+    int32_t SetCollaborativeCaptureEnabledForDevices(const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+        const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice, bool enabled);
 
 private:
     OriginalEffectConfig oriEffectConfig_;

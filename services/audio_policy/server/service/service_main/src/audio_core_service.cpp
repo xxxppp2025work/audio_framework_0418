@@ -141,6 +141,7 @@ const std::map<SourceType, int> NORMAL_SOURCETYPE_PRIORITY = {
     {SOURCE_TYPE_VOICE_RECOGNITION, 4},
     {SOURCE_TYPE_VOICE_TRANSCRIPTION, 4},
     {SOURCE_TYPE_MIC, 3},
+    {SOURCE_TYPE_ONBOARD_MIC, 3},
     {SOURCE_TYPE_CAMCORDER, 3},
     {SOURCE_TYPE_UNPROCESSED, 2},
     {SOURCE_TYPE_ULTRASONIC, 1},
@@ -163,13 +164,15 @@ const std::map<SourceType, AudioInputType> FWKTYPE_TO_HDITYPE_MAP = {
     { SOURCE_TYPE_UNPROCESSED, AUDIO_INPUT_RAW_TYPE },
     { SOURCE_TYPE_LIVE, AUDIO_INPUT_LIVE_TYPE },
     { SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT, AUDIO_INPUT_RAW_AI_TYPE},
+    { SOURCE_TYPE_ONBOARD_MIC, static_cast<AudioInputType>(AUDIO_INPUT_ONBOARD_MIC_TYPE)},
 };
 
 static const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_WAKEUP,
     SOURCE_TYPE_VIRTUAL_CAPTURE,
-    SOURCE_TYPE_REMOTE_CAST
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_ONBOARD_MIC
 };
 
 static uint32_t CalculateTargetBufferDurationMs(const PipeStreamPropInfo &targetInfo)
@@ -902,6 +905,10 @@ void AudioCoreService::UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescrip
 
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
         streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_WAKEUP;
+    }
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_ONBOARD_MIC) {
+        streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_ONBOARD_MIC;
+        return;
     }
     switch (streamDesc->capturerInfo_.capturerFlags) {
         case AUDIO_FLAG_MMAP:
@@ -2787,7 +2794,8 @@ bool AudioCoreService::HandleIndependentInputpipe(const std::vector<std::shared_
     uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession)
 {
     for (const auto &pipe : pipeList) {
-        if (pipe && pipe->pipeRole_ == PIPE_ROLE_INPUT && pipe->routeFlag_ == AUDIO_INPUT_FLAG_AI) {
+        if (pipe && pipe->pipeRole_ == PIPE_ROLE_INPUT &&
+            (pipe->routeFlag_ == AUDIO_INPUT_FLAG_AI || pipe->routeFlag_ == AUDIO_INPUT_FLAG_ONBOARD_MIC)) {
             AUDIO_INFO_LOG("In Independent pipe");
             return CompareIndependentxmlPriority(pipe, sessionId, runningSessionInfo, hasSession);
         }
@@ -2841,7 +2849,7 @@ bool AudioCoreService::HandleNormalInputPipes(const std::vector<std::shared_ptr<
 
         uint32_t flagMask = AUDIO_INPUT_FLAG_AI | AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP_FAST |
             AUDIO_INPUT_FLAG_WAKEUP | AUDIO_INPUT_FLAG_UNPROCESS | AUDIO_INPUT_FLAG_ULTRASONIC |
-            AUDIO_INPUT_FLAG_VOICE_RECOGNITION | AUDIO_INPUT_FLAG_RAW_AI;
+            AUDIO_INPUT_FLAG_VOICE_RECOGNITION | AUDIO_INPUT_FLAG_RAW_AI | AUDIO_INPUT_FLAG_ONBOARD_MIC;
 
         if ((pipe->routeFlag_ & flagMask) != 0) {
             continue;
@@ -2883,7 +2891,8 @@ bool AudioCoreService::FindRunningNormalSession(uint32_t sessionId, AudioStreamD
         return false;
     }
 
-    if (incommingPipe->routeFlag_ == AUDIO_INPUT_FLAG_AI) {
+    if (incommingPipe->routeFlag_ == AUDIO_INPUT_FLAG_AI ||
+        incommingPipe->routeFlag_ == AUDIO_INPUT_FLAG_ONBOARD_MIC) {
         return HandleIndependentInputpipe(pipeList, sessionId, runningSessionInfo, hasSession);
     }
 
