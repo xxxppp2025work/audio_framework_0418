@@ -253,9 +253,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaDefaul
     std::shared_ptr<AudioDeviceSimpleDescriptor> simpleDesc = nullptr;
 
     if (routerInfra.GetStreamStreamUsage(uid, streamId) != StreamUsage::STREAM_USAGE_INVALID) {
-        int32_t highestPriorityUid = routerInfra.GetHighestOutputPriorityApp();
-        simpleDesc = routerInfra.GetFirstRunningStreamDefaultDevice(highestPriorityUid,
-            SelectDeviceType::MEDIA_OUTPUT);
+        simpleDesc = routerInfra.GetLatestStreamSelectDevice(SelectDeviceType::MEDIA_OUTPUT);
     } else {
         simpleDesc = routerInfra.GetStreamDefaultDevice(uid, streamId, SelectDeviceType::MEDIA_OUTPUT);
     }
@@ -269,9 +267,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaDefaul
     AudioRouterInfra::GetInstance().Lock();
     auto &routerInfra = AudioRouterInfra::GetInstance();
 
-    int32_t highestPriorityUid = routerInfra.GetHighestOutputPriorityApp();
-    auto simpleDesc = routerInfra.GetFirstRunningStreamDefaultDevice(highestPriorityUid,
-        SelectDeviceType::MEDIA_OUTPUT);
+    auto simpleDesc = routerInfra.GetLatestStreamSelectDevice(SelectDeviceType::MEDIA_OUTPUT);
 
     AudioRouterInfra::GetInstance().Unlock();
     return ConvertSimpleToDevice(simpleDesc);

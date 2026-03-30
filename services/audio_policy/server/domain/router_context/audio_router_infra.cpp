@@ -377,7 +377,7 @@ void AudioRouterInfra::UpdateInputStreamState(int32_t uid, uint32_t streamId,
 }
 
 void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
-    StreamUsage streamUsage, RendererState state)
+    StreamUsage streamUsage, RendererState state, bool updatePriority)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
@@ -389,7 +389,9 @@ void AudioRouterInfra::UpdateOutputStreamState(int32_t uid, uint32_t streamId,
     auto &appContext = it->second;
     if (state == RendererState::RENDERER_RUNNING) {
         appContext->outputStreams_[streamId] = streamUsage;
-        AdjustOutputPriority(uid, true, appContext->isForeground_, false);
+        if (updatePriority) {
+            AdjustOutputPriority(uid, true, appContext->isForeground_, false);
+        }
     } else if (state == RendererState::RENDERER_STOPPED || state == RendererState::RENDERER_PAUSED) {
         appContext->outputStreams_.erase(streamId);
     } else if (state == RendererState::RENDERER_RELEASED) {
@@ -492,7 +494,7 @@ std::vector<SourceType> AudioRouterInfra::GetAppRunningSourceTypesNoLock(int32_t
     return sourceTypes;
 }
 
-std::vector<SourceType> AudioRouterInfra::GetAppRunningStreamUsages(int32_t uid)
+std::vector<StreamUsage> AudioRouterInfra::GetAppRunningStreamUsages(int32_t uid)
 {
     if (uid == INVALID_UID) {
         return {};
@@ -707,6 +709,44 @@ std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetFirstRunningSt
             if (appContext->outputStreams_.find(streamId) != appContext->outputStreams_.end()) {
                 return device;
             }
+        }
+    }
+    return GetFirstRunningStreamDefaultDeviceNoLock(uid, type);
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetFirstRunningStreamDefaultDeviceNoLock(
+    int32_t uid, SelectDeviceType type)
+{
+    auto it = appContexts_.find(uid);
+    if (it == appContexts_.end()) {
+        return nullptr;
+    }
+
+    auto& appContext = it->second;
+    if (type == SelectDeviceType::MEDIA_OUTPUT) {
+        for (const auto& [streamId, device] : appContext->mediaDefaultDevices_) {
+            if (appContext->outputStreams_.find(streamId) != appContext->outputStreams_.end()) {
+                return device;
+            }
+        }
+    } else if (type == SelectDeviceType::CALL_OUTPUT) {
+        for (const auto& [streamId, device] : appContext->callDefaultDevices_) {
+            if (appContext->outputStreams_.find(streamId) != appContext->outputStreams_.end()) {
+                return device;
+            }
+        }
+    }
+    return nullptr;
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetLatestStreamSelectDevice(SelectDeviceType type)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+
+    for (const audo &uid : outputPriorityList_) {
+        auto simpleDesc = GetFirstRunningStreamDefaultDeviceNoLock(uid, type);
+        if (simpleDesc != nullptr) {
+            return simpleDesc;
         }
     }
     return nullptr;

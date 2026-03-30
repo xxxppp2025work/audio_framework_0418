@@ -206,12 +206,12 @@ int32_t AudioRouterSelectStrategy::UpdateDefaultOutputDevice(DeviceType deviceTy
     uint32_t streamId, StreamUsage streamUsage)
 {
     AUDIO_INFO_LOG("stream %{public}u with usage %{public}d selects output device %{public}d",
-        sessionID, streamUsage, deviceType);
+        streamId, streamUsage, deviceType);
 
     auto setDev = AudioDeviceManager::GetAudioDeviceManager().GetBuiltinOutpuDevice(deviceType);
     if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {
         auto before = GetMediaDefaulOutputDevice(uid, streamId);
-        UpdateMediaDefaultOutputDevice(uid, streamId, dev);
+        UpdateMediaDefaultOutputDevice(uid, streamId, setDev);
         auto after = GetMediaDefaulOutputDevice(uid, streamId);
         if (!IsSameDeviceDeviceDescriptor(before, after)) {
             AUDIO_WARNING_LOG("media default output device change");
@@ -221,7 +221,7 @@ int32_t AudioRouterSelectStrategy::UpdateDefaultOutputDevice(DeviceType deviceTy
         streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
         streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
         auto before = GetCallDefaultOutputDevice(uid, streamId);
-        UpdateCallDefaultOutputDevice(uid, streamId, dev);
+        UpdateCallDefaultOutputDevice(uid, streamId, setDev);
         auto after = GetCallDefaultOutputDevice(uid, streamId);
         if (!IsSameDeviceDeviceDescriptor(before, after)) {
             AUDIO_WARNING_LOG("call default output device change");
@@ -450,7 +450,7 @@ bool AudioRouterSelectStrategy::IsSameDeviceDeviceDescriptor(
     if (desc1 == nullptr && desc2 == nullptr) {
         return true;
     } else if (desc1 != nullptr && desc2 != nullptr) {
-        return desc1.IsSameDeviceDescPtr(desc2);
+        return desc1->IsSameDeviceDescPtr(desc2);
     }
     return false;
 }

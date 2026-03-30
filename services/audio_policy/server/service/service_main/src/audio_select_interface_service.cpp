@@ -22,10 +22,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-AudioSelectInterfaceService::AudioSelectInterfaceService()
-{
-}
-
 int32_t AudioSelectInterfaceService::SetDeviceActive(DeviceType deviceType, bool active,
     const std::string &address, const int32_t uid)
 {
@@ -69,11 +65,10 @@ int32_t AudioSelectInterfaceService::SetSessionDefaultOutputDevice(const int32_t
     return SUCCESS;
 }
 
-int32_t AudioSelectInterfaceService::SetDefaultOutputDevice(
-    const DeviceType deviceType, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
-    bool skipForce)
+int32_t AudioSelectInterfaceService::SetDefaultOutputDevice(const DeviceType deviceType,
+    const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning, bool skipForce)
 {
-    auto &pipeManager = AudioPipeManager::GetPipeManager();
+    auto pipeManager = AudioPipeManager::GetPipeManager();
     CHECK_AND_RETURN_RET_LOG(pipeManager->GetHasEarpiece(), ERR_NOT_SUPPORTED, "the device has no earpiece");
     CHECK_AND_RETURN_RET_LOG(pipeManager->GetStreamDescById(sessionID) != nullptr, ERR_NOT_SUPPORTED,
         "sessionId is not exist");
@@ -90,21 +85,29 @@ int32_t AudioSelectInterfaceService::SetDefaultOutputDevice(
     auto &streamCollector = AudioStreamCollector::GetAudioStreamCollector();
     streamCollector.GetCurrentRendererChangeInfos(audioRendererChangeInfos);
     bool forceFetch = false;
+    int32_t clientUid = INVALID_UID;
     for (auto &changeInfo : audioRendererChangeInfos) {
-        if (changeInfo->sessionId == static_cast<int32_t>(sessionID) &&
-            (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        if (changeInfo->sessionId == static_cast<int32_t>(sessionID)) {
+            continue;
+        }
+        if (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
                 changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-                changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION)) {
+                changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
             CHECK_AND_CONTINUE(!skipForce);
             AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
                 std::make_shared<AudioDeviceDescriptor>(), changeInfo->clientUID, "SetDefaultOutputDevice");
             forceFetch = true;
         }
+        clientUid = changeInfo->clientUID;
+        break;
+    }
+    if (clientUid == INVALID_UID) {
+        return SUCCESS;
     }
 
     int32_t ret = SUCCESS;
     if (isRunning) {
-        ret = AudioRouterSelectStrategy::GetInstance().UpdateDefaultOutputDevice(deviceType, changeInfo->clientUID,
+        ret = AudioRouterSelectStrategy::GetInstance().UpdateDefaultOutputDevice(deviceType, clientUid,
             sessionID, streamUsage);
     }
     if (ret == NEED_TO_FETCH || forceFetch) {

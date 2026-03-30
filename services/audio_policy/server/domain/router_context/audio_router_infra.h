@@ -57,6 +57,7 @@ public:
         SelectDeviceType type);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetFirstRunningStreamDefaultDevice(
         int32_t uid, SelectDeviceType type);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetLatestStreamSelectDevice(SelectDeviceType type);
     void ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
 
     void UpdatePreferredInputCategory(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
@@ -79,13 +80,14 @@ public:
     std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> GetCurrentInputDevice(int32_t uid);
 
     void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, CapturerState state);
-    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, RendererState state);
+    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage,
+        RendererState state, bool updatePriority = true);
 
     int32_t GetHighestInputPriorityApp();
     int32_t GetHighestOutputPriorityApp();
     bool HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes);
     std::vector<SourceType> GetAppRunningSourceTypes(int32_t uid);
-    std::vector<SourceType> GetAppRunningStreamUsages(int32_t uid);
+    std::vector<StreamUsage> GetAppRunningStreamUsages(int32_t uid);
     SourceType GetStreamSourceType(int32_t uid, uint32_t streamId);
     StreamUsage GetStreamStreamUsage(int32_t uid, uint32_t streamId);
 
@@ -110,6 +112,8 @@ private:
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     void ClearAllAppSelectDevice(SelectDeviceType type,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetFirstRunningStreamDefaultDeviceNoLock(
+        int32_t uid, SelectDeviceType type);
     void AdjustInputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
     void AdjustOutputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
     bool HasRunningInputStream(int32_t uid);

@@ -1077,7 +1077,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
             .activeSelectedDevice_ = audioStateManager_.GetPreferredRecordCaptureDevice()};
         // [Capturer NOTE 1.1] UpdateType::START_CLIENT may change device.
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::START_CLIENT, info);
-        AudioRouterInfra().GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, CapturerState::CAPTURER_RUNNING);
         FetchInputDeviceAndRoute("StartClient");
         // [Capturer NOTE 1.2] After the FetchInputDeviceAndRoute, device may change:
@@ -1109,11 +1109,11 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
 void AudioCoreService::FetchDeviceForSessionUseDefault(
     uint32_t sessionId, std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
-    AudioRouterInfra().GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+    AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
         streamDesc->rendererInfo_.streamUsage, RendererState::RENDERER_RUNNING);
     // A stream set default device special case
     
-    if (AudioRouterSelectStrategy.GetInstance().IsStreamSetDefaultOutputDevice(GetRealUid(streamDesc),
+    if (AudioRouterSelectStrategy::GetInstance().IsStreamSetDefaultOutputDevice(GetRealUid(streamDesc),
         sessionId)) {
         std::vector<std::shared_ptr<AudioStreamDescriptor>> outputDescs = pipeManager_->GetAllOutputStreamDescs();
         FetchOutputDevicesForDescs(streamDesc, outputDescs);
@@ -1130,10 +1130,10 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
-        AudioRouterInfra().GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, CapturerState::CAPTURER_PAUSED);
     } else if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
-        AudioRouterInfra().GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->rendererInfo_.streamUsage, RendererState::RENDERER_PAUSED);
     }
     ForceRemoveSleStreamType(streamDesc);
@@ -1153,10 +1153,10 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
-        AudioRouterInfra().GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, CapturerState::CAPTURER_STOPPED);
     } else if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
-        AudioRouterInfra().GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->rendererInfo_.streamUsage, RendererState::RENDERER_STOPPED);
     }
     ForceRemoveSleStreamType(streamDesc);
@@ -1179,10 +1179,10 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::RELEASE_CLIENT, info);
-        AudioRouterInfra().GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, CapturerState::CAPTURER_RELEASED);
     } else if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
-        AudioRouterInfra().GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->rendererInfo_.streamUsage, RendererState::RENDERER_RELEASED);
     }
     ForceRemoveSleStreamType(streamDesc);
@@ -1376,8 +1376,8 @@ int32_t AudioCoreService::GetSessionDefaultOutputDevice(const int32_t callerPid,
     return SUCCESS;
 }
 
-int32_t AudioCoreService::SetSessionDefaultOutputDevice(
-    const int32_t callerPid, const DeviceType &deviceType, bool skipForce)
+int32_t AudioCoreService::SetSessionDefaultOutputDevice(const int32_t callerPid,
+    const DeviceType &deviceType, bool skipForce, int32_t callerUid)
 {
     vector<uint32_t> sessionIDList = pipeManager_->GetStreamIdsByPid(callerPid);
     CHECK_AND_RETURN_RET_LOG(pipeManager_->GetHasEarpiece(), ERR_NOT_SUPPORTED,
@@ -1404,7 +1404,7 @@ int32_t AudioCoreService::SetSessionDefaultOutputDevice(
             forceFetch = true;
         }
     }
-    return audioSessionService_.SetSessionDefaultOutputDevice(callerPid, deviceType, forceFetch);
+    return audioSessionService_.SetSessionDefaultOutputDevice(callerPid, deviceType, forceFetch, callerUid);
 }
 
 bool AudioCoreService::GetVolumeGroupInfos(std::vector<sptr<VolumeGroupInfo>> &infos)

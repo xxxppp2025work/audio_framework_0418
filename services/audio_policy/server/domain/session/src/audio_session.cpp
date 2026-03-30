@@ -21,6 +21,7 @@
 #include "audio_errors.h"
 #include "audio_session_state_monitor.h"
 #include "audio_router_select_strategy.h"
+#include "audio_router_infra.h"
 #include "audio_stream_descriptor.h"
 #include "audio_active_device.h"
 #include "audio_device_common.h"
@@ -35,8 +36,10 @@ static constexpr time_t AUDIO_SESSION_TIME_OUT_DURATION_S = 60; // Audio session
 static constexpr time_t AUDIO_SESSION_SCENE_TIME_OUT_DURATION_S = 10; // Audio sessionV2 timeout duration : 10 seconds
 
 AudioSession::AudioSession(const int32_t callerPid, const AudioSessionStrategy &strategy,
-                           AudioSessionStateMonitor &audioSessionStateMonitor)
+                           AudioSessionStateMonitor &audioSessionStateMonitor,
+                           int32_t callerUid)
     : callerPid_(callerPid),
+      callerUid_(callerUid),
       strategy_(strategy),
       audioSessionStateMonitor_(audioSessionStateMonitor),
       pipeManager_(AudioPipeManager::GetPipeManager()),
@@ -219,6 +222,8 @@ void AudioSession::UpdateVoipStreamsDefaultOutputDevice()
     for (auto interrupt : streamsInSession_) {
         UpdateSingleVoipStreamDefaultOutputDevice(interrupt);
     }
+    AudioRouterInfra::GetInstance().UpdateOutputStreamState(callerUid_, fakeStreamId_,
+        GetStreamUsageInner(), RendererState::RENDERER_STOPPED, false);
 }
 
 int32_t AudioSession::Deactivate()
@@ -296,6 +301,16 @@ int32_t AudioSession::EnableDefaultDevice(bool forceFetch)
 {
     if (!IsSessionDefaultDeviceEnabled()) {
         return SUCCESS;
+    }
+
+    AudioRouterInfra::GetInstance().UpdateOutputStreamState(callerUid_, fakeStreamId_,
+        GetStreamUsageInner(), RendererState::RENDERER_RUNNING, false);
+    int32_t ret = AudioRouterSelectStrategy::GetInstance().UpdateDefaultOutputDevice(
+        defaultDeviceType_, callerUid_, fakeStreamId_, GetStreamUsageInner());
+    AUDIO_INFO_LOG("enable default output device for session %d, ret is %d", fakeStreamId_, ret);
+    if (ret == NEED_TO_FETCH || forceFetch) {
+        needToFetch_ = true;
+        ret = SUCCESS;
     }
 
     if (EnableVoipStreamsDefaultOutputDevice() == SUCCESS) {
