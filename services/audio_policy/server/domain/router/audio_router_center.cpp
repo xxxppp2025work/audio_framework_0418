@@ -441,7 +441,6 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchRecordCaptureDevice(So
         }
         if (desc->deviceType_ != DEVICE_TYPE_NONE) {
             if (router->CheckConflict(desc, router->GetRouterType())) {
-                AUDIO_INFO_LOG("Record capture device conflict detected, skip router %{public}d", router->GetRouterType());
                 continue;
             }
             routerType = router->GetRouterType();
