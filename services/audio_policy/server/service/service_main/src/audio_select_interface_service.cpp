@@ -45,12 +45,23 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
 int32_t AudioSelectInterfaceService::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc)
 {
+    if (audioCapturerFilter->capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AudioRouterSelectStrategy::GetInstance().SetCallInputDevice(
+            audioCapturerFilter->uid, INVALID_STREAM_ID, selectedDesc)
+    } else {
+        AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(
+            audioCapturerFilter->uid, INVALID_STREAM_ID, selectedDesc);
+    }
     return SUCCESS;
 }
 
 int32_t AudioSelectInterfaceService::SelectInputDeviceByUid(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
     int32_t uid)
 {
+    AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(uid, INVALID_STREAM_ID, deviceDesc);
+    auto coreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    coreService->FetchInputDeviceAndRoute("SelectInputDeviceByUid");
     return SUCCESS;
 }
 
