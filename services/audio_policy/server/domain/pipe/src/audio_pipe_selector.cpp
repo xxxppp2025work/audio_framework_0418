@@ -564,7 +564,9 @@ AudioPipeType AudioPipeSelector::GetInputNormalPipeType(uint32_t flag)
     } else if (flag & AUDIO_INPUT_FLAG_VOICE_RECOGNITION) {
         return PIPE_TYPE_IN_NORMAL_VOICE_RECOGNITION;
     } else if (flag & AUDIO_INPUT_FLAG_RAW_AI) {
-            return PIPE_TYPE_IN_NORMAL_RAW_AI;
+        return PIPE_TYPE_IN_NORMAL_RAW_AI;
+    } else if (flag & AUDIO_INPUT_FLAG_ONBOARD_MIC) {
+        return PIPE_TYPE_IN_NORMAL_ONBOARD_MIC;
     } else {
         return PIPE_TYPE_IN_NORMAL;
     }

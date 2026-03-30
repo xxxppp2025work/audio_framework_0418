@@ -15,10 +15,17 @@
 #ifndef LOG_TAG
 #define LOG_TAG "AudioCollaborativeService"
 #endif
+#include <array>
 #include <cstring>
+#include <unordered_set>
+#include "ipc_skeleton.h"
 #include "audio_collaborative_service.h"
 #include "media_monitor_manager.h"
 #include "audio_core_service.h"
+#include "audio_active_device.h"
+#include "audio_connected_device.h"
+#include "audio_pipe_manager.h"
+#include "audio_stream_enum.h"
 #include "manager/hdi_adapter_manager.h"
 
 #undef LOG_DOMAIN
@@ -31,6 +38,9 @@ const int ADDRESS_STR_LEN = 17;
 const int START_POS = 6;
 const int END_POS = 13;
 static constexpr int32_t SET_COLLABORATIVE_PLAYBACK_ENABLED_FOR_DEVICE_TIMEOUT = 15;
+static constexpr int32_t COLLABORATIVE_CAPTURE_SAMPLE_RATE = 48000;
+static constexpr int32_t COLLABORATIVE_CAPTURE_CHANNELS = 2;
+static constexpr int32_t COLLABORATIVE_CAPTURE_SELECT_UID = 1041;
 
 static std::string GetEncryptAddr(const std::string &addr)
 {
@@ -145,6 +155,207 @@ int32_t AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice(
     return SUCCESS;
 }
 
+bool AudioCollaborativeService::IsExternalCollaborativeCaptureDevice(DeviceType deviceType) const
+{
+    static const std::unordered_set<DeviceType> externalInputTypes = {
+        DEVICE_TYPE_WIRED_HEADSET,
+        DEVICE_TYPE_USB_HEADSET,
+        DEVICE_TYPE_USB_ARM_HEADSET,
+        DEVICE_TYPE_BLUETOOTH_SCO,
+        DEVICE_TYPE_BLUETOOTH_A2DP_IN,
+        DEVICE_TYPE_ACCESSORY,
+        DEVICE_TYPE_DP,
+        DEVICE_TYPE_LINE_DIGITAL,
+        DEVICE_TYPE_WIRED_MICIN
+    };
+    return externalInputTypes.count(deviceType) > 0;
+}
+
+bool AudioCollaborativeService::IsCollaborativeCaptureDevicePairValid(
+    const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice) const
+{
+    CHECK_AND_RETURN_RET(primaryDevice != nullptr && collaborativeDevice != nullptr, false);
+    const DeviceType primaryType = primaryDevice->deviceType_;
+    const DeviceType collaborativeType = collaborativeDevice->deviceType_;
+    const bool hasOnboardMic = (primaryType == DEVICE_TYPE_MIC) || (collaborativeType == DEVICE_TYPE_MIC);
+    CHECK_AND_RETURN_RET(hasOnboardMic, false);
+
+    const DeviceType externalType = primaryType == DEVICE_TYPE_MIC ? collaborativeType : primaryType;
+    return IsExternalCollaborativeCaptureDevice(externalType);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioCollaborativeService::ResolvePreferredInputDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice) const
+{
+    AudioConnectedDevice &connectedDevice = AudioConnectedDevice::GetInstance();
+    const std::array<std::shared_ptr<AudioDeviceDescriptor>, 2> requestedDevices = {primaryDevice, collaborativeDevice};
+    for (const auto &device : requestedDevices) {
+        if (device == nullptr || !IsExternalCollaborativeCaptureDevice(device->deviceType_)) {
+            continue;
+        }
+        auto desc = connectedDevice.CheckExistInputDevice(device->deviceType_);
+        if (desc != nullptr) {
+            return desc;
+        }
+    }
+
+    static const std::array<DeviceType, 9> fallbackPriority = {
+        DEVICE_TYPE_USB_ARM_HEADSET,
+        DEVICE_TYPE_USB_HEADSET,
+        DEVICE_TYPE_WIRED_HEADSET,
+        DEVICE_TYPE_BLUETOOTH_SCO,
+        DEVICE_TYPE_BLUETOOTH_A2DP_IN,
+        DEVICE_TYPE_ACCESSORY,
+        DEVICE_TYPE_DP,
+        DEVICE_TYPE_LINE_DIGITAL,
+        DEVICE_TYPE_WIRED_MICIN
+    };
+    for (const auto deviceType : fallbackPriority) {
+        auto desc = connectedDevice.CheckExistInputDevice(deviceType);
+        if (desc != nullptr) {
+            return desc;
+        }
+    }
+    return nullptr;
+}
+
+int32_t AudioCollaborativeService::SelectFallbackInputDeviceIfNeeded(
+    const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice)
+{
+    int32_t callerUid = IPCSkeleton::GetCallingUid();
+    if (callerUid <= 0) {
+        callerUid = COLLABORATIVE_CAPTURE_SELECT_UID;
+    }
+    AudioActiveDevice &activeDevice = AudioActiveDevice::GetInstance();
+    AudioDeviceDescriptor currentInput = activeDevice.GetCurrentInputDevice(callerUid);
+    if (currentInput.deviceType_ == DEVICE_TYPE_NONE) {
+        currentInput = activeDevice.GetCurrentInputDevice();
+    }
+    if (currentInput.deviceType_ != DEVICE_TYPE_MIC) {
+        return SUCCESS;
+    }
+
+    auto targetInputDevice = ResolvePreferredInputDevice(primaryDevice, collaborativeDevice);
+    CHECK_AND_RETURN_RET_LOG(targetInputDevice != nullptr, ERR_INVALID_PARAM,
+        "no headset-like input device available to switch from onboard mic");
+    CHECK_AND_RETURN_RET_LOG(AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr, ERR_OPERATION_FAILED, "core service nullptr");
+
+    AUDIO_INFO_LOG("current input is onboard mic, switch to deviceType:%{public}d before opening collaborative "
+        "capture path", targetInputDevice->deviceType_);
+    return AudioCoreService::GetCoreService()->GetEventEntry()->SelectInputDeviceByUid(
+        targetInputDevice, callerUid);
+}
+
+bool AudioCollaborativeService::BuildOnboardMicModuleInfo(AudioModuleInfo &moduleInfo)
+{
+    std::shared_ptr<AudioPipeManager> pipeManager = AudioPipeManager::GetPipeManager();
+    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, false, "pipeManager is null");
+
+    std::list<AudioModuleInfo> moduleInfoList;
+    CHECK_AND_RETURN_RET_LOG(pipeManager->GetModuleListByType(ClassType::TYPE_PRIMARY, moduleInfoList), false,
+        "can not get primary module list");
+
+    bool hasSource = false;
+    for (const auto &candidate : moduleInfoList) {
+        if (candidate.role != ROLE_SOURCE) {
+            continue;
+        }
+        moduleInfo = candidate;
+        hasSource = true;
+        if (candidate.name == PRIMARY_MIC) {
+            break;
+        }
+    }
+    CHECK_AND_RETURN_RET_LOG(hasSource, false, "can not find primary source module");
+
+    moduleInfo.name = PRIMARY_ONBOARD_MIC;
+    moduleInfo.networkId = LOCAL_NETWORK_ID;
+    moduleInfo.deviceType = std::to_string(DEVICE_TYPE_MIC);
+    moduleInfo.sourceType = std::to_string(SOURCE_TYPE_ONBOARD_MIC);
+    moduleInfo.routeFlag = AUDIO_INPUT_FLAG_ONBOARD_MIC;
+    moduleInfo.rate = std::to_string(COLLABORATIVE_CAPTURE_SAMPLE_RATE);
+    moduleInfo.channels = std::to_string(COLLABORATIVE_CAPTURE_CHANNELS);
+    moduleInfo.channelLayout = std::to_string(CH_LAYOUT_STEREO);
+    moduleInfo.ecType.clear();
+    moduleInfo.ecAdapter.clear();
+    moduleInfo.ecSamplingRate.clear();
+    moduleInfo.ecFormat.clear();
+    moduleInfo.ecChannels.clear();
+    moduleInfo.openMicRef.clear();
+    moduleInfo.micRefRate.clear();
+    moduleInfo.micRefFormat.clear();
+    moduleInfo.micRefChannels.clear();
+    moduleInfo.micInRate.clear();
+    moduleInfo.micInFormat.clear();
+    moduleInfo.micInChannels.clear();
+    return true;
+}
+
+int32_t AudioCollaborativeService::OpenCollaborativeCapturePort()
+{
+    {
+        std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+        if (collaborativeCaptureHandle_ != HDI_INVALID_ID) {
+            isCollaborativeCaptureEnabled_ = true;
+            return SUCCESS;
+        }
+    }
+
+    AudioModuleInfo moduleInfo;
+    CHECK_AND_RETURN_RET_LOG(BuildOnboardMicModuleInfo(moduleInfo), ERR_OPERATION_FAILED,
+        "build onboard mic module info failed");
+
+    uint32_t paIndex = OPEN_PORT_FAILURE;
+    AudioIOHandle ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
+    CHECK_AND_RETURN_RET_LOG(ioHandle != HDI_INVALID_ID && paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
+        "open collaborative capture port failed, ioHandle:%{public}u paIndex:%{public}u", ioHandle, paIndex);
+
+    std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+    collaborativeCaptureHandle_ = ioHandle;
+    collaborativeCapturePaIndex_ = paIndex;
+    isCollaborativeCaptureEnabled_ = true;
+    AUDIO_INFO_LOG("collaborative capture port opened, ioHandle:%{public}u paIndex:%{public}u",
+        collaborativeCaptureHandle_, collaborativeCapturePaIndex_);
+    return SUCCESS;
+}
+
+int32_t AudioCollaborativeService::CloseCollaborativeCapturePort()
+{
+    AudioIOHandle ioHandle = HDI_INVALID_ID;
+    uint32_t paIndex = OPEN_PORT_FAILURE;
+    {
+        std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
+        isCollaborativeCaptureEnabled_ = false;
+        if (collaborativeCaptureHandle_ == HDI_INVALID_ID) {
+            return SUCCESS;
+        }
+        ioHandle = collaborativeCaptureHandle_;
+        paIndex = collaborativeCapturePaIndex_;
+        collaborativeCaptureHandle_ = HDI_INVALID_ID;
+        collaborativeCapturePaIndex_ = OPEN_PORT_FAILURE;
+    }
+    AUDIO_INFO_LOG("close collaborative capture port, ioHandle:%{public}u paIndex:%{public}u", ioHandle, paIndex);
+    return audioPolicyManager_.CloseAudioPort(ioHandle, paIndex);
+}
+
+int32_t AudioCollaborativeService::SetCollaborativeCaptureEnabledForDevices(
+    const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice, bool enabled)
+{
+    if (!enabled) {
+        return CloseCollaborativeCapturePort();
+    }
+    CHECK_AND_RETURN_RET_LOG(IsCollaborativeCaptureDevicePairValid(primaryDevice, collaborativeDevice),
+        ERR_INVALID_PARAM, "invalid collaborative capture device pair");
+    int32_t switchResult = SelectFallbackInputDeviceIfNeeded(primaryDevice, collaborativeDevice);
+    CHECK_AND_RETURN_RET_LOG(switchResult == SUCCESS, switchResult, "switch input device failed");
+    return OpenCollaborativeCapturePort();
+}
+
 bool AudioCollaborativeService::IsCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
@@ -218,6 +429,7 @@ void AudioCollaborativeService::RecoverCollaborativeState()
 
 AudioCollaborativeService::~AudioCollaborativeService()
 {
+    (void)CloseCollaborativeCapturePort();
     AUDIO_ERR_LOG("~AudioCollaborativeService");
 }
 

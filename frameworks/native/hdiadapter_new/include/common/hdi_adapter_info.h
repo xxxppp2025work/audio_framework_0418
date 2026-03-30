@@ -64,6 +64,7 @@ enum HdiIdType : uint32_t {
 #define HDI_ID_INFO_VOICE_RECOGNITION "voice_recognition"
 #define HDI_ID_INFO_DP_FAST "dp_fast"
 #define HDI_ID_INFO_RAW_AI "raw_ai"
+#define HDI_ID_INFO_ONBOARD_MIC "onboard_mic"
 
 // device manager
 enum HdiDeviceManagerType : uint32_t {

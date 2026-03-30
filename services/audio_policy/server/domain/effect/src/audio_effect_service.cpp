@@ -21,6 +21,7 @@
 
 #include "audio_device_type.h"
 #include "audio_effect_map.h"
+#include "audio_collaborative_service.h"
 #include "i_hpae_manager.h"
 
 namespace OHOS {
@@ -919,6 +920,14 @@ void AudioEffectService::UpdateVoipByAppMuteHintLocked(bool enable, uint32_t tri
     }
     HPAE::IHpaeManager::GetHpaeManager().SetAppsEnhanceMuteState(lastVoipBypassTriggerSessionId_, enable);
     AUDIO_INFO_LOG("voip bypass trigger by app-configured mute hint, enable:%{public}d", enable);
+}
+
+int32_t AudioEffectService::SetCollaborativeCaptureEnabledForDevices(
+    const std::shared_ptr<AudioDeviceDescriptor> &primaryDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &collaborativeDevice, bool enabled)
+{
+    return AudioCollaborativeService::GetAudioCollaborativeService().SetCollaborativeCaptureEnabledForDevices(
+        primaryDevice, collaborativeDevice, enabled);
 }
 } // namespace AudioStandard
 } // namespace OHOS
