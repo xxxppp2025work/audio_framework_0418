@@ -1,31 +1,4 @@
 
-需要新增下面这个对外的DFX的接口，包含capi和arkts api，如下所示是接口的capi和arkts api的实现方式,整体逻辑就是应用调用OH_AudioDFXManager_ShowXXXXXX接口，可以从captureinclient层或者到capturerinserver层拿到对应的录音数据，应用可以拿来使用，captureinclient和capturerinserver新增getcapturexxx接口作为传输的桥梁 ，可以用来获取从音频流id AudioCapture获取(streamID) 音频采集器信息获取(音源类型) 从AudioCapture获取(AudioCaptureInfo) 音频采集器流信息(采样率、通道数、采样格式、编码格式、声道布局) 从AudioCapture获取(AudioStreamInfo) 获取采集器缓冲区大小 从AudioCapture获取(bufferSize)的信息，帮我把这个接口的整体实现做一下
-OH_AudioCommon_Result OH_AudioDFXManager_ShowXXXXXX(OH_AudioXXX *dfxManager, OH_AudioXXX* capturer, int fd);
-/**
- * @brief Show AudioSessionManager Runtime Snapshot
- *
- * @param dfxManager {@link OH_AudioDFXManager} handle provided by {@link OH_AudioDFXManager_GetInstance}.
- * @param session is a pointer. Pointer to the AudioSessionManager whose runtime snapshot needs to be displayed.
- * @param fd is a file handle, indicates the location where the snapshot information is stored.
- *     If the fd is less than 0, the snapshot information is stored in the pipeline log. 
- *     Otherwise, the snapshot is stored in the file pointed to by the fd handle.
- * @return
- *     {@link #AUDIOCOMMON_RESULT_SUCCESS} if execution succeeds
- *     {@link #AUDIOCOMMON_RESULT_ERROR_SYSTEM} system process error occurs
- * @since 26.0.0
- 
- 
-  /**
-     * Show AudioCapturer Runtime Snapshot
-     * @param { Audioxxxs } capturer - capturer is a pointer. Pointer to the AudioCapturer whose runtime snapshot needs to be displayed.
-     * @param { int } fd - fd is a file handle, indicates the location where the snapshot information is stored.
-     * If the fd is less than 0, the snapshot information is stored in the pipeline log. 
-     * Otherwise, the snapshot is stored in the file pointed to by the fd handle.
-     * @syscap SystemCapability.Multimedia.Audio.Core
-     * @systemapi
-     * @since 26.0.0 dynamic&static
-     */
-    ShowXXXXXX(capturer: Audioxxxx fd: int): void;
 
 
 
