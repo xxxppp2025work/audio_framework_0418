@@ -81,4 +81,3 @@ export const OH_AudioConverter_Create: (inputFormat: {
 export const OH_AudioConverter_SetInputCallback: (converter: number, callback: Function, userData: number) => number;
 export const OH_AudioConverter_Process: (converter: number) => ArrayBuffer;
 export const OH_AudioConverter_Destroy: (converter: number) => void;
-export const saveConverterFile: () => ArrayBuffer;
