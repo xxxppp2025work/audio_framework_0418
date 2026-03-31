@@ -775,6 +775,51 @@ void AudioRouterInfra::ClearStreamSelectDevice(const std::shared_ptr<AudioDevice
     }
 }
 
+void AudioRouterInfra::SetInputDevice(uint32_t sessionId, DeviceType deviceType)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    selectedInputDevices_[sessionId] = deviceType;
+}
+
+DeviceType AudioRouterInfra::GetSelectedInputDevice(uint32_t sessionId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    auto it = selectedInputDevices_.find(sessionId);
+    if (it == selectedInputDevices_.end()) {
+        return DEVICE_TYPE_NONE;
+    }
+    return it->second;
+}
+
+void AudioRouterInfra::RemoveSelectedInputDevice(uint32_t sessionId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    selectedInputDevices_.erase(sessionId);
+}
+
+void AudioRouterInfra::SetPreferredInputDevice(uint32_t sessionId,
+    const std::shared_ptr<AudioDeviceSimpleDescriptor> &device)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    preferredInputDevices_[sessionId] = device;
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetPreferredInputDevice(uint32_t sessionId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    auto it = preferredInputDevices_.find(sessionId);
+    if (it == preferredInputDevices_.end()) {
+        return nullptr;
+    }
+    return it->second;
+}
+
+void AudioRouterInfra::RemovePreferredInputDevice(uint32_t sessionId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    preferredInputDevices_.erase(sessionId);
+}
+
 int64_t AudioRouterInfra::GetCurrentTimeMs() const
 {
     constexpr int32_t msPerS = 1000;

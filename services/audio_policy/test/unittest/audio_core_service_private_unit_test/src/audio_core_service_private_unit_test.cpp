@@ -18,6 +18,7 @@
 #include "audio_utils.h"
 #include "mock_audio_arm_device_behavior.h"
 #include "audio_device_factory.h"
+#include "audio_router_select_strategy.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -1815,15 +1816,15 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_121, TestSize.Leve
     std::shared_ptr<AudioDeviceDescriptor> device;
 
     for (const auto &sessionID : sessionIDSet) {
-        audioCoreService->audioDeviceManager_.SetInputDevice(DEVICE_TYPE_MIC, sessionID, SOURCE_TYPE_MIC, 1);
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
+        AudioRouterSelectStrategy::GetInstance().SetInputDevice(DEVICE_TYPE_MIC, sessionID, SOURCE_TYPE_MIC, true);
+        device = AudioRouterSelectStrategy::GetInstance().GetSelectedCaptureDevice(sessionID);
         EXPECT_EQ(device->deviceType_ == DEVICE_TYPE_MIC, true);
     }
 
     audioCoreService->UpdateInputDeviceWhenStopping(uid);
 
     for (const auto &sessionID : sessionIDSet) {
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
+        device = AudioRouterSelectStrategy::GetInstance().GetSelectedCaptureDevice(sessionID);
         EXPECT_EQ(device->deviceType_ != DEVICE_TYPE_MIC, true);
     }
 }

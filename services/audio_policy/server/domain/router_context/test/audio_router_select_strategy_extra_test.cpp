@@ -309,5 +309,108 @@ HWTEST_F(AudioRouterSelectStrategyExtraTest, GetStreamDefaultDevice_004, TestSiz
     EXPECT_EQ(result, nullptr);
 }
 
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SelectedCaptureDevice_001, TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:11");
+    ASSERT_NE(mic, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetInputDevice(DEVICE_TYPE_MIC, TEST_STREAM_ID_1, SOURCE_TYPE_MIC, true);
+
+    auto result = strategy.GetSelectedCaptureDevice(TEST_STREAM_ID_1);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(result->deviceRole_, INPUT_DEVICE);
+    EXPECT_EQ(result->deviceId_, mic->deviceId_);
+
+    strategy.RemoveSelectedInputDevice(TEST_STREAM_ID_1);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, OnlinePreferredInputDevice_001, TestSize.Level1)
+{
+    auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:12");
+    ASSERT_NE(sco, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetPreferredInputDevice(sco, TEST_STREAM_ID_2, SOURCE_TYPE_MIC);
+
+    auto result = strategy.GetOnlinePreferredInputDevice(TEST_STREAM_ID_2);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
+    EXPECT_EQ(result->deviceRole_, INPUT_DEVICE);
+    EXPECT_EQ(result->macAddress_, sco->macAddress_);
+
+    strategy.RemovePreferredInputDevice(TEST_STREAM_ID_2);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, OnlinePreferredInputDevice_002, TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:13");
+    ASSERT_NE(mic, nullptr);
+
+    auto preferredDevice = std::make_shared<AudioDeviceDescriptor>(*mic);
+    preferredDevice->macAddress_.clear();
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetPreferredInputDevice(preferredDevice, TEST_STREAM_ID_3, SOURCE_TYPE_MIC);
+
+    auto result = strategy.GetOnlinePreferredInputDevice(TEST_STREAM_ID_3);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(result->deviceRole_, INPUT_DEVICE);
+    EXPECT_EQ(result->deviceId_, mic->deviceId_);
+
+    strategy.RemovePreferredInputDevice(TEST_STREAM_ID_3);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SelectedCaptureDevice_002, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+
+    auto result = strategy.GetSelectedCaptureDevice(TEST_STREAM_INVALID_ID);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SelectedCaptureDevice_003, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+    strategy.SetInputDevice(DEVICE_TYPE_MIC, TEST_STREAM_ID_1, SOURCE_TYPE_MIC, true);
+
+    auto result = strategy.GetSelectedCaptureDevice(TEST_STREAM_ID_1);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+
+    strategy.RemoveSelectedInputDevice(TEST_STREAM_ID_1);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, SetPreferredInputDevice_001, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+    auto ret = strategy.SetPreferredInputDevice(nullptr, TEST_STREAM_ID_1, SOURCE_TYPE_MIC);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, OnlinePreferredInputDevice_003, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+    auto result = strategy.GetOnlinePreferredInputDevice(TEST_STREAM_ID_1);
+    EXPECT_EQ(result, nullptr);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, OnlinePreferredInputDevice_004, TestSize.Level1)
+{
+    auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, "00:00:00:00:00:14");
+    ASSERT_NE(speaker, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetPreferredInputDevice(speaker, TEST_STREAM_ID_2, SOURCE_TYPE_MIC);
+
+    auto result = strategy.GetOnlinePreferredInputDevice(TEST_STREAM_ID_2);
+    EXPECT_EQ(result, nullptr);
+
+    strategy.RemovePreferredInputDevice(TEST_STREAM_ID_2);
+}
+
 }
 }

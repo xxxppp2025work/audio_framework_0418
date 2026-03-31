@@ -163,5 +163,39 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_ParamAbrnormal_003
     EXPECT_EQ(result1, false);
 }
 
+HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_SelectedInputDevice_001,
+    TestSize.Level1)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    constexpr uint32_t sessionId = TEST_STREAM_ID_1;
+
+    routerInfra.SetInputDevice(sessionId, DEVICE_TYPE_MIC);
+    auto result = routerInfra.GetSelectedInputDevice(sessionId);
+    EXPECT_EQ(result, DEVICE_TYPE_MIC);
+
+    routerInfra.RemoveSelectedInputDevice(sessionId);
+    auto resultAfterRemove = routerInfra.GetSelectedInputDevice(sessionId);
+    EXPECT_EQ(resultAfterRemove, DEVICE_TYPE_NONE);
+}
+
+HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_PreferredInputDevice_001,
+    TestSize.Level1)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    constexpr uint32_t sessionId = TEST_STREAM_ID_2;
+    auto simpleDesc = std::make_shared<AudioDeviceSimpleDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO,
+        INPUT_DEVICE, 100, "00:00:00:00:00:01", "00:00:00:00:00:01");
+
+    routerInfra.SetPreferredInputDevice(sessionId, simpleDesc);
+    auto result = routerInfra.GetPreferredInputDevice(sessionId);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
+    EXPECT_EQ(result->deviceRole_, INPUT_DEVICE);
+
+    routerInfra.RemovePreferredInputDevice(sessionId);
+    auto resultAfterRemove = routerInfra.GetPreferredInputDevice(sessionId);
+    EXPECT_EQ(resultAfterRemove, nullptr);
+}
+
 }
 }

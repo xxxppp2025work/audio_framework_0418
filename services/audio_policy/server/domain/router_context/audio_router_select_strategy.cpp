@@ -221,6 +221,82 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefau
     return result;
 }
 
+int32_t AudioRouterSelectStrategy::SetInputDevice(DeviceType deviceType, uint32_t sessionId,
+    SourceType sourceType, bool isRunning)
+{
+    AudioRouterInfra::GetInstance().SetInputDevice(sessionId, deviceType);
+    AUDIO_INFO_LOG("stream %{public}u run %{public}d with source %{public}d selects input device %{public}d",
+        sessionId, isRunning, sourceType, deviceType);
+    return NEED_TO_FETCH;
+}
+
+void AudioRouterSelectStrategy::RemoveSelectedInputDevice(uint32_t sessionId)
+{
+    AudioRouterInfra::GetInstance().RemoveSelectedInputDevice(sessionId);
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetSelectedCaptureDevice(uint32_t sessionId)
+{
+    auto deviceType = AudioRouterInfra::GetInstance().GetSelectedInputDevice(sessionId);
+    auto devDesc = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN_RET(sessionId != 0 && deviceType != DEVICE_TYPE_NONE, devDesc);
+
+    auto devices = AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
+    for (const auto &device : devices) {
+        if (device != nullptr && device->deviceType_ == deviceType) {
+            AUDIO_WARNING_LOG("sessionid %{public}u has selected device", sessionId);
+            return std::make_shared<AudioDeviceDescriptor>(*device);
+        }
+    }
+    return devDesc;
+}
+
+int32_t AudioRouterSelectStrategy::SetPreferredInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device,
+    uint32_t sessionId, SourceType sourceType)
+{
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "invalid parameter");
+    auto simpleDesc = ConvertDeviceToSimple(device);
+    AudioRouterInfra::GetInstance().SetPreferredInputDevice(sessionId, simpleDesc);
+    AUDIO_INFO_LOG("set preferred input device successful, sessionID = %{public}u, "
+        "deviceType = %{public}d, sourceType = %{public}d", sessionId, device->deviceType_, sourceType);
+    return SUCCESS;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetOnlinePreferredInputDevice(uint32_t sessionId)
+{
+    auto preferredInputDevice = AudioRouterInfra::GetInstance().GetPreferredInputDevice(sessionId);
+    CHECK_AND_RETURN_RET(preferredInputDevice != nullptr, nullptr, sessionId);
+
+    std::shared_ptr<AudioDeviceDescriptor> onlinePreferredInputDevice = nullptr;
+    auto devices = AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
+    if (preferredInputDevice->macAddress_.empty()) {
+        AUDIO_WARNING_LOG("preferred input device has no mac address");
+        for (const auto &device : devices) {
+            if (device != nullptr && device->deviceType_ == preferredInputDevice->deviceType_) {
+                onlinePreferredInputDevice = std::make_shared<AudioDeviceDescriptor>(*device);
+            }
+        }
+    } else {
+        for (const auto &device : devices) {
+            if (device != nullptr && device->deviceType_ == preferredInputDevice->deviceType_ &&
+                device->macAddress_ == preferredInputDevice->macAddress_) {
+                onlinePreferredInputDevice = std::make_shared<AudioDeviceDescriptor>(*device);
+            }
+        }
+    }
+
+    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice != nullptr, nullptr, "cannot find online preferredInputDevice");
+    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice->deviceRole_ == INPUT_DEVICE, nullptr, "wrong deviceRole");
+    AUDIO_INFO_LOG("find online preferredInputDevice deviceType: %{public}d", onlinePreferredInputDevice->deviceType_);
+    return onlinePreferredInputDevice;
+}
+
+void AudioRouterSelectStrategy::RemovePreferredInputDevice(uint32_t sessionId)
+{
+    AudioRouterInfra::GetInstance().RemovePreferredInputDevice(sessionId);
+    AUDIO_INFO_LOG("remove preferred input device for session %{public}u", sessionId);
+}
+
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices)
 {
