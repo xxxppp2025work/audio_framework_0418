@@ -473,19 +473,14 @@ struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
 {
     AUDIO_INFO_LOG("try to get audio manager from version max to min");
 
-    // 先尝试V7.X版本
     struct IAudioManager *manager = GetAudioManagerByVersionEnum(AudioHdiVersion::HDI_AUDIO_V7_X);
     if (manager != nullptr) {
-        // 检查是否支持V7.x的新方法 SetPhoneCallSceneVdi
-        // 如果 SetPhoneCallSceneVdi.func() == nullptr,则表示是V6.0版本
         bool isV7_X = true;
-        // 尝试获取adapter来检测版本
         struct AudioAdapterDescriptor adapterDesc = {};
         adapterDesc.adapterName = const_cast<char*>("primary");
         struct IAudioAdapter *adapter = nullptr;
         int32_t ret = manager->LoadAdapter(manager, &adapterDesc, &adapter);
         if (ret == SUCCESS && adapter != nullptr) {
-            // 检查SetPhoneCallSceneVdi是否存在
             if (adapter->SetPhoneCallSceneVdi.func == nullptr) {
                 isV7_X = false;
                 AUDIO_INFO_LOG("SetPhoneCallSceneVdi not found, using V6.0");
@@ -494,7 +489,6 @@ struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
             }
             manager->UnloadAdapter(manager, adapterDesc.adapterName);
         } else {
-            // 如果无法检测,假设是V7.X
             AUDIO_INFO_LOG("Cannot detect version, assume V7.x");
         }
 
@@ -505,7 +499,6 @@ struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
         }
     }
 
-    // 尝试V6.0版本
     AUDIO_INFO_LOG("get audio manager via V7.x failed or version is V6.0, try V6.0");
     manager = GetAudioManagerByVersionEnum(AudioHdiVersion::HDI_AUDIO_V6_0);
     if (manager != nullptr) {
