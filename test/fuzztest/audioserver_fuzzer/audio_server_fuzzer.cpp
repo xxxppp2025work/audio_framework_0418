@@ -1291,11 +1291,11 @@ void AudioServerSetIORoutesFuzzTest()
         return;
     }
     BluetoothOffloadState a2dpOffloadFlag = testBluetoothOffloadStates[index % testBluetoothOffloadStates.size()];
-    std::string deviceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    uint32_t pipeId = provider.ConsumeIntegral<uint32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->SetIORoutes(activeDevices, a2dpOffloadFlag, deviceName);
+    audioServerPtr->SetIORoutes(activeDevices, a2dpOffloadFlag, pipeId);
     std::vector<DeviceType> deviceTypes = {deviceType};
-    audioServerPtr->SetIORoutes(deviceType, deviceFlag, deviceTypes, a2dpOffloadFlag, deviceName);
+    audioServerPtr->SetIORoutes(deviceFlag, deviceTypes);
 }
 
 void AudioServerUpdateActiveDeviceRouteFuzzTest()
