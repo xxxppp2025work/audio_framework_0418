@@ -19,6 +19,7 @@
 #include <map>
 #include <deque>
 #include <mutex>
+#include <memory>
 #include "audio_stream_info.h"
 
 namespace OHOS {
@@ -44,6 +45,7 @@ const int64_t ULTRA_FAST_MAX_LASTWRITTEN_TIME_IN_MS = 4;    // 4 * AUDIO_NS_PER_
 enum DetectEvent : uint8_t {
     OVERTIME_EVENT = 0,
     SILENCE_EVENT = 1,
+    MAX_EVENT = 2,
 };
 
 enum AdapterType : uint8_t {
@@ -68,6 +70,15 @@ struct FrameRecordInfo {
     bool isRunning = false;
 };
 
+struct PendingEvent {
+    DetectEvent reasonCode = MAX_EVENT;
+    int32_t periodMs = 0;
+    AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
+    AdapterType adapterType = ADAPTER_TYPE_UNKNOWN;
+    uint32_t uid = 0;
+    uint32_t sessionId = 0;
+};
+
 class AudioPerformanceMonitor {
 public:
     static AudioPerformanceMonitor &GetInstance();
@@ -85,6 +96,10 @@ public:
 
     void DumpMonitorInfo(std::string &dumpString);
 
+procted:
+    AudioPerformanceMonitor();
+    ~AudioPerformanceMonitor() = default;
+
 private:
     // all public funcs should hold this mutex
     std::mutex monitorMutex_;
@@ -92,12 +107,14 @@ private:
     std::map<AdapterType, int64_t /*lastWrittenTimeStamp*/> overTimeDetectMap_{};
 
     void JudgeNoise(uint32_t index, bool curState, uint32_t uid);
+    void HdandlePendingEvent(const PendingEvent &event);
     void ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType, AdapterType adapterType,
         uint32_t uid = 0, uint32_t sessionId = 0);
     std::string GetRunningHapNames(AdapterType adapterType);
     void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId);
     int64_t silenceLastReportTime_ = -1;
     int64_t overTimeLastReportTime_ = -1;
+    std::shared_ptr<AsyncTaskHandler> asyncTaskHandler_ = nullptr;
 
     std::map<AdapterType, int64_t> MAX_WRITTEN_INTERVAL {
         {ADAPTER_TYPE_PRIMARY, NORMAL_MAX_LASTWRITTEN_TIME * AUDIO_NS_PER_MS},      // 100ms

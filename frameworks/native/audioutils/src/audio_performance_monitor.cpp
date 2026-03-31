@@ -19,6 +19,7 @@
 #include "audio_performance_monitor.h"
 #include "audio_performance_monitor_c.h"
 #include "xperf_adapter.h"
+#include "async_task_handler.h"
 #include <memory>
 #include <string>
 #include "audio_errors.h"
@@ -37,10 +38,26 @@ const int32_t FAST_DURATION_MS = 5; // 5ms
 const int32_t NORMAL_DURAION_MS = 20; // 20ms
 }
 
+class ReportEventAction : public AsyncTaskHandler::AsyncAction {
+public:
+    ReportEventAction(const PendingEvent &event, AudioPerformanceMonitor *monitor) : event_(event) {}
+    void Exec() override
+    {
+        AudioPerformanceMonitor::GetInstance().HdandlePendingEvent(event_);
+    }
+private:
+    PendingEvent event_;
+}
+
 AudioPerformanceMonitor &AudioPerformanceMonitor::GetInstance()
 {
     static AudioPerformanceMonitor mgr;
     return mgr;
+}
+
+AudioPerformanceMonitor::AudioPerformanceMonitor()
+{
+    asyncTaskHandler_ = std::make_shared<AsyncTaskHandler>("AudioPerformanceMonitorReportHandler");
 }
 
 void AudioPerformanceMonitor::RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType,
@@ -205,10 +222,13 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
     WatchTimeout guard("GetRunningHapNames");
     std::stringstream hapNames;
     AudioPipeType pipeType = PIPE_TYPE_MAP[adapterType];
-    for (auto item : silenceDetectMap_) {
-        if (item.second.isRunning && item.second.pipeType == pipeType) {
-            std::string name = AudioBundleManager::GetBundleNameByToken(item.second.tokenId);
-            hapNames << name << ";";
+    {
+        std::lock_guard<std::mutex> lock(monitorMutex_);
+        for (auto item : silenceDetectMap_) {
+            if (item.second.isRunning && item.second.pipeType == pipeType) {
+                std::string name = AudioBundleManager::GetBundleNameByToken(item.second.tokenId);
+                hapNames << name << ";";
+            }
         }
     }
     return hapNames.str();
@@ -222,10 +242,18 @@ void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint3
 void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType,
     AdapterType adapterType, uint32_t uid, uint32_t sessionId)
 {
+    CHECK_AND_RETURN_LOG(reportHandler_ != nullptr, "reportHandler_ is nullptr!");
+    auto action = std::make_shared<ReportEventAction>(*this, PendingEvent{reasonCode, periodMs, pipeType, adapterType,
+        uid, sessionId});
+    AsyncActionHandler::AsyncActionDesc desc;
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    CHECK_ANDRETURN_LOG(reportHandler_->PostAsyncAction(desc), "post ReportEventAction failed!");
+}
+
+void AudioPerformanceMonitor::HandleReportEvent(const PendingEvent &event)
     int64_t curRealTime = ClockTime::GetRealNano();
     std::string hapNames = "";
-    NotifyXperf(reasonCode, uid, sessionId);
-    switch (reasonCode) {
+    switch (event.reasonCode) {
         case SILENCE_EVENT:
             CHECK_AND_RETURN_LOG(curRealTime - silenceLastReportTime_ >= MIN_REPORT_INTERVAL_MS * AUDIO_NS_PER_MS,
                 "report silence event too frequent!");
@@ -235,27 +263,28 @@ void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t period
             CHECK_AND_RETURN_LOG(curRealTime - overTimeLastReportTime_ >= MIN_REPORT_INTERVAL_MS * AUDIO_NS_PER_MS,
                 "report overtime event too frequent!");
             overTimeLastReportTime_ = ClockTime::GetRealNano();
-            hapNames = GetRunningHapNames(adapterType);
+            hapNames = GetRunningHapNames(event.adapterType);
             break;
         default:
-            AUDIO_ERR_LOG("invalid DetectEvent %{public}d", reasonCode);
+            AUDIO_ERR_LOG("invalid DetectEvent %{public}d", event.reasonCode);
             return;
     }
+    NotifyXperf(event.reasonCode, event.uid, event.sessionId);
 #ifndef AUDIO_BUILD_VARIANT_ROOT
-    AUDIO_WARNING_LOG("report reasonCode %{public}d for uid:%{public}d", reasonCode, uid);
+    AUDIO_WARNING_LOG("report reasonCode %{public}d for uid:%{public}d", event.reasonCode, event.uid);
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::EventId::JANK_PLAYBACK,
         Media::MediaMonitor::EventType::FAULT_EVENT);
-    bean->Add("REASON", reasonCode);
-    bean->Add("PERIOD_MS", periodMs);
-    bean->Add("PIPE_TYPE", pipeType);
-    bean->Add("HDI_ADAPTER", adapterType);
+    bean->Add("REASON", event.reasonCode);
+    bean->Add("PERIOD_MS", event.periodMs);
+    bean->Add("PIPE_TYPE", event.pipeType);
+    bean->Add("HDI_ADAPTER", event.adapterType);
     bean->Add("POSITION", JANK_POSITON_CODE);
-    bean->Add("UID", static_cast<int32_t>(uid));
-    if (reasonCode == OVERTIME_EVENT) {
+    bean->Add("UID", static_cast<int32_t>(event.uid));
+    if (event.reasonCode == OVERTIME_EVENT) {
         bean->Add("APP_NAMES", hapNames);
     }
-    int64_t jankStartTime = curRealTime / AUDIO_NS_PER_MILLISECOND - static_cast<int64_t>(periodMs);
+    int64_t jankStartTime = curRealTime / AUDIO_NS_PER_MILLISECOND - static_cast<int64_t>(event.periodMs);
     bean->Add("JANK_START_TIME", static_cast<uint64_t>(jankStartTime));
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 #endif
