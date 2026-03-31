@@ -1963,7 +1963,7 @@ void AudioService::CheckInnerCapVoIP(uint32_t sessionId)
 {
     auto rendererInServer = GetRendererBySessionID(sessionId);
     if (rendererInServer != nullptr) {
-        CheckInnerCapForRenderer(sessionId, rendererInServer)
+        CheckInnerCapForRenderer(sessionId, rendererInServer);
         return;
     }
 #ifndef SUPPORT_LOW_LATENCY
