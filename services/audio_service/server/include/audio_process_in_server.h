@@ -16,6 +16,7 @@
 #ifndef AUDIO_PROCESS_IN_SERVER_H
 #define AUDIO_PROCESS_IN_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <sstream>
 
