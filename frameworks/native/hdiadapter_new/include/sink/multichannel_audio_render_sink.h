@@ -19,7 +19,7 @@
 #include "sink/i_audio_render_sink.h"
 #include <iostream>
 #include <cstring>
-#include "v7_0/iaudio_manager.h"
+#include "v7_x/audio_manager_client.h"
 #include "audio_utils.h"
 #include "adapter/i_device_manager.h"
 #include "util/audio_running_lock.h"

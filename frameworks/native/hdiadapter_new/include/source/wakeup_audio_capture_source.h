@@ -21,7 +21,7 @@
 #include <iostream>
 #include <cstring>
 #include <mutex>
-#include "v7_0/iaudio_manager.h"
+#include "v7_x/audio_manager_client.h"
 #include "audio_hdi_log.h"
 #include "audio_errors.h"
 #include "util/callback_wrapper.h"

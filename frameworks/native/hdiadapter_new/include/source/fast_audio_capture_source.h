@@ -19,7 +19,7 @@
 #include "source/i_audio_capture_source.h"
 #include <iostream>
 #include <cstring>
-#include "v7_0/iaudio_manager.h"
+#include "v7_x/audio_manager_client.h"
 #include "util/audio_running_lock.h"
 #include "util/callback_wrapper.h"
 

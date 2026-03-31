@@ -22,7 +22,7 @@
 #include <unordered_set>
 #include <vector>
 #include <mutex>
-#include "v7_0/iaudio_manager.h"
+#include "v7_x/audio_manager_client.h"
 #include "hdf_remote_service.h"
 #include "adapter/i_device_manager.h"
 
@@ -30,15 +30,12 @@ namespace OHOS {
 namespace AudioStandard {
 
 enum class AudioHdiVersion : int32_t {
-    HDF_AUDIO_V5_0 = 0,
-    HDF_AUDIO_V6_0 = 1,
-    HDF_AUDIO_V7_0 = 2,
-    HDF_AUDIO_V8_0 = 3,  // reserved for future
-    HDF_AUDIO_V9_0 = 4,  // reserved for future
+    HDI_AUDIO_V6_0 = 6,
+    HDI_AUDIO_V7_X = 7,
 };
 
-static constexpr AudioHdiVersion HDF_AUDIO_VERSION_MAX = AudioHdiVersion::HDF_AUDIO_V7_0;
-static constexpr AudioHdiVersion HDF_AUDIO_VERSION_MIN = AudioHdiVersion::HDF_AUDIO_V6_0;
+static constexpr AudioHdiVersion HDI_AUDIO_VERSION_MAX = AudioHdiVersion::HDI_AUDIO_V7_X;
+static constexpr AudioHdiVersion HDI_AUDIO_VERSION_MIN = AudioHdiVersion::HDI_AUDIO_V6_0;
 
 extern AudioHdiVersion g_audioHdiVersion;
 
@@ -66,7 +63,7 @@ public:
     ~LocalDeviceManager() = default;
 
     int32_t LoadAdapter(const std::string &adapterName) override;
-    int32_t LoadAdapterV7_0(const std::string &adapterName);
+    int32_t LoadAdapterV7_X(const std::string &adapterName);
     void UnloadAdapter(const std::string &adapterName, bool force = false) override;
 
     void AllAdapterSetMicMute(bool isMute) override;

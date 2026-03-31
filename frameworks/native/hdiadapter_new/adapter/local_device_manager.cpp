@@ -29,13 +29,13 @@
 namespace OHOS {
 namespace AudioStandard {
 
-AudioHdiVersion g_audioHdiVersion = AudioHdiVersion::HDF_AUDIO_V6_0;
+AudioHdiVersion g_audioHdiVersion = AudioHdiVersion::HDI_AUDIO_V7_X;
 
 int32_t LocalDeviceManager::LoadAdapter(const std::string &adapterName)
 {
-    if (g_audioHdiVersion >= AudioHdiVersion::HDF_AUDIO_V7_0) {
-        AUDIO_INFO_LOG("use V7.0 LoadAdapter for adapter: %{public}s", adapterName.c_str());
-        return LoadAdapterV7_0(adapterName);
+    if (g_audioHdiVersion >= AudioHdiVersion::HDI_AUDIO_V7_X) {
+        AUDIO_INFO_LOG("use V7.x LoadAdapter for adapter: %{public}s", adapterName.c_str());
+        return LoadAdapterV7_X(adapterName);
     }
 
     CHECK_AND_RETURN_RET_LOG(adapters_.count(adapterName) == 0 || adapters_[adapterName] == nullptr, SUCCESS,
@@ -79,7 +79,7 @@ int32_t LocalDeviceManager::LoadAdapter(const std::string &adapterName)
     return SUCCESS;
 }
 
-int32_t LocalDeviceManager::LoadAdapterV7_0(const std::string &adapterName)
+int32_t LocalDeviceManager::LoadAdapterV7_X(const std::string &adapterName)
 {
     CHECK_AND_RETURN_RET_LOG(adapters_.count(adapterName) == 0 || adapters_[adapterName] == nullptr, SUCCESS,
         "adapter %{public}s already loaded", adapterName.c_str());
@@ -466,27 +466,52 @@ void LocalDeviceManager::InitAudioManager(void)
     HdfRemoteServiceAddDeathRecipient(hdfRemoteService_, hdfDeathRecipient_);
 
     AUDIO_INFO_LOG("init audio manager succ, audio HDI version: V%{public}s",
-        g_audioHdiVersion >= AudioHdiVersion::HDF_AUDIO_V7_0 ? "7.0" : "6.0");
+        g_audioHdiVersion >= AudioHdiVersion::HDI_AUDIO_V7_X ? "7.x" : "6.0");
 }
 
 struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
 {
     AUDIO_INFO_LOG("try to get audio manager from version max to min");
-    for (int32_t ver = static_cast<int32_t>(HDF_AUDIO_VERSION_MAX);
-         ver >= static_cast<int32_t>(HDF_AUDIO_VERSION_MIN); --ver) {
-        AudioHdiVersion version = static_cast<AudioHdiVersion>(ver);
-        AUDIO_INFO_LOG("try to get audio manager via V%{public}s",
-            GetAudioManagerByVersionName(version).c_str());
 
-        struct IAudioManager *manager = GetAudioManagerByVersionEnum(version);
-        if (manager != nullptr) {
-            g_audioHdiVersion = version;
-            AUDIO_INFO_LOG("get audio manager via V%{public}s success",
-                GetAudioManagerByVersionName(version).c_str());
+    // 先尝试V7.X版本
+    struct IAudioManager *manager = GetAudioManagerByVersionEnum(AudioHdiVersion::HDI_AUDIO_V7_X);
+    if (manager != nullptr) {
+        // 检查是否支持V7.x的新方法 SetPhoneCallSceneVdi
+        // 如果 SetPhoneCallSceneVdi.func() == nullptr,则表示是V6.0版本
+        bool isV7_X = true;
+        // 尝试获取adapter来检测版本
+        struct AudioAdapterDescriptor adapterDesc = {};
+        adapterDesc.adapterName = const_cast<char*>("primary");
+        struct IAudioAdapter *adapter = nullptr;
+        int32_t ret = manager->LoadAdapter(manager, &adapterDesc, &adapter);
+        if (ret == SUCCESS && adapter != nullptr) {
+            // 检查SetPhoneCallSceneVdi是否存在
+            if (adapter->SetPhoneCallSceneVdi.func == nullptr) {
+                isV7_X = false;
+                AUDIO_INFO_LOG("SetPhoneCallSceneVdi not found, using V6.0");
+            } else {
+                AUDIO_INFO_LOG("SetPhoneCallSceneVdi found, using V7.x");
+            }
+            manager->UnloadAdapter(manager, adapterDesc.adapterName);
+        } else {
+            // 如果无法检测,假设是V7.X
+            AUDIO_INFO_LOG("Cannot detect version, assume V7.x");
+        }
+
+        if (isV7_X) {
+            g_audioHdiVersion = AudioHdiVersion::HDI_AUDIO_V7_X;
+            AUDIO_INFO_LOG("get audio manager via V7.x success");
             return manager;
         }
-        AUDIO_INFO_LOG("get audio manager via V%{public}s failed, try next",
-            GetAudioManagerByVersionName(version).c_str());
+    }
+
+    // 尝试V6.0版本
+    AUDIO_INFO_LOG("get audio manager via V7.x failed or version is V6.0, try V6.0");
+    manager = GetAudioManagerByVersionEnum(AudioHdiVersion::HDI_AUDIO_V6_0);
+    if (manager != nullptr) {
+        g_audioHdiVersion = AudioHdiVersion::HDI_AUDIO_V6_0;
+        AUDIO_INFO_LOG("get audio manager via V6.0 success");
+        return manager;
     }
 
     AUDIO_ERR_LOG("get audio manager failed for all supported versions");
@@ -496,14 +521,10 @@ struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersion(void)
 struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersionEnum(AudioHdiVersion version)
 {
     switch (version) {
-        case AudioHdiVersion::HDF_AUDIO_V7_0:
-            return GetAudioManagerV70();
-        case AudioHdiVersion::HDF_AUDIO_V6_0:
-            return GetAudioManagerV60();
-        // case AudioHdiVersion::HDF_AUDIO_V8_0:
-        //     return GetAudioManagerV80();
-        // case AudioHdiVersion::HDF_AUDIO_V9_0:
-        //     return GetAudioManagerV90();
+        case AudioHdiVersion::HDI_AUDIO_V7_X:
+            return OHOS::HDI::Audio::V7_X::IAudioManagerGet(false);
+        case AudioHdiVersion::HDI_AUDIO_V6_0:
+            return OHOS::HDI::Audio::V6_X::IAudioManagerGet(false);
         default:
             return nullptr;
     }
@@ -512,11 +533,8 @@ struct IAudioManager *LocalDeviceManager::GetAudioManagerByVersionEnum(AudioHdiV
 std::string LocalDeviceManager::GetAudioManagerByVersionName(AudioHdiVersion version)
 {
     switch (version) {
-        case AudioHdiVersion::HDF_AUDIO_V5_0: return "5.0";
-        case AudioHdiVersion::HDF_AUDIO_V6_0: return "6.0";
-        case AudioHdiVersion::HDF_AUDIO_V7_0: return "7.0";
-        case AudioHdiVersion::HDF_AUDIO_V8_0: return "8.0";
-        case AudioHdiVersion::HDF_AUDIO_V9_0: return "9.0";
+        case AudioHdiVersion::HDI_AUDIO_V6_0: return "6.0";
+        case AudioHdiVersion::HDI_AUDIO_V7_X: return "7.x";
         default: return "unknown";
     }
 }
