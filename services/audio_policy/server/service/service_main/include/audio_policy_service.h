@@ -242,6 +242,14 @@ public:
     int32_t SetAudioEnhanceProperty(const AudioEnhancePropertyArray &propertyArray);
     int32_t GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray);
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
+    int32_t SetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode mode);
+    int32_t GetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode &mode);
+    int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        std::vector<NoiseReductionMode> &modes);
+    bool IsExternalDeviceSupported();
+    int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
 
 
     int32_t NotifyCapturerRemoved(uint64_t sessionId);
@@ -329,6 +337,11 @@ private:
     BluetoothOffloadState GetA2dpOffloadFlag();
     bool IsDevicePlaybackSupported(const AudioProcessConfig &config, const AudioDeviceDescriptor &deviceInfo);
     bool CheckVoipAnrOn(std::vector<AudioEffectPropertyV3> &property);
+    void EnsureNoiseReductionDataLoadedLocked();
+    void PersistNoiseReductionModesLocked();
+    void PersistNoiseReductionCapabilitiesLocked();
+    std::vector<NoiseReductionMode> GetSupportedNoiseReductionModesLocked(const std::string &deviceKey) const;
+    void TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode);
 private:
 
     static bool isBtListenerRegistered;
@@ -422,6 +435,10 @@ private:
     SleAudioDeviceManager& sleAudioDeviceManager_;
     VADeviceManager& vaDeviceManager_;
     std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
+    std::unordered_map<std::string, NoiseReductionMode> noiseReductionModeRecordMap_;
+    std::unordered_map<std::string, std::vector<NoiseReductionMode>> noiseReductionCapabilityMap_;
+    bool noiseReductionDataLoaded_ = false;
+    mutable std::mutex noiseReductionMutex_;
 };
 
 } // namespace AudioStandard

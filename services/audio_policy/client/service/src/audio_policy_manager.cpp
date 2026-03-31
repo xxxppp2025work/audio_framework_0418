@@ -3422,6 +3422,59 @@ bool AudioPolicyManager::IsIntelligentNoiseReductionEnabledForCurrentDevice(Sour
     return isSupport;
 }
 
+int32_t AudioPolicyManager::SetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_INVALID_PARAM, "audio policy manager proxy is NULL.");
+    return gsp->SetNoiseReductionMode(clientUid, device, static_cast<int32_t>(mode));
+}
+
+int32_t AudioPolicyManager::GetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode &mode)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_INVALID_PARAM, "audio policy manager proxy is NULL.");
+    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_ORIGINAL);
+    int32_t ret = gsp->GetNoiseReductionMode(clientUid, device, modeValue);
+    if (ret == SUCCESS) {
+        mode = static_cast<NoiseReductionMode>(modeValue);
+    }
+    return ret;
+}
+
+int32_t AudioPolicyManager::GetSupportedNoiseReductionModes(
+    const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<NoiseReductionMode> &modes)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_INVALID_PARAM, "audio policy manager proxy is NULL.");
+    std::vector<int32_t> modeValues;
+    int32_t ret = gsp->GetSupportedNoiseReductionModes(device, modeValues);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    modes.clear();
+    modes.reserve(modeValues.size());
+    for (auto modeValue : modeValues) {
+        modes.emplace_back(static_cast<NoiseReductionMode>(modeValue));
+    }
+    return SUCCESS;
+}
+
+bool AudioPolicyManager::IsExternalDeviceSupported()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool isSupported = false;
+    gsp->IsExternalDeviceSupported(isSupported);
+    return isSupported;
+}
+
+int32_t AudioPolicyManager::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_INVALID_PARAM, "audio policy manager proxy is NULL.");
+    return gsp->UpdateDeviceNoiseReductionCapability(capability);
+}
+
 int32_t AudioPolicyManager::RestoreDistributedDeviceInfo()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();

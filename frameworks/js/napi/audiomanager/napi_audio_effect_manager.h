@@ -16,7 +16,9 @@
 #define NAPI_AUDIO_EFFECT_MANAGER_H
 
 #include <iostream>
+#include <list>
 #include <map>
+#include <mutex>
 #include <vector>
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
@@ -45,10 +47,23 @@ private:
     static napi_value GetSupportedAudioEffectProperty(napi_env env, napi_callback_info info);
     static napi_value GetAudioEffectProperty(napi_env env, napi_callback_info info);
     static napi_value SetAudioEffectProperty(napi_env env, napi_callback_info info);
+    static napi_value SetNoiseReductionMode(napi_env env, napi_callback_info info);
+    static napi_value GetNoiseReductionMode(napi_env env, napi_callback_info info);
+    static napi_value GetSupportedNoiseReductionModes(napi_env env, napi_callback_info info);
+    static napi_value IsExternalDeviceSupported(napi_env env, napi_callback_info info);
+    static napi_value UpdateDeviceNoiseReductionCapability(napi_env env, napi_callback_info info);
+    static napi_value OnNoiseReductionSettingChange(napi_env env, napi_callback_info info);
+    static napi_value OffNoiseReductionSettingChange(napi_env env, napi_callback_info info);
+    static bool IsSameCallback(napi_env env, napi_value callback, napi_ref refCallback);
+    static void NotifyNoiseReductionSettingChange(NapiAudioEffectMgr *napiEffectMgr,
+        const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode);
+    static std::string BuildNoiseReductionDeviceKey(const std::shared_ptr<AudioDeviceDescriptor> &device);
 
     napi_env env_;
     AudioEffectManager *audioEffectMngr_;
     int32_t cachedClientId_ = -1;
+    std::list<std::pair<std::string, std::shared_ptr<AutoRef>>> noiseReductionCallbackList_;
+    std::mutex noiseReductionCallbackMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

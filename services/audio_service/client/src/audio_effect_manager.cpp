@@ -46,5 +46,33 @@ int32_t AudioEffectManager::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &p
     return AudioPolicyManager::GetInstance().GetAudioEffectProperty(propertyArray);
 }
 
+int32_t AudioEffectManager::SetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode)
+{
+    return AudioPolicyManager::GetInstance().SetNoiseReductionMode(clientUid, device, mode);
+}
+
+int32_t AudioEffectManager::GetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode &mode)
+{
+    return AudioPolicyManager::GetInstance().GetNoiseReductionMode(clientUid, device, mode);
+}
+
+int32_t AudioEffectManager::GetSupportedNoiseReductionModes(
+    const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<NoiseReductionMode> &modes)
+{
+    return AudioPolicyManager::GetInstance().GetSupportedNoiseReductionModes(device, modes);
+}
+
+bool AudioEffectManager::IsExternalDeviceSupported()
+{
+    return AudioPolicyManager::GetInstance().IsExternalDeviceSupported();
+}
+
+int32_t AudioEffectManager::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
+{
+    return AudioPolicyManager::GetInstance().UpdateDeviceNoiseReductionCapability(capability);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

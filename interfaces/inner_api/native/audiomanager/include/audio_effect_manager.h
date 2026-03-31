@@ -59,6 +59,19 @@ public:
      * @since 13
      */
     int32_t GetAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray);
+
+    int32_t SetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode mode);
+
+    int32_t GetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode &mode);
+
+    int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        std::vector<NoiseReductionMode> &modes);
+
+    bool IsExternalDeviceSupported();
+
+    int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
 };
 
 } // namespace AudioStandard

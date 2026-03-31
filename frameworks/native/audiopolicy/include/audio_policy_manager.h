@@ -671,6 +671,14 @@ public:
     bool IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType);
     bool IsSupportInnerCaptureOffload();
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
+    int32_t SetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode mode);
+    int32_t GetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode &mode);
+    int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        std::vector<NoiseReductionMode> &modes);
+    bool IsExternalDeviceSupported();
+    int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
     bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
     int32_t SetAudioRouteCallback(uint32_t sessionId, std::shared_ptr<AudioRouteCallback> callback, uint32_t clientUid);
     int32_t UnsetAudioRouteCallback(uint32_t sessionId);

@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "audio_info.h"
+#include "audio_device_descriptor.h"
 #include "audio_spatialization_types.h"
 
 #define AUDIO_EFFECT_LIBRARY_INFO_SYM_AS_STR "AELI"
@@ -498,6 +499,102 @@ enum AudioEffectMode {
 enum AudioEnhanceMode {
     ENHANCE_NONE = 0,
     ENHANCE_DEFAULT = 1
+};
+
+enum NoiseReductionMode : int32_t {
+    NOISE_REDUCTION_MODE_ORIGINAL = 0,
+    NOISE_REDUCTION_MODE_PURE_VOCALS = 1,
+    NOISE_REDUCTION_MODE_MAX
+};
+
+struct NoiseReductionCapability : public Parcelable {
+    std::shared_ptr<AudioDeviceDescriptor> device;
+    std::vector<NoiseReductionMode> supportedModes;
+    static constexpr int32_t MAX_SUPPORTED_MODES = 8;
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        const bool hasDevice = (device != nullptr);
+        if (!parcel.WriteBool(hasDevice)) {
+            return false;
+        }
+        if (hasDevice && !device->Marshalling(parcel)) {
+            return false;
+        }
+        int32_t size = static_cast<int32_t>(supportedModes.size());
+        if (!parcel.WriteInt32(size)) {
+            return false;
+        }
+        for (auto mode : supportedModes) {
+            if (!parcel.WriteInt32(static_cast<int32_t>(mode))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static NoiseReductionCapability *Unmarshalling(Parcel &parcel)
+    {
+        auto capability = new(std::nothrow) NoiseReductionCapability();
+        if (capability == nullptr) {
+            return nullptr;
+        }
+        if (parcel.ReadBool()) {
+            capability->device.reset(AudioDeviceDescriptor::Unmarshalling(parcel));
+            if (capability->device == nullptr) {
+                delete capability;
+                return nullptr;
+            }
+        }
+        int32_t size = parcel.ReadInt32();
+        if (size < 0 || size > MAX_SUPPORTED_MODES) {
+            delete capability;
+            return nullptr;
+        }
+        for (int32_t i = 0; i < size; ++i) {
+            int32_t mode = parcel.ReadInt32();
+            capability->supportedModes.emplace_back(static_cast<NoiseReductionMode>(mode));
+        }
+        return capability;
+    }
+};
+
+struct NoiseReductionConfigAction : public Parcelable {
+    std::shared_ptr<AudioDeviceDescriptor> device;
+    NoiseReductionMode noiseReductionMode = NOISE_REDUCTION_MODE_ORIGINAL;
+    std::string appName;
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        const bool hasDevice = (device != nullptr);
+        if (!parcel.WriteBool(hasDevice)) {
+            return false;
+        }
+        if (hasDevice && !device->Marshalling(parcel)) {
+            return false;
+        }
+        return parcel.WriteInt32(static_cast<int32_t>(noiseReductionMode)) &&
+            parcel.WriteString(appName);
+    }
+
+    static NoiseReductionConfigAction *Unmarshalling(Parcel &parcel)
+    {
+        auto action = new(std::nothrow) NoiseReductionConfigAction();
+        if (action == nullptr) {
+            return nullptr;
+        }
+        if (parcel.ReadBool()) {
+            action->device.reset(AudioDeviceDescriptor::Unmarshalling(parcel));
+            if (action->device == nullptr) {
+                delete action;
+                return nullptr;
+            }
+        }
+        int32_t mode = parcel.ReadInt32();
+        action->noiseReductionMode = static_cast<NoiseReductionMode>(mode);
+        action->appName = parcel.ReadString();
+        return action;
+    }
 };
 
 struct AudioSceneEffectInfo {
