@@ -16,6 +16,7 @@
 #ifndef AUDIO_PROCESS_IN_SERVER_H
 #define AUDIO_PROCESS_IN_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <sstream>
 
@@ -127,6 +128,7 @@ public:
     SourceType GetSource() override;
     AudioProcessConfig GetAudioProcessConfig() override;
     void EnableStandby() override;
+    bool GetVoipNoPrivacyFlag() const;
 
     int Dump(int fd, const std::vector<std::u16string> &args) override;
     void Dump(std::string &dumpString);
@@ -195,7 +197,6 @@ public:
 
     int32_t ResetStaticPlayPosition() override;
     int32_t SetMuteHint(bool mute) override;
-    bool GetVoipNoPrivacyFlag() const;
 public:
     const AudioProcessConfig processConfig_;
 

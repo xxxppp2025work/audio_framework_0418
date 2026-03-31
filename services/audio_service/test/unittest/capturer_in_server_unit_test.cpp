@@ -500,8 +500,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_013, TestSize.Level1
 HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_014, TestSize.Level1)
 {
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    int32_t TIME_OUT_SECONDS = 10;
-    processConfig.callerUid = TIME_OUT_SECONDS;
+    int32_t timeOutSeconds = 10;
+    processConfig.callerUid = timeOutSeconds;
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_EC;
     std::weak_ptr<IStreamListener> streamListener;
 
