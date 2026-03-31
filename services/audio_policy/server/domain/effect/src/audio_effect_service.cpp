@@ -17,16 +17,162 @@
 
 #include "audio_effect_service.h"
 
+#include <algorithm>
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
+#include <sstream>
 #include <unordered_set>
 
 #include "audio_device_type.h"
 #include "audio_effect_map.h"
+#include "audio_errors.h"
+#include "audio_server_proxy.h"
+#include "audio_setting_provider.h"
 #include "i_hpae_manager.h"
+#include "parameter.h"
+#include "system_ability_definition.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace {
 constexpr uint32_t INVALID_TRIGGER_SESSION_ID = 0;
+const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
+const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
+const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
+const std::string EXTERNAL_DEVICE_NR_ENABLE_KEY = "const.audio.external_device.noise_reduction.enable";
+
+bool IsValidNoiseReductionMode(NoiseReductionMode mode)
+{
+    return mode == NOISE_REDUCTION_MODE_ORIGINAL || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+}
+
+std::string BuildNoiseReductionDeviceKey(const AudioDeviceDescriptor &device)
+{
+    std::ostringstream keyBuilder;
+    keyBuilder << static_cast<int32_t>(device.deviceType_) << "." << device.macAddress_ << "." << device.networkId_;
+    return keyBuilder.str();
+}
+
+std::string BuildNoiseReductionRecordKey(int32_t uid, const AudioDeviceDescriptor &device)
+{
+    return std::to_string(uid) + "," + BuildNoiseReductionDeviceKey(device);
+}
+
+std::vector<NoiseReductionMode> GetDefaultNoiseReductionModes()
+{
+    return {NOISE_REDUCTION_MODE_ORIGINAL, NOISE_REDUCTION_MODE_PURE_VOCALS};
+}
+
+bool ContainsNoiseReductionMode(const std::vector<NoiseReductionMode> &modes, NoiseReductionMode mode)
+{
+    return std::find(modes.begin(), modes.end(), mode) != modes.end();
+}
+
+bool TryParseInt32(const std::string &value, int32_t &result)
+{
+    errno = 0;
+    char *end = nullptr;
+    long parsed = strtol(value.c_str(), &end, 10);
+    if (errno != 0 || end == value.c_str() || *end != '\0') {
+        return false;
+    }
+    if (parsed < INT32_MIN || parsed > INT32_MAX) {
+        return false;
+    }
+    result = static_cast<int32_t>(parsed);
+    return true;
+}
+
+void NormalizeNoiseReductionModes(std::vector<NoiseReductionMode> &modes)
+{
+    modes.erase(std::remove_if(modes.begin(), modes.end(), [](NoiseReductionMode mode) {
+        return !IsValidNoiseReductionMode(mode);
+    }), modes.end());
+    std::sort(modes.begin(), modes.end(), [](NoiseReductionMode lhs, NoiseReductionMode rhs) {
+        return static_cast<int32_t>(lhs) < static_cast<int32_t>(rhs);
+    });
+    modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
+}
+
+std::string SerializeNoiseReductionModes(const std::unordered_map<std::string, NoiseReductionMode> &modeMap)
+{
+    std::ostringstream stream;
+    for (const auto &[key, mode] : modeMap) {
+        stream << key << "=" << static_cast<int32_t>(mode) << ";";
+    }
+    return stream.str();
+}
+
+void ParseNoiseReductionModes(
+    const std::string &data, std::unordered_map<std::string, NoiseReductionMode> &modeMap)
+{
+    modeMap.clear();
+    std::stringstream stream(data);
+    std::string item;
+    while (std::getline(stream, item, ';')) {
+        size_t delimiter = item.find('=');
+        if (delimiter == std::string::npos || delimiter == 0 || delimiter + 1 >= item.size()) {
+            continue;
+        }
+        int32_t modeValue = 0;
+        if (!TryParseInt32(item.substr(delimiter + 1), modeValue)) {
+            continue;
+        }
+        auto mode = static_cast<NoiseReductionMode>(modeValue);
+        if (IsValidNoiseReductionMode(mode)) {
+            modeMap[item.substr(0, delimiter)] = mode;
+        }
+    }
+}
+
+std::string SerializeNoiseReductionCapabilities(
+    const std::unordered_map<std::string, std::vector<NoiseReductionMode>> &capabilityMap)
+{
+    std::ostringstream stream;
+    for (const auto &[key, modes] : capabilityMap) {
+        stream << key << "=";
+        for (size_t i = 0; i < modes.size(); ++i) {
+            stream << static_cast<int32_t>(modes[i]);
+            if (i + 1 < modes.size()) {
+                stream << "|";
+            }
+        }
+        stream << ";";
+    }
+    return stream.str();
+}
+
+void ParseNoiseReductionCapabilities(
+    const std::string &data, std::unordered_map<std::string, std::vector<NoiseReductionMode>> &capabilityMap)
+{
+    capabilityMap.clear();
+    std::stringstream stream(data);
+    std::string item;
+    while (std::getline(stream, item, ';')) {
+        size_t delimiter = item.find('=');
+        if (delimiter == std::string::npos || delimiter == 0 || delimiter + 1 >= item.size()) {
+            continue;
+        }
+        std::vector<NoiseReductionMode> modes;
+        std::stringstream modeStream(item.substr(delimiter + 1));
+        std::string modeItem;
+        while (std::getline(modeStream, modeItem, '|')) {
+            int32_t modeValue = 0;
+            if (!TryParseInt32(modeItem, modeValue)) {
+                continue;
+            }
+            auto mode = static_cast<NoiseReductionMode>(modeValue);
+            if (IsValidNoiseReductionMode(mode)) {
+                modes.emplace_back(mode);
+            }
+        }
+        NormalizeNoiseReductionModes(modes);
+        if (!modes.empty()) {
+            capabilityMap[item.substr(0, delimiter)] = modes;
+        }
+    }
+}
 }
 
 const std::set<std::string> STREAM_USAGE_SET = {
@@ -919,6 +1065,152 @@ void AudioEffectService::UpdateVoipByAppMuteHintLocked(bool enable, uint32_t tri
     }
     HPAE::IHpaeManager::GetHpaeManager().SetAppsEnhanceMuteState(lastVoipBypassTriggerSessionId_, enable);
     AUDIO_INFO_LOG("voip bypass trigger by app-configured mute hint, enable:%{public}d", enable);
+}
+
+void AudioEffectService::EnsureNoiseReductionDataLoadedLocked()
+{
+    if (noiseReductionDataLoaded_) {
+        return;
+    }
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    if (settingProvider.CheckOsAccountReady()) {
+        std::string modesData;
+        if (settingProvider.GetStringValue(NOISE_REDUCTION_MODE_RECORD_KEY, modesData, NOISE_REDUCTION_TABLE_TYPE) ==
+            SUCCESS) {
+            ParseNoiseReductionModes(modesData, noiseReductionModeRecordMap_);
+        }
+        std::string capabilityData;
+        if (settingProvider.GetStringValue(NOISE_REDUCTION_CAPABILITY_RECORD_KEY, capabilityData,
+            NOISE_REDUCTION_TABLE_TYPE) == SUCCESS) {
+            ParseNoiseReductionCapabilities(capabilityData, noiseReductionCapabilityMap_);
+        }
+    }
+    noiseReductionDataLoaded_ = true;
+}
+
+void AudioEffectService::PersistNoiseReductionModesLocked()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    CHECK_AND_RETURN_LOG(settingProvider.CheckOsAccountReady(), "os account not ready");
+    ErrCode ret = settingProvider.PutStringValue(NOISE_REDUCTION_MODE_RECORD_KEY,
+        SerializeNoiseReductionModes(noiseReductionModeRecordMap_), NOISE_REDUCTION_TABLE_TYPE);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "save noise reduction mode failed, err:%{public}d", ret);
+}
+
+void AudioEffectService::PersistNoiseReductionCapabilitiesLocked()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    CHECK_AND_RETURN_LOG(settingProvider.CheckOsAccountReady(), "os account not ready");
+    ErrCode ret = settingProvider.PutStringValue(NOISE_REDUCTION_CAPABILITY_RECORD_KEY,
+        SerializeNoiseReductionCapabilities(noiseReductionCapabilityMap_), NOISE_REDUCTION_TABLE_TYPE);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "save noise reduction capability failed, err:%{public}d", ret);
+}
+
+std::vector<NoiseReductionMode> AudioEffectService::GetSupportedNoiseReductionModesLocked(
+    const std::string &deviceKey) const
+{
+    auto it = noiseReductionCapabilityMap_.find(deviceKey);
+    if (it != noiseReductionCapabilityMap_.end()) {
+        return it->second;
+    }
+    return GetDefaultNoiseReductionModes();
+}
+
+void AudioEffectService::TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType)
+{
+    AudioEnhancePropertyArray properties = {};
+    AudioEnhanceProperty property = {};
+    property.enhanceClass = "voice_noise_reduction";
+    property.enhanceProp = mode == NOISE_REDUCTION_MODE_PURE_VOCALS ? "PURE_VOCALS" : "ORIGINAL";
+    properties.property.push_back(property);
+    int32_t ret = AudioServerProxy::GetInstance().SetAudioEnhancePropertyProxy(properties, deviceType);
+    AUDIO_INFO_LOG("Apply noise reduction mode to engine ret:%{public}d", ret);
+}
+
+int32_t AudioEffectService::SetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode)
+{
+    CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+        ERR_INVALID_PARAM, "Invalid input device");
+    CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionMode(mode), ERR_INVALID_PARAM, "Invalid mode");
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    std::string deviceKey = BuildNoiseReductionDeviceKey(*device);
+    std::vector<NoiseReductionMode> supportedModes = GetSupportedNoiseReductionModesLocked(deviceKey);
+    CHECK_AND_RETURN_RET_LOG(ContainsNoiseReductionMode(supportedModes, mode), ERR_INVALID_PARAM,
+        "Mode is not supported by input device");
+    noiseReductionModeRecordMap_[BuildNoiseReductionRecordKey(clientUid, *device)] = mode;
+    PersistNoiseReductionModesLocked();
+    TryApplyNoiseReductionModeToEngineLocked(mode, device->deviceType_);
+    return SUCCESS;
+}
+
+int32_t AudioEffectService::GetNoiseReductionMode(int32_t clientUid,
+    const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode &mode)
+{
+    CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+        ERR_INVALID_PARAM, "Invalid input device");
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, *device));
+    if (it == noiseReductionModeRecordMap_.end()) {
+        mode = NOISE_REDUCTION_MODE_ORIGINAL;
+        return SUCCESS;
+    }
+    mode = it->second;
+    return SUCCESS;
+}
+
+int32_t AudioEffectService::GetSupportedNoiseReductionModes(
+    const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<NoiseReductionMode> &modes)
+{
+    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+        ERR_INVALID_PARAM, "Invalid input device");
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    modes = GetSupportedNoiseReductionModesLocked(BuildNoiseReductionDeviceKey(*device));
+    return SUCCESS;
+}
+
+bool AudioEffectService::IsExternalDeviceSupported()
+{
+    if (OHOS::system::GetBoolParameter(EXTERNAL_DEVICE_NR_ENABLE_KEY, false)) {
+        return true;
+    }
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    return !noiseReductionCapabilityMap_.empty();
+}
+
+int32_t AudioEffectService::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
+{
+    CHECK_AND_RETURN_RET_LOG(capability.device != nullptr && capability.device->deviceRole_ == INPUT_DEVICE,
+        ERR_INVALID_PARAM, "Invalid input device");
+    std::vector<NoiseReductionMode> modes = capability.supportedModes;
+    NormalizeNoiseReductionModes(modes);
+    CHECK_AND_RETURN_RET_LOG(!modes.empty(), ERR_INVALID_PARAM, "supportedModes is empty");
+
+    bool modeMapChanged = false;
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    std::string deviceKey = BuildNoiseReductionDeviceKey(*capability.device);
+    noiseReductionCapabilityMap_[deviceKey] = modes;
+    PersistNoiseReductionCapabilitiesLocked();
+    std::string suffix = "," + deviceKey;
+    for (auto &[recordKey, mode] : noiseReductionModeRecordMap_) {
+        bool isCurrentDeviceRecord = recordKey.size() > suffix.size() &&
+            recordKey.compare(recordKey.size() - suffix.size(), suffix.size(), suffix) == 0;
+        if (isCurrentDeviceRecord && !ContainsNoiseReductionMode(modes, mode)) {
+            mode = NOISE_REDUCTION_MODE_ORIGINAL;
+            modeMapChanged = true;
+        }
+    }
+    if (modeMapChanged) {
+        PersistNoiseReductionModesLocked();
+    }
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

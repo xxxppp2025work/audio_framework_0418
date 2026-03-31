@@ -5719,7 +5719,7 @@ int32_t AudioPolicyServer::SetNoiseReductionMode(int32_t clientUid,
     auto mode = static_cast<NoiseReductionMode>(noiseReductionMode);
     CHECK_AND_RETURN_RET_LOG(mode == NOISE_REDUCTION_MODE_ORIGINAL || mode == NOISE_REDUCTION_MODE_PURE_VOCALS,
         ERR_INVALID_PARAM, "invalid mode");
-    return audioPolicyService_.SetNoiseReductionMode(clientUid, device, mode);
+    return audioEffectService_.SetNoiseReductionMode(clientUid, device, mode);
 }
 
 int32_t AudioPolicyServer::GetNoiseReductionMode(int32_t clientUid,
@@ -5731,7 +5731,7 @@ int32_t AudioPolicyServer::GetNoiseReductionMode(int32_t clientUid,
         return ERR_PERMISSION_DENIED;
     }
     NoiseReductionMode mode = NOISE_REDUCTION_MODE_ORIGINAL;
-    int32_t ret = audioPolicyService_.GetNoiseReductionMode(clientUid, device, mode);
+    int32_t ret = audioEffectService_.GetNoiseReductionMode(clientUid, device, mode);
     if (ret == SUCCESS) {
         noiseReductionMode = static_cast<int32_t>(mode);
     }
@@ -5747,7 +5747,7 @@ int32_t AudioPolicyServer::GetSupportedNoiseReductionModes(
         return ERR_PERMISSION_DENIED;
     }
     std::vector<NoiseReductionMode> supportedModes;
-    int32_t ret = audioPolicyService_.GetSupportedNoiseReductionModes(device, supportedModes);
+    int32_t ret = audioEffectService_.GetSupportedNoiseReductionModes(device, supportedModes);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     modes.clear();
     for (auto mode : supportedModes) {
@@ -5762,7 +5762,7 @@ int32_t AudioPolicyServer::IsExternalDeviceSupported(bool &ret)
         AUDIO_ERR_LOG("is external device supported permission denied");
         return ERR_PERMISSION_DENIED;
     }
-    ret = audioPolicyService_.IsExternalDeviceSupported();
+    ret = audioEffectService_.IsExternalDeviceSupported();
     return SUCCESS;
 }
 
@@ -5772,7 +5772,7 @@ int32_t AudioPolicyServer::UpdateDeviceNoiseReductionCapability(const NoiseReduc
         AUDIO_ERR_LOG("update noise reduction capability permission denied");
         return ERR_PERMISSION_DENIED;
     }
-    return audioPolicyService_.UpdateDeviceNoiseReductionCapability(capability);
+    return audioEffectService_.UpdateDeviceNoiseReductionCapability(capability);
 }
 
 int32_t AudioPolicyServer::RestoreDistributedDeviceInfo()

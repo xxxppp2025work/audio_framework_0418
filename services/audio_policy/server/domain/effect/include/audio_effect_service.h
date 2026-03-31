@@ -16,6 +16,10 @@
 #ifndef ST_AUDIO_EFFECT_SERVICE_H
 #define ST_AUDIO_EFFECT_SERVICE_H
 
+#include <mutex>
+#include <unordered_map>
+#include <vector>
+
 #include "audio_policy_log.h"
 #include "audio_effect.h"
 #include "audio_effect_config_parser.h"
@@ -54,6 +58,14 @@ public:
     bool GetEffectiveAppMuteHint(uint32_t streamId) const;
     void EvaluateVoipBypassByAppMuteHint(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
     void UpdateVoipBypassByAppMuteHint(bool enable);
+    int32_t SetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode mode);
+    int32_t GetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
+        NoiseReductionMode &mode);
+    int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        std::vector<NoiseReductionMode> &modes);
+    bool IsExternalDeviceSupported();
+    int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
 
 private:
     OriginalEffectConfig oriEffectConfig_;
@@ -88,6 +100,11 @@ private:
     bool IsVoipCapturerInfo(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) const;
     bool GetEffectiveAppMuteHintLocked(uint32_t streamId) const;
     void UpdateVoipByAppMuteHintLocked(bool enable, uint32_t triggerSessionId);
+    void EnsureNoiseReductionDataLoadedLocked();
+    void PersistNoiseReductionModesLocked();
+    void PersistNoiseReductionCapabilitiesLocked();
+    std::vector<NoiseReductionMode> GetSupportedNoiseReductionModesLocked(const std::string &deviceKey) const;
+    void TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType);
 
     mutable std::mutex appMuteHintMutex_;
     std::unordered_map<uint32_t, bool> appConfiguredCapturerMuteHint_;
@@ -95,6 +112,10 @@ private:
     bool currentVoipBypassByAppMuteHint_ = false;
     bool isVoipBypassByAppMuteHintStateValid_ = false;
     uint32_t lastVoipBypassTriggerSessionId_ = 0;
+    std::unordered_map<std::string, NoiseReductionMode> noiseReductionModeRecordMap_;
+    std::unordered_map<std::string, std::vector<NoiseReductionMode>> noiseReductionCapabilityMap_;
+    bool noiseReductionDataLoaded_ = false;
+    mutable std::mutex noiseReductionMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
