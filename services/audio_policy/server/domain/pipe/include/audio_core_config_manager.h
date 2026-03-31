@@ -1,6 +1,6 @@
 
 OHAudioCapturerCallback类(OHAudioCapturer.h:46-71)把OH_AudioCapturer*以原始指针形式存为成员变量ohAudioCapturer_，整个生命周期无失效处理。OHAudioCapturerCallback::OnInterrupt()函数(OHAudioCapturer.cpp:592-607)直接解引用该原始指针，而同类OnReadData()函数(OHAudioCapturer.cpp:520-523)却使用ObjectRefMap保护。当应用线程调用OH_AudioCapturer_Release()(OHAudioCapturer.cpp:36-47)触发ObjectRefMap::DecreaseRef删除对象后，IPC/binder线程的in-flight回调AudioCapturerInterruptCallbackImpl::OnInterrupt()(audio_capturer.cpp:1055-1108)仍在执行，对已删除的OHAudioCapturer解引用形成UAF导致进程崩溃
-
+Stop 中创建线程执行 DoStop 后立即 detach；析构仅置位标志不等待该线程结束。后台线程仍通过 this 访问成员，存在对象释放后访问风险。
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
