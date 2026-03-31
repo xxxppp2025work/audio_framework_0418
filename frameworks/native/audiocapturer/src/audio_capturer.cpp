@@ -154,6 +154,7 @@ void AudioCapturerPrivate::SetCapturerInfoByOptions(const AudioCapturerOptions &
     filterConfig_ = capturerOptions.playbackCaptureConfig;
     strategy_ = capturerOptions.strategy;
     cameraFlag_ = capturerOptions.cameraFlag;
+    capturerInfo_.cameraFlag = cameraFlag_;
 }
 
 // LCOV_EXCL_START

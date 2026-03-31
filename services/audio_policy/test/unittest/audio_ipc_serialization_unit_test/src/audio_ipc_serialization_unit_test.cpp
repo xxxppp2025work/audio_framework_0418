@@ -168,6 +168,7 @@ static bool IsAudioProcessConfigEqual(const AudioProcessConfig &a, const AudioPr
         a.capturerInfo.recorderType == b.capturerInfo.recorderType &&
         a.capturerInfo.isLoopback == b.capturerInfo.isLoopback &&
         a.capturerInfo.loopbackMode == b.capturerInfo.loopbackMode &&
+        a.capturerInfo.cameraFlag == b.capturerInfo.cameraFlag &&
         a.streamType == b.streamType &&
         a.deviceType == b.deviceType &&
         a.isInnerCapturer == b.isInnerCapturer &&
@@ -223,6 +224,7 @@ void InitAudioCapturerInfo(AudioCapturerInfo &info)
     info.recorderType = RECORDER_TYPE_OPENSL_ES;
     info.isLoopback = true;
     info.loopbackMode = LOOPBACK_HARDWARE;
+    info.cameraFlag = true;
 }
 
 /**
@@ -1187,4 +1189,3 @@ HWTEST(AudioIpcSerializationUnitTest, AudioProcessConfig_001, TestSize.Level1)
 }
 } // namespace AudioStandard
 } // namespace OHOS
- 
