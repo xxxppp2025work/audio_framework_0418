@@ -15,6 +15,8 @@
 #ifndef AUDIO_PIPE_SELECTOR_H
 #define AUDIO_PIPE_SELECTOR_H
 
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "audio_pipe_manager.h"
 #include "audio_stream_info.h"
@@ -74,8 +76,14 @@ private:
                              const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
                              const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo,
                              std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &matchPipeIter);
+    void UpdateCapturerPipeAudioParam(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList);
     void DecidePipesAndStreamAction(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
         std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo);
+    void DecideNewPipesAndStreamAction(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+        std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo,
+        const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList);
+    void DetermineCapturerPipeReload(const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList,
+        std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList);
     void MoveStreamsToNormalPipes(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove,
         std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfoList);
     void RemoveTargetStreams(std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsToMove,
@@ -120,6 +128,32 @@ private:
         std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action);
     bool GetIncomingStreamPriority(const std::shared_ptr<AudioStreamDescriptor> &existingStream,
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
+    int32_t GetPipePriority(const std::shared_ptr<AudioPipeInfo> &pipeInfo) const;
+    std::shared_ptr<AudioStreamDescriptor> GetHighestPriorityStream(
+        const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streams) const;
+    std::string DetermineTargetEcType(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+        const std::string &currentEcType) const;
+    std::vector<std::shared_ptr<AudioPipeInfo>> GetSortedInputPipes(
+        std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList) const;
+    std::shared_ptr<AudioPipeInfo> FindOldInputPipe(const std::shared_ptr<AudioPipeInfo> &newPipe,
+        const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+        const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList) const;
+    void UpdateInputPipeParamByHighestStream(const std::shared_ptr<AudioStreamDescriptor> &highestStream,
+        std::shared_ptr<AudioPipeInfo> &newPipe);
+    void UpdateInputPipeEcAndMicRefByHighestStream(const std::shared_ptr<AudioStreamDescriptor> &highestStream,
+        std::shared_ptr<AudioPipeInfo> &newPipe, std::unordered_set<std::string> &ecOccupiedAdapters,
+        std::unordered_set<std::string> &micRefOccupiedAdapters);
+    bool IsNeedReloadForInputPipe(const std::shared_ptr<AudioPipeInfo> &newPipe,
+        const std::shared_ptr<AudioPipeInfo> &oldPipe, const std::shared_ptr<AudioStreamDescriptor> &highestStream,
+        const std::shared_ptr<AudioStreamDescriptor> &oldHighestStream) const;
+    int32_t GetCapturerPipeExecOrder(const std::shared_ptr<AudioPipeInfo> &newPipe,
+        const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+        const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList) const;
+    void SortCapturerPipesByExecOrder(const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList,
+        std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList) const;
+    void HandleEmptyInputPipeReload(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+        const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+        const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList);
     
     std::shared_ptr<AudioPipeManager> pipeManager_;
 };
