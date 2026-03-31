@@ -169,7 +169,6 @@ void CapturerInClientInner::GetRendererInfo(AudioRendererInfo &rendererInfo)
 void CapturerInClientInner::CheckInnerCapVoIP()
 {
     AUDIO_WARNING_LOG("CheckInnerCapVoIP is not supported");
-    return;
 }
 
 void CapturerInClientInner::SetCapturerInfo(const AudioCapturerInfo &capturerInfo)

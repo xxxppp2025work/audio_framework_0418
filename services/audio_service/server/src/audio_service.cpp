@@ -1963,10 +1963,10 @@ void AudioService::CheckInnerCapVoIP(uint32_t sessionId)
 {
     auto rendererInServer = GetRendererBySessionID(sessionId);
     if (rendererInServer != nullptr) {
-        CheckInnerCapForRenderer(sessionId, rendererInServer)
+        CheckInnerCapForRenderer(sessionId, rendererInServer);
         return;
     }
-#ifndef SUPPORT_LOW_LATENCY
+#ifdef SUPPORT_LOW_LATENCY
     {
         std::lock_guard<std::mutex> lock(processListMutex_);
         for (auto &[audioProcessInServer, audioEndpoint]: linkedPairedList_) {

@@ -93,7 +93,9 @@ public:
     MOCK_METHOD(void, SetAudioHapticsSyncId, (const int32_t &audioHapticsSyncId), (override));
     MOCK_METHOD(bool, IsRestoreNeeded, (), (override));
     MOCK_METHOD(void, SetRebuildFlag, (), (override));
+    MOCK_METHOD(void, SetVoipNoPrivacyFlag, (bool voipNoPrivacyFlag), (override));
     MOCK_METHOD(void, GetKeepRunning, (bool &keepRunning), (override));
+    MOCK_METHOD(void, CheckInnerCapVoIP, (), (override));
 
     MOCK_METHOD(int32_t, GetStaticPlayPosition, (StaticBufferInfo &staticBufferInfo), (override));
     MOCK_METHOD(int32_t, SetStaticBufferEventCallback, (std::shared_ptr<StaticBufferEventCallback>), (override));
