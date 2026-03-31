@@ -677,6 +677,33 @@ FastStatus AudioCapturerPrivate::GetFastStatus()
     return GetFastStatusInner();
 }
 
+int32_t AudioCapturerPrivate::GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
+{
+    AudioStreamInfo streamInfo;
+    AudioCapturerInfo capturerInfo;
+    uint32_t sessionId = INVALID_STREAM_ID;
+
+    debugInfo = AudioCapturerDebugInfo();
+
+    if (GetAudioStreamId(sessionId) == SUCCESS) {
+        debugInfo.sessionId = sessionId;
+    }
+
+    if (GetStreamInfo(streamInfo) == SUCCESS) {
+        debugInfo.sampleRate = static_cast<int32_t>(streamInfo.samplingRate);
+        debugInfo.channels = streamInfo.channels;
+        debugInfo.bitWidth = static_cast<int32_t>(GetAudioFormatSize(streamInfo.format) * 8);
+        debugInfo.encoding = streamInfo.encoding;
+    }
+
+    if (GetCapturerInfo(capturerInfo) == SUCCESS) {
+        debugInfo.sourceType = capturerInfo.sourceType;
+        debugInfo.customFlag = capturerInfo.capturerFlags;
+    }
+
+    return SUCCESS;
+}
+
 FastStatus AudioCapturerPrivate::GetFastStatusInner()
 {
     // inner function. Must be called with AudioCapturerPrivate::capturerMutex_ held.
