@@ -60,6 +60,13 @@ public:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamSelectDevice(int32_t uid, uint32_t streamId);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId);
     void ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
+    void SetInputDevice(uint32_t sessionId, DeviceType deviceType);
+    DeviceType GetSelectedInputDevice(uint32_t sessionId);
+    void RemoveSelectedInputDevice(uint32_t sessionId);
+    void SetPreferredInputDevice(uint32_t sessionId,
+        const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetPreferredInputDevice(uint32_t sessionId);
+    void RemovePreferredInputDevice(uint32_t sessionId);
 
     void UpdatePreferredInputCategory(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
     BluetoothAndNearlinkPreferredRecordCategory GetPreferredInputCategory(int32_t uid);
@@ -144,6 +151,8 @@ private:
     AudioSelectDeviceInfo recognitionSelectDevice_;
     std::map<std::shared_ptr<AudioDeviceSimpleDescriptor>, AudioDeviceUsage,
         CompareExcludedSimpleDevice> excludedDevices_;
+    std::map<uint32_t, DeviceType> selectedInputDevices_;
+    std::map<uint32_t, std::shared_ptr<AudioDeviceSimpleDescriptor>> preferredInputDevices_;
     std::list<int32_t> inputPriorityList_;
     std::list<int32_t> outputPriorityList_;
     std::atomic<bool> isScoExcluded_ {false};

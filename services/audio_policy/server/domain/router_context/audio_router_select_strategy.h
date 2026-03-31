@@ -56,6 +56,13 @@ public:
     void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);
     std::shared_ptr<AudioDeviceDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId);
+    int32_t SetInputDevice(DeviceType deviceType, uint32_t sessionId, SourceType sourceType, bool isRunning);
+    void RemoveSelectedInputDevice(uint32_t sessionId);
+    std::shared_ptr<AudioDeviceDescriptor> GetSelectedCaptureDevice(uint32_t sessionId);
+    int32_t SetPreferredInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        uint32_t sessionId, SourceType sourceType);
+    std::shared_ptr<AudioDeviceDescriptor> GetOnlinePreferredInputDevice(uint32_t sessionId);
+    void RemovePreferredInputDevice(uint32_t sessionId);
 
     void UpdateCurrentOutputDevice(int32_t uid,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices);

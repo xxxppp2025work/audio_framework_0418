@@ -80,6 +80,8 @@ private:
     int32_t ClearActiveHfpDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc);
     int32_t UnexcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs);
+    static void WriteDesignateAudioCaptureDeviceEvent(SourceType sourceType, int32_t deviceType,
+        bool isNormalSelection);
 
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager_ = nullptr;
 };
