@@ -247,7 +247,7 @@ unique_ptr<NapiAudioRenderer> NapiAudioRenderer::CreateAudioRendererNativeObject
     rendererOptions.rendererInfo.playerType = PLAYER_TYPE_ARKTS_AUDIO_RENDERER;
     rendererNapi->rendererOptions_ = rendererOptions;
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
-    rendererNapi->audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions);
+    rendererNapi->audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions, rendererOptions.appInfo);
 #else
     std::string cacheDir = "";
     rendererNapi->audioRenderer_ = AudioRenderer::Create(cacheDir, rendererOptions);
@@ -383,11 +383,11 @@ napi_value NapiAudioRenderer::CreateAudioRenderer(napi_env env, napi_callback_in
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    auto inputParser = [env, context](size_t argc, napi_value *argv) {
+    auto inputParser = [env, context](size argc, napi_value *argv) {
         NAPI_CHECK_ARGS_RETURN_VOID(context, argc >= ARGS_ONE, "invalid arguments",
             NAPI_ERR_INVALID_PARAM);
         context->status = NapiParamUtils::GetRendererOptions(env, &context->rendererOptions, argv[PARAM0]);
-        NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get audioRendererRate failed",
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get audioRendererOptions failed",
             NAPI_ERR_INVALID_PARAM);
     };
     context->GetCbInfo(env, info, inputParser);

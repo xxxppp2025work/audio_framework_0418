@@ -844,6 +844,7 @@ struct AudioRendererOptions {
     AudioRendererInfo rendererInfo;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
     AudioSessionStrategy strategy = { AudioConcurrencyMode::INVALID };
+    AppInfo appInfo;
 };
 
 struct MicStateChangeEvent : public Parcelable {

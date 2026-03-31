@@ -39,10 +39,12 @@ const int ARGS_ZERO = 0;
 const int ARGS_ONE = 1;
 const int ARGS_TWO = 2;
 const int ARGS_THREE = 3;
+const int ARGS_FOUR = 4;
 
 const int PARAM0 = 0;
 const int PARAM1 = 1;
 const int PARAM2 = 2;
+const int PARAM3 = 3;
 
 constexpr int32_t MIN_VOLUME_PERCENTAGE = 0;
 constexpr int32_t MAX_VOLUME_PERCENTAGE = 100;
@@ -117,6 +119,7 @@ public:
     static void ConvertDeviceInfoToAudioDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor,
         const AudioDeviceDescriptor &deviceInfo);
     static napi_status GetRendererOptions(const napi_env &env, AudioRendererOptions *opts, napi_value in);
+    static napi_status GetAppInfo(const napi_env &env, AppInfo *appInfo, napi_value in);
     static napi_status GetRendererInfo(const napi_env &env, AudioRendererInfo *rendererInfo, napi_value in);
     static napi_status SetRendererInfo(const napi_env &env, const AudioRendererInfo &rendererInfo, napi_value &result);
     static napi_status GetStreamInfo(const napi_env &env, AudioStreamInfo *streamInfo, napi_value in);
