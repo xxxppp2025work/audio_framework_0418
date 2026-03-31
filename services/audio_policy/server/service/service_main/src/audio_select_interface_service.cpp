@@ -369,6 +369,10 @@ int32_t AudioSelectInterfaceService::SelectInputDevice(sptr<AudioCapturerFilter>
 int32_t AudioSelectInterfaceService::SelectInputDeviceByUid(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
     int32_t uid)
 {
+    AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(uid, INVALID_STREAM_ID, deviceDesc);
+    auto coreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    coreService->FetchInputDeviceAndRoute("SelectInputDeviceByUid");
     return SUCCESS;
 }
 
@@ -538,6 +542,11 @@ int32_t AudioSelectInterfaceService::SetInputDevice(const DeviceType deviceType,
 
 int32_t AudioSelectInterfaceService::PreferBluetoothAndNearlinkRecordByUid(int32_t uid,
     BluetoothAndNearlinkPreferredRecordCategory category)
+{
+    return SUCCESS;
+}
+
+int32_t AudioSelectInterfaceService::GetPreferBluetoothAndNearlinkRecordByUid(int32_t uid)
 {
     return SUCCESS;
 }

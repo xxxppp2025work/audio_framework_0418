@@ -67,6 +67,7 @@ public:
         const SourceType sourceType, bool isRunning);
     // AudioSessionManager#setBluetoothAndNearlinkPreferredRecordCategory
     int32_t PreferBluetoothAndNearlinkRecordByUid(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
+    int32_t GetPreferBluetoothAndNearlinkRecordByUid(int32_t uid);
     // AudioCapturer#AudioCapturerOptions#preferredInputDevice
     void SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
 

@@ -31,6 +31,7 @@ enum class StreamState {
     STARTED,
     PAUSED,
     STOPPED,
+    RELEASED,
 };
 
 struct AudioAppRouterContext {
