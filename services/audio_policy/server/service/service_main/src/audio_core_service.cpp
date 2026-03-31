@@ -33,6 +33,8 @@
 #include "audio_volume.h"
 #include "i_hpae_manager.h"
 #include "audio_select_interface_service.h"
+#include "audio_router_select_strategy.h"
+#include "audio_router_infra.h"
 
 namespace {
     #include "v6_0/iaudio_manager.h"
@@ -1059,13 +1061,14 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         HILOG_COMM_ERROR("[StartClient]newDeviceDescs_ is empty"));
     // [Capturer NOTE 1.0] be careful device may be changed.
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
-    CHECK_AND_CALL_FUNC_RETURN_RET(deviceDesc, ERR_NULL_POINTER,
-        HILOG_COMM_ERROR("[StartClient]deviceDesc is nullptr"));
+    CHECK_AND_CALL_FUNC_RETURN_RET(deviceDesc, ERR_NULL_POINTER, HILOG_COMM_ERROR("deviceDesc is nullptr"));
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
     // will reset a2dp device to none.
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForStartStream(static_cast<int32_t>(sessionId));
 
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+            streamDesc->rendererInfo_.streamUsage, StreamState::STARTED);
         FetchDeviceForSessionUseDefault(sessionId, streamDesc);
         int32_t ret = FetchAndActivateOutputDevice(deviceDesc, streamDesc);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchAndActivateOutputDevice fail!");
@@ -1089,8 +1092,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         CHECK_AND_RETURN_RET_LOG(inputRet != REFETCH_DEVICE, SUCCESS, "Activate input device failed, refetch device");
         CHECK_AND_RETURN_RET_LOG(inputRet == SUCCESS, inputRet, "Activate input device failed");
         CheckAndSetCurrentInputDevice(deviceDesc, GetRealUid(streamDesc));
-        audioActiveDevice_.UpdateActiveDeviceRoute(
-            deviceDesc->deviceType_, DeviceFlag::INPUT_DEVICES_FLAG,
+        audioActiveDevice_.UpdateActiveDeviceRoute(deviceDesc->deviceType_, DeviceFlag::INPUT_DEVICES_FLAG,
             deviceDesc->deviceName_, deviceDesc->networkId_);
         streamCollector_.UpdateCapturerDeviceInfo(deviceDesc);
     }
@@ -1126,11 +1128,24 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, StreamState::PAUSED);
+    } else if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+            streamDesc->rendererInfo_.streamUsage, StreamState::PAUSED);
     }
     ForceRemoveSleStreamType(streamDesc);
 
     HandlePlaybackStoppingOperations(streamDesc, "PauseClient");
 
+    return SUCCESS;
+}
+
+int32_t AudioCoreService::StandbyClient(uint32_t sessionId)
+{
+    auto streamDesc = pipeManager_->GetStreamDescById(sessionId);
+    if (streamDesc) {
+        streamDesc->isStandby_ = true;
+        ForceRemoveSleStreamType(streamDesc);
+    }
     return SUCCESS;
 }
 
@@ -1146,6 +1161,10 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
             streamDesc->capturerInfo_.sourceType, StreamState::STOPPED);
     }
     ForceRemoveSleStreamType(streamDesc);
+    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+            streamDesc->rendererInfo_.streamUsage, StreamState::STOPPED);
+    }
 
     HandlePlaybackStoppingOperations(streamDesc, "StopClient");
 
@@ -1165,6 +1184,10 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
             streamDesc->capturerInfo_.sourceType, StreamState::RELEASED);
+    }
+    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AudioRouterInfra::GetInstance().UpdateOutputStreamState(GetRealUid(streamDesc), sessionId,
+            streamDesc->rendererInfo_.streamUsage, StreamState::STOPPED);
     }
     ForceRemoveSleStreamType(streamDesc);
     pipeManager_->RemoveClient(sessionId);
@@ -1195,7 +1218,7 @@ int32_t AudioCoreService::SetAudioScene(AudioScene audioScene, const int32_t uid
 {
     audioSceneManager_.SetAudioScenePre(audioScene);
     audioSceneManager_.SetPhoneCallOrChatSceneTriggerUid(uid);
-    audioStateManager_.SetAudioSceneOwnerUid(audioScene == 0 ? 0 : uid);
+    audioSceneManager_.SetAudioSceneOwnerUid(audioScene == 0 ? 0 : uid);
     AudioScene lastAudioScene = audioSceneManager_.GetLastAudioScene();
     bool isSameScene = audioSceneManager_.IsSameAudioScene();
     int32_t result = audioSceneManager_.SetAudioSceneAfter(audioScene, audioA2dpOffloadFlag_.GetA2dpOffloadFlag());
@@ -1257,7 +1280,7 @@ int32_t AudioCoreService::SetDeviceActive(InternalDeviceType deviceType, bool ac
 {
     AUDIO_INFO_LOG("[ADeviceEvent] withlock device %{public}d, active %{public}d from uid %{public}d",
         deviceType, active, uid);
-    int32_t ret = audioActiveDevice_.SetDeviceActive(deviceType, active, uid);
+    int32_t ret = AudioSelectInterfaceService::GetInstance().SetDeviceActive(deviceType, active, "", uid);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetDeviceActive failed");
 
     FetchDeviceAndRoute("SetDeviceActive", AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
@@ -1395,7 +1418,8 @@ bool AudioCoreService::GetVolumeGroupInfos(std::vector<sptr<VolumeGroupInfo>> &i
 
 std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetActiveBluetoothDevice()
 {
-    std::shared_ptr<AudioDeviceDescriptor> preferredDesc = audioStateManager_.GetPreferredCallRenderDevice();
+    std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
+        AudioRouterSelectStrategy::GetInstance().GetCallOutputDevice(INVALID_UID, INVALID_STREAM_ID);
     if (preferredDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
         return preferredDesc;
     }
@@ -1451,7 +1475,7 @@ int32_t AudioCoreService::SetCallDeviceActive(InternalDeviceType deviceType, boo
 {
     CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
 
-    int32_t ret = audioActiveDevice_.SetCallDeviceActive(deviceType, active, address, uid);
+    int32_t ret = AudioSelectInterfaceService::GetInstance().SetDeviceActive(deviceType, active, address, uid);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetCallDeviceActive failed");
     ret = FetchDeviceAndRoute("SetCallDeviceActive", AudioStreamDeviceChangeReason::OVERRODE);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchDeviceAndRoute failed");
@@ -1727,13 +1751,24 @@ int32_t AudioCoreService::SelectOutputDevice(sptr<AudioRendererFilter> audioRend
         RecordSelectDevice(selectHistory);
     }
 
-    return audioRecoveryDevice_.SelectOutputDevice(audioRendererFilter, selectedDesc, audioDeviceSelectMode,
-        isNeedNotifyBt);
+    return AudioSelectInterfaceService::GetInstance().SelectOutputDevice(
+        audioRendererFilter, selectedDesc, audioDeviceSelectMode, isNeedNotifyBt);
 }
 
 void AudioCoreService::NotifyDistributedOutputChange(const AudioDeviceDescriptor &deviceDesc)
 {
     audioDeviceCommon_.NotifyDistributedOutputChange(deviceDesc);
+}
+
+int32_t AudioCoreService::SetMediaOutputDeviceByUid(DeviceType deviceType, const int32_t uid)
+{
+    AUDIO_INFO_LOG("select device %{public}d from uid %{public}d", deviceType, uid);
+    int32_t ret = AudioSelectInterfaceService::GetInstance().SetMediaOutputDeviceByUid(deviceType, uid);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetMediaOutputDeviceByUid failed");
+    FetchOutputDeviceAndRoute("SetMediaOutputDeviceByUid");
+    ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+        audioActiveDevice_.GetCurrentOutputDevice(), "SetMediaOutputDeviceByUid");
+    return SUCCESS;
 }
 
 int32_t AudioCoreService::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
@@ -2359,7 +2394,8 @@ void AudioCoreService::NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDevic
     CHECK_AND_RETURN(desc->networkId_ != LOCAL_NETWORK_ID);
     audioActiveDevice_.NotifyUserDisSelectionEventToRemote(desc);
     desc->connectState_ = VIRTUAL_CONNECTED;
-    audioDeviceManager_.UpdateDevicesListInfo(desc, CONNECTSTATE_UPDATE);
+    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    audioDeviceManager_.UpdateDevicesListInfo(desc, CONNECTSTATE_UPDATE, reason);
     DeactivateRemoteDevice(desc->networkId_, desc->deviceType_);
 }
 

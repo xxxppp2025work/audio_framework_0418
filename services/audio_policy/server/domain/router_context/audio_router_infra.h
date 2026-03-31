@@ -50,6 +50,7 @@ public:
     void SetRecognitionCaptureDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     AudioSelectDeviceInfo GetSystemSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetAppSelectDevice(SelectDeviceType type, int32_t uid);
+    AudioSelectDeviceInfo GetLatestAppSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetHighestPrioritySelectDevice(SelectDeviceType type);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetRecognitionCaptureDevice();
 
@@ -86,6 +87,7 @@ public:
     void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, StreamState state);
     void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, StreamState state);
 
+    int32_t GetHighestOutputPriorityApp();
     bool HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes);
     std::vector<SourceType> GetHighestPriorityRunningSourceTypes();
     std::vector<StreamUsage> GetHighestPriorityRunningStreamUsages();
@@ -96,6 +98,7 @@ public:
     void UpdateAppForegroundState(int32_t uid, bool isForeground);
     void OnAppDied(int32_t uid);
     bool IsSystemUid(int32_t uid) const;
+    bool IsPreferredDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &desc);
 
     void Lock();
     void Unlock();
@@ -118,10 +121,13 @@ private:
     void AdjustOutputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
     bool HasRunningInputStream(int32_t uid);
     bool HasRunningOutputStream(int32_t uid);
+    bool HasAppSelectOutputDevice(int32_t uid);
     int64_t GetCurrentTimeMs() const;
 
     void WriteExcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
         const std::shared_ptr<AudioDeviceSimpleDescriptor> &deviceDesc, ExcludeDeviceType excludeType);
+    void WriteSelectOutputSysEvents(
+        const std::shared_ptr<AudioDeviceSimpleDescriptor>& device, SelectDeviceType type);
 
     struct CompareExcludedSimpleDevice {
         bool operator()(const std::shared_ptr<AudioDeviceSimpleDescriptor> &a,
