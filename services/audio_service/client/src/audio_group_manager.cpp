@@ -65,7 +65,12 @@ int32_t AudioGroupManager::SetVolume(AudioVolumeType volumeType, int32_t volume,
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
-                break;
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
+            break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
@@ -103,14 +108,18 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_ALARM:
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
@@ -212,6 +221,9 @@ int32_t AudioGroupManager::SetMute(AudioVolumeType volumeType, bool mute, const 
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_ULTRASONIC:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
         case STREAM_ALL:
             break;
         default:
@@ -239,14 +251,18 @@ int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_ALARM:
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();

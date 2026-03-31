@@ -16,8 +16,11 @@
 #include "audio_core_service_private_unit_test.h"
 #include "hisysevent.h"
 #include "audio_utils.h"
+#include "mock_audio_arm_device_behavior.h"
+#include "audio_device_factory.h"
 
 using namespace testing::ext;
+using namespace testing;
 
 namespace OHOS {
 namespace AudioStandard {
@@ -1341,6 +1344,36 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_074, TestSize.Leve
 }
 
 /**
+ * @tc.name : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_075
+ * @tc.desc : Test AudioCoreService::HasLowLatencyCapability
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_075, TestSize.Level1)
+{
+    DeviceType deviceType = DEVICE_TYPE_LINE_DIGITAL;
+    auto audioCoreService = AudioCoreService::GetCoreService();
+
+    bool result = audioCoreService->HasLowLatencyCapability(deviceType, false);
+
+    EXPECT_EQ(result, true);
+}
+
+/**
+ * @tc.name : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_076
+ * @tc.desc : Test AudioCoreService::HasLowLatencyCapability
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_076, TestSize.Level1)
+{
+    DeviceType deviceType = DEVICE_TYPE_WIRED_MICIN;
+    auto audioCoreService = AudioCoreService::GetCoreService();
+
+    bool result = audioCoreService->HasLowLatencyCapability(deviceType, false);
+
+    EXPECT_EQ(result, true);
+}
+
+/**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_100
  * @tc.desc  : Test AudioCoreService::ProcessOutputPipeUpdate()
@@ -2218,6 +2251,19 @@ HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_003, TestSize.Leve
 
 /**
 * @tc.name  : Test AudioCoreService
+* @tc.number: StandbyClient_001
+* @tc.desc  : Test StandbyClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, StandbyClient_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    auto ret = audioCoreService->StandbyClient(1000);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
 * @tc.number: IsStreamSupportLowpower_004
 * @tc.desc  : Test interface IsStreamSupportLowpower
 */
@@ -2791,6 +2837,14 @@ HWTEST_F(AudioCoreServicePrivateTest, ActivateInputDevice_001, TestSize.Level4)
         DeviceRole::INPUT_DEVICE);
     EXPECT_NE(deviceDesc, nullptr);
     streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
 
     auto result = audioCoreService->ActivateInputDevice(streamDesc);
     ASSERT_EQ(result, SUCCESS);
@@ -3452,12 +3506,25 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndUpdateHearingAidCall_001, TestSize
  */
 HWTEST_F(AudioCoreServicePrivateTest, ActivateOutputDevice_001, TestSize.Level1)
 {
+    auto audioCoreService = std::make_shared<AudioCoreService>();
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    newDeviceDesc->deviceType_ = DEVICE_TYPE_HEARING_AID;
+    newDeviceDesc->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    newDeviceDesc->deviceId_ = 1;
+    newDeviceDesc->deviceName_ = "usb_arm_headset";
+
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
-    auto audioCoreService = std::make_shared<AudioCoreService>();
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
+
     int32_t ret = audioCoreService->ActivateOutputDevice(streamDesc);
+    ASSERT_NE(audioCoreService, nullptr);
     ASSERT_EQ(ret, SUCCESS);
 }
 

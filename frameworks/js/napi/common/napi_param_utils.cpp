@@ -56,6 +56,7 @@ const std::vector<DeviceType> DEVICE_TYPE_SET = {
     DEVICE_TYPE_ACCESSORY,
     DEVICE_TYPE_NEARLINK,
     DEVICE_TYPE_HEARING_AID,
+    DEVICE_TYPE_WIRED_MICIN,
     DEVICE_TYPE_DEFAULT
 };
 
@@ -1693,7 +1694,8 @@ napi_status NapiParamUtils::ToJsActiveStreamsVolumeInfo(const napi_env &env,
         CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "Set systemAppVolumePercentage failed");
         status = SetValueInt32(env, "clientUid", activeStreamsVolumeInfo[i].clientUid_, valueParam);
         CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "Set clientUid failed");
-        napi_set_element(env, result, i, valueParam);
+        status = napi_set_element(env, result, i, valueParam);
+        CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "Set element failed");
     }
     return status;
 }

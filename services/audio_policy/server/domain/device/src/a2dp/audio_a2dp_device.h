@@ -41,7 +41,8 @@ public:
     bool SetA2dpDeviceMute(const std::string& device, bool mute);
     void SetA2dpDeviceStreamInfo(const std::string& device, const DeviceStreamInfo& streamInfo);
     void AddA2dpDevice(const std::string& device, const A2dpDeviceConfigInfo& config);
-    bool SetA2dpDeviceAbsVolumeSupport(const std::string& device, const bool support, int32_t volume, bool mute);
+    bool SetA2dpDeviceAbsVolumeSupport(const std::string& device, const bool support, const VolumeScale &volume,
+        bool mute);
     bool SetA2dpDeviceVolume(const std::string& device, VolumeScale &volume);
     size_t DelA2dpDevice(const std::string& device);
 
@@ -52,8 +53,7 @@ public:
     size_t DelHearingAidDevice(const std::string& device);
     bool CheckHearingAidDeviceExist(const std::string& device);
 
-    void GetA2dpModuleInfo(AudioModuleInfo &moduleInfo, const AudioStreamInfo &audioStreamInfo,
-        SourceType sourceType);
+    void GetA2dpModuleInfo(AudioModuleInfo &moduleInfo, const AudioStreamInfo &audioStreamInfo);
 private:
     AudioA2dpDevice() {}
     ~AudioA2dpDevice() {}

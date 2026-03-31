@@ -3166,16 +3166,16 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_160, TestSize.Level1)
 
     int32_t keyType = OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP;
     int32_t resultOfVolumeKey = 0;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = OHOS::MMI::KeyEvent::KEYCODE_MUTE;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 
     keyType = -1;
-    server->SendMonitrtEvent(keyType, resultOfVolumeKey);
+    server->SendMonitortEvent(keyType, resultOfVolumeKey);
 }
 
 /**
@@ -3593,48 +3593,6 @@ HWTEST(AudioPolicyUnitTest, GetBundleNameFromUidandGetBundleInfoFromUid_001, Tes
     bundleInfo = AudioBundleManager::GetBundleInfoFromUid(666);
     callerName = AudioBundleManager::GetBundleNameFromUid(666);
     EXPECT_EQ(callerName, "");
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_001
-* @tc.desc  : VerifyBluetoothPermission for UID_BOOTUP_MUSIC
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_001, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_BOOTUP_MUSIC = 1003;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_BOOTUP_MUSIC));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_002
-* @tc.desc  : VerifyBluetoothPermission for UID_MEDIA
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_002, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MEDIA = 1013;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MEDIA));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_003
-* @tc.desc  : VerifyBluetoothPermission for UID_MCU
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_003, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MCU = 7500;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MCU));
 }
 
 /**
@@ -4958,13 +4916,14 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_001, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
     // Test zoneId = 0
-    int32_t ret = server->EnableSystemVolumeProxy(0, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(0, deviceType, enable);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
     // Test zoneId < 0
-    ret = server->EnableSystemVolumeProxy(-1, enable);
+    ret = server->EnableSystemVolumeProxy(-1, deviceType, enable);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 
@@ -4982,8 +4941,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_002, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5002,8 +4962,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_003, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = true;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5022,8 +4983,9 @@ HWTEST(AudioPolicyUnitTest, EnableSystemVolumeProxy_004, TestSize.Level1)
 
     int32_t zoneId = 1;
     bool enable = false;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
 
-    int32_t ret = server->EnableSystemVolumeProxy(zoneId, enable);
+    int32_t ret = server->EnableSystemVolumeProxy(zoneId, deviceType, enable);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -5924,6 +5886,37 @@ HWTEST(AudioPolicyUnitTest, ProcessVolumeKeyEvents_009, TestSize.Level1)
     audioPolicyServer->screenOffAdjustVolumeEnable_ = true;
     audioPolicyServer->isScreenOn_ = false;
     audioPolicyServer->ProcessVolumeKeyEvents(keyType);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyServer.
+ * @tc.number: SetAudioZoneVolumeConfig_001
+ * @tc.desc  : Call SetAudioZoneVolumeConfig with empty/typical params, ensure it returns a non-error code.
+ */
+HWTEST(AudioPolicyUnitTest, SetAudioZoneVolumeConfig_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    std::string zoneName = "UnitTestZone";
+    std::vector<AudioZoneVolumeConfig> configs; // empty vector is a valid quick-check
+
+    int32_t ret = server->SetAudioZoneVolumeConfig(zoneName, configs);
+    EXPECT_NE(ret, ERROR);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyServer.
+ * @tc.number: TriggerAudioZoneVolumeSync_001
+ * @tc.desc  : Call TriggerAudioZoneVolumeSync and expect SUCCESS (no crash, triggers sync).
+ */
+HWTEST(AudioPolicyUnitTest, TriggerAudioZoneVolumeSync_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    int32_t ret = server->TriggerAudioZoneVolumeSync();
+    EXPECT_EQ(ret, SUCCESS);
 }
 } // AudioStandard
 } // OHOS

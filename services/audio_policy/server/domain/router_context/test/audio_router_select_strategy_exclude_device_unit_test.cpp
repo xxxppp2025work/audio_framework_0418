@@ -15,6 +15,7 @@
 
 #include "audio_router_context_test_base.h"
 #include "audio_router_follow_strategy.h"
+#include "audio_router_independent_strategy.h"
 #include "audio_device_manager.h"
 #include "audio_device_descriptor.h"
 #include "audio_info.h"
@@ -255,13 +256,13 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 
     strategy.SetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID, sco);
 
-    auto systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID, STREAM_USAGE_MEDIA);
+    auto systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID);
     ASSERT_NE(systemResult, nullptr);
     EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
 
     strategy.ExcludeDevices(devices, MEDIA_OUTPUT_DEVICES);
 
-    systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID, STREAM_USAGE_MEDIA);
+    systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID);
     EXPECT_EQ(systemResult, nullptr);
 }
 
@@ -278,15 +279,13 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 
     strategy.SetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, sco);
 
-    auto app10001Result = strategy.GetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
-        STREAM_USAGE_MEDIA);
+    auto app10001Result = strategy.GetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID);
     ASSERT_NE(app10001Result, nullptr);
     EXPECT_EQ(app10001Result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
 
     strategy.ExcludeDevices(devices, MEDIA_OUTPUT_DEVICES);
 
-    app10001Result = strategy.GetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
-        STREAM_USAGE_MEDIA);
+    app10001Result = strategy.GetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID);
     EXPECT_EQ(app10001Result, nullptr);
 }
 
@@ -298,16 +297,18 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE,
         "00:00:00:00:00:01");
 
-    AudioRouterFollowStrategy strategy;
+    AudioRouterIndependentStrategy strategy;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices = { sco };
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, sco);
-
-    strategy.ExcludeDevices(devices, MEDIA_INPUT_DEVICES);
-
     auto stream1Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(stream1Result, nullptr);
+    EXPECT_NE(stream1Result, nullptr);
+
+    strategy.ExcludeDevices(devices, MEDIA_INPUT_DEVICES);
+    auto stream2Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
+        SOURCE_TYPE_MIC);
+    EXPECT_EQ(stream2Result, nullptr);
 }
 
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_014,
@@ -404,6 +405,49 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 
     strategy.UnexcludeDevices(devices, CALL_OUTPUT_DEVICES);
 
+    EXPECT_FALSE(strategy.IsDeviceExcluded(sco, CALL_OUTPUT_DEVICES));
+    EXPECT_FALSE(strategy.IsDeviceExcluded(scoInput, CALL_INPUT_DEVICES));
+}
+
+HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_018,
+    TestSize.Level1)
+{
+    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+
+    auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
+        "00:00:00:00:00:01");
+    auto scoInput = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE,
+        "00:00:00:00:00:01");
+    AddPairDeviceDescriptor(sco, scoInput);
+
+    AudioRouterFollowStrategy strategy;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices = { sco, nullptr };
+
+    strategy.ExcludeDevices(devices, CALL_OUTPUT_DEVICES);
+    EXPECT_TRUE(strategy.IsDeviceExcluded(sco, CALL_OUTPUT_DEVICES));
+    EXPECT_TRUE(strategy.IsDeviceExcluded(scoInput, CALL_INPUT_DEVICES));
+    strategy.UnexcludeDevices(devices, CALL_OUTPUT_DEVICES);
+    EXPECT_FALSE(strategy.IsDeviceExcluded(sco, CALL_OUTPUT_DEVICES));
+    EXPECT_FALSE(strategy.IsDeviceExcluded(scoInput, CALL_INPUT_DEVICES));
+}
+
+HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_019,
+    TestSize.Level1)
+{
+    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+
+    auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
+        "00:00:00:00:00:01");
+    auto scoInput = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE,
+        "00:00:00:00:00:01");
+
+    AudioRouterFollowStrategy strategy;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices = { sco };
+
+    strategy.ExcludeDevices(devices, CALL_OUTPUT_DEVICES);
+    EXPECT_TRUE(strategy.IsDeviceExcluded(sco, CALL_OUTPUT_DEVICES));
+    EXPECT_FALSE(strategy.IsDeviceExcluded(scoInput, CALL_INPUT_DEVICES));
+    strategy.UnexcludeDevices(devices, CALL_OUTPUT_DEVICES);
     EXPECT_FALSE(strategy.IsDeviceExcluded(sco, CALL_OUTPUT_DEVICES));
     EXPECT_FALSE(strategy.IsDeviceExcluded(scoInput, CALL_INPUT_DEVICES));
 }
