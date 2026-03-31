@@ -22,6 +22,8 @@
 #include "audio_definition_adapter_info.h"
 #include "audio_policy_utils.h"
 #include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
 #include "audio_service_enum.h"
 #include "audio_injector_policy.h"
 #include "audio_bus_selector.h"
@@ -50,6 +52,143 @@ static std::map<AudioSampleFormat, std::string> formatStrToHpae = {
     {SAMPLE_S32LE, "s32"},
     {SAMPLE_F32LE, "f32"},
 };
+
+static const std::vector<uint32_t> g_inputPriorityOrder = {
+    AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP,
+    AUDIO_INPUT_FLAG_FAST,
+    AUDIO_INPUT_FLAG_AI,
+    AUDIO_INPUT_FLAG_NORMAL,
+};
+
+static bool IsEcEnabled(const std::string &ecType)
+{
+    return !ecType.empty() && ecType != std::to_string(EC_TYPE_NONE);
+}
+
+static std::string NormalizeEcType(const std::string &ecType)
+{
+    return IsEcEnabled(ecType) ? ecType : "";
+}
+
+static bool IsMicRefEnabled(const std::string &openMicRef)
+{
+    return openMicRef == "1" || openMicRef == "true";
+}
+
+static bool IsMicInEnabled(const AudioModuleInfo &moduleInfo)
+{
+    return !moduleInfo.micInRate.empty() || !moduleInfo.micInChannels.empty() || !moduleInfo.micInFormat.empty();
+}
+
+static bool IsInputPriorityMatched(uint32_t streamRoute, uint32_t priorityRoute)
+{
+    return (streamRoute & priorityRoute) == priorityRoute;
+}
+
+static bool IsHighestPriorityStreamChanged(const std::shared_ptr<AudioStreamDescriptor> &oldHighest,
+    const std::shared_ptr<AudioStreamDescriptor> &newHighest)
+{
+    if ((oldHighest == nullptr) != (newHighest == nullptr)) {
+        return true;
+    }
+    CHECK_AND_RETURN_RET(oldHighest != nullptr && newHighest != nullptr, false);
+    return oldHighest->sessionId_ != newHighest->sessionId_ || oldHighest->streamStatus_ != newHighest->streamStatus_;
+}
+
+static bool IsPipeStreamPropValid(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo)
+{
+    return streamPropInfo != nullptr && streamPropInfo->sampleRate_ > 0 &&
+        streamPropInfo->channels_ > CHANNEL_UNKNOW && streamPropInfo->channelLayout_ != CH_LAYOUT_UNKNOWN &&
+        streamPropInfo->format_ != INVALID_WIDTH;
+}
+
+static void ClearEcModuleInfo(AudioModuleInfo &moduleInfo)
+{
+    moduleInfo.ecType = "";
+    moduleInfo.ecAdapter = "";
+    moduleInfo.ecSamplingRate = "";
+    moduleInfo.ecFormat = "";
+    moduleInfo.ecChannels = "";
+}
+
+static void UpdateEcModuleInfo(const std::shared_ptr<AudioStreamDescriptor> &streamDesc, const std::string &ecType,
+    AudioModuleInfo &moduleInfo)
+{
+    if (!IsEcEnabled(ecType)) {
+        ClearEcModuleInfo(moduleInfo);
+        return;
+    }
+
+    if (ecType == std::to_string(EC_TYPE_DIFF_ADAPTER)) {
+        moduleInfo.ecType = ecType;
+        return;
+    }
+
+    if (streamDesc == nullptr || streamDesc->ecStreamInfo_.channels <= CHANNEL_UNKNOW) {
+        ClearEcModuleInfo(moduleInfo);
+        return;
+    }
+
+    moduleInfo.ecType = ecType;
+    moduleInfo.ecAdapter = "";
+    moduleInfo.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
+    moduleInfo.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
+    if (formatStrToHpae.count(streamDesc->ecStreamInfo_.format) > 0) {
+        moduleInfo.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
+    } else {
+        moduleInfo.ecFormat = "";
+    }
+}
+
+static void ClearMicRefModuleInfo(AudioModuleInfo &moduleInfo)
+{
+    moduleInfo.openMicRef = IsMicRefEnabled(moduleInfo.openMicRef) ? "0" : "";
+    moduleInfo.micRefRate = "";
+    moduleInfo.micRefFormat = "";
+    moduleInfo.micRefChannels = "";
+}
+
+static void ClearMicInModuleInfo(AudioModuleInfo &moduleInfo)
+{
+    moduleInfo.micInRate = "";
+    moduleInfo.micInFormat = "";
+    moduleInfo.micInChannels = "";
+}
+
+static void UpdateMicInModuleInfo(const std::shared_ptr<AudioStreamDescriptor> &streamDesc, bool needMicIn,
+    AudioModuleInfo &moduleInfo)
+{
+    if (!needMicIn || streamDesc == nullptr || streamDesc->micInStreamInfo_.channels <= CHANNEL_UNKNOW) {
+        ClearMicInModuleInfo(moduleInfo);
+        return;
+    }
+
+    moduleInfo.micInRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+    moduleInfo.micInChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+    if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {
+        moduleInfo.micInFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+    } else {
+        moduleInfo.micInFormat = "";
+    }
+}
+
+static void UpdateMicRefModuleInfo(const std::shared_ptr<AudioStreamDescriptor> &streamDesc, bool shouldOpenMicRef,
+    AudioModuleInfo &moduleInfo)
+{
+    if (!shouldOpenMicRef || streamDesc == nullptr || streamDesc->micInStreamInfo_.channels <= CHANNEL_UNKNOW) {
+        ClearMicRefModuleInfo(moduleInfo);
+        return;
+    }
+
+    moduleInfo.openMicRef = "1";
+    moduleInfo.micRefRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+    moduleInfo.micRefChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+    if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {
+        moduleInfo.micRefFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+    } else {
+        moduleInfo.micRefFormat = "";
+    }
+}
 
 static bool IsVoiceRecognitionMicInEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
@@ -364,7 +503,6 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo,
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
-    std::string adapterName{};
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is null");
         std::string streamDescAdapterName = "";
@@ -390,6 +528,21 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
         }
         // if not find, need open
         HandlePipeNotExist(newPipeInfoList, streamDesc);
+    }
+
+    // Pass 2: update capturer pipe parameters after all streams are assigned.
+    UpdateCapturerPipeAudioParam(newPipeInfoList);
+}
+
+void AudioPipeSelector::UpdateCapturerPipeAudioParam(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList)
+{
+    auto sortedInputPipes = GetSortedInputPipes(newPipeInfoList);
+    std::unordered_set<std::string> ecOccupiedAdapters;
+    std::unordered_set<std::string> micRefOccupiedAdapters;
+    for (auto &newPipe : sortedInputPipes) {
+        auto highestStream = GetHighestPriorityStream(newPipe->streamDescriptors_);
+        CHECK_AND_CONTINUE(highestStream != nullptr);
+        UpdateInputPipePlanByHighestStream(highestStream, newPipe, ecOccupiedAdapters, micRefOccupiedAdapters);
     }
 }
 
@@ -437,6 +590,245 @@ void AudioPipeSelector::DecidePipesAndStreamAction(std::vector<std::shared_ptr<A
     }
 }
 
+void AudioPipeSelector::DecideNewPipesAndStreamAction(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+    std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo,
+    const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList)
+{
+    DecidePipesAndStreamAction(newPipeInfoList, streamDescToOldPipeInfo);
+    DetermineCapturerPipeReload(oldPipeInfoList, newPipeInfoList);
+}
+
+void AudioPipeSelector::DetermineCapturerPipeReload(const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList,
+    std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList)
+{
+    std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> oldPipeMap;
+    for (const auto &oldPipe : oldPipeInfoList) {
+        CHECK_AND_CONTINUE(oldPipe != nullptr);
+        CHECK_AND_CONTINUE(oldPipe->pipeRole_ == PIPE_ROLE_INPUT);
+        oldPipeMap[oldPipe->id_] = oldPipe;
+    }
+
+    auto sortedInputPipes = GetSortedInputPipes(newPipeInfoList);
+    for (auto &newPipe : sortedInputPipes) {
+        auto oldPipe = FindOldInputPipe(newPipe, oldPipeMap, oldPipeInfoList);
+        CHECK_AND_CONTINUE(oldPipe != nullptr);
+        auto highestStream = GetHighestPriorityStream(newPipe->streamDescriptors_);
+        CHECK_AND_CONTINUE(highestStream != nullptr);
+        auto oldHighestStream = GetHighestPriorityStream(oldPipe->streamDescriptors_);
+        if (IsNeedReloadForInputPipe(newPipe, oldPipe, highestStream, oldHighestStream) &&
+            newPipe->pipeAction_ != PIPE_ACTION_NEW) {
+            newPipe->pipeAction_ = PIPE_ACTION_RELOAD;
+        }
+    }
+
+    HandleEmptyInputPipeReload(newPipeInfoList, oldPipeMap, oldPipeInfoList);
+    SortCapturerPipesByExecOrder(oldPipeInfoList, newPipeInfoList);
+}
+
+int32_t AudioPipeSelector::GetPipePriority(const std::shared_ptr<AudioPipeInfo> &pipeInfo) const
+{
+    CHECK_AND_RETURN_RET(pipeInfo != nullptr, 0);
+    auto highestStream = GetHighestPriorityStream(pipeInfo->streamDescriptors_);
+    CHECK_AND_RETURN_RET(highestStream != nullptr, 0);
+
+    for (size_t index = 0; index < g_inputPriorityOrder.size(); ++index) {
+        if (IsInputPriorityMatched(highestStream->routeFlag_, g_inputPriorityOrder[index])) {
+            return static_cast<int32_t>(g_inputPriorityOrder.size() - index);
+        }
+    }
+    return 0;
+}
+
+std::shared_ptr<AudioStreamDescriptor> AudioPipeSelector::GetHighestPriorityStream(
+    const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streams) const
+{
+    for (auto priority : g_inputPriorityOrder) {
+        for (const auto &stream : streams) {
+            CHECK_AND_CONTINUE(stream != nullptr);
+            if (stream->audioMode_ == AUDIO_MODE_RECORD && stream->streamStatus_ == STREAM_STATUS_STARTED &&
+                IsInputPriorityMatched(stream->routeFlag_, priority)) {
+                return stream;
+            }
+        }
+    }
+
+    for (auto priority : g_inputPriorityOrder) {
+        for (const auto &stream : streams) {
+            CHECK_AND_CONTINUE(stream != nullptr);
+            if (stream->audioMode_ == AUDIO_MODE_RECORD && IsInputPriorityMatched(stream->routeFlag_, priority)) {
+                return stream;
+            }
+        }
+    }
+    return nullptr;
+}
+
+std::string AudioPipeSelector::DetermineTargetEcType(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::string &currentEcType) const
+{
+    if (streamDesc == nullptr || streamDesc->ecStreamInfo_.channels <= CHANNEL_UNKNOW) {
+        return "";
+    }
+    // Keep existing EC type if already planned (for example, diff-adapter EC).
+    if (IsEcEnabled(currentEcType)) {
+        return currentEcType;
+    }
+    return std::to_string(EC_TYPE_SAME_ADAPTER);
+}
+
+std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::GetSortedInputPipes(
+    std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList) const
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> sortedInputPipes;
+    for (auto &newPipe : newPipeInfoList) {
+        CHECK_AND_CONTINUE(newPipe != nullptr);
+        CHECK_AND_CONTINUE(newPipe->pipeRole_ == PIPE_ROLE_INPUT);
+        CHECK_AND_CONTINUE(!newPipe->streamDescriptors_.empty());
+        sortedInputPipes.push_back(newPipe);
+    }
+    std::stable_sort(sortedInputPipes.begin(), sortedInputPipes.end(),
+        [this](const std::shared_ptr<AudioPipeInfo> &left, const std::shared_ptr<AudioPipeInfo> &right) {
+            return GetPipePriority(left) > GetPipePriority(right);
+        });
+    return sortedInputPipes;
+}
+
+std::shared_ptr<AudioPipeInfo> AudioPipeSelector::FindOldInputPipe(const std::shared_ptr<AudioPipeInfo> &newPipe,
+    const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+    const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList) const
+{
+    CHECK_AND_RETURN_RET(newPipe != nullptr, nullptr);
+    auto oldPipeIt = oldPipeMap.find(newPipe->id_);
+    if (oldPipeIt != oldPipeMap.end() && oldPipeIt->second != nullptr) {
+        return oldPipeIt->second;
+    }
+    for (const auto &candidate : oldPipeInfoList) {
+        CHECK_AND_CONTINUE(candidate != nullptr);
+        CHECK_AND_CONTINUE(candidate->pipeRole_ == PIPE_ROLE_INPUT);
+        CHECK_AND_CONTINUE(candidate->routeFlag_ == newPipe->routeFlag_);
+        CHECK_AND_CONTINUE(candidate->adapterName_ == newPipe->adapterName_);
+        return candidate;
+    }
+    return nullptr;
+}
+
+void AudioPipeSelector::UpdateInputPipePlanByHighestStream(const std::shared_ptr<AudioStreamDescriptor> &highestStream,
+    std::shared_ptr<AudioPipeInfo> &newPipe, std::unordered_set<std::string> &ecOccupiedAdapters,
+    std::unordered_set<std::string> &micRefOccupiedAdapters)
+{
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    auto targetStream = highestStream;
+    GetStreamPropInfoWithBusSelector(targetStream, streamPropInfo);
+    if (IsPipeStreamPropValid(streamPropInfo)) {
+        UpdatePipeInfoFromStreamProp(highestStream, streamPropInfo, *newPipe);
+    }
+
+    const std::string adapterName = !newPipe->moduleInfo_.adapterName.empty() ?
+        newPipe->moduleInfo_.adapterName : newPipe->adapterName_;
+    std::string targetEcType = DetermineTargetEcType(highestStream, newPipe->moduleInfo_.ecType);
+    if (IsEcEnabled(targetEcType) && !adapterName.empty() && !ecOccupiedAdapters.emplace(adapterName).second) {
+        targetEcType = "";
+    }
+    UpdateEcModuleInfo(highestStream, targetEcType, newPipe->moduleInfo_);
+
+    bool needMicIn = highestStream->micInStreamInfo_.channels > CHANNEL_UNKNOW;
+    UpdateMicInModuleInfo(highestStream, needMicIn, newPipe->moduleInfo_);
+    bool needMicRef = needMicIn;
+    if (needMicRef && !adapterName.empty() && !micRefOccupiedAdapters.emplace(adapterName).second) {
+        needMicRef = false;
+    }
+    UpdateMicRefModuleInfo(highestStream, needMicRef, newPipe->moduleInfo_);
+}
+
+bool AudioPipeSelector::IsNeedReloadForInputPipe(const std::shared_ptr<AudioPipeInfo> &newPipe,
+    const std::shared_ptr<AudioPipeInfo> &oldPipe, const std::shared_ptr<AudioStreamDescriptor> &highestStream,
+    const std::shared_ptr<AudioStreamDescriptor> &oldHighestStream) const
+{
+    if (newPipe->audioStreamInfo_.samplingRate != oldPipe->audioStreamInfo_.samplingRate) {
+        return true;
+    }
+    if (newPipe->audioStreamInfo_.channels != oldPipe->audioStreamInfo_.channels) {
+        return true;
+    }
+    if (NormalizeEcType(newPipe->moduleInfo_.ecType) != NormalizeEcType(oldPipe->moduleInfo_.ecType)) {
+        return true;
+    }
+    if (IsMicRefEnabled(newPipe->moduleInfo_.openMicRef) != IsMicRefEnabled(oldPipe->moduleInfo_.openMicRef)) {
+        return true;
+    }
+    return IsHighestPriorityStreamChanged(oldHighestStream, highestStream);
+}
+
+int32_t AudioPipeSelector::GetCapturerPipeExecOrder(const std::shared_ptr<AudioPipeInfo> &newPipe,
+    const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+    const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList) const
+{
+    CHECK_AND_RETURN_RET(newPipe != nullptr, 1);
+    CHECK_AND_RETURN_RET(newPipe->pipeRole_ == PIPE_ROLE_INPUT, 1);
+    auto oldPipe = FindOldInputPipe(newPipe, oldPipeMap, oldPipeInfoList);
+    bool oldHasEc = oldPipe != nullptr && IsEcEnabled(oldPipe->moduleInfo_.ecType);
+    bool oldHasMicRef = oldPipe != nullptr && IsMicRefEnabled(oldPipe->moduleInfo_.openMicRef);
+    bool oldHasMicIn = oldPipe != nullptr && IsMicInEnabled(oldPipe->moduleInfo_);
+    bool newHasEc = IsEcEnabled(newPipe->moduleInfo_.ecType);
+    bool newHasMicRef = IsMicRefEnabled(newPipe->moduleInfo_.openMicRef);
+    bool newHasMicIn = IsMicInEnabled(newPipe->moduleInfo_);
+
+    bool closeBeforeOpen = (oldHasEc && !newHasEc) || (oldHasMicRef && !newHasMicRef) || (oldHasMicIn && !newHasMicIn);
+    bool openAfterClose = (!oldHasEc && newHasEc) || (!oldHasMicRef && newHasMicRef) || (!oldHasMicIn && newHasMicIn);
+    if (closeBeforeOpen) {
+        return 0;
+    }
+    if (openAfterClose) {
+        return 2;
+    }
+    return 1;
+}
+
+void AudioPipeSelector::SortCapturerPipesByExecOrder(const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList,
+    std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList) const
+{
+    std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> oldPipeMap;
+    bool hasInputPipe = false;
+    for (const auto &oldPipe : oldPipeInfoList) {
+        CHECK_AND_CONTINUE(oldPipe != nullptr);
+        CHECK_AND_CONTINUE(oldPipe->pipeRole_ == PIPE_ROLE_INPUT);
+        oldPipeMap[oldPipe->id_] = oldPipe;
+        hasInputPipe = true;
+    }
+    CHECK_AND_RETURN(hasInputPipe);
+
+    std::stable_sort(newPipeInfoList.begin(), newPipeInfoList.end(),
+        [this, &oldPipeMap, &oldPipeInfoList](const std::shared_ptr<AudioPipeInfo> &left,
+            const std::shared_ptr<AudioPipeInfo> &right) {
+            return GetCapturerPipeExecOrder(left, oldPipeMap, oldPipeInfoList) <
+                GetCapturerPipeExecOrder(right, oldPipeMap, oldPipeInfoList);
+        });
+}
+
+void AudioPipeSelector::HandleEmptyInputPipeReload(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+    const std::unordered_map<uint32_t, std::shared_ptr<AudioPipeInfo>> &oldPipeMap,
+    const std::vector<std::shared_ptr<AudioPipeInfo>> &oldPipeInfoList)
+{
+    for (auto &newPipe : newPipeInfoList) {
+        CHECK_AND_CONTINUE(newPipe != nullptr);
+        CHECK_AND_CONTINUE(newPipe->pipeRole_ == PIPE_ROLE_INPUT);
+        CHECK_AND_CONTINUE(newPipe->streamDescriptors_.empty());
+        auto oldPipe = FindOldInputPipe(newPipe, oldPipeMap, oldPipeInfoList);
+        CHECK_AND_CONTINUE(oldPipe != nullptr);
+
+        bool oldHasEc = IsEcEnabled(oldPipe->moduleInfo_.ecType);
+        bool oldHasMicRef = IsMicRefEnabled(oldPipe->moduleInfo_.openMicRef);
+        bool oldHasMicIn = IsMicInEnabled(oldPipe->moduleInfo_);
+        CHECK_AND_CONTINUE(oldHasEc || oldHasMicRef || oldHasMicIn);
+        ClearEcModuleInfo(newPipe->moduleInfo_);
+        ClearMicInModuleInfo(newPipe->moduleInfo_);
+        ClearMicRefModuleInfo(newPipe->moduleInfo_);
+        if (newPipe->pipeAction_ != PIPE_ACTION_NEW) {
+            newPipe->pipeAction_ = PIPE_ACTION_RELOAD;
+        }
+    }
+}
+
 std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExecute(
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
@@ -472,7 +864,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExec
 
     DecideFinalRouteFlag(streamDescs);
     ProcessNewPipeList(newPipeInfoList, streamDescToPipeInfo, streamDescs);
-    DecidePipesAndStreamAction(newPipeInfoList, streamDescToPipeInfo);
+    DecideNewPipesAndStreamAction(newPipeInfoList, streamDescToPipeInfo, oldPipeInfoList);
 
     // check is pipe update
     for (auto &pipeInfo : oldPipeInfoList) {

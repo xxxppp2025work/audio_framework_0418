@@ -18,6 +18,7 @@
 
 #include "audio_core_service.h"
 
+#include <algorithm>
 #include <variant>
 
 #include "system_ability.h"
@@ -320,6 +321,8 @@ int32_t AudioCoreService::FetchCapturerPipesAndExecute(
             ProcessInputPipeUpdate(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_NEW) {
             ProcessInputPipeNew(pipeInfo, audioFlag);
+        } else if (pipeInfo->pipeAction_ == PIPE_ACTION_RELOAD) {
+            ProcessInputPipeReload(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_DEFAULT) {
             // Do nothing
         }
@@ -847,6 +850,8 @@ int32_t AudioCoreService::FetchCapturerPipeAndExecute(std::shared_ptr<AudioStrea
             ProcessInputPipeUpdate(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_NEW) {
             ProcessInputPipeNew(pipeInfo, audioFlag);
+        } else if (pipeInfo->pipeAction_ == PIPE_ACTION_RELOAD) {
+            ProcessInputPipeReload(pipeInfo, audioFlag);
         } else if (pipeInfo->pipeAction_ == PIPE_ACTION_DEFAULT) {
             // Do nothing
         }
@@ -924,6 +929,19 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
         }
     }
     pipeManager_->UpdateAudioPipeInfo(pipeInfo);
+}
+
+void AudioCoreService::ProcessInputPipeReload(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag)
+{
+    CHECK_AND_RETURN_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+    pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
+
+    uint32_t paIndex = HDI_INVALID_ID;
+    audioPolicyManager_.ReloadAudioPort(pipeInfo->moduleInfo_, paIndex);
+    CHECK_AND_RETURN_LOG(paIndex != HDI_INVALID_ID, "ReloadAudioPort failed");
+
+    pipeInfo->paIndex_ = paIndex;
+    ProcessInputPipeUpdate(pipeInfo, flag);
 }
 
 void AudioCoreService::RemoveUnusedPipe()
