@@ -515,33 +515,36 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetIORoutes_001, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     bool scoExcludeFlag = false;
-    std::string deviceName;
+    uint32_t pipeId = 0;
     std::vector<DeviceType> deviceTypes;
     std::vector<int32_t> activeOutputDevices;
 
     activeOutputDevices.push_back(DEVICE_TYPE_USB_ARM_HEADSET);
+    deviceTypes.push_back(DEVICE_TYPE_USB_ARM_HEADSET);
     int32_t ret = audioServer->SetAudioScene(AUDIO_SCENE_DEFAULT, A2DP_OFFLOAD, scoExcludeFlag);
 
-    ret = audioServer->SetIORoutes(DEVICE_TYPE_USB_ARM_HEADSET, DeviceFlag::ALL_DEVICES_FLAG, deviceTypes,
-        A2DP_OFFLOAD, deviceName);
+    ret = audioServer->SetIORoutes(DeviceFlag::ALL_DEVICES_FLAG, deviceTypes,
+        A2DP_OFFLOAD, pipeId);
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioServer->SetAudioScene(AUDIO_SCENE_INVALID, A2DP_OFFLOAD, scoExcludeFlag);
     activeOutputDevices.clear();
     activeOutputDevices.push_back(DEVICE_TYPE_BLUETOOTH_A2DP);
-    ret = audioServer->SetIORoutes(DEVICE_TYPE_USB_ARM_HEADSET, DeviceFlag::ALL_DEVICES_FLAG, deviceTypes,
-        A2DP_OFFLOAD, deviceName);
+    deviceTypes.clear();
+    deviceTypes.push_back(DEVICE_TYPE_BLUETOOTH_A2DP);
+    ret = audioServer->SetIORoutes(DeviceFlag::ALL_DEVICES_FLAG, deviceTypes,
+        A2DP_OFFLOAD, pipeId);
     EXPECT_EQ(SUCCESS, ret);
 
     deviceTypes.push_back(DEVICE_TYPE_BLUETOOTH_A2DP);
     ret = audioServer->SetIORoutes(DEVICE_TYPE_BLUETOOTH_A2DP, DeviceFlag::OUTPUT_DEVICES_FLAG, deviceTypes,
-        A2DP_NOT_OFFLOAD, deviceName);
+        A2DP_NOT_OFFLOAD, pipeId);
     EXPECT_EQ(SUCCESS, ret);
 
     deviceTypes.clear();
     deviceTypes.push_back(DEVICE_TYPE_WIRED_HEADPHONES);
-    ret = audioServer->SetIORoutes(DEVICE_TYPE_BLUETOOTH_A2DP, DeviceFlag::OUTPUT_DEVICES_FLAG, deviceTypes,
-        A2DP_NOT_OFFLOAD, deviceName);
+    ret = audioServer->SetIORoutes(DeviceFlag::OUTPUT_DEVICES_FLAG, deviceTypes,
+        A2DP_NOT_OFFLOAD, pipeId);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1616,17 +1619,16 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_001, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = NO_A2DP_DEVICE;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
 
     std::vector<std::pair<DeviceType, DeviceFlag>> activeDevices;
     activeDevices.push_back({DEVICE_TYPE_ACCESSORY, OUTPUT_DEVICES_FLAG});
-    ret = audioServer->SetIORoutes(activeDevices, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(activeDevices, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 
-    DeviceType type = DEVICE_TYPE_ACCESSORY;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1643,12 +1645,11 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_002, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_ACCESSORY;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
 
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1665,12 +1666,11 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_003, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_FILE_SOURCE;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
 
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1687,12 +1687,12 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_004, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
     DeviceType type = DEVICE_TYPE_BLUETOOTH_A2DP;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
 
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1709,13 +1709,12 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_005, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1732,13 +1731,12 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_006, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = OUTPUT_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_RINGING;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1755,13 +1753,12 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_007, TestSize.Level1)
     std::vector<DeviceType> deviceTypes;
     deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = INPUT_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1776,15 +1773,14 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_008, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     std::vector<DeviceType> deviceTypes;
-    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_USB_ARM_HEADSET);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = INPUT_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_RINGING;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1799,15 +1795,14 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_009, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     std::vector<DeviceType> deviceTypes;
-    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_USB_ARM_HEADSET);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = ALL_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1822,15 +1817,14 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_010, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     std::vector<DeviceType> deviceTypes;
-    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_USB_ARM_HEADSET);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = ALL_DEVICES_FLAG;
 
     audioServer->audioScene_ = AUDIO_SCENE_RINGING;
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1845,14 +1839,13 @@ HWTEST_F(AudioServerUnitTest, SetIORoutes_011, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     std::vector<DeviceType> deviceTypes;
-    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_USB_ARM_HEADSET);
     BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
-    std::string deviceName = "test";
+    uint32_t pipeId = 0;
     int32_t ret = SUCCESS;
-    DeviceType type = DEVICE_TYPE_USB_ARM_HEADSET;
     DeviceFlag flag = ALL_DISTRIBUTED_DEVICES_FLAG;
 
-    ret = audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    ret = audioServer->SetIORoutes(flag, deviceTypes, a2dpOffloadFlag, pipeId);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 
