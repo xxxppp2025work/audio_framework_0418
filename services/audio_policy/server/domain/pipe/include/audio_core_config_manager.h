@@ -1,4 +1,4 @@
-
+isCaptureThreadRunning_ 为普通 bool，在控制线程写入、采集线程循环读取，缺少锁或原子同步。
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
