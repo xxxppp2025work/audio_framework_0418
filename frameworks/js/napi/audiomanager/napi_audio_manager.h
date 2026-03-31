@@ -68,6 +68,8 @@ struct AudioManagerAsyncContext : public ContextBase {
     static napi_value Construct(napi_env env, napi_callback_info info);
     static napi_value CreateAudioManagerWrapper(napi_env env);
     static napi_value GetAudioManager(napi_env env, napi_callback_info info);
+    static napi_value GetAudioDebugManager(napi_env env, napi_callback_info info);
+    static napi_value ShowAudioDebugInfo(napi_env env, napi_callback_info info);
     static napi_value SetVolume(napi_env env, napi_callback_info info);
     static napi_value GetVolume(napi_env env, napi_callback_info info);
     static napi_value GetMaxVolume(napi_env env, napi_callback_info info);

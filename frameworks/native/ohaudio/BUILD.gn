@@ -19,6 +19,7 @@ config("audio_config") {
     "../audiocapturer/include",
     "../audiorenderer/include",
     "../audioutils/include/",
+    "../aduiodebugmanager/include",
     "../../../interfaces/inner_api/native/audiocommon/include",
     "../../../interfaces/inner_api/native/audiocapturer/include",
     "../../../interfaces/inner_api/native/audiomanager/include",
@@ -59,6 +60,7 @@ ohos_shared_library("ohaudio") {
     "./OHAudioCommon.cpp",
     "./OHAudioDeviceDescriptor.cpp",
     "./OHAudioDeviceEnhanceManager.cpp",
+    "./OHAudioDebugManager.cpp",
     "./OHAudioManager.cpp",
     "./OHAudioRenderer.cpp",
     "./OHAudioRoutingManager.cpp",
@@ -77,6 +79,7 @@ ohos_shared_library("ohaudio") {
     "../../../services/audio_service:audio_stream_client",
     "../audiocapturer:audio_capturer",
     "../audiorenderer:audio_renderer",
+    "../aduiodebugmanager:audio_debug_manager",
   ]
   cflags = [ "-Werror" ]
 

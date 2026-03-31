@@ -20,6 +20,25 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 describe("AudioManagerJsUnitTest", function () {
     let audioManager = audio.getAudioManager();
 
+    /*
+     * @tc.name:SUB_AUDIO_MANAGER_GET_AUDIO_DEBUG_MANAGER_001
+     * @tc.desc:getAudioDebugManager and showAudioDebugInfo success
+     * @tc.type: FUNC
+     */
+    it("SUB_AUDIO_MANAGER_GET_AUDIO_DEBUG_MANAGER_001", 0, async function (done) {
+        try {
+            let debugManager = audio.getAudioDebugManager();
+            expect(!!debugManager).assertTrue();
+            let ret = debugManager.showAudioDebugInfo();
+            expect(typeof ret).assertEqual('boolean');
+            done();
+        } catch (err) {
+            console.error(`SUB_AUDIO_MANAGER_GET_AUDIO_DEBUG_MANAGER_001 ERROR: ${err}`);
+            expect(false).assertTrue();
+            done();
+        }
+    })
+
     beforeAll(async function () {
 
         // input testsuit setup step，setup invoked before all testcases

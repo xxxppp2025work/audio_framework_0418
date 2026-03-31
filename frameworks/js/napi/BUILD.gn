@@ -36,6 +36,7 @@ ohos_shared_library("audio") {
     "audioloopback/callback",
     "audiomanager",
     "audiomanager/callback",
+    "../../native/aduiodebugmanager/include",
     "asrcontroller",
   ]
 
@@ -111,6 +112,7 @@ ohos_shared_library("audio") {
     "../../native/audiocapturer:audio_capturer",
     "../../native/audiorenderer:audio_renderer",
     "../../native/audioloopback:audio_loopback",
+    "../../native/aduiodebugmanager:audio_debug_manager",
     "../../native/audioutils:audio_utils",
   ]
 

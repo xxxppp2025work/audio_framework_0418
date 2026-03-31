@@ -13,6 +13,16 @@
 
 import("//build/ohos.gni")
 
+config("audio_debug_manager_config") {
+  include_dirs = [
+    "include",
+    "../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../interfaces/inner_api/native/audioloopback/include",
+    "../../../interfaces/inner_api/native/audiorenderer/include",
+  ]
+}
+
 ohos_shared_library("audio_debug_manager") {
   branch_protector_ret = "pac_ret"
   sanitize = {
@@ -24,10 +34,7 @@ ohos_shared_library("audio_debug_manager") {
     boundary_sanitize = true
   }
 
-  include_dirs = [
-    "include",
-    "../../../interfaces/inner_api/native/audiorenderer/include",
-  ]
+  configs = [ ":audio_debug_manager_config" ]
 
   sources = [ "src/audio_debug_manager.cpp" ]
 
@@ -40,4 +47,45 @@ ohos_shared_library("audio_debug_manager") {
 
   part_name = "audio_framework"
   subsystem_name = "multimedia"
+}
+
+ohos_executable("audiodebugclient") {
+  install_enable = false
+
+  configs = [ ":audio_debug_manager_config" ]
+
+  sources = [ "test/unittest/audiodebugclient.cpp" ]
+
+  deps = [ ":audio_debug_manager" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+  ]
+
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
+
+ohos_unittest("audio_debug_manager_unit_test") {
+  module_out_path = "audio_framework/audio_framework_route"
+
+  configs = [ ":audio_debug_manager_config" ]
+
+  sources = [ "test/unittest/audio_debug_manager_unit_test.cpp" ]
+
+  deps = [ ":audio_debug_manager" ]
+
+  external_deps = [ "hilog:libhilog" ]
+
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
+
+group("audio_debug_manager_test_packages") {
+  testonly = true
+  deps = [
+    ":audio_debug_manager_unit_test",
+    ":audiodebugclient",
+  ]
 }

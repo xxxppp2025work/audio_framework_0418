@@ -44,6 +44,7 @@
 #include "napi_audio_session_manager.h"
 #endif
 #include "audio_system_client_engine_manager.h"
+#include "audio_debug_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -139,6 +140,7 @@ napi_status NapiAudioManager::InitNapiAudioManager(napi_env env, napi_value &con
         DECLARE_NAPI_FUNCTION("getSpatializationManager", GetSpatializationManager),
         DECLARE_NAPI_FUNCTION("disableSafeMediaVolume", DisableSafeMediaVolume),
         DECLARE_NAPI_FUNCTION("getCollaborativeManager", GetCollaborativeManager),
+        DECLARE_NAPI_FUNCTION("showAudioDebugInfo", ShowAudioDebugInfo),
         DECLARE_NAPI_FUNCTION("reportPlaybackCaptureUserChoice", ReportPlaybackCaptureUserChoice),
     };
 
@@ -159,6 +161,7 @@ napi_value NapiAudioManager::Init(napi_env env, napi_value exports)
 
     napi_property_descriptor static_prop[] = {
         DECLARE_NAPI_STATIC_FUNCTION("getAudioManager", GetAudioManager),
+        DECLARE_NAPI_STATIC_FUNCTION("getAudioDebugManager", GetAudioDebugManager),
     };
 
     status = InitNapiAudioManager(env, constructor);
@@ -249,6 +252,43 @@ napi_value NapiAudioManager::GetAudioManager(napi_env env, napi_callback_info in
     }
 
     return NapiAudioManager::CreateAudioManagerWrapper(env);
+}
+
+napi_value NapiAudioManager::GetAudioDebugManager(napi_env env, napi_callback_info info)
+{
+    napi_status status;
+    size_t argCount = PARAM0;
+
+    status = napi_get_cb_info(env, info, &argCount, nullptr, nullptr, nullptr);
+    if (status != napi_ok || argCount != 0) {
+        AUDIO_ERR_LOG("Invalid arguments!");
+        return nullptr;
+    }
+
+    return NapiAudioManager::CreateAudioManagerWrapper(env);
+}
+
+napi_value NapiAudioManager::ShowAudioDebugInfo(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value args[1] = { nullptr };
+    NapiAudioManager *napiAudioManager = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(napiAudioManager != nullptr, nullptr, "napiAudioManager is nullptr");
+
+    int32_t fd = -1;
+    if (argc > 1) {
+        AUDIO_ERR_LOG("Invalid arguments count");
+        return nullptr;
+    }
+    if (argc == 1) {
+        napi_status status = napi_get_value_int32(env, args[0], &fd);
+        CHECK_AND_RETURN_RET_LOG(status == napi_ok, nullptr, "fd argument is invalid");
+    }
+
+    bool ret = AudioDebugManager::GetInstance().ShowAppAudioDebugInfo(fd);
+    napi_value result = nullptr;
+    napi_get_boolean(env, ret, &result);
+    return result;
 }
 
 napi_value NapiAudioManager::GetStreamManager(napi_env env, napi_callback_info info)
