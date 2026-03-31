@@ -16,6 +16,7 @@
 #ifndef RENDERER_IN_SERVER_H
 #define RENDERER_IN_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include "i_renderer_stream.h"
