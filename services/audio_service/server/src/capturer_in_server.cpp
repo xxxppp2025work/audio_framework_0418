@@ -931,6 +931,10 @@ int32_t CapturerInServer::UpdatePlaybackCaptureConfig(const AudioPlaybackCapture
             return ERR_PERMISSION_DENIED;
         }
     }
+    if (filterConfig_.isModernInnerCapturer && AudioService::GetInstance()->HasVoipNoPrivacyRenderer()) {
+        AppendUsageIfMissing(filterConfig_.filterOptions.usages, STREAM_USAGE_VOICE_COMMUNICATION);
+        AppendUsageIfMissing(filterConfig_.filterOptions.usages, STREAM_USAGE_VIDEO_COMMUNICATION);
+    }
     filterConfig_ = config;
     if (filterConfig_.isModernInnerCapturer) {
         AppendUsageIfMissing(filterConfig_.filterOptions.usages, STREAM_USAGE_VOICE_COMMUNICATION);
