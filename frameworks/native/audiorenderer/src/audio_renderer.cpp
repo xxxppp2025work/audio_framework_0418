@@ -27,6 +27,7 @@
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
 #include "audio_speed.h"
+#include "audio_debug_manager.h"
 
 #include "media_monitor_manager.h"
 #include "audio_stream_descriptor.h"
@@ -297,6 +298,7 @@ std::unique_ptr<AudioRenderer> AudioRenderer::Create(AudioStreamType audioStream
 
     auto sharedRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, true);
     CHECK_AND_RETURN_RET_LOG(sharedRenderer != nullptr, nullptr, "renderer is null");
+    (void)AudioDebugManager::GetInstance().RegisterAudioRenderer(sharedRenderer.get());
 
     return std::make_unique<SharedAudioRendererWrapper>(sharedRenderer);
 }
@@ -384,6 +386,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
     audioRenderer->SetRenderMode(RENDER_MODE_STATIC);
     CHECK_AND_RETURN_RET_LOG(audioRenderer->SetStaticBufferCallback(callback) == SUCCESS,
         nullptr, "SetStaticBufferCallback fail");
+    (void)AudioDebugManager::GetInstance().RegisterAudioRenderer(audioRenderer.get());
     return audioRenderer;
 }
 
@@ -471,6 +474,10 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
         audioRenderer = nullptr;
         AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage,
             ERR_OPERATION_FAILED);
+    }
+
+    if (audioRenderer != nullptr) {
+        (void)AudioDebugManager::GetInstance().RegisterAudioRenderer(audioRenderer.get());
     }
 
     return audioRenderer;
@@ -1514,6 +1521,7 @@ int32_t AudioRendererPrivate::ReleaseImpl()
     SetReleaseFlagNoLock(false);
     lock.unlock();
     RemoveRendererPolicyServiceDiedCallback(audioStream_);
+    (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(this);
 
     return result ? SUCCESS : ERROR;
 }
@@ -2883,6 +2891,34 @@ float AudioRendererPrivate::GetSpeed()
     return audioStream_->GetSpeed();
 #endif
     return speed_.value_or(1.0f);
+}
+
+int32_t AudioRendererPrivate::GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const
+{
+    AudioStreamInfo streamInfo;
+    AudioRendererInfo rendererInfo;
+    uint32_t sessionId = INVALID_STREAM_ID;
+
+    debugInfo = AudioRendererDebugInfo();
+
+    if (GetAudioStreamId(sessionId) == SUCCESS) {
+        debugInfo.sessionId = sessionId;
+    }
+
+    if (GetStreamInfo(streamInfo) == SUCCESS) {
+        debugInfo.sampleRate = static_cast<int32_t>(streamInfo.samplingRate);
+        debugInfo.channels = streamInfo.channels;
+        debugInfo.bitWidth = static_cast<int32_t>(GetAudioFormatSize(streamInfo.format) * 8);
+        debugInfo.encoding = streamInfo.encoding;
+    }
+
+    if (GetRendererInfo(rendererInfo) == SUCCESS) {
+        debugInfo.streamUsage = rendererInfo.streamUsage;
+        debugInfo.customFlag = rendererInfo.rendererFlags;
+    }
+
+    debugInfo.speed = speed_.value_or(1.0f);
+    return SUCCESS;
 }
 
 bool AudioRendererPrivate::IsOffloadEnable()
