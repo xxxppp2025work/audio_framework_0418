@@ -33,7 +33,6 @@
 #include "audio_volume.h"
 #include "i_hpae_manager.h"
 #include "audio_select_interface_service.h"
-#include "audio_router_select_strategy.h"
 #include "audio_router_infra.h"
 
 namespace {
@@ -608,25 +607,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
 
 void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_LOG(
-        PermissionUtil::VerifySystemPermission(), "set preferred input device denied: no system permission");
-
-    AudioDeviceDescriptor preferredDevice = streamDesc->preferredInputDevice;
-    CHECK_AND_RETURN_LOG(preferredDevice.deviceType_ > DEVICE_TYPE_INVALID, "invalid deviceType");
-
     RecordSelectDevice(ParsePreferredInputDeviceHistory(streamDesc));
-
-    int32_t ret = AudioDeviceManager::GetAudioDeviceManager().SetPreferredInputDevice(
-        std::make_shared<AudioDeviceDescriptor>(preferredDevice),
-        streamDesc->sessionId_, streamDesc->capturerInfo_.sourceType);
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set preferred input device failed");
-
-    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
-        WriteDesignateAudioCaptureDeviceEvent(streamDesc->capturerInfo_.sourceType, preferredDevice.deviceType_, true);
-    } else if (preferredDevice.deviceType_ == DEVICE_TYPE_BT_SPP) {
-        AUDIO_WARNING_LOG("BT SPP incorrectly selected as preferred input device in non-recognition session");
-        WriteDesignateAudioCaptureDeviceEvent(streamDesc->capturerInfo_.sourceType, preferredDevice.deviceType_, false);
-    }
+    AudioSelectInterfaceService::GetInstance().SetPreferredInputDeviceIfValid(streamDesc);
 }
 
 std::string AudioCoreService::ParsePreferredInputDeviceHistory(std::shared_ptr<AudioStreamDescriptor> streamDesc)
@@ -639,20 +621,6 @@ std::string AudioCoreService::ParsePreferredInputDeviceHistory(std::shared_ptr<A
         " preferred input device type: " + streamDesc->preferredInputDevice.GetDeviceTypeString() +
         " stream type: " + std::to_string(streamDesc->capturerInfo_.sourceType);
     return preferredHistoryItem;
-}
-
-void AudioCoreService::WriteDesignateAudioCaptureDeviceEvent(
-    SourceType sourceType, int32_t deviceType, bool isNormalSelection)
-{
-    std::string appName = AudioBundleManager::GetBundleName();
-
-    auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO,
-        "DESIGNATE_AUDIO_CAPTURE_DEVICE", HiviewDFX::HiSysEvent::EventType::STATISTIC,
-        "APP_NAME", appName.c_str(),
-        "STREAM_TYPE", sourceType,
-        "DEVICE_TYPE", deviceType,
-        "ERROR_CODE", isNormalSelection ? 0 : 1);
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "write event fail: DESIGNATE_AUDIO_CAPTURE_DEVICE, ret = %{public}d", ret);
 }
 
 bool AudioCoreService::IsStreamSupportMultiChannel(std::shared_ptr<AudioStreamDescriptor> streamDesc)
@@ -1295,15 +1263,9 @@ int32_t AudioCoreService::SetDeviceActive(InternalDeviceType deviceType, bool ac
     return SUCCESS;
 }
 
-int32_t AudioCoreService::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
-    const SourceType sourceType, bool isRunning)
+int32_t AudioCoreService::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID, int32_t uid)
 {
-    int32_t ret = audioDeviceManager_.SetInputDevice(deviceType, sessionID, sourceType, isRunning);
-    if (ret == NEED_TO_FETCH) {
-        FetchInputDeviceAndRoute("SetInputDevice");
-        return SUCCESS;
-    }
-    return ret;
+    return AudioSelectInterfaceService::GetInstance().SetInputDevice(deviceType, sessionID, uid);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetPreferredOutputDeviceDescInner(
@@ -1424,7 +1386,7 @@ bool AudioCoreService::GetVolumeGroupInfos(std::vector<sptr<VolumeGroupInfo>> &i
 std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetActiveBluetoothDevice()
 {
     std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
-        AudioRouterSelectStrategy::GetInstance().GetCallOutputDevice(INVALID_UID, INVALID_STREAM_ID);
+        AudioSelectInterfaceService::GetInstance().GetCallOutputDevice();
     if (preferredDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
         return preferredDesc;
     }
@@ -1435,8 +1397,10 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetActiveBluetoothDevic
 
     for (const auto &desc : audioPrivacyDeviceDescriptors) {
         if (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO || desc->exceptionFlag_ || !desc->isEnable_ ||
-            desc->connectState_ == SUSPEND_CONNECTED || AudioRouterSelectStrategy::GetInstance().GetScoExcluded() ||
-            AudioRouterSelectStrategy::GetInstance().IsDeviceExcluded(desc, AudioDeviceUsage::CALL_OUTPUT_DEVICES)) {
+            desc->connectState_ == SUSPEND_CONNECTED ||
+            AudioSelectInterfaceService::GetInstance().GetScoExcluded() ||
+            AudioSelectInterfaceService::GetInstance().IsDeviceExcluded(
+                desc, AudioDeviceUsage::CALL_OUTPUT_DEVICES)) {
             continue;
         }
         activeDeviceDescriptors.push_back(make_shared<AudioDeviceDescriptor>(*desc));
@@ -1599,7 +1563,7 @@ int32_t AudioCoreService::GetCurrentCapturerChangeInfos(
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetExcludedDevices(
     AudioDeviceUsage audioDevUsage)
 {
-    return AudioRouterSelectStrategy::GetInstance().GetExcludedDevices(audioDevUsage);
+    return AudioSelectInterfaceService::GetInstance().GetExcludedDevices(audioDevUsage);
 }
 
 int32_t AudioCoreService::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,

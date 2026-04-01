@@ -309,5 +309,86 @@ HWTEST_F(AudioRouterSelectStrategyExtraTest, GetStreamDefaultDevice_004, TestSiz
     EXPECT_EQ(result, nullptr);
 }
 
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetSelectedDevice_001, TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:11");
+    ASSERT_NE(mic, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, mic);
+
+    auto result = strategy.GetSelectedDevice(TEST_STREAM_ID_1);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(result->deviceRole_, INPUT_DEVICE);
+    EXPECT_EQ(result->deviceId_, mic->deviceId_);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, RemoveDeviceByStreamId_001, TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:12");
+    ASSERT_NE(mic, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, mic);
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, mic);
+
+    auto selectedBeforeRemove = strategy.GetSelectedDevice(TEST_STREAM_ID_2);
+    auto defaultBeforeRemove = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2);
+    ASSERT_NE(selectedBeforeRemove, nullptr);
+    ASSERT_NE(defaultBeforeRemove, nullptr);
+
+    strategy.RemoveDeviceByStreamId(TEST_STREAM_ID_2);
+
+    auto selectedAfterRemove = strategy.GetSelectedDevice(TEST_STREAM_ID_2);
+    auto defaultAfterRemove = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2);
+    EXPECT_EQ(selectedAfterRemove, nullptr);
+    EXPECT_EQ(defaultAfterRemove, nullptr);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, RemoveDeviceByStreamId_002, TestSize.Level1)
+{
+    auto mic = AddDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, "00:00:00:00:00:13");
+    ASSERT_NE(mic, nullptr);
+    auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE, "00:00:00:00:00:14");
+    ASSERT_NE(sco, nullptr);
+
+    AudioRouterFollowStrategy strategy;
+    strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, mic);
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, mic);
+    strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_3, sco);
+    strategy.UpdateStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_3, sco);
+
+    strategy.RemoveDeviceByStreamId(TEST_STREAM_ID_3);
+
+    auto removedSelected = strategy.GetSelectedDevice(TEST_STREAM_ID_3);
+    auto removedDefault = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_3);
+    auto remainingSelected = strategy.GetSelectedDevice(TEST_STREAM_ID_1);
+    auto remainingDefault = strategy.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
+
+    EXPECT_EQ(removedSelected, nullptr);
+    EXPECT_EQ(removedDefault, nullptr);
+    ASSERT_NE(remainingSelected, nullptr);
+    ASSERT_NE(remainingDefault, nullptr);
+    EXPECT_EQ(remainingSelected->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(remainingDefault->deviceType_, DEVICE_TYPE_MIC);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetSelectedDevice_002, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+
+    auto result = strategy.GetSelectedDevice(TEST_STREAM_INVALID_ID);
+    EXPECT_EQ(result, nullptr);
+}
+
+HWTEST_F(AudioRouterSelectStrategyExtraTest, GetSelectedDevice_003, TestSize.Level1)
+{
+    AudioRouterFollowStrategy strategy;
+
+    auto result = strategy.GetSelectedDevice(TEST_STREAM_ID_1);
+    EXPECT_EQ(result, nullptr);
+}
+
 }
 }

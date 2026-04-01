@@ -775,6 +775,30 @@ void AudioRouterInfra::ClearStreamSelectDevice(const std::shared_ptr<AudioDevice
     }
 }
 
+void AudioRouterInfra::RemoveDeviceByStreamId(uint32_t streamId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    for (const auto& [uid, context] : appContexts_) {
+        CHECK_AND_CONTINUE_LOG(context != nullptr, "null context found for uid: %{public}d", uid);
+        context->streamSelectDevices_.erase(streamId);
+        context->streamDefaultDevices_.erase(streamId);
+    }
+}
+
+std::shared_ptr<AudioDeviceSimpleDescriptor> AudioRouterInfra::GetSelectDevice(uint32_t streamId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    for (const auto& [uid, context] : appContexts_) {
+        CHECK_AND_CONTINUE_LOG(context != nullptr, "null context found for uid: %{public}d", uid);
+        if (context->streamSelectDevices_.count(streamId)) {
+            return context->streamSelectDevices_[streamId];
+        }
+    }
+
+    return nullptr;
+}
+
+
 int64_t AudioRouterInfra::GetCurrentTimeMs() const
 {
     constexpr int32_t msPerS = 1000;
