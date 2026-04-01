@@ -1181,10 +1181,10 @@ void RendererInClientInner::ReportExceptionForInterval()
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
     bean->Add("APP_NAME", GetBundleName());
-    bean->Add("STREAM_TYPE", eStreamType_);
+    bean->Add("STREAM_TYPE", rendererInfo_.streamUsage);
     bean->Add("TYPE", TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     AUDIO_ERR_LOG("ReportExceptionForInterval: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        GetBundleName().c_str(), eStreamType_, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
+        GetBundleName().c_str(), rendererInfo_.streamUsage, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 

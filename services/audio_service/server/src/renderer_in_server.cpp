@@ -553,10 +553,10 @@ void RendererInServer::ReportExceptionForOffload()
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
     bean->Add("APP_NAME", appName);
-    bean->Add("STREAM_TYPE", processConfig_.streamType);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
     bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
     AUDIO_ERR_LOG("ReportExceptionForFast: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        appName.c_str(), processConfig_.streamType, TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+        appName.c_str(), processConfig_.rendererInfo.streamUsage, TYPE_OFFLOAD_NOT_ENOUGH_DATA);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
@@ -573,7 +573,7 @@ bool RendererInServer::ShouldEnableStandBy()
     if (offloadState_ == OFFLOAD_ACTIVE_FOREGROUND_RUNNING && standByCounter_ >= offloadStanby_) {
         ReportExceptionForOffload();
     } else if (offloadState_ == OFFLOAD_INACTIVE_BACKGROUND_RUNNING && timeCost >=
-        OFFLOAD_COUNT * AUDIO_NS_PER_SECOND) {
+        static_cast<int64_t>(OFFLOAD_COUNT * AUDIO_NS_PER_SECOND)) {
         ReportExceptionForOffload();
         }
     if (standByCounter_ >= maxStandByCounter && timeCost >= timeLimit) {
