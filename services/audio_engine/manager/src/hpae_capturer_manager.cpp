@@ -169,6 +169,10 @@ void HpaeCapturerManager::DisConnectSceneClusterFromSourceInputCluster(HpaeProce
         }
     }
 
+    if (sceneType == collabSceneType) {
+        // check if sceneType need disconnect collabSourceInput
+    }
+
     HpaeNodeInfo micNodeInfo;
     if (SafeGetMap(sourceInputClusterMap_, mainMicType_) &&
         sceneCluster->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
@@ -311,11 +315,16 @@ int32_t HpaeCapturerManager::ConnectOutputSession(uint32_t sessionId)
     
     HpaeProcessorType sceneType = sessionNodeMap_[sessionId].sceneType;
     auto scnenCluster = SafeGetMap(sceneClusterMap_, sceneType);
-    if (sceneType != HPAE_SCENE_EFFECT_NONE && scnenCluster != nullptr) {
+    if (sceneType != HPAE_SCENE_EFFECT_NONE && scnenCluster != nullptr) { // todo: live 流协同
         HpaeNodeInfo micNodeInfo;
         if (scnenCluster->GetCapturerEffectConfig(micNodeInfo, HPAE_SOURCE_BUFFER_TYPE_MIC)) {
             scnenCluster->ConnectWithInfo(sourceInputClusterMap_[mainMicType_], micNodeInfo); // mic
         }
+
+        if (sceneType == collabSceneType) {
+            // check if sceneType need connect collabSourceInput
+        }
+        
         if (scnenCluster->IsEffectNodeValid()) {
             ConnectProcessClusterWithEc(sceneType);
             ConnectProcessClusterWithMicRef(sceneType);
@@ -352,6 +361,14 @@ int32_t HpaeCapturerManager::CapturerSourceStart()
             "sourceInputClusterMap_[%{public}d] is nullptr", HPAE_SOURCE_MICREF);
         ret = sourceInputClusterMap_[HPAE_SOURCE_MICREF]->CapturerSourceStart();
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "micref capturer source start error, ret = %{public}d.", ret);
+    }
+    if (isCollaborationOpened_) {
+        auto collabInputCluster = SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_DEFAULT);
+        CHECK_AND_RETURN_RET_LOG(collabInputCluster, ERR_ILLEGAL_STATE,
+            "sourceInputCLusterMap_[%{public}d] is nullptr", HPAE_SOURCE_DEFAULT);
+        ret = collabInputCluster->CapturerSourceStart();
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+            "collaborative capturer source start error, ret = %{public}d.", ret);
     }
     return SUCCESS;
 }
@@ -471,6 +488,11 @@ int32_t HpaeCapturerManager::CapturerSourceStop()
     if (sourceInfo_.micRef == HPAE_REF_ON && SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_MICREF)) {
         sourceInputClusterMap_[HPAE_SOURCE_MICREF]->CapturerSourceStop();
     }
+
+    if(auto collabInputCluster = SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_DEFAULT)) {
+        collabInputCluster->CapturerSourceStop();
+    }
+
     HpaePolicyManager::GetInstance().NotifyAlgoToStopStream();
     return SUCCESS;
 }
@@ -854,6 +876,10 @@ int32_t HpaeCapturerManager::DeInit(bool isMoveDefault)
     if (sourceInfo_.micRef == HPAE_REF_ON && SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_MICREF)) {
         sourceInputClusterMap_[HPAE_SOURCE_MICREF]->CapturerSourceDeInit();
     }
+
+    if(auto collabInputCluster = SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_DEFAULT)) {
+        collabInputCluster->CapturerSourceDeInit();
+    }
     isInit_.store(false);
     
     if (isMoveDefault) {
@@ -1206,6 +1232,105 @@ int32_t HpaeCapturerManager::SetAppsEnhanceMuteState(const uint32_t &sessionId, 
     };
     SendRequest(request, __func__);
     return SUCCESS;
+}
+
+// real reload
+void HpaeCapturerManager::OpenCollaboration(bool isOpen, SourceType sourceType) // open and close
+{
+    auto request = [this, isOpen, sourceType] () {
+        CHECK_AND_RETURN_LOG(sourceInfo_.deviceClass != DEFAULT_DEVICE_CLASS, "Collaboration is not support");
+        CHECK_AND_RETURN_LOG(isOpen != isCollaborationOpened_, "Collaboration of source[%{public}s] already %{public}s",
+            sourceInfo_.sourceName.c_str(), isOpen ? "opened" : "closed");
+        // process
+        isCollaborationOpened_ = isOpen;
+        if (isOpen) {
+            OpenCollaborativePrimary();
+            FakeReload(sourceType);
+        } else {
+            FakeReload(sourceType);
+            CloseCollaborativePrimary();
+        }
+    };
+    SendRequest(request, __func__);
+}
+
+static void GetCollaborativeSourceInfo(IAudioSourceAttr &attr, HpaeNodeInfo &nodeInfo)
+{
+    attr.adapterName = DEFAULT_DEVICE_CLASS;
+    attr.sampleRate = SAMPLE_RATE_48000;
+    attr.channel = STEREO;
+    attr.format = SAMPLE_S16LE;
+    attr.channelLayout = 4lu;
+    attr.deviceType = DEVICE_TYPE_MIC;
+    attr.volume = 1.f;
+    attr.deviceNetworkId = "LocalDevice";
+    attr.filePath = "";
+    attr.isBigEndian = false;
+    attr.sourceType = SOURCE_TYPE_UNPROCESSED;
+    attr.hasEcConfig = false;
+    attr.openMicSpeaker = 1;
+    attr.macAddress = "";
+
+    nodeInfo.deviceClass = DEFAULT_DEVICE_CLASS;
+    nodeInfo.channels = static_cast<AudioChannel>(attr.channel);
+    nodeInfo.format = attr.format;
+    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(attr.sampleRate);
+    nodeInfo.frameLen = CalculateFrameLenBySampleRate(nodeInfo.sampleRate);
+    nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_DEFAULT;
+    nodeInfo.statusCallback = weak_from_this();
+    nodeInfo.sourceType = static_cast<SourceType>(attr.sourceType);
+    nodeInfo.sourceInputNodeType = HPAE_SOURCE_DEFAULT;
+}
+
+void HpaeCapturerManager::OpenCollaborativePrimary()
+{
+    CHECK_AND_RETURN_LOG(IsRunning(), "source not running");
+    IAudioSourceAttr primaryAttr;
+    HpaeNodeInfo primaryNodeInfo;
+    std::string primarySourceName = PRIMARY_MIC;
+    GetCollaborativeSourceInfo(primaryAttr, primaryNodeInfo);
+    std::shared_ptr<HpaeSourceInputCluster> collabInput = std::make_shared<HpaeSourceInputCluster>(primaryNodeInfo);
+    sourceInputClusterMap_[primaryNodeInfo.sourceInputNodeType] = collabInput;
+
+    int32_t ret = collabInput->GetCapturerSourceInstance(primaryNodeInfo.deviceClass, primaryAttr.deviceNetworkId,
+        static_cast<SourceType>(primaryAttr.sourceType), primarySourceName);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "get collaborative source instance fail");
+    ret = collabInput->CapturerSourceInit(primaryAttr);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "collaborative source init fail");
+    AUDIO_INFO_LOG("collaborative source init success");
+}
+
+void HpaeCapturerManager::CloseCollaborativePrimary()
+{
+    // 什么时候关闭 ？stop的时候关闭， 流运行中关闭
+    // 统一期间，先执行disconnect，再deinit
+    // 怎么知道这个这个节点连接了哪些呢？ -> 提供给HpaeSourceProcessCluster 一个 reload接口 ？让他内部自己重构？ -> 不行，连接会烂掉
+    auto collabInput = SafeGetMap(sourceInputClusterMap_, HPAE_SOURCE_DEFAULT);
+    CHECK_AND_RETURN_LOG(collabInput != nullptr, "collaborative sourceInput is nullptr");
+    // collabInput->CapturerSourceStop();
+    collabInput->CapturerSourceDeInit();
+}
+
+void HpaeCapturerManager::FakeReload(SourceType sourceType)
+{
+    // check isCollaborationOpened_
+    // CapturerSourceStop(); // disconnect会调用
+    for (auto session : sourceOutputNodeMap_) {
+        DisConnectOutputSession(session.first); // stop
+    }
+
+    HpaeProcessorType sceneType = TransSourceTypeToSceneType(sourceType); // collaboration scene, sourceType
+    collabSceneType = isCollaborationOpened_ ? sceneType : HPAE_SCENE_EFFECT_NONE; // connect 
+    CaptureEffectRelease(sceneType);
+    sceneClusterMap_.erase(sceneType);
+
+    AudioEnhanceScene enhanceScene = isCollaborationOpened_ ?
+        SCENE_COLLABORATIVE_RECORD : TransProcessType2EnhanceScene(sceneType);
+    AUDIO_INFO_LOG("sourceType[%{public}d] %{publis}s collaboration with effectScene[%{public}d]",
+        sourceType, isCollaborationOpened_ ? "open" : "close", enhanceScene);
+    CreateSceneCluster(sceneType, enhanceScene);
+
+    CheckIfAnyStreamRunning(); // connect/disconnect过程需要进行判定协同场景
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

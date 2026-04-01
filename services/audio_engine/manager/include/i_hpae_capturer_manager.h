@@ -67,6 +67,8 @@ public:
         const SourceType &sourceType) = 0;
     virtual void TriggerAppsUidUpdate(uint32_t sessionId) { return; };
     virtual int32_t SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute) { return 0; };
+    // interface for collabroative record
+    virtual void OpenCollaboration(bool isOpen, SourceType sourceType);
 private:
 #ifdef ENABLE_HIDUMP_DFX
     HpaeDfxMapTree dfxTree_;

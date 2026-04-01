@@ -2901,6 +2901,22 @@ int32_t HpaeManager::SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isM
     SendRequest(request, __func__);
     return SUCCESS;
 }
+
+void HpaeManager::OpenCollaboration(bool isOpen, uint32_t sourcePortIndex, SourceType sourceType)
+{
+    auto request = [this, isOpen, sourcePortIndex, sourceType] {
+        CHECK_AND_RETURN_LOG(sourceIdSourceNameMap_.find(sourcePortIndex) != sourceIdSourceNameMap_.end(),
+            "OpenCollaboration::sourcePortIndex[%{public}u] not exit", sourcePortIndex);
+        AUDIO_INFO_LOG("%{public}s collaboration on source %{public}s", isOpen ? "Open" : "Close",
+            sourceIdSourceNameMap_[sourcePortIndex].c_str());
+        auto capturerManager = SafeGetMap(capturerManagerMap_, sourceIdSourceNameMap_[sourcePortIndex]);
+        CHECK_AND_RETURN_LOG(capturerManager, "source[%{public}s] is in wrong state",
+            sourceIdSourceNameMap_[sourcePortIndex].c_str());
+        capturerManager->OpenCollaboration(isOpen, sourceType);
+    };
+    SendRequest(request, __func__);
+    
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

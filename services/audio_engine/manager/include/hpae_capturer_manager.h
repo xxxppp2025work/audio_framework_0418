@@ -83,6 +83,9 @@ public:
         const SourceType &sourceType) override;
     void TriggerAppsUidUpdate(uint32_t sessionId) override;
     int32_t SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute) override;
+
+    void OpenCollaboration(bool isOpen, uint32_t sourcePortIndex, SourceType sourceType) override;
+
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
     int32_t CreateOutputSession(const HpaeStreamInfo &streamInfo);
@@ -118,6 +121,9 @@ private:
     void UpdateSourceAttr(IAudioSourceAttr &attr);
     void UpdateSourceInputNodeInfoForRecognition(HpaeNodeInfo &nodeInfo);
     void UpdateClusterNodeInfoForRecognition(HpaeNodeInfo &clusterNodeInfo);
+    void OpenCollaborativePrimary();
+    void CloseCollaborativePrimary();
+    void FakeReload(SourceType sourceType);
 
 private:
     HpaeNoLockQueue hpaeNoLockQueue_;
@@ -136,6 +142,9 @@ private:
 
     std::vector<int32_t> appsUid_;
     std::vector<int32_t> sessionsId_;
+
+    bool isCollaborationOpened_ = false;
+    HpaeProcessorType collabSceneType = HPAE_SCENE_EFFECT_NONE;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

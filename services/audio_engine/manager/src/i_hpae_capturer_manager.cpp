@@ -56,6 +56,11 @@ void IHpaeCapturerManager::OnNotifyDfxNodeInfo(bool isConnect, uint32_t parentId
     }
 #endif
 }
+
+void IHpaeCapturerManager::OpenCollaboration(bool isOpen, SourceType sourceType)
+{
+    AUDIO_ERR_LOG("Unsupported operation");
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS
