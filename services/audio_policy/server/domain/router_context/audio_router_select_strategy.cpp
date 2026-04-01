@@ -209,6 +209,13 @@ void AudioRouterSelectStrategy::UpdateStreamDefaultDevice(int32_t uid, uint32_t 
     AudioRouterInfra::GetInstance().UpdateStreamDefaultDevice(uid, streamId, simpleDesc);
 }
 
+void AudioRouterSelectStrategy::UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
+    const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    auto simpleDesc = ConvertDeviceToSimple(device);
+    AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefaultDevice(
     int32_t uid, uint32_t streamId)
 {
@@ -219,6 +226,36 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefau
     
     AudioRouterInfra::GetInstance().Unlock();
     return result;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetSelectedDevice(uint32_t streamId)
+{
+    auto selectDevice = AudioRouterInfra::GetInstance().GetSelectDevice(streamId);
+    CHECK_AND_RETURN_RET(selectDevice != nullptr, nullptr);
+    CHECK_AND_RETURN_RET(selectDevice->deviceType_ != DEVICE_TYPE_NONE, nullptr);
+
+    auto devices = AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
+    if (selectDevice->macAddress_.empty()) {
+        for (const auto &device : devices) {
+            if (device != nullptr && device->deviceType_ == selectDevice->deviceType_) {
+                return  std::make_shared<AudioDeviceDescriptor>(*device);
+            }
+        }
+    } else {
+        for (const auto &device : devices) {
+            if (device != nullptr && device->deviceType_ == selectDevice->deviceType_ &&
+                device->macAddress_ == selectDevice->macAddress_) {
+                return std::make_shared<AudioDeviceDescriptor>(*device);
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+void AudioRouterSelectStrategy::RemoveDeviceByStreamId(uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().RemoveDeviceByStreamId(streamId);
 }
 
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,

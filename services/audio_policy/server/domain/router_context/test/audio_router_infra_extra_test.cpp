@@ -163,5 +163,58 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_ParamAbrnormal_003
     EXPECT_EQ(result1, false);
 }
 
+HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_RemoveDeviceByStreamId_001,
+    TestSize.Level1)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    constexpr uint32_t sessionId = TEST_STREAM_ID_1;
+    auto simpleDesc = std::make_shared<AudioDeviceSimpleDescriptor>(DEVICE_TYPE_MIC,
+        INPUT_DEVICE, 100, "00:00:00:00:00:01", "00:00:00:00:00:01");
+
+    routerInfra.UpdateStreamSelectDevice(TEST_APP_UID_10001, sessionId, simpleDesc);
+    routerInfra.UpdateStreamDefaultDevice(TEST_APP_UID_10001, sessionId, simpleDesc);
+
+    auto selectDeviceBeforeRemove = routerInfra.GetSelectDevice(sessionId);
+    auto defaultDeviceBeforeRemove = routerInfra.GetStreamDefaultDevice(TEST_APP_UID_10001, sessionId);
+    ASSERT_NE(selectDeviceBeforeRemove, nullptr);
+    ASSERT_NE(defaultDeviceBeforeRemove, nullptr);
+
+    routerInfra.RemoveDeviceByStreamId(sessionId);
+
+    auto selectDeviceAfterRemove = routerInfra.GetSelectDevice(sessionId);
+    auto defaultDeviceAfterRemove = routerInfra.GetStreamDefaultDevice(TEST_APP_UID_10001, sessionId);
+    EXPECT_EQ(selectDeviceAfterRemove, nullptr);
+    EXPECT_EQ(defaultDeviceAfterRemove, nullptr);
+}
+
+HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_RemoveDeviceByStreamId_002,
+    TestSize.Level1)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    auto simpleDesc1 = std::make_shared<AudioDeviceSimpleDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO,
+        INPUT_DEVICE, 100, "00:00:00:00:00:01", "00:00:00:00:00:01");
+    auto simpleDesc2 = std::make_shared<AudioDeviceSimpleDescriptor>(DEVICE_TYPE_MIC,
+        INPUT_DEVICE, 101, "00:00:00:00:00:02", "00:00:00:00:00:02");
+
+    routerInfra.UpdateStreamSelectDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, simpleDesc1);
+    routerInfra.UpdateStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, simpleDesc1);
+    routerInfra.UpdateStreamSelectDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, simpleDesc2);
+    routerInfra.UpdateStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2, simpleDesc2);
+
+    routerInfra.RemoveDeviceByStreamId(TEST_STREAM_ID_1);
+
+    auto removedSelectDevice = routerInfra.GetSelectDevice(TEST_STREAM_ID_1);
+    auto remainingSelectDevice = routerInfra.GetSelectDevice(TEST_STREAM_ID_2);
+    auto removedDefaultDevice = routerInfra.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1);
+    auto remainingDefaultDevice = routerInfra.GetStreamDefaultDevice(TEST_APP_UID_10001, TEST_STREAM_ID_2);
+
+    EXPECT_EQ(removedSelectDevice, nullptr);
+    EXPECT_EQ(removedDefaultDevice, nullptr);
+    ASSERT_NE(remainingSelectDevice, nullptr);
+    ASSERT_NE(remainingDefaultDevice, nullptr);
+    EXPECT_EQ(remainingSelectDevice->deviceType_, DEVICE_TYPE_MIC);
+    EXPECT_EQ(remainingDefaultDevice->deviceType_, DEVICE_TYPE_MIC);
+}
+
 }
 }

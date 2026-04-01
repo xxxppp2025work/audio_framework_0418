@@ -71,10 +71,10 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterIndependentStrategy::GetMediaI
 void AudioRouterIndependentStrategy::SetMediaInputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
-    auto simpleDesc = ConvertDeviceToSimple(device);
     if (uid != SYSTEM_UID && streamId != 0) {
-        AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
+        UpdateStreamSelectDevice(uid, streamId, device);
     } else {
+        auto simpleDesc = ConvertDeviceToSimple(device);
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::MEDIA_INPUT, uid, simpleDesc);
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::CALL_INPUT, uid, simpleDesc);
     }
@@ -95,10 +95,10 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterIndependentStrategy::GetMediaO
 void AudioRouterIndependentStrategy::SetMediaOutputDevice(int32_t uid, uint32_t streamId,
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
-    auto simpleDesc = ConvertDeviceToSimple(device);
     if (uid != SYSTEM_UID && streamId != 0) {
-        AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
+        UpdateStreamSelectDevice(uid, streamId, device);
     } else {
+        auto simpleDesc = ConvertDeviceToSimple(device);
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::MEDIA_OUTPUT, uid, simpleDesc);
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::CALL_OUTPUT, uid, simpleDesc);
     }
