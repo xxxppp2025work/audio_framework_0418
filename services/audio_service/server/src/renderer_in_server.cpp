@@ -553,10 +553,10 @@ void RendererInServer::ReportExceptionForOffload()
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
     bean->Add("APP_NAME", appName);
-    bean->Add("STREAM_TYPE", processConfig_.streamUsage);
+    bean->Add("STREAM_TYPE", processConfig_.rendererInfo.streamUsage);
     bean->Add("TYPE", TYPE_OFFLOAD_NOT_ENOUGH_DATA);
     AUDIO_ERR_LOG("ReportExceptionForFast: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        appName.c_str(), processConfig_.streamUsage, TYPE_OFFLOAD_NOT_ENOUGH_DATA);
+        appName.c_str(), processConfig_.rendererInfo.streamUsage, TYPE_OFFLOAD_NOT_ENOUGH_DATA);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
