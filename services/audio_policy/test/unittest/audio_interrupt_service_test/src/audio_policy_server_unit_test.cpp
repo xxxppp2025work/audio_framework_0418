@@ -27,7 +27,10 @@
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
 #include "audio_bundle_manager.h"
+#include "audio_zone.h"
 #include "audio_zone_info.h"
+#include "audio_zone_service.h"
+#include "audio_interrupt_zone.h"
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
 #include "input_manager.h"
@@ -525,6 +528,59 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_013, TestSize.Level1)
     int32_t result = 0;
     policyServerTest->GetStreamInFocus(zoneID, result);
     EXPECT_EQ(result, STREAM_MUSIC);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: AudioPolicyServer_013_1
+* @tc.desc  : Test GetActiveAudioInterruptZone with force control volume type on default zone.
+*/
+HWTEST(AudioPolicyUnitTest, AudioPolicyServer_013_1, TestSize.Level1)
+{
+    constexpr int32_t systemAbilityId = 3009;
+    constexpr int32_t activeZoneId = 1;
+    bool runOnCreate = false;
+    auto server = sptr<AudioPolicyServer>::MakeSptr(systemAbilityId, runOnCreate);
+    ASSERT_NE(server, nullptr);
+
+    auto interruptService = std::make_shared<AudioInterruptService>();
+    auto audioInterruptZone = std::make_shared<AudioInterruptZone>();
+    auto audioZone = std::make_shared<AudioZone>(nullptr, "test_zone", AudioZoneContext());
+    auto device = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(interruptService, nullptr);
+    ASSERT_NE(audioInterruptZone, nullptr);
+    ASSERT_NE(audioZone, nullptr);
+    ASSERT_NE(device, nullptr);
+
+    AudioInterrupt audioInterrupt;
+    audioInterrupt.audioFocusType.streamType = STREAM_MUSIC;
+    audioInterrupt.audioFocusType.sourceType = SOURCE_TYPE_INVALID;
+    audioInterruptZone->audioFocusInfoList.emplace_back(audioInterrupt, ACTIVE);
+    interruptService->zonesMap_[activeZoneId] = audioInterruptZone;
+
+    audioZone->devices_.emplace_back(device, true);
+    auto &audioZoneService = AudioZoneService::GetInstance();
+    auto backupInterruptService = audioZoneService.interruptService_;
+    auto backupZoneMaps = audioZoneService.zoneMaps_;
+    auto backupNeedForceControlVolumeType = server->audioVolumeManager_.needForceControlVolumeType_;
+    auto backupForceControlVolumeType = server->audioVolumeManager_.forceControlVolumeType_;
+    audioZoneService.interruptService_ = interruptService;
+    audioZoneService.zoneMaps_.clear();
+    audioZoneService.zoneMaps_[activeZoneId] = audioZone;
+
+    server->audioVolumeManager_.needForceControlVolumeType_ = true;
+    server->audioVolumeManager_.forceControlVolumeType_ = STREAM_RING;
+
+    int32_t zoneId = 0;
+    AudioStreamType streamType = STREAM_DEFAULT;
+    server->GetActiveAudioInterruptZone(zoneId, streamType);
+    EXPECT_EQ(zoneId, 0);
+    EXPECT_EQ(streamType, STREAM_RING);
+
+    server->audioVolumeManager_.needForceControlVolumeType_ = backupNeedForceControlVolumeType;
+    server->audioVolumeManager_.forceControlVolumeType_ = backupForceControlVolumeType;
+    audioZoneService.interruptService_ = backupInterruptService;
+    audioZoneService.zoneMaps_ = backupZoneMaps;
 }
 
 /**
