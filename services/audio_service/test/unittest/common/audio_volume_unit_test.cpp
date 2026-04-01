@@ -1943,6 +1943,76 @@ HWTEST_F(AudioVolumeUnitTest, GetStopFadeoutState_004, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : ShouldApplySystemAppVolume_PCVolumeEnabled
+ * @tc.number: ShouldApplySystemAppVolume_001
+ * @tc.desc  : Test when IsPCVolumeEnable returns true
+ */
+HWTEST_F(AudioVolumeUnitTest, ShouldApplySystemAppVolume_PCVolumeEnabled, TestSize.Level1)
+{
+    audioVolumeTest->appIndividualVolumeEnabled_ = false;
+    bool isPCVolumeEnabled = true;
+    VolumeUtils::SetPCVolumeEnable(isPCVolumeEnabled);
+    AudioStreamType streamType = STREAM_MUSIC;
+
+    bool result = audioVolumeTest->ShouldApplySystemAppVolume(streamType);
+    EXPECT_TRUE(result);
+
+    VolumeUtils::SetPCVolumeEnable(false);
+}
+
+/**
+ * @tc.name  : ShouldApplySystemAppVolume_AppIndividualVolumeDisabled
+ * @tc.number: ShouldApplySystemAppVolume_002
+ * @tc.desc  : Test when appIndividualVolumeEnabled is false
+ */
+HWTEST_F(AudioVolumeUnitTest, ShouldApplySystemAppVolume_AppIndividualVolumeDisabled, TestSize.Level1)
+{
+    audioVolumeTest->appIndividualVolumeEnabled_ = false;
+    bool isPCVolumeEnabled = false;
+    VolumeUtils::SetPCVolumeEnable(isPCVolumeEnabled);
+    AudioStreamType streamType = STREAM_MUSIC;
+
+    bool result = audioVolumeTest->ShouldApplySystemAppVolume(streamType);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : ShouldApplySystemAppVolume_StreamMusic
+ * @tc.number: ShouldApplySystemAppVolume_003
+ * @tc.desc  : Test returns true for STREAM_MUSIC when appIndividualVolumeEnabled is true
+ */
+HWTEST_F(AudioVolumeUnitTest, ShouldApplySystemAppVolume_StreamMusic, TestSize.Level1)
+{
+    audioVolumeTest->appIndividualVolumeEnabled_ = true;
+    bool isPCVolumeEnabled = false;
+    VolumeUtils::SetPCVolumeEnable(isPCVolumeEnabled);
+    AudioStreamType streamType = STREAM_MUSIC;
+
+    bool result = audioVolumeTest->ShouldApplySystemAppVolume(streamType);
+    EXPECT_TRUE(result);
+
+    audioVolumeTest->appIndividualVolumeEnabled_ = false;
+}
+
+/**
+ * @tc.name  : ShouldApplySystemAppVolume_StreamNotMusic
+ * @tc.number: ShouldApplySystemAppVolume_004
+ * @tc.desc  : Test returns false for non-MUSIC stream when appIndividualVolumeEnabled is true
+ */
+HWTEST_F(AudioVolumeUnitTest, ShouldApplySystemAppVolume_StreamNotMusic, TestSize.Level1)
+{
+    audioVolumeTest->appIndividualVolumeEnabled_ = true;
+    bool isPCVolumeEnabled = false;
+    VolumeUtils::SetPCVolumeEnable(isPCVolumeEnabled);
+    AudioStreamType streamType = STREAM_VOICE_CALL;
+
+    bool result = audioVolumeTest->ShouldApplySystemAppVolume(streamType);
+    EXPECT_FALSE(result);
+
+    audioVolumeTest->appIndividualVolumeEnabled_ = false;
+}
+
+/**
  * @tc.name  : Test IsSameVolume API
  * @tc.type  : FUNC
  * @tc.number: IsSameVolume_001
