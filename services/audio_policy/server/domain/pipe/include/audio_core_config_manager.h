@@ -1,4 +1,21 @@
-isCaptureThreadRunning_ 为普通 bool，在控制线程写入、采集线程循环读取，缺少锁或原子同步。
+HOS INFO] [GN] The variable "chipsetsdk_rules_check" was set as a build argument
+[OHOS INFO] [GN] but never appeared in a declare_args() block in any buildfile.
+[OHOS INFO] [GN] 
+[OHOS INFO] [GN] To view all possible args, run "gn args --list <out_dir>"
+[OHOS INFO] [GN] 
+[OHOS INFO] [GN] The build continued as if that argument was unspecified.
+[OHOS INFO] [GN] 
+[OHOS INFO] [GN] Done. Made 179919 targets from 23782 files in 29869ms
+[OHOS INFO]  The run time for _gn is 30.27 s
+
+[OHOS INFO] [NINJA] Excuting ninja command: /srv/workspace/hmos_trunk_system_general_20260331_0105_huawei_bd62d01c6/code/prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C /srv/workspace/hmos_trunk_system_general_20260331_0105_huawei_bd62d01c6/code/out/generic_generic_arm_64only/general_all_phone_standard audio_framework -dkeeprsp -j60
+
+[OHOS INFO] [NINJA] run ninja with environ ['SHELL', 'CCACHE_MAXSIZE', 'CCACHE_DIR', 'PYTHON3', 'ONLINE_PASSWD', 'HOME', 'ONLINE_USERNAME', 'CCACHE_COMPILERCHECK', 'CCACHE_EXEC_AP', 'CCACHE', 'RELEASE_SIGN', 'PATH', 'CCACHE_EXEC', 'CCACHE_LOGFILE', 'USE_CCACHE', 'CCACHE_UMASK', 'CCACHE_BASEDIR']
+
+[OHOS ERROR] [NINJA] command failed: "/srv/workspace/hmos_trunk_system_general_20260331_0105_huawei_bd62d01c6/code/prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C /srv/workspace/hmos_trunk_system_general_20260331_0105_huawei_bd62d01c6/code/out/generic_generic_arm_64only/general_all_phone_standard audio_framework -dkeeprsp -j60" , ret_code: 1
+
+[OHOS ERROR] [NINJA] ninja: error: '../../../foundation/multimedia/audio_framework/services/audio_service/client/src/audio_dfx_manager.cpp', needed by 'obj/foundation/multimedia/audio_framework/services/audio_service/client/src/audio_client/audio_dfx_manager.o', missing and no known rule to make it
+
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
