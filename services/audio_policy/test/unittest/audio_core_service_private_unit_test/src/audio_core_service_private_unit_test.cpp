@@ -18,6 +18,7 @@
 #include "audio_utils.h"
 #include "mock_audio_arm_device_behavior.h"
 #include "audio_device_factory.h"
+#include "audio_router_select_strategy.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -1810,22 +1811,48 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_121, TestSize.Leve
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
 
-    int32_t uid = getuid();
-    std::vector<uint32_t> sessionIDSet  = audioCoreService->streamCollector_.GetAllCapturerSessionIDForUID(uid);
-    std::shared_ptr<AudioDeviceDescriptor> device;
+    constexpr int32_t uid = 10001;
+    auto capturerInfo1 = std::make_shared<AudioCapturerChangeInfo>();
+    auto capturerInfo2 = std::make_shared<AudioCapturerChangeInfo>();
+    ASSERT_NE(capturerInfo1, nullptr);
+    ASSERT_NE(capturerInfo2, nullptr);
+    capturerInfo1->clientUID = uid;
+    capturerInfo1->sessionId = TEST_STREAM_1_SESSION_ID;
+    capturerInfo2->clientUID = uid;
+    capturerInfo2->sessionId = TEST_STREAM_2_SESSION_ID;
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo1);
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo2);
 
-    for (const auto &sessionID : sessionIDSet) {
-        audioCoreService->audioDeviceManager_.SetInputDevice(DEVICE_TYPE_MIC, sessionID, SOURCE_TYPE_MIC, 1);
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
-        EXPECT_EQ(device->deviceType_ == DEVICE_TYPE_MIC, true);
-    }
+    auto mic = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    ASSERT_NE(mic, nullptr);
+    AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(uid, TEST_STREAM_1_SESSION_ID, mic);
+    AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(uid, TEST_STREAM_2_SESSION_ID, mic);
+    AudioRouterSelectStrategy::GetInstance().UpdateStreamDefaultDevice(uid, TEST_STREAM_1_SESSION_ID, mic);
+    AudioRouterSelectStrategy::GetInstance().UpdateStreamDefaultDevice(uid, TEST_STREAM_2_SESSION_ID, mic);
+
+    auto device1 = AudioRouterSelectStrategy::GetInstance().GetSelectedDevice(TEST_STREAM_1_SESSION_ID);
+    auto device2 = AudioRouterSelectStrategy::GetInstance().GetSelectedDevice(TEST_STREAM_2_SESSION_ID);
+    auto defaultDevice1 = AudioRouterSelectStrategy::GetInstance().GetStreamDefaultDevice(uid, TEST_STREAM_1_SESSION_ID);
+    auto defaultDevice2 = AudioRouterSelectStrategy::GetInstance().GetStreamDefaultDevice(uid, TEST_STREAM_2_SESSION_ID);
+    ASSERT_NE(device1, nullptr);
+    ASSERT_NE(device2, nullptr);
+    ASSERT_NE(defaultDevice1, nullptr);
+    ASSERT_NE(defaultDevice2, nullptr);
 
     audioCoreService->UpdateInputDeviceWhenStopping(uid);
 
-    for (const auto &sessionID : sessionIDSet) {
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
-        EXPECT_EQ(device->deviceType_ != DEVICE_TYPE_MIC, true);
-    }
+    auto removedDevice1 = AudioRouterSelectStrategy::GetInstance().GetSelectedDevice(TEST_STREAM_1_SESSION_ID);
+    auto removedDevice2 = AudioRouterSelectStrategy::GetInstance().GetSelectedDevice(TEST_STREAM_2_SESSION_ID);
+    auto removedDefaultDevice1 =
+        AudioRouterSelectStrategy::GetInstance().GetStreamDefaultDevice(uid, TEST_STREAM_1_SESSION_ID);
+    auto removedDefaultDevice2 =
+        AudioRouterSelectStrategy::GetInstance().GetStreamDefaultDevice(uid, TEST_STREAM_2_SESSION_ID);
+    EXPECT_EQ(removedDevice1, nullptr);
+    EXPECT_EQ(removedDevice2, nullptr);
+    EXPECT_EQ(removedDefaultDevice1, nullptr);
+    EXPECT_EQ(removedDefaultDevice2, nullptr);
+
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.clear();
 }
 
 /**
