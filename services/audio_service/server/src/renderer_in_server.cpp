@@ -60,7 +60,7 @@ namespace {
     static const int32_t NO_FADING = 0;
     static const int32_t DO_FADINGOUT = 1;
     static const int32_t FADING_OUT_DONE = 2;
-    static const uint32_t OFFLOAD_COUNT = 7;
+    static const int32_t OFFLOAD_COUNT = 7;
     static const float FADINGOUT_BEGIN = 1.0f;
     static const float FADINGOUT_END = 0.0f;
     static constexpr int32_t ONE_MINUTE = 60;
@@ -563,7 +563,7 @@ void RendererInServer::ReportExceptionForOffload()
 bool RendererInServer::ShouldEnableStandBy()
 {
     uint32_t offloadStanby_ = 20;
-    uint64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
+    int64_t timeCost = ClockTime::GetCurNano() - lastWriteTime_;
     uint32_t maxStandByCounter = 50; // for 20ms, 50 * 20 = 1000ms
     int64_t timeLimit = 1000000000; // 1s
     if (offloadEnable_) {
