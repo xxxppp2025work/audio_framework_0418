@@ -603,10 +603,10 @@ void AudioProcessInServer::ReportExceptionForFast()
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
     bean->Add("APP_NAME", appName);
-    bean->Add("STREAM_TYPE", GetAudioStreamType());
+    bean->Add("STREAM_TYPE", GetUsage());
     bean->Add("TYPE", TYPE_FAST_ABUSE);
     AUDIO_ERR_LOG("ReportExceptionForFast: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        appName.c_str(), GetAudioStreamType(), TYPE_FAST_ABUSE);
+        appName.c_str(), GetUsage(), TYPE_FAST_ABUSE);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 

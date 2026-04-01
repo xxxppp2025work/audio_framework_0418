@@ -1180,10 +1180,10 @@ void AudioStreamCollector::ReportExceptionForBackMute(uint32_t sessionId, uint32
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
     bean->Add("APP_NAME", appName);
-    bean->Add("STREAM_TYPE", GetStreamType(sessionId));
+    bean->Add("STREAM_TYPE", static_cast<int32_t>(usage));
     bean->Add("TYPE", TYPE_BACKGROUND_PLAYBACK);
     AUDIO_ERR_LOG("ReportExceptionForBackMute: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        appName.c_str(), GetStreamType(sessionId), TYPE_BACKGROUND_PLAYBACK);
+        appName.c_str(), static_cast<int32_t>(usage), TYPE_BACKGROUND_PLAYBACK);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
