@@ -1126,5 +1126,65 @@ HWTEST_F(AudioAdapterManagerUnitTest, RedirectVolumeType, TestSize.Level1)
     audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
     EXPECT_EQ(volumeType, STREAM_VOICE_ASSISTANT);
 }
+
+/**
+ * @tc.name: GetSystemAppVolumeLevel_NotSet
+ * @tc.number: GetSystemAppVolumeLevel_001
+ * @tc.type: FUNC
+ * @tc.desc: When app volume not set, returns APP_DEFAULT_VOLUME_LEVEL (100)
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSystemAppVolumeLevel_NotSet, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    int32_t appUid = 1001;
+    int32_t volumeLevel = 0;
+
+    audioAdapterManager->volumeDataMaintainer_.SetSystemAppVolumeMuted(appUid, false);
+
+    int32_t ret = audioAdapterManager->GetSystemAppVolumeLevel(appUid, volumeLevel);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(volumeLevel, APP_DEFAULT_VOLUME_LEVEL);
+}
+
+/**
+ * @tc.name: GetSystemAppVolumeLevel_Muted
+ * @tc.number: GetSystemAppVolumeLevel_002
+ * @tc.type: FUNC
+ * @tc.desc: When app volume is muted, returns 0
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSystemAppVolumeLevel_Muted, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    int32_t appUid = 1001;
+    int32_t volumeLevel = -1;
+
+    audioAdapterManager->volumeDataMaintainer_.SetSystemAppVolume(appUid, 5);
+    audioAdapterManager->volumeDataMaintainer_.SetSystemAppVolumeMuted(appUid, true);
+
+    int32_t ret = audioAdapterManager->GetSystemAppVolumeLevel(appUid, volumeLevel);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(volumeLevel, 0);
+}
+
+/**
+ * @tc.name: GetSystemAppVolumeLevel_Normal
+ * @tc.number: GetSystemAppVolumeLevel_003
+ * @tc.type: FUNC
+ * @tc.desc: When app volume is set and not muted, returns stored volume
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSystemAppVolumeLevel_Normal, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    int32_t appUid = 1001;
+    int32_t volumeLevel = -1;
+    int32_t expectedVolume = 7;
+
+    audioAdapterManager->volumeDataMaintainer_.SetSystemAppVolume(appUid, expectedVolume);
+    audioAdapterManager->volumeDataMaintainer_.SetSystemAppVolumeMuted(appUid, false);
+
+    int32_t ret = audioAdapterManager->GetSystemAppVolumeLevel(appUid, volumeLevel);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(volumeLevel, expectedVolume);
+}
 } // namespace AudioStandard
 } // namespace OHOS
