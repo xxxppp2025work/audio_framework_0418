@@ -493,7 +493,7 @@ AudioTimestampInfo TaiheParamUtils::ToTaiheAudioTimestampInfo(OHOS::AudioStandar
     static const int64_t secToNano = 1000000000;
     int64_t time = src.time.tv_sec * secToNano + src.time.tv_nsec;
     AudioTimestampInfo audioTimestampInfo = {
-        .framePos = static_cast<int64_t>(src.framePosition),
+        .framePos = src.framePosition,
         .timestamp = time,
     };
     return audioTimestampInfo;
