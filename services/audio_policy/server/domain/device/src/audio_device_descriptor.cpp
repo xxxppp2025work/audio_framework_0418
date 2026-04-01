@@ -214,6 +214,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role)
     modemCallSupported_ = true;
     highQualityRecordingSupported_ = false;
     dmDeviceInfo_ = "";
+    hiplayMode_ = HIPLAY_NOT_SUPPORTED;
 }
 
 AudioDeviceDescriptor::~AudioDeviceDescriptor()
@@ -250,6 +251,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(DeviceType type, DeviceRole role, i
     modemCallSupported_ = true;
     highQualityRecordingSupported_ = false;
     dmDeviceInfo_ = "";
+    hiplayMode_ = HIPLAY_NOT_SUPPORTED;
 }
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &deviceDescriptor)
@@ -292,6 +294,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     volumeBehavior_ = deviceDescriptor.volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor.GetDeviceSupportMmap();
     glassesWearCount_ = deviceDescriptor.glassesWearCount_;
+    hiplayMode_ = deviceDescriptor.hiplayMode_;
 }
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
@@ -335,6 +338,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     volumeBehavior_ = deviceDescriptor->volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor->GetDeviceSupportMmap();
     glassesWearCount_ = deviceDescriptor->glassesWearCount_;
+    hiplayMode_ = deviceDescriptor->hiplayMode_;
 }
 
 DeviceType AudioDeviceDescriptor::getType() const
@@ -510,7 +514,8 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
         parcel.WriteInt32(static_cast<int32_t>(deviceUsage_)) &&
         parcel.WriteBool(modemCallSupported_) &&
         parcel.WriteBool(highQualityRecordingSupported_) &&
-        parcel.WriteString(dmDeviceInfo_);
+        parcel.WriteString(dmDeviceInfo_) &&
+        parcel.WriteInt32(hiplayMode_);
 }
 
 void AudioDeviceDescriptor::FixApiCompatibility(int apiVersion, DeviceRole deviceRole,
@@ -578,7 +583,8 @@ bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPe
         parcel.WriteInt32(static_cast<int32_t>(deviceUsage_)) &&
         parcel.WriteBool(modemCallSupported_) &&
         parcel.WriteBool(highQualityRecordingSupported_) &&
-        parcel.WriteString(dmDeviceInfo_);
+        parcel.WriteString(dmDeviceInfo_) &&
+        parcel.WriteInt32(hiplayMode_);
 }
 
 void AudioDeviceDescriptor::UnmarshallingSelf(Parcel &parcel)
@@ -617,6 +623,7 @@ void AudioDeviceDescriptor::UnmarshallingSelf(Parcel &parcel)
     modemCallSupported_ = parcel.ReadBool();
     highQualityRecordingSupported_ = parcel.ReadBool();
     dmDeviceInfo_ = parcel.ReadString();
+    hiplayMode_ = static_cast<HiplayPlaybackMode>(parcel.ReadInt32());
 }
 
 AudioDeviceDescriptor *AudioDeviceDescriptor::Unmarshalling(Parcel &parcel)
@@ -743,6 +750,11 @@ bool AudioDeviceDescriptor::IsRemote() const
 bool AudioDeviceDescriptor::IsRemoteDevice() const
 {
     return networkId_ != LOCAL_NETWORK_ID || deviceType_ == DEVICE_TYPE_REMOTE_CAST;
+}
+
+bool AudioDeviceDescriptor::IsHiplayAppLevel() const
+{
+    return hiplayMode_ == HiplayPlaybackMode::APP_LEVEL;
 }
 
 void AudioDeviceDescriptor::Dump(std::string &dumpString)
