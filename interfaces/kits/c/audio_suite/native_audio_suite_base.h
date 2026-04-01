@@ -96,7 +96,7 @@ typedef enum {
      *
      * @since 22
      */
-    EFFECT_MULTII_OUTPUT_NODE_TYPE_AUDIO_SEPARATION = 204,
+    EFFECT_MULTI_OUTPUT_NODE_TYPE_AUDIO_SEPARATION = 204,
     /**
      * Voice beautifier node type. Support beautifier type{@link OH_VoiceBeautifierType}.
      * The audio format output by the voice beautifier node is as follows:
@@ -256,13 +256,13 @@ typedef enum {
      */
     AUDIOSUITE_ERROR_PIPELINE_NOT_EXIST = 6,
     /**
-     * @error audio pipeline not exist.
+     * @error audio node not exist.
      *
      * @since 22
      */
     AUDIOSUITE_ERROR_NODE_NOT_EXIST = 7,
     /**
-     * @error the connect or disconnect betwen the nodes is unsupported.
+     * @error the connect or disconnect between the nodes is unsupported.
      *
      * @since 22
      */
