@@ -356,6 +356,19 @@ bool AudioPipeManager::IsNormalRecordPipe(std::shared_ptr<AudioPipeInfo> pipeInf
     return false;
 }
 
+std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetRemoteOutputPipes()
+{
+    std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    std::vector<std::shared_ptr<AudioPipeInfo>> newList;
+    for (auto pipe : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
+        if (pipe->adapterName_ == ADAPTER_TYPE_REMOTE && pipe->pipeRole_ == PIPE_ROLE_OUTPUT) {
+            newList.push_back(pipe);
+        }
+    }
+    return newList;
+}
+
 std::shared_ptr<AudioPipeInfo> AudioPipeManager::GetPipeinfoByNameAndFlag(
     const std::string adapterName, const uint32_t routeFlag)
 {
@@ -1140,6 +1153,15 @@ void AudioPipeManager::UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamD
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->UpdateNewDevice(newDeviceDesc);
+}
+
+bool AudioPipeManager::IsPipeActive(std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, false, "pipe is nullptr");
+    if (!pipeInfo->streamDescriptors_.empty()) {
+        return true;
+    }
+    return false;
 }
 
 } // namespace AudioStandard

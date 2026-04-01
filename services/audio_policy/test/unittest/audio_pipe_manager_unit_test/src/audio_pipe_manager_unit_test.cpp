@@ -1739,5 +1739,182 @@ HWTEST_F(AudioPipeManagerUnitTest, IsOnPrimaryAdapter_003, TestSize.Level1)
     bool ret = audioPipeManager->IsOnPrimaryAdapter(targetSessionId);
     EXPECT_FALSE(ret);
 }
+
+/**
+ * @tc.name: GetRemoteOutputPipes_001
+ * @tc.desc: Test GetRemoteOutputPipes when remote output pipe exists.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->id_ = 123;
+
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 1);
+    EXPECT_EQ(result[0]->adapterName_, ADAPTER_TYPE_REMOTE);
+    EXPECT_EQ(result[0]->pipeRole_, PIPE_ROLE_OUTPUT);
+}
+
+/**
+ * @tc.name: GetRemoteOutputPipes_002
+ * @tc.desc: Test GetRemoteOutputPipes when curPipeList_ is empty.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 0);
+}
+
+/**
+ * @tc.name: GetRemoteOutputPipes_003
+ * @tc.desc: Test GetRemoteOutputPipes when pipe is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    audioPipeManager->curPipeList_.push_back(nullptr);
+
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 0);
+}
+
+/**
+ * @tc.name: GetRemoteOutputPipes_004
+ * @tc.desc: Test GetRemoteOutputPipes when adapter name does not match.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_004, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->id_ = 123;
+
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 0);
+}
+
+/**
+ * @tc.name: GetRemoteOutputPipes_005
+ * @tc.desc: Test GetRemoteOutputPipes when pipe role does not match.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_005, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_INPUT;
+    pipeInfo->id_ = 123;
+
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 0);
+}
+
+/**
+ * @tc.name: GetRemoteOutputPipes_006
+ * @tc.desc: Test GetRemoteOutputPipes when multiple remote output pipes exist.
+ * @tc.type: FUNC
+
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_006, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo1 = std::make_shared<AudioPipeInfo>();
+    pipeInfo1->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo1->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo1->id_ = 123;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo2 = std::make_shared<AudioPipeInfo>();
+    pipeInfo2->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo2->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo2->id_ = 456;
+
+    audioPipeManager->AddAudioPipeInfo(pipeInfo1);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo2);
+
+    auto result = audioPipeManager->GetRemoteOutputPipes();
+    EXPECT_EQ(result.size(), 2);
+}
+
+/**
+ * @tc.name: IsPipeActive_001
+ * @tc.desc: Test IsPipeActive when pipe has stream descriptors.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsPipeActive_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    pipeInfo->streamDescriptors_.push_back(desc);
+
+    bool result = audioPipeManager->IsPipeActive(pipeInfo);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsPipeActive_002
+ * @tc.desc: Test IsPipeActive when pipeInfo is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsPipeActive_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = nullptr;
+
+    bool result = audioPipeManager->IsPipeActive(pipeInfo);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: IsPipeActive_003
+ * @tc.desc: Test IsPipeActive when streamDescriptors_ is empty.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsPipeActive_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->streamDescriptors_.clear();
+
+    bool result = audioPipeManager->IsPipeActive(pipeInfo);
+    EXPECT_FALSE(result);
+}
 } // namespace AudioStandard
 } // namespace OHOS
