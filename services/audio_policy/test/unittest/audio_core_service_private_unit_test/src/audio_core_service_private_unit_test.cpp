@@ -4526,5 +4526,184 @@ HWTEST_F(AudioCoreServicePrivateTest, ReEvaluateVoipBypassByAppMuteHint_001, Tes
     audioCoreService->ReEvaluateVoipBypassByAppMuteHint();
     EXPECT_FALSE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7010));
 }
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_001
+ * @tc.number: StopUnusedRemoteOutputPipe_001
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when no remote output pipes exist.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_002
+ * @tc.number: StopUnusedRemoteOutputPipe_002
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when single non-normal remote pipe exists.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    pipeInfo->id_ = 1;
+    pipeInfo->paIndex_ = 1;
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_003
+ * @tc.number: StopUnusedRemoteOutputPipe_003
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when single normal active remote pipe exists.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_003, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->id_ = 1;
+    pipeInfo->paIndex_ = 1;
+    
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 100001;
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_004
+ * @tc.number: StopUnusedRemoteOutputPipe_004
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when single normal inactive remote pipe exists.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_004, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->id_ = 1;
+    pipeInfo->paIndex_ = 1;
+    pipeInfo->moduleInfo_.networkId = "test_network_id";
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_005
+ * @tc.number: StopUnusedRemoteOutputPipe_005
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when multiple remote output pipes exist.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_005, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto pipeInfo1 = std::make_shared<AudioPipeInfo>();
+    pipeInfo1->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo1->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo1->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo1->id_ = 1;
+    pipeInfo1->paIndex_ = 1;
+    
+    auto pipeInfo2 = std::make_shared<AudioPipeInfo>();
+    pipeInfo2->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo2->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo2->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    pipeInfo2->id_ = 2;
+    pipeInfo2->paIndex_ = 2;
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo1);
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo2);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_006
+ * @tc.number: StopUnusedRemoteOutputPipe_006
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when other active pipe exists.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_006, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto normalPipe = std::make_shared<AudioPipeInfo>();
+    normalPipe->adapterName_ = ADAPTER_TYPE_REMOTE;
+    normalPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    normalPipe->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    normalPipe->id_ = 1;
+    normalPipe->paIndex_ = 1;
+    normalPipe->moduleInfo_.networkId = "test_network_id";
+    
+    auto activePipe = std::make_shared<AudioPipeInfo>();
+    activePipe->adapterName_ = ADAPTER_TYPE_REMOTE;
+    activePipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    activePipe->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    activePipe->id_ = 2;
+    activePipe->paIndex_ = 2;
+    
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 100001;
+    activePipe->streamDescriptors_.push_back(streamDesc);
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(normalPipe);
+    audioCoreService->pipeManager_->AddAudioPipeInfo(activePipe);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
+}
+
+/**
+ * @tc.name  : StopUnusedRemoteOutputPipe_007
+ * @tc.number: StopUnusedRemoteOutputPipe_007
+ * @tc.desc  : Test StopUnusedRemoteOutputPipe when pipe list contains nullptr.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopUnusedRemoteOutputPipe_007, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->id_ = 1;
+    pipeInfo->paIndex_ = 1;
+    pipeInfo->moduleInfo_.networkId = "test_network_id";
+    
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo);
+    audioCoreService->pipeManager_->curPipeList_.push_back(nullptr);
+    
+    audioCoreService->StopUnusedRemoteOutputPipe();
 } // namespace AudioStandard
 } // namespace OHOS
