@@ -296,6 +296,7 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
     audioIOHandleMap_.NotifyUnmutePort();
     pipeManager_->UpdateRendererPipeInfos(pipeInfos);
     RemoveUnusedPipe();
+    StopUnusedRemoteOutputPipd();
     NotifyRouteUpdate(streamDescs);
     return SUCCESS;
 }
@@ -752,6 +753,7 @@ int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStrea
         }
     }
     RemoveUnusedPipe();
+    StopUnusedRemoteOutputPipe();
     return SUCCESS;
 }
 
@@ -3115,6 +3117,39 @@ void AudioCoreService::OnRemoteDeviceStatusUpdated()
     }
     CHECK_AND_RETURN(isNeedUpdate);
     NotifyRemoteDeviceStatusUpdate(oldDesc);
+}
+
+void AudioCoreService::StopUnusedRemoteOutputPipe()
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = pipeManager_->GetRemoteOutputPipes();
+    auto normalPipe = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfos.size() != 1 && !IsNormalRemoteActive(normalPipe));
+    bool isOtherPipeActive = false;
+    for (auto pipeInfo : pipeInfos) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        if (!(pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_NORMAL) && pipeManager_->IsPipeActive(pipeInfo)) {
+            isOtherPipeActive = true;
+            break;
+        }
+    }
+    CHECK_AND_RETURN(isOtherPipeActive);
+    AUDIO_INFO_LOG("normal remote is inactive, but other pipes are active");
+    CHECK_AND_RETURN_LOG(normalPipe != nullptr, "normalPipe is nullptr");
+    std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(normalPipe->moduleInfo_.networkId,
+        OUTPUT_DEVICE);
+    audioPolicyManager_.StopAudioPort(moduleName);
+}
+
+bool AudioCoreService::IsNormalRemoteActive(std::shared_ptr<AudioPipeInfo> &normalPipe)
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = pipeManager_->GetRemoteOutputPipes();
+    for (auto pipeInfo : pipeInfos) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        CHECK_AND_CONTINUE(pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_NORMAL);
+        normalPipe = pipeInfo;
+        CHECK_AND_RETURN_RET_LOG(!pipeManager_->IsPipeActive(pipeInfo), true, "normal remote pipe is active");
+    }
+    return false;
 }
 
 void AudioCoreService::GetFlagForUltraFastStream(
