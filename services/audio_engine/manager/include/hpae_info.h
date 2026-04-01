@@ -100,7 +100,7 @@ struct HpaeStreamInfo {
     std::string deviceName;
     bool isMoveAble = true;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
-    bool cameraFlag = false;
+    bool isLivePhotoOn = false;
 };
 
 struct HpaeSinkInfo {

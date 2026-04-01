@@ -48,7 +48,7 @@ struct AudioCapturerOptions {
     AudioDeviceDescriptor preferredInputDevice;
     AudioStreamInfo micInStreamInfo;
     AudioStreamInfo ecStreamInfo;
-    bool cameraFlag = false;
+    bool isLivePhotoOn = false;
 };
 }  //namespace AudioStandard
 }  //namespace OHOS

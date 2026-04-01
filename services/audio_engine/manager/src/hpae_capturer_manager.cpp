@@ -100,7 +100,7 @@ int32_t HpaeCapturerManager::CreateOutputSession(const HpaeStreamInfo &streamInf
     sourceOutputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     sourceOutputNodeMap_[streamInfo.sessionId]->SetAppUid(streamInfo.uid);
     sessionNodeMap_[streamInfo.sessionId].sceneType = sceneType;
-    sessionNodeMap_[streamInfo.sessionId].cameraFlag = streamInfo.cameraFlag;
+    sessionNodeMap_[streamInfo.sessionId].isLivePhotoOn = streamInfo.isLivePhotoOn;
 
     CreateSceneCluster(sceneType, enhanceScene);
 
@@ -554,18 +554,18 @@ void HpaeCapturerManager::UpdateAppsUidAndSessionId()
     }
 }
 void HpaeCapturerManager::NotifyStreamChangeToSource(
-    StreamChangeType change, uint32_t sessionId, CapturerState state, uint32_t appUid, bool mute, bool cameraFlag)
+    StreamChangeType change, uint32_t sessionId, CapturerState state, uint32_t appUid, bool mute, bool isLivePhotoOn)
 {
     SourceType source = SOURCE_TYPE_INVALID;
     if (sourceOutputNodeMap_.find(sessionId) != sourceOutputNodeMap_.end()) {
         source = sourceOutputNodeMap_[sessionId]->GetSourceType();
     }
     if (sessionNodeMap_.find(sessionId) != sessionNodeMap_.end()) {
-        cameraFlag = sessionNodeMap_[sessionId].cameraFlag;
+        isLivePhotoOn = sessionNodeMap_[sessionId].isLivePhotoOn;
     }
     if (SafeGetMap(sourceInputClusterMap_, mainMicType_) && sourceInputClusterMap_[mainMicType_]) {
         sourceInputClusterMap_[mainMicType_]->NotifyStreamChangeToSource(change, sessionId, source, state,
-            appUid, mute, cameraFlag);
+            appUid, mute, isLivePhotoOn);
     }
 }
 

@@ -644,12 +644,12 @@ void HpaeSourceInputNode::SetInjectState(bool isInjecting)
 }
 
 void HpaeSourceInputNode::NotifyStreamChangeToSource(StreamChangeType change,
-    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid, bool mute, bool cameraFlag)
+    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid, bool mute, bool isLivePhotoOn)
 {
     CHECK_AND_RETURN_LOG(audioCapturerSource_ != nullptr && captureId_ != HDI_INVALID_ID,
         "audioCapturerSource_ is nullptr");
     CHECK_AND_RETURN_LOG(audioCapturerSource_->IsInited(), "invalid source state");
-    audioCapturerSource_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid, mute, cameraFlag);
+    audioCapturerSource_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid, mute, isLivePhotoOn);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

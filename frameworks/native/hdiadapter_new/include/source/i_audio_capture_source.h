@@ -91,7 +91,7 @@ public:
 
     virtual void NotifyStreamChangeToSource(StreamChangeType change,
         uint32_t streamId, SourceType source, CapturerState state, uint32_t appUid = INVALID_UID, bool mute = false,
-        bool cameraFlag = false);
+        bool isLivePhotoOn = false);
     virtual std::shared_ptr<AudioInputPipeInfo> GetInputPipeInfo();
     // Implement by self (end)
 
@@ -103,7 +103,7 @@ protected:
     virtual void ChangePipeDevice(const std::vector<DeviceType> &devices);
     virtual void ChangePipeStream(StreamChangeType change,
         uint32_t streamId, SourceType source, CapturerState state, bool mute, uint32_t appUid = INVALID_UID,
-        bool cameraFlag = false);
+        bool isLivePhotoOn = false);
     virtual void DeinitPipeInfo();
 
     // Common variables

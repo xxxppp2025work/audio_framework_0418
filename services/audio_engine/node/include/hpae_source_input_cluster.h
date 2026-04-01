@@ -53,7 +53,7 @@ public:
     void SetInjectState(bool isInjecting);
     void NotifyStreamChangeToSource(StreamChangeType change,
         uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid = INVALID_UID,
-        bool mute = false, bool cameraFlag = false);
+        bool mute = false, bool isLivePhotoOn = false);
 
     // for test
     uint32_t GetConverterNodeCount();
