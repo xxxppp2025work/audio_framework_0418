@@ -271,6 +271,7 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
     }
     ProcessModemCommunicationConcurrency(streamDescs, streamsMoveToNormal);
     CheckFastStreamOverLimitToNormal(streamDescs);
+    UpdateRouteFlagForHiplay(streamDescs);
 
     streamDescs = UpdateStreamDescs(streamDescs, originalStreamSessionIds);
 }
@@ -1156,6 +1157,24 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #else
     return SUCCESS;
 #endif
+}
+
+// If hiplay only supports app level, set normal routeflag for more than two active streams.
+void AudioPipeSelector::UpdateRouteFlagForHiplay(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> remoteStreams;
+    for (auto desc : streamDescs) {
+        CHECK_AND_CONTINUE_LOG(desc != nullptr && !desc->newDeviceDescs_.empty(), "invalid streamDesc");
+        if (desc->newDeviceDescs_.front()->IsHiplayAppLevel() && desc->IsRunning()) {
+            remoteStreams.push_back(desc);
+        }
+    }
+    CHECK_AND_RETURN(remoteStreams.size() > 1);
+    AUDIO_INFO_LOG("set normal routeflag for more than two active streams");
+    for (auto streamDesc : remoteStreams) {
+        CHECK_AND_CONTINUE(streamDesc->IsRouteOffload());
+        streamDesc->ResetToNormalRoute(false);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
