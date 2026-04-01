@@ -18,7 +18,6 @@
 
 #include "audio_policy_service.h"
 #include <ability_manager_client.h>
-#include <algorithm>
 #include <dlfcn.h>
 #include "iservice_registry.h"
 
