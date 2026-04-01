@@ -128,7 +128,10 @@ int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t sessionId,
     // This function is called frequently, add xcollie here to avoid freezing for a very long time
     AudioXCollie audioXCollie("EventEntry::UpdateSessionOperation", TIMEOUT_CORE_ENTRY_S,
         nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-
+    // Avoid deadlock
+    if (operation == SESSION_OPERATION_STANDBY) {
+        return coreService_->StandbyClient(sessionId);
+    }
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     HILOG_COMM_INFO("[UpdateSessionOperation]withlock sessionId %{public}u, operation %{public}s, msg %{public}s",
         sessionId, SessionOperationToString(operation), SessionOperationMsgToString(opMsg));
@@ -137,8 +140,6 @@ int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t sessionId,
             return coreService_->StartClient(sessionId);
         case SESSION_OPERATION_PAUSE:
             return coreService_->PauseClient(sessionId);
-        case SESSION_OPERATION_STANDBY:
-            return coreService_->StandbyClient(sessionId);
         case SESSION_OPERATION_STOP:
             return coreService_->StopClient(sessionId);
         case SESSION_OPERATION_RELEASE:
