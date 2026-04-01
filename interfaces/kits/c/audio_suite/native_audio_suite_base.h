@@ -96,7 +96,7 @@ typedef enum {
      *
      * @since 22
      */
-    EFFECT_MULTI_OUTPUT_NODE_TYPE_AUDIO_SEPARATION = 204,
+    EFFECT_MULTII_OUTPUT_NODE_TYPE_AUDIO_SEPARATION = 204,
     /**
      * Voice beautifier node type. Support beautifier type{@link OH_VoiceBeautifierType}.
      * The audio format output by the voice beautifier node is as follows:
