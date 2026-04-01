@@ -60,7 +60,7 @@ namespace {
     static const int32_t NO_FADING = 0;
     static const int32_t DO_FADINGOUT = 1;
     static const int32_t FADING_OUT_DONE = 2;
-    static const int32_t OFFLOAD_COUNT = 7;
+    static const int64_t OFFLOAD_COUNT = 7;
     static const float FADINGOUT_BEGIN = 1.0f;
     static const float FADINGOUT_END = 0.0f;
     static constexpr int32_t ONE_MINUTE = 60;
