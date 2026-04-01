@@ -816,7 +816,6 @@ private:
         const DeviceType &deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0);
 
     int32_t SetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t volumePercentage);
-    int32_t GetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t &volumePercentage);
 
     int32_t SetSystemAppVolumeMutedForUidInternal(int32_t appUid, bool muted);
 
