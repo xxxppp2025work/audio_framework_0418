@@ -91,6 +91,7 @@ public:
         PREFERRED_DEVICE_SET,
         DEVICE_CONFIG_CHANGED,
         ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE,
+        PERSONALIZED_SPATIALIZATION_ENABLED_CHANGE_FOR_ANY_DEVICE,
     };
     /* event data */
     class EventContextObj {
@@ -111,6 +112,7 @@ public:
         bool spatializationEnabled;
         bool headTrackingEnabled;
         bool adaptiveSpatialRenderingEnabled;
+        bool personalizedSpatialRenderingEnabled;
         AudioScene audioScene;
         int32_t nnState;
         std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;

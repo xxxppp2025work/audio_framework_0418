@@ -103,7 +103,7 @@ public:
      * when personalized spatialization enabled state changes
      *
      * @param deviceDescriptor audio device description.
-     * @param enabled the adaptive spatial rendering enabled state.
+     * @param enabled the personalized spatialization enabled state.
      * @since 26
      */
     virtual void OnPersonalizedSpatializationEnabledChangeForAnyDevice(
@@ -247,6 +247,16 @@ public:
         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
 
     /**
+     * @brief Register the personalized spatialization enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+     */
+    int32_t RegisterPersonalizedSpatializationEnabledEventListener(
+        const std::shared_ptr<AudioPersonalizedSpatializationEnabledChangeCallback> &callback);
+
+    /**
      * @brief Unregister the spatialization enabled change callback listener
      *
      * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
@@ -281,6 +291,15 @@ public:
      * @since 23
      */
     int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+
+    /**
+     * @brief Unregister the personalized spatialization enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+     */
+    int32_t UnregisterPersonalizedSpatializationEnabledEventListener();
 
     /**
      * @brief Check whether the spatialization is supported
@@ -382,6 +401,25 @@ public:
      */
     int32_t SetAdaptiveSpatialRenderingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+
+    /**
+     * @brief Check whether the personalized spatialization is enabled by the specified device.
+     *
+     * @return Returns <b>true</b> if the personalized spatialization is successfully enabled;
+     * returns <b>false</b> otherwise.
+     * @since 26
+     */
+    bool IsPersonalizedSpatializationEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+
+    /**
+     * @brief Set the personalized spatialization enabled or disabled by the specified device.
+     *
+     * @return Returns success or not
+     * @since 26
+     */
+    int32_t SetPersonalizedSpatializationEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+
 private:
     AudioSpatializationManager();
     virtual ~AudioSpatializationManager();

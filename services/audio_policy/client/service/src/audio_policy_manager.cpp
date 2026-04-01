@@ -1910,6 +1910,23 @@ bool AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled(const std::string add
     return ret;
 }
 
+int32_t AudioPolicyManager::SetPersonalizedSpatializationEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetPersonalizedSpatializationEnabled(selectedAudioDevice, enable);
+}
+
+bool AudioPolicyManager::IsPersonalizedSpatializationEnabled(const std::string address)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->IsPersonalizedSpatializationEnabled(address, ret);
+    return ret;
+}
+
 bool AudioPolicyManager::IsHeadTrackingEnabled()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -2192,6 +2209,24 @@ bool AudioPolicyManager::IsHeadTrackingSupportedForDevice(const std::string addr
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
     bool ret = false;
     gsp->IsHeadTrackingSupportedForDevice(address, ret);
+    return ret;
+}
+
+bool AudioPolicyManager::IsPersonalizedSpatializationSupported()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->IsPersonalizedSpatializationSupported(ret);
+    return ret;
+}
+
+bool AudioPolicyManager::IsPersonalizedSpatializationSupportedForDevice(const std::string address)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->IsPersonalizedSpatializationSupportedForDevice(address, ret);
     return ret;
 }
 

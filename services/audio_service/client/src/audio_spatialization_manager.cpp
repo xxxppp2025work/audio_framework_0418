@@ -104,6 +104,19 @@ int32_t AudioSpatializationManager::SetHeadTrackingEnabled(
     return AudioPolicyManager::GetInstance().SetHeadTrackingEnabled(selectedAudioDevice, enable);
 }
 
+bool AudioSpatializationManager::IsPersonalizedSpatializationEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
+    return AudioPolicyManager::GetInstance().IsPersonalizedSpatializationEnabled(selectedAudioDevice->macAddress_);
+}
+
+int32_t AudioSpatializationManager::SetPersonalizedSpatializationEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    return AudioPolicyManager::GetInstance().SetPersonalizedSpatializationEnabled(selectedAudioDevice, enable);
+}
+
 int32_t AudioSpatializationManager::RegisterSpatializationEnabledEventListener(
     const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
 {
@@ -186,6 +199,19 @@ bool AudioSpatializationManager::IsHeadTrackingSupportedForDevice(
 {
     CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
     return AudioPolicyManager::GetInstance().IsHeadTrackingSupportedForDevice(selectedAudioDevice->macAddress_);
+}
+
+bool AudioSpatializationManager::IsPersonalizedSpatializationSupported()
+{
+    return AudioPolicyManager::GetInstance().IsPersonalizedSpatializationSupported();
+}
+
+bool AudioSpatializationManager::IsPersonalizedSpatializationSupportedForDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
+    return AudioPolicyManager::GetInstance().IsPersonalizedSpatializationSupportedForDevice(
+        selectedAudioDevice->macAddress_);
 }
 
 int32_t AudioSpatializationManager::UpdateSpatialDeviceState(const AudioSpatialDeviceState audioSpatialDeviceState)

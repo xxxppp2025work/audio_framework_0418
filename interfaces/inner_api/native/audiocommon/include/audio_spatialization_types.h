@@ -48,13 +48,17 @@ struct AudioSpatialDeviceState : public Parcelable {
     std::string address;
     bool isSpatializationSupported;
     bool isHeadTrackingSupported;
+    bool isPersonalizedSpatializationSupported;
     AudioSpatialDeviceType spatialDeviceType;
 
     AudioSpatialDeviceState() = default;
     AudioSpatialDeviceState(const std::string &address, bool isSpatializationSupported,
-        bool isHeadTrackingSupported, AudioSpatialDeviceType spatialDeviceType)
+        bool isHeadTrackingSupported, bool isPersonalizedSpatializationSupported,
+        AudioSpatialDeviceType spatialDeviceType)
         : address(address), isSpatializationSupported(isSpatializationSupported),
-        isHeadTrackingSupported(isHeadTrackingSupported), spatialDeviceType(spatialDeviceType)
+        isHeadTrackingSupported(isHeadTrackingSupported),
+        isPersonalizedSpatializationSupported(isPersonalizedSpatializationSupported),
+        spatialDeviceType(spatialDeviceType)
     {
     }
 
@@ -63,6 +67,7 @@ struct AudioSpatialDeviceState : public Parcelable {
         return parcel.WriteString(address) &&
             parcel.WriteBool(isSpatializationSupported) &&
             parcel.WriteBool(isHeadTrackingSupported) &&
+            parcel.WriteBool(isPersonalizedSpatializationSupported) &&
             parcel.WriteInt32(spatialDeviceType);
     }
 
@@ -75,6 +80,7 @@ struct AudioSpatialDeviceState : public Parcelable {
         deviceState->address = parcel.ReadString();
         deviceState->isSpatializationSupported = parcel.ReadBool();
         deviceState->isHeadTrackingSupported = parcel.ReadBool();
+        deviceState->isPersonalizedSpatializationSupported = parcel.ReadBool();
         deviceState->spatialDeviceType = static_cast<AudioSpatialDeviceType>(parcel.ReadInt32());
         return deviceState;
     }
@@ -84,6 +90,7 @@ struct AudioSpatializationState : public Parcelable {
     bool spatializationEnabled = false;
     bool headTrackingEnabled = false;
     bool adaptiveSpatialRenderingEnabled = false;
+    bool personalizedSpatializationEnabled = false;
 
     AudioSpatializationState() = default;
     AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled)
@@ -99,10 +106,21 @@ struct AudioSpatializationState : public Parcelable {
         this->adaptiveSpatialRenderingEnabled = adaptiveSpatialRenderingEnabled;
     }
 
+    AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled, bool adaptiveSpatialRenderingEnabled,
+        bool personalizedSpatialRenderingEnabled)
+    {
+        this->spatializationEnabled = spatializationEnabled;
+        this->headTrackingEnabled = headTrackingEnabled;
+        this->adaptiveSpatialRenderingEnabled = adaptiveSpatialRenderingEnabled;
+        this->personalizedSpatializationEnabled = personalizedSpatializationEnabled;
+    }
+
+
     bool Marshalling(Parcel &parcel) const override
     {
         return parcel.WriteBool(spatializationEnabled)
-            && parcel.WriteBool(headTrackingEnabled);
+            && parcel.WriteBool(headTrackingEnabled)
+            && parcel.WriteBool(personalizedSpatializationEnabled);
     }
 
     static AudioSpatializationState *Unmarshalling(Parcel &parcel)
@@ -113,6 +131,7 @@ struct AudioSpatializationState : public Parcelable {
         }
         info->spatializationEnabled = parcel.ReadBool();
         info->headTrackingEnabled = parcel.ReadBool();
+        info->personalizedSpatializationEnabled = parcel.ReadBool();
         return info;
     }
 };

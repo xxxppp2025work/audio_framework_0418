@@ -1433,6 +1433,16 @@ int32_t AudioPolicyClientStubImpl::OnAdaptiveSpatialRenderingEnabledChangeForAny
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::OnPersonalizedSpatializationEnabledChangeForAnyDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(personalizedSpatializationEnabledChangeMutex_);
+    for (const auto &callback : personalizedSpatializationEnabledChangeCallbackList_) {
+        callback->OnPersonalizedSpatializationEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyClientStubImpl::AddNnStateChangeCallback(const std::shared_ptr<AudioNnStateChangeCallback> &cb)
 {
     std::lock_guard<std::mutex> lockCbMap(nnStateChangeMutex_);
@@ -1600,5 +1610,27 @@ size_t AudioPolicyClientStubImpl::GetAdaptiveSpatialRenderingEnabledChangeCallba
     std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
     return adaptiveSpatialRenderingEnabledChangeCallbackList_.size();
 }
+
+int32_t AudioPolicyClientStubImpl::AddAdaptiveSpatialRenderingEnabledChangeCallback(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    adaptiveSpatialRenderingEnabledChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveAdaptiveSpatialRenderingEnabledChangeCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    adaptiveSpatialRenderingEnabledChangeCallbackList_.clear();
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+    return adaptiveSpatialRenderingEnabledChangeCallbackList_.size();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

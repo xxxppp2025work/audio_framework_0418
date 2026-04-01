@@ -211,6 +211,8 @@ public:
     int32_t OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
         bool enabled) override;
+    int32_t AudioPolicyClientStubImpl::OnPersonalizedSpatializationEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled) override;
 
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> DeviceFilterByFlag(DeviceFlag flag,
@@ -249,6 +251,8 @@ private:
     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
     std::vector<std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>>
         adaptiveSpatialRenderingEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioPersonalizedSpatializationEnabledChangeCallback>>
+        personalizedSpatializationEnabledChangeCallbackList_;
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
@@ -295,6 +299,7 @@ private:
     mutable std::mutex collaborationEnabledChangeForCurrentDeviceMutex_;
     mutable std::mutex preferredDeviceSetMutex_;
     mutable std::mutex adaptiveSpatialRenderingEnabledChangeMutex_;
+    mutable std::mutex personalizedSpatializationEnabledChangeMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
