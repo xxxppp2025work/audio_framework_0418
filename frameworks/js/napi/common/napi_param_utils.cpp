@@ -421,7 +421,7 @@ napi_status NapiParamUtils::GetStreamInfo(const napi_env &env, AudioStreamInfo *
         if (!isValidRate) {
             AUDIO_ERR_LOG("invalid samplingRate: %{public}d", intValue);
             return napi_generic_failure;
-        } 
+        }
         // Check if it's a standard enum value
         bool isStandardEnum = false;
         for (const auto &rate : AUDIO_SUPPORTED_SAMPLING_RATES) {

@@ -581,9 +581,6 @@ static constexpr uint32_t CalcGcd(uint32_t a, uint32_t b)
         uint32_t temp = b;
         b = a % b;
         a = temp;
-
-
-
     }
     return a;
 }
@@ -591,13 +588,14 @@ static constexpr uint32_t CalcGcd(uint32_t a, uint32_t b)
 // Unified frame length calculation in milliseconds
 uint32_t CalculateFrameLenMs(uint32_t sampleRate)
 {
+    CHECK_AND_RETURN_RET_LOG(sampleRate != 0, 0, "sampleRate is 0, invalid parameter");
     uint32_t gcd = CalcGcd(sampleRate, MS_PER_SECOND);
     uint32_t minFrameLenMs = MS_PER_SECOND / gcd;
 
     // Prefer 20ms for balance between performance and latency
-    if (FRAME_LEN_20MS >= minFrameLenMs && FRAME_LEN_20MS % minFrameLenMs == 0) {
+    if ((minFrameLenMs <= FRAME_LEN_20MS) && (FRAME_LEN_20MS % minFrameLenMs == 0)) {
         return FRAME_LEN_20MS;
-    } else if (FRAME_LEN_40MS >= minFrameLenMs && FRAME_LEN_40MS % minFrameLenMs == 0) {
+    } else if ((minFrameLenMs <= FRAME_LEN_40MS)  && (FRAME_LEN_40MS % minFrameLenMs == 0)) {
         return FRAME_LEN_40MS;
     } else {
         return minFrameLenMs;
