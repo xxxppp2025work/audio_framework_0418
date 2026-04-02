@@ -22,6 +22,7 @@
 
 #include "audio_policy_log.h"
 #include "audio_effect.h"
+#include "audio_noise_reduction_types.h"
 #include "audio_effect_config_parser.h"
 #include "audio_stream_change_info.h"
 

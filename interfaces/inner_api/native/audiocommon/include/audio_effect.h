@@ -31,8 +31,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-class AudioDeviceDescriptor;
-
 // audio effect manager info
 constexpr int32_t AUDIO_EFFECT_COUNT_UPPER_LIMIT = 20;
 constexpr uint32_t SEND_HDI_COMMAND_LEN = 20;
@@ -500,34 +498,6 @@ enum AudioEffectMode {
 enum AudioEnhanceMode {
     ENHANCE_NONE = 0,
     ENHANCE_DEFAULT = 1
-};
-
-enum NoiseReductionMode : int32_t {
-    NOISE_REDUCTION_MODE_FIDELITY = 0,
-    NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL = 1,
-    NOISE_REDUCTION_MODE_BALANCED = 2,
-    NOISE_REDUCTION_MODE_PURE_VOCALS = 3,
-    // Compatibility alias for previous enum naming.
-    NOISE_REDUCTION_MODE_ORIGINAL = NOISE_REDUCTION_MODE_FIDELITY,
-    NOISE_REDUCTION_MODE_MAX
-};
-
-struct NoiseReductionCapability : public Parcelable {
-    std::shared_ptr<AudioDeviceDescriptor> device;
-    std::vector<NoiseReductionMode> supportedModes;
-    static constexpr int32_t MAX_SUPPORTED_MODES = 8;
-
-    bool Marshalling(Parcel &parcel) const override;
-    static NoiseReductionCapability *Unmarshalling(Parcel &parcel);
-};
-
-struct NoiseReductionConfigAction : public Parcelable {
-    std::shared_ptr<AudioDeviceDescriptor> device;
-    NoiseReductionMode noiseReductionMode = NOISE_REDUCTION_MODE_BALANCED;
-    std::string appName;
-
-    bool Marshalling(Parcel &parcel) const override;
-    static NoiseReductionConfigAction *Unmarshalling(Parcel &parcel);
 };
 
 struct AudioSceneEffectInfo {

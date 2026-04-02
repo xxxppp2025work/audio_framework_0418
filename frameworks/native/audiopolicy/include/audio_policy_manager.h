@@ -19,6 +19,7 @@
 #include "audio_client_tracker_callback_service.h"
 #include "audio_client_tracker_callback_listener.h"
 #include "audio_effect.h"
+#include "audio_noise_reduction_types.h"
 #include "audio_interrupt_callback.h"
 #include "iaudio_policy.h"
 #include "audio_policy_manager_listener_stub_impl.h"
