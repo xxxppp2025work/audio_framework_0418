@@ -221,6 +221,18 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamDefau
     return result;
 }
 
+std::shared_ptr<AudioDeviceDescriptor> AudioRouterSelectStrategy::GetStreamSelectDevice(
+    int32_t uid, uint32_t streamId)
+{
+    AudioRouterInfra::GetInstance().Lock();
+    
+    auto simpleDesc = AudioRouterInfra::GetInstance().GetStreamSelectDevice(uid, streamId);
+    auto result = ConvertSimpleToDevice(simpleDesc);
+    
+    AudioRouterInfra::GetInstance().Unlock();
+    return result;
+}
+
 void AudioRouterSelectStrategy::UpdateCurrentOutputDevice(int32_t uid,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices)
 {
