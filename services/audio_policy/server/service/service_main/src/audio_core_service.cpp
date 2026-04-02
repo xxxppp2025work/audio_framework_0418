@@ -2213,6 +2213,13 @@ void AudioCoreService::ReEvaluateVoipBypassByAppMuteHint()
     audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
 }
 
+void AudioCoreService::ReEvaluateLiveNoiseReductionMode()
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.EvaluateLiveNoiseReductionMode(currentCapturerInfos);
+}
+
 void AudioCoreService::SetFirstScreenOn()
 {
     isFirstScreenOn_ = true;

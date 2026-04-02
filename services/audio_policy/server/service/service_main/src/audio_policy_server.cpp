@@ -3253,6 +3253,7 @@ int32_t AudioPolicyServer::UpdateTracker(int32_t modeIn, const AudioStreamChange
     if (ret == SUCCESS && mode == AUDIO_MODE_RECORD) {
         // ReEvaluate bypass whenever capturer state changes, including non-running -> running transition.
         coreService_->ReEvaluateVoipBypassByAppMuteHint();
+        coreService_->ReEvaluateLiveNoiseReductionMode();
     }
     return ret;
 }
@@ -3362,6 +3363,7 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
 
     // Keep mute-hint state and bypass decision consistent with stream cleanup after tracker death.
     coreService_->ReEvaluateVoipBypassByAppMuteHint();
+    coreService_->ReEvaluateLiveNoiseReductionMode();
 }
 
 void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)

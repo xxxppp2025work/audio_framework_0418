@@ -37,6 +37,7 @@ namespace OHOS {
 namespace AudioStandard {
 namespace {
 constexpr uint32_t INVALID_TRIGGER_SESSION_ID = 0;
+constexpr uint32_t INVALID_SESSION_ID = 0;
 const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
 const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
 const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
@@ -51,6 +52,12 @@ bool IsValidNoiseReductionMode(NoiseReductionMode mode)
 bool IsSupportedNoiseReductionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
     return device != nullptr && device->deviceRole_ == INPUT_DEVICE && device->deviceType_ == DEVICE_TYPE_MIC;
+}
+
+bool IsRunningLiveCapturer(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo)
+{
+    return capturerInfo != nullptr && capturerInfo->capturerState == CAPTURER_RUNNING &&
+        capturerInfo->capturerInfo.sourceType == SOURCE_TYPE_LIVE;
 }
 
 std::string BuildNoiseReductionDeviceKey(const AudioDeviceDescriptor &device)
@@ -1123,6 +1130,111 @@ std::vector<NoiseReductionMode> AudioEffectService::GetSupportedNoiseReductionMo
     return GetDefaultNoiseReductionModes();
 }
 
+void AudioEffectService::UpdateLiveSessionOrderLocked(
+    const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos)
+{
+    std::unordered_set<uint32_t> runningSessionIds;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (!IsRunningLiveCapturer(capturerInfo)) {
+            continue;
+        }
+        uint32_t sessionId = static_cast<uint32_t>(capturerInfo->sessionId);
+        runningSessionIds.emplace(sessionId);
+        if (liveSessionOrderMap_.count(sessionId) == 0) {
+            liveSessionOrderMap_[sessionId] = ++liveSessionOrderCounter_;
+        }
+    }
+    for (auto it = liveSessionOrderMap_.begin(); it != liveSessionOrderMap_.end();) {
+        if (runningSessionIds.count(it->first) == 0) {
+            it = liveSessionOrderMap_.erase(it);
+            continue;
+        }
+        ++it;
+    }
+}
+
+std::shared_ptr<AudioCapturerChangeInfo> AudioEffectService::GetTopPriorityLiveCapturerLocked(
+    const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos) const
+{
+    uint64_t topOrder = 0;
+    uint32_t topSessionId = INVALID_SESSION_ID;
+    std::shared_ptr<AudioCapturerChangeInfo> topLiveCapturer = nullptr;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (!IsRunningLiveCapturer(capturerInfo)) {
+            continue;
+        }
+        uint32_t sessionId = static_cast<uint32_t>(capturerInfo->sessionId);
+        auto orderIt = liveSessionOrderMap_.find(sessionId);
+        if (orderIt == liveSessionOrderMap_.end()) {
+            continue;
+        }
+        if (topLiveCapturer == nullptr || orderIt->second > topOrder ||
+            (orderIt->second == topOrder && sessionId > topSessionId)) {
+            topOrder = orderIt->second;
+            topSessionId = sessionId;
+            topLiveCapturer = capturerInfo;
+        }
+    }
+    return topLiveCapturer;
+}
+
+NoiseReductionMode AudioEffectService::GetNoiseReductionModeForClientLocked(int32_t clientUid,
+    const AudioDeviceDescriptor &device) const
+{
+    auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, device));
+    if (it == noiseReductionModeRecordMap_.end()) {
+        return NOISE_REDUCTION_MODE_BALANCED;
+    }
+    return it->second;
+}
+
+bool AudioEffectService::ShouldApplyRequestedNoiseReductionModeLocked(int32_t clientUid,
+    const AudioDeviceDescriptor &device) const
+{
+    if (!isLiveWinnerValid_) {
+        return true;
+    }
+    return liveWinnerUid_ == clientUid && liveWinnerDeviceKey_ == BuildNoiseReductionDeviceKey(device);
+}
+
+void AudioEffectService::EvaluateLiveNoiseReductionMode(
+    const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos)
+{
+    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
+    EnsureNoiseReductionDataLoadedLocked();
+    UpdateLiveSessionOrderLocked(capturerInfos);
+    auto topLiveCapturer = GetTopPriorityLiveCapturerLocked(capturerInfos);
+    if (topLiveCapturer == nullptr) {
+        isLiveWinnerValid_ = false;
+        liveWinnerSessionId_ = INVALID_SESSION_ID;
+        liveWinnerUid_ = -1;
+        liveWinnerDeviceKey_.clear();
+        liveWinnerMode_ = NOISE_REDUCTION_MODE_BALANCED;
+        if (isLiveNoiseReductionApplied_) {
+            isLiveNoiseReductionApplied_ = false;
+            TryApplyNoiseReductionModeToEngineLocked(NOISE_REDUCTION_MODE_FIDELITY, DEVICE_TYPE_MIC);
+        }
+        return;
+    }
+    const AudioDeviceDescriptor &device = topLiveCapturer->inputDeviceInfo;
+    CHECK_AND_RETURN_LOG(device.deviceRole_ == INPUT_DEVICE && device.deviceType_ == DEVICE_TYPE_MIC,
+        "invalid live input device");
+    std::string deviceKey = BuildNoiseReductionDeviceKey(device);
+    NoiseReductionMode mode = GetNoiseReductionModeForClientLocked(topLiveCapturer->clientUID, device);
+    bool isSameWinner = isLiveWinnerValid_ && liveWinnerSessionId_ == static_cast<uint32_t>(topLiveCapturer->sessionId)
+        && liveWinnerUid_ == topLiveCapturer->clientUID && liveWinnerMode_ == mode && liveWinnerDeviceKey_ == deviceKey;
+    if (isSameWinner) {
+        return;
+    }
+    isLiveWinnerValid_ = true;
+    isLiveNoiseReductionApplied_ = true;
+    liveWinnerSessionId_ = static_cast<uint32_t>(topLiveCapturer->sessionId);
+    liveWinnerUid_ = topLiveCapturer->clientUID;
+    liveWinnerDeviceKey_ = deviceKey;
+    liveWinnerMode_ = mode;
+    TryApplyNoiseReductionModeToEngineLocked(mode, device.deviceType_);
+}
+
 void AudioEffectService::TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType)
 {
     AudioEnhancePropertyArray properties = {};
@@ -1157,6 +1269,13 @@ int32_t AudioEffectService::SetNoiseReductionMode(int32_t clientUid,
         "Mode is not supported by input device");
     noiseReductionModeRecordMap_[BuildNoiseReductionRecordKey(clientUid, *device)] = mode;
     PersistNoiseReductionModesLocked();
+    if (isLiveWinnerValid_ && liveWinnerUid_ == clientUid && liveWinnerDeviceKey_ == deviceKey) {
+        liveWinnerMode_ = mode;
+    }
+    if (!ShouldApplyRequestedNoiseReductionModeLocked(clientUid, *device)) {
+        return SUCCESS;
+    }
+    isLiveNoiseReductionApplied_ = true;
     TryApplyNoiseReductionModeToEngineLocked(mode, device->deviceType_);
     return SUCCESS;
 }

@@ -66,6 +66,7 @@ public:
         std::vector<NoiseReductionMode> &modes);
     bool IsExternalDeviceSupported();
     int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
+    void EvaluateLiveNoiseReductionMode(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
 
 private:
     OriginalEffectConfig oriEffectConfig_;
@@ -104,6 +105,12 @@ private:
     void PersistNoiseReductionModesLocked();
     void PersistNoiseReductionCapabilitiesLocked();
     std::vector<NoiseReductionMode> GetSupportedNoiseReductionModesLocked(const std::string &deviceKey) const;
+    void UpdateLiveSessionOrderLocked(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
+    std::shared_ptr<AudioCapturerChangeInfo> GetTopPriorityLiveCapturerLocked(
+        const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos) const;
+    NoiseReductionMode GetNoiseReductionModeForClientLocked(int32_t clientUid, const AudioDeviceDescriptor &device)
+        const;
+    bool ShouldApplyRequestedNoiseReductionModeLocked(int32_t clientUid, const AudioDeviceDescriptor &device) const;
     void TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType);
 
     mutable std::mutex appMuteHintMutex_;
@@ -114,6 +121,14 @@ private:
     uint32_t lastVoipBypassTriggerSessionId_ = 0;
     std::unordered_map<std::string, NoiseReductionMode> noiseReductionModeRecordMap_;
     std::unordered_map<std::string, std::vector<NoiseReductionMode>> noiseReductionCapabilityMap_;
+    std::unordered_map<uint32_t, uint64_t> liveSessionOrderMap_;
+    uint64_t liveSessionOrderCounter_ = 0;
+    bool isLiveWinnerValid_ = false;
+    bool isLiveNoiseReductionApplied_ = false;
+    uint32_t liveWinnerSessionId_ = 0;
+    int32_t liveWinnerUid_ = -1;
+    std::string liveWinnerDeviceKey_;
+    NoiseReductionMode liveWinnerMode_ = NOISE_REDUCTION_MODE_BALANCED;
     bool noiseReductionDataLoaded_ = false;
     mutable std::mutex noiseReductionMutex_;
 };
