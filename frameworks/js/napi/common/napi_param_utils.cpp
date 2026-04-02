@@ -531,7 +531,6 @@ napi_status NapiParamUtils::SetStreamInfo(const napi_env &env, const AudioStream
     int32_t samplingRateValue = streamInfo.customSampleRate != 0 ?
         static_cast<int32_t>(streamInfo.customSampleRate) : static_cast<int32_t>(streamInfo.samplingRate);
     SetValueInt32(env, "samplingRate", samplingRateValue, result);
-    SetValueInt32(env, "samplingRate", static_cast<int32_t>(streamInfo.samplingRate), result);
     SetValueInt32(env, "channels", static_cast<int32_t>(streamInfo.channels), result);
     SetValueInt32(env, "sampleFormat", static_cast<int32_t>(streamInfo.format), result);
     SetValueInt32(env, "encodingType", static_cast<int32_t>(streamInfo.encoding), result);
