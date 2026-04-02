@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License")
@@ -55,7 +54,8 @@ void CjAudioRendererOutputDeviceChangeCallback::RegisterFunc(std::function<void(
 }
 
 void CjAudioRendererOutputDeviceChangeCallback::OnOutputDeviceChange(
-    const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason)
+    const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason,
+    const AudioDeviceDescriptor& preDeviceInfo)
 {
     std::lock_guard<std::mutex> lock(cbMutex_);
     if (func_ == nullptr) {
@@ -80,7 +80,8 @@ void CjAudioRendererOutputDeviceChangeWithInfoCallback::RegisterFunc(
 }
 
 void CjAudioRendererOutputDeviceChangeWithInfoCallback::OnOutputDeviceChange(
-    const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason)
+    const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason,
+    const AudioDeviceDescriptor& preDeviceInfo)
 {
     std::lock_guard<std::mutex> lock(cbMutex_);
     if (func_ == nullptr) {
