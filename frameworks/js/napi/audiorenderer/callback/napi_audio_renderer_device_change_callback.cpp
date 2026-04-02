@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -117,7 +116,7 @@ int32_t NapiAudioRendererDeviceChangeCallback::GetCallbackListSize() const
 }
 
 void NapiAudioRendererDeviceChangeCallback::OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-    const AudioStreamDeviceChangeReason reason)
+    const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo)
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     for (auto autoRef = callbacks_.begin(); autoRef != callbacks_.end(); ++autoRef) {
@@ -273,11 +272,11 @@ int32_t NapiAudioRendererOutputDeviceChangeWithInfoCallback::GetCallbackListSize
 }
 
 void NapiAudioRendererOutputDeviceChangeWithInfoCallback::OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-    const AudioStreamDeviceChangeReason reason)
+    const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo)
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     for (auto autoRef = callbacks_.begin(); autoRef != callbacks_.end(); ++autoRef) {
-        OnJsCallbackOutputDeviceInfo((*autoRef)->cb_, deviceInfo, reason);
+        OnJsCallbackOutputDeviceInfo((*autoRef)->cb_, deviceInfo, reason, preDeviceInfo);
     }
 }
 
@@ -317,6 +316,10 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::SafeJsCallbackOutputDe
             args[PARAM0]);
         CHECK_AND_BREAK_LOG(nstatus == napi_ok && deviceObj != nullptr,
             " fail to convert to jsobj");
+        nstatus = NapiParamUtils::SetValueDeviceInfo(env, event->preDeviceInfo_, deviceObj);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && deviceObj != nullptr,
+            " fail to convert to jsobj");
+        napi_set_named_property(env, args[PARAM0], "preDevices", deviceObj);
 
         napi_value result = nullptr;
         nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
@@ -332,7 +335,8 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::OutputDeviceInfoTsfnFi
 }
 
 void NapiAudioRendererOutputDeviceChangeWithInfoCallback::OnJsCallbackOutputDeviceInfo(napi_ref method,
-    const AudioDeviceDescriptor &deviceInfo, AudioStreamDeviceChangeReason reason)
+    const AudioDeviceDescriptor &deviceInfo, AudioStreamDeviceChangeReason reason,
+    const AudioDeviceDescriptor &preDeviceInfo)
 {
     CHECK_AND_RETURN_LOG(method != nullptr, "OnJsCallbackOutputDeviceInfo method is nullptr");
     
@@ -345,7 +349,8 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::OnJsCallbackOutputDevi
     CHECK_AND_RETURN_LOG(status == napi_ok && newCallbackRef != nullptr, "callback get reference value fail");
 
     AudioRendererOutputDeviceChangeWithInfoJsCallback *event =
-        new AudioRendererOutputDeviceChangeWithInfoJsCallback {newCallbackRef, env_, deviceInfo, reason};
+        new AudioRendererOutputDeviceChangeWithInfoJsCallback {
+            newCallbackRef, env_, deviceInfo, reason, "unknown", preDeviceInfo};
     CHECK_AND_RETURN_LOG(event != nullptr, "event is nullptr.");
 
     napi_acquire_threadsafe_function(arOutputDevChgTsfn_);
