@@ -91,6 +91,10 @@ void AudioInterruptCustom::CeliaCustomFocus(const AudioInterrupt &incomingInterr
     }
 }
 
+void AudioInterruptCustom::UnprocessedCustomFocus(const AudioInterrupt &incomingInterrupt, const AudioInterrupt &activeInterrupt,
+        AudioFocuState &incomingState, InterruptEventInternal &interruptEvent)
+{}
+
 void AudioInterruptCustom::ProcessActiveStreamCustomFocus(const AudioInterrupt &incomingInterrupt,
     const AudioInterrupt &activeInterrupt, AudioFocuState &incomingState, InterruptEventInternal &interruptEvent)
 {

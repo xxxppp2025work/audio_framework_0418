@@ -254,5 +254,11 @@ HWTEST_F(AudioInterruptCustomUnitTest, UpdateCustomFocusStrategy_04, TestSize.Le
     EXPECT_EQ(focusEntry.hintType, INTERRUPT_HINT_NONE);
 }
 
+/**
+* @tc.name  : Test UnprocessedCustomFocus
+* @tc.number: UnprocessedCustomFocus_01
+* @tc.desc  : Test UnprocessedCustomFocus_01
+*/
+
 } // namespace AudioStandard
 } // namespace OHOS

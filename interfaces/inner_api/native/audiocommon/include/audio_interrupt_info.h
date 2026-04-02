@@ -312,6 +312,7 @@ public:
     InterruptEventCallbackType callbackType {INTERRUPT_EVENT_CALLBACK_DEFAULT};
     AudioSessionActiveBehaviors behaviorFlags_ {};
     AudioSessionStrategy independentStrategy = { AudioConcurrencyMode::INVALID };
+    bool isLivePhotoOn = false;
 
     AudioInterrupt() = default;
     AudioInterrupt(StreamUsage streamUsage_, ContentType contentType_, AudioFocusType audioFocusType_,
