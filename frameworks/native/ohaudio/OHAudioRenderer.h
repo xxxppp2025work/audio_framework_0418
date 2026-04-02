@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -72,7 +71,7 @@ public:
     }
 
     void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReason reason) override;
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) override;
 private:
     OH_AudioRenderer_Callbacks callbacks_ = {};
     OH_AudioRenderer *ohAudioRenderer_ = {};
@@ -88,7 +87,7 @@ public:
     }
 
     void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReason reason) override;
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) override;
 private:
     OH_AudioRenderer_OutputDeviceChangeCallback callback_;
     OH_AudioRenderer *ohAudioRenderer_;
