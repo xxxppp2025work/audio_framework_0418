@@ -18,6 +18,7 @@
 #include <memory>
 #include <atomic>
 #include <string>
+#include <set>
 #include <mutex>
 #include <shared_mutex>
 #include "audio_effect.h"
@@ -84,7 +85,7 @@ public:
     void TriggerAppsUidUpdate(uint32_t sessionId) override;
     int32_t SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute) override;
 
-    void OpenCollaboration(bool isOpen, uint32_t sourcePortIndex, SourceType sourceType) override;
+    void OpenCollaboration(bool isOpen, SourceType sourceType) override;
 
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
@@ -121,9 +122,11 @@ private:
     void UpdateSourceAttr(IAudioSourceAttr &attr);
     void UpdateSourceInputNodeInfoForRecognition(HpaeNodeInfo &nodeInfo);
     void UpdateClusterNodeInfoForRecognition(HpaeNodeInfo &clusterNodeInfo);
-    void OpenCollaborativePrimary();
+    int32_t OpenCollaborativePrimary();
     void CloseCollaborativePrimary();
     void FakeReload(SourceType sourceType);
+    void GetCollaborativeSourceInfo(IAudioSourceAttr &attr, HpaeNodeInfo &nodeInfo);
+    HpaeProcessorType GetEffectiveSceneType(uint32_t sessionId);
 
 private:
     HpaeNoLockQueue hpaeNoLockQueue_;
@@ -143,8 +146,7 @@ private:
     std::vector<int32_t> appsUid_;
     std::vector<int32_t> sessionsId_;
 
-    bool isCollaborationOpened_ = false;
-    HpaeProcessorType collabSceneType = HPAE_SCENE_EFFECT_NONE;
+    std::set<HpaeProcessorType> collabSceneTypes_;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard
