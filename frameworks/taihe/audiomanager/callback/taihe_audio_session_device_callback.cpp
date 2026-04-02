@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -45,7 +44,7 @@ void TaiheAudioSessionDeviceCallback::OnAudioSessionCurrentDeviceChanged(
     cb->audioSessionDeviceEvent.devices = deviceEvent.devices;
     cb->audioSessionDeviceEvent.changeReason = deviceEvent.changeReason;
     cb->audioSessionDeviceEvent.recommendedAction = deviceEvent.recommendedAction;
-
+    cb->audioSessionDeviceEvent.preDevices = deviceEvent.preDevices;
     return OnJsCallbackAudioSessionDevice(cb);
 }
 
