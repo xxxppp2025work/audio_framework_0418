@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -481,7 +480,7 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnStateChange(
 }
 
 void AudioLoopbackPrivate::RendererCallbackImpl::OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-    const AudioStreamDeviceChangeReason __attribute__((unused)) reason)
+    const AudioStreamDeviceChangeReason __attribute__((unused)) reason, const AudioDeviceDescriptor &preDeviceInfo)
 {
     parent_.isRendererUsb_ = parent_.activeOutputDevice_ == AudioPolicyManager::GetInstance().GetActiveOutputDevice();
     parent_.UpdateStatus();
