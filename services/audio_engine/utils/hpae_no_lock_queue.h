@@ -28,7 +28,9 @@ namespace HPAE {
 const size_t CURRENT_REQUEST_COUNT = 1000;
 const size_t MAX_REQUEST_COUNT = 5000;
 const size_t EXPAND_REQUEST_COUNT = CURRENT_REQUEST_COUNT;
+const size_t REQUEST_BLOCK_COUNT = MAX_REQUEST_COUNT / EXPAND_REQUEST_COUNT;
 const size_t EXPAND_THRESHOLD_PERCENT = 90;
+const size_t PERCENTAGE_BASE = 100;
 using Request = std::function<void()>;
 struct RequestNode {
     RequestNode() = default;
@@ -64,7 +66,6 @@ private:
     void ProcessRequests(uint64_t requestHeadIndex, bool isProcess);
 
 private:
-    static constexpr size_t REQUEST_BLOCK_COUNT = MAX_REQUEST_COUNT / EXPAND_REQUEST_COUNT;
     std::atomic<uint64_t> freeRequestHeadIndex_ = 0;
     std::atomic<uint64_t> requestHeadIndex_ = 0;
     std::atomic<size_t> requestCount_ = 0;

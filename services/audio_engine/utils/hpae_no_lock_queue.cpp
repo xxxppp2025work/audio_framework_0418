@@ -28,7 +28,7 @@ constexpr uint64_t SHIFT_32_OFFSET = 32;
 
 HpaeNoLockQueue::HpaeNoLockQueue(size_t maxRequestCount)
 {
-    if (maxRequestCount > 0 && maxRequestCount != CURRENT_REQUEST_COUNT) {
+    if (maxRequestCount != CURRENT_REQUEST_COUNT) {
         AUDIO_WARNING_LOG("maxRequestCount %{public}zu is not equal current request count", maxRequestCount);
         maxRequestCount = CURRENT_REQUEST_COUNT;
     }
@@ -97,7 +97,7 @@ void HpaeNoLockQueue::Reset()
 
 size_t HpaeNoLockQueue::GetExpandThreshold(size_t requestCount) const
 {
-    return requestCount * EXPAND_THRESHOLD_PERCENT;
+    return requestCount * EXPAND_THRESHOLD_PERCENT / PERCENTAGE_BASE;
 }
 
 bool HpaeNoLockQueue::TryExpandQueue(bool forceExpand)
