@@ -38,6 +38,7 @@ namespace AudioStandard {
 namespace {
 constexpr uint32_t INVALID_TRIGGER_SESSION_ID = 0;
 constexpr uint32_t INVALID_SESSION_ID = 0;
+constexpr char LEGACY_LOCAL_NETWORK_ID[] = "local";
 const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
 const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
 const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
@@ -49,9 +50,20 @@ bool IsValidNoiseReductionMode(NoiseReductionMode mode)
         mode == NOISE_REDUCTION_MODE_BALANCED || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
 }
 
+bool IsLocalNetworkId(const std::string &networkId)
+{
+    return networkId.empty() || networkId == LOCAL_NETWORK_ID || networkId == LEGACY_LOCAL_NETWORK_ID;
+}
+
+bool IsSupportedNoiseReductionInputDevice(const AudioDeviceDescriptor &device)
+{
+    return device.deviceRole_ == INPUT_DEVICE && device.deviceType_ == DEVICE_TYPE_MIC &&
+        IsLocalNetworkId(device.networkId_);
+}
+
 bool IsSupportedNoiseReductionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
-    return device != nullptr && device->deviceRole_ == INPUT_DEVICE && device->deviceType_ == DEVICE_TYPE_MIC;
+    return device != nullptr && IsSupportedNoiseReductionInputDevice(*device);
 }
 
 bool IsRunningLiveCapturer(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo)
@@ -1163,6 +1175,9 @@ std::shared_ptr<AudioCapturerChangeInfo> AudioEffectService::GetTopPriorityLiveC
         if (!IsRunningLiveCapturer(capturerInfo)) {
             continue;
         }
+        if (!IsSupportedNoiseReductionInputDevice(capturerInfo->inputDeviceInfo)) {
+            continue;
+        }
         uint32_t sessionId = static_cast<uint32_t>(capturerInfo->sessionId);
         auto orderIt = liveSessionOrderMap_.find(sessionId);
         if (orderIt == liveSessionOrderMap_.end()) {
@@ -1217,8 +1232,7 @@ void AudioEffectService::EvaluateLiveNoiseReductionMode(
         return;
     }
     const AudioDeviceDescriptor &device = topLiveCapturer->inputDeviceInfo;
-    CHECK_AND_RETURN_LOG(device.deviceRole_ == INPUT_DEVICE && device.deviceType_ == DEVICE_TYPE_MIC,
-        "invalid live input device");
+    CHECK_AND_RETURN_LOG(IsSupportedNoiseReductionInputDevice(device), "invalid live input device");
     std::string deviceKey = BuildNoiseReductionDeviceKey(device);
     NoiseReductionMode mode = GetNoiseReductionModeForClientLocked(topLiveCapturer->clientUID, device);
     bool isSameWinner = isLiveWinnerValid_ && liveWinnerSessionId_ == static_cast<uint32_t>(topLiveCapturer->sessionId)

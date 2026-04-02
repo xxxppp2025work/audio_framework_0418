@@ -20,6 +20,58 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
+namespace {
+std::shared_ptr<AudioDeviceDescriptor> BuildMicInputDevice()
+{
+    auto device = std::make_shared<AudioDeviceDescriptor>();
+    if (device == nullptr) {
+        return nullptr;
+    }
+    device->deviceRole_ = INPUT_DEVICE;
+    device->deviceType_ = DEVICE_TYPE_MIC;
+    device->macAddress_ = "11:22:33:44:55:66";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    return device;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> BuildRemoteMicInputDevice()
+{
+    auto device = std::make_shared<AudioDeviceDescriptor>();
+    if (device == nullptr) {
+        return nullptr;
+    }
+    device->deviceRole_ = INPUT_DEVICE;
+    device->deviceType_ = DEVICE_TYPE_MIC;
+    device->macAddress_ = "22:33:44:55:66:77";
+    device->networkId_ = "remote_device";
+    return device;
+}
+
+std::shared_ptr<AudioCapturerChangeInfo> BuildCapturerInfo(
+    int32_t uid, int32_t sessionId, CapturerState state, SourceType sourceType,
+    const std::shared_ptr<AudioDeviceDescriptor> &device = nullptr)
+{
+    auto info = std::make_shared<AudioCapturerChangeInfo>();
+    if (info == nullptr) {
+        return nullptr;
+    }
+    info->clientUID = uid;
+    info->sessionId = sessionId;
+    info->capturerState = state;
+    info->capturerInfo.sourceType = sourceType;
+    auto targetDevice = device == nullptr ? BuildMicInputDevice() : device;
+    if (targetDevice != nullptr) {
+        info->inputDeviceInfo = *targetDevice;
+    }
+    return info;
+}
+
+std::shared_ptr<AudioCapturerChangeInfo> BuildLiveCapturerInfo(int32_t uid, int32_t sessionId, CapturerState state)
+{
+    return BuildCapturerInfo(uid, sessionId, state, SOURCE_TYPE_LIVE);
+}
+} // namespace
+
 void AudioEffectServiceTest::SetUpTestCase(void) {}
 void AudioEffectServiceTest::TearDownTestCase(void) {}
 void AudioEffectServiceTest::SetUp(void) {}
@@ -1008,6 +1060,162 @@ HWTEST(AudioEffectServiceTest, PruneInvalidAppMuteHintState_001, TestSize.Level4
     audioEffectService_->PruneInvalidAppMuteHintState(capturerInfos);
     EXPECT_TRUE(audioEffectService_->GetEffectiveAppMuteHint(3001));
     EXPECT_FALSE(audioEffectService_->GetEffectiveAppMuteHint(3002));
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_001.
+* @tc.desc  : Last running LIVE stream should win when multiple LIVE streams are active.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_001, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1001, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1002, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
+
+    auto liveA = BuildLiveCapturerInfo(1001, 4001, CAPTURER_RUNNING);
+    auto liveB = BuildLiveCapturerInfo(1002, 4002, CAPTURER_RUNNING);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { liveA, liveB };
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+
+    EXPECT_TRUE(audioEffectService_->isLiveWinnerValid_);
+    EXPECT_EQ(audioEffectService_->liveWinnerSessionId_, 4002);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1002);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_FIDELITY);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_002.
+* @tc.desc  : When latest LIVE stream stops, mode should switch back to the remaining LIVE stream.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_002, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1101, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1102, micDevice, NOISE_REDUCTION_MODE_BALANCED), 0);
+
+    auto liveA = BuildLiveCapturerInfo(1101, 4101, CAPTURER_RUNNING);
+    auto liveB = BuildLiveCapturerInfo(1102, 4102, CAPTURER_RUNNING);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { liveA, liveB };
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+    EXPECT_EQ(audioEffectService_->liveWinnerSessionId_, 4102);
+
+    liveB->capturerState = CAPTURER_STOPPED;
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+    EXPECT_TRUE(audioEffectService_->isLiveWinnerValid_);
+    EXPECT_EQ(audioEffectService_->liveWinnerSessionId_, 4101);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1101);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_PURE_VOCALS);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_003.
+* @tc.desc  : When no LIVE stream is running, LIVE winner should be cleared.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_003, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1201, micDevice, NOISE_REDUCTION_MODE_BALANCED), 0);
+
+    auto liveA = BuildLiveCapturerInfo(1201, 4201, CAPTURER_RUNNING);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { liveA };
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+    EXPECT_TRUE(audioEffectService_->isLiveWinnerValid_);
+
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> emptyInfos;
+    audioEffectService_->EvaluateLiveNoiseReductionMode(emptyInfos);
+    EXPECT_FALSE(audioEffectService_->isLiveWinnerValid_);
+    EXPECT_FALSE(audioEffectService_->isLiveNoiseReductionApplied_);
+    EXPECT_TRUE(audioEffectService_->liveSessionOrderMap_.empty());
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_004.
+* @tc.desc  : Non-winner LIVE app setting should not override current winner mode.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_004, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1301, micDevice, NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL), 0);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1302, micDevice, NOISE_REDUCTION_MODE_BALANCED), 0);
+
+    auto liveA = BuildLiveCapturerInfo(1301, 4301, CAPTURER_RUNNING);
+    auto liveB = BuildLiveCapturerInfo(1302, 4302, CAPTURER_RUNNING);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { liveA, liveB };
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1302);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_BALANCED);
+
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1301, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1302);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_BALANCED);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_005.
+* @tc.desc  : LIVE winner and mode update should still work with high-priority non-LIVE stream running.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_005, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1401, micDevice, NOISE_REDUCTION_MODE_BALANCED), 0);
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1402, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
+
+    auto voiceMsg = BuildCapturerInfo(1402, 4401, CAPTURER_RUNNING, SOURCE_TYPE_VOICE_MESSAGE);
+    auto live = BuildLiveCapturerInfo(1401, 4402, CAPTURER_RUNNING);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { voiceMsg, live };
+    audioEffectService_->EvaluateLiveNoiseReductionMode(capturerInfos);
+
+    EXPECT_TRUE(audioEffectService_->isLiveWinnerValid_);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1401);
+    EXPECT_EQ(audioEffectService_->liveWinnerSessionId_, 4402);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_BALANCED);
+
+    // Panel operation for LIVE should take effect even when a higher-priority non-LIVE stream is running.
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1401, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioEffectService_->liveWinnerUid_, 1401);
+    EXPECT_EQ(audioEffectService_->liveWinnerMode_, NOISE_REDUCTION_MODE_PURE_VOCALS);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_006.
+* @tc.desc  : Noise reduction should only support local MIC device.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_006, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto localMic = BuildMicInputDevice();
+    auto remoteMic = BuildRemoteMicInputDevice();
+    ASSERT_NE(localMic, nullptr);
+    ASSERT_NE(remoteMic, nullptr);
+
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1501, localMic, NOISE_REDUCTION_MODE_BALANCED), 0);
+    EXPECT_NE(audioEffectService_->SetNoiseReductionMode(1501, remoteMic, NOISE_REDUCTION_MODE_BALANCED), 0);
+
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_FIDELITY;
+    EXPECT_EQ(audioEffectService_->GetNoiseReductionMode(1501, localMic, mode), 0);
+    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_BALANCED);
+    EXPECT_NE(audioEffectService_->GetNoiseReductionMode(1501, remoteMic, mode), 0);
+
+    std::vector<NoiseReductionMode> modes;
+    EXPECT_EQ(audioEffectService_->GetSupportedNoiseReductionModes(localMic, modes), 0);
+    EXPECT_FALSE(modes.empty());
+    EXPECT_NE(audioEffectService_->GetSupportedNoiseReductionModes(remoteMic, modes), 0);
 }
 } // namespace AudioStandard
 } // namespace OHOS
