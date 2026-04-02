@@ -478,7 +478,7 @@ void AudioSpatializationService::UpdateCurrentDevice(
         AUDIO_INFO_LOG("no need to UpdateCurrentDevice");
         return;
     }
-    bool spatializationEnabledForCurrentDevice = 
+    bool spatializationEnabledForCurrentDevice =
         (addressToSpatialEnabledMap_.find(currEncryptedAddress_) != addressToSpatialEnabledMap_.end()) ?
         addressToSpatialEnabledMap_[currEncryptedAddress_].spatializationEnabled : false;
     HandleSpatializationEnabledChangeForCurrentDevice(spatializationEnabledForCurrentDevice);
