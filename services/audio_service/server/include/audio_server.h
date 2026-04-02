@@ -26,9 +26,6 @@
 #include "system_ability.h"
 
 #include "audio_server_death_recipient.h"
-#ifdef SUPPORT_OLD_ENGINE
-#include "audio_server_dump.h"
-#endif
 #include "i_audio_server_hpae_dump.h"
 #include "audio_inner_call.h"
 #include "common/hdi_adapter_info.h"

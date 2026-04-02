@@ -32,9 +32,6 @@ namespace AudioStandard {
 namespace {
 const char *PARAM_FAST_CONTROL = "persist.multimedia.audioflag.fastcontrolled";
 const char *PARAM_FWK_EC_ENABLE = "const.multimedia.audio.fwk_ec.enable";
-#ifdef SUPPORT_OLD_ENGINE
-const char *PARAM_ENGINE_FLAG = "const.multimedia.audio.proaudioEnable";
-#endif
 const char *PARAM_HAS_EARPIECE = "const.multimedia.audio.has_earpiece";
 
 bool GetInt32ParameterValue(const char *key, int32_t &value)
@@ -70,17 +67,7 @@ bool GetEcEnableParam()
 
 int32_t GetEngineFlag()
 {
-#ifdef SUPPORT_OLD_ENGINE
-    static int32_t engineFlag = -1;
-    if (engineFlag == -1) {
-        bool res = GetInt32ParameterValue(PARAM_ENGINE_FLAG, engineFlag);
-        AUDIO_INFO_LOG("get params[%{public}s]: %{public}d", PARAM_ENGINE_FLAG, engineFlag);
-        CHECK_AND_RETURN_RET_LOG(res, engineFlag, "get %{public}s fail", PARAM_ENGINE_FLAG);
-    }
-    return engineFlag;
-#else
     return 1;
-#endif
 }
 
 bool GetHasEarpieceParam()

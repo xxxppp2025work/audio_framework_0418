@@ -83,14 +83,7 @@ ohos_unittest("audio_server_dump_unit_test") {
     "samgr:samgr_proxy",
   ]
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    sources += [ "./src/audio_server_dump_unit_test.cpp" ]
-
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
+  sources += [ "./src/audio_server_dump_unit_test.cpp" ]
 
   if (audio_framework_feature_call_manager_enable) {
     external_deps += [

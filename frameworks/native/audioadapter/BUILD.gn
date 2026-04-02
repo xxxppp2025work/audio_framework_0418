@@ -65,15 +65,6 @@ ohos_shared_library("pro_audio_service_adapter") {
     "media_foundation:media_monitor_common",
   ]
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-
-    sources += [ "src/pulse_audio_service_adapter_impl.cpp" ]
-
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
 
   if (audio_framework_feature_multi_alarm_level) {
     defines += [ "MULTI_ALARM_LEVEL" ]

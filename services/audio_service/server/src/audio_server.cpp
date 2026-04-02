@@ -71,14 +71,6 @@
 #include "audio_sink_latency_fetcher.h"
 #include "audio_system_load_listener.h"
 
-#ifdef SUPPORT_OLD_ENGINE
-#define PA
-#ifdef PA
-extern "C" {
-    extern int ohos_pa_main(int argc, char *argv[]);
-}
-#endif
-#endif // SUPPORT_OLD_ENGINE
 using namespace std;
 
 namespace OHOS {
@@ -455,28 +447,6 @@ private:
 
 REGISTER_SYSTEM_ABILITY_BY_ID(AudioServer, AUDIO_DISTRIBUTED_SERVICE_ID, true)
 
-#ifdef SUPPORT_OLD_ENGINE
-#ifdef PA
-constexpr int PA_ARG_COUNT = 1;
-
-void *AudioServer::paDaemonThread(void *arg)
-{
-    /* Load the mandatory pulseaudio modules at start */
-    char *argv[] = {
-        (char*)"pulseaudio",
-    };
-    // set audio thread priority
-    ScheduleThreadInServer(getpid(), gettid());
-    paDaemonTid_ = static_cast<uint32_t>(gettid());
-    AUDIO_INFO_LOG("Calling ohos_pa_main\n");
-    ohos_pa_main(PA_ARG_COUNT, argv);
-    AUDIO_INFO_LOG("Exiting ohos_pa_main\n");
-    UnscheduleThreadInServer(getpid(), gettid());
-    _exit(-1);
-}
-#endif
-#endif // SUPPORT_OLD_ENGINE
-
 AudioServer::AudioServer(int32_t systemAbilityId, bool runOnCreate)
     : SystemAbility(systemAbilityId, runOnCreate),
     audioEffectServer_(std::make_unique<AudioEffectServer>())
@@ -510,24 +480,6 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
     std::lock_guard<std::mutex> lock(hpaeDumpMutex_);
     std::string dumpString;
     int32_t res = 0;
-#ifdef SUPPORT_OLD_ENGINE
-    int32_t engineFlag = GetEngineFlag();
-    if (engineFlag == 1) {
-        if (hpaeDumpObj_ == nullptr) {
-            hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
-        }
-        res = hpaeDumpObj_->Initialize();
-        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS, AUDIO_DUMP_INIT_ERR,
-            "Audio Service Hpae Dump Not Initialed");
-        hpaeDumpObj_->AudioDataDump(dumpString, argQue);
-    } else {
-        AudioServerDump dumpObj;
-        res = dumpObj.Initialize();
-        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS, AUDIO_DUMP_INIT_ERR,
-            "Audio Service Dump Not initialised\n");
-        dumpObj.AudioDataDump(dumpString, argQue);
-    }
-#else
     if (hpaeDumpObj_ == nullptr) {
         hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
     }
@@ -535,7 +487,6 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERROR,
         "Audio Service Hpae Dump Not Initialed");
     hpaeDumpObj_->AudioDataDump(dumpString, argQue);
-#endif // SUPPORT_OLD_ENGINE
     return write(fd, dumpString.c_str(), dumpString.size());
 }
 
@@ -738,26 +689,8 @@ void AudioServer::OnStart()
     }
     AddSystemAbilityListener(AUDIO_POLICY_SERVICE_ID);
     AddSystemAbilityListener(RES_SCHED_SYS_ABILITY_ID);
-#ifdef SUPPORT_OLD_ENGINE
-    int32_t engineFlag = GetEngineFlag();
-    if (engineFlag == 1) {
-        HPAE::IHpaeManager::GetHpaeManager().Init();
-        AUDIO_INFO_LOG("IHpaeManager Init\n");
-    } else {
-#ifdef PA
-        int32_t ret = pthread_create(&m_paDaemonThread, nullptr, AudioServer::paDaemonThread, nullptr);
-        pthread_setname_np(m_paDaemonThread, "OS_PaDaemon");
-        if (ret != 0) {
-            AUDIO_ERR_LOG("pthread_create failed %d", ret);
-            WriteServiceStartupError();
-        }
-        AUDIO_DEBUG_LOG("Created paDaemonThread\n");
-#endif // PA
-    }
-#else
     HPAE::IHpaeManager::GetHpaeManager().Init();
     AUDIO_INFO_LOG("IHpaeManager Init\n");
-#endif // SUPPORT_OLD_ENGINE
     OnStartExpansion();
     DlopenUtils::DeInit();
     RegisterDataTransferStateChangeCallback();

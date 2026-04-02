@@ -15,9 +15,6 @@
 
 #include "audio_utils.h"
 #include "audio_engine_log.h"
-#ifdef SUPPORT_OLD_ENGINE
-#include "pa_adapter_manager.h"
-#endif
 #include "hpae_adapter_manager.h"
 #include "pro_audio_stream_manager.h"
 #include "hw_decoding_adapter_manager.h"
@@ -41,71 +38,27 @@ IStreamManager &IStreamManager::GetPlaybackManager(ManagerType managerType)
             return cabin3DADirectManager;
         case PLAYBACK:
         default:
-#ifdef SUPPORT_OLD_ENGINE
-            int32_t engineFlag = GetEngineFlag();
-            if (engineFlag == 1) {
-                static HpaeAdapterManager adapterManager(PLAYBACK);
-                return adapterManager;
-            } else {
-                static PaAdapterManager adapterManager(PLAYBACK);
-                return adapterManager;
-            }
-#else
             static HpaeAdapterManager adapterManager(PLAYBACK);
             return adapterManager;
-#endif
     }
 }
 
 IStreamManager &IStreamManager::GetDupPlaybackManager()
 {
-#ifdef SUPPORT_OLD_ENGINE
-    int32_t engineFlag = GetEngineFlag();
-    if (engineFlag == 1) {
-        static HpaeAdapterManager adapterManager(DUP_PLAYBACK);
-        return adapterManager;
-    } else {
-        static PaAdapterManager adapterManager(DUP_PLAYBACK);
-        return adapterManager;
-    }
-#else
-        static HpaeAdapterManager adapterManager(DUP_PLAYBACK);
-        return adapterManager;
-#endif
+    static HpaeAdapterManager adapterManager(DUP_PLAYBACK);
+    return adapterManager;
 }
 
 IStreamManager &IStreamManager::GetDualPlaybackManager()
 {
-#ifdef SUPPORT_OLD_ENGINE
-    int32_t engineFlag = GetEngineFlag();
-    if (engineFlag == 1) {
-        static HpaeAdapterManager adapterManager(DUAL_PLAYBACK);
-        return adapterManager;
-    } else {
-        static PaAdapterManager adapterManager(DUAL_PLAYBACK);
-        return adapterManager;
-    }
-#else
-        static HpaeAdapterManager adapterManager(DUAL_PLAYBACK);
-        return adapterManager;
-#endif
+    static HpaeAdapterManager adapterManager(DUAL_PLAYBACK);
+    return adapterManager;
 }
 
 IStreamManager &IStreamManager::GetRecorderManager()
 {
-#ifdef SUPPORT_OLD_ENGINE
-    int32_t engineFlag = GetEngineFlag();
-    if (engineFlag == 1) {
-        static HpaeAdapterManager adapterManager(RECORDER);
-        return adapterManager;
-    } else {
-        static PaAdapterManager adapterManager(RECORDER);
-        return adapterManager;
-    }
-#else
-        static HpaeAdapterManager adapterManager(RECORDER);
-        return adapterManager;
-#endif
+    static HpaeAdapterManager adapterManager(RECORDER);
+    return adapterManager;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -116,11 +116,6 @@ void AudioEndpointPlusUnitTest::TearDown(void)
 
 static const size_t BIGNUMBER = 2808348670;
 static const size_t NUMFIVE = 5;
-#ifdef SUPPORT_OLD_ENGINE
-static constexpr uint32_t MORE_SESSIONID = MAX_STREAMID + 1;
-static const int32_t CAPTURER_FLAG = 10;
-static const uint32_t SESSIONID = 123456;
-#endif
 
 constexpr int32_t DEFAULT_STREAM_ID = 10;
 
@@ -979,52 +974,6 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_036, TestSize.Level1)
  * @tc.desc  : Test AudioEndpointInner::ProcessToDupStream()
  */
 #ifdef HAS_FEATURE_INNERCAPTURER
-#ifdef SUPPORT_OLD_ENGINE
-HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_037, TestSize.Level1)
-{
-    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
-    uint64_t id = 123;
-    AudioProcessConfig clientConfig = {};
-    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
-
-    ASSERT_NE(audioEndpointInner, nullptr);
-
-    AudioStreamData dstStreamData;
-    dstStreamData.isInnerCapeds[1] = true;
-    const std::vector<AudioStreamData> audioDataList = {dstStreamData};
-    audioEndpointInner->endpointType_ = AudioEndpoint::EndpointType::TYPE_VOIP_MMAP;
-
-    EXPECT_EQ(audioDataList.size(), 1);
-
-    audioEndpointInner->dupBufferSize_ = 3;
-
-    PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    adapterManager->InitPaContext();
-    AudioProcessConfig config;
-    config.appInfo.appUid = CAPTURER_FLAG;
-    config.appInfo.appPid = CAPTURER_FLAG;
-    config.streamInfo.format = SAMPLE_S32LE;
-    config.streamInfo.samplingRate = SAMPLE_RATE_48000;
-    config.streamInfo.channels = STEREO;
-    config.streamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
-    config.audioMode = AudioMode::AUDIO_MODE_PLAYBACK;
-    config.streamType = AudioStreamType::STREAM_MUSIC;
-    config.deviceType = DEVICE_TYPE_USB_HEADSET;
-    config.originalSessionId = MORE_SESSIONID;
-    config.innerCapId = 1;
-    uint32_t sessionId = SESSIONID;
-    setuid(AUDIO_ID);
-    AudioPlaybackCaptureConfig checkConfig;
-    int32_t checkInnerCapId = 0;
-    AudioSystemManager::GetInstance()->CheckCaptureLimit(checkConfig, checkInnerCapId);
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
-    auto &info = audioEndpointInner->fastCaptureInfos_[1];
-    info.dupStream = adapterManager->CreateRendererStream(config, stream);
-    audioEndpointInner->ProcessToDupStream(audioDataList, dstStreamData, 1);
-    AudioSystemManager::GetInstance()->ReleaseCaptureLimit(1);
-    EXPECT_EQ(dstStreamData.bufferDesc.bufLength, audioDataList[0].bufferDesc.bufLength);
-}
-#endif
 #endif
 /*
  * @tc.name  : Test AudioEndpointInner API

@@ -84,10 +84,6 @@ ohos_fuzztest("AudioEffectEnhanceFuzzTest") {
     "samgr:samgr_proxy",
   ]
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [ "pulseaudio:pulse" ]
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
   if (sensor_enable == true) {
     external_deps += [ "sensor:sensor_interface_native" ]
   }

@@ -102,16 +102,6 @@ audio_ohos_library("audio_effect") {
     "samgr:samgr_proxy",
   ]
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    sources += [
-      "src/audio_effect_chain_adapter.cpp",
-      "src/audio_enhance_chain_adapter.cpp",
-    ]
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
   if (sensor_enable == true) {
     external_deps += [ "sensor:sensor_interface_native" ]
   }

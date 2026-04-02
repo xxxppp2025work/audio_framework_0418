@@ -130,9 +130,7 @@ ohos_unittest("renderer_in_server_unit_test") {
     defines += [ "FEATURE_CALL_MANAGER" ]
   }
 
-  if (!audio_framework_feature_new_engine_flag) {
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
+
 }
 
 ohos_unittest("renderer_in_server_second_unit_test") {

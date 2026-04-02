@@ -722,10 +722,6 @@ audio_ohos_library("audio_process_service") {
     defines += [ "SUPPORT_LOW_LATENCY" ]
   }
 
-  if (!audio_framework_feature_new_engine_flag) {
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
-
   if (audio_framework_feature_multi_alarm_level) {
     defines += [ "MULTI_ALARM_LEVEL" ]
   }
@@ -807,14 +803,7 @@ audio_ohos_library("audio_service") {
     "samgr:samgr_proxy",
   ]
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    sources += [ "server/src/audio_server_dump.cpp" ]
-    external_deps += [
-      "pulseaudio:pulse",
-      "pulseaudio:pulseaudio",
-    ]
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
+  sources += [ "server/src/audio_server_dump.cpp" ]
 
   if (audio_framework_feature_offline_effect) {
     public_deps = [

@@ -522,14 +522,7 @@ ohos_unittest("pa_renderer_stream_impl_unit_test") {
   ]
 
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    sources += [ "pa_renderer_stream_impl_unit_test.cpp" ]
 
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
   }
@@ -624,14 +617,7 @@ ohos_unittest("pa_renderer_stream_impl_unit_test_p2") {
   ]
 
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    sources += [ "pa_renderer_stream_impl_unit_test_p2.cpp" ]
 
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
   }
@@ -924,14 +910,7 @@ ohos_unittest("pa_capturer_stream_impl_unit_test") {
   ]
 
   defines = []
-  if (!audio_framework_feature_new_engine_flag) {
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    sources += [ "pa_capturer_stream_impl_unit_test.cpp" ]
 
-    defines += [ "SUPPORT_OLD_ENGINE" ]
-  }
   if (audio_framework_feature_inner_capturer) {
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
   }
@@ -1042,12 +1021,7 @@ ohos_unittest("audio_process_in_client_unit_test") {
     sources += [
       "../../../../services/audio_service/server/src/pa_adapter_manager.cpp",
       "../../../../services/audio_service/server/src/pa_capturer_stream_impl.cpp",
-      "../../../../services/audio_service/server/src/pa_renderer_stream_impl.cpp",
     ]
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    defines += [ "SUPPORT_OLD_ENGINE" ]
   }
   if (ressche_enable == true) {
     external_deps += [ "resource_schedule_service:ressched_client" ]
@@ -1354,10 +1328,6 @@ ohos_unittest("capturer_in_server_unit_test") {
       "../../../../services/audio_service/server/src/pa_renderer_stream_impl.cpp",
       "capturer_in_server_unit_test.cpp",
     ]
-    external_deps += [
-      "pulseaudio:pulse",
-    ]
-    defines += [ "SUPPORT_OLD_ENGINE" ]
   }
 
   if (audio_framework_feature_call_manager_enable) {
