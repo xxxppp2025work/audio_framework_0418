@@ -6930,5 +6930,296 @@ HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_002, TestSize.Level1)
 
     pipeManager->RemoveSwitchStream(originalSessionId);
 }
+
+/**
+* @tc.name  : Test OnCapturerSessionAdded branch coverage.
+* @tc.number: OnCapturerSessionAdded_002
+* @tc.desc  : Test OnCapturerSessionAdded branches: 1) sessionID in removedSet -> erase and return;
+*             2) special source REMOTE_CAST -> HandleRemoteCastDevice; 3) special source non-REMOTE_CAST;
+*             4) normal source with SOURCE_TYPE_INVALID opened -> warning.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, OnCapturerSessionAdded_002, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionAdded_002 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+    AudioStreamInfo streamInfo;
+
+    // Branch 1: sessionID in capturerSessionIdisRemovedSet_ -> erase and return SUCCESS
+    uint64_t sessionId1 = 200001;
+    coreService->capturerSessionIdisRemovedSet_.insert(sessionId1);
+    SessionInfo info1;
+    info1.sourceType = SOURCE_TYPE_MIC;
+    EXPECT_EQ(coreService->OnCapturerSessionAdded(sessionId1, info1, streamInfo), SUCCESS);
+    EXPECT_EQ(coreService->capturerSessionIdisRemovedSet_.count(sessionId1), 0);
+
+    // Branch 2: special source REMOTE_CAST -> HandleRemoteCastDevice(true)
+    uint64_t sessionId2 = 200002;
+    SessionInfo info2;
+    info2.sourceType = SOURCE_TYPE_REMOTE_CAST;
+    EXPECT_EQ(coreService->OnCapturerSessionAdded(sessionId2, info2, streamInfo), SUCCESS);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[sessionId2], SOURCE_TYPE_REMOTE_CAST);
+    coreService->sessionSourceTypeMap_.erase(sessionId2);
+
+    // Branch 3: special source non-REMOTE_CAST (PLAYBACK_CAPTURE) -> just returns
+    uint64_t sessionId3 = 200003;
+    SessionInfo info3;
+    info3.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    EXPECT_EQ(coreService->OnCapturerSessionAdded(sessionId3, info3, streamInfo), SUCCESS);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[sessionId3], SOURCE_TYPE_PLAYBACK_CAPTURE);
+    coreService->sessionSourceTypeMap_.erase(sessionId3);
+
+    // Branch 4: normal source with GetSourceOpened() == SOURCE_TYPE_INVALID -> warning, return SUCCESS
+    uint64_t sessionId4 = 200004;
+    auto savedSourceOpened = coreService->normalSourceOpened_;
+    coreService->normalSourceOpened_ = SOURCE_TYPE_INVALID;
+    SessionInfo info4;
+    info4.sourceType = SOURCE_TYPE_MIC;
+    EXPECT_EQ(coreService->OnCapturerSessionAdded(sessionId4, info4, streamInfo), SUCCESS);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[sessionId4], SOURCE_TYPE_MIC);
+    coreService->sessionSourceTypeMap_.erase(sessionId4);
+    coreService->normalSourceOpened_ = savedSourceOpened;
+}
+
+/**
+* @tc.name  : Test OnCapturerSessionRemoved branch coverage.
+* @tc.number: OnCapturerSessionRemoved_002
+* @tc.desc  : Test OnCapturerSessionRemoved branches: 1) not in map -> removedSet; 2) special non-REMOTE_CAST;
+*             3) special REMOTE_CAST -> HandleRemoteCastDevice(false); 4) not in map but in routeFlag -> erase.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, OnCapturerSessionRemoved_002, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_002 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+
+    // Branch 1: not in sessionSourceTypeMap_ and not in routeFlag -> goes to removedSet
+    uint64_t sessionId1 = 300001;
+    coreService->OnCapturerSessionRemoved(sessionId1);
+    EXPECT_TRUE(coreService->capturerSessionIdisRemovedSet_.count(sessionId1) > 0);
+    coreService->capturerSessionIdisRemovedSet_.erase(sessionId1);
+
+    // Branch 2: special source non-REMOTE_CAST -> just erase and return
+    uint64_t sessionId2 = 300002;
+    coreService->sessionSourceTypeMap_[sessionId2] = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    coreService->OnCapturerSessionRemoved(sessionId2);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId2), 0);
+
+    // Branch 3: special source REMOTE_CAST -> HandleRemoteCastDevice(false)
+    uint64_t sessionId3 = 300003;
+    coreService->sessionSourceTypeMap_[sessionId3] = SOURCE_TYPE_REMOTE_CAST;
+    coreService->OnCapturerSessionRemoved(sessionId3);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId3), 0);
+
+    // Branch 4: not in map but in sessionWithInputPipeRouteFlag_ -> erase routeFlag
+    uint64_t sessionId4 = 300004;
+    coreService->sessionWithInputPipeRouteFlag_[sessionId4] = AUDIO_INPUT_FLAG_NORMAL;
+    coreService->OnCapturerSessionRemoved(sessionId4);
+    EXPECT_EQ(coreService->sessionWithInputPipeRouteFlag_.count(sessionId4), 0);
+}
+
+/**
+* @tc.name  : Test OnCapturerSessionRemoved branch coverage.
+* @tc.number: OnCapturerSessionRemoved_003
+* @tc.desc  : Test OnCapturerSessionRemoved normal source type branches:
+*             1) VOICE_COMMUNICATION with remaining recording session -> return early;
+*             2) normal MIC with no remaining sessions -> CloseNormalSource();
+*             3) VOICE_COMMUNICATION with no remaining sessions -> ResetAudioEcInfo + CloseNormalSource.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, OnCapturerSessionRemoved_003, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_003 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+    auto pipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(pipeManager, nullptr);
+
+    // Branch 1: VOICE_COMMUNICATION + HasNormalTypeCapturerSession(true) -> return early
+    pipeManager->curPipeList_.clear();
+    uint64_t sessionId1 = 300005;
+    coreService->sessionSourceTypeMap_[sessionId1] = SOURCE_TYPE_VOICE_COMMUNICATION;
+    auto pipeInfo1 = std::make_shared<AudioPipeInfo>();
+    pipeInfo1->name_ = "test_input_vc";
+    pipeInfo1->adapterName_ = "primary";
+    pipeInfo1->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
+    pipeInfo1->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    auto recordingStream = std::make_shared<AudioStreamDescriptor>();
+    recordingStream->sessionId_ = 999999;
+    recordingStream->audioMode_ = AUDIO_MODE_RECORD;
+    recordingStream->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    pipeInfo1->streamDescriptors_.push_back(recordingStream);
+    pipeManager->AddAudioPipeInfo(pipeInfo1);
+    coreService->OnCapturerSessionRemoved(sessionId1);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId1), 0);
+    pipeManager->curPipeList_.clear();
+
+    // Branch 2: normal MIC with empty pipes -> CloseNormalSource()
+    uint64_t sessionId2 = 300006;
+    coreService->sessionSourceTypeMap_[sessionId2] = SOURCE_TYPE_MIC;
+    coreService->OnCapturerSessionRemoved(sessionId2);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId2), 0);
+
+    // Branch 3: VOICE_COMMUNICATION with empty pipes -> ResetAudioEcInfo + CloseNormalSource
+    uint64_t sessionId3 = 300007;
+    coreService->sessionSourceTypeMap_[sessionId3] = SOURCE_TYPE_VOICE_COMMUNICATION;
+    coreService->OnCapturerSessionRemoved(sessionId3);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId3), 0);
+}
+
+/**
+* @tc.name  : Test HasNormalTypeCapturerSession branch coverage.
+* @tc.number: HasNormalTypeCapturerSession_002
+* @tc.desc  : Test HasNormalTypeCapturerSession branches via OnCapturerSessionRemoved:
+*             1) empty pipe list -> false; 2) not recording (PLAYBACK mode) -> skip;
+*             3) recording but special source -> skip;
+*             4) recording with normal source -> true (return early).
+*/
+HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_002, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest HasNormalTypeCapturerSession_002 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+    auto pipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(pipeManager, nullptr);
+
+    // Branch 1: empty pipe list -> HasNormalTypeCapturerSession returns false -> CloseNormalSource
+    pipeManager->curPipeList_.clear();
+    uint64_t sessionId1 = 400001;
+    coreService->sessionSourceTypeMap_[sessionId1] = SOURCE_TYPE_MIC;
+    coreService->OnCapturerSessionRemoved(sessionId1);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId1), 0);
+
+    // Branch 2: stream not recording (PLAYBACK mode) -> skip, returns false
+    auto pipePlayback = std::make_shared<AudioPipeInfo>();
+    pipePlayback->name_ = "test_playback";
+    pipePlayback->adapterName_ = "primary";
+    pipePlayback->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
+    auto playbackStream = std::make_shared<AudioStreamDescriptor>();
+    playbackStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    playbackStream->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    pipePlayback->streamDescriptors_.push_back(playbackStream);
+    pipeManager->AddAudioPipeInfo(pipePlayback);
+    uint64_t sessionId3 = 400003;
+    coreService->sessionSourceTypeMap_[sessionId3] = SOURCE_TYPE_MIC;
+    coreService->OnCapturerSessionRemoved(sessionId3);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId3), 0);
+    pipeManager->curPipeList_.clear();
+
+    // Branch 3: recording but special source type -> skip, returns false
+    auto pipeSpecial = std::make_shared<AudioPipeInfo>();
+    pipeSpecial->name_ = "test_special";
+    pipeSpecial->adapterName_ = "primary";
+    pipeSpecial->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
+    auto specialStream = std::make_shared<AudioStreamDescriptor>();
+    specialStream->audioMode_ = AUDIO_MODE_RECORD;
+    specialStream->capturerInfo_.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    pipeSpecial->streamDescriptors_.push_back(specialStream);
+    pipeManager->AddAudioPipeInfo(pipeSpecial);
+    uint64_t sessionId4 = 400004;
+    coreService->sessionSourceTypeMap_[sessionId4] = SOURCE_TYPE_MIC;
+    coreService->OnCapturerSessionRemoved(sessionId4);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId4), 0);
+    pipeManager->curPipeList_.clear();
+
+    // Branch 4: recording with normal source type -> returns true -> OnCapturerSessionRemoved returns early
+    auto pipeNormal = std::make_shared<AudioPipeInfo>();
+    pipeNormal->name_ = "test_normal";
+    pipeNormal->adapterName_ = "primary";
+    pipeNormal->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
+    auto normalStream = std::make_shared<AudioStreamDescriptor>();
+    normalStream->sessionId_ = 999998;
+    normalStream->audioMode_ = AUDIO_MODE_RECORD;
+    normalStream->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    pipeNormal->streamDescriptors_.push_back(normalStream);
+    pipeManager->AddAudioPipeInfo(pipeNormal);
+    uint64_t sessionId5 = 400005;
+    coreService->sessionSourceTypeMap_[sessionId5] = SOURCE_TYPE_VOICE_COMMUNICATION;
+    coreService->OnCapturerSessionRemoved(sessionId5);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(sessionId5), 0);
+    pipeManager->curPipeList_.clear();
+}
+
+/**
+* @tc.name  : Test ReloadCapturerSessionForInputPipe branch coverage.
+* @tc.number: ReloadCapturerSessionForInputPipe_002
+* @tc.desc  : Test ReloadCapturerSessionForInputPipe branches:
+*             1) RELEASE with no pipe -> ERROR; 2) non-RELEASE with no pipe -> ERROR;
+*             3) RELEASE with primary pipe exists -> pipeInfo found.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, ReloadCapturerSessionForInputPipe_002, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest ReloadCapturerSessionForInputPipe_002 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+    auto pipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(pipeManager, nullptr);
+
+    // Branch 1: RELEASE with no matching pipe -> pipeInfo null -> ERROR
+    pipeManager->curPipeList_.clear();
+    uint32_t sessionId1 = 500001;
+    coreService->sessionWithInputPipeRouteFlag_[sessionId1] = AUDIO_INPUT_FLAG_NORMAL;
+    EXPECT_EQ(coreService->ReloadCaptureSession(sessionId1, SESSION_OPERATION_RELEASE), ERROR);
+    coreService->sessionWithInputPipeRouteFlag_.erase(sessionId1);
+
+    // Branch 2: non-RELEASE with no pipe -> FindPipeBySessionId returns null -> ERROR
+    pipeManager->curPipeList_.clear();
+    uint32_t sessionId2 = 500002;
+    EXPECT_EQ(coreService->ReloadCaptureSession(sessionId2, SESSION_OPERATION_START), ERROR);
+
+    // Branch 3: RELEASE with primary pipe that has matching routeFlag -> pipeInfo found
+    pipeManager->curPipeList_.clear();
+    uint32_t sessionId3 = 500003;
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_NORMAL;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->name_ = "primary_input";
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
+    pipeInfo->routeFlag_ = routeFlag;
+    pipeManager->AddAudioPipeInfo(pipeInfo);
+    coreService->sessionWithInputPipeRouteFlag_[sessionId3] = routeFlag;
+    EXPECT_NE(coreService->ReloadCaptureSession(sessionId3, SESSION_OPERATION_RELEASE), SUCCESS);
+    pipeManager->curPipeList_.clear();
+    coreService->sessionWithInputPipeRouteFlag_.erase(sessionId3);
+}
+
+/**
+* @tc.name  : Test sessionSourceTypeMap_ add/remove lifecycle.
+* @tc.number: SessionSourceTypeMap_001
+* @tc.desc  : Test sessionSourceTypeMap_ stores source types on add, and cleans up on remove.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SessionSourceTypeMap_001, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest SessionSourceTypeMap_001 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
+    AudioStreamInfo streamInfo;
+
+    uint64_t session1 = 600001;
+    uint64_t session2 = 600002;
+    uint64_t session3 = 600003;
+
+    SessionInfo info1;
+    info1.sourceType = SOURCE_TYPE_MIC;
+    SessionInfo info2;
+    info2.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    SessionInfo info3;
+    info3.sourceType = SOURCE_TYPE_WAKEUP;
+
+    coreService->OnCapturerSessionAdded(session1, info1, streamInfo);
+    coreService->OnCapturerSessionAdded(session2, info2, streamInfo);
+    coreService->OnCapturerSessionAdded(session3, info3, streamInfo);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[session1], SOURCE_TYPE_MIC);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[session2], SOURCE_TYPE_VOICE_COMMUNICATION);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_[session3], SOURCE_TYPE_WAKEUP);
+
+    coreService->OnCapturerSessionRemoved(session3);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(session3), 0);
+
+    coreService->OnCapturerSessionRemoved(session2);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(session2), 0);
+
+    coreService->OnCapturerSessionRemoved(session1);
+    EXPECT_EQ(coreService->sessionSourceTypeMap_.count(session1), 0);
+}
 } // namespace AudioStandard
 } // namespace OHOS
