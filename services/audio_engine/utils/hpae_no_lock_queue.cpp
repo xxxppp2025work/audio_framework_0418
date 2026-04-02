@@ -97,7 +97,7 @@ void HpaeNoLockQueue::Reset()
 
 size_t HpaeNoLockQueue::GetExpandThreshold(size_t requestCount) const
 {
-    return requestCount * EXPAND_THRESHOLD_PERCENT / 100;
+    return requestCount * EXPAND_THRESHOLD_PERCENT;
 }
 
 bool HpaeNoLockQueue::TryExpandQueue(bool forceExpand)
