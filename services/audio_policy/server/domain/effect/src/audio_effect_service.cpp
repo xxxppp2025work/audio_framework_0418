@@ -44,7 +44,13 @@ const std::string EXTERNAL_DEVICE_NR_ENABLE_KEY = "const.audio.external_device.n
 
 bool IsValidNoiseReductionMode(NoiseReductionMode mode)
 {
-    return mode == NOISE_REDUCTION_MODE_ORIGINAL || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+    return mode == NOISE_REDUCTION_MODE_FIDELITY || mode == NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL ||
+        mode == NOISE_REDUCTION_MODE_BALANCED || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+}
+
+bool IsSupportedNoiseReductionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    return device != nullptr && device->deviceRole_ == INPUT_DEVICE && device->deviceType_ == DEVICE_TYPE_MIC;
 }
 
 std::string BuildNoiseReductionDeviceKey(const AudioDeviceDescriptor &device)
@@ -61,7 +67,8 @@ std::string BuildNoiseReductionRecordKey(int32_t uid, const AudioDeviceDescripto
 
 std::vector<NoiseReductionMode> GetDefaultNoiseReductionModes()
 {
-    return {NOISE_REDUCTION_MODE_ORIGINAL, NOISE_REDUCTION_MODE_PURE_VOCALS};
+    return {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL,
+        NOISE_REDUCTION_MODE_BALANCED, NOISE_REDUCTION_MODE_PURE_VOCALS};
 }
 
 bool ContainsNoiseReductionMode(const std::vector<NoiseReductionMode> &modes, NoiseReductionMode mode)
@@ -1121,7 +1128,15 @@ void AudioEffectService::TryApplyNoiseReductionModeToEngineLocked(NoiseReduction
     AudioEnhancePropertyArray properties = {};
     AudioEnhanceProperty property = {};
     property.enhanceClass = "voice_noise_reduction";
-    property.enhanceProp = mode == NOISE_REDUCTION_MODE_PURE_VOCALS ? "PURE_VOCALS" : "ORIGINAL";
+    if (mode == NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL) {
+        property.enhanceProp = "WIND_NOISE_CANCEL";
+    } else if (mode == NOISE_REDUCTION_MODE_BALANCED) {
+        property.enhanceProp = "BALANCED";
+    } else if (mode == NOISE_REDUCTION_MODE_PURE_VOCALS) {
+        property.enhanceProp = "PURE_VOCALS";
+    } else {
+        property.enhanceProp = "FIDELITY";
+    }
     properties.property.push_back(property);
     int32_t ret = AudioServerProxy::GetInstance().SetAudioEnhancePropertyProxy(properties, deviceType);
     AUDIO_INFO_LOG("Apply noise reduction mode to engine ret:%{public}d", ret);
@@ -1131,7 +1146,7 @@ int32_t AudioEffectService::SetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode)
 {
     CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
-    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionMode(mode), ERR_INVALID_PARAM, "Invalid mode");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
@@ -1150,13 +1165,13 @@ int32_t AudioEffectService::GetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode &mode)
 {
     CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
-    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
     EnsureNoiseReductionDataLoadedLocked();
     auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, *device));
     if (it == noiseReductionModeRecordMap_.end()) {
-        mode = NOISE_REDUCTION_MODE_ORIGINAL;
+        mode = NOISE_REDUCTION_MODE_BALANCED;
         return SUCCESS;
     }
     mode = it->second;
@@ -1166,7 +1181,7 @@ int32_t AudioEffectService::GetNoiseReductionMode(int32_t clientUid,
 int32_t AudioEffectService::GetSupportedNoiseReductionModes(
     const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<NoiseReductionMode> &modes)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr && device->deviceRole_ == INPUT_DEVICE,
+    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
     EnsureNoiseReductionDataLoadedLocked();
@@ -1186,7 +1201,7 @@ bool AudioEffectService::IsExternalDeviceSupported()
 
 int32_t AudioEffectService::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
-    CHECK_AND_RETURN_RET_LOG(capability.device != nullptr && capability.device->deviceRole_ == INPUT_DEVICE,
+    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(capability.device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::vector<NoiseReductionMode> modes = capability.supportedModes;
     NormalizeNoiseReductionModes(modes);
@@ -1203,7 +1218,7 @@ int32_t AudioEffectService::UpdateDeviceNoiseReductionCapability(const NoiseRedu
         bool isCurrentDeviceRecord = recordKey.size() > suffix.size() &&
             recordKey.compare(recordKey.size() - suffix.size(), suffix.size(), suffix) == 0;
         if (isCurrentDeviceRecord && !ContainsNoiseReductionMode(modes, mode)) {
-            mode = NOISE_REDUCTION_MODE_ORIGINAL;
+            mode = NOISE_REDUCTION_MODE_BALANCED;
             modeMapChanged = true;
         }
     }

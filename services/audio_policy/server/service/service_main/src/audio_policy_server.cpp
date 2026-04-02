@@ -5717,8 +5717,9 @@ int32_t AudioPolicyServer::SetNoiseReductionMode(int32_t clientUid,
         return ERR_PERMISSION_DENIED;
     }
     auto mode = static_cast<NoiseReductionMode>(noiseReductionMode);
-    CHECK_AND_RETURN_RET_LOG(mode == NOISE_REDUCTION_MODE_ORIGINAL || mode == NOISE_REDUCTION_MODE_PURE_VOCALS,
-        ERR_INVALID_PARAM, "invalid mode");
+    bool isValidMode = mode == NOISE_REDUCTION_MODE_FIDELITY || mode == NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL ||
+        mode == NOISE_REDUCTION_MODE_BALANCED || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+    CHECK_AND_RETURN_RET_LOG(isValidMode, ERR_INVALID_PARAM, "invalid mode");
     return audioEffectService_.SetNoiseReductionMode(clientUid, device, mode);
 }
 
@@ -5730,7 +5731,7 @@ int32_t AudioPolicyServer::GetNoiseReductionMode(int32_t clientUid,
         AUDIO_ERR_LOG("get noise reduction mode permission denied");
         return ERR_PERMISSION_DENIED;
     }
-    NoiseReductionMode mode = NOISE_REDUCTION_MODE_ORIGINAL;
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_BALANCED;
     int32_t ret = audioEffectService_.GetNoiseReductionMode(clientUid, device, mode);
     if (ret == SUCCESS) {
         noiseReductionMode = static_cast<int32_t>(mode);

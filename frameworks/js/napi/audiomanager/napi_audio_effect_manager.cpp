@@ -36,7 +36,9 @@ constexpr uint32_t MAX_NOISE_REDUCTION_MODE_NUM = 8;
 
 static bool IsValidNoiseReductionModeValue(int32_t mode)
 {
-    return mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_ORIGINAL) ||
+    return mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY) ||
+        mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL) ||
+        mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED) ||
         mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_PURE_VOCALS);
 }
 
@@ -89,7 +91,7 @@ static napi_status ParseNoiseReductionCapability(
         if (napi_get_element(env, modesValue, i, &modeArg) != napi_ok) {
             return napi_invalid_arg;
         }
-        int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_ORIGINAL);
+        int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED);
         if (NapiParamUtils::GetValueInt32(env, modeValue, modeArg) != napi_ok ||
             !IsValidNoiseReductionModeValue(modeValue)) {
             return napi_invalid_arg;
@@ -377,26 +379,32 @@ napi_value NapiAudioEffectMgr::SetAudioEffectProperty(napi_env env, napi_callbac
 napi_value NapiAudioEffectMgr::SetNoiseReductionMode(napi_env env, napi_callback_info info)
 {
     napi_value result = nullptr;
-    size_t argc = ARGS_TWO;
-    napi_value args[ARGS_TWO] = {};
+    size_t argc = ARGS_THREE;
+    napi_value args[ARGS_THREE] = {};
     auto *napiEffectMgr = GetParamWithSync(env, info, argc, args);
-    CHECK_AND_RETURN_RET_LOG(argc == ARGS_TWO && napiEffectMgr != nullptr && napiEffectMgr->audioEffectMngr_ != nullptr,
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_THREE && napiEffectMgr != nullptr &&
+        napiEffectMgr->audioEffectMngr_ != nullptr,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID,
         "parameter verification failed: mandatory parameters are left unspecified"), "argc invalid");
 
+    int32_t clientUid = 0;
+    CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetValueInt32(env, clientUid, args[PARAM0]) == napi_ok && clientUid >= 0,
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
+        "parameter verification failed: The param of clientUid is invalid"), "Invalid clientUid");
+
     std::shared_ptr<AudioDeviceDescriptor> device = nullptr;
-    CHECK_AND_RETURN_RET_LOG(ParseNoiseReductionDevice(env, args[PARAM0], device) == napi_ok,
+    CHECK_AND_RETURN_RET_LOG(ParseNoiseReductionDevice(env, args[PARAM1], device) == napi_ok,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "parameter verification failed: The param of device must be interface AudioDeviceDescriptor"),
         "Invalid device");
 
-    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_ORIGINAL);
-    CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetValueInt32(env, modeValue, args[PARAM1]) == napi_ok &&
+    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED);
+    CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetValueInt32(env, modeValue, args[PARAM2]) == napi_ok &&
         IsValidNoiseReductionModeValue(modeValue), NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "parameter verification failed: The param of noiseReductionMode is invalid"), "Invalid mode");
 
     NoiseReductionMode mode = static_cast<NoiseReductionMode>(modeValue);
-    int32_t ret = napiEffectMgr->audioEffectMngr_->SetNoiseReductionMode(napiEffectMgr->cachedClientId_, device, mode);
+    int32_t ret = napiEffectMgr->audioEffectMngr_->SetNoiseReductionMode(clientUid, device, mode);
     CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, NapiAudioError::ThrowErrorAndReturn(env, ret,
         "interface operation failed"), "set noise reduction mode failed");
     NotifyNoiseReductionSettingChange(napiEffectMgr, device, mode);
@@ -406,21 +414,26 @@ napi_value NapiAudioEffectMgr::SetNoiseReductionMode(napi_env env, napi_callback
 napi_value NapiAudioEffectMgr::GetNoiseReductionMode(napi_env env, napi_callback_info info)
 {
     napi_value result = nullptr;
-    size_t argc = ARGS_ONE;
-    napi_value args[ARGS_ONE] = {};
+    size_t argc = ARGS_TWO;
+    napi_value args[ARGS_TWO] = {};
     auto *napiEffectMgr = GetParamWithSync(env, info, argc, args);
-    CHECK_AND_RETURN_RET_LOG(argc == ARGS_ONE && napiEffectMgr != nullptr && napiEffectMgr->audioEffectMngr_ != nullptr,
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_TWO && napiEffectMgr != nullptr && napiEffectMgr->audioEffectMngr_ != nullptr,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID,
         "parameter verification failed: mandatory parameters are left unspecified"), "argc invalid");
 
+    int32_t clientUid = 0;
+    CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetValueInt32(env, clientUid, args[PARAM0]) == napi_ok && clientUid >= 0,
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
+        "parameter verification failed: The param of clientUid is invalid"), "Invalid clientUid");
+
     std::shared_ptr<AudioDeviceDescriptor> device = nullptr;
-    CHECK_AND_RETURN_RET_LOG(ParseNoiseReductionDevice(env, args[PARAM0], device) == napi_ok,
+    CHECK_AND_RETURN_RET_LOG(ParseNoiseReductionDevice(env, args[PARAM1], device) == napi_ok,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "parameter verification failed: The param of device must be interface AudioDeviceDescriptor"),
         "Invalid device");
 
-    NoiseReductionMode mode = NOISE_REDUCTION_MODE_ORIGINAL;
-    int32_t ret = napiEffectMgr->audioEffectMngr_->GetNoiseReductionMode(napiEffectMgr->cachedClientId_, device, mode);
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_BALANCED;
+    int32_t ret = napiEffectMgr->audioEffectMngr_->GetNoiseReductionMode(clientUid, device, mode);
     CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, NapiAudioError::ThrowErrorAndReturn(env, ret,
         "interface operation failed"), "get noise reduction mode failed");
     NapiParamUtils::SetValueInt32(env, static_cast<int32_t>(mode), result);
