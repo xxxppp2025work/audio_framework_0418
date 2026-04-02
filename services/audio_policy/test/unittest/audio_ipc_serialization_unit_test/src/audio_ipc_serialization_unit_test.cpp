@@ -168,6 +168,7 @@ static bool IsAudioProcessConfigEqual(const AudioProcessConfig &a, const AudioPr
         a.capturerInfo.recorderType == b.capturerInfo.recorderType &&
         a.capturerInfo.isLoopback == b.capturerInfo.isLoopback &&
         a.capturerInfo.loopbackMode == b.capturerInfo.loopbackMode &&
+        a.capturerInfo.isLivePhotoOn == b.capturerInfo.isLivePhotoOn &&
         a.streamType == b.streamType &&
         a.deviceType == b.deviceType &&
         a.isInnerCapturer == b.isInnerCapturer &&
