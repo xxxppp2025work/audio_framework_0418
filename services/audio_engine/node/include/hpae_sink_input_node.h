@@ -86,7 +86,8 @@ private:
     float loudnessGain_ = 0.0f;
     float speed_ = 1.0f;
     std::atomic<uint64_t> hdiFramePosition_ = 0;
-    uint32_t standbyCounter_ = 0;;
+    std::atomic<uint64_t> rewindTime_ = 0;
+    uint32_t standbyCounter_ = 0;
     // Unified pull data interval control
     uint8_t pullDataInterval_ = 0;    // Current interval counter
     uint8_t pullDataIntervalMax_ = 0; // Max interval (frameLenMs / 20ms - 1)
