@@ -1,4 +1,3 @@
-
 /*
  * Copyright (C) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -759,6 +758,7 @@ enum AudioStreamDeviceChangeReason: i32 {
 struct AudioStreamDeviceChangeInfo {
   devices: Array<AudioDeviceDescriptor>;
   changeReason: AudioStreamDeviceChangeReason;
+  preDevices: Array<AudioDeviceDescriptor>;
 }
 
 enum ToneType: i32 {
@@ -868,6 +868,7 @@ struct CurrentOutputDeviceChangedEvent {
   devices: Array<AudioDeviceDescriptor>;
   changeReason: AudioStreamDeviceChangeReason;
   recommendedAction: OutputDeviceChangeRecommendedAction;
+  preDevices: Array<AudioDeviceDescriptor>;
 }
 
 enum BluetoothAndNearlinkPreferredRecordCategory: i32 {
