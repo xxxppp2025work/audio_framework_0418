@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -85,7 +84,7 @@ private:
         void OnInterrupt(const InterruptEvent &interruptEvent) override {}
         void OnStateChange(const RendererState state, const StateChangeCmdType cmdType) override;
         void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-            const AudioStreamDeviceChangeReason reason) override;
+            const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) override;
         void OnFastStatusChange(FastStatus status) override;
 
     private:
