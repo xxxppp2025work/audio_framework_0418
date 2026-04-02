@@ -125,6 +125,7 @@ void AudioInterruptCustom::ProcessActiveStreamCustomFocus(const AudioInterrupt &
         bundleName = AudioBundleManager::GetBundleNameFromUid(incomingInterrupt.uid);
     }
     CeliaCustomFocus(incomingInterrupt, activeInterrupt, incomingState, interruptEvent, bundleName);
+    UnprocessedCustomFocus(incomingInterrupt, activeInterrupt, incomingState, interruptEvent);
     UltraSonicCustomFocus(incomingInterrupt, activeInterrupt, incomingState, interruptEvent);
 }
 
