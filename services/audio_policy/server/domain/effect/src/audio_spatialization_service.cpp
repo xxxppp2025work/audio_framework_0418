@@ -478,6 +478,10 @@ void AudioSpatializationService::UpdateCurrentDevice(
         AUDIO_INFO_LOG("no need to UpdateCurrentDevice");
         return;
     }
+    bool spatializationEnabledForCurrentDevice = 
+        (addressToSpatialEnabledMap_.find(currEncryptedAddress_) != addressToSpatialEnabledMap_.end()) ?
+        addressToSpatialEnabledMap_[currEncryptedAddress_].spatializationEnabled : false;
+    HandleSpatializationEnabledChangeForCurrentDevice(spatializationEnabledForCurrentDevice);
     std::string preDeviceAddress = currentDeviceAddress_;
     currentDeviceAddress_ = macAddress;
     if (addressToSpatialDeviceStateMap_.find(currEncryptedAddress_) != addressToSpatialDeviceStateMap_.end()) {
