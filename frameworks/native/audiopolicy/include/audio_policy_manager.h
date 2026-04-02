@@ -681,6 +681,8 @@ public:
     int32_t UnsetAudioSceneChangeCallback(
         const std::shared_ptr<AudioManagerAudioSceneChangedCallback> &callback);
 
+    int32_t SetSplitModeReady();
+
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
     bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
