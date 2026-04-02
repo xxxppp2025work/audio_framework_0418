@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License")
@@ -54,7 +53,8 @@ public:
     void RegisterFunc(std::function<void(CArrDeviceDescriptor)> cjCallback);
 
     void OnOutputDeviceChange(
-        const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason) override;
+        const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason,
+        const AudioDeviceDescriptor& preDeviceInfo) override;
 
 private:
     std::function<void(CArrDeviceDescriptor)> func_ {};
@@ -68,7 +68,8 @@ public:
     void RegisterFunc(std::function<void(CAudioStreamDeviceChangeInfo)> cjCallback);
 
     void OnOutputDeviceChange(
-        const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason) override;
+        const AudioDeviceDescriptor& deviceInfo, const AudioStreamDeviceChangeReason reason,
+        const AudioDeviceDescriptor& preDeviceInfo) override;
 
 private:
     std::function<void(CAudioStreamDeviceChangeInfo)> func_ {};
