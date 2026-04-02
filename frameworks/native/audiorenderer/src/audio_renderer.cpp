@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -2616,7 +2615,8 @@ void AudioRendererPrivate::WriteSwitchStreamLogMsg()
 }
 
 void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
-    const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason)
+    const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason,
+    const AudioDeviceDescriptor &preDeviceInfo)
 {
     AUDIO_INFO_LOG("OnRendererStateChange");
     std::vector<std::shared_ptr<AudioRendererOutputDeviceChangeCallback>> callbacks;
@@ -2628,12 +2628,13 @@ void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
 
     for (auto &cb : callbacks) {
         if (cb != nullptr) {
-            cb->OnOutputDeviceChange(deviceInfo, reason);
+            cb->OnOutputDeviceChange(deviceInfo, reason, preDeviceInfo);
         }
     }
 
-    AUDIO_INFO_LOG("sessionId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu",
-        sessionId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason), callbacks.size());
+    AUDIO_INFO_LOG("sessionId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu\
+        preDeviceType: %{public}d", sessionId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason),
+        callbacks.size(), static_cast<int>(preDeviceInfo.deviceType_));
 }
 
 // NOTIFY: Possible audioRendererPrivate destruction here.
