@@ -843,8 +843,7 @@ private:
     bool isFirstScreenOn_ = false;
     bool isCreateProcess_ = false;
     std::unordered_map<uint32_t, uint32_t> sessionWithInputPipeRouteFlag_;
-    // key:sessionId value:adapterName, use for getting pipe when release
-    std::unordered_map<uint32_t, std::string> sessionWithInputPipeAdapterName_;
+    std::unordered_map<uint64_t, sourceType> sessionSourceTypeMap_;
 
     AudioModuleInfo usbSinkModuleInfo_ = {};
     AudioModuleInfo usbSourceModuleInfo_ = {};
