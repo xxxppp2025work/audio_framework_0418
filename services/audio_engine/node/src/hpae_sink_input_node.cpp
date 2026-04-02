@@ -32,15 +32,20 @@ namespace AudioStandard {
 namespace HPAE {
 const std::string DEVICE_CLASS_OFFLOAD = "offload";
 const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
-static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
-static constexpr uint32_t FRAME_LEN_100MS = 100;
+static constexpr uint32_t FRAME_LEN_20MS = 20;
+
+// Helper function to get actual sample rate from dual fields
+static inline uint32_t GetActualSampleRate(uint32_t customSampleRate, AudioSamplingRate samplingRate)
+{
+    return customSampleRate != 0 ? customSampleRate : static_cast<uint32_t>(samplingRate);
+}
 
 HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
     : HpaeNode(nodeInfo),
-      pcmBufferInfo_(nodeInfo.channels, nodeInfo.frameLen, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
-        nodeInfo.customSampleRate, (uint64_t)nodeInfo.channelLayout),
-      emptyBufferInfo_(nodeInfo.channels, 0, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
-        nodeInfo.customSampleRate, (uint64_t)nodeInfo.channelLayout),
+      pcmBufferInfo_(nodeInfo.channels, nodeInfo.frameLen,
+          GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate), (uint64_t)nodeInfo.channelLayout),
+      emptyBufferInfo_(nodeInfo.channels, 0,
+          GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate), (uint64_t)nodeInfo.channelLayout),
       inputAudioBuffer_(pcmBufferInfo_), emptyAudioBuffer_(emptyBufferInfo_), outputStream_(this),
       interleveData_(nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format)),
       totalFrames_(0)
@@ -51,8 +56,9 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
 
     if (nodeInfo.historyFrameCount > 0) {
         PcmBufferInfo pcmInfo = PcmBufferInfo{
-            nodeInfo.channels, nodeInfo.frameLen, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
-            nodeInfo.customSampleRate, nodeInfo.channelLayout, nodeInfo.historyFrameCount};
+            nodeInfo.channels, nodeInfo.frameLen,
+            GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate),
+            nodeInfo.channelLayout, nodeInfo.historyFrameCount};
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
         AUDIO_INFO_LOG("historybuffer created");
@@ -90,8 +96,9 @@ void HpaeSinkInputNode::CheckAndDestroyHistoryBuffer()
         historyBuffer_ = nullptr;
     } else if (historyBuffer_ == nullptr) {  // this case need to create historyBuffer_
         PcmBufferInfo pcmInfo = PcmBufferInfo{
-            nodeInfo.channels, nodeInfo.frameLen, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
-            nodeInfo.customSampleRate, nodeInfo.channelLayout, nodeInfo.historyFrameCount};
+            nodeInfo.channels, nodeInfo.frameLen,
+            GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate),
+            nodeInfo.channelLayout, nodeInfo.historyFrameCount};
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
         AUDIO_INFO_LOG("historybuffer created");
@@ -112,13 +119,9 @@ bool HpaeSinkInputNode::ReadToAudioBuffer(int32_t &ret)
         AUDIO_WARNING_LOG("The session %{public}u offloadEnable is false, not request data", GetSessionId());
     } else {
         ret = GetDataFromSharedBuffer();
-        if ((GetNodeInfo().customSampleRate == 0 && GetSampleRate() == SAMPLE_RATE_11025) ||
-            GetNodeInfo().customSampleRate == SAMPLE_RATE_11025) {
-             // for 11025, skip pull data next time
-            pullDataFlag_ = false;
-        } else if (GetNodeInfo().customSampleRate != 0 &&
-            GetNodeInfo().customSampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES != 0) {
-            pullDataCount_ = FRAME_LEN_100MS / FRAME_LEN_20MS - 1;
+        // Unified pull interval control based on sampling rate
+        if (pullDataIntervalMax_ > 0) {
+            pullDataInterval_ = pullDataIntervalMax_;
         }
         // if historyBuffer has enough data, write to outputStream
         if (!streamInfo_.needData && historyBuffer_) {
@@ -147,17 +150,10 @@ bool HpaeSinkInputNode::ReadToAudioBuffer(int32_t &ret)
 void HpaeSinkInputNode::DoProcess()
 {
     Trace trace("[" + std::to_string(GetSessionId()) + "]HpaeSinkInputNode::DoProcess " + GetTraceInfo());
-    if (((GetNodeInfo().customSampleRate == 0 && GetSampleRate() == SAMPLE_RATE_11025) ||
-        GetNodeInfo().customSampleRate == SAMPLE_RATE_11025)
-        && !pullDataFlag_) {
-        // for 11025 input sample rate, pull 40ms data at a time, so pull once each two DoProcess()
-        pullDataFlag_ = true;
-        emptyAudioBuffer_.SetBufferValid(inputAudioBuffer_.IsValid());
-        outputStream_.WriteDataToOutput(&emptyAudioBuffer_);
-        return;
-    } else if (GetNodeInfo().customSampleRate != 0 && pullDataCount_ > 0) {
-        // for customSampleRate that is not multiples of 50, eg. 8010, 100ms data, so pull each five DoProcess()
-        --pullDataCount_;
+
+    // Unified skip logic based on pull data interval
+    if (pullDataInterval_ > 0) {
+        --pullDataInterval_;
         emptyAudioBuffer_.SetBufferValid(inputAudioBuffer_.IsValid());
         outputStream_.WriteDataToOutput(&emptyAudioBuffer_);
         return;
@@ -168,7 +164,7 @@ void HpaeSinkInputNode::DoProcess()
     if (!ReadToAudioBuffer(ret)) {
         return;
     }
-    
+
     ConvertToFloat(
         GetBitWidth(), GetChannelCount() * GetFrameLen(), interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
     AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());
@@ -228,8 +224,9 @@ void HpaeSinkInputNode::Flush()
     } else {
         HpaeNodeInfo nodeInfo = GetNodeInfo();
         PcmBufferInfo pcmInfo = PcmBufferInfo{
-            nodeInfo.channels, nodeInfo.frameLen, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
-            nodeInfo.customSampleRate, nodeInfo.channelLayout, nodeInfo.historyFrameCount};
+            nodeInfo.channels, nodeInfo.frameLen,
+            GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate),
+            nodeInfo.channelLayout, nodeInfo.historyFrameCount};
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
     }
@@ -366,13 +363,15 @@ bool HpaeSinkInputNode::IsDrain()
 
 void HpaeSinkInputNode::UpdateDataFlag(HpaeNodeInfo &nodeInfo)
 {
-    if ((nodeInfo.customSampleRate == 0 && nodeInfo.samplingRate == SAMPLE_RATE_11025) ||
-        nodeInfo.customSampleRate == SAMPLE_RATE_11025) {
-        AUDIO_INFO_LOG("SessionId:%{public}u, update pullDataFlag for 11025Hz", GetSessionId());
-        pullDataFlag_ = true;
-    } else if (nodeInfo.customSampleRate != 0 && nodeInfo.customSampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES != 0) {
-        AUDIO_INFO_LOG("SessionId:%{public}u, update pullDataCount for 100ms frameLen", GetSessionId());
-        pullDataCount_ = 0;
+    // Unified pull interval calculation based on frame length
+    uint32_t actualSampleRate = GetActualSampleRate(nodeInfo.customSampleRate, nodeInfo.samplingRate);
+    uint32_t frameLenMs = CalculateFrameLenMs(actualSampleRate);
+    pullDataIntervalMax_ = frameLenMs / FRAME_LEN_20MS - 1;
+    pullDataInterval_ = 0;
+
+    if (pullDataIntervalMax_ > 0) {
+        AUDIO_INFO_LOG("SessionId:%{public}u, rate=%{public}u, frameLenMs=%{public}u, pullInterval=%{public}u",
+            GetSessionId(), actualSampleRate, frameLenMs, pullDataIntervalMax_);
     }
 }
 }  // namespace HPAE

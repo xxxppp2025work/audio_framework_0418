@@ -33,6 +33,7 @@ static constexpr uint32_t FRAME_LENGTH_LIMIT = 38400;
 static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
 static constexpr uint32_t FRAME_LEN_100MS = 100;
 static constexpr uint32_t FRAME_LEN_40MS = 40;
+static constexpr uint32_t FRAME_LEN_20MS = 20;
 
 static std::map<AudioStreamType, HpaeProcessorType> g_streamTypeToSceneTypeMap = {
     {STREAM_MUSIC, HPAE_SCENE_MUSIC},
@@ -573,22 +574,40 @@ void TransSinkInfoToNodeInfo(const HpaeSinkInfo &sinkInfo, const std::weak_ptr<I
     nodeInfo.statusCallback = statusCallback;
 }
 
-size_t CalculateFrameLenBySampleRate(const uint32_t sampleRate)
+// Calculate GCD using Euclidean algorithm
+static constexpr uint32_t CalcGcd(uint32_t a, uint32_t b)
 {
-    size_t frameLen = 0;
-    if (sampleRate == SAMPLE_RATE_11025) {
-        frameLen = static_cast<size_t>(FRAME_LEN_40MS) * sampleRate / MS_PER_SECOND;
-    } else if (sampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES == 0) {
-        frameLen = static_cast<size_t>(FRAME_LEN_20MS) * sampleRate / MS_PER_SECOND;
-    } else {
-        frameLen = static_cast<size_t>(FRAME_LEN_100MS) * sampleRate / MS_PER_SECOND;
+    while (b != 0) {
+        uint32_t temp = b;
+        b = a % b;
+        a = temp;
+
+
+
     }
-    return frameLen;
+    return a;
 }
 
-size_t CalculateFrameLenBySampleRate(const AudioSamplingRate sampleRate)
+// Unified frame length calculation in milliseconds
+uint32_t CalculateFrameLenMs(uint32_t sampleRate)
 {
-    return CalculateFrameLenBySampleRate(static_cast<uint32_t>(sampleRate));
+    uint32_t gcd = CalcGcd(sampleRate, MS_PER_SECOND);
+    uint32_t minFrameLenMs = MS_PER_SECOND / gcd;
+
+    // Prefer 20ms for balance between performance and latency
+    if (FRAME_LEN_20MS >= minFrameLenMs && FRAME_LEN_20MS % minFrameLenMs == 0) {
+        return FRAME_LEN_20MS;
+    } else if (FRAME_LEN_40MS >= minFrameLenMs && FRAME_LEN_40MS % minFrameLenMs == 0) {
+        return FRAME_LEN_40MS;
+    } else {
+        return minFrameLenMs;
+    }
+}
+
+size_t CalculateFrameLenBySampleRate(uint32_t sampleRate)
+{
+    uint32_t frameLenMs = CalculateFrameLenMs(sampleRate);
+    return frameLenMs * sampleRate / MS_PER_SECOND;
 }
 
 RendererState ConvertHpaeToRendererState(HpaeSessionState state)
