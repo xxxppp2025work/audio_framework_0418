@@ -99,36 +99,56 @@ static AudioChannel ConvertLayoutToAudioChannel(AudioChannelLayout layout)
             channel = AudioChannel::MONO;
             break;
         case AudioChannelLayout::CH_LAYOUT_STEREO:
+        case AudioChannelLayout::CH_LAYOUT_STEREO_DOWNMIX:
             channel = AudioChannel::STEREO;
             break;
         case AudioChannelLayout::CH_LAYOUT_2POINT1:
         case AudioChannelLayout::CH_LAYOUT_3POINT0:
+        case AudioChannelLayOut::CH_LAYOUT_SURROUND:
             channel = AudioChannel::CHANNEL_3;
             break;
         case AudioChannelLayout::CH_LAYOUT_3POINT1:
         case AudioChannelLayout::CH_LAYOUT_4POINT0:
+        case AudioChannelLayOut::CH_LAYOUT_QUAD_SIDE:
         case AudioChannelLayout::CH_LAYOUT_QUAD:
+        case AudioChannelLayOut::CH_LAYOUT_2POINT0POINT2:
             channel = AudioChannel::CHANNEL_4;
             break;
+        case AudioChannelLayout::CH_LAYOUT_4POINT1:
         case AudioChannelLayout::CH_LAYOUT_5POINT0:
+        case AudioChannelLayout::CH_LAYOUT_5POINT0_BACK:
         case AudioChannelLayout::CH_LAYOUT_2POINT1POINT2:
+        case AudioChannelLayout::CH_LAYOUT_3POINT0POINT2:
             channel = AudioChannel::CHANNEL_5;
             break;
         case AudioChannelLayout::CH_LAYOUT_5POINT1:
+        case AudioChannelLayout::CH_LAYOUT_5POINT1_BACK:
+        case AudioChannelLayout::CH_LAYOUT_6POINT:
         case AudioChannelLayout::CH_LAYOUT_HEXAGONAL:
         case AudioChannelLayout::CH_LAYOUT_3POINT1POINT2:
+        case AudioChannelLayout::CH_LAYOUT_6POINT0_FRONT:
             channel = AudioChannel::CHANNEL_6;
             break;
+        case AudioChannelLayout::CH_LAYOUT_6POINT1:
+        case AudioChannelLayout::CH_LAYOUT_6POINT1_BACK:
+        case AudioChannelLayout::CH_LAYOUT_6POINT1_FRONT:
         case AudioChannelLayout::CH_LAYOUT_7POINT0:
+        case AudioChannelLayout::CH_LAYOUT_7POINT0_FRONT:
             channel = AudioChannel::CHANNEL_7;
             break;
         case AudioChannelLayout::CH_LAYOUT_7POINT1:
+        case AudioChannelLayout::CH_LAYOUT_OCTAGONAL:
+        case AudioChannelLayout::CH_LAYOUT_5POINT1POINT2:
+        case AudioChannelLayout::CH_LAYOUT_7POINT1_WIDE:
+        case AudioChannelLayout::CH_LAYOUT_7POINT1_WIDE_BACK:
             channel = AudioChannel::CHANNEL_8;
             break;
+        case AudioChannelLayout::CH_LAYOUT_5POINT1POINT4:
         case AudioChannelLayout::CH_LAYOUT_7POINT1POINT2:
             channel = AudioChannel::CHANNEL_10;
             break;
         case AudioChannelLayout::CH_LAYOUT_7POINT1POINT4:
+        case AudioChannelLayout::CH_LAYOUT_10POINT2:
             channel = AudioChannel::CHANNEL_12;
             break;
         default:
