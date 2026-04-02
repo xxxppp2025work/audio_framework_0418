@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -32,7 +31,7 @@ public:
     explicit NapiAudioRendererDeviceChangeCallback(napi_env env);
     ~NapiAudioRendererDeviceChangeCallback();
     void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReason reason) override;
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) override;
     void RemoveAllCallbacks();
     int32_t GetCallbackListSize() const;
     void CreateRendererDeviceChangeTsfn(napi_env env);
@@ -62,7 +61,7 @@ public:
     explicit NapiAudioRendererOutputDeviceChangeWithInfoCallback(napi_env env);
     ~NapiAudioRendererOutputDeviceChangeWithInfoCallback();
     void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReason reason) override;
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) override;
     void RemoveAllCallbacks();
     int32_t GetCallbackListSize() const;
     void CreateOutputDeviceChangeTsfn(napi_env env);
@@ -76,10 +75,12 @@ private:
         napi_env env_;
         AudioDeviceDescriptor deviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
         AudioStreamDeviceChangeReason reason_;
+        std::string callbackName = "unknown";
+        AudioDeviceDescriptor preDeviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
     };
 
     void OnJsCallbackOutputDeviceInfo(napi_ref method, const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReason reason);
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo);
     static void SafeJsCallbackOutputDeviceInfoWork(napi_env env, napi_value js_cb, void *context, void *data);
     static void OutputDeviceInfoTsfnFinalize(napi_env env, void *data, void *hint);
 
