@@ -209,6 +209,7 @@ ohos_shared_library("audio_engine_node") {
   external_deps = [
     "c_utils:utils",
     "hilog:libhilog",
+    "init:libbegetutil",
   ]
 
   subsystem_name = "multimedia"
