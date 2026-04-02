@@ -121,6 +121,7 @@ public:
     int32_t SetSystemAppVolumePercentage(int32_t appUid, int32_t volumePercentage);
     int32_t GetSystemAppVolumePercentage(int32_t appUid, int32_t &volumePercentage);
     int32_t SetSystemAppVolumeMuted(int32_t appUid, bool muted);
+    int32_t SetSystemAppVolumeMutedWithCallback(int32_t appUid, bool muted);
     int32_t IsSystemAppVolumeMuted(int32_t appUid, bool &isMute);
     int32_t SetAppRingMuted(int32_t appUid, bool muted);
     bool IsAppRingMuted(int32_t appUid);
