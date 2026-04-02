@@ -1,4 +1,3 @@
-
 /*
  * Copyright (C) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -761,6 +760,7 @@ CurrentOutputDeviceChangedEvent TaiheParamUtils::SetValueCurrentOutputDeviceChan
         .devices = TaiheParamUtils::SetDeviceDescriptors(event.devices),
         .changeReason = TaiheAudioEnum::ToTaiheAudioStreamDeviceChangeReason(event.changeReason),
         .recommendedAction = TaiheAudioEnum::ToTaiheOutputDeviceChangeRecommendedAction(event.recommendedAction),
+        .preDevices = TaiheParamUtils::SetDeviceDescriptors(event.preDevices),
     };
     return currentOutputDeviceChangedEvent;
 }
