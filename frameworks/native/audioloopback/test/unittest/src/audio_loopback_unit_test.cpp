@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -480,8 +479,9 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_OnStateChange, TestSize.Level1)
     audioLoopback->isCapturerUsb_ = true;
 
     AudioDeviceDescriptor deviceInfo;
-    AudioStreamDeviceChangeReason reson = AudioStreamDeviceChangeReason::UNKNOWN;
-    renderCallback->OnOutputDeviceChange(deviceInfo, reson);
+    AudioDeviceDescriptor preDeviceInfo;
+    AudioStreamDeviceChangeReason reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    renderCallback->OnOutputDeviceChange(deviceInfo, reason, preDeviceInfo);
     captureCallback->OnStateChange(deviceInfo);
     EXPECT_FALSE(audioLoopback->isRendererUsb_);
     EXPECT_FALSE(audioLoopback->isCapturerUsb_);
