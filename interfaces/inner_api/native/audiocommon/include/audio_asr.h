@@ -79,7 +79,7 @@ enum class AsrNoiseSuppressionMode {
      */
     TSE_DENOISE_MODE = 7,
     /**
-     * TSE_DENOISE_MODE
+     * NORMAL_REG_MODE
      * @syscap SystemCapability.Multimedia.Audio.Capturer
      * @systemapi
      * @since 24
