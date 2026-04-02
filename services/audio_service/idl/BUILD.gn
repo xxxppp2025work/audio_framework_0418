@@ -162,6 +162,7 @@ ohos_shared_library("audio_framework_interface") {
   output_values += get_target_outputs(":audio_policy_idl_callback")
 
   sources = [
+    "${audio_framework_root}/services/audio_service/idl/audio_effect_ipc_types.cpp",
     "${audio_framework_root}/services/audio_service/common/src/futex_tool.cpp",
     "${audio_framework_root}/services/audio_service/common/src/oh_audio_buffer_base.cpp",
     "${audio_framework_root}/services/audio_service/common/src/oh_audio_buffer.cpp",
@@ -288,6 +289,7 @@ ohos_shared_library("audio_policy_client_idl_interface") {
                      [ "*_stub.cpp" ])
 
   sources = [
+    "${audio_framework_root}/services/audio_service/idl/audio_effect_ipc_types.cpp",
     "${audio_framework_root}/frameworks/native/audiodefinitions/src/audio_stream_descriptor.cpp",
     "${audio_framework_root}/services/audio_policy/server/domain/device/src/audio_device_descriptor.cpp",
     "${audio_framework_root}/services/audio_policy/server/domain/volume/src/audio_volume_group_info.cpp",
