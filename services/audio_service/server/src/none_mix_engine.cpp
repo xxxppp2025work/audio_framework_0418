@@ -57,6 +57,7 @@ NoneMixEngine::NoneMixEngine()
       stream_(nullptr),
       startFadein_(false),
       startFadeout_(false),
+      isStopping_(false),
       uChannel_(0),
       uFormat_(sizeof(int32_t)),
       uSampleRate_(0),
@@ -143,6 +144,11 @@ int32_t NoneMixEngine::Stop()
         playbackThread_ = nullptr;
         return ret;
     }
+    if (isStopping_) {
+        AUDIO_INFO_LOG("already stopping");
+        return ret;
+    }
+    isStopping_ = true;
     AudioXCollie audioXCollie(
         "NoneMixEngine::Stop", DIRECT_STOP_TIMEOUT_IN_SEC,
         [this](void *) { AUDIO_ERR_LOG("%{public}d stop timeout", isVoip_); }, nullptr,
@@ -162,6 +168,7 @@ int32_t NoneMixEngine::Stop()
     ClockTime::RelativeSleep(PERIOD_NS * DIRECT_SINK_STANDBY_TIMES);
     ret = StopAudioSink();
     isStart_ = false;
+    isStopping_ = false;
     return ret;
 }
 
@@ -197,6 +204,10 @@ int32_t NoneMixEngine::Pause(bool isStandby)
     if (!isStart_) {
         AUDIO_INFO_LOG("already stopped");
         playbackThread_->Pause();
+        return SUCCESS;
+    }
+    if (isStopping_) {
+        AUDIO_INFO_LOG("is stopping, skip pause");
         return SUCCESS;
     }
     if (isStandby) {

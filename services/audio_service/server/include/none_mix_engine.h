@@ -81,6 +81,7 @@ private:
     std::condition_variable cvFading_;
     std::atomic<bool> startFadein_;
     std::atomic<bool> startFadeout_;
+    std::atomic<bool> isStopping_;
     uint32_t uChannel_;
     int32_t uFormat_;
     uint32_t uSampleRate_;
