@@ -951,13 +951,19 @@ bool AudioPolicyServerHandler::IsForceGetZoneDevice(int32_t uid)
 void AudioPolicyServerHandler::ValidatePreferredOutputDeviceCallback(int32_t clientPid,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
 {
+    int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
     if (IsForceGetZoneDevice(pidUidMap_[clientPid])) {
-        int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
         if (zoneId > 0) {
             deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
                 STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
         }
     }
+    zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(pidUidMap_[clientPid]);
+    CHECK_AND_RETURN(zoneId != 0);
+    auto tmpDeviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
+        STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
+    CHECK_AND_RETURN(!tmpDeviceDescs.empty());
+    deviceDescs = tmpDeviceDescs;
 }
 
 bool AudioPolicyServerHandler::IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent)
