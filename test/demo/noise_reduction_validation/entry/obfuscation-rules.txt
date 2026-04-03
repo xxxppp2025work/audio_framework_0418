@@ -1,1 +1,0 @@
-# No custom obfuscation rules for the minimal noise reduction validation demo.
