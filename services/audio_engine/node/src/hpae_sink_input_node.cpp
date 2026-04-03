@@ -32,7 +32,6 @@ namespace AudioStandard {
 namespace HPAE {
 const std::string DEVICE_CLASS_OFFLOAD = "offload";
 const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
-static constexpr uint32_t FRAME_LEN_20MS = 20;
 
 // Helper function to get actual sample rate from dual fields
 static inline uint32_t GetActualSampleRate(uint32_t customSampleRate, AudioSamplingRate samplingRate)
