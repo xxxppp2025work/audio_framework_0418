@@ -339,7 +339,8 @@ bool AudioPipeManager::IsSpecialPipe(uint32_t routeFlag)
         (routeFlag & AUDIO_INPUT_FLAG_UNPROCESS) ||
         (routeFlag & AUDIO_INPUT_FLAG_ULTRASONIC) ||
         (routeFlag & AUDIO_INPUT_FLAG_VOICE_RECOGNITION) ||
-        (routeFlag & AUDIO_INPUT_FLAG_RAW_AI)) {
+        (routeFlag & AUDIO_INPUT_FLAG_RAW_AI) ||
+        (routeFlag & AUDIO_INPUT_FLAG_LIVE)) {
         AUDIO_INFO_LOG("Flag %{public}d", routeFlag);
         return true;
     }

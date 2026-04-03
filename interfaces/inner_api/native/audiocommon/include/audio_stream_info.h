@@ -108,6 +108,7 @@ enum AudioPipeType {
     PIPE_TYPE_OUT_HWDECODING = 16,
     PIPE_TYPE_IN_NORMAL_RAW_AI = 17,
     PIPE_TYPE_OUT_3DA_DIRECT = 18,
+    PIPE_TYPE_IN_NORMAL_LIVE = 19,
 };
 
 enum AudioPreloadType {
