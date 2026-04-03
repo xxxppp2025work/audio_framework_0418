@@ -37,8 +37,6 @@ constexpr uint32_t MAX_NOISE_REDUCTION_MODE_NUM = 8;
 static bool IsValidNoiseReductionModeValue(int32_t mode)
 {
     return mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY) ||
-        mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL) ||
-        mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED) ||
         mode == static_cast<int32_t>(NOISE_REDUCTION_MODE_PURE_VOCALS);
 }
 
@@ -91,7 +89,7 @@ static napi_status ParseNoiseReductionCapability(
         if (napi_get_element(env, modesValue, i, &modeArg) != napi_ok) {
             return napi_invalid_arg;
         }
-        int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED);
+        int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY);
         if (NapiParamUtils::GetValueInt32(env, modeValue, modeArg) != napi_ok ||
             !IsValidNoiseReductionModeValue(modeValue)) {
             return napi_invalid_arg;
@@ -398,7 +396,7 @@ napi_value NapiAudioEffectMgr::SetNoiseReductionMode(napi_env env, napi_callback
         "parameter verification failed: The param of device must be interface AudioDeviceDescriptor"),
         "Invalid device");
 
-    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED);
+    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY);
     CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetValueInt32(env, modeValue, args[PARAM2]) == napi_ok &&
         IsValidNoiseReductionModeValue(modeValue), NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "parameter verification failed: The param of noiseReductionMode is invalid"), "Invalid mode");
@@ -432,7 +430,7 @@ napi_value NapiAudioEffectMgr::GetNoiseReductionMode(napi_env env, napi_callback
         "parameter verification failed: The param of device must be interface AudioDeviceDescriptor"),
         "Invalid device");
 
-    NoiseReductionMode mode = NOISE_REDUCTION_MODE_BALANCED;
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_FIDELITY;
     int32_t ret = napiEffectMgr->audioEffectMngr_->GetNoiseReductionMode(clientUid, device, mode);
     CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, NapiAudioError::ThrowErrorAndReturn(env, ret,
         "interface operation failed"), "get noise reduction mode failed");

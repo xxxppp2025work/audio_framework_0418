@@ -47,8 +47,7 @@ const std::string EXTERNAL_DEVICE_NR_ENABLE_KEY = "const.audio.external_device.n
 
 bool IsValidNoiseReductionMode(NoiseReductionMode mode)
 {
-    return mode == NOISE_REDUCTION_MODE_FIDELITY || mode == NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL ||
-        mode == NOISE_REDUCTION_MODE_BALANCED || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+    return mode == NOISE_REDUCTION_MODE_FIDELITY || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
 }
 
 bool IsLocalNetworkId(const std::string &networkId)
@@ -87,8 +86,7 @@ std::string BuildNoiseReductionRecordKey(int32_t uid, const AudioDeviceDescripto
 
 std::vector<NoiseReductionMode> GetDefaultNoiseReductionModes()
 {
-    return {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL,
-        NOISE_REDUCTION_MODE_BALANCED, NOISE_REDUCTION_MODE_PURE_VOCALS};
+    return {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS};
 }
 
 bool ContainsNoiseReductionMode(const std::vector<NoiseReductionMode> &modes, NoiseReductionMode mode)
@@ -1199,7 +1197,7 @@ NoiseReductionMode AudioEffectService::GetNoiseReductionModeForClientLocked(int3
 {
     auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, device));
     if (it == noiseReductionModeRecordMap_.end()) {
-        return NOISE_REDUCTION_MODE_BALANCED;
+        return NOISE_REDUCTION_MODE_FIDELITY;
     }
     return it->second;
 }
@@ -1225,7 +1223,7 @@ void AudioEffectService::EvaluateLiveNoiseReductionMode(
         liveWinnerSessionId_ = INVALID_SESSION_ID;
         liveWinnerUid_ = -1;
         liveWinnerDeviceKey_.clear();
-        liveWinnerMode_ = NOISE_REDUCTION_MODE_BALANCED;
+        liveWinnerMode_ = NOISE_REDUCTION_MODE_FIDELITY;
         if (isLiveNoiseReductionApplied_) {
             isLiveNoiseReductionApplied_ = false;
             TryApplyNoiseReductionModeToEngineLocked(NOISE_REDUCTION_MODE_FIDELITY, DEVICE_TYPE_MIC);
@@ -1255,11 +1253,7 @@ void AudioEffectService::TryApplyNoiseReductionModeToEngineLocked(NoiseReduction
     AudioEnhancePropertyArray properties = {};
     AudioEnhanceProperty property = {};
     property.enhanceClass = "voice_noise_reduction";
-    if (mode == NOISE_REDUCTION_MODE_WIND_NOISE_CANCEL) {
-        property.enhanceProp = "WIND_NOISE_CANCEL";
-    } else if (mode == NOISE_REDUCTION_MODE_BALANCED) {
-        property.enhanceProp = "BALANCED";
-    } else if (mode == NOISE_REDUCTION_MODE_PURE_VOCALS) {
+    if (mode == NOISE_REDUCTION_MODE_PURE_VOCALS) {
         property.enhanceProp = "PURE_VOCALS";
     } else {
         property.enhanceProp = "FIDELITY";
@@ -1305,7 +1299,7 @@ int32_t AudioEffectService::GetNoiseReductionMode(int32_t clientUid,
     EnsureNoiseReductionDataLoadedLocked();
     auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, *device));
     if (it == noiseReductionModeRecordMap_.end()) {
-        mode = NOISE_REDUCTION_MODE_BALANCED;
+        mode = NOISE_REDUCTION_MODE_FIDELITY;
         return SUCCESS;
     }
     mode = it->second;
@@ -1352,7 +1346,7 @@ int32_t AudioEffectService::UpdateDeviceNoiseReductionCapability(const NoiseRedu
         bool isCurrentDeviceRecord = recordKey.size() > suffix.size() &&
             recordKey.compare(recordKey.size() - suffix.size(), suffix.size(), suffix) == 0;
         if (isCurrentDeviceRecord && !ContainsNoiseReductionMode(modes, mode)) {
-            mode = NOISE_REDUCTION_MODE_BALANCED;
+            mode = NOISE_REDUCTION_MODE_FIDELITY;
             modeMapChanged = true;
         }
     }

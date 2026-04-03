@@ -34,11 +34,6 @@
             "name": "audioTrackEdit",
             "pageSourceFile": "src/main/ets/pages/AudioTrackEdit.ets",
             "buildFunction": "AudioTrackEditBuilder"
-        },
-        {
-            "name": "noiseReductionValidation",
-            "pageSourceFile": "src/main/ets/pages/NoiseReductionValidation.ets",
-            "buildFunction": "NoiseReductionValidationBuilder"
         }
      ]
 }

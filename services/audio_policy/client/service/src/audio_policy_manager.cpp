@@ -3435,7 +3435,7 @@ int32_t AudioPolicyManager::GetNoiseReductionMode(int32_t clientUid,
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_INVALID_PARAM, "audio policy manager proxy is NULL.");
-    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_BALANCED);
+    int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY);
     int32_t ret = gsp->GetNoiseReductionMode(clientUid, device, modeValue);
     if (ret == SUCCESS) {
         mode = static_cast<NoiseReductionMode>(modeValue);

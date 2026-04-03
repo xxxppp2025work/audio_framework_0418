@@ -129,7 +129,7 @@ private:
     uint32_t liveWinnerSessionId_ = 0;
     int32_t liveWinnerUid_ = -1;
     std::string liveWinnerDeviceKey_;
-    NoiseReductionMode liveWinnerMode_ = NOISE_REDUCTION_MODE_BALANCED;
+    NoiseReductionMode liveWinnerMode_ = NOISE_REDUCTION_MODE_FIDELITY;
     bool noiseReductionDataLoaded_ = false;
     mutable std::mutex noiseReductionMutex_;
 };
