@@ -85,7 +85,8 @@ public:
     void TriggerAppsUidUpdate(uint32_t sessionId) override;
     int32_t SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute) override;
 
-    void OpenCollaboration(bool isOpen, SourceType sourceType) override;
+    void EnableCaptureCollaboration(SourceType sourceType) override;
+    void DisableCaptureCollaboration(SourceType sourceType) override;
 
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);

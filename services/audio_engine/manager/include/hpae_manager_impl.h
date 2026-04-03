@@ -162,7 +162,8 @@ public:
     void TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
 
     // interface for collaborative record
-    void OpenCollaboration(bool isOpen, uint32_t sourcePortIndex, SourceType sourceType) override;
+    void EnableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType) override;
+    void DisableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType) override;
 private:
     std::shared_ptr<HpaeManager> manager_;
 };

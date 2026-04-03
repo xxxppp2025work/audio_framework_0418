@@ -1266,28 +1266,34 @@ int32_t HpaeCapturerManager::SetAppsEnhanceMuteState(const uint32_t &sessionId, 
     return SUCCESS;
 }
 
-// real reload
-void HpaeCapturerManager::OpenCollaboration(bool isOpen, SourceType sourceType) // open and close
+void HpaeCapturerManager::EnableCaptureCollaboration(SourceType sourceType)
 {
-    auto request = [this, isOpen, sourceType] () {
+    auto request = [this, sourceType] () {
         CHECK_AND_RETURN_LOG(sourceInfo_.deviceClass != DEFAULT_DEVICE_CLASS, "Collaboration is not support");
         HpaeProcessorType sceneType = TransSourceTypeToSceneType(sourceType);
-        bool inSet = collabSceneTypes_.count(sceneType) > 0;
-        CHECK_AND_RETURN_LOG(isOpen != inSet, "Collaboration sceneType[%{public}d] already %{public}s",
-            sceneType, inSet ? "opened" : "closed");
-        if (isOpen) {
-            if (collabSceneTypes_.empty()) {
-                int32_t ret = OpenCollaborativePrimary();
-                CHECK_AND_RETURN_LOG(ret == SUCCESS, "OpenCollaborativePrimary fail, abort collaboration");
-            }
-            collabSceneTypes_.insert(sceneType);
-            FakeReload(sourceType);
-        } else {
-            collabSceneTypes_.erase(sceneType);
-            FakeReload(sourceType);
-            if (collabSceneTypes_.empty()) {
-                CloseCollaborativePrimary();
-            }
+        CHECK_AND_RETURN_LOG(collabSceneTypes_.count(sceneType) == 0,
+            "Collaboration sceneType[%{public}d] already enabled", sceneType);
+        if (collabSceneTypes_.empty()) {
+            int32_t ret = OpenCollaborativePrimary();
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "OpenCollaborativePrimary fail, abort collaboration");
+        }
+        collabSceneTypes_.insert(sceneType);
+        FakeReload(sourceType);
+    };
+    SendRequest(request, __func__);
+}
+
+void HpaeCapturerManager::DisableCaptureCollaboration(SourceType sourceType)
+{
+    auto request = [this, sourceType] () {
+        CHECK_AND_RETURN_LOG(sourceInfo_.deviceClass != DEFAULT_DEVICE_CLASS, "Collaboration is not support");
+        HpaeProcessorType sceneType = TransSourceTypeToSceneType(sourceType);
+        CHECK_AND_RETURN_LOG(collabSceneTypes_.count(sceneType) > 0,
+            "Collaboration sceneType[%{public}d] not enabled", sceneType);
+        collabSceneTypes_.erase(sceneType);
+        FakeReload(sourceType);
+        if (collabSceneTypes_.empty()) {
+            CloseCollaborativePrimary();
         }
     };
     SendRequest(request, __func__);

@@ -57,7 +57,12 @@ void IHpaeCapturerManager::OnNotifyDfxNodeInfo(bool isConnect, uint32_t parentId
 #endif
 }
 
-void IHpaeCapturerManager::OpenCollaboration(bool isOpen, SourceType sourceType)
+void IHpaeCapturerManager::EnableCaptureCollaboration(SourceType sourceType)
+{
+    AUDIO_ERR_LOG("Unsupported operation");
+}
+
+void IHpaeCapturerManager::DisableCaptureCollaboration(SourceType sourceType)
 {
     AUDIO_ERR_LOG("Unsupported operation");
 }

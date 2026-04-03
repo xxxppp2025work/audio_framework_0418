@@ -673,10 +673,16 @@ int32_t HpaeManagerImpl::SetAppsEnhanceMuteState(const uint32_t &sessionId, bool
     return manager_->SetAppsEnhanceMuteState(sessionId, isMute);
 }
 
-void HpaeManagerImpl::OpenCollaboration(bool isOpen, uint32_t sourcePortIndex, SourceType sourceType)
+void HpaeManagerImpl::EnableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERROR, "manager is nullptr");
-    return manager_->OpenCollaboration(isOpen, sourcePortIndex, sourceType);
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->EnableCaptureCollaboration(sourcePortIndex, sourceType);
+}
+
+void HpaeManagerImpl::DisableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType)
+{
+    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
+    manager_->DisableCaptureCollaboration(sourcePortIndex, sourceType);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
