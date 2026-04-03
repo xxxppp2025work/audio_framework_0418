@@ -101,6 +101,9 @@ private:
         const int32_t uid = -1);
     int32_t SelectFastOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
         std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
+    int32_t FetchInputAndOutputDevice(const std::string &caller,
+        const AudioStreamDeviceChangeReasonExt outputReason = AudioStreamDeviceChangeReason::UNKNOWN,
+        const AudioStreamDeviceChangeReasonExt inputReason = AudioStreamDeviceChangeReason::UNKNOWN);
     void HandleFetchDeviceChange(const AudioStreamDeviceChangeReason &reason, const std::string &caller);
 
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager_ = nullptr;
