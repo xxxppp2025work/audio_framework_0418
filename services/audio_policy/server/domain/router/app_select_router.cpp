@@ -29,17 +29,25 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
-shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID)
+shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
+    const uint32_t sessionID)
 {
     shared_ptr<AudioDeviceDescriptor> device =
         AudioAffinityManager::GetAudioAffinityManager().GetRendererDevice(clientUID);
     return device;
 }
 
-shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID)
+shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
+    const uint32_t sessionID)
 {
-    shared_ptr<AudioDeviceDescriptor> device =
-        AudioAffinityManager::GetAudioAffinityManager().GetRendererDevice(clientUID);
+    shared_ptr<AudioDeviceDescriptor> device = nullptr;
+    if (sessionID != INVALID_STREAM_ID) {
+        // device = AudioRouterSelectStrategy::GetInstance().GetStreamSelectDevice(clientUID, sessionID);
+        // CHECK_AND_RETURN(device == nullptr, device);
+        device = AudioRouterSelectStrategy::GetInstance().GetStreamDefaultDevice(clientUID, sessionID);
+        return device;
+    }
+
     return device;
 }
 

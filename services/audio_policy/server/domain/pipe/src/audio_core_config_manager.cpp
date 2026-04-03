@@ -33,6 +33,7 @@ static const char* MAX_RENDERERS_NAME = "maxRenderers";
 static const char* MAX_CAPTURERS_NAME = "maxCapturers";
 static const char* MAX_FAST_RENDERERS_NAME = "maxFastRenderers";
 static const char* OFFLOAD_INNER_CAPTURE_SUPPORT_NAME = "offloadInnerCaptureSupport";
+constexpr const char *MULTI_STREAM_DEVICE_SUPPORT = "const.multimedia.audio.sys_multidevice_capability.enbale";
 
 const int32_t DEFAULT_MAX_OUTPUT_NORMAL_INSTANCES = 128;
 const int32_t DEFAULT_MAX_INPUT_NORMAL_INSTANCES = 16;
@@ -92,6 +93,8 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
     }
 
     xmlHasLoaded_ = true;
+
+    isEnhancedRoutingSupported_ = OHOS::system::GetBoolParameter(MULTI_STREAM_DEVICE_SUPPORT, false);
     return ret;
 }
 
@@ -162,12 +165,6 @@ void AudioCoreConfigManager::OnInterruptGroupParsed(std::unordered_map<std::stri
 void AudioCoreConfigManager::OnUpdateRouteSupport(bool isSupported)
 {
     isUpdateRouteSupported_ = isSupported;
-    isEnhancedRoutingSupported_ = isSupported;
-}
-
-void AudioCoreConfigManager::SetEnhancedRoutingSupported(bool isSupported)
-{
-    isEnhancedRoutingSupported_ = isSupported;
 }
 
 void AudioCoreConfigManager::OnGlobalConfigsParsed(PolicyGlobalConfigs &globalConfigs)
