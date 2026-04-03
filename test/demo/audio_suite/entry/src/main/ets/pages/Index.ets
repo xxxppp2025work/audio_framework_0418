@@ -282,6 +282,45 @@ struct Index {
           Column() {
             Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
               Column() {
+                Image($r('app.media.hand_tap'))
+                  .width(StyleConst.SIXTY_PERCENT_WIDTH)
+                  .height(StyleConst.SIXTY_PERCENT_HEIGHT)
+                  .objectFit(ImageFit.Contain)
+              }
+              .width(StyleConst.THIRTY_PERCENT_WIDTH)
+
+              Column() {
+                Text('Noise Reduction Validation')
+                  .fontSize($r('app.float.font_size_24'))
+                  .fontColor($r('app.color.index_title_text_color'))
+                Text('Verify LIVE capture and NR mode flow')
+                  .fontSize($r('app.float.font_size_20'))
+                  .fontColor($r('app.color.index_title_text_color'))
+                  .opacity(0.5)
+              }
+              .width('100%')
+              .alignItems(HorizontalAlign.Center)
+              .justifyContent(FlexAlign.Center)
+            }
+            .width(StyleConst.FULL_WIDTH)
+            .height(StyleConst.FULL_HEIGHT)
+            .onClick(() => {
+              this.pageInfos.pushPath({ name: 'noiseReductionValidation' })
+            })
+          }
+          .width(StyleConst.FULL_WIDTH)
+          .height($r('app.float.height_100'))
+          .padding({
+            left: $r('app.float.padding_20'),
+            right: $r('app.float.padding_20')
+          })
+          .margin({ bottom: $r('app.float.margin_10'), top: $r('app.float.margin_10') })
+          .border({ radius: $r('app.float.border_16') })
+          .backgroundColor($r('app.color.index_audio_clip_card'))
+
+          Column() {
+            Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
+              Column() {
                 Image($r('app.media.icon_home_clip'))
                   .width(StyleConst.SIXTY_PERCENT_WIDTH)
                   .height(StyleConst.SIXTY_PERCENT_HEIGHT)
