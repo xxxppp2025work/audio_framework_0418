@@ -18,6 +18,7 @@
 
 #include "audio_stream_collector.h"
 
+#include "../pipe/include/audio_pipe_manager.h"
 #include "audio_client_tracker_callback_service.h"
 #include "audio_spatialization_service.h"
 #include "audio_volume_manager.h"
@@ -950,7 +951,14 @@ int32_t AudioStreamCollector::GetRunningRendererInfos(std::vector<std::shared_pt
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     for (const auto &changeInfo : audioRendererChangeInfos_) {
-        if (changeInfo->rendererState == RENDERER_RUNNING) {
+        bool isRunning = (changeInfo->rendererState == RENDERER_RUNNING);
+        if (!isRunning) {
+            auto streamDesc = AudioPipeManager::GetPipeManager()->GetStreamDescById(changeInfo->sessionId);
+            if (streamDesc != nullptr && streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
+                isRunning = true;
+            }
+        }
+        if (isRunning) {
             infos.push_back(make_shared<AudioRendererChangeInfo>(*changeInfo));
         }
     }
@@ -1876,8 +1884,16 @@ bool AudioStreamCollector::HasRunningRendererStream()
     // judge stream state is running
     bool hasRunningRendererStream = std::any_of(audioRendererChangeInfos_.begin(), audioRendererChangeInfos_.end(),
         [](const auto &changeInfo) {
-            return ((changeInfo->rendererState == RENDERER_RUNNING) || (changeInfo->rendererInfo.streamUsage ==
-                STREAM_USAGE_VOICE_MODEM_COMMUNICATION && changeInfo->rendererState == RENDERER_PREPARED));
+            bool isRunning = (changeInfo->rendererState == RENDERER_RUNNING) || 
+                (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION && 
+                 changeInfo->rendererState == RENDERER_PREPARED);
+            if (!isRunning) {
+                auto streamDesc = AudioPipeManager::GetPipeManager()->GetStreamDescById(changeInfo->sessionId);
+                if (streamDesc != nullptr && streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
+                    isRunning = true;
+                }
+            }
+            return isRunning;
         });
     AUDIO_INFO_LOG("Has Running Renderer stream : %{public}d", hasRunningRendererStream);
     return hasRunningRendererStream;
@@ -2033,10 +2049,17 @@ bool AudioStreamCollector::IsStreamRunning(StreamUsage streamUsage)
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     for (auto &changeInfo: audioRendererChangeInfos_) {
-        if (changeInfo != nullptr &&
-            ((changeInfo->rendererInfo).streamUsage == streamUsage &&
-            changeInfo->rendererState == RENDERER_RUNNING)) {
-            return true;
+        if (changeInfo != nullptr && (changeInfo->rendererInfo).streamUsage == streamUsage) {
+            bool isRunning = (changeInfo->rendererState == RENDERER_RUNNING);
+            if (!isRunning) {
+                auto streamDesc = AudioPipeManager::GetPipeManager()->GetStreamDescById(changeInfo->sessionId);
+                if (streamDesc != nullptr && streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
+                    isRunning = true;
+                }
+            }
+            if (isRunning) {
+                return true;
+            }
         }
     }
     return false;
