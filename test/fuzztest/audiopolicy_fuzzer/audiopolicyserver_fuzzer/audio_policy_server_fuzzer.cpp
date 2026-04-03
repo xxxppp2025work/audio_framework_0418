@@ -481,7 +481,7 @@ void AudioPolicyServerUpdateSystemMuteStateAccordingMusicStateFuzzTest()
     bool mute = true;
     bool isUpdateUi = true;
     AudioStreamType streamType = AudioStreamType::STREAM_ALL;
-    audioPolicyServer->UpdateSystemMuteStateAccordingMusicState(streamType, mute, isUpdateUi);
+    audioPolicyServer->audioVolumeManager_.UpdateSystemMuteStateAccordingMusicState(streamType, mute, isUpdateUi);
 }
 
 void AudioPolicyServerSendMuteKeyEventCbWithUpdateUiOrNotFuzzTest()
