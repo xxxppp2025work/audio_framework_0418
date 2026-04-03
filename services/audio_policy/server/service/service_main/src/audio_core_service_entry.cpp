@@ -199,6 +199,13 @@ int32_t AudioCoreService::EventEntry::SetOffloadAllowedForUid(uint32_t uid, bool
     return coreService_->SetOffloadAllowedForUid(uid, allowed);
 }
 
+int32_t AudioCoreService::EventEntry::SetSplitModeReady()
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    return coreService_->SetSplitModeReady();
+}
+
 int32_t AudioCoreService::EventEntry::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
@@ -464,6 +471,13 @@ int32_t AudioCoreService::EventEntry::SelectOutputDevice(sptr<AudioRendererFilte
     }
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     return coreService_->SelectOutputDevice(audioRendererFilter, selectedDesc, audioDeviceSelectMode);
+}
+
+int32_t AudioCoreService::EventEntry::SetMediaOutputDeviceByUid(DeviceType deviceType, const int32_t uid)
+{
+    Trace trace("KeyAction AudioCoreService::SetMediaOutputDeviceByUid");
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    return coreService_->SetMediaOutputDeviceByUid(deviceType, uid);
 }
 
 int32_t AudioCoreService::EventEntry::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
