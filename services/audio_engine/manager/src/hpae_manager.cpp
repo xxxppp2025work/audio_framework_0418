@@ -2902,7 +2902,8 @@ int32_t HpaeManager::SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isM
     return SUCCESS;
 }
 
-void HpaeManager::EnableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType)
+void HpaeManager::EnableCaptureCollaboration(uint32_t sourcePortIndex, uint32_t collabSourcePortIndex,
+    SourceType sourceType)
 {
     auto request = [this, sourcePortIndex, sourceType] {
         CHECK_AND_RETURN_LOG(sourceIdSourceNameMap_.find(sourcePortIndex) != sourceIdSourceNameMap_.end(),
@@ -2917,7 +2918,8 @@ void HpaeManager::EnableCaptureCollaboration(uint32_t sourcePortIndex, SourceTyp
     SendRequest(request, __func__);
 }
 
-void HpaeManager::DisableCaptureCollaboration(uint32_t sourcePortIndex, SourceType sourceType)
+void HpaeManager::DisableCaptureCollaboration(uint32_t sourcePortIndex, uint32_t collabSourcePortIndex,
+    SourceType sourceType)
 {
     auto request = [this, sourcePortIndex, sourceType] {
         CHECK_AND_RETURN_LOG(sourceIdSourceNameMap_.find(sourcePortIndex) != sourceIdSourceNameMap_.end(),
