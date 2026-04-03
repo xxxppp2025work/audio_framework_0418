@@ -224,6 +224,7 @@ public:
             AudioEnhancePropertyArray oldPropertyArray, AudioEnhancePropertyArray propertyArray);
         void ReloadSourceForEffectV3(
             AudioEffectPropertyArrayV3 oldPropertyArray, AudioEffectPropertyArrayV3 propertyArray);
+        void OnVehicelPriorityChanged(bool enable);
     private:
         int32_t WaitForServiceReady();
         void NotifyServiceReady();
@@ -745,6 +746,7 @@ private:
     std::string GetEnhancePropByNameV3(const AudioEffectPropertyArrayV3 &oldPropertyArray, const std::string &propName);
 
     void CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescriptor> streamDesc);
+    void OnVehicelPriorityChanged(bool enable);
 
 private:
     std::shared_ptr<EventEntry> eventEntry_;

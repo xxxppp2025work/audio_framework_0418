@@ -434,7 +434,7 @@ HWTEST(AudioRouterCenterUnitTest, FetchMediaRenderDevice_desc_nullptr, TestSize.
     center.mediaRenderRouters_.emplace_back(
         std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, nullptr));
     RouterType rtype = ROUTER_TYPE_NONE;
-    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, ROUTER_TYPE_STREAM_FILTER);
+    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, {ROUTER_TYPE_STREAM_FILTER});
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
@@ -453,7 +453,7 @@ HWTEST(AudioRouterCenterUnitTest, FetchMediaRenderDevice_deviceType_NONE, TestSi
     center.mediaRenderRouters_.emplace_back(
         std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, invalidDesc));
     RouterType rtype = ROUTER_TYPE_NONE;
-    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, ROUTER_TYPE_STREAM_FILTER);
+    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, {ROUTER_TYPE_STREAM_FILTER});
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
@@ -472,7 +472,7 @@ HWTEST(AudioRouterCenterUnitTest, FetchMediaRenderDevice_deviceType_valid, TestS
     center.mediaRenderRouters_.emplace_back(
         std::make_unique<MockRouter>(ROUTER_TYPE_DEFAULT, validDesc));
     RouterType rtype = ROUTER_TYPE_NONE;
-    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, ROUTER_TYPE_STREAM_FILTER);
+    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, {ROUTER_TYPE_STREAM_FILTER});
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result, validDesc);
     EXPECT_EQ(rtype, ROUTER_TYPE_DEFAULT);
@@ -491,7 +491,7 @@ HWTEST(AudioRouterCenterUnitTest, FetchMediaRenderDevice_bypassType_skip, TestSi
     center.mediaRenderRouters_.emplace_back(
         std::make_unique<MockRouter>(ROUTER_TYPE_STREAM_FILTER, validDesc));
     RouterType rtype = ROUTER_TYPE_NONE;
-    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, ROUTER_TYPE_STREAM_FILTER);
+    auto result = center.FetchMediaRenderDevice(STREAM_USAGE_MEDIA, 123, rtype, {ROUTER_TYPE_STREAM_FILTER});
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     EXPECT_EQ(rtype, ROUTER_TYPE_NONE);
