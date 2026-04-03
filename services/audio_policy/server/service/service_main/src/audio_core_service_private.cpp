@@ -1150,7 +1150,8 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
         std::shared_ptr<AudioDeviceDescriptor> oldDeviceDesc =
             (streamDesc->oldDeviceDescs_.size() > 0 && streamDesc->oldDeviceDescs_.front() != nullptr) ?
             streamDesc->oldDeviceDescs_.front() : streamDesc->newDeviceDescs_.front();
-        std::shared_ptr<AudioDeviceDescriptor> preCallbackDesc = std::make_shared<AudioDeviceDescriptor>(*oldDeviceDesc);
+        std::shared_ptr<AudioDeviceDescriptor> preCallbackDesc =
+            std::make_shared<AudioDeviceDescriptor>(*oldDeviceDesc);
         callbackDesc->descriptorType_ = AudioDeviceDescriptor::DEVICE_INFO;
         AudioStreamDeviceChangeReasonExt newReason = UpdateRemoteDeviceChangeReason(streamDesc, reason);
         audioPolicyServerHandler_->SendRendererDeviceChangeEvent(streamDesc->callerPid_,
