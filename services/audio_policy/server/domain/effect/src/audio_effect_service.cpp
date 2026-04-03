@@ -31,6 +31,7 @@
 #include "audio_setting_provider.h"
 #include "i_hpae_manager.h"
 #include "parameter.h"
+#include "parameters.h"
 #include "system_ability_definition.h"
 
 namespace OHOS {
