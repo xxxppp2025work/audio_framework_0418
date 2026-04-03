@@ -1320,5 +1320,28 @@ void OHAudioSuiteEngine::RemoveNode(OHAudioNode *node)
     }
 }
 
+OH_AudioSuite_Result OH_AudioSuite_PrintInfo(
+    OH_AudioSuiteEngine* audioSuiteEngine,
+    OH_AudioSuitePipeline* audioSuitePipeline, int fd, int outputFormat)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo audioSuiteEngine is nullptr");
+    
+    OHAudioSuiteEngine *suiteEngine = ConvertAudioSuiteEngine(audioSuiteEngine);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo suiteEngine is nullptr");
+    
+    uint32_t pipelineId = INVALID_PIPELINE_ID;
+    if (audioSuitePipeline != nullptr) {
+        OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+        CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+            AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo pipeline is nullptr");
+        pipelineId = pipeline->GetPipelineId();
+    }
+    
+    int32_t error = suiteEngine->PrintInfo(pipelineId, fd, outputFormat);
+    return ConvertError(error);
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS

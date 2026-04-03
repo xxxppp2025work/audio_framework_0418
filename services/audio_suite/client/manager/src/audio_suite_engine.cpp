@@ -49,6 +49,7 @@ AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback& callback)
     RegisterHandler(MULTI_RENDER_FRAME, &AudioSuiteEngine::HandleMultiRenderFrame);
     RegisterHandler(GET_OPTIONS, &AudioSuiteEngine::HandleGetOptions);
     RegisterHandler(SET_OPTIONS, &AudioSuiteEngine::HandleSetOptions);
+    RegisterHandler(PRINT_INFO, &AudioSuiteEngine::HandlePrintInfo);
 
     AUDIO_INFO_LOG("AudioEditEngine Create");
 }
@@ -820,6 +821,293 @@ void AudioSuiteEngine::HandleGetOptions(int32_t result)
 void AudioSuiteEngine::HandleSetOptions(int32_t result)
 {
     managerCallback_.OnSetOptions(result);
+}
+
+int32_t AudioSuiteEngine::PrintInfo(uint32_t pipelineId, int32_t fd, int32_t outputFormat)
+{
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "engine not init, can not print info.");
+    
+    auto request = [this, pipelineId, fd, outputFormat]() {
+        AUDIO_DEBUG_LOG("PrintInfo enter");
+        
+        std::string content;
+        if (outputFormat == 1) {
+            content = GenerateJsonSnapshot(pipelineId);
+        } else {
+            content = GenerateTextSnapshot(pipelineId);
+        }
+        
+        WriteOutput(content, fd);
+        managerCallback_.OnPrintInfo(SUCCESS, fd);
+    };
+    
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+std::string AudioSuiteEngine::GenerateTextSnapshot(uint32_t pipelineId)
+{
+    std::stringstream ss;
+    std::string timestamp = GetCurrentTimestamp();
+    
+    ss << "========================================\n";
+    ss << "Audio Suite Engine Snapshot\n";
+    ss << "Timestamp: " << timestamp << "\n";
+    ss << "========================================\n\n";
+    
+    if (pipelineId == INVALID_PIPELINE_ID) {
+        ss << "Total Pipelines: " << pipelineMap_.size() << "\n\n";
+        for (auto& [id, pipeline] : pipelineMap_) {
+            PrintPipelineSnapshotText(pipeline, ss);
+        }
+    } else {
+        auto it = pipelineMap_.find(pipelineId);
+        if (it == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("PrintInfo pipeline not found, id = %{public}u", pipelineId);
+            return "Error: Pipeline not found\n";
+        }
+        PrintPipelineSnapshotText(it->second, ss);
+    }
+    
+    ss << "========================================\n";
+    return ss.str();
+}
+
+std::string AudioSuiteEngine::GenerateJsonSnapshot(uint32_t pipelineId)
+{
+    std::stringstream ss;
+    std::string timestamp = GetCurrentTimestamp();
+    
+    ss << "{\n";
+    ss << "  \"snapshot\": {\n";
+    ss << "    \"timestamp\": \"" << timestamp << "\",\n";
+    ss << "    \"engine\": {\n";
+    ss << "      \"totalPipelines\": " << pipelineMap_.size() << "\n";
+    ss << "    },\n";
+    ss << "    \"pipelines\": [\n";
+    
+    bool firstPipeline = true;
+    if (pipelineId == INVALID_PIPELINE_ID) {
+        for (auto& [id, pipeline] : pipelineMap_) {
+            if (!firstPipeline) ss << ",\n";
+            firstPipeline = false;
+            PrintPipelineSnapshotJson(pipeline, ss);
+        }
+    } else {
+        auto it = pipelineMap_.find(pipelineId);
+        if (it == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("PrintInfo pipeline not found, id = %{public}u", pipelineId);
+            return "{\"error\": \"Pipeline not found\"}\n";
+        }
+        PrintPipelineSnapshotJson(it->second, ss);
+    }
+    
+    ss << "\n    ]\n";
+    ss << "  }\n";
+    ss << "}\n";
+    
+    return ss.str();
+}
+
+void AudioSuiteEngine::PrintPipelineSnapshotText(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss)
+{
+    uint32_t pipelineId = pipeline->GetPipelineId();
+    
+    ss << "Pipeline [ID: " << pipelineId << "]\n";
+    ss << "  Work Mode: " << GetWorkModeString(pipeline->pipelineWorkMode_) << "\n";
+    ss << "  State: " << GetStateString(pipeline->pipelineState_) << "\n";
+    ss << "  Nodes: " << pipeline->nodeMap_.size() << "\n";
+    ss << "  Connections: " << pipeline->connections_.size() << "\n\n";
+    
+    for (auto& [nodeId, node] : pipeline->nodeMap_) {
+        PrintNodeSnapshotText(node, ss);
+    }
+    
+    if (!pipeline->connections_.empty()) {
+        ss << "  Connections:\n";
+        for (auto& [srcId, destId] : pipeline->connections_) {
+            ss << "    " << srcId << " -> " << destId << "\n";
+        }
+        ss << "\n";
+    }
+}
+
+void AudioSuiteEngine::PrintPipelineSnapshotJson(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss)
+{
+    uint32_t pipelineId = pipeline->GetPipelineId();
+    
+    ss << "      {\n";
+    ss << "        \"pipelineId\": " << pipelineId << ",\n";
+    ss << "        \"workMode\": \"" << GetWorkModeString(pipeline->pipelineWorkMode_) << "\",\n";
+    ss << "        \"state\": \"" << GetStateString(pipeline->pipelineState_) << "\",\n";
+    ss << "        \"nodeCount\": " << pipeline->nodeMap_.size() << ",\n";
+    ss << "        \"connectionCount\": " << pipeline->connections_.size() << ",\n";
+    ss << "        \"nodes\": [\n";
+    
+    bool firstNode = true;
+    for (auto& [nodeId, node] : pipeline->nodeMap_) {
+        if (!firstNode) ss << ",\n";
+        firstNode = false;
+        PrintNodeSnapshotJson(node, ss);
+    }
+    
+    ss << "\n        ],\n";
+    ss << "        \"connections\": [\n";
+    
+    bool firstConn = true;
+    for (auto& [srcId, destId] : pipeline->connections_) {
+        if (!firstConn) ss << ",\n";
+        firstConn = false;
+        ss << "          {\"src\": " << srcId << ", \"dest\": " << destId << "}";
+    }
+    
+    ss << "\n        ]\n";
+    ss << "      }";
+}
+
+void AudioSuiteEngine::PrintNodeSnapshotText(std::shared_ptr<AudioNode> node, std::stringstream& ss)
+{
+    AudioNodeInfo& info = node->GetAudioNodeInfo();
+    
+    ss << "  Node [ID: " << info.nodeId << ", Type: " << node->GetNodeTypeString() << "]\n";
+    
+    if (info.nodeType == NODE_TYPE_INPUT || info.nodeType == NODE_TYPE_OUTPUT) {
+        ss << "    Format: sampleRate=" << info.audioFormat.rate 
+           << ", channels=" << info.audioFormat.audioChannelInfo.numChannels
+           << ", format=" << GetSampleFormatString(info.audioFormat.format) << "\n";
+    }
+    
+    ss << "    Volume: " << info.volume << "\n";
+    
+    if (info.nodeType == NODE_TYPE_INPUT) {
+        ss << "    Finished: " << (info.finishedFlag ? "true" : "false") << "\n";
+    }
+    
+    if (info.nodeType != NODE_TYPE_INPUT && info.nodeType != NODE_TYPE_OUTPUT) {
+        ss << "    Bypass: " << (info.bypassStatus ? "true" : "false") << "\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_EQUALIZER) {
+        ss << "    Gains: " << node->GetEqualizerFrequencyBandGains() << "\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_ENVIRONMENT_EFFECT) {
+        ss << "    Environment: " << node->GetEnvironmentType() << "\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_SOUND_FIELD) {
+        ss << "    Sound Field: " << node->GetSoundFieldType() << "\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_VOICE_BEAUTIFIER) {
+        ss << "    Voice Beautifier: " << node->GetVoiceBeautifierType() << "\n";
+    }
+    
+    ss << "\n";
+}
+
+void AudioSuiteEngine::PrintNodeSnapshotJson(std::shared_ptr<AudioNode> node, std::stringstream& ss)
+{
+    AudioNodeInfo& info = node->GetAudioNodeInfo();
+    
+    ss << "          {\n";
+    ss << "            \"nodeId\": " << info.nodeId << ",\n";
+    ss << "            \"type\": \"" << node->GetNodeTypeString() << "\",\n";
+    ss << "            \"volume\": " << info.volume << ",\n";
+    
+    if (info.nodeType == NODE_TYPE_INPUT || info.nodeType == NODE_TYPE_OUTPUT) {
+        ss << "            \"format\": {\n";
+        ss << "              \"sampleRate\": " << info.audioFormat.rate << ",\n";
+        ss << "              \"channels\": " << info.audioFormat.audioChannelInfo.numChannels << ",\n";
+        ss << "              \"format\": \"" << GetSampleFormatString(info.audioFormat.format) << "\"\n";
+        ss << "            },\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_INPUT) {
+        ss << "            \"finished\": " << (info.finishedFlag ? "true" : "false") << ",\n";
+    }
+    
+    if (info.nodeType != NODE_TYPE_INPUT && info.nodeType != NODE_TYPE_OUTPUT) {
+        ss << "            \"bypass\": " << (info.bypassStatus ? "true" : "false") << ",\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_EQUALIZER) {
+        ss << "            \"gains\": " << node->GetEqualizerFrequencyBandGains() << ",\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_ENVIRONMENT_EFFECT) {
+        ss << "            \"environment\": \"" << node->GetEnvironmentType() << "\",\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_SOUND_FIELD) {
+        ss << "            \"soundField\": \"" << node->GetSoundFieldType() << "\",\n";
+    }
+    
+    if (info.nodeType == NODE_TYPE_VOICE_BEAUTIFIER) {
+        ss << "            \"voiceBeautifier\": \"" << node->GetVoiceBeautifierType() << "\",\n";
+    }
+    
+    ss << "            \"workMode\": \"" << GetWorkModeString(info.workMode) << "\"\n";
+    ss << "          }";
+}
+
+void AudioSuiteEngine::WriteOutput(const std::string& content, int32_t fd)
+{
+    if (fd < 0) {
+        AUDIO_INFO_LOG("%{public}s", content.c_str());
+    } else {
+        write(fd, content.c_str(), content.length());
+    }
+}
+
+std::string AudioSuiteEngine::GetCurrentTimestamp()
+{
+    auto now = std::chrono::system_clock::now();
+    auto time = std::chrono::system_clock::to_time_t(now);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        now.time_since_epoch()) % 1000;
+    
+    std::tm tm = *std::localtime(&time);
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d:%02d.%03d",
+             tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+             tm.tm_hour, tm.tm_min, tm.tm_sec, (int)ms.count());
+    return std::string(buffer);
+}
+
+std::string AudioSuiteEngine::GetWorkModeString(PipelineWorkMode mode)
+{
+    switch (mode) {
+        case PIPELINE_EDIT_MODE: return "EDIT_MODE";
+        case PIPELINE_REALTIME_MODE: return "REALTIME_MODE";
+        default: return "UNKNOWN";
+    }
+}
+
+std::string AudioSuiteEngine::GetStateString(AudioSuitePipelineState state)
+{
+    switch (state) {
+        case PIPELINE_STOPPED: return "STOPPED";
+        case PIPELINE_RUNNING: return "RUNNING";
+        case PIPELINE_PAUSED: return "PAUSED";
+        default: return "UNKNOWN";
+    }
+}
+
+std::string AudioSuiteEngine::GetSampleFormatString(AudioSampleFormat format)
+{
+    switch (format) {
+        case SAMPLE_S16LE: return "PCM16";
+        case SAMPLE_S24LE: return "PCM24";
+        case SAMPLE_S32LE: return "PCM32";
+        case SAMPLE_F32LE: return "FLOAT32";
+        default: return "UNKNOWN";
+    }
+}
+
+void AudioSuiteEngine::HandlePrintInfo(int32_t result, int32_t fd)
+{
+    managerCallback_.OnPrintInfo(result, fd);
 }
 
 }  // namespace AudioSuite
