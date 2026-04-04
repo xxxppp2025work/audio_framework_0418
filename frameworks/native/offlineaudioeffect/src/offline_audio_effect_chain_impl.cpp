@@ -77,6 +77,13 @@ int32_t OfflineAudioEffectChainImpl::SetParam(const std::vector<uint8_t> &param)
     return offlineStreamInClient_->SetParamOfflineEffectChain(param);
 }
 
+int32_t OfflineAudioEffectChainImpl::GetParam(std::vector<uint8_t> &param)
+{
+    std::lock_guard<std::mutex> lock(streamClientMutex_);
+    CHECK_AND_RETURN_RET_LOG(offlineStreamInClient_, ERR_ILLEGAL_STATE, "offline stream is null!");
+    return offlineStreamInClient_->GetParamOfflineEffectChain(param);
+}
+
 int32_t OfflineAudioEffectChainImpl::GetEffectBufferSize(uint32_t &inBufferSize, uint32_t &outBufferSize)
 {
     std::lock_guard<std::mutex> lock(streamClientMutex_);
