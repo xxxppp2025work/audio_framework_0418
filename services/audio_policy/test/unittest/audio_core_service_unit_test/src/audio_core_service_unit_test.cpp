@@ -24,6 +24,7 @@
 #include "audio_core_config_manager.h"
 #include "audio_select_interface_service.h"
 #include "audio_router_infra.h"
+#include "audio_router_select_strategy.h"
 #include "i_hpae_manager.h"
 #include "audio_volume.h"
 using namespace testing::ext;
@@ -6100,7 +6101,6 @@ HWTEST_F(AudioCoreServiceUnitTest, PipeManagerPassThrough_001, TestSize.Level1)
     EXPECT_EQ(audioCoreService->GetFastFormat(), pipeManager->GetFastFormat());
     EXPECT_EQ(audioCoreService->IsSupportInnerCaptureOffload(), pipeManager->IsSupportInnerCaptureOffload());
     EXPECT_EQ(audioCoreService->GetMaxRendererInstances(), pipeManager->GetMaxRendererInstances());
-    EXPECT_EQ(audioCoreService->GetEnhancedRoutingSupported(), pipeManager->GetEnhancedRoutingSupported());
 
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> coreDeviceClassInfo = {};
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> pipeDeviceClassInfo = {};
@@ -6984,6 +6984,18 @@ HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_002, TestSize.Level1)
     EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId));
 
     pipeManager->RemoveSwitchStream(originalSessionId);
+}
+
+/**
+ * @tc.name  : GetEnhancedRoutingSupported_001
+ * @tc.number: GetEnhancedRoutingSupported_001
+ * @tc.desc  : Verify AudioSelectInterfaceService forwards enhanced routing support from strategy layer.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, GetEnhancedRoutingSupported_001, TestSize.Level1)
+{
+    bool supported = AudioSelectInterfaceService::GetInstance().GetEnhancedRoutingSupported();
+    EXPECT_EQ(supported, AudioRouterSelectStrategy::GetInstance().GetEnhancedRoutingSupported());
+    EXPECT_EQ(GetServerPtr()->coreService_->GetEnhancedRoutingSupported(), supported);
 }
 } // namespace AudioStandard
 } // namespace OHOS
