@@ -196,15 +196,6 @@ struct SingleExpandablePanel {
       sampleRates: device.sampleRates,
       channelCounts: device.channelCounts,
       channelMasks: device.channelMasks,
-      ...(device.dmDeviceType !== undefined ? { dmDeviceType: device.dmDeviceType } : {}),
-      ...(device.model !== undefined ? { model: device.model } : {}),
-      ...(device.dmDeviceInfo !== undefined ? { dmDeviceInfo: device.dmDeviceInfo } : {}),
-      ...(device.encodingTypes !== undefined ? { encodingTypes: device.encodingTypes } : {}),
-      ...(device.spatializationSupported !== undefined ?
-        { spatializationSupported: device.spatializationSupported } : {}),
-      ...(device.highQualityRecordingSupported !== undefined ?
-        { highQualityRecordingSupported: device.highQualityRecordingSupported } : {}),
-      ...(device.capabilities !== undefined ? { capabilities: device.capabilities } : {}),
     };
   }
 
