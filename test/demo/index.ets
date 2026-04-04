@@ -4,102 +4,10 @@ import { BusinessError } from '@kit.BasicServicesKit';
 interface NoiseReductionModeMenuItem {
   title: string;
   description: string;
-  value: number;
-}
-
-interface LiveCapturerController {
-  start(): Promise<void>;
-  stop(): Promise<void>;
-  release(): Promise<void>;
-}
-
-interface LiveCapturerStreamInfo {
-  samplingRate: number;
-  channels: number;
-  sampleFormat: number;
-  encodingType: number;
-}
-
-interface LiveCapturerInfo {
-  source: number;
-  capturerFlags: number;
-}
-
-interface PreferredInputDeviceInfo {
-  deviceRole: number;
-  networkId: string;
-}
-
-interface LiveCapturerOptions {
-  streamInfo: LiveCapturerStreamInfo;
-  capturerInfo: LiveCapturerInfo;
-  preferredInputDevice: PreferredInputDeviceInfo;
-}
-
-interface AudioStreamCapabilityInfo {
-  samplingRate: number;
-  encoding: number;
-  format: number;
-  channels: number;
-  channelLayout: number;
-}
-
-interface DeviceDescriptorSnapshot {
-  readonly deviceRole: number;
-  readonly deviceType: number;
-  readonly id: number;
-  readonly displayName?: string;
-  readonly name: string;
-  readonly address: string;
-  readonly networkId: string;
-  readonly dmDeviceType: number;
-  readonly model?: string;
-  readonly interruptGroupId: number;
-  readonly volumeGroupId: number;
-  readonly dmDeviceInfo?: string;
-  readonly sampleRates: number[];
-  readonly channelCounts: number[];
-  readonly channelMasks: number[];
-  readonly channelIndexMasks: number[];
-  readonly encodingTypes: number[];
-  readonly spatializationSupported?: boolean;
-  readonly highQualityRecordingSupported?: boolean;
-  readonly capabilities?: AudioStreamCapabilityInfo[];
-}
-
-interface AudioDeviceDescriptorForApi {
-  deviceRole: number;
-  deviceType: number;
-  id: number;
-  displayName: string;
-  name: string;
-  address: string;
-  networkId: string;
-  dmDeviceType: number;
-  model: string;
-  interruptGroupId: number;
-  volumeGroupId: number;
-  dmDeviceInfo: string;
-  sampleRates: number[];
-  channelCounts: number[];
-  channelMasks: number[];
-  channelIndexMasks: number[];
-  encodingTypes: number[];
-  spatializationSupported: boolean;
-  highQualityRecordingSupported: boolean;
-  capabilities: AudioStreamCapabilityInfo[];
-}
-
-interface CapturerChangeInfo {
-  readonly clientUid: number;
-  readonly streamId: number;
-  readonly capturerInfo: LiveCapturerInfo;
-  readonly deviceDescriptors: ReadonlyArray<DeviceDescriptorSnapshot>;
+  value: audio.NoiseReductionMode;
 }
 
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
-const LOCAL_NETWORK_ID: string = 'LocalDevice';
-const INPUT_DEVICE_ROLE: number = 1;
 
 @Entry
 @Component
@@ -107,13 +15,13 @@ struct SingleExpandablePanel {
   private audioManager = audio.getAudioManager();
   private streamManager = this.audioManager.getStreamManager();
   private effectManager = this.audioManager.getEffectManager();
-  private localLiveCapturer: LiveCapturerController | undefined = undefined;
-  private currentLiveInfo: CapturerChangeInfo | undefined = undefined;
+  private localLiveCapturer: audio.AudioCapturer | null | undefined = undefined;
+  private currentLiveInfo: Readonly<audio.AudioCapturerChangeInfo> | undefined = undefined;
 
   @State isPanelExpand: boolean = true;
   @State menuItems: NoiseReductionModeMenuItem[] = [
-    { title: 'Original', description: 'FIDELITY', value: 0 },
-    { title: 'Pure Vocals', description: 'PURE_VOCALS', value: 3 },
+    { title: 'Original', description: 'FIDELITY', value: audio.NoiseReductionMode.FIDELITY },
+    { title: 'Pure Vocals', description: 'PURE_VOCALS', value: audio.NoiseReductionMode.PURE_VOCALS },
   ];
   @State selectedMenu: number = 0;
   @State liveStatusText: string = 'Preparing LIVE capturer...';
@@ -146,24 +54,22 @@ struct SingleExpandablePanel {
     }
 
     try {
-      const capturerOptions: LiveCapturerOptions = {
-        streamInfo: {
+      const streamInfo: audio.AudioStreamInfo = {
           samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_48000,
           channels: audio.AudioChannel.CHANNEL_2,
           sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
           encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW
-        },
-        capturerInfo: {
+      };
+      const capturerInfo: audio.AudioCapturerInfo = {
           source: audio.SourceType.SOURCE_TYPE_LIVE,
           capturerFlags: 0
-        },
-        preferredInputDevice: {
-          deviceRole: INPUT_DEVICE_ROLE,
-          networkId: LOCAL_NETWORK_ID
-        }
+      };
+      const capturerOptions: audio.AudioCapturerOptions = {
+        streamInfo: streamInfo,
+        capturerInfo: capturerInfo
       };
 
-      this.localLiveCapturer = await audio.createAudioCapturer(capturerOptions) as LiveCapturerController;
+      this.localLiveCapturer = await audio.createAudioCapturer(capturerOptions);
       if (this.localLiveCapturer) {
         await this.localLiveCapturer.start();
       }
@@ -201,8 +107,9 @@ struct SingleExpandablePanel {
   private async refreshLiveInfo(): Promise<void> {
     try {
       await this.delay(200);
-      const infos = await this.streamManager.getCurrentAudioCapturerInfoArray() as CapturerChangeInfo[];
-      const liveInfo = (infos ?? []).find((item: CapturerChangeInfo) => item.capturerInfo.source === LIVE_SOURCE);
+      const infos: audio.AudioCapturerChangeInfoArray = await this.streamManager.getCurrentAudioCapturerInfoArray();
+      const liveInfo: Readonly<audio.AudioCapturerChangeInfo> | undefined =
+        infos.find((item: Readonly<audio.AudioCapturerChangeInfo>) => item.capturerInfo.source === LIVE_SOURCE);
       if (!liveInfo || !liveInfo.deviceDescriptors || liveInfo.deviceDescriptors.length === 0) {
         this.currentLiveInfo = undefined;
         this.liveStatusText = 'No LIVE capturer found';
@@ -228,13 +135,13 @@ struct SingleExpandablePanel {
     }
 
     try {
-      const device: AudioDeviceDescriptorForApi = this.toAudioDeviceDescriptor(
+      const device: audio.AudioDeviceDescriptor = this.toAudioDeviceDescriptor(
         this.currentLiveInfo.deviceDescriptors[0]
       );
-      const mode = await this.effectManager.getNoiseReductionMode(
+      const mode: audio.NoiseReductionMode = await this.effectManager.getNoiseReductionMode(
         this.currentLiveInfo.clientUid,
         device
-      ) as number;
+      );
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `Current mode: ${this.menuItems[this.selectedMenu].title}`;
       this.lastResultText = 'Last action: getNoiseReductionMode success';
@@ -251,7 +158,7 @@ struct SingleExpandablePanel {
 
     try {
       const item = this.menuItems[index];
-      const device: AudioDeviceDescriptorForApi = this.toAudioDeviceDescriptor(
+      const device: audio.AudioDeviceDescriptor = this.toAudioDeviceDescriptor(
         this.currentLiveInfo.deviceDescriptors[0]
       );
       await this.effectManager.setNoiseReductionMode(
@@ -275,7 +182,7 @@ struct SingleExpandablePanel {
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
   }
 
-  private toAudioDeviceDescriptor(device: DeviceDescriptorSnapshot): AudioDeviceDescriptorForApi {
+  private toAudioDeviceDescriptor(device: Readonly<audio.AudioDeviceDescriptor>): audio.AudioDeviceDescriptor {
     return {
       deviceRole: device.deviceRole,
       deviceType: device.deviceType,
@@ -284,19 +191,20 @@ struct SingleExpandablePanel {
       name: device.name,
       address: device.address,
       networkId: device.networkId,
-      dmDeviceType: device.dmDeviceType,
-      model: device.model ?? '',
       interruptGroupId: device.interruptGroupId,
       volumeGroupId: device.volumeGroupId,
-      dmDeviceInfo: device.dmDeviceInfo ?? '',
       sampleRates: device.sampleRates,
       channelCounts: device.channelCounts,
       channelMasks: device.channelMasks,
-      channelIndexMasks: device.channelIndexMasks,
-      encodingTypes: device.encodingTypes,
-      spatializationSupported: device.spatializationSupported ?? false,
-      highQualityRecordingSupported: device.highQualityRecordingSupported ?? false,
-      capabilities: device.capabilities ?? [],
+      ...(device.dmDeviceType !== undefined ? { dmDeviceType: device.dmDeviceType } : {}),
+      ...(device.model !== undefined ? { model: device.model } : {}),
+      ...(device.dmDeviceInfo !== undefined ? { dmDeviceInfo: device.dmDeviceInfo } : {}),
+      ...(device.encodingTypes !== undefined ? { encodingTypes: device.encodingTypes } : {}),
+      ...(device.spatializationSupported !== undefined ?
+        { spatializationSupported: device.spatializationSupported } : {}),
+      ...(device.highQualityRecordingSupported !== undefined ?
+        { highQualityRecordingSupported: device.highQualityRecordingSupported } : {}),
+      ...(device.capabilities !== undefined ? { capabilities: device.capabilities } : {}),
     };
   }
 
