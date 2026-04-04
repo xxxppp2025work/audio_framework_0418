@@ -10,6 +10,7 @@ interface NoiseReductionModeMenuItem {
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
 const NR_MODE_FIDELITY: audio.NoiseReductionMode = 0 as audio.NoiseReductionMode;
 const NR_MODE_PURE_VOCALS: audio.NoiseReductionMode = 1 as audio.NoiseReductionMode;
+const LOG_TAG: string = 'zyy';
 
 @Entry
 @Component
@@ -77,6 +78,9 @@ struct SingleExpandablePanel {
       }
       this.localLiveRunning = true;
       this.lastResultText = '最近操作：本地直播录音流已启动';
+      console.info(
+        `${LOG_TAG} startSelfLive success, source=${audio.SourceType.SOURCE_TYPE_LIVE}, running=${this.localLiveRunning}`
+      );
     } catch (error) {
       this.localLiveCapturer = undefined;
       this.localLiveRunning = false;
@@ -125,6 +129,10 @@ struct SingleExpandablePanel {
       this.liveStatusText =
         `已发现直播录音流，uid=${liveInfo.clientUid}，streamId=${liveInfo.streamId}，` +
         `设备=${device.displayName ?? device.name ?? '未知设备'}`;
+      console.info(
+        `${LOG_TAG} refreshLiveInfo success, uid=${liveInfo.clientUid}, streamId=${liveInfo.streamId}, ` +
+        `device=${device.displayName ?? device.name ?? '未知设备'}`
+      );
       await this.loadCurrentMode();
     } catch (error) {
       this.handleError('refreshLiveInfo', error);
@@ -144,6 +152,10 @@ struct SingleExpandablePanel {
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `当前档位：${this.menuItems[this.selectedMenu].title}`;
       this.lastResultText = '最近操作：查询降噪档位成功';
+      console.info(
+        `${LOG_TAG} getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
+        `mode=${mode}, title=${this.menuItems[this.selectedMenu].title}`
+      );
     } catch (error) {
       this.handleError('getNoiseReductionMode', error);
     }
@@ -165,6 +177,10 @@ struct SingleExpandablePanel {
       this.selectedMenu = index;
       this.currentModeText = `当前档位：${item.title}`;
       this.lastResultText = `最近操作：设置${item.title}成功`;
+      console.info(
+        `${LOG_TAG} setNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
+        `mode=${item.value}, title=${item.title}`
+      );
     } catch (error) {
       this.handleError('setNoiseReductionMode', error);
     }
