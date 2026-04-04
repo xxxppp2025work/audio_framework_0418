@@ -29,6 +29,7 @@
 #include "background_task_subscriber.h"
 #include "background_task_mgr_helper.h"
 #include "media_monitor_manager.h"
+#include "audio_performance_monitor.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -103,6 +104,7 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
 void AudioBackgroundManager::NotifyAppStateChange(const int32_t uid, const int32_t pid, AppIsBackState state)
 {
     bool isBack = (state != STATE_FOREGROUND);
+    AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(pid, true);
     {
         std::lock_guard<std::mutex> lock(appStatesMapMutex_);
         if (state == STATE_END) {
@@ -282,7 +284,9 @@ void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppSt
     int32_t uid = 0;
     std::string appBundleName = "";
     appMgrClient_->GetBundleNameByPid(pid, appBundleName, uid);
-    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    if (!appBundleName.empty()) {
+        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    }
     appStatesMap_.insert(std::make_pair(pid, appState));
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,

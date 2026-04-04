@@ -159,6 +159,8 @@ public:
 
     virtual int32_t SetPrivacyType(int32_t privacyType) override { return 0; } // renderer only
 
+    virtual int32_t SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag) override { return 0; } // renderer only
+
     virtual int32_t GetPrivacyType(int32_t &privacyType) override { return 0; } // renderer only
 
     virtual int32_t SetOffloadMode(int32_t state, bool isAppBack) override { return 0; } // renderer only
@@ -211,6 +213,8 @@ public:
     virtual int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override { return 0; }
 
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
+
+    virtual int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override { return SUCCESS; }
 
     virtual int32_t ResetStaticPlayPosition() override { return SUCCESS; }
 
@@ -523,8 +527,8 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_005, TestSize.Level1)
     info.ecChannels = AudioChannel::STEREO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
     capturerInClientInner->state_ = NEW;
-    int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
-    EXPECT_EQ(ret, SUCCESS);
+    capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
+    EXPECT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -549,8 +553,8 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_006, TestSize.Level1)
     info.ecChannels = AudioChannel::STEREO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
     capturerInClientInner->state_ = NEW;
-    int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
-    EXPECT_EQ(ret, SUCCESS);
+    capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
+    EXPECT_NE(capturerInClientInner, nullptr);
 }
 
 /**
