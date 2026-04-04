@@ -25,6 +25,8 @@ namespace OHOS {
 namespace AudioStandard {
 namespace {
 const int32_t APP_SELECT_INDEPENDENT = 1;
+constexpr const char *MULTI_STREAM_DEVICE_SUPPORT = "const.multimedia.audio.sys_multidevice_capability.enbale";
+const bool g_isEnhancedRoutingSupported = OHOS::system::GetBoolParameter(MULTI_STREAM_DEVICE_SUPPORT, false);
 }
 
 AudioDeviceEnhanceManager &AudioDeviceEnhanceManager::GetInstance()
@@ -41,6 +43,7 @@ int32_t AudioDeviceEnhanceManager::IsEnhancedRoutingSupported(bool &supported)
 
 int32_t AudioDeviceEnhanceManager::SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    CHECK_AND_RETURN_RET_LOG(!g_isEnhancedRoutingSupported, ERR_NOT_SUPPORTED, "unspport function");
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
     sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
     CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr, ERR_OPERATION_FAILED, "create renderer filter failed");
@@ -53,6 +56,7 @@ int32_t AudioDeviceEnhanceManager::SelectOutputDevice(const std::shared_ptr<Audi
 
 int32_t AudioDeviceEnhanceManager::SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    CHECK_AND_RETURN_RET_LOG(!g_isEnhancedRoutingSupported, ERR_NOT_SUPPORTED, "unspport function");
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
     sptr<AudioCapturerFilter> audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
     CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERR_OPERATION_FAILED, "create capturer filter failed");
@@ -65,6 +69,7 @@ int32_t AudioDeviceEnhanceManager::SelectInputDevice(const std::shared_ptr<Audio
 int32_t AudioDeviceEnhanceManager::SelectOutputDeviceForAudioRenderer(
     std::shared_ptr<AudioRenderer> &renderer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
 {
+    CHECK_AND_RETURN_RET_LOG(!g_isEnhancedRoutingSupported, ERR_NOT_SUPPORTED, "unspport function");
     CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_INVALID_PARAM, "renderer is nullptr");
     return renderer->SelectOutputDevice(desc);
 }
@@ -72,6 +77,7 @@ int32_t AudioDeviceEnhanceManager::SelectOutputDeviceForAudioRenderer(
 int32_t AudioDeviceEnhanceManager::SelectInputDeviceForAudioCapturer(
     std::shared_ptr<AudioCapturer> &capturer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
 {
+    CHECK_AND_RETURN_RET_LOG(!g_isEnhancedRoutingSupported, ERR_NOT_SUPPORTED, "unspport function");
     CHECK_AND_RETURN_RET_LOG(capturer != nullptr, ERR_INVALID_PARAM, "capturer is nullptr");
     return capturer->SelectInputDevice(desc);
 }

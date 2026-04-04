@@ -406,7 +406,7 @@ bool AudioCoreService::IsSupportInnerCaptureOffload()
 
 bool AudioCoreService::GetEnhancedRoutingSupported()
 {
-    return pipeManager_->GetEnhancedRoutingSupported();
+    return AudioSelectInterfaceService::GetInstance().GetEnhancedRoutingSupported();
 }
 
 int32_t AudioCoreService::GetMaxRendererInstances()
