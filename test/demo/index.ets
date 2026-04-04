@@ -1,5 +1,7 @@
 import audio from '@ohos.multimedia.audio';
+import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { common } from '@kit.AbilityKit';
 
 interface NoiseReductionModeMenuItem {
   title: string;
@@ -18,6 +20,7 @@ struct SingleExpandablePanel {
   private audioManager = audio.getAudioManager();
   private streamManager = this.audioManager.getStreamManager();
   private effectManager = this.audioManager.getEffectManager();
+  private atManager = abilityAccessCtrl.createAtManager();
   private localLiveCapturer: audio.AudioCapturer | null | undefined = undefined;
   private currentLiveInfo: Readonly<audio.AudioCapturerChangeInfo> | undefined = undefined;
 
@@ -41,8 +44,28 @@ struct SingleExpandablePanel {
   }
 
   private async initPage(): Promise<void> {
+    const granted: boolean = await this.requestMicrophonePermission();
+    if (!granted) {
+      this.liveStatusText = '麦克风权限未授权';
+      this.currentModeText = '当前档位：未知';
+      this.lastResultText = '最近操作：请先授予麦克风权限';
+      console.info(`${LOG_TAG} requestMicrophonePermission denied`);
+      return;
+    }
     await this.startSelfLive();
     await this.refreshLiveInfo();
+  }
+
+  private async requestMicrophonePermission(): Promise<boolean> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      const data = await this.atManager.requestPermissionsFromUser(context, ['ohos.permission.MICROPHONE']);
+      console.info(`${LOG_TAG} requestMicrophonePermission result=${JSON.stringify(data)}`);
+      return data.authResults.length > 0 && data.authResults[0] === 0;
+    } catch (error) {
+      this.handleError('requestMicrophonePermission', error);
+      return false;
+    }
   }
 
   private delay(ms: number): Promise<void> {
