@@ -36,11 +36,42 @@ interface LiveCapturerOptions {
   preferredInputDevice: PreferredInputDeviceInfo;
 }
 
-interface DeviceDescriptorInfo {
+interface AudioStreamCapabilityInfo {
+  samplingRate: number;
+  encoding: number;
+  format: number;
+  channels: number;
+  channelLayout: number;
+}
+
+interface DeviceDescriptorSnapshot {
+  readonly deviceRole: number;
+  readonly deviceType: number;
+  readonly id: number;
+  readonly displayName?: string;
+  readonly name: string;
+  readonly address: string;
+  readonly networkId: string;
+  readonly dmDeviceType: number;
+  readonly model?: string;
+  readonly interruptGroupId: number;
+  readonly volumeGroupId: number;
+  readonly dmDeviceInfo?: string;
+  readonly sampleRates: number[];
+  readonly channelCounts: number[];
+  readonly channelMasks: number[];
+  readonly channelIndexMasks: number[];
+  readonly encodingTypes: number[];
+  readonly spatializationSupported?: boolean;
+  readonly highQualityRecordingSupported?: boolean;
+  readonly capabilities?: AudioStreamCapabilityInfo[];
+}
+
+interface AudioDeviceDescriptorForApi {
   deviceRole: number;
   deviceType: number;
   id: number;
-  displayName?: string;
+  displayName: string;
   name: string;
   address: string;
   networkId: string;
@@ -49,21 +80,21 @@ interface DeviceDescriptorInfo {
   interruptGroupId: number;
   volumeGroupId: number;
   dmDeviceInfo: string;
-  sampleRates?: number[];
-  channelCounts?: number[];
-  channelMasks?: number[];
-  channelIndexMasks?: number[];
-  encodingTypes?: number[];
-  spatializationSupported?: boolean;
-  highQualityRecordingSupported?: boolean;
-  capabilities?: Object[];
+  sampleRates: number[];
+  channelCounts: number[];
+  channelMasks: number[];
+  channelIndexMasks: number[];
+  encodingTypes: number[];
+  spatializationSupported: boolean;
+  highQualityRecordingSupported: boolean;
+  capabilities: AudioStreamCapabilityInfo[];
 }
 
 interface CapturerChangeInfo {
-  clientUid: number;
-  streamId: number;
-  capturerInfo: LiveCapturerInfo;
-  deviceDescriptors: DeviceDescriptorInfo[];
+  readonly clientUid: number;
+  readonly streamId: number;
+  readonly capturerInfo: LiveCapturerInfo;
+  readonly deviceDescriptors: ReadonlyArray<DeviceDescriptorSnapshot>;
 }
 
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
@@ -197,9 +228,12 @@ struct SingleExpandablePanel {
     }
 
     try {
+      const device: AudioDeviceDescriptorForApi = this.toAudioDeviceDescriptor(
+        this.currentLiveInfo.deviceDescriptors[0]
+      );
       const mode = await this.effectManager.getNoiseReductionMode(
         this.currentLiveInfo.clientUid,
-        this.currentLiveInfo.deviceDescriptors[0]
+        device
       ) as number;
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `Current mode: ${this.menuItems[this.selectedMenu].title}`;
@@ -217,9 +251,12 @@ struct SingleExpandablePanel {
 
     try {
       const item = this.menuItems[index];
+      const device: AudioDeviceDescriptorForApi = this.toAudioDeviceDescriptor(
+        this.currentLiveInfo.deviceDescriptors[0]
+      );
       await this.effectManager.setNoiseReductionMode(
         this.currentLiveInfo.clientUid,
-        this.currentLiveInfo.deviceDescriptors[0],
+        device,
         item.value
       );
       this.selectedMenu = index;
@@ -236,6 +273,31 @@ struct SingleExpandablePanel {
     const message = businessError?.message ?? 'unknown';
     this.lastResultText = `Last action: ${scene} failed, code=${code}`;
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
+  }
+
+  private toAudioDeviceDescriptor(device: DeviceDescriptorSnapshot): AudioDeviceDescriptorForApi {
+    return {
+      deviceRole: device.deviceRole,
+      deviceType: device.deviceType,
+      id: device.id,
+      displayName: device.displayName ?? '',
+      name: device.name,
+      address: device.address,
+      networkId: device.networkId,
+      dmDeviceType: device.dmDeviceType,
+      model: device.model ?? '',
+      interruptGroupId: device.interruptGroupId,
+      volumeGroupId: device.volumeGroupId,
+      dmDeviceInfo: device.dmDeviceInfo ?? '',
+      sampleRates: device.sampleRates,
+      channelCounts: device.channelCounts,
+      channelMasks: device.channelMasks,
+      channelIndexMasks: device.channelIndexMasks,
+      encodingTypes: device.encodingTypes,
+      spatializationSupported: device.spatializationSupported ?? false,
+      highQualityRecordingSupported: device.highQualityRecordingSupported ?? false,
+      capabilities: device.capabilities ?? [],
+    };
   }
 
   @Builder
