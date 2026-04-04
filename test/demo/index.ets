@@ -22,13 +22,13 @@ struct SingleExpandablePanel {
 
   @State isPanelExpand: boolean = true;
   @State menuItems: NoiseReductionModeMenuItem[] = [
-    { title: 'Original', description: 'FIDELITY', value: NR_MODE_FIDELITY },
-    { title: 'Pure Vocals', description: 'PURE_VOCALS', value: NR_MODE_PURE_VOCALS },
+    { title: '原声', description: '保真模式', value: NR_MODE_FIDELITY },
+    { title: '纯净人声', description: '人声增强模式', value: NR_MODE_PURE_VOCALS },
   ];
   @State selectedMenu: number = 0;
-  @State liveStatusText: string = 'Preparing LIVE capturer...';
-  @State currentModeText: string = 'Current mode: Unknown';
-  @State lastResultText: string = 'Last action: none';
+  @State liveStatusText: string = '正在准备直播录音流...';
+  @State currentModeText: string = '当前档位：未知';
+  @State lastResultText: string = '最近操作：无';
   @State localLiveRunning: boolean = false;
 
   aboutToAppear(): void {
@@ -76,7 +76,7 @@ struct SingleExpandablePanel {
         await this.localLiveCapturer.start();
       }
       this.localLiveRunning = true;
-      this.lastResultText = 'Last action: local LIVE capturer started';
+      this.lastResultText = '最近操作：本地直播录音流已启动';
     } catch (error) {
       this.localLiveCapturer = undefined;
       this.localLiveRunning = false;
@@ -114,17 +114,17 @@ struct SingleExpandablePanel {
         infos.find((item: Readonly<audio.AudioCapturerChangeInfo>) => item.capturerInfo.source === LIVE_SOURCE);
       if (!liveInfo || !liveInfo.deviceDescriptors || liveInfo.deviceDescriptors.length === 0) {
         this.currentLiveInfo = undefined;
-        this.liveStatusText = 'No LIVE capturer found';
-        this.currentModeText = 'Current mode: Unknown';
-        this.lastResultText = 'Last action: please start a LIVE stream first';
+        this.liveStatusText = '未发现直播录音流';
+        this.currentModeText = '当前档位：未知';
+        this.lastResultText = '最近操作：请先启动直播录音流';
         return;
       }
 
       this.currentLiveInfo = liveInfo;
       const device = liveInfo.deviceDescriptors[0];
       this.liveStatusText =
-        `LIVE stream found, uid=${liveInfo.clientUid}, streamId=${liveInfo.streamId}, ` +
-        `device=${device.displayName ?? device.name ?? 'unknown'}`;
+        `已发现直播录音流，uid=${liveInfo.clientUid}，streamId=${liveInfo.streamId}，` +
+        `设备=${device.displayName ?? device.name ?? '未知设备'}`;
       await this.loadCurrentMode();
     } catch (error) {
       this.handleError('refreshLiveInfo', error);
@@ -137,16 +137,13 @@ struct SingleExpandablePanel {
     }
 
     try {
-      const device: audio.AudioDeviceDescriptor = this.toAudioDeviceDescriptor(
-        this.currentLiveInfo.deviceDescriptors[0]
-      );
       const mode: audio.NoiseReductionMode = await this.effectManager.getNoiseReductionMode(
         this.currentLiveInfo.clientUid,
-        device
+        this.currentLiveInfo.deviceDescriptors[0]
       );
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
-      this.currentModeText = `Current mode: ${this.menuItems[this.selectedMenu].title}`;
-      this.lastResultText = 'Last action: getNoiseReductionMode success';
+      this.currentModeText = `当前档位：${this.menuItems[this.selectedMenu].title}`;
+      this.lastResultText = '最近操作：查询降噪档位成功';
     } catch (error) {
       this.handleError('getNoiseReductionMode', error);
     }
@@ -154,23 +151,20 @@ struct SingleExpandablePanel {
 
   private async applyMode(index: number): Promise<void> {
     if (!this.currentLiveInfo) {
-      this.lastResultText = 'Last action: no LIVE capturer found';
+      this.lastResultText = '最近操作：未发现直播录音流';
       return;
     }
 
     try {
       const item = this.menuItems[index];
-      const device: audio.AudioDeviceDescriptor = this.toAudioDeviceDescriptor(
-        this.currentLiveInfo.deviceDescriptors[0]
-      );
       await this.effectManager.setNoiseReductionMode(
         this.currentLiveInfo.clientUid,
-        device,
+        this.currentLiveInfo.deviceDescriptors[0],
         item.value
       );
       this.selectedMenu = index;
-      this.currentModeText = `Current mode: ${item.title}`;
-      this.lastResultText = `Last action: setNoiseReductionMode(${item.description}) success`;
+      this.currentModeText = `当前档位：${item.title}`;
+      this.lastResultText = `最近操作：设置${item.title}成功`;
     } catch (error) {
       this.handleError('setNoiseReductionMode', error);
     }
@@ -179,38 +173,21 @@ struct SingleExpandablePanel {
   private handleError(scene: string, error: Object): void {
     const businessError = error as BusinessError;
     const code = businessError?.code ?? -1;
-    const message = businessError?.message ?? 'unknown';
-    this.lastResultText = `Last action: ${scene} failed, code=${code}`;
+    const message = businessError?.message ?? '未知错误';
+    this.lastResultText = `最近操作：${scene}失败，错误码=${code}`;
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
-  }
-
-  private toAudioDeviceDescriptor(device: Readonly<audio.AudioDeviceDescriptor>): audio.AudioDeviceDescriptor {
-    return {
-      deviceRole: device.deviceRole,
-      deviceType: device.deviceType,
-      id: device.id,
-      displayName: device.displayName ?? '',
-      name: device.name,
-      address: device.address,
-      networkId: device.networkId,
-      interruptGroupId: device.interruptGroupId,
-      volumeGroupId: device.volumeGroupId,
-      sampleRates: device.sampleRates,
-      channelCounts: device.channelCounts,
-      channelMasks: device.channelMasks,
-    };
   }
 
   @Builder
   private buildHeader() {
     Row() {
-      Text('Noise Reduction Validation')
+      Text('降噪验证页面')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor(Color.Black)
         .layoutWeight(1)
 
-      Button(this.isPanelExpand ? 'Collapse' : 'Expand')
+      Button(this.isPanelExpand ? '收起' : '展开')
         .height(32)
         .onClick(() => {
           this.isPanelExpand = !this.isPanelExpand;
@@ -230,7 +207,7 @@ struct SingleExpandablePanel {
         .fontColor(Color.Black)
         .width('100%')
 
-      Text(`Local LIVE running: ${this.localLiveRunning}`)
+      Text(`本地直播录音流状态：${this.localLiveRunning ? '运行中' : '未运行'}`)
         .fontSize(14)
         .fontColor(Color.Black)
         .width('100%')
@@ -247,13 +224,13 @@ struct SingleExpandablePanel {
         .width('100%')
 
       Row({ space: 8 }) {
-        Button('Refresh LIVE Info')
+        Button('刷新直播流信息')
           .layoutWeight(1)
           .onClick(async () => {
             await this.refreshLiveInfo();
           })
 
-        Button(this.localLiveRunning ? 'Restart LIVE' : 'Start LIVE')
+        Button(this.localLiveRunning ? '重启直播流' : '启动直播流')
           .layoutWeight(1)
           .onClick(async () => {
             await this.stopSelfLive();
@@ -285,7 +262,7 @@ struct SingleExpandablePanel {
       .layoutWeight(1)
 
       if (this.selectedMenu === index) {
-        Text('OK')
+        Text('已选')
           .fontSize(18)
           .fontColor('#0A59F7')
       }
