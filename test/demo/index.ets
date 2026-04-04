@@ -8,6 +8,8 @@ interface NoiseReductionModeMenuItem {
 }
 
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
+const NR_MODE_FIDELITY: audio.NoiseReductionMode = 0 as audio.NoiseReductionMode;
+const NR_MODE_PURE_VOCALS: audio.NoiseReductionMode = 1 as audio.NoiseReductionMode;
 
 @Entry
 @Component
@@ -20,8 +22,8 @@ struct SingleExpandablePanel {
 
   @State isPanelExpand: boolean = true;
   @State menuItems: NoiseReductionModeMenuItem[] = [
-    { title: 'Original', description: 'FIDELITY', value: audio.NoiseReductionMode.FIDELITY },
-    { title: 'Pure Vocals', description: 'PURE_VOCALS', value: audio.NoiseReductionMode.PURE_VOCALS },
+    { title: 'Original', description: 'FIDELITY', value: NR_MODE_FIDELITY },
+    { title: 'Pure Vocals', description: 'PURE_VOCALS', value: NR_MODE_PURE_VOCALS },
   ];
   @State selectedMenu: number = 0;
   @State liveStatusText: string = 'Preparing LIVE capturer...';
