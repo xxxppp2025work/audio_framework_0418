@@ -7,6 +7,47 @@ interface NoiseReductionModeMenuItem {
   value: number;
 }
 
+interface LiveCapturerController {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  release(): Promise<void>;
+}
+
+interface LiveCapturerStreamInfo {
+  samplingRate: number;
+  channels: number;
+  sampleFormat: number;
+  encodingType: number;
+}
+
+interface LiveCapturerInfo {
+  source: number;
+  capturerFlags: number;
+}
+
+interface PreferredInputDeviceInfo {
+  deviceRole: number;
+  networkId: string;
+}
+
+interface LiveCapturerOptions {
+  streamInfo: LiveCapturerStreamInfo;
+  capturerInfo: LiveCapturerInfo;
+  preferredInputDevice: PreferredInputDeviceInfo;
+}
+
+interface DeviceDescriptorInfo {
+  displayName?: string;
+  name?: string;
+}
+
+interface CapturerChangeInfo {
+  clientUid: number;
+  streamId: number;
+  capturerInfo: LiveCapturerInfo;
+  deviceDescriptors: DeviceDescriptorInfo[];
+}
+
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
 const LOCAL_NETWORK_ID: string = 'LocalDevice';
 const INPUT_DEVICE_ROLE: number = 1;
@@ -17,8 +58,8 @@ struct SingleExpandablePanel {
   private audioManager = audio.getAudioManager();
   private streamManager = this.audioManager.getStreamManager();
   private effectManager = this.audioManager.getEffectManager();
-  private localLiveCapturer: any = undefined;
-  private currentLiveInfo: any = undefined;
+  private localLiveCapturer: LiveCapturerController | undefined = undefined;
+  private currentLiveInfo: CapturerChangeInfo | undefined = undefined;
 
   @State isPanelExpand: boolean = true;
   @State menuItems: NoiseReductionModeMenuItem[] = [
@@ -32,11 +73,11 @@ struct SingleExpandablePanel {
   @State localLiveRunning: boolean = false;
 
   aboutToAppear(): void {
-    this.initPage();
+    void this.initPage();
   }
 
   aboutToDisappear(): void {
-    this.stopSelfLive();
+    void this.stopSelfLive();
   }
 
   private async initPage(): Promise<void> {
@@ -56,7 +97,7 @@ struct SingleExpandablePanel {
     }
 
     try {
-      const capturerOptions = {
+      const capturerOptions: LiveCapturerOptions = {
         streamInfo: {
           samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_48000,
           channels: audio.AudioChannel.CHANNEL_2,
@@ -73,8 +114,8 @@ struct SingleExpandablePanel {
         }
       };
 
-      this.localLiveCapturer = await audio.createAudioCapturer(capturerOptions);
-      if (typeof this.localLiveCapturer.start === 'function') {
+      this.localLiveCapturer = await audio.createAudioCapturer(capturerOptions) as LiveCapturerController;
+      if (this.localLiveCapturer) {
         await this.localLiveCapturer.start();
       }
       this.localLiveRunning = true;
@@ -93,17 +134,13 @@ struct SingleExpandablePanel {
     }
 
     try {
-      if (typeof this.localLiveCapturer.stop === 'function') {
-        await this.localLiveCapturer.stop();
-      }
+      await this.localLiveCapturer.stop();
     } catch (error) {
       this.handleError('stopSelfLive.stop', error);
     }
 
     try {
-      if (typeof this.localLiveCapturer.release === 'function') {
-        await this.localLiveCapturer.release();
-      }
+      await this.localLiveCapturer.release();
     } catch (error) {
       this.handleError('stopSelfLive.release', error);
     }
@@ -115,8 +152,8 @@ struct SingleExpandablePanel {
   private async refreshLiveInfo(): Promise<void> {
     try {
       await this.delay(200);
-      const infos = await this.streamManager.getCurrentAudioCapturerInfoArray() as any[];
-      const liveInfo = (infos ?? []).find((item: any) => item?.capturerInfo?.source === LIVE_SOURCE);
+      const infos = await this.streamManager.getCurrentAudioCapturerInfoArray() as CapturerChangeInfo[];
+      const liveInfo = (infos ?? []).find((item: CapturerChangeInfo) => item.capturerInfo.source === LIVE_SOURCE);
       if (!liveInfo || !liveInfo.deviceDescriptors || liveInfo.deviceDescriptors.length === 0) {
         this.currentLiveInfo = undefined;
         this.liveStatusText = 'No LIVE capturer found';
