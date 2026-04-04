@@ -77,6 +77,7 @@ private:
         napi_env env_;
         AudioDeviceDescriptor deviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
         AudioStreamDeviceChangeReason reason_;
+        std::string callbackName = "unknown";
         AudioDeviceDescriptor preDeviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
     };
 
