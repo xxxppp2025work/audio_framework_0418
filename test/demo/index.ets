@@ -37,8 +37,26 @@ interface LiveCapturerOptions {
 }
 
 interface DeviceDescriptorInfo {
+  deviceRole: number;
+  deviceType: number;
+  id: number;
   displayName?: string;
-  name?: string;
+  name: string;
+  address: string;
+  networkId: string;
+  dmDeviceType: number;
+  model: string;
+  interruptGroupId: number;
+  volumeGroupId: number;
+  dmDeviceInfo: string;
+  sampleRates?: number[];
+  channelCounts?: number[];
+  channelMasks?: number[];
+  channelIndexMasks?: number[];
+  encodingTypes?: number[];
+  spatializationSupported?: boolean;
+  highQualityRecordingSupported?: boolean;
+  capabilities?: Object[];
 }
 
 interface CapturerChangeInfo {
