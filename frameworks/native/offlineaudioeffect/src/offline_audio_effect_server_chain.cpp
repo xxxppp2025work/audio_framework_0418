@@ -183,6 +183,7 @@ int32_t OfflineAudioEffectServerChain::SetConfig(AudioStreamInfo inInfo, AudioSt
 
     offlineConfig_.inputCfg = {inInfo.samplingRate, inInfo.channels, inInfo.format};
     offlineConfig_.outputCfg = {outInfo.samplingRate, outInfo.channels, outInfo.format};
+    savedEncodingType_ = inInfo.encoding;
 
     int8_t output[MAX_REPLY_LEN] = {0};
     uint32_t replyLen = MAX_REPLY_LEN;
@@ -212,6 +213,22 @@ int32_t OfflineAudioEffectServerChain::SetParam(const std::vector<uint8_t> &para
         reinterpret_cast<int8_t *>(myParam.data()), myParam.size(), output, &replyLen);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
         "%{public}s effect COMMAND_SET_PARAM failed, errCode is %{public}d", chainName_.c_str(), ret);
+    return SUCCESS;
+}
+
+int32_t OfflineAudioEffectServerChain::GetParam(std::vector<uint8_t> &param)
+{
+    int8_t input[MAX_CMD_LEN] = {0};
+    int8_t output[PARAM_MAX_SIZE] = {0};
+    uint32_t replyLen = PARAM_MAX_SIZE;
+    CHECK_AND_RETURN_RET_LOG(controller_, ERROR, "get param failed, controller is nullptr");
+    int32_t ret = controller_->SendCommand(controller_, AUDIO_EFFECT_COMMAND_GET_PARAM,
+        input, MAX_CMD_LEN, output, &replyLen);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
+        "%{public}s effect COMMAND_GET_PARAM failed, errCode is %{public}d", chainName_.c_str(), ret);
+    CHECK_AND_RETURN_RET_LOG(replyLen > 0 && replyLen <= PARAM_MAX_SIZE, ERROR,
+        "get param failed, invalid replyLen %{public}u", replyLen);
+    param.assign(output, output + replyLen);
     return SUCCESS;
 }
 
@@ -265,8 +282,9 @@ int32_t OfflineAudioEffectServerChain::Process(uint32_t inSize, uint32_t outSize
     struct AudioEffectBuffer input;
     struct AudioEffectBuffer output;
 
-    input = {static_cast<int32_t>(inSize) / GetFormatByteSize(offlineConfig_.inputCfg.format),
-        GetFormatByteSize(offlineConfig_.inputCfg.format),
+    int32_t frameCount = (savedEncodingType_ == ENCODING_METADATA) ?
+        0 : static_cast<int32_t>(inSize) / GetFormatByteSize(offlineConfig_.inputCfg.format);
+    input = {frameCount, GetFormatByteSize(offlineConfig_.inputCfg.format),
         reinterpret_cast<int8_t *>(serverBufferIn_->GetBase()), static_cast<int32_t>(inSize)};
     output = {};
 
