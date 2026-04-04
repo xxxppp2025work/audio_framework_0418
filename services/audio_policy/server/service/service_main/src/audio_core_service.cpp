@@ -406,7 +406,7 @@ bool AudioCoreService::IsSupportInnerCaptureOffload()
 
 bool AudioCoreService::GetEnhancedRoutingSupported()
 {
-    return pipeManager_->GetEnhancedRoutingSupported();
+    return AudioSelectInterfaceService::GetInstance().GetEnhancedRoutingSupported();
 }
 
 int32_t AudioCoreService::GetMaxRendererInstances()
@@ -609,6 +609,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
 void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     RecordSelectDevice(ParsePreferredInputDeviceHistory(streamDesc));
+    CHECK_AND_RETURN_LOG(PermissionUtil::VerifySystemPermission(),
+        "set preferred input device denied: no system permission");
     AudioSelectInterfaceService::GetInstance().SetPreferredInputDeviceIfValid(streamDesc);
 }
 
@@ -1706,6 +1708,13 @@ void AudioCoreService::RecordSelectDevice(const std::string &selectHistory)
     return;
 }
 
+bool AudioCoreService::IsEnhancedRoutingAvailableForSelectMode(int32_t audioDeviceSelectMode)
+{
+    bool isAppMode = audioDeviceSelectMode == SELECT_STRATEGY_STREAM ||
+        audioDeviceSelectMode == SELECT_STRATEGY_INDEPENDENT;
+    return !isAppMode && !AudioSelectInterfaceService::GetInstance().GetEnhancedRoutingSupported();
+}
+
 int32_t AudioCoreService::SelectOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc, const int32_t audioDeviceSelectMode,
     const bool isNeedNotifyBt)
@@ -1717,6 +1726,9 @@ int32_t AudioCoreService::SelectOutputDevice(sptr<AudioRendererFilter> audioRend
             " type:" + std::to_string(selectedDesc[0]->deviceType_);
         RecordSelectDevice(selectHistory);
     }
+
+    // check select device for app and pc mode
+    CHECK_AND_RETURN_RET_LOG(IsEnhancedRoutingAvailableForSelectMode(audioDeviceSelectMode), ERROR, "not support");
 
     return AudioSelectInterfaceService::GetInstance().SelectOutputDevice(
         audioRendererFilter, selectedDesc, audioDeviceSelectMode, isNeedNotifyBt);
@@ -1748,8 +1760,9 @@ int32_t AudioCoreService::SelectInputDevice(sptr<AudioCapturerFilter> audioCaptu
             " type:" + std::to_string(selectedDesc[0]->deviceType_);
         RecordSelectDevice(selectHistory);
     }
-
-    return audioRecoveryDevice_.SelectInputDevice(audioCapturerFilter, selectedDesc);
+    // check select device for app and pc mode
+    CHECK_AND_RETURN_RET_LOG(IsEnhancedRoutingAvailableForSelectMode(audioDeviceSelectMode), ERROR, "not support");
+    return AudioSelectInterfaceService::GetInstance().SelectInputDevice(audioCapturerFilter, selectedDesc);
 }
 
 int32_t AudioCoreService::SelectInputDeviceByUid(const std::shared_ptr<AudioDeviceDescriptor> &selectedDesc,
