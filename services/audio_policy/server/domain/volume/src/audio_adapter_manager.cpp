@@ -831,11 +831,6 @@ void AudioAdapterManager::ResetOffloadSessionId(uint32_t sessionId)
 
 int32_t AudioAdapterManager::SetDoubleRingVolumeDb(const AudioStreamType &streamType, const int32_t &volumeLevel)
 {
-    AudioIOHandle ioHandle;
-    std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkPortName(DEVICE_TYPE_HEARING_AID);
-    bool result = AudioIOHandleMap::GetInstance().GetModuleIdByKey(sinkName, ioHandle);
-    CHECK_AND_RETURN_RET_LOG(result, ERROR, "GetModuleIdByKey failed for hearing aid");
-
     float volumeDb = 1.0f;
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
     if (useNonlinearAlgo_) {
@@ -844,6 +839,12 @@ int32_t AudioAdapterManager::SetDoubleRingVolumeDb(const AudioStreamType &stream
         volumeDb = CalculateVolumeDb(volumeLevel);
     }
     AUDIO_INFO_LOG("SetDoubleRingVolumeDb: %{public}d, %{public}f", volumeLevel, volumeDb);
+
+    AudioIOHandle ioHandle;
+    std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkPortName(desc->deviceType_);
+    bool result = AudioIOHandleMap::GetInstance().GetModuleIdByKey(sinkName, ioHandle);
+    CHECK_AND_RETURN_RET_LOG(result, ERROR, "GetModuleIdByKey failed for %{public}s", sinkName.c_str());
+
     auto audioVolume = AudioVolume::GetInstance();
     CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null");
     PipeVolume pipeVolume(ioHandle, streamType, volumeDb, volumeLevel, false);

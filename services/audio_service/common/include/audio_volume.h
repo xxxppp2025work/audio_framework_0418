@@ -109,14 +109,13 @@ private:
     float GetAppVolumeInternal(int32_t appUid, AudioVolumeMode mode);
     uint32_t GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t sessionId);
     void ConstructEnforcedToneVolumeValues(VolumeValues *volumes);
-    void GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
-        VolumeValues *volumes);
+    void GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, uint32_t pipeId, VolumeValues *volumes);
     bool ShouldApplySystemAppVolume(AudioStreamType streamType);
     float GetSystemAppVolumeEffective(StreamVolume &stream);
     void PrintPipeVolumes();
 private:
     std::unordered_map<uint32_t, StreamVolume> streamVolume_ {};
-    std::unordered_map<int, std::unordered_map<VolumeType, PipeVolume>> pipeVolume_ {};
+    std::unordered_map<std::string, PipeVolume> pipeVolume_ {};
     std::unordered_map<int32_t, AppVolume> appVolume_ {};
     std::unordered_map<int32_t, SystemAppVolume> systemAppVolume_ {};
     std::shared_mutex volumeMutex_ {};
@@ -189,39 +188,19 @@ private:
     bool isVirtualKeyboard_ = false;
 };
 
-class SystemVolume {
-public:
-    SystemVolume(int32_t volumeType, std::string deviceClass, float volume, int32_t volumeLevel, bool isMuted)
-        : volumeType_(volumeType), deviceClass_(deviceClass), volume_(volume),
-        volumeLevel_(volumeLevel), isMuted_(isMuted) {};
-    ~SystemVolume() = default;
-    int32_t GetVolumeType() {return volumeType_;};
-    std::string GetDeviceClass() {return deviceClass_;};
-
-private:
-    int32_t volumeType_ = 0;
-    std::string deviceClass_ = "";
-
-public:
-    float volume_ = 0.0f;
-    int32_t volumeLevel_ = 0;
-    bool isMuted_ = false;
-    float totalVolume_ = 0.0f;
-};
-
 class PipeVolume {
 public:
-    PipeVolume(uint32_t pipeId, VolumeType volumeType ,float volume, int32_t noMuteVolumeLevel,
+    PipeVolume(uint32_t pipeId, AudioVolumeType volumeType, float volume, int32_t noMuteVolumeLevel,
         bool isMuted)
-        : pipeId_(pipeId), volumeType_(volumeType), volume_(volume),
-            noMuteVolumeLevel_(noMuteVolumeLevel), isMuted_(isMuted) { };
+        : pipeId_(pipeId), volumeType_(volumeType), noMuteVolumeLevel_(noMuteVolumeLevel),
+            isMuted_(isMuted), volume_(volume) {};
     ~PipeVolume() = default;
-    VolumeType GetVolumeType() {return volumeType_;};
+    AudioVolumeType GetVolumeType() {return volumeType_;};
     int32_t GetPipeId() {return pipeId_;};
 
 private:
     uint32_t pipeId_ = 0;
-    VolumeType volumeType_ = VOLUME_TYPE_INVALID;
+    AudioVolumeType volumeType_ = STREAM_DEFAULT;
 
 public:
     int32_t noMuteVolumeLevel_ = 0;

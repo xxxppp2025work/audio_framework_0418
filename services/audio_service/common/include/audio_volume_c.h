@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 struct VolumeValues {
-    float volumeSystem;
+    float volumePipe;
     float volumeStream;
     float volumeApp;
     float volume;

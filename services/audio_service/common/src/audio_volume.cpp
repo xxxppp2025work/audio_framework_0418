@@ -94,7 +94,7 @@ AudioVolume::~AudioVolume()
 void AudioVolume::ConstructEnforcedToneVolumeValues(VolumeValues *volumes)
 {
     float fixedVolume = VolumeUtils::GetEnforcedToneVolumeFixed();
-    volumes->volumeSystem = fixedVolume;
+    volumes->volumePipe = fixedVolume;
     volumes->volumeStream = 1.0f;
     volumes->volumeApp = 1.0f;
     volumes->volume = fixedVolume;
@@ -135,7 +135,8 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
         AUDIO_DEBUG_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
     }
     volumes->volumeSystem = 1.0f;
-    auto itSV = pipeVolume_.find(pipeId);
+    std::string volumeKey = std::to_string(pipeId) + "|" + std::to_string(volumeType);
+    auto itSV = pipeVolume_.find(volumeKey);
     if (itSV != pipeVolume_.end()) {
         volumes->volumeSystem = itSV->second.volume_;
         volumeLevel = itSV->second.volumeLevel_;
@@ -153,10 +154,10 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
     if (it != streamVolume_.end() && !IsSameVolume(it->second.monitorVolume_, volumes->volume)) {
         it->second.monitorVolume_ = volumes->volume;
         it->second.monitorVolumeLevel_ = volumeLevel;
-        HILOG_COMM_INFO("volume,sessionId:%{public}u,volume:%{public}f,volumeType:%{public}d,pipeId:%{public}s,"
-            "volumeSystem:%{public}f,volumeStream:%{public}f,volumeApp:%{public}f,isVKB:%{public}d,isMuted:%{public}s,"
+        HILOG_COMM_INFO("volume,sessionId:%{public}u,volume:%{public}f,volumeType:%{public}d,pipeId:%{public}d,"
+            "volumePipe:%{public}f,volumeStream:%{public}f,volumeApp:%{public}f,isVKB:%{public}d,isMuted:%{public}s,"
             "doNotDisturbStatusVolume:%{public}d,mdmStatus:%{public}f", sessionId, volumes->volume, volumeType,
-            pipeId, volumes->volumeSystem, volumes->volumeStream, volumes->volumeApp,
+            pipeId, volumes->volumePipe, volumes->volumeStream, volumes->volumeApp,
             it->second.IsVirtualKeyboard(), itSV != pipeVolume_.end() ? (itSV->second.isMuted_ ? "T" : "F") : "null",
             doNotDisturbStatusVolume, mdmMuteFactor);
     }
@@ -481,7 +482,7 @@ void AudioVolume::SetAppVolumeMute(int32_t appUid, bool isMuted)
         appVolume_.emplace(appUid, appVolume);
     }
 
-    AUDIO_INFO_LOG("set volume mute, appUId:%{public}d, isMuted:%{public}d, systemVolumeSize:%{public}zu",
+    AUDIO_INFO_LOG("set volume mute, appUId:%{public}d, isMuted:%{public}d, appVolumeSize:%{public}zu",
         appUid, isMuted, appVolume_.size());
     for (auto &streamVolume : streamVolume_) {
         auto &stream = streamVolume.second;
@@ -550,8 +551,8 @@ void AudioVolume::SetAppVolume(AppVolume &appVolume)
         appVolume_.emplace(appUid, appVolume);
     }
 
-    HILOG_COMM_INFO("[SetAppVolume] system volume, appUId:%{public}d, "
-        " volume:%{public}f, volumeLevel:%{public}d, isMuted:%{public}d, systemVolumeSize:%{public}zu",
+    HILOG_COMM_INFO("[SetAppVolume] app volume, appUId:%{public}d, "
+        " volume:%{public}f, volumeLevel:%{public}d, isMuted:%{public}d, appVolumeSize:%{public}zu",
         appUid, appVolume.volume_, appVolume.volumeLevel_, appVolume.isMuted_,
         appVolume_.size());
     for (auto &streamVolume : streamVolume_) {
@@ -647,11 +648,12 @@ void AudioVolume::SetPipeVolume(PipeVolume &pipeVolume)
         return;
     }
 #endif
+    std::string key = std::to_string(pipeVolume.GetPipeId()) + "|" + std::to_string(volumeType);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    pipeVolume_[pipeVolume.GetpipeId()][volumeType] = pipeVolume;
+    pipeVolume_[key] = pipeVolume;
     AUDIO_INFO_LOG("volumeType:%{public}d, pipeId:%{public}d,volume:%{public}f, noMuteVolumeLevel:%{public}d,"
-        "isMuted:%{public}d, systemVolumeSize:%{public}zu",  volumeType, pipeVolume.GetpipeId(),
-        pipeVolume.volume_, pipeVolume.noMuteVolumeLevel_, pipeVolume.isMute_, pipeVolume_.size());
+        "isMuted:%{public}d, pipeVolumeSize:%{public}zu",  volumeType, pipeVolume.GetPipeId(),
+        pipeVolume.volume_, pipeVolume.noMuteVolumeLevel_, pipeVolume.isMuted_, pipeVolume_.size());
     PrintPipeVolumes();
 }
 
@@ -663,21 +665,16 @@ void AudioVolume::SetPipeVolumeMute(uint32_t pipeId, AudioVolumeType volumeType,
         return;
     }
 #endif
+    std::string key = std::to_string(pipeId) + "|" + std::to_string(volumeType);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = pipeVolume_.find(pipeId);
+    auto it = pipeVolume_.find(key);
     if (it != pipeVolume_.end()) {
-        auto &volumeMap = it->second;
-        auto volumeIt = volumeMap.find(volumeType);
-        if (volumeIt != volumeMap.end()) {
-            volumeIt->second.isMute_ = isMuted;
-            AUDIO_INFO_LOG("pipeId:%{public}d, volumeType:%{public}d, isMuted:%{public}d",
-                pipeId, volumeType, isMuted);
-        } else {
-            AUDIO_ERROR_LOG("pipe volume type not exist, pipeId:%{public}d, volumeType:%{public}d,",
-                pipeId, volumeType);
-        }
+        it->second.isMuted_ = isMuted;
+        AUDIO_INFO_LOG("pipeId:%{public}d, volumeType:%{public}d, isMuted:%{public}d",
+            pipeId, volumeType, isMuted);
     } else {
-        AUDIO_ERROR_LOG("pipe volume not exist, pipeId:%{public}d", pipeId);
+        AUDIO_ERROR_LOG("pipe volume type not exist, pipeId:%{public}d, volumeType:%{public}d,",
+            pipeId, volumeType);
     }
     PrintPipeVolumes();
 }
@@ -697,15 +694,10 @@ void AudioVolume::RemovePipeVolume(uint32_t pipeId)
 void AudioVolume::PrintPipeVolumes()
 {
     for (const auto &pipeEntry : pipeVolume_) {
-        int pipeId = pipeEntry.first;
-        const auto &volumeMap = pipeEntry.second;
-        for (const auto &volEntry : volumeMap) {
-            AudioVolumeType volType = volEntry.first;
-            const PipeVolume &pipeVol = volEntry.second;
-            AUDIO_INFO_LOG("DumpPipeVolumes - pipeId:%{public}d, volumeType:%{public}d, volume:%{public}f, "
-                "noMuteVolumeLevel:%{public}d, isMuted:%{public}d", 
-                pipeId, volType, pipeVol.volume_, pipeVol.noMuteVolumeLevel_, pipeVol.isMute_);
-        }
+        const PipeVolume &pipeVol = pipeEntry.second;
+        AUDIO_INFO_LOG("DumpPipeVolumes - pipeId:%{public}d, volumeType:%{public}d, volume:%{public}f, "
+            "noMuteVolumeLevel:%{public}d, isMuted:%{public}d", 
+            pipeVol.GetPipeId(), pipeVol.GetVolumeType(), pipeVol.volume_, pipeVol.noMuteVolumeLevel_, pipeVol.isMuted_);
     }
 }
 
@@ -732,9 +724,7 @@ void AudioVolume::Dump(std::string &dumpString)
     // dump pipe volume
     std::vector<PipeVolume> pipeVolumeList;
     for (auto &pipeVolume : pipeVolume_) {
-        for (auto &volEntry : pipeVolume.second) {
-            pipeVolumeList.push_back(volEntry.second);
-        }
+        pipeVolumeList.push_back(pipeVolume.second);
     }
     std::sort(pipeVolumeList.begin(), pipeVolumeList.end(), [](PipeVolume &a, PipeVolume &b) {
         return a.GetVolumeType() < b.GetVolumeType();
@@ -744,8 +734,8 @@ void AudioVolume::Dump(std::string &dumpString)
         AppendFormat(dumpString, "  streamtype: %d ", pipeVolume.GetVolumeType());
         AppendFormat(dumpString, "  isMute: %s ", (pipeVolume.isMuted_ ? "true" : "false"));
         AppendFormat(dumpString, "  volFloat: %f ", pipeVolume.volume_);
-        AppendFormat(dumpString, "  volInt: %d ", pipeVolume.volumeLevel_);
-        AppendFormat(dumpString, "  pipeId: %d \n", pipeVolume.GetpipeId());
+        AppendFormat(dumpString, "  volInt: %d ", pipeVolume.noMuteVolumeLevel_);
+        AppendFormat(dumpString, "  pipeId: %d \n", pipeVolume.GetPipeId());
     }
 
     // dump stream volume
