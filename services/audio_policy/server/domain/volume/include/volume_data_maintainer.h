@@ -136,7 +136,7 @@ public:
     int32_t GetSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType);
 
     std::string GetVolumeKey(const std::shared_ptr<AudioDeviceDescriptor> &device,
-        AudioStreamType streamType, VolumeKeyType keyType = VolumeKeyType::VOLUME_KEY_TYPE_LEVEL);
+        AudioStreamType streamType, VolumeKeyType keyType = VolumeKeyType::LEVEL);
     std::string GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     std::string GetZoneKey(int32_t zoneId);
     void SetVolumeList(std::vector<AudioStreamType> volumeList);
@@ -186,12 +186,14 @@ public:
 
 private:
     static std::string GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
-        std::string networkId = LOCAL_NETWORK_ID);
-    static std::string GetMuteKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
-        std::string networkId = LOCAL_NETWORK_ID);
+        VolumeKeyType keyType = VolumeKeyType::LEVEL, std::string networkId = LOCAL_NETWORK_ID);
+    // static std::string GetMuteKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
+    //     std::string networkId = LOCAL_NETWORK_ID);
     static std::string GetVolumeKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
     static std::string GetMuteKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
-    static std::string GetDeviceTypeName(DeviceType deviceType);
+    static std::string GetDeviceGroupTypeKey(DeviceType deviceType);
+    static DeviceGroupType GetDeviceGroupTypeByDeviceType(DeviceType deviceType);
+    static std::string GetVolumeValueKey(AudioVolumeType volumeType, VolumeKeyType keyType = VolumeKeyType::LEVEL);
 
     void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
     void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
@@ -214,12 +216,17 @@ private:
     AudioActiveDevice& audioActiveDevice_;
     AudioConnectedDevice& audioConnectedDevice_;
 
-    std::unordered_map<std::string,
-        std::unordered_map<AudioStreamType, bool>> muteStatusMap_;
-    std::unordered_map<std::string,
-        std::unordered_map<AudioStreamType, int32_t>> volumeLevelMap_;
-    std::unordered_map<std::string,
-        std::unordered_map<AudioStreamType, bool>> volumeUpdateStateMap_;
+    std::unordered_map<DeviceGroupType,
+        std::unordered_map<AudioVolumeType, VolumeValue>> volumeValueMap_;
+    std::unordered_map<DeviceGroupType,
+        std::unordered_map<AudioVolumeType, bool>> volumeUpdateStateMap_;
+
+    // std::unordered_map<std::string,
+    //     std::unordered_map<AudioStreamType, bool>> muteStatusMap_;
+    // std::unordered_map<std::string,
+    //     std::unordered_map<AudioStreamType, int32_t>> volumeLevelMap_;
+    // std::unordered_map<std::string,
+    //     std::unordered_map<AudioStreamType, bool>> volumeUpdateStateMap_;
     std::unordered_map<int32_t, int32_t> appVolumeLevelMap_; // save App volume map
     std::unordered_map<int32_t, std::unordered_map<int32_t, bool>> appMuteStatusMap_; // save App volume Mutestatus map
     std::unordered_map<int32_t, int32_t> systemAppVolumeLevelMap_; // save system-controlled app volume level
@@ -230,8 +237,8 @@ private:
 
     // Stores the mute status of audio streams used by the app.
     std::unordered_map<int32_t, std::unordered_map<AudioStreamType, bool>> appStreamMuteMap_;
-    std::unordered_map<std::string,
-        std::unordered_map<AudioStreamType, int32_t>> volumeDegreeMap_;
+    // std::unordered_map<std::string,
+    //     std::unordered_map<AudioStreamType, int32_t>> volumeDegreeMap_;
     bool isSettingsCloneHaveStarted_ = false;
     std::unordered_map<DeviceType, std::unordered_map<AudioStreamType, int32_t>> deviceTypeToSystemVolumeForEffectMap_;
     bool isDataShareReady_ = false;

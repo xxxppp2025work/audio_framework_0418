@@ -105,7 +105,7 @@ bool AudioAdapterManager::Init()
     volumeDataMaintainer_.SetVolumeList(defaultVolumeTypeList_);
     if (!lret) {
         AUDIO_INFO_LOG("Audio Volume Config Load Configuration successfully");
-        useNonlinearAlgo_ = 1;
+        useNonlinearAlgo_ = true;
         UpdateVolumeMapIndex();
     }
 

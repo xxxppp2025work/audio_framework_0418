@@ -265,32 +265,32 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerUnitTest_016, TestSize.
     std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainerRet = std::make_shared<VolumeDataMaintainer>();
     DeviceType deviceTypeRet = DEVICE_TYPE_BLUETOOTH_SCO;
 
-    auto ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    auto ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     std::string typeRet = "_wireless";
     EXPECT_EQ(ret, typeRet);
 
     deviceTypeRet = DEVICE_TYPE_USB_ARM_HEADSET;
-    ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     typeRet = "_wired";
     EXPECT_EQ(ret, typeRet);
 
     deviceTypeRet = DEVICE_TYPE_REMOTE_CAST;
-    ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     typeRet = "_remote_cast";
     EXPECT_EQ(ret, typeRet);
     
     deviceTypeRet = DEVICE_TYPE_NEARLINK;
-    ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     typeRet = "_wireless";
     EXPECT_EQ(ret, typeRet);
 
     deviceTypeRet = DEVICE_TYPE_NONE;
-    ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     typeRet = "";
     EXPECT_EQ(ret, typeRet);
 
     deviceTypeRet = DEVICE_TYPE_HEARING_AID;
-    ret = volumeDataMaintainerRet->GetDeviceTypeName(deviceTypeRet);
+    ret = volumeDataMaintainerRet->GetDeviceGroupTypeKey(deviceTypeRet);
     typeRet = "_hearing_aid";
     EXPECT_EQ(ret, typeRet);
 }
