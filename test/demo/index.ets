@@ -759,19 +759,6 @@ struct SingleExpandablePanel {
       .borderColor('#DAE5DB')
       .shadow({ radius: 18, offsetX: 0, offsetY: 8, color: '#1418392F' })
 
-      Column({ space: 10 }) {
-        this.buildDetailBlock('直播流详情', this.liveStatusText, '#F7FAF8')
-        this.buildDetailBlock('最近操作', this.lastResultText, '#FCF7EA')
-        this.buildDetailBlock('录音文件', this.recordFileText, '#F5F6FB')
-        this.buildDetailBlock('录音数据', this.recordDataText, '#F3F7F3')
-      }
-      .width('100%')
-      .padding(18)
-      .backgroundColor('#FFFFFF')
-      .borderRadius(24)
-      .borderWidth(1)
-      .borderColor('#DAE5DB')
-
       Column({ space: 12 }) {
         Text('操作区')
           .fontSize(18)
