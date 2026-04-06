@@ -1282,7 +1282,7 @@ void AudioSuiteManager::OnSetOptions(int32_t result)
     callbackCV_.notify_one();
 }
 
-int32_t AudioSuiteManager::PrintInfo(uint32_t pipelineId, int32_t fd, int32_t outputFormat)
+int32_t AudioSuiteManager::PrintInfo(uint32_t pipelineId, int32_t fd)
 {
     AUDIO_DEBUG_LOG("PrintInfo enter.");
     
@@ -1292,7 +1292,7 @@ int32_t AudioSuiteManager::PrintInfo(uint32_t pipelineId, int32_t fd, int32_t ou
     
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
     isFinishPrintInfo_ = false;
-    int32_t ret = suiteEngine_->PrintInfo(pipelineId, fd, outputFormat);
+    int32_t ret = suiteEngine_->PrintInfo(pipelineId, fd);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, 
         "engine PrintInfo failed, ret = %{public}d", ret);
     

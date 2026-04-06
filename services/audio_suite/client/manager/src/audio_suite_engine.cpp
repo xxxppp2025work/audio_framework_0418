@@ -823,27 +823,18 @@ void AudioSuiteEngine::HandleSetOptions(int32_t result)
     managerCallback_.OnSetOptions(result);
 }
 
-int32_t AudioSuiteEngine::PrintInfo(uint32_t pipelineId, int32_t fd, int32_t outputFormat)
+int32_t AudioSuiteEngine::PrintInfo(uint32_t pipelineId, int32_t fd)
 {
     CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "engine not init, can not print info.");
     
-    auto request = [this, pipelineId, fd, outputFormat]() {
+    auto request = [this, pipelineId, fd]() {
         AUDIO_DEBUG_LOG("PrintInfo enter");
         
-        std::string content;
-        if (outputFormat == 1) {
-            content = GenerateJsonSnapshot(pipelineId);
-        } else {
-            content = GenerateTextSnapshot(pipelineId);
-        }
-        
+        std::string content = GenerateTextSnapshot(pipelineId);
         WriteOutput(content, fd);
         managerCallback_.OnPrintInfo(SUCCESS, fd);
     };
     
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
 
 std::string AudioSuiteEngine::GenerateTextSnapshot(uint32_t pipelineId)
 {
@@ -873,42 +864,6 @@ std::string AudioSuiteEngine::GenerateTextSnapshot(uint32_t pipelineId)
     return ss.str();
 }
 
-std::string AudioSuiteEngine::GenerateJsonSnapshot(uint32_t pipelineId)
-{
-    std::stringstream ss;
-    std::string timestamp = GetCurrentTimestamp();
-    
-    ss << "{\n";
-    ss << "  \"snapshot\": {\n";
-    ss << "    \"timestamp\": \"" << timestamp << "\",\n";
-    ss << "    \"engine\": {\n";
-    ss << "      \"totalPipelines\": " << pipelineMap_.size() << "\n";
-    ss << "    },\n";
-    ss << "    \"pipelines\": [\n";
-    
-    bool firstPipeline = true;
-    if (pipelineId == INVALID_PIPELINE_ID) {
-        for (auto& [id, pipeline] : pipelineMap_) {
-            if (!firstPipeline) ss << ",\n";
-            firstPipeline = false;
-            PrintPipelineSnapshotJson(pipeline, ss);
-        }
-    } else {
-        auto it = pipelineMap_.find(pipelineId);
-        if (it == pipelineMap_.end()) {
-            AUDIO_ERR_LOG("PrintInfo pipeline not found, id = %{public}u", pipelineId);
-            return "{\"error\": \"Pipeline not found\"}\n";
-        }
-        PrintPipelineSnapshotJson(it->second, ss);
-    }
-    
-    ss << "\n    ]\n";
-    ss << "  }\n";
-    ss << "}\n";
-    
-    return ss.str();
-}
-
 void AudioSuiteEngine::PrintPipelineSnapshotText(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss)
 {
     uint32_t pipelineId = pipeline->GetPipelineId();
@@ -930,39 +885,6 @@ void AudioSuiteEngine::PrintPipelineSnapshotText(std::shared_ptr<IAudioSuitePipe
         }
         ss << "\n";
     }
-}
-
-void AudioSuiteEngine::PrintPipelineSnapshotJson(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss)
-{
-    uint32_t pipelineId = pipeline->GetPipelineId();
-    
-    ss << "      {\n";
-    ss << "        \"pipelineId\": " << pipelineId << ",\n";
-    ss << "        \"workMode\": \"" << GetWorkModeString(pipeline->pipelineWorkMode_) << "\",\n";
-    ss << "        \"state\": \"" << GetStateString(pipeline->pipelineState_) << "\",\n";
-    ss << "        \"nodeCount\": " << pipeline->nodeMap_.size() << ",\n";
-    ss << "        \"connectionCount\": " << pipeline->connections_.size() << ",\n";
-    ss << "        \"nodes\": [\n";
-    
-    bool firstNode = true;
-    for (auto& [nodeId, node] : pipeline->nodeMap_) {
-        if (!firstNode) ss << ",\n";
-        firstNode = false;
-        PrintNodeSnapshotJson(node, ss);
-    }
-    
-    ss << "\n        ],\n";
-    ss << "        \"connections\": [\n";
-    
-    bool firstConn = true;
-    for (auto& [srcId, destId] : pipeline->connections_) {
-        if (!firstConn) ss << ",\n";
-        firstConn = false;
-        ss << "          {\"src\": " << srcId << ", \"dest\": " << destId << "}";
-    }
-    
-    ss << "\n        ]\n";
-    ss << "      }";
 }
 
 void AudioSuiteEngine::PrintNodeSnapshotText(std::shared_ptr<AudioNode> node, std::stringstream& ss)
@@ -1004,51 +926,6 @@ void AudioSuiteEngine::PrintNodeSnapshotText(std::shared_ptr<AudioNode> node, st
     }
     
     ss << "\n";
-}
-
-void AudioSuiteEngine::PrintNodeSnapshotJson(std::shared_ptr<AudioNode> node, std::stringstream& ss)
-{
-    AudioNodeInfo& info = node->GetAudioNodeInfo();
-    
-    ss << "          {\n";
-    ss << "            \"nodeId\": " << info.nodeId << ",\n";
-    ss << "            \"type\": \"" << node->GetNodeTypeString() << "\",\n";
-    ss << "            \"volume\": " << info.volume << ",\n";
-    
-    if (info.nodeType == NODE_TYPE_INPUT || info.nodeType == NODE_TYPE_OUTPUT) {
-        ss << "            \"format\": {\n";
-        ss << "              \"sampleRate\": " << info.audioFormat.rate << ",\n";
-        ss << "              \"channels\": " << info.audioFormat.audioChannelInfo.numChannels << ",\n";
-        ss << "              \"format\": \"" << GetSampleFormatString(info.audioFormat.format) << "\"\n";
-        ss << "            },\n";
-    }
-    
-    if (info.nodeType == NODE_TYPE_INPUT) {
-        ss << "            \"finished\": " << (info.finishedFlag ? "true" : "false") << ",\n";
-    }
-    
-    if (info.nodeType != NODE_TYPE_INPUT && info.nodeType != NODE_TYPE_OUTPUT) {
-        ss << "            \"bypass\": " << (info.bypassStatus ? "true" : "false") << ",\n";
-    }
-    
-    if (info.nodeType == NODE_TYPE_EQUALIZER) {
-        ss << "            \"gains\": " << node->GetEqualizerFrequencyBandGains() << ",\n";
-    }
-    
-    if (info.nodeType == NODE_TYPE_ENVIRONMENT_EFFECT) {
-        ss << "            \"environment\": \"" << node->GetEnvironmentType() << "\",\n";
-    }
-    
-    if (info.nodeType == NODE_TYPE_SOUND_FIELD) {
-        ss << "            \"soundField\": \"" << node->GetSoundFieldType() << "\",\n";
-    }
-    
-    if (info.nodeType == NODE_TYPE_VOICE_BEAUTIFIER) {
-        ss << "            \"voiceBeautifier\": \"" << node->GetVoiceBeautifierType() << "\",\n";
-    }
-    
-    ss << "            \"workMode\": \"" << GetWorkModeString(info.workMode) << "\"\n";
-    ss << "          }";
 }
 
 void AudioSuiteEngine::WriteOutput(const std::string& content, int32_t fd)

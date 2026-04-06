@@ -80,7 +80,7 @@ public:
     // async interface
     int32_t SetOptions(uint32_t nodeId, std::string name, std::string value) override;
     int32_t GetOptions(uint32_t nodeId, std::string name, std::string &value) override;
-    int32_t PrintInfo(uint32_t pipelineId, int32_t fd, int32_t outputFormat) override;
+    int32_t PrintInfo(uint32_t pipelineId, int32_t fd) override;
 
     // for queue and thread
     bool IsRunning(void) override;
@@ -112,11 +112,8 @@ private:
 
 private:
     std::string GenerateTextSnapshot(uint32_t pipelineId);
-    std::string GenerateJsonSnapshot(uint32_t pipelineId);
     void PrintPipelineSnapshotText(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss);
-    void PrintPipelineSnapshotJson(std::shared_ptr<IAudioSuitePipeline> pipeline, std::stringstream& ss);
     void PrintNodeSnapshotText(std::shared_ptr<AudioNode> node, std::stringstream& ss);
-    void PrintNodeSnapshotJson(std::shared_ptr<AudioNode> node, std::stringstream& ss);
     void WriteOutput(const std::string& content, int32_t fd);
     std::string GetCurrentTimestamp();
     std::string GetWorkModeString(PipelineWorkMode mode);

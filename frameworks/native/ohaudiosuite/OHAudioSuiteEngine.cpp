@@ -1322,7 +1322,7 @@ void OHAudioSuiteEngine::RemoveNode(OHAudioNode *node)
 
 OH_AudioSuite_Result OH_AudioSuite_PrintInfo(
     OH_AudioSuiteEngine* audioSuiteEngine,
-    OH_AudioSuitePipeline* audioSuitePipeline, int fd, int outputFormat)
+    OH_AudioSuitePipeline* audioSuitePipeline, int fd)
 {
     CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr,
         AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo audioSuiteEngine is nullptr");
@@ -1339,7 +1339,7 @@ OH_AudioSuite_Result OH_AudioSuite_PrintInfo(
         pipelineId = pipeline->GetPipelineId();
     }
     
-    int32_t error = suiteEngine->PrintInfo(pipelineId, fd, outputFormat);
+    int32_t error = suiteEngine->PrintInfo(pipelineId, fd);
     return ConvertError(error);
 }
 

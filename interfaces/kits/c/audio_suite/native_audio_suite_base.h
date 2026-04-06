@@ -989,26 +989,6 @@ typedef enum {
     GENERAL_VOICE_CHANGE_TYPE_WAR = 10,
 } OH_AudioSuite_GeneralVoiceChangeType;
 
-/**
- * @brief Define output format for PrintInfo.
- *
- * @since 23
- */
-typedef enum {
-    /**
-     * Output in text format, easy to read.
-     *
-     * @since 23
-     */
-    AUDIOSUITE_OUTPUT_FORMAT_TEXT = 0,
-    /**
-     * Output in JSON format, easy to parse.
-     *
-     * @since 23
-     */
-    AUDIOSUITE_OUTPUT_FORMAT_JSON = 1,
-} OH_AudioSuite_OutputFormat;
-
 #ifdef __cplusplus
 }
 #endif
