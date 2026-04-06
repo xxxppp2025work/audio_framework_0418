@@ -70,6 +70,7 @@ public:
     void SetZoneDeviceVisible(bool visible);
     bool IsZoneDeviceVisible();
     int32_t FindAudioZoneByUid(int32_t uid);
+    int32_t FindAudioZoneByUid(int32_t uid, DeviceRole deviceRole);
     int32_t FindAudioZone(int32_t uid, StreamUsage usage);
     virtual std::string FindAudioZoneNameByUid(int32_t uid);
 
@@ -132,10 +133,10 @@ private:
 
     std::shared_ptr<AudioZone> FindZone(int32_t zoneId);
     int32_t AddKeyToAudioZone(int32_t zoneId, int32_t uid, const std::string &deviceTag,
-        const std::string &streamTag, const StreamUsage &usage);
+        const std::string &streamTag, const StreamUsage &usage, DeviceRole deviceRole = DEVICE_ROLE_NONE);
     int32_t RemoveKeysFromAudioZone(int32_t zoneId, const std::vector<AudioZoneBindKey> &bindKeys);
     int32_t FindAudioZoneByKey(int32_t uid, const std::string &deviceTag, const std::string &streamTag,
-        const StreamUsage &usage);
+        const StreamUsage &usage, DeviceRole deviceRole);
     bool CheckIsZoneValid(int32_t zoneId);
     void RemoveDeviceFromGlobal(std::shared_ptr<AudioDeviceDescriptor> device);
 };

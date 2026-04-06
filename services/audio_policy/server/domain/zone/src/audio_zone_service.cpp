@@ -33,6 +33,19 @@
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+AudioZoneStreamBindStrategy ConvertDeviceRoleToBindStrategy(DeviceRole deviceRole)
+{
+    switch (deviceRole) {
+        case OUTPUT_DEVICE:
+            return AudioZoneStreamBindStrategy::PLAYBACK;
+        case INPUT_DEVICE:
+            return AudioZoneStreamBindStrategy::RECORD;
+        default:
+            return AudioZoneStreamBindStrategy::UNKNOWN;
+    }
+}
+}
 
 AudioZoneService& AudioZoneService::GetInstance()
 {
@@ -114,7 +127,7 @@ void AudioZoneService::ReleaseAudioZone(int32_t zoneId)
     tmp->ReleaseAudioInterruptZone(zoneId,
         [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
             const StreamUsage &usage)->int32_t {
-            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage, DEVICE_ROLE_NONE);
     });
     for (auto &report : reporters) {
         report->ReportInterrupt();
@@ -291,7 +304,8 @@ int32_t AudioZoneService::EnableAudioZoneChangeReport(pid_t clientPid,
 
 int32_t AudioZoneService::AddStreamToAudioZone(int32_t zoneId, AudioZoneStream stream)
 {
-    return AddKeyToAudioZone(zoneId, INVALID_UID, "", "", stream.streamUsage);
+    DeviceRole deviceRole = stream.isPlay ? OUTPUT_DEVICE : INPUT_DEVICE;
+    return AddKeyToAudioZone(zoneId, INVALID_UID, "", "", stream.streamUsage, deviceRole);
 }
 
 int32_t AudioZoneService::AddStreamsToAudioZone(int32_t zoneId, std::vector<AudioZoneStream> streams)
@@ -328,7 +342,7 @@ int32_t AudioZoneService::RemoveStreamsFromAudioZone(int32_t zoneId, std::vector
     tmp->MigrateAudioInterruptZone(zoneId,
         [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
             const StreamUsage &usage)->int32_t {
-            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage, DEVICE_ROLE_NONE);
     });
     for (auto &report : reporter) {
         report->ReportInterrupt();
@@ -360,7 +374,7 @@ bool AudioZoneService::IsZoneDeviceVisible()
 }
 
 int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
-    const std::string &deviceTag, const std::string &streamTag, const StreamUsage &usage)
+    const std::string &deviceTag, const std::string &streamTag, const StreamUsage &usage, DeviceRole deviceRole)
 {
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     int32_t srcZoneId;
@@ -368,7 +382,7 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
         AUDIO_DEBUG_LOG("add key %{public}d,%{public}s,%{public}s,%{public}d to zone %{public}d",
             uid, deviceTag.c_str(), streamTag.c_str(), usage, zoneId);
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        srcZoneId = FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+        srcZoneId = FindAudioZoneByKey(uid, deviceTag, streamTag, usage, deviceRole);
         auto zone = FindZone(zoneId);
         CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
 
@@ -389,7 +403,7 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
     tmp->MigrateAudioInterruptZone(srcZoneId,
         [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
             const StreamUsage &usage)->int32_t {
-            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage, DEVICE_ROLE_NONE);
     });
     for (auto &report : reporter) {
         report->ReportInterrupt();
@@ -399,8 +413,13 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
 
 int32_t AudioZoneService::FindAudioZoneByUid(int32_t uid)
 {
+    return FindAudioZoneByUid(uid, DEVICE_ROLE_NONE);
+}
+
+int32_t AudioZoneService::FindAudioZoneByUid(int32_t uid, DeviceRole deviceRole)
+{
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    return FindAudioZoneByKey(uid, "", "", StreamUsage::STREAM_USAGE_INVALID);
+    return FindAudioZoneByKey(uid, "", "", StreamUsage::STREAM_USAGE_INVALID, deviceRole);
 }
 
 std::string AudioZoneService::FindAudioZoneNameByUid(int32_t uid)
@@ -419,16 +438,18 @@ std::string AudioZoneService::FindAudioZoneNameByUid(int32_t uid)
 int32_t AudioZoneService::FindAudioZone(int32_t uid, StreamUsage usage)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    return FindAudioZoneByKey(uid, "", "", usage);
+    return FindAudioZoneByKey(uid, "", "", usage, OUTPUT_DEVICE);
 }
 
 int32_t AudioZoneService::FindAudioZoneByKey(int32_t uid, const std::string &deviceTag,
-    const std::string &streamTag, const StreamUsage &usage)
+    const std::string &streamTag, const StreamUsage &usage, DeviceRole deviceRole)
 {
     auto keyList = AudioZoneBindKey::GetSupportKeys(uid, deviceTag, streamTag, usage);
+    auto strategy = ConvertDeviceRoleToBindStrategy(deviceRole);
     for (const auto &key : keyList) {
         for (const auto &it : zoneMaps_) {
             CHECK_AND_CONTINUE(it.second != nullptr && it.second->IsContainKey(key));
+            CHECK_AND_CONTINUE(it.second->IsSupportStrategy(strategy));
             return it.first;
         }
     }
@@ -484,7 +505,7 @@ int32_t AudioZoneService::RemoveKeysFromAudioZone(int32_t zoneId, const std::vec
     tmp->MigrateAudioInterruptZone(zoneId,
         [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
             const StreamUsage &usage)->int32_t {
-            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage, DEVICE_ROLE_NONE);
     });
     for (auto &report : reporter) {
         report->ReportInterrupt();
@@ -931,6 +952,9 @@ void AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZone
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
+        auto zone = FindZone(zoneId);
+        CHECK_AND_RETURN_LOG(zone != nullptr, "zone id %{public}d is not found", zoneId);
+        zone->UpdateContext(context);
         tmp = interruptService_;
     }
     CHECK_AND_RETURN_LOG(tmp != nullptr, "interruptService_ tmp is nullptr");

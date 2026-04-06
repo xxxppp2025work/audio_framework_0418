@@ -29,6 +29,12 @@
 
 namespace OHOS {
 namespace AudioStandard {
+enum class AudioZoneStreamBindStrategy {
+    PLAYBACK = 0,
+    RECORD = 1,
+    UNKNOWN = 2,
+};
+
 class AudioZoneBindKey {
 public:
     explicit AudioZoneBindKey(int32_t uid);
@@ -72,6 +78,8 @@ public:
     const std::shared_ptr<AudioZoneDescriptor> GetDescriptor();
     const std::string GetStringDescriptor();
     const std::string GetName();
+    void UpdateContext(const AudioZoneContext &context);
+    bool IsSupportStrategy(AudioZoneStreamBindStrategy strategy);
 
     void BindByKey(const AudioZoneBindKey &key);
     void RemoveKey(const AudioZoneBindKey &key);
