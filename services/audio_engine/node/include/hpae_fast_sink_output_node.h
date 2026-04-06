@@ -1,0 +1,151 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef HPAE_FAST_SINK_OUTPUT_NODE_H
+#define HPAE_FAST_SINK_OUTPUT_NODE_H
+
+#include <memory>
+#include <vector>
+#include "hpae_node.h"
+#include "hpae_pcm_buffer.h"
+#include "audio_info.h"
+#include "sink/i_audio_render_sink.h"
+#include "common/hdi_adapter_info.h"
+#include "manager/hdi_adapter_manager.h"
+#include "oh_audio_buffer.h"
+
+namespace OHOS {
+namespace AudioStandard {
+namespace HPAE {
+
+class HpaeFastSinkOutputNode : public InputNode<HpaePcmBuffer*> {
+public:
+    HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo);
+    virtual ~HpaeFastSinkOutputNode();
+
+    // HpaeNode overrides
+    virtual void DoProcess() override;
+    virtual bool Reset() override;
+    virtual bool ResetAll() override;
+
+    // Node chain connection
+    void Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode) override;
+    void DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode) override;
+
+    // HDI sink lifecycle
+    int32_t GetRenderSinkInstance(const std::string &deviceClass, const std::string &deviceNetworkId);
+    int32_t RenderSinkInit(IAudioSinkAttr &attr);
+    int32_t RenderSinkStart();
+    int32_t RenderSinkStop();
+    int32_t RenderSinkDeInit();
+    int32_t RenderSinkFlush(void);
+    const char* GetRenderFrameData(void);
+
+    // State query
+    StreamManagerState GetSinkState() const;
+    int32_t SetSinkState(StreamManagerState sinkState);
+    size_t GetPreOutNum();
+
+    // Configuration
+    int32_t SetTimeoutStopThd(int64_t timeoutMs);
+    int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
+
+    // Latency query
+    uint64_t GetLatency();
+
+    // Stream change notification
+    void NotifyStreamChangeToSink(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
+
+private:
+    static constexpr int64_t ONE_MILLISECOND_DURATION_NS = 1000000;
+    static constexpr int64_t THREE_MILLISECOND_DURATION_NS = 3000000;
+    static constexpr int64_t RELATIVE_SLEEP_TIME_NS = 5000000;
+    static constexpr int64_t MAX_WAKEUP_TIME_NS = 2000000000;
+    static constexpr int64_t WRITE_TO_HDI_AHEAD_TIME_NS = -1000000;
+    static constexpr uint32_t FRAME_LEN_MS_DEFAULT = 20;
+    static constexpr uint32_t TIME_OUT_STOP_THD_DEFAULT_FRAME = 150;
+
+    int32_t PrepareDeviceBuffer();
+    int32_t GetAdapterBufferInfo();
+    void InitTransBuffer();
+    void InitAudiobuffer(bool resetReadWritePos);
+    void AsyncGetPosTime();
+    void StopUpdateThread();
+    bool TriggerPrepareNextLoop();
+    bool TriggerPrepareNextLoop(uint64_t curWritePos, int64_t &wakeUpTime);
+    bool IsCheckingSuspend() const;
+    bool CheckIfSuspend();
+    void ReSyncPosition();
+    bool GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime);
+    bool CheckAllBufferReady(int64_t checkTime, uint64_t curWritePos);
+    void CheckTimeAndBufferReady(uint64_t &curWritePos, int64_t &wakeUpTime, int64_t &curTime);
+    bool PrepareNextLoop(uint64_t curWritePos, int64_t &wakeUpTime);
+    int64_t GetPredictNextReadTime(uint64_t posInFrame);
+    void CheckWakeUpTime(int64_t &wakeUpTime);
+    void CheckJank(uint64_t curWritePos);
+    void CheckSyncInfo(uint64_t curWritePos);
+    bool GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer);
+    int32_t WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, uint64_t curWritePos);
+
+    InputPort<HpaePcmBuffer*> inputStream_;
+    std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;
+    uint32_t renderId_ = HDI_INVALID_ID;
+    IAudioSinkAttr sinkOutAttr_;
+    StreamManagerState state_ = STREAM_MANAGER_NEW;
+    LinearPosTimeModel readTimeModel_;
+    LinearPosTimeModel writeTimeModel_;
+
+    // mmap shared memory buffer (migrated from AudioEndpointInner)
+    std::shared_ptr<OHAudioBuffer> dstAudioBuffer_ = nullptr;
+    int dstBufferFd_ = -1;
+    uint32_t dstTotalSizeInframe_ = 0;
+    uint32_t dstSpanSizeInframe_ = 0;
+    uint32_t dstByteSizePerFrame_ = 0;
+    uint32_t syncInfoSize_ = 0;
+
+    // Transient buffer for data processing before memcpy to mmap
+    std::unique_ptr<uint8_t[]> transBuffer_ = nullptr;
+
+    // Single span size in bytes = dstSpanSizeInframe_ * dstByteSizePerFrame_
+    size_t dstSpanSizeInByte_ = 0;
+
+    // Current write position in frames (advances per cycle)
+    uint64_t curWritePos_ = 0;
+
+    uint32_t frameLenMs_ = FRAME_LEN_MS_DEFAULT;
+    uint32_t timeoutThdFrames_ = TIME_OUT_STOP_THD_DEFAULT_FRAME;
+    uint32_t timeoutStopCount_ = 0;
+    int64_t lastWriteTime_ = 0;
+    std::vector<char, AlignedAllocator<char, 16>> renderFrameData_;
+
+    // Position update thread
+    std::thread updatePosTimeThread_;
+    std::mutex updateThreadLock_;
+    std::condition_variable updateThreadCV_;
+    std::atomic<bool> stopUpdateThread_ = false;
+    bool isCheckingSuspend_ = false;
+    bool needReSyncPosition_ = true;
+
+    // Position tracking
+    std::atomic<uint64_t> posInFrame_ = 0;
+    std::atomic<int64_t> timeInNano_ = 0;
+};
+
+}  // namespace HPAE
+}  // namespace AudioStandard
+}  // namespace OHOS
+
+#endif // HPAE_FAST_SINK_OUTPUT_NODE_H

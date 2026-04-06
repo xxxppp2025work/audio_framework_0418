@@ -19,6 +19,7 @@
 #include "i_hpae_renderer_manager.h"
 #include "hpae_renderer_manager.h"
 #include "hpae_offload_renderer_manager.h"
+#include "hpae_fast_renderer_manager.h"
 #include "hpae_inner_capturer_manager.h"
 #include "hpae_injector_renderer_manager.h"
 #include "audio_engine_log.h"
@@ -27,7 +28,11 @@ namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 static const std::string DEVICE_CLASS_OFFLOAD = "offload";
+static const std::string DEVICE_CLASS_PRIMARY_MMAP = "primary_mmap";
+static const std::string DEVICE_CLASS_PRIMARY_MMAP_VOIP = "primary_mmap_voip";
+static const std::string DEVICE_CLASS_A2DP_VOIP = "primary_mmap_voip";
 static const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
+static const std::string DEVICE_CLASS_ULTRA_FAST = "ultra_fast";
 static const std::string DEVICE_NAME_INNER_CAP = "InnerCapturerSink";
 static const std::string DEVICE_NAME_CAST_INNER_CAP = "RemoteCastInnerCapturer";
 std::shared_ptr<IHpaeRendererManager> IHpaeRendererManager::CreateRendererManager(HpaeSinkInfo &sinkInfo)
@@ -35,6 +40,11 @@ std::shared_ptr<IHpaeRendererManager> IHpaeRendererManager::CreateRendererManage
     if (sinkInfo.deviceClass == DEVICE_CLASS_OFFLOAD || sinkInfo.deviceClass == DEVICE_CLASS_REMOTE_OFFLOAD) {
         AUDIO_INFO_LOG("IHpaeRendererManager::CreateRendererManager HpaeOffloadRendererManager");
         return std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    } else if (sinkInfo.deviceClass ==  DEVICE_CLASS_PRIMARY_MMAP ||
+        sinkInfo.deviceClass == DEVICE_CLASS_PRIMARY_MMAP_VOIP ||
+        sinkInfo.deviceClass == DEVICE_CLASS_A2DP_VOIP) {
+        AUDIO_INFO_LOG("IHpaeRendererManager::CreateRendererManager HpaeFastRendererManager");
+        return std::make_shared<HpaeFastRendererManager>(sinkInfo);
     } else if ((sinkInfo.deviceName.compare(0, DEVICE_NAME_INNER_CAP.length(), DEVICE_NAME_INNER_CAP) == 0)
         || sinkInfo.deviceName == DEVICE_NAME_CAST_INNER_CAP) {
             AUDIO_INFO_LOG("IHpaeRendererManager::CreateRendererManager HpaeInnerCapturerManager");
