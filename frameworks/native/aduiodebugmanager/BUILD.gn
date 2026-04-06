@@ -38,6 +38,8 @@ ohos_shared_library("audio_debug_manager") {
 
   cflags_cc = [ "-std=c++20" ]
 
+  external_deps = [ "hilog:libhilog" ]
+
   part_name = "audio_framework"
   subsystem_name = "multimedia"
 }

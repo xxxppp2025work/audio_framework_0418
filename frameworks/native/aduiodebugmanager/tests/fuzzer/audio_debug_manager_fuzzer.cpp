@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cinttypes>
 
 #include "audio_debug_manager.h"
 
@@ -28,7 +29,7 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
     }
 
     auto &manager = AudioDebugManager::GetInstance();
-    const uint8_t mode = data[0] % 8;
+    const uint8_t mode = data[0] % 10;
     switch (mode) {
         case 0:
             (void)manager.ShowAppAudioDebugInfo(-1);

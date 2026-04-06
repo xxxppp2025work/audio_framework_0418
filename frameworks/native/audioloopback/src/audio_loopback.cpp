@@ -21,6 +21,7 @@
 #include "audio_errors.h"
 #include "audio_stream_info.h"
 #include "audio_policy_manager.h"
+#include "audio_debug_manager.h"
 #include "securec.h"
 #include "access_token.h"
 #include "accesstoken_kit.h"
@@ -108,10 +109,12 @@ AudioLoopbackPrivate::~AudioLoopbackPrivate()
     AUDIO_INFO_LOG("~AudioLoopbackPrivate");
     std::lock_guard<std::mutex> lock(loopbackMutex_);
     std::unique_lock<std::mutex> stateLock(stateMutex_);
-    CHECK_AND_RETURN_LOG(currentState_ == LOOPBACK_STATE_RUNNING, "AudioLoopback not Running");
-    currentState_ = LOOPBACK_STATE_DESTROYING;
-    stateLock.unlock();
-    DestroyAudioLoopbackInner();
+    if (currentState_ == LOOPBACK_STATE_RUNNING) {
+        currentState_ = LOOPBACK_STATE_DESTROYING;
+        stateLock.unlock();
+        DestroyAudioLoopbackInner();
+    }
+    (void)AudioDebugManager::GetInstance().UnregisterAudioLoopback(this);
 }
 
 void AudioLoopbackPrivate::GetValidDevice()

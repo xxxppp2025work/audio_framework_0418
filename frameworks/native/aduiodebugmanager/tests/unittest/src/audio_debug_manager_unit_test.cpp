@@ -79,5 +79,25 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_004, TestSize.Leve
     EXPECT_TRUE(manager.ShowAllAudioCapturersDebugInfo(-1));
     EXPECT_TRUE(manager.ShowAllAudioLoopbacksDebugInfo(-1));
 }
+
+/**
+ * @tc.name  : AudioDebugManagerUnitTest_005
+ * @tc.number: AudioDebugManagerUnitTest_005
+ * @tc.desc  : Verify non-null capturer/loopback register-unregister path is callable.
+ */
+HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Level1)
+{
+    auto &manager = AudioDebugManager::GetInstance();
+    auto *capturer = reinterpret_cast<const AudioCapturer *>(static_cast<uintptr_t>(0x1000));
+    auto *loopback = reinterpret_cast<const AudioLoopback *>(static_cast<uintptr_t>(0x2000));
+
+    EXPECT_TRUE(manager.RegisterAudioCapturer(capturer));
+    EXPECT_TRUE(manager.UnregisterAudioCapturer(capturer));
+    EXPECT_TRUE(manager.RegisterAudioLoopback(loopback));
+    EXPECT_TRUE(manager.UnregisterAudioLoopback(loopback));
+
+    EXPECT_TRUE(manager.ShowAllAudioCapturersDebugInfo(-1));
+    EXPECT_TRUE(manager.ShowAllAudioLoopbacksDebugInfo(-1));
+}
 } // namespace AudioStandard
 } // namespace OHOS

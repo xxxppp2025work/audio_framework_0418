@@ -30,6 +30,7 @@
 #include "media_monitor_manager.h"
 #include "audio_stream_descriptor.h"
 #include "audio_info.h"
+#include "audio_debug_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B82
@@ -372,8 +373,11 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         AudioCapturer::SendCapturerCreateError(sourceType, ERR_OPERATION_FAILED);
         capturer = nullptr;
     }
-    if (capturer != nullptr && AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
-        capturer->isChannelChange_ = true;
+    if (capturer != nullptr) {
+        (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(capturer.get());
+        if (AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
+            capturer->isChannelChange_ = true;
+        }
     }
     return capturer;
 }
@@ -1209,6 +1213,7 @@ int32_t AudioCapturerPrivate::ReleaseImpl()
     (void)AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(sessionID_);
 
     RemoveCapturerPolicyServiceDiedCallback(audioStream_);
+    (void)AudioDebugManager::GetInstance().UnregisterAudioCapturer(this);
 
     return audioStream_->ReleaseAudioStream() ? SUCCESS : ERROR;
 }
