@@ -48,8 +48,6 @@ struct SingleExpandablePanel {
     { value: '纯净人声' },
   ];
   @State selectedMenu: number = 0;
-  @State queryModeResultText: string = '查询结果：未执行';
-  @State setModeResultText: string = '设置结果：未执行';
   @State liveStatusText: string = '正在准备直播录音流...';
   @State currentModeText: string = '当前档位：未知';
   @State lastResultText: string = '最近操作：无';
@@ -477,7 +475,6 @@ struct SingleExpandablePanel {
         this.currentLiveInfo = undefined;
         this.liveStatusText = '未发现直播录音流';
         this.currentModeText = '当前档位：未知';
-        this.queryModeResultText = '查询结果：未发现直播流';
         this.lastResultText = '最近操作：请点击开始录制，自动启动直播流';
         return;
       }
@@ -510,7 +507,6 @@ struct SingleExpandablePanel {
       console.info(`zyy getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, mode=${mode}`);
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `当前档位：${this.menuItems[this.selectedMenu].title}`;
-      this.queryModeResultText = `查询结果：成功，当前档位=${this.menuItems[this.selectedMenu].title}`;
       this.lastResultText = '最近操作：查询降噪档位成功';
       console.info(
         `${LOG_TAG} getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
@@ -522,22 +518,20 @@ struct SingleExpandablePanel {
   }
 
   private async applyMode(index: number): Promise<void> {
+    const item = this.menuItems[index];
     if (!this.currentLiveInfo) {
       const ready = await this.ensureCurrentLiveInfo(3);
       if (!ready) {
-        this.setModeResultText = '设置结果：失败，未发现直播录音流';
         this.lastResultText = '最近操作：未发现直播录音流';
         return;
       }
     }
     if (!this.currentLiveInfo) {
-      this.setModeResultText = '设置结果：失败，未发现直播录音流';
       this.lastResultText = '最近操作：未发现直播录音流';
       return;
     }
 
     try {
-      const item = this.menuItems[index];
       await this.effectManager.setNoiseReductionMode(
         this.currentLiveInfo.clientUid,
         this.currentLiveInfo.deviceDescriptors[0],
@@ -545,7 +539,6 @@ struct SingleExpandablePanel {
       );
       this.selectedMenu = index;
       this.currentModeText = `当前档位：${item.title}`;
-      this.setModeResultText = `设置结果：成功，目标档位=${item.title}`;
       this.lastResultText = `最近操作：设置${item.title}成功`;
       console.info(
         `${LOG_TAG} setNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
@@ -560,11 +553,6 @@ struct SingleExpandablePanel {
     const businessError = error as BusinessError;
     const code = businessError?.code ?? -1;
     const message = businessError?.message ?? '未知错误';
-    if (scene === 'getNoiseReductionMode') {
-      this.queryModeResultText = `查询结果：失败，错误码=${code}`;
-    } else if (scene === 'setNoiseReductionMode') {
-      this.setModeResultText = `设置结果：失败，错误码=${code}`;
-    }
     this.lastResultText = `最近操作：${scene}失败，错误码=${code}`;
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
   }
@@ -649,26 +637,6 @@ struct SingleExpandablePanel {
     return this.menuItems[this.selectedMenu].description;
   }
 
-  private getResultBlockBgColor(value: string): string {
-    if (value.includes('成功')) {
-      return '#EAF6EE';
-    }
-    if (value.includes('失败')) {
-      return '#FCEAEA';
-    }
-    return '#F7FAF8';
-  }
-
-  private getResultBlockValueColor(value: string): string {
-    if (value.includes('成功')) {
-      return '#1C5B37';
-    }
-    if (value.includes('失败')) {
-      return '#A23B3B';
-    }
-    return '#18231E';
-  }
-
   @Builder
   private buildStatusBadge(text: string, bgColor: string, fontColor: string) {
     Text(text)
@@ -720,28 +688,6 @@ struct SingleExpandablePanel {
     .width('100%')
     .padding(14)
     .backgroundColor(surfaceColor)
-    .borderRadius(18)
-  }
-
-  @Builder
-  private buildResultBlock(title: string, value: string) {
-    Column({ space: 8 }) {
-      Text(title)
-        .fontSize(12)
-        .fontColor('#667065')
-        .width('100%')
-
-      Text(value)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.getResultBlockValueColor(value))
-        .width('100%')
-        .maxLines(3)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .width('100%')
-    .padding(14)
-    .backgroundColor(this.getResultBlockBgColor(value))
     .borderRadius(18)
   }
 
@@ -799,29 +745,19 @@ struct SingleExpandablePanel {
   private buildStatusArea() {
     Column({ space: 16 }) {
       Column({ space: 12 }) {
-        Text('降噪接口结果')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#18231E')
-          .width('100%')
-
-        this.buildResultBlock('查询降噪模式', this.queryModeResultText)
-        this.buildResultBlock('设置降噪模式', this.setModeResultText)
-      }
-      .width('100%')
-      .padding(18)
-      .backgroundColor('#FFFFFF')
-      .borderRadius(24)
-      .borderWidth(1)
-      .borderColor('#DAE5DB')
-      .shadow({ radius: 18, offsetX: 0, offsetY: 8, color: '#1418392F' })
-
-      Column({ space: 12 }) {
         Text('操作区')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .fontColor('#18231E')
           .width('100%')
+
+        Text(this.lastResultText)
+          .fontSize(13)
+          .fontColor('#627064')
+          .width('100%')
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .padding({ left: 4, right: 4, top: 2, bottom: 6 })
 
         Row({ space: 10 }) {
           Button('刷新直播流信息')
