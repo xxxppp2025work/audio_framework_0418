@@ -40,6 +40,7 @@ const std::string UNSAFE_VOLUME_LEVEL = "unsafe_volume_level";
 const std::string UNSAFE_VOLUME_LEVEL_BT = "unsafe_volume_level_bt";
 const std::string UNSAFE_VOLUME_LEVEL_SLE = "unsafe_volume_level_sle";
 const std::string SETTINGS_CLONED = "settingsCloneStatus";
+const std::string DEGREE_KEY = "_degree";
 const int32_t INVALIAD_SETTINGS_CLONE_STATUS = -1;
 const int32_t SETTINGS_CLONING_STATUS = 1;
 const int32_t SETTINGS_CLONED_STATUS = 0;
@@ -74,33 +75,58 @@ static std::map<VolumeDataMaintainer::VolumeDataMaintainerStreamType, AudioStrea
     {VolumeDataMaintainer::VT_STREAM_ACCESSIBILITY, STREAM_ACCESSIBILITY},
 };
 
-static std::map<AudioStreamType, std::string> AUDIO_STREAMTYPE_VOLUME_MAP = {
+static std::map<AudioStreamType, std::string> AUDIO_VOLUME_TYPE_VOLUME_KEY_MAP = {
     {STREAM_MUSIC, "music_volume"},
     {STREAM_RING, "ring_volume"},
     {STREAM_SYSTEM, "system_volume"},
     {STREAM_NOTIFICATION, "notification_volume"},
     {STREAM_ALARM, "alarm_volume"},
-    {STREAM_DTMF, "dtmf_volume"},
     {STREAM_VOICE_CALL, "voice_call_volume"},
     {STREAM_VOICE_ASSISTANT, "voice_assistant_volume"},
     {STREAM_ACCESSIBILITY, "accessibility_volume"},
     {STREAM_ULTRASONIC, "ultrasonic_volume"},
-    {STREAM_WAKEUP,  "wakeup"},
     {STREAM_NAVIGATION, "navigation_volume"},
 };
 
-static std::map<AudioStreamType, std::string> AUDIO_STREAMTYPE_MUTE_STATUS_MAP = {
+static std::map<AudioStreamType, std::string> AUDIO_VOLUME_TYPE_MUTE_KEY_MAP = {
     {STREAM_MUSIC, "music_mute_status"},
     {STREAM_RING, "ring_mute_status"},
     {STREAM_SYSTEM, "system_mute_status"},
     {STREAM_NOTIFICATION, "notification_mute_status"},
     {STREAM_ALARM, "alarm_mute_status"},
-    {STREAM_DTMF, "dtmf_mute_status"},
     {STREAM_VOICE_CALL, "voice_call_mute_status"},
     {STREAM_VOICE_ASSISTANT, "voice_assistant_mute_status"},
     {STREAM_ACCESSIBILITY, "accessibility_mute_status"},
     {STREAM_ULTRASONIC, "unltrasonic_mute_status"},
     {STREAM_NAVIGATION, "navigation_mute_status"},
+};
+
+static const std::map<AudioVolumeType, std::string> AUDIO_VOLUME_TYPE_KEY_MAP = {
+    {STREAM_MUSIC, "music"},
+    {STREAM_RING, "ring"},
+    {STREAM_SYSTEM, "system"},
+    {STREAM_NOTIFICATION, "notification"},
+    {STREAM_ALARM, "alarm"},
+    {STREAM_VOICE_CALL, "voice_call"},
+    {STREAM_VOICE_ASSISTANT, "voice_assistant"},
+    {STREAM_ACCESSIBILITY, "accessibility"},
+    {STREAM_ULTRASONIC, "ultrasonic"},
+    {STREAM_NAVIGATION, "navigation"},
+};
+
+static const std::string VOLUME_LEVEL_KEY = "_volume";
+static const std::string VOLUME_DEGREE_KEY = "_volume_degree";
+static const std::string MUTE_STATUS_KEY = "_mute_status";
+
+static const std::map<DeviceGroupType, std::string> DEVICE_GROUP_TYPE_KEY_MAP = {
+    {EARPIECE, "_earpiece"},
+    {BUILT_IN, "_builtin"},
+    {WIRED, "_wired"},
+    {WIRELESS, "_wireless"},
+    {DP_AND_HDMI, "_dp"},
+    {REMOTE_CAST, "_remote_cast"},
+    {HEARING_AID, "_hearing_aid"},
+    {LINE_DIGITAL, "_line_digital"},
 };
 
 bool VolumeDataMaintainer::CheckOsAccountReady()
@@ -651,137 +677,109 @@ bool VolumeDataMaintainer::GetMicMuteState(bool &isMute)
 
     return true;
 }
-std::string VolumeDataMaintainer::GetDeviceTypeName(DeviceType deviceType)
+
+std::string VolumeDataMaintainer::GetDeviceGroupTypeKey(DeviceType deviceType)
 {
-    std::string type = "";
-    switch (deviceType) {
-        case DEVICE_TYPE_EARPIECE:
-            type = "_earpiece";
-            return type;
-        case DEVICE_TYPE_SPEAKER:
-            type = "_builtin";
-            return type;
-        case DEVICE_TYPE_DP:
-        case DEVICE_TYPE_HDMI:
-        case DEVICE_TYPE_REMOTE_DAUDIO:
-            type = "_dp";
-            return type;
-        case DEVICE_TYPE_BLUETOOTH_A2DP:
-        case DEVICE_TYPE_BLUETOOTH_SCO:
-        case DEVICE_TYPE_NEARLINK:
-            type = "_wireless";
-            return type;
-        case DEVICE_TYPE_HEARING_AID:
-            type = "_hearing_aid";
-            return type;
-        case DEVICE_TYPE_WIRED_HEADSET:
-        case DEVICE_TYPE_WIRED_HEADPHONES:
-        case DEVICE_TYPE_USB_HEADSET:
-        case DEVICE_TYPE_USB_ARM_HEADSET:
-            type = "_wired";
-            return type;
-        case DEVICE_TYPE_REMOTE_CAST:
-            type = "_remote_cast";
-            return type;
-        case DEVICE_TYPE_LINE_DIGITAL:
-            type = "_line_digital";
-            return type;
+    if (DEVICE_GROUP_TYPE_KEY_MAP.count(deviceType) == 0) {
+        AUDIO_ERR_LOG("device %{public}d is not supported for dataShare", deviceType);
+        return "";
+    }
+    return DEVICE_GROUP_TYPE_KEY_MAP[streamType];
+}
+
+std::string VolumeDataMaintainer::GetVolumeValueKey(AudioVolumeType volumeType, VolumeKeyType keyType)
+{
+    if (AUDIO_VOLUME_TYPE_KEY_MAP.count(volumeType) == 0) {
+        AUDIO_ERR_LOG("volumeType %{public}d is not supported for datashare", volumeType);
+        return "";
+    }
+    std::string keyTypeStr = "";
+    switch (keyType) {
+        case VolumeKeyType::LEVEL:
+            keyTypeStr = VOLUME_LEVEL_KEY;
+            break;
+        case VolumeKeyType::DEGREE:
+            keyTypeStr = VOLUME_DEGREE_KEY;
+            break;
+        case VolumeKeyType::MUTE:
+            keyTypeStr = MUTE_STATUS_KEY;
+            break;
         default:
-            AUDIO_ERR_LOG("device %{public}d is not supported for dataShare", deviceType);
+            AUDIO_ERR_LOG("The VolumeKeyType %{public}d is an invalid param!", static_cast<int32_t>(keyType));
             return "";
     }
+    return AUDIO_VOLUME_TYPE_KEY_MAP[volumeType] + keyTypeStr;
 }
 
 std::string VolumeDataMaintainer::GetVolumeKeyForDatabaseVolumeName(
     std::string databaseVolumeName, AudioStreamType streamType)
 {
-    std::string type = "";
-    if (!AUDIO_STREAMTYPE_VOLUME_MAP.count(streamType)) {
-        return "";
-    }
-    type = AUDIO_STREAMTYPE_VOLUME_MAP[streamType];
-    if (type == "") {
+    std::string volumeValueKey = GetVolumeValueKey(streamType, VolumeKeyType::LEVEL);
+    if (volumeValueKey == "") {
         AUDIO_ERR_LOG("streamType %{public}d is not supported for datashare", streamType);
         return "";
     }
-
-    return databaseVolumeName + "_" + type;
+    return databaseVolumeName + "_" + volumeValueKey;
 }
 
 std::string VolumeDataMaintainer::GetMuteKeyForDatabaseVolumeName(
     std::string databaseVolumeName, AudioStreamType streamType)
 {
-    std::string type = "";
-    if (!AUDIO_STREAMTYPE_MUTE_STATUS_MAP.count(streamType)) {
-        return "";
-    }
-    type = AUDIO_STREAMTYPE_MUTE_STATUS_MAP[streamType];
-    if (type == "") {
+    std::string muteKey = GetVolumeValueKey(streamType, VolumeKeyType::MUTE);
+    if (muteKey == "") {
         AUDIO_ERR_LOG("streamType %{public}d is not supported for datashare", streamType);
         return "";
     }
-
-    return databaseVolumeName + "_" + type;
+    return databaseVolumeName + "_" + muteKey;
 }
 
 std::string VolumeDataMaintainer::GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
-    std::string networkId)
+    VolumeKeyType keyType, std::string networkId)
 {
-    std::string type = "";
-    if (!AUDIO_STREAMTYPE_VOLUME_MAP.count(streamType)) {
-        return "";
-    }
-    type = AUDIO_STREAMTYPE_VOLUME_MAP[streamType];
-    if (type == "") {
-        AUDIO_ERR_LOG("streamType %{public}d is not supported for datashare", streamType);
+    std::string volumeValueKey = GetVolumeValueKey(streamType, keyType);
+    std::string deviceKey = GetDeviceGroupTypeKey(deviceType);
+    if (volumeValueKey == "" || deviceKey == "") {
+        AUDIO_ERR_LOG("The device %{public}d or streamType %{public}d is invalid!", deviceType, streamType);
         return "";
     }
 
-    std::string deviceTypeName = GetDeviceTypeName(deviceType);
-    if (deviceTypeName == "") {
-        AUDIO_ERR_LOG("device %{public}d is not supported for datashare", deviceType);
-        return "";
-    }
     if (VolumeUtils::IsPCVolumeEnable() && streamType == AudioStreamType::STREAM_MUSIC &&
         deviceType == DeviceType::DEVICE_TYPE_BLUETOOTH_SCO) {
-        type = AUDIO_STREAMTYPE_VOLUME_MAP[STREAM_VOICE_CALL];
+        volumeValueKey = AUDIO_VOLUME_TYPE_KEY_MAP[STREAM_VOICE_CALL] + VOLUME_LEVEL_KEY;
     }
     if (streamType == AudioStreamType::STREAM_VOICE_ASSISTANT &&
         deviceType == DeviceType::DEVICE_TYPE_BLUETOOTH_SCO) {
-        deviceTypeName += "_sco";
+        deviceKey += "_sco"; // ???
     }
 
     if (networkId != "LocalDevice" && deviceType == DEVICE_TYPE_SPEAKER) {
-        deviceTypeName += "_distributed";
+        deviceKey += "_distributed";
     }
 
-    if (deviceType == DEVICE_TYPE_DP) {
-        deviceTypeName += "_dp";
-    }
-    return type + deviceTypeName;
+    return volumeValueKey + deviceTypeName;
 }
 
 std::string VolumeDataMaintainer::GetMuteKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
     std::string networkId)
 {
     std::string type = "";
-    if (!AUDIO_STREAMTYPE_MUTE_STATUS_MAP.count(streamType)) {
+    if (!AUDIO_VOLUME_TYPE_MUTE_KEY_MAP.count(streamType)) {
         return "";
     }
-    type = AUDIO_STREAMTYPE_MUTE_STATUS_MAP[streamType];
+    type = AUDIO_VOLUME_TYPE_MUTE_KEY_MAP[streamType];
     if (type == "") {
         AUDIO_ERR_LOG("streamType %{public}d is not supported for datashare", streamType);
         return "";
     }
 
-    std::string deviceTypeName = GetDeviceTypeName(deviceType);
+    std::string deviceTypeName = GetDeviceGroupTypeKey(deviceType);
     if (deviceTypeName == "") {
         AUDIO_ERR_LOG("device %{public}d is not supported for datashare", deviceType);
         return "";
     }
     if (VolumeUtils::IsPCVolumeEnable() && streamType == AudioStreamType::STREAM_MUSIC &&
         deviceType == DeviceType::DEVICE_TYPE_BLUETOOTH_SCO) {
-        type = AUDIO_STREAMTYPE_VOLUME_MAP[STREAM_VOICE_CALL];
+        type = AUDIO_VOLUME_TYPE_VOLUME_KEY_MAP[STREAM_VOICE_CALL];
     }
 
     if (streamType == AudioStreamType::STREAM_VOICE_ASSISTANT &&
@@ -825,19 +823,16 @@ std::string VolumeDataMaintainer::GetVolumeKey(const std::shared_ptr<AudioDevice
     std::string ret;
     do {
         if (Util::IsDualToneStreamType(streamType)) {
-            ret = GetVolumeKeyForDataShare(DEVICE_TYPE_SPEAKER, streamType, LOCAL_NETWORK_ID);
+            ret = GetVolumeKeyForDataShare(DEVICE_TYPE_SPEAKER, streamType, keyType, LOCAL_NETWORK_ID);
             break;
         }
         if (device->volumeBehavior_.isReady && device->volumeBehavior_.databaseVolumeName != "") {
             ret = GetVolumeKeyForDatabaseVolumeName(device->volumeBehavior_.databaseVolumeName, streamType);
             break;
         }
-        ret = GetVolumeKeyForDataShare(device->deviceType_, streamType, device->networkId_);
+        ret = GetVolumeKeyForDataShare(device->deviceType_, streamType, keyType, device->networkId_);
     } while (false);
 
-    if (keyType == VolumeKeyType::VOLUME_KEY_TYPE_DEGREE && !ret.empty()) {
-        ret += "_degree";
-    }
     return ret;
 }
 
@@ -965,9 +960,9 @@ IntValueInfo VolumeDataMaintainer::GetVolumeDegreeInfo(std::shared_ptr<AudioDevi
 {
     IntValueInfo degreeInfo {
 #ifdef FEATURE_AUDIO_ZONE
-        .key = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE) + GetZoneKey(zoneId),
+        .key = GetVolumeKey(device, streamType, VolumeKeyType::DEGREE) + GetZoneKey(zoneId),
 #else
-        .key = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE),
+        .key = GetVolumeKey(device, streamType, VolumeKeyType::DEGREE),
 #endif
         .defaultValue = -1,
         .value = -1,
@@ -1001,11 +996,11 @@ int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDes
     }
 #ifdef FEATURE_AUDIO_ZONE
     std::string volumeKey = GetVolumeKey(device, volumeType) + GetZoneKey(zoneId);
-    std::string volumeDegreeKey = GetVolumeKey(device, volumeType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE)
+    std::string volumeDegreeKey = GetVolumeKey(device, volumeType, VolumeKeyType::DEGREE)
         + GetZoneKey(zoneId);
 #else
     std::string volumeKey = GetVolumeKey(device, volumeType);
-    std::string volumeDegreeKey = GetVolumeKey(device, volumeType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE);
+    std::string volumeDegreeKey = GetVolumeKey(device, volumeType, VolumeKeyType::DEGREE);
 #endif
     if (!volumeKey.compare("")) {
         WriteVolumeDbAccessExceptionEvent(static_cast<int32_t>(VolumeDbAccessExceptionFuncId::SAVE_VOLUME_INTERNA_A),
@@ -1318,7 +1313,7 @@ int32_t VolumeDataMaintainer::LoadVolumeDegreeFromDb(std::shared_ptr<AudioDevice
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
     int32_t volumeDegree = 0;
-    std::string volumeKey = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE);
+    std::string volumeKey = GetVolumeKey(device, streamType, VolumeKeyType::DEGREE);
     if (!volumeKey.compare("")) {
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported",
             device->GetName().c_str(), streamType);
