@@ -10,10 +10,6 @@ interface NoiseReductionModeMenuItem {
   value: audio.NoiseReductionMode;
 }
 
-interface LiveDemoContext extends common.UIAbilityContext {
-  cacheDir: string;
-}
-
 const LIVE_SOURCE: number = audio.SourceType.SOURCE_TYPE_LIVE;
 const NR_MODE_FIDELITY: audio.NoiseReductionMode = 0 as audio.NoiseReductionMode;
 const NR_MODE_PURE_VOCALS: audio.NoiseReductionMode = 1 as audio.NoiseReductionMode;
@@ -108,7 +104,7 @@ struct SingleExpandablePanel {
   }
 
   private getRecordFilePath(): string {
-    const context = getContext(this) as LiveDemoContext;
+    const context = getContext(this) as common.Context;
     return `${context.cacheDir}/live_capture_${Date.now()}.pcm`;
   }
 
