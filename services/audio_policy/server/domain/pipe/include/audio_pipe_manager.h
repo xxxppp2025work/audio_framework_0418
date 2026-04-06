@@ -25,6 +25,8 @@
 #include "audio_pipe_info.h"
 #include "audio_core_config_manager.h"
 #include "audio_concurrency_manager.h"
+#include "audio_policy_utils.h"
+#include "core_service_handler.h"
 
 
 namespace OHOS {
@@ -148,6 +150,12 @@ public:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
     void UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
+    std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>> 
+        GetAllIoHandleAndDeviceDescMap();
+    std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>> 
+        GetIoHandleAndDeviceDescMapForPipe(AudioIOHandle id);
+    std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>> 
+        GetIoHandleAndDeviceDescMapForDevice(std::shared_ptr<AudioDeviceDescriptor> deviceDesc);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);
@@ -155,6 +163,8 @@ private:
     std::shared_ptr<AudioPipeInfo> GetPipeByModuleAndFlag(const std::string moduleName, const uint32_t routeFlag);
     AudioStreamInfo DecideStreamInfo(const std::shared_ptr<AudioPipeInfo> pipeInfo,
         const std::shared_ptr<AudioDeviceDescriptor> deviceDesc);
+    std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>
+        ProcessPipeForDeviceMap(std::shared_ptr<AudioPipeInfo> pipeInfo);
 
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> modemCommunicationIdMap_{};
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> ringAndVoipDescMap_{};

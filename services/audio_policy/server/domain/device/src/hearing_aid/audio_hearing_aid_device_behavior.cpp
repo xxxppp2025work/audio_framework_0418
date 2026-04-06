@@ -120,6 +120,10 @@ int32_t AudioHearingAidDeviceBehavior::LoadHearingAidModule(DeviceType deviceTyp
             CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_OPERATION_FAILED, "pipeManager is null");
             pipeManager->AddAudioPipeInfo(pipeInfo);
             AUDIO_INFO_LOG("Add PipeInfo %{public}u in load hearingAid.", pipeInfo->id_);
+            auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+            if (!ioHandleAndDeviceMap.empty()) {
+                audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+            }
         }
     }
 

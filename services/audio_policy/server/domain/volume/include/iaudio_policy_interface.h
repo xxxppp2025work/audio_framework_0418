@@ -166,10 +166,6 @@ public:
 
     virtual int32_t SuspendAudioDevice(std::string &name, bool isSuspend) = 0;
 
-    virtual void UpdateVolumeForStreams() = 0;
-
-    virtual void UpdateVolumeForStream(std::shared_ptr<AudioStreamDescriptor> targetStream) = 0;
-
     virtual bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) = 0;
 
     virtual float CalculateVolumeDb(int32_t volumeLevel) = 0;
@@ -226,8 +222,6 @@ public:
 
     virtual void SafeVolumeDump(std::string &dumpString) = 0;
 
-    virtual void SetActiveDeviceDescriptor(AudioDeviceDescriptor deviceDescriptor) = 0;
-
     virtual DeviceType GetActiveDevice() = 0;
 
     virtual DeviceCategory GetCurrentOutputDeviceCategory() = 0;
@@ -257,9 +251,9 @@ public:
 
     virtual void SetAudioServerProxy(sptr<IStandardAudioService> gsp) = 0;
 
-    virtual void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter) = 0;
+    virtual void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter, uint32_t ioHandle) = 0;
 
-    virtual void ResetOffloadSessionId(OffloadAdapter offloadAdapter) = 0;
+    virtual void ResetOffloadSessionId(uint32_t sessionId) = 0;
 
     virtual int32_t SetDoubleRingVolumeDb(const AudioStreamType &streamType, const int32_t &volumeLevel) = 0;
 
@@ -332,7 +326,6 @@ public:
     virtual int32_t StopAudioPort(std::string oldSinkName) = 0;
     virtual float CalculateVolumeDbByDegree(DeviceType deviceType,
         AudioStreamType streamType, int32_t volumeDegree) = 0;
-    virtual void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId) = 0;
     virtual int32_t UpdateCollaborativeProductId(const std::string &productId) = 0;
     virtual void LoadCollaborationConfig() = 0;
     virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
@@ -344,6 +337,11 @@ public:
     virtual int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
         const std::vector<AudioZoneVolumeConfig> &configs) = 0;
     virtual void TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc = nullptr) = 0;
+    virtual void UpdateAudioPipeVolume(
+        std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>& IoHandleDeviceMap) = 0;
+    virtual void RemoveAudioPipeVolume(uint32_t IoHandle) = 0;
+    virtual void UpdateVolumeForAllPipes() = 0;
+    virtual void UpdateTypeVolumeForAllPipes(VolumeType volumeType) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

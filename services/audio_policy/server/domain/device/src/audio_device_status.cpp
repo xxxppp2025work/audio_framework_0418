@@ -757,6 +757,7 @@ void AudioDeviceStatus::ReloadA2dpOffloadOnDeviceChanged(DeviceType deviceType, 
         AUDIO_INFO_LOG("IoHandleId: %{public}u, paIndex: %{public}u, stream count: %{public}zu",
             activateDeviceIOHandle, curPaIndex, streamDescs.size());
         pipeManager->RemoveAudioPipeInfo(activateDeviceIOHandle);
+        audioPolicyManager_->RemoveAudioPipeVolume(activateDeviceIOHandle);
         int32_t engineFlag = GetEngineFlag();
         if (engineFlag != 1) {
             audioPolicyManager_.CloseAudioPort(activateDeviceIOHandle, curPaIndex);
@@ -994,6 +995,10 @@ int32_t AudioDeviceStatus::ActivateNewDevice(std::string networkId, DeviceType d
         pipeInfo->InitAudioStreamInfo();
         AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
         audioIOHandleMap_.AddIOHandleInfo(moduleName, ioHandle);
+        auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+        if (!ioHandleAndDeviceMap.empty()) {
+            audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+        }
     }
     return SUCCESS;
 }
@@ -1758,6 +1763,10 @@ int32_t AudioDeviceStatus::RestoreNewA2dpPort(std::vector<std::shared_ptr<AudioS
     pipeInfo->InitAudioStreamInfo();
     pipeInfo->streamDescriptors_.insert(pipeInfo->streamDescriptors_.end(), streamDescs.begin(), streamDescs.end());
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
+    auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+    if (!ioHandleAndDeviceMap.empty()) {
+        audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+    }
 
     CHECK_AND_RETURN_RET(CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort), ERROR);
     return SUCCESS;

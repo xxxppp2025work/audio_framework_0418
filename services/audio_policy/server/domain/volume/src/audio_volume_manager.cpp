@@ -358,8 +358,6 @@ int32_t AudioVolumeManager::SetVolumeForSwitchDevice(AudioDeviceDescriptor devic
 
     bool streamInCall = curScene == AUDIO_SCENE_PHONE_CALL || curScene == AUDIO_SCENE_PHONE_CHAT;
 
-    audioPolicyManager_.UpdateVolumeForStreams();
-
     // The volume of voice_call needs to be adjusted separately
     if (enableSetVoiceCallVolume && audioSceneManager_.GetAudioScene(true) == AUDIO_SCENE_PHONE_CALL) {
         SetVoiceCallVolume(GetSystemVolumeLevel(STREAM_VOICE_CALL));
@@ -2327,7 +2325,7 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelWithOption(AudioStreamType strea
 
 void AudioVolumeManager::RefreshActiveDeviceVolume()
 {
-    audioPolicyManager_.UpdateVolumeForStreams();
+    audioPolicyManager_.UpdateVolumeForAllPipes();
 }
 
 void AudioVolumeManager::InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)

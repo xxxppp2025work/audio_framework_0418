@@ -176,6 +176,10 @@ int32_t AudioA2dpDeviceBehavior::LoadA2dpModule(DeviceType deviceType, const Aud
             CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
             pipeManager->AddAudioPipeInfo(pipeInfo);
             AUDIO_INFO_LOG("Add PipeInfo %{public}u in load a2dp.", pipeInfo->id_);
+            auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+            if (!ioHandleAndDeviceMap.empty()) {
+                audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+            }
         } else {
             // At least one a2dp device is already connected. A new a2dp device is connecting.
             // Need to reload a2dp module when switching to a2dp device.
@@ -214,6 +218,7 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
         CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "CloseAudioPort failed %{public}d", result);
     }
     pipeManager->RemoveAudioPipeInfo(activateDeviceIOHandle);
+    audioPolicyManager_->RemoveAudioPipeVolume(activateDeviceIOHandle);
 
     AudioA2dpDevice::GetInstance().GetA2dpModuleInfo(moduleInfo, context.audioStreamInfo);
     uint32_t paIndex = 0;
@@ -239,8 +244,11 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
     pipeInfo->streamDescriptors_.insert(pipeInfo->streamDescriptors_.end(),
         streamDescs.begin(), streamDescs.end());
     pipeManager->AddAudioPipeInfo(pipeInfo);
-
     AUDIO_INFO_LOG("Close paIndex: %{public}u, open paIndex: %{public}u", curPaIndex, paIndex);
+    auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+    if (!ioHandleAndDeviceMap.empty()) {
+        audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+    }
     return SUCCESS;
 }
 

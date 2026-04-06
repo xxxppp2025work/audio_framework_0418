@@ -93,9 +93,6 @@ HpaeRendererStreamImpl::HpaeRendererStreamImpl(AudioProcessConfig processConfig,
 HpaeRendererStreamImpl::~HpaeRendererStreamImpl()
 {
     AUDIO_INFO_LOG("destructor %{public}u", streamIndex_);
-    if (offloadVolumeRmap_.valid()) {
-        offloadVolumeRmap_.wait();
-    }
     if (dumpEnqueueIn_ != nullptr) {
     DumpFileUtil::CloseDumpFile(&dumpEnqueueIn_);
     }
@@ -774,42 +771,6 @@ size_t HpaeRendererStreamImpl::GetWritableSize()
     return 0;
 }
 
-void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t sessionId, AudioStreamType streamType,
-    std::string volumeDeviceClass)
-{
-    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float lastVolume = AudioVolume::GetInstance()->GetVolume(sessionId, streamType, volumeDeviceClass, &volumes);
-    float volumeHistory = volumes.volumeHistory;
-    float lastEventVolume = 0.0f;
-    float volume = 0.0f;
-
-    uint32_t step = static_cast<uint32_t>((volumes.durationMs + DUCK_UNDUCK_STEP_TIME - 1) / DUCK_UNDUCK_STEP_TIME);
-    if (step == 0) {
-        AUDIO_ERR_LOG("step error.");
-    }
-    float volumeStep = (volumeHistory - lastVolume) / step;
-    for (uint32_t i = 0; i < step; i++) {
-        usleep(DUCK_UNDUCK_STEP_TIME_US);
-        if (lastVolume != AudioVolume::GetInstance()->GetVolume(sessionId, streamType, volumeDeviceClass, &volumes)) {
-            return;
-        }
-        lastEventVolume = AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
-        volume = lastEventVolume - volumeStep;
-        if (volumeStep > 0) {
-            volume = std::max(std::min(volume, volumeHistory), lastVolume);
-        } else {
-            volume = std::max(std::min(volume, lastVolume), volumeHistory);
-        }
-        if (IsVolumeSame(lastEventVolume, volume, AUDIO_VOLUME_EPSILON)) {
-            AUDIO_INFO_LOG("sessionId: %{public}d, stop set same volume: %{public}f", sessionId, volume);
-            return;
-        }
-        AUDIO_DEBUG_LOG("sessionId: %{public}d, volume: %{public}f", sessionId, volume);
-        AudioVolume::GetInstance()->SetHistoryVolume(sessionId, volume);
-    }
-    return;
-}
-
 int32_t HpaeRendererStreamImpl::OffloadSetVolume()
 {
     if (!offloadEnable_) {
@@ -824,23 +785,15 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
         deviceNetId = deviceNetId_;
     }
     AudioStreamType streamType = processConfig_.streamType;
-    std::string volumeDeviceClass = deviceClass == DEVICE_CLASS_REMOTE_OFFLOAD ? "remote" : "offload";
-    float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, streamType, volumeDeviceClass, &volumes);
-    AUDIO_INFO_LOG("sessionID %{public}u, deviceClass %{public}s, volume: %{public}f, durationMs: %{public}u",
-        streamIndex_, volumeDeviceClass.c_str(), volume, volumes.durationMs);
+    
+    uint32_t renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass,
+        deviceNetId.empty() ? HDI_ID_INFO_DEFAULT : deviceNetId, false, false);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, streamType, renderId, &volumes);
+    AUDIO_INFO_LOG("sessionID %{public}u, renderId %{public}d, volume: %{public}f, durationMs: %{public}u",
+        streamIndex_, renderId, volume, volumes.durationMs);
     uint32_t sessionId = streamIndex_;
-    if (!IsVolumeSame(volumes.volumeHistory, volume, AUDIO_VOLUME_EPSILON)) {
-        if (volumes.durationMs != 0) {
-            AUDIO_INFO_LOG("volumes.durationMs != 0!");
-            offloadVolumeRmap_ = std::async(std::launch::async,
-                [this, sessionId, streamType, volumeDeviceClass] {
-                OffloadVolumeRmap(sessionId, streamType, volumeDeviceClass);
-            });
-        } else {
-            AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
-        }
-        AudioVolume::GetInstance()->Monitor(streamIndex_, true);
-    }
+    AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
+    AudioVolume::GetInstance()->Monitor(streamIndex_, true);
     std::shared_ptr<IAudioRenderSink> audioRendererSinkInstance = GetRenderSinkInstance(deviceClass, deviceNetId);
     if (audioRendererSinkInstance == nullptr) {
         AUDIO_ERR_LOG("Renderer is null.");

@@ -604,7 +604,7 @@ bool AudioEndpointInner::ConfigOutputPoint(const AudioEndpointConfig &endpointCo
         endpointName_, GetStatus());
 
     Volume vol = {true, 1.0f, 0};
-    DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
+    DeviceType deviceType = AudioActiveDevice::GetInstance()->GetDeviceForVolume();
     if ((endpointConfig.streamType == STREAM_VOICE_COMMUNICATION || endpointConfig.streamType == STREAM_VOICE_CALL) &&
         endpointType_ == TYPE_VOIP_MMAP) {
         PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);

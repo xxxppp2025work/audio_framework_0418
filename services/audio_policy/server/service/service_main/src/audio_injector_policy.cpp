@@ -66,6 +66,11 @@ int32_t AudioInjectorPolicy::Init()
         pipeInfo->InitAudioStreamInfo();
         AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
         audioIOHandleMap_.AddIOHandleInfo(VIRTUAL_INJECTOR, ioHandle_);
+        auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->
+            GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
+        if (!ioHandleAndDeviceMap.empty()) {
+            audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+        }
         isOpened_ = true;
         this->moduleInfo_ = moduleInfo;
         renderPortIdx_ = paIndex;
@@ -82,6 +87,7 @@ int32_t AudioInjectorPolicy::DeInit()
             VIRTUAL_INJECTOR, AUDIO_OUTPUT_FLAG_NORMAL);
         pipeManager_->RemoveAudioPipeInfo(pipeInfo);
         audioIOHandleMap_.DelIOHandleInfo(VIRTUAL_INJECTOR);
+        audioPolicyManager_.RemoveAudioPipeVolume(pipeInfo->id_);
         isOpened_ = false;
         renderPortIdx_ = HDI_INVALID_ID;
     }
