@@ -50,7 +50,7 @@ struct SingleExpandablePanel {
   @State selectedMenu: number = 0;
   @State liveStatusText: string = '正在准备直播录音流...';
   @State currentModeText: string = '当前档位：未知';
-  @State lastResultText: string = '最近操作：无';
+  @State lastResultText: string = '等待降噪接口调用';
   @State localLiveRunning: boolean = false;
   @State isRecording: boolean = false;
   @State hasRecordedFile: boolean = false;
@@ -73,14 +73,12 @@ struct SingleExpandablePanel {
     if (!granted) {
       this.liveStatusText = '麦克风权限未授权';
       this.currentModeText = '当前档位：未知';
-      this.lastResultText = '最近操作：请先授予麦克风权限';
       console.info(`${LOG_TAG} requestMicrophonePermission denied`);
       return;
     }
     await this.refreshLiveInfo();
     if (!this.localLiveRunning) {
       this.recordStateText = '录音状态：待开始';
-      this.lastResultText = '最近操作：点击开始录制会自动启动直播流';
     }
   }
 
@@ -270,7 +268,6 @@ struct SingleExpandablePanel {
     this.isPlayingRecord = false;
     if (updateText) {
       this.playStateText = '播放状态：已停止';
-      this.lastResultText = '最近操作：已停止播放录音';
     }
   }
 
@@ -280,11 +277,9 @@ struct SingleExpandablePanel {
       await this.ensureCurrentLiveInfo();
     }
     if (!this.localLiveCapturer) {
-      this.lastResultText = '最近操作：直播流未启动，无法录音';
       return;
     }
     if (this.isRecording) {
-      this.lastResultText = '最近操作：录音已在进行中';
       return;
     }
     if (this.isPlayingRecord) {
@@ -295,12 +290,10 @@ struct SingleExpandablePanel {
     this.hasRecordedFile = false;
     this.recordStateText = '录音状态：录制中';
     this.playStateText = '播放状态：未播放';
-    this.lastResultText = '最近操作：开始录制直播音频';
   }
 
   private async pauseRecording(): Promise<void> {
     if (!this.isRecording) {
-      this.lastResultText = '最近操作：当前没有正在进行的录音';
       return;
     }
     const hasRecordedFile = this.recordedBytes > 0 && this.recordFilePath.length > 0;
@@ -313,10 +306,8 @@ struct SingleExpandablePanel {
     await this.refreshLiveInfo();
     if (hasRecordedFile) {
       this.recordStateText = '录音状态：已暂停，直播流已停止，可播放';
-      this.lastResultText = `最近操作：录音已暂停并停止直播流，PCM文件=${finalRecordFilePath}`;
     } else {
       this.recordStateText = '录音状态：已暂停，直播流已停止，无有效数据';
-      this.lastResultText = '最近操作：录音已暂停并停止直播流，但没有采集到有效数据';
     }
   }
 
@@ -326,16 +317,13 @@ struct SingleExpandablePanel {
       return;
     }
     if (this.isRecording) {
-      this.lastResultText = '最近操作：请先暂停录制，再播放录音';
       return;
     }
     if (!this.hasRecordedFile || this.recordFilePath.length === 0) {
-      this.lastResultText = '最近操作：没有可播放的录音文件';
       return;
     }
     const pcmBuffer = this.readRecordedBuffer();
     if (pcmBuffer.byteLength === 0) {
-      this.lastResultText = '最近操作：录音文件为空，无法播放';
       return;
     }
 
@@ -349,7 +337,6 @@ struct SingleExpandablePanel {
       this.playbackRenderer = renderer;
       this.isPlayingRecord = true;
       this.playStateText = '播放状态：播放中';
-      this.lastResultText = '最近操作：开始播放录音';
       await renderer.start();
 
       const chunkSize = this.getPlaybackChunkSize(renderer);
@@ -365,7 +352,6 @@ struct SingleExpandablePanel {
       }
       if (playbackToken === this.playbackToken) {
         this.playStateText = '播放状态：播放完成';
-        this.lastResultText = '最近操作：录音播放完成';
       }
     } catch (error) {
       if (playbackToken === this.playbackToken) {
@@ -413,7 +399,6 @@ struct SingleExpandablePanel {
       this.localLiveRunning = true;
       this.updateRecordStatus(true);
       this.recordStateText = '录音状态：未开始';
-      this.lastResultText = '最近操作：本地直播录音流已启动，可开始录制';
       console.info(
         `${LOG_TAG} startSelfLive success, source=${audio.SourceType.SOURCE_TYPE_LIVE}, running=${this.localLiveRunning}, ` +
         `recordFile=${this.recordFilePath}`
@@ -456,11 +441,6 @@ struct SingleExpandablePanel {
     this.updateRecordStatus(true);
     this.hasRecordedFile = hasRecordingData;
     this.recordStateText = hasRecordingData ? '录音状态：直播流已停止，录音可播放' : '录音状态：直播流已停止';
-    if (hasRecordingData) {
-      this.lastResultText = `最近操作：直播录音已停止，PCM文件=${this.recordFilePath}`;
-    } else {
-      this.lastResultText = '最近操作：直播录音流已停止';
-    }
     this.localLiveCapturer = undefined;
     this.localLiveRunning = false;
   }
@@ -475,7 +455,6 @@ struct SingleExpandablePanel {
         this.currentLiveInfo = undefined;
         this.liveStatusText = '未发现直播录音流';
         this.currentModeText = '当前档位：未知';
-        this.lastResultText = '最近操作：请点击开始录制，自动启动直播流';
         return;
       }
 
@@ -507,7 +486,7 @@ struct SingleExpandablePanel {
       console.info(`zyy getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, mode=${mode}`);
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `当前档位：${this.menuItems[this.selectedMenu].title}`;
-      this.lastResultText = '最近操作：查询降噪档位成功';
+      this.lastResultText = '查询降噪档位成功';
       console.info(
         `${LOG_TAG} getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
         `mode=${mode}, title=${this.menuItems[this.selectedMenu].title}`
@@ -522,12 +501,12 @@ struct SingleExpandablePanel {
     if (!this.currentLiveInfo) {
       const ready = await this.ensureCurrentLiveInfo(3);
       if (!ready) {
-        this.lastResultText = '最近操作：未发现直播录音流';
+        this.lastResultText = '设置降噪模式失败，未发现直播录音流';
         return;
       }
     }
     if (!this.currentLiveInfo) {
-      this.lastResultText = '最近操作：未发现直播录音流';
+      this.lastResultText = '设置降噪模式失败，未发现直播录音流';
       return;
     }
 
@@ -539,7 +518,7 @@ struct SingleExpandablePanel {
       );
       this.selectedMenu = index;
       this.currentModeText = `当前档位：${item.title}`;
-      this.lastResultText = `最近操作：设置${item.title}成功`;
+      this.lastResultText = `设置${item.title}成功`;
       console.info(
         `${LOG_TAG} setNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, ` +
         `mode=${item.value}, title=${item.title}`
@@ -553,7 +532,11 @@ struct SingleExpandablePanel {
     const businessError = error as BusinessError;
     const code = businessError?.code ?? -1;
     const message = businessError?.message ?? '未知错误';
-    this.lastResultText = `最近操作：${scene}失败，错误码=${code}`;
+    if (scene === 'getNoiseReductionMode') {
+      this.lastResultText = `getNoiseReductionMode失败，错误码=${code}`;
+    } else if (scene === 'setNoiseReductionMode') {
+      this.lastResultText = `setNoiseReductionMode失败，错误码=${code}`;
+    }
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
   }
 
