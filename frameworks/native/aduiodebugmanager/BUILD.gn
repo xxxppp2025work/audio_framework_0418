@@ -41,3 +41,15 @@ ohos_shared_library("audio_debug_manager") {
   part_name = "audio_framework"
   subsystem_name = "multimedia"
 }
+
+group("audio_debug_manager_tests") {
+  testonly = true
+  deps = [
+    "tests/audioDebugClient:audio_debug_client",
+    "tests/unittest:audioDebugManagerUnitTest",
+    "tests/unittest:AudioRendererDebugUnitTest",
+    "tests/unittest:AudioCapturerDebugUnitTest",
+    "tests/unittest:AudioLoopbackDebugUnitTest",
+    "tests/fuzzer:audio_debug_manager_fuzzer",
+  ]
+}
