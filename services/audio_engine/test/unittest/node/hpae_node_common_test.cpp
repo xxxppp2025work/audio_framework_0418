@@ -969,6 +969,123 @@ HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_062, TestSize.Level0)
     invalidSourceInfo2.frameLen = 38401;
     EXPECT_EQ(CheckSourceInfoFramelen(invalidSourceInfo2), ERROR);
 }
+/**
+ * @tc.name: TestHpaeNodeCommon_063
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_063
+ * @tc.desc: Test CalculateFrameLenMs with standard sample rates that yield 20ms frame length
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_063, TestSize.Level0)
+{
+    // GCD(48000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_48000), 20U);
+    // GCD(8000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_8000), 20U);
+    // GCD(16000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_16000), 20U);
+    // GCD(96000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_96000), 20U);
+    // GCD(192000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_192000), 20U);
+    // GCD(384000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_384000), 20U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_064
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_064
+ * @tc.desc: Test CalculateFrameLenMs with sample rates that yield 20ms (44100 family)
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_064, TestSize.Level0)
+{
+    // GCD(44100,1000)=100, minFrameLenMs=10, prefer 20ms (20%10==0)
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_44100), 20U);
+    // GCD(22050,1000)=50, minFrameLenMs=20, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_22050), 20U);
+    // GCD(88200,1000)=100, minFrameLenMs=10, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_88200), 20U);
+    // GCD(176400,1000)=100, minFrameLenMs=10, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_176400), 20U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_065
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_065
+ * @tc.desc: Test CalculateFrameLenMs with 11025Hz which yields 40ms frame length
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_065, TestSize.Level0)
+{
+    // GCD(11025,1000)=25, minFrameLenMs=40, 40ms is the fallback since 20%40!=0
+    EXPECT_EQ(CalculateFrameLenMs(SAMPLE_RATE_11025), 40U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_066
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_066
+ * @tc.desc: Test CalculateFrameLenMs with custom sample rates (non-standard)
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_066, TestSize.Level0)
+{
+    // GCD(8010,1000)=10, minFrameLenMs=100, falls through to 100ms
+    EXPECT_EQ(CalculateFrameLenMs(8010), 100U);
+    // GCD(16010,1000)=10, minFrameLenMs=100, falls through to 100ms
+    EXPECT_EQ(CalculateFrameLenMs(16010), 100U);
+    // GCD(10000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(10000), 20U);
+    // GCD(24000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(24000), 20U);
+    // GCD(32000,1000)=1000, minFrameLenMs=1, prefer 20ms
+    EXPECT_EQ(CalculateFrameLenMs(32000), 20U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_067
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_067
+ * @tc.desc: Test CalculateFrameLenMs with zero sample rate (edge case)
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_067, TestSize.Level0)
+{
+    // Zero sample rate should return 0
+    EXPECT_EQ(CalculateFrameLenMs(0), 0U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_068
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_068
+ * @tc.desc: Test CalculateFrameLenBySampleRate with custom sample rates
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_068, TestSize.Level0)
+{
+    // 8010Hz: frameLenMs=100, frameLen=100*8010/1000=801
+    EXPECT_EQ(CalculateFrameLenBySampleRate(8010U), 801U);
+    // 16010Hz: frameLenMs=100, frameLen=100*16010/1000=1601
+    EXPECT_EQ(CalculateFrameLenBySampleRate(16010U), 1601U);
+    // 11025Hz: frameLenMs=40, frameLen=40*11025/1000=441
+    EXPECT_EQ(CalculateFrameLenBySampleRate(11025U), 441U);
+    // 384000Hz: frameLenMs=20, frameLen=20*384000/1000=7680
+    EXPECT_EQ(CalculateFrameLenBySampleRate(384000U), 7680U);
+}
+
+/**
+ * @tc.name: TestHpaeNodeCommon_069
+ * @tc.type: FUNC
+ * @tc.number: TestHpaeNodeCommon_069
+ * @tc.desc: Test CalculateFrameLenBySampleRate with more standard rates
+ */
+HWTEST_F(HpaeNodeCommonTest, TestHpaeNodeCommon_069, TestSize.Level0)
+{
+    // 64000Hz: frameLenMs=20, frameLen=20*64000/1000=1280
+    EXPECT_EQ(CalculateFrameLenBySampleRate(64000U), 1280U);
+    // 44100Hz: frameLenMs=20, frameLen=20*44100/1000=882
+    EXPECT_EQ(CalculateFrameLenBySampleRate(44100U), 882U);
+    // 22050Hz: frameLenMs=20, frameLen=20*22050/1000=441
+    EXPECT_EQ(CalculateFrameLenBySampleRate(22050U), 441U);
+}
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS

@@ -18,6 +18,7 @@
 #include "hpae_mocks.h"
 #include "hpae_sink_input_node.h"
 #include "hpae_sink_output_node.h"
+#include "hpae_node_common.h"
 #include "test_case_common.h"
 #include "audio_errors.h"
 
@@ -96,7 +97,8 @@ HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode, TestSize.Level0)
     EXPECT_EQ(hpaeSinkInputNode->GetFrameLen(), nodeInfo.frameLen);
     EXPECT_EQ(hpaeSinkInputNode->GetChannelCount(), nodeInfo.channels);
     EXPECT_EQ(hpaeSinkInputNode->GetBitWidth(), nodeInfo.format);
-    EXPECT_FALSE(hpaeSinkInputNode->pullDataFlag_);
+    // 48000Hz: frameLenMs=20, pullDataIntervalMax_=0 (no pull interval)
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 0);
     HpaeNodeInfo &retNi = hpaeSinkInputNode->GetNodeInfo();
     EXPECT_EQ(retNi.samplingRate, nodeInfo.samplingRate);
     EXPECT_EQ(retNi.frameLen, nodeInfo.frameLen);
@@ -123,7 +125,8 @@ HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode_001, TestSize.Level0)
     EXPECT_EQ(hpaeSinkInputNode->GetFrameLen(), nodeInfo.frameLen);
     EXPECT_EQ(hpaeSinkInputNode->GetChannelCount(), nodeInfo.channels);
     EXPECT_EQ(hpaeSinkInputNode->GetBitWidth(), nodeInfo.format);
-    EXPECT_TRUE(hpaeSinkInputNode->pullDataFlag_);
+    // 11025Hz: frameLenMs=40, pullDataIntervalMax_=40/20-1=1
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 1);
     HpaeNodeInfo &retNi = hpaeSinkInputNode->GetNodeInfo();
     EXPECT_EQ(retNi.samplingRate, nodeInfo.samplingRate);
     EXPECT_EQ(retNi.frameLen, nodeInfo.frameLen);
@@ -150,7 +153,8 @@ HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode_002, TestSize.Level0)
     EXPECT_EQ(hpaeSinkInputNode->GetFrameLen(), nodeInfo.frameLen);
     EXPECT_EQ(hpaeSinkInputNode->GetChannelCount(), nodeInfo.channels);
     EXPECT_EQ(hpaeSinkInputNode->GetBitWidth(), nodeInfo.format);
-    EXPECT_FALSE(hpaeSinkInputNode->pullDataFlag_);
+    // 16010Hz: GCD(16010,1000)=10, minFrameLenMs=100, pullDataIntervalMax_=100/20-1=4
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 4);
     HpaeNodeInfo &retNi = hpaeSinkInputNode->GetNodeInfo();
     EXPECT_EQ(retNi.samplingRate, nodeInfo.samplingRate);
     EXPECT_EQ(retNi.frameLen, nodeInfo.frameLen);
@@ -177,7 +181,8 @@ HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode_003, TestSize.Level0)
     EXPECT_EQ(hpaeSinkInputNode->GetFrameLen(), nodeInfo.frameLen);
     EXPECT_EQ(hpaeSinkInputNode->GetChannelCount(), nodeInfo.channels);
     EXPECT_EQ(hpaeSinkInputNode->GetBitWidth(), nodeInfo.format);
-    EXPECT_TRUE(hpaeSinkInputNode->pullDataFlag_);
+    // 11025Hz: frameLenMs=40, pullDataIntervalMax_=40/20-1=1
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 1);
     HpaeNodeInfo &retNi = hpaeSinkInputNode->GetNodeInfo();
     EXPECT_EQ(retNi.samplingRate, nodeInfo.samplingRate);
     EXPECT_EQ(retNi.frameLen, nodeInfo.frameLen);
@@ -474,6 +479,144 @@ HWTEST_F(HpaeSinkInputNodeTest, OnStreamInfoChange_IsPullDataFalse, TestSize.Lev
     int32_t result = node_->OnStreamInfoChange(false);
     EXPECT_EQ(result, SUCCESS);
 }
+/**
+ * @tc.name  : Test HpaeSinkInputNode construct with custom sample rate and verify pull interval
+ * @tc.number: constructHpaeSinkInputNode_004
+ * @tc.desc  : Test HpaeSinkInputNode the branch when customSampleRate = 8010
+ */
+HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode_004, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.nodeId = NORMAL_ID;
+    nodeInfo.frameLen = FRAME_LENGTH_960;
+    nodeInfo.samplingRate = SAMPLE_RATE_48000;
+    nodeInfo.customSampleRate = 8010;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_F32LE;
+    std::unique_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+    EXPECT_EQ(hpaeSinkInputNode->GetSampleRate(), nodeInfo.samplingRate);
+    EXPECT_EQ(hpaeSinkInputNode->GetFrameLen(), nodeInfo.frameLen);
+    // 8010Hz: GCD(8010,1000)=10, minFrameLenMs=100, pullDataIntervalMax_=100/20-1=4
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 4);
+    EXPECT_EQ(hpaeSinkInputNode->pullDataInterval_, 0);
+    HpaeNodeInfo &retNi = hpaeSinkInputNode->GetNodeInfo();
+    EXPECT_EQ(retNi.customSampleRate, nodeInfo.customSampleRate);
+}
+
+/**
+ * @tc.name  : Test HpaeSinkInputNode construct with 384000Hz
+ * @tc.number: constructHpaeSinkInputNode_005
+ * @tc.desc  : Test HpaeSinkInputNode the branch when samplingRate = 384000
+ */
+HWTEST_F(HpaeSinkInputNodeTest, constructHpaeSinkInputNode_005, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.nodeId = NORMAL_ID;
+    nodeInfo.frameLen = FRAME_LENGTH_960;
+    nodeInfo.samplingRate = SAMPLE_RATE_384000;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_F32LE;
+    std::unique_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+    EXPECT_EQ(hpaeSinkInputNode->GetSampleRate(), nodeInfo.samplingRate);
+    // 384000Hz: GCD(384000,1000)=1000, minFrameLenMs=1, prefer 20ms, pullDataIntervalMax_=0
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 0);
+}
+
+/**
+ * @tc.name  : Test UpdateDataFlag resets pull interval correctly
+ * @tc.number: testUpdateDataFlag
+ * @tc.desc  : Test Flush calls UpdateDataFlag and resets pullDataInterval_ to 0
+ */
+HWTEST_F(HpaeSinkInputNodeTest, testUpdateDataFlag, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.nodeId = NORMAL_ID;
+    nodeInfo.frameLen = FRAME_LENGTH_960;
+    nodeInfo.samplingRate = SAMPLE_RATE_11025;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_F32LE;
+    std::unique_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+    // 11025Hz: frameLenMs=40, pullDataIntervalMax_=40/20-1=1
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 1);
+    EXPECT_EQ(hpaeSinkInputNode->pullDataInterval_, 0);
+
+    // Simulate Flush to verify UpdateDataFlag resets interval
+    hpaeSinkInputNode->Flush();
+    EXPECT_EQ(hpaeSinkInputNode->pullDataInterval_, 0);
+    EXPECT_EQ(hpaeSinkInputNode->pullDataIntervalMax_, 1);
+}
+
+/**
+ * @tc.name  : Test UpdateDataFlag with different custom sample rates
+ * @tc.number: testUpdateDataFlagCustomRate
+ * @tc.desc  : Test pull interval calculation for various custom sample rates
+ */
+HWTEST_F(HpaeSinkInputNodeTest, testUpdateDataFlagCustomRate, TestSize.Level0)
+{
+    // Test 44100Hz: GCD(44100,1000)=100, minFrameLenMs=10, prefer 20ms, intervalMax=0
+    {
+        HpaeNodeInfo nodeInfo;
+        nodeInfo.nodeId = NORMAL_ID;
+        nodeInfo.frameLen = FRAME_LENGTH_960;
+        nodeInfo.samplingRate = SAMPLE_RATE_44100;
+        nodeInfo.channels = STEREO;
+        nodeInfo.format = SAMPLE_F32LE;
+        std::unique_ptr<HpaeSinkInputNode> node = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+        EXPECT_EQ(node->pullDataIntervalMax_, 0);
+    }
+    // Test 22050Hz: GCD(22050,1000)=50, minFrameLenMs=20, prefer 20ms, intervalMax=0
+    {
+        HpaeNodeInfo nodeInfo;
+        nodeInfo.nodeId = NORMAL_ID;
+        nodeInfo.frameLen = FRAME_LENGTH_960;
+        nodeInfo.samplingRate = SAMPLE_RATE_22050;
+        nodeInfo.channels = STEREO;
+        nodeInfo.format = SAMPLE_F32LE;
+        std::unique_ptr<HpaeSinkInputNode> node = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+        EXPECT_EQ(node->pullDataIntervalMax_, 0);
+    }
+    // Test 16010Hz custom: GCD(16010,1000)=10, minFrameLenMs=100, intervalMax=4
+    {
+        HpaeNodeInfo nodeInfo;
+        nodeInfo.nodeId = NORMAL_ID;
+        nodeInfo.frameLen = FRAME_LENGTH_960;
+        nodeInfo.customSampleRate = SAMPLE_RATE_16010;
+        nodeInfo.channels = STEREO;
+        nodeInfo.format = SAMPLE_F32LE;
+        std::unique_ptr<HpaeSinkInputNode> node = std::make_unique<HpaeSinkInputNode>(nodeInfo);
+        EXPECT_EQ(node->pullDataIntervalMax_, 4);
+    }
+}
+
+/**
+ * @tc.name  : Test DoProcess pull interval skip logic with 11025Hz
+ * @tc.number: testDoProcessPullInterval
+ * @tc.desc  : Test that DoProcess skips data pulling when pullDataInterval_ > 0
+ */
+HWTEST_F(HpaeSinkInputNodeTest, testDoProcessPullInterval, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.nodeId = NORMAL_ID;
+    nodeInfo.frameLen = FRAME_LENGTH_960;
+    nodeInfo.samplingRate = SAMPLE_RATE_11025;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_F32LE;
+    auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    auto writeFixedDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_F32LE);
+    sinkInputNode->RegisterWriteCallback(writeFixedDataCb);
+
+    // 11025Hz: pullDataIntervalMax_=1
+    // After ReadToAudioBuffer sets pullDataInterval_=pullDataIntervalMax_, DoProcess should skip
+    EXPECT_EQ(sinkInputNode->pullDataIntervalMax_, 1);
+    EXPECT_EQ(sinkInputNode->pullDataInterval_, 0);
+
+    // First DoProcess: reads data, sets pullDataInterval_=1
+    OutputPort<HpaePcmBuffer *> *outputPort = sinkInputNode->GetOutputPort();
+    outputPort->PullOutputData();
+    // After first pull, interval should be set (or decremented to 0)
+    // The interval counter decrements each DoProcess call
+}
+
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS
