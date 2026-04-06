@@ -192,8 +192,9 @@ private:
     static std::string GetVolumeKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
     static std::string GetMuteKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
     static std::string GetDeviceGroupTypeKey(DeviceType deviceType);
-    static DeviceGroupType GetDeviceGroupTypeByDeviceType(DeviceType deviceType);
     static std::string GetVolumeValueKey(AudioVolumeType volumeType, VolumeKeyType keyType = VolumeKeyType::LEVEL);
+    static DeviceGroupType GetDeviceGroupTypeByDeviceType(DeviceType deviceType);
+    static std::string GetVolumeValueMapKey(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId = 0);
 
     void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
     void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
@@ -216,10 +217,8 @@ private:
     AudioActiveDevice& audioActiveDevice_;
     AudioConnectedDevice& audioConnectedDevice_;
 
-    std::unordered_map<DeviceGroupType,
+    std::unordered_map<std::string,
         std::unordered_map<AudioVolumeType, VolumeValue>> volumeValueMap_;
-    std::unordered_map<DeviceGroupType,
-        std::unordered_map<AudioVolumeType, bool>> volumeUpdateStateMap_;
 
     // std::unordered_map<std::string,
     //     std::unordered_map<AudioStreamType, bool>> muteStatusMap_;

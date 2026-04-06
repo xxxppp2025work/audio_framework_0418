@@ -116,19 +116,15 @@ struct VolumeValue {
     {
     }
 
-    // VolumeScale Refresh();
-    // VolumeScale Update(const VolumeScale &volume);
-    // VolumeScale Adjust(const VolumeScale &volume);
-    // bool IsVolumeDegreeValid(int32_t min, int32_t max);
-    // void SetMaxVolumeLevel(int32_t maxVolumeLevel) { maxVolumeLevel_ = maxVolumeLevel; }
-    int32_t Level() const { return volumeLevel_; }
-    int32_t Degree() const { return volumeDegree_; }
-    int32_t Mute() const { return mute_; }
+    // int32_t Level() const { return volumeLevel_; }
+    // int32_t Degree() const { return volumeDegree_; }
+    // int32_t Mute() const { return mute_; }
 
-private:
+// private:
     int32_t volumeLevel_ = -1;
     int32_t volumeDegree_ = -1;
     bool mute_ = false;
+    bool updateState_ = false;
 };
 
 } // namespace AudioStandard

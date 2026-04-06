@@ -236,16 +236,43 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
         DeleteAudioPolicyKvStore();
     }
 
-    auto descs = audioConnectedDevice_.GetCopy();
-    for (auto &desc : descs) {
+//     auto descs = audioConnectedDevice_.GetCopy();
+//     for (auto &desc : descs) {
+//         UpdateVolumeWhenDeviceConnect(desc);
+// #ifdef FEATURE_AUDIO_ZONE
+//         if (AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(DEFAULT_ZONEID, desc->deviceType_)) {
+//             TriggerAudioZoneVolumeSync(DEFAULT_ZONEID, desc);
+//         }
+// #endif
+//     }
+    LoadVolumeValueMapFromDb();
+    UpdateVolumeForStreams();
+}
+
+void AudioAdapterManager::LoadVolumeValueMapFromDb()
+{
+    const std::list<DeviceType> DEVICE_TYPE_LIST_FOR_EACH_GROUP = {
+        // one device for each DeviceGroupType.
+        DEVICE_TYPE_EARPIECE,
+        DEVICE_TYPE_SPEAKER,
+        DEVICE_TYPE_DP,
+        DEVICE_TYPE_BLUETOOTH_A2DP,
+        DEVICE_TYPE_HEARING_AID,
+        DEVICE_TYPE_WIRED_HEADSET,
+        DEVICE_TYPE_REMOTE_CAST,
+        DEVICE_TYPE_LINE_DIGITAL
+    }
+    for (auto deviceType : DEVICE_TYPE_LIST_FOR_EACH_GROUP) {
+        auto descs = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
         UpdateVolumeWhenDeviceConnect(desc);
+        // volumeDataMaintainer_.InitDeviceVolumeMap(desc);
+        // volumeDataMaintainer_.InitDeviceMuteMap(desc);
 #ifdef FEATURE_AUDIO_ZONE
         if (AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(DEFAULT_ZONEID, desc->deviceType_)) {
             TriggerAudioZoneVolumeSync(DEFAULT_ZONEID, desc);
         }
 #endif
     }
-    UpdateVolumeForStreams();
 }
 
 int32_t AudioAdapterManager::ReInitKVStore()

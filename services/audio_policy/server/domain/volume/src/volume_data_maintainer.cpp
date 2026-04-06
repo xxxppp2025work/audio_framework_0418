@@ -792,6 +792,16 @@ std::string VolumeDataMaintainer::GetVolumeKeyForDataShare(DeviceType deviceType
     return volumeValueKey + deviceTypeName;
 }
 
+std::string VolumeDataMaintainer::GetVolumeValueMapKey(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId)
+{
+    auto deviceGroupType GetDeviceGroupTypeByDeviceType(device->getType());
+#ifdef FEATURE_AUDIO_ZONE
+    return "zone_" + GetZoneKey(zoneId) + "_deviceGroup_" + deviceGroupType;
+#else
+    return "deviceGroup_" + deviceGroupType;
+#endif
+}
+
 void VolumeDataMaintainer::SaveSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType,
     int32_t volumeLevel)
 {
@@ -1044,13 +1054,9 @@ void VolumeDataMaintainer::SaveVolumeToMapInner(std::shared_ptr<AudioDeviceDescr
     if (Util::IsDualToneStreamType(streamType)) {
         device = ringerDevice_;
     }
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    auto &volumeLevel = volumeLevelMap_[volumeKey][volumeType];
-    auto &volumeDegree = volumeDegreeMap_[volumeKey][volumeType];
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    auto &volumeLevel = volumeValueMap_[volumeKey][volumeType].volumeLevel_;
+    auto &volumeDegree = volumeValueMap_[volumeKey][volumeType].volumeDegree_;
     volume.Adjust({volumeLevel, volumeDegree});
     volumeLevel = volume.VolumeLevel();
     volumeDegree = volume.VolumeDegree();
@@ -1076,18 +1082,14 @@ int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescr
         AUDIO_INFO_LOG("replace stream all to music");
         volumeType = STREAM_MUSIC;
     }
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_.contains(volumeKey), defaultVolume,
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_.contains(volumeKey), defaultVolume,
         "key %{public}s not in map", volumeKey.c_str());
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[volumeKey].contains(volumeType), defaultVolume,
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_[volumeKey].contains(volumeType), defaultVolume,
         "key %{public}s stream %{public}d not in map", volumeKey.c_str(), volumeType);
     AUDIO_DEBUG_LOG("volumeKey: %{public}s, volumeType: %{public}d, volumeLevel: %{public}d",
-        volumeKey.c_str(), volumeType, volumeLevelMap_[volumeKey][volumeType]);
-    return volumeLevelMap_[volumeKey][volumeType];
+        volumeKey.c_str(), volumeType, volumeValueMap_[volumeKey][volumeType].volumeLevel_);
+    return volumeValueMap_[volumeKey][volumeType].volumeLevel_;
 }
 
 void VolumeDataMaintainer::InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId)
@@ -1206,12 +1208,8 @@ void VolumeDataMaintainer::SaveMuteToMap(std::shared_ptr<AudioDeviceDescriptor> 
     if (Util::IsDualToneStreamType(streamType)) {
         device = ringerDevice_;
     }
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    muteStatusMap_[volumeKey][volumeType] = muteStatus;
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    volumeValueMap_[volumeKey][volumeType].mute_ = muteStatus;
     SaveVolumeUpdateStateToMap(device, volumeType, true, zoneId);
     AUDIO_INFO_LOG("SaveMuteToMap zoneId %{public}d device %{public}s streamType %{public}d muteStatus %{public}d",
         zoneId, device->GetName().c_str(), streamType, muteStatus);
@@ -1226,18 +1224,14 @@ bool VolumeDataMaintainer::LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor
     if (Util::IsDualToneStreamType(streamType)) {
         device = ringerDevice_;
     }
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    CHECK_AND_RETURN_RET_LOG(muteStatusMap_.contains(volumeKey), false,
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_.contains(volumeKey), false,
         "key %{public}s not in muteStatusMap_", volumeKey.c_str());
-    CHECK_AND_RETURN_RET_LOG(muteStatusMap_[volumeKey].contains(volumeType), false,
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_[volumeKey].contains(volumeType), false,
         "key %{public}s volumeType %{public}d not in muteStatusMap_", volumeKey.c_str(), volumeType);
     AUDIO_INFO_LOG("volumeKey: %{public}s, volumeType: %{public}d, muteStatus: %{public}d",
-        volumeKey.c_str(), volumeType, muteStatusMap_[volumeKey][volumeType]);
-    return muteStatusMap_[volumeKey][volumeType];
+        volumeKey.c_str(), volumeType, volumeValueMap_[volumeKey][volumeType].mute_);
+    return volumeValueMap_[volumeKey][volumeType].mute_;
 }
 
 // open for speical need
@@ -1288,18 +1282,15 @@ int32_t VolumeDataMaintainer::LoadVolumeDegreeFromMap(std::shared_ptr<AudioDevic
         AUDIO_INFO_LOG("replace stream all to music");
         volumeType = STREAM_MUSIC;
     }
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    CHECK_AND_RETURN_RET_LOG(volumeDegreeMap_.contains(volumeKey), defaultVolumeDegree,
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    volumeValueMap_[volumeKey][volumeType].mute_ = muteStatus;
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_.contains(volumeKey), defaultVolumeDegree,
         "device %{public}s not in map", device->GetName().c_str());
-    CHECK_AND_RETURN_RET_LOG(volumeDegreeMap_[volumeKey].contains(volumeType), defaultVolumeDegree,
+    CHECK_AND_RETURN_RET_LOG(volumeValueMap_[volumeKey].contains(volumeType), defaultVolumeDegree,
         "device %{public}s stream %{public}d not in map", device->GetName().c_str(), volumeType);
     AUDIO_INFO_LOG("[device %{public}s, streamType %{public}d] volumeDegree %{public}d",
-        device->GetName().c_str(), volumeType, volumeDegreeMap_[volumeKey][volumeType]);
-    return volumeDegreeMap_[volumeKey][volumeType];
+        device->GetName().c_str(), volumeType, volumeValueMap_[volumeKey][volumeType].volumeDegree_);
+    return volumeValueMap_[volumeKey][volumeType].volumeDegree_;
 }
 
 int32_t VolumeDataMaintainer::LoadVolumeDegreeFromDb(std::shared_ptr<AudioDeviceDescriptor> device,
@@ -1356,12 +1347,8 @@ void VolumeDataMaintainer::SaveVolumeUpdateStateToMap(std::shared_ptr<AudioDevic
     std::lock_guard<ffrt::mutex> lock(volumeForUpdateMutex_);
     CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    volumeUpdateStateMap_[volumeKey][volumeType] = state;
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    volumeValueMap_[volumeKey][volumeType].updateState_ = state
     AUDIO_INFO_LOG("set %{public}s stream %{public}d update state as %{public}d",
         device->GetName().c_str(), volumeType, state);
 }
@@ -1372,12 +1359,8 @@ bool VolumeDataMaintainer::LoadVolumeUpdateStateFromMap(std::shared_ptr<AudioDev
     std::lock_guard<ffrt::mutex> lock(volumeForUpdateMutex_);
     CHECK_AND_RETURN_RET_LOG(device != nullptr, false, "device is null");
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-#ifdef FEATURE_AUDIO_ZONE
-    std::string volumeKey = GetZoneKey(zoneId) + device->GetName();
-#else
-    std::string volumeKey = device->GetName();
-#endif
-    return volumeUpdateStateMap_[volumeKey][volumeType];
+    std::string volumeKey = GetVolumeValueMapKey(device, zoneId);
+    return volumeValueMap_[volumeKey][volumeType].updateState_;
 }
 
 int32_t VolumeDataMaintainer::SaveSystemAppVolumeLevelToDb()
