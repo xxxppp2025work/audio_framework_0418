@@ -103,6 +103,18 @@ struct SingleExpandablePanel {
     await this.stopSelfLive();
   }
 
+  private async ensureCurrentLiveInfo(retryCount: number = 4): Promise<boolean> {
+    for (let i = 0; i < retryCount; i++) {
+      await this.refreshLiveInfo();
+      if (this.currentLiveInfo && this.currentLiveInfo.deviceDescriptors &&
+        this.currentLiveInfo.deviceDescriptors.length > 0) {
+        return true;
+      }
+      await this.delay(150);
+    }
+    return false;
+  }
+
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(() => resolve(), ms);
@@ -267,7 +279,7 @@ struct SingleExpandablePanel {
   private async startRecording(): Promise<void> {
     if (!this.localLiveCapturer || !this.localLiveRunning) {
       await this.startSelfLive();
-      await this.refreshLiveInfo();
+      await this.ensureCurrentLiveInfo();
     }
     if (!this.localLiveCapturer) {
       this.lastResultText = '最近操作：直播流未启动，无法录音';
@@ -465,6 +477,7 @@ struct SingleExpandablePanel {
         this.currentLiveInfo = undefined;
         this.liveStatusText = '未发现直播录音流';
         this.currentModeText = '当前档位：未知';
+        this.queryModeResultText = '查询结果：未发现直播流';
         this.lastResultText = '最近操作：请点击开始录制，自动启动直播流';
         return;
       }
@@ -509,6 +522,14 @@ struct SingleExpandablePanel {
   }
 
   private async applyMode(index: number): Promise<void> {
+    if (!this.currentLiveInfo) {
+      const ready = await this.ensureCurrentLiveInfo(3);
+      if (!ready) {
+        this.setModeResultText = '设置结果：失败，未发现直播录音流';
+        this.lastResultText = '最近操作：未发现直播录音流';
+        return;
+      }
+    }
     if (!this.currentLiveInfo) {
       this.setModeResultText = '设置结果：失败，未发现直播录音流';
       this.lastResultText = '最近操作：未发现直播录音流';
@@ -913,7 +934,7 @@ struct SingleExpandablePanel {
           .selectedOptionFont({ size: 16, weight: 700 })
           .optionFont({ size: 15, weight: 500 })
           .menuAlign(MenuAlignType.START, { dx: 0, dy: 0 })
-          .onSelect((index: number) => {
+          .onSelect((index: number, _text: string) => {
             void this.applyMode(index);
           })
 
