@@ -985,6 +985,35 @@ int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
     return SUCCESS;
 }
 
+int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioPipeDebugInfo &pipeDebugInfo)
+{
+    AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
+    const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
+    std::shared_ptr<AudioPipeInfo> pipe = pipeManager_->FindPipeBySessionId(pipeList, sessionId);
+    CHECK_AND_RETURN_RET_LOG(pipe != nullptr, ERR_INVALID_PARAM,
+        "cannot find pipe by sessionId:%{public}u", sessionId);
+
+    pipeDebugInfo.id_ = pipe->id_;
+    pipeDebugInfo.paIndex_ = pipe->paIndex_;
+    pipeDebugInfo.pipeRole_ = pipe->pipeRole_;
+    pipeDebugInfo.name_ = pipe->name_;
+    pipeDebugInfo.routeFlag_ = pipe->routeFlag_;
+    pipeDebugInfo.adapterName_ = pipe->adapterName_;
+    pipeDebugInfo.moduleName_ = pipe->moduleInfo_.name;
+    pipeDebugInfo.pipeFormat_ = pipe->moduleInfo_.format;
+    pipeDebugInfo.pipeRate_ = pipe->moduleInfo_.rate;
+    pipeDebugInfo.pipeChannels_ = pipe->moduleInfo_.channels;
+    pipeDebugInfo.pipeChannelLayout_ = pipe->moduleInfo_.channelLayout;
+    pipeDebugInfo.pipeDeviceType_ = pipe->moduleInfo_.deviceType;
+    auto streamIter = pipe->streamDescMap_.find(sessionId);
+    if (streamIter != pipe->streamDescMap_.end() && streamIter->second != nullptr) {
+        pipeDebugInfo.mainDeviceType_ = streamIter->second->GetMainNewDeviceType();
+    }
+    pipeDebugInfo.networkId_ = pipe->moduleInfo_.networkId;
+    pipeDebugInfo.macAddress_ = pipe->moduleInfo_.macAddress;
+    return SUCCESS;
+}
+
 uint32_t AudioCoreService::GenerateSessionId()
 {
     return AudioStreamIdAllocator::GetAudioStreamIdAllocator().GenerateStreamId();

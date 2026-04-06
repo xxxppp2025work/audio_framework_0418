@@ -2895,29 +2895,17 @@ float AudioRendererPrivate::GetSpeed()
 
 int32_t AudioRendererPrivate::GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const
 {
-    AudioStreamInfo streamInfo;
-    AudioRendererInfo rendererInfo;
-    uint32_t sessionId = INVALID_STREAM_ID;
-
-    debugInfo = AudioRendererDebugInfo();
-
-    if (GetAudioStreamId(sessionId) == SUCCESS) {
-        debugInfo.sessionId = sessionId;
+    std::shared_lock<std::shared_mutex> lock;
+    if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
+        lock = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
 
-    if (GetStreamInfo(streamInfo) == SUCCESS) {
-        debugInfo.sampleRate = static_cast<int32_t>(streamInfo.samplingRate);
-        debugInfo.channels = streamInfo.channels;
-        debugInfo.bitWidth = static_cast<int32_t>(GetAudioFormatSize(streamInfo.format) * 8);
-        debugInfo.encoding = streamInfo.encoding;
-    }
+    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    AudioDebugInfo allDebugInfo;
+    int32_t ret = audioStream_->GetAudioDebugInfo(allDebugInfo);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioDebugInfo failed");
 
-    if (GetRendererInfo(rendererInfo) == SUCCESS) {
-        debugInfo.streamUsage = rendererInfo.streamUsage;
-        debugInfo.customFlag = rendererInfo.rendererFlags;
-    }
-
-    debugInfo.speed = speed_.value_or(1.0f);
+    debugInfo = allDebugInfo.rendererDebugInfo;
     return SUCCESS;
 }
 

@@ -171,5 +171,6 @@ bool AudioPipeInfo::HasStream()
 {
     return !streamDescriptors_.empty();
 }
+
 } // AudioStandard
 } // namespace OHOS

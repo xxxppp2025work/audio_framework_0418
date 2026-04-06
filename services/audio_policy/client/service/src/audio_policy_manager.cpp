@@ -1770,6 +1770,19 @@ vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAvailableMicrophones()
     return retMicList;
 }
 
+int32_t AudioPolicyManager::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioPipeDebugInfo &pipeDebugInfo)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    std::shared_ptr<AudioPipeDebugInfo> pipeDebugInfoPtr = nullptr;
+    int32_t ret = gsp->GetPipeDebugInfoBySessionId(sessionId, pipeDebugInfoPtr);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetPipeDebugInfoBySessionId failed, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(pipeDebugInfoPtr != nullptr, ERR_OPERATION_FAILED,
+        "GetPipeDebugInfoBySessionId failed: pipeDebugInfo is nullptr");
+    pipeDebugInfo = *pipeDebugInfoPtr;
+    return SUCCESS;
+}
+
 int32_t AudioPolicyManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
     const int32_t volume)
 {

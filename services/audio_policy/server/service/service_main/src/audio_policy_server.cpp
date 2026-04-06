@@ -3810,6 +3810,18 @@ int32_t AudioPolicyServer::GetAvailableMicrophones(std::vector<sptr<MicrophoneDe
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::GetPipeDebugInfoBySessionId(uint32_t sessionId,
+    std::shared_ptr<AudioPipeDebugInfo> &pipeDebugInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_NULL_POINTER, "eventEntry_ is nullptr");
+    auto pipeDebugInfoValue = std::make_shared<AudioPipeDebugInfo>();
+    int32_t ret = eventEntry_->GetPipeDebugInfoBySessionId(sessionId, *pipeDebugInfoValue);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "GetPipeDebugInfoBySessionId failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+    pipeDebugInfo = pipeDebugInfoValue;
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::SetDeviceAbsVolumeSupported(const std::string &macAddress, bool support,
     int32_t volume)
 {

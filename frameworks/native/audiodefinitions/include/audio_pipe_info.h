@@ -18,6 +18,7 @@
 #define HDI_INVALID_ID 0xFFFFFFFF
 
 #include <memory>
+#include <new>
 #include "parcel.h"
 
 #include "audio_module_info.h"
@@ -165,6 +166,69 @@ private:
     void DumpInputAttrs(std::string &dumpString);
 
     bool ultraFastPipe_ = false;
+};
+
+struct AudioPipeDebugInfo {
+    uint32_t id_ = HDI_INVALID_ID;
+    uint32_t paIndex_ = 0;
+    AudioPipeRole pipeRole_ = PIPE_ROLE_OUTPUT;
+    std::string name_ = "undefine";
+    uint32_t routeFlag_ = 0;
+    std::string adapterName_ = "";
+
+    std::string moduleName_ = "";
+    std::string pipeFormat_ = "";
+    std::string pipeRate_ = "";
+    std::string pipeChannels_ = "";
+    std::string pipeChannelLayout_ = "";
+    std::string pipeDeviceType_ = "";
+    DeviceType mainDeviceType_ = DEVICE_TYPE_NONE;
+    std::string networkId_ = "";
+    std::string macAddress_ = "";
+
+    bool Marshalling(Parcel &parcel) const
+    {
+        return parcel.WriteUint32(id_) &&
+            parcel.WriteUint32(paIndex_) &&
+            parcel.WriteUint32(static_cast<uint32_t>(pipeRole_)) &&
+            parcel.WriteString(name_) &&
+            parcel.WriteUint32(routeFlag_) &&
+            parcel.WriteString(adapterName_) &&
+            parcel.WriteString(moduleName_) &&
+            parcel.WriteString(pipeFormat_) &&
+            parcel.WriteString(pipeRate_) &&
+            parcel.WriteString(pipeChannels_) &&
+            parcel.WriteString(pipeChannelLayout_) &&
+            parcel.WriteString(pipeDeviceType_) &&
+            parcel.WriteUint32(static_cast<uint32_t>(mainDeviceType_)) &&
+            parcel.WriteString(networkId_) &&
+            parcel.WriteString(macAddress_);
+    }
+
+    static AudioPipeDebugInfo *Unmarshalling(Parcel &parcel)
+    {
+        auto info = new(std::nothrow) AudioPipeDebugInfo();
+        if (info == nullptr) {
+            return nullptr;
+        }
+
+        info->id_ = parcel.ReadUint32();
+        info->paIndex_ = parcel.ReadUint32();
+        info->pipeRole_ = static_cast<AudioPipeRole>(parcel.ReadUint32());
+        info->name_ = parcel.ReadString();
+        info->routeFlag_ = parcel.ReadUint32();
+        info->adapterName_ = parcel.ReadString();
+        info->moduleName_ = parcel.ReadString();
+        info->pipeFormat_ = parcel.ReadString();
+        info->pipeRate_ = parcel.ReadString();
+        info->pipeChannels_ = parcel.ReadString();
+        info->pipeChannelLayout_ = parcel.ReadString();
+        info->pipeDeviceType_ = parcel.ReadString();
+        info->mainDeviceType_ = static_cast<DeviceType>(parcel.ReadUint32());
+        info->networkId_ = parcel.ReadString();
+        info->macAddress_ = parcel.ReadString();
+        return info;
+    }
 };
 } // namespace AudioStandard
 } // namespace OHOS

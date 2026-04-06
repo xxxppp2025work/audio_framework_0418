@@ -33,6 +33,7 @@
 #include "audio_spatialization_types.h"
 #include "audio_stream_descriptor.h"
 #include "audio_capturer_options.h"
+#include "audio_pipe_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -430,6 +431,8 @@ public:
     std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t sessionID);
 
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
+
+    int32_t GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioPipeDebugInfo &pipeDebugInfo);
 
     int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support, const int32_t volume);
 

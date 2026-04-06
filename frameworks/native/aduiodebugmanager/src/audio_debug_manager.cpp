@@ -103,19 +103,29 @@ std::string AudioDebugManager::ParserAudiorendererDebugInfo(uintptr_t rendererKe
     std::stringstream ss;
     ss << "audioRenderer[" << rendererKey << "]"
        << " sessionId: " << debugInfo.sessionId
-       << ", sampleRate: " << debugInfo.sampleRate
+       << ", samplingRate: " << debugInfo.samplingRate
        << ", channels: " << static_cast<int32_t>(debugInfo.channels)
        << ", bitWidth: " << debugInfo.bitWidth
        << ", encoding: " << static_cast<int32_t>(debugInfo.encoding)
        << ", streamUsage: " << static_cast<int32_t>(debugInfo.streamUsage)
-       << ", customFlag: " << debugInfo.customFlag
+       << ", rendererFlags: " << debugInfo.rendererFlags
        << ", speed: " << debugInfo.speed
        << ", systemAudioEffectState: " << debugInfo.systemAudioEffectState
-       << ", playbackPipeType: " << debugInfo.playbackPipeType
-       << ", playbackPipeHal: " << debugInfo.playbackPipeHal
-       << ", playbackPipeBitWidth: " << debugInfo.playbackPipeBitWidth
-       << ", playbackPipeEncodingFormat: " << debugInfo.playbackPipeEncodingFormat
-       << ", outputDeviceType: " << static_cast<int32_t>(debugInfo.outputDeviceType)
+       << ", pipeId: " << debugInfo.pipeId
+       << ", paIndex: " << debugInfo.paIndex
+       << ", pipeRole: " << static_cast<int32_t>(debugInfo.pipeRole)
+       << ", pipeName: " << debugInfo.pipeName
+       << ", routeFlag: " << debugInfo.routeFlag
+       << ", adapterName: " << debugInfo.adapterName
+       << ", moduleName: " << debugInfo.moduleName
+       << ", pipeFormat: " << debugInfo.pipeFormat
+       << ", pipeRate: " << debugInfo.pipeRate
+       << ", pipeChannels: " << debugInfo.pipeChannels
+       << ", pipeChannelLayout: " << debugInfo.pipeChannelLayout
+       << ", pipeDeviceType: " << debugInfo.pipeDeviceType
+       << ", mainDeviceType: " << static_cast<int32_t>(debugInfo.mainDeviceType)
+       << ", networkId: " << debugInfo.networkId
+       << ", macAddress: " << debugInfo.macAddress
        << ", volumeType: " << static_cast<int32_t>(debugInfo.volumeType)
        << ", streamVolumeDb: " << debugInfo.streamVolumeDb
        << ", combinedVolumeDb: " << debugInfo.combinedVolumeDb

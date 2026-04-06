@@ -46,6 +46,7 @@
 #include "volume_tools.h"
 #include "audio_manager_util.h"
 #include "audio_effect_map.h"
+#include "audio_common_utils.h"
 
 #include "media_monitor_manager.h"
 #include "parameters.h"
@@ -784,6 +785,71 @@ float RendererInClientInner::GetSpeed()
 {
     std::lock_guard lock(speedMutex_);
     return realSpeed_.has_value() ? realSpeed_.value() : 1.0f;
+}
+
+int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
+{
+    debugInfo = AudioDebugInfo();
+    AudioRendererDebugInfo &rendererDebugInfo = debugInfo.rendererDebugInfo;
+
+    if (GetAudioSessionID(rendererDebugInfo.sessionId) != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioSessionID failed");
+    }
+
+    AudioStreamParams streamInfo;
+    if (GetAudioStreamInfo(streamInfo) == SUCCESS) {
+        rendererDebugInfo.samplingRate = static_cast<int32_t>(streamInfo.samplingRate);
+        rendererDebugInfo.channels = static_cast<AudioChannel>(streamInfo.channels);
+        rendererDebugInfo.bitWidth = static_cast<int32_t>(
+            GetAudioFormatSize(static_cast<AudioSampleFormat>(streamInfo.format)) * 8);
+        rendererDebugInfo.encoding = static_cast<AudioEncodingType>(streamInfo.encoding);
+    }
+
+    AudioRendererInfo rendererInfo;
+    GetRendererInfo(rendererInfo);
+    rendererDebugInfo.streamUsage = rendererInfo.streamUsage;
+    rendererDebugInfo.rendererFlags = rendererInfo.rendererFlags;
+    rendererDebugInfo.speed = GetSpeed();
+
+    rendererDebugInfo.streamVolumeDb = clientVolume_;
+    rendererDebugInfo.volumeType = static_cast<AudioStreamType>(
+        VolumeUtils::GetVolumeTypeFromStreamUsage(rendererInfo.streamUsage));
+
+    AudioPipeDebugInfo pipeDebugInfo;
+    int32_t ret = AudioPolicyManager::GetInstance().GetPipeDebugInfoBySessionId(rendererDebugInfo.sessionId,
+        pipeDebugInfo);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("GetPipeDebugInfoBySessionId failed, sessionId:%{public}u, ret:%{public}d",
+            rendererDebugInfo.sessionId, ret);
+    } else {
+        rendererDebugInfo.pipeId = pipeDebugInfo.id_;
+        rendererDebugInfo.paIndex = pipeDebugInfo.paIndex_;
+        rendererDebugInfo.pipeRole = pipeDebugInfo.pipeRole_;
+        rendererDebugInfo.pipeName = pipeDebugInfo.name_;
+        rendererDebugInfo.routeFlag = pipeDebugInfo.routeFlag_;
+        rendererDebugInfo.adapterName = pipeDebugInfo.adapterName_;
+        rendererDebugInfo.moduleName = pipeDebugInfo.moduleName_;
+        rendererDebugInfo.pipeFormat = pipeDebugInfo.pipeFormat_;
+        rendererDebugInfo.pipeRate = pipeDebugInfo.pipeRate_;
+        rendererDebugInfo.pipeChannels = pipeDebugInfo.pipeChannels_;
+        rendererDebugInfo.pipeChannelLayout = pipeDebugInfo.pipeChannelLayout_;
+        rendererDebugInfo.pipeDeviceType = pipeDebugInfo.pipeDeviceType_;
+        rendererDebugInfo.mainDeviceType = pipeDebugInfo.mainDeviceType_;
+        rendererDebugInfo.networkId = pipeDebugInfo.networkId_;
+        rendererDebugInfo.macAddress = pipeDebugInfo.macAddress_;
+    }
+
+    int32_t volumeLevel = AudioPolicyManager::GetInstance().GetVolumeLevelByUsage(rendererInfo.streamUsage);
+    if (volumeLevel >= 0) {
+        DeviceType volumeDeviceType = rendererDebugInfo.mainDeviceType;
+        if (volumeDeviceType == DEVICE_TYPE_NONE) {
+            volumeDeviceType = AudioPolicyManager::GetInstance().GetActiveOutputDevice();
+        }
+        rendererDebugInfo.combinedVolumeDb = AudioPolicyManager::GetInstance().GetVolumeInDbByStream(
+            rendererInfo.streamUsage, volumeLevel, volumeDeviceType);
+    }
+
+    return SUCCESS;
 }
 
 void RendererInClientInner::InitCallbackLoop()
