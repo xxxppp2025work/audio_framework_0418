@@ -1,0 +1,72 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+
+module_output_path = "audio_framework/audio_framework_route/audio_debug_manager"
+
+_audio_debug_client_include_dirs = [
+  "../../include",
+  "inc",
+  "../../../../../interfaces/inner_api/native/audiocapturer/include",
+  "../../../../../interfaces/inner_api/native/audiorenderer/include",
+]
+
+_audio_debug_client_sources = [ "src/audio_debug_client.cpp" ]
+
+_audio_debug_client_deps = [
+  "../../:audio_debug_manager",
+  "../../../audiocapturer:audio_capturer",
+  "../../../audiorenderer:audio_renderer",
+]
+
+_audio_debug_client_external_deps = [
+  "bounds_checking_function:libsec_shared",
+  "c_utils:utils",
+  "hilog:libhilog",
+  "init:libbegetutil",
+  "ipc:ipc_single",
+]
+
+ohos_executable("audio_debug_client") {
+  testonly = true
+  output_name = "AudioDebug"
+  output_dir = "$root_out_dir/$module_output_path"
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+  install_enable = false
+
+  include_dirs = _audio_debug_client_include_dirs
+  sources = _audio_debug_client_sources
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  deps = _audio_debug_client_deps
+  external_deps = _audio_debug_client_external_deps
+
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
