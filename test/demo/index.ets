@@ -43,6 +43,10 @@ struct SingleExpandablePanel {
     { title: '原声', description: '保真模式', value: NR_MODE_FIDELITY },
     { title: '纯净人声', description: '人声增强模式', value: NR_MODE_PURE_VOCALS },
   ];
+  @State modeSelectOptions: SelectOption[] = [
+    { value: '原声' },
+    { value: '纯净人声' },
+  ];
   @State selectedMenu: number = 0;
   @State liveStatusText: string = '正在准备直播录音流...';
   @State currentModeText: string = '当前档位：未知';
@@ -534,175 +538,396 @@ struct SingleExpandablePanel {
     console.error(`SingleExpandablePanel ${scene} failed, code=${code}, message=${message}`);
   }
 
-  @Builder
-  private buildHeader() {
-    Row() {
-      Text('降噪验证页面')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(Color.Black)
-        .layoutWeight(1)
+  private getLiveBadgeText(): string {
+    return this.localLiveRunning ? 'LIVE 运行中' : 'LIVE 待启动';
+  }
 
-      Button(this.isPanelExpand ? '收起' : '展开')
-        .height(32)
-        .onClick(() => {
-          this.isPanelExpand = !this.isPanelExpand;
-        })
+  private getLiveBadgeBgColor(): string {
+    return this.localLiveRunning ? '#DDEFE3' : '#E7ECE9';
+  }
+
+  private getLiveBadgeFontColor(): string {
+    return this.localLiveRunning ? '#1C5B37' : '#4B5563';
+  }
+
+  private getRecordBadgeText(): string {
+    if (this.isRecording) {
+      return '录制中';
+    }
+    if (this.hasRecordedFile) {
+      return '录音就绪';
+    }
+    return '未录制';
+  }
+
+  private getRecordBadgeBgColor(): string {
+    if (this.isRecording) {
+      return '#FFE7CF';
+    }
+    if (this.hasRecordedFile) {
+      return '#F7EAC4';
+    }
+    return '#ECEFF1';
+  }
+
+  private getRecordBadgeFontColor(): string {
+    if (this.isRecording) {
+      return '#A14B10';
+    }
+    if (this.hasRecordedFile) {
+      return '#8A5A00';
+    }
+    return '#4B5563';
+  }
+
+  private getPlayBadgeText(): string {
+    if (this.isPlayingRecord) {
+      return '播放中';
+    }
+    if (this.hasRecordedFile) {
+      return '可回放';
+    }
+    return '未播放';
+  }
+
+  private getPlayBadgeBgColor(): string {
+    if (this.isPlayingRecord) {
+      return '#E2EAFF';
+    }
+    if (this.hasRecordedFile) {
+      return '#E8E8F8';
+    }
+    return '#ECEFF1';
+  }
+
+  private getPlayBadgeFontColor(): string {
+    if (this.isPlayingRecord) {
+      return '#224A98';
+    }
+    if (this.hasRecordedFile) {
+      return '#4D3E91';
+    }
+    return '#4B5563';
+  }
+
+  private getModeAccentColor(): string {
+    return this.selectedMenu === 0 ? '#204D3F' : '#A85722';
+  }
+
+  private getSelectedModeDescription(): string {
+    return this.menuItems[this.selectedMenu].description;
+  }
+
+  @Builder
+  private buildStatusBadge(text: string, bgColor: string, fontColor: string) {
+    Text(text)
+      .fontSize(12)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(fontColor)
+      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+      .backgroundColor(bgColor)
+      .borderRadius(999)
+  }
+
+  @Builder
+  private buildMetricCard(title: string, value: string, bgColor: string, valueColor: string) {
+    Column({ space: 8 }) {
+      Text(title)
+        .fontSize(12)
+        .fontColor('#5B665E')
+        .width('100%')
+
+      Text(value)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(valueColor)
+        .width('100%')
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('48%')
+    .padding(14)
+    .backgroundColor(bgColor)
+    .borderRadius(20)
+  }
+
+  @Builder
+  private buildDetailBlock(title: string, value: string, surfaceColor: string) {
+    Column({ space: 8 }) {
+      Text(title)
+        .fontSize(12)
+        .fontColor('#667065')
+        .width('100%')
+
+      Text(value)
+        .fontSize(14)
+        .fontColor('#18231E')
+        .width('100%')
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
-    .padding(12)
-    .backgroundColor('#F5F5F5')
-    .borderRadius({ topLeft: 12, topRight: 12 })
+    .padding(14)
+    .backgroundColor(surfaceColor)
+    .borderRadius(18)
+  }
+
+  @Builder
+  private buildHeader() {
+    Column({ space: 18 }) {
+      Row({ space: 12 }) {
+        Column({ space: 8 }) {
+          Text('LIVE NOISE REDUCTION LAB')
+            .fontSize(11)
+            .fontColor('#C9D9CF')
+
+          Text('直播降噪验证台')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#F8FBF7')
+
+          Text('围绕直播流生命周期、录音回放和降噪档位切换，验证面板行为是否符合预期。')
+            .fontSize(13)
+            .fontColor('#D7E2DB')
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+
+        Button(this.isPanelExpand ? '收起档位' : '展开档位')
+          .height(38)
+          .fontSize(13)
+          .fontColor('#173228')
+          .backgroundColor('#F2E9D1')
+          .borderRadius(20)
+          .padding({ left: 16, right: 16 })
+          .onClick(() => {
+            this.isPanelExpand = !this.isPanelExpand;
+          })
+      }
+      .width('100%')
+
+      Row({ space: 8 }) {
+        this.buildStatusBadge(this.getLiveBadgeText(), this.getLiveBadgeBgColor(), this.getLiveBadgeFontColor())
+        this.buildStatusBadge(this.getRecordBadgeText(), this.getRecordBadgeBgColor(), this.getRecordBadgeFontColor())
+        this.buildStatusBadge(this.getPlayBadgeText(), this.getPlayBadgeBgColor(), this.getPlayBadgeFontColor())
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor('#18392F')
+    .borderRadius(28)
+    .shadow({ radius: 28, offsetX: 0, offsetY: 12, color: '#2618392F' })
   }
 
   @Builder
   private buildStatusArea() {
-    Column({ space: 10 }) {
-      Text(this.liveStatusText)
-        .fontSize(14)
-        .fontColor(Color.Black)
-        .width('100%')
-
-      Text(`本地直播录音流状态：${this.localLiveRunning ? '运行中' : '未运行'}`)
-        .fontSize(14)
-        .fontColor(Color.Black)
-        .width('100%')
-
-      Text(this.currentModeText)
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Color.Black)
-        .width('100%')
-
-      Text(this.lastResultText)
-        .fontSize(14)
-        .fontColor('#666666')
-        .width('100%')
-
-      Text(this.recordStateText)
-        .fontSize(13)
-        .fontColor('#333333')
-        .width('100%')
-
-      Text(this.playStateText)
-        .fontSize(13)
-        .fontColor('#333333')
-        .width('100%')
-
-      Text(this.recordFileText)
-        .fontSize(13)
-        .fontColor('#333333')
-        .width('100%')
-
-      Text(this.recordDataText)
-        .fontSize(13)
-        .fontColor('#333333')
-        .width('100%')
-
-      Row({ space: 8 }) {
-        Button('刷新直播流信息')
-          .layoutWeight(1)
-          .onClick(async () => {
-            await this.refreshLiveInfo();
-          })
-
-        Button(this.localLiveRunning ? '重启直播流' : '辅助起直播流')
-          .layoutWeight(1)
-          .onClick(async () => {
-            await this.stopSelfLive();
-            await this.startSelfLive();
-            await this.refreshLiveInfo();
-          })
-      }
-      .width('100%')
-
-      Row({ space: 8 }) {
-        Button(this.isRecording ? '录制中' : '开始录制')
-          .layoutWeight(1)
-          .onClick(async () => {
-            await this.startRecording();
-          })
-
-        Button('暂停录制')
-          .layoutWeight(1)
-          .onClick(async () => {
-            await this.pauseRecording();
-          })
-
-        Button(this.isPlayingRecord ? '停止播放' : '播放录音')
-          .layoutWeight(1)
-          .onClick(async () => {
-            await this.playRecording();
-          })
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .padding(12)
-    .backgroundColor('#FFFFFF')
-  }
-
-  @Builder
-  private buildMenuItem(item: NoiseReductionModeMenuItem, index: number, length: number) {
-    Row() {
-      Column({ space: 2 }) {
-        Text(item.title)
-          .fontSize(16)
-          .fontColor(Color.Black)
-          .width('100%')
-        Text(item.description)
-          .fontSize(12)
-          .fontColor('#666666')
-          .width('100%')
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-
-      if (this.selectedMenu === index) {
-        Text('已选')
+    Column({ space: 16 }) {
+      Column({ space: 14 }) {
+        Text('运行面板')
           .fontSize(18)
-          .fontColor('#0A59F7')
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#18231E')
+          .width('100%')
+
+        Text('主流程为“开始录制自动起直播流 -> 暂停录制自动停直播流 -> 播放录音复核效果”。')
+          .fontSize(13)
+          .fontColor('#627064')
+          .width('100%')
+
+        Row({ space: 10 }) {
+          this.buildMetricCard('直播流', this.localLiveRunning ? '运行中' : '待启动', '#E8F2EA', '#1C5B37')
+          this.buildMetricCard('当前档位', this.menuItems[this.selectedMenu].title, '#EEF2F7', this.getModeAccentColor())
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          this.buildMetricCard('录音状态', this.isRecording ? '录制中' : (this.hasRecordedFile ? '已完成' : '未开始'),
+            '#FFF3E5', '#A85722')
+          this.buildMetricCard('播放状态', this.isPlayingRecord ? '播放中' : (this.hasRecordedFile ? '可播放' : '未播放'),
+            '#F1EEFA', '#4D3E91')
+        }
+        .width('100%')
       }
+      .width('100%')
+      .padding(18)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(24)
+      .borderWidth(1)
+      .borderColor('#DAE5DB')
+      .shadow({ radius: 18, offsetX: 0, offsetY: 8, color: '#1418392F' })
+
+      Column({ space: 10 }) {
+        this.buildDetailBlock('直播流详情', this.liveStatusText, '#F7FAF8')
+        this.buildDetailBlock('最近操作', this.lastResultText, '#FCF7EA')
+        this.buildDetailBlock('录音文件', this.recordFileText, '#F5F6FB')
+        this.buildDetailBlock('录音数据', this.recordDataText, '#F3F7F3')
+      }
+      .width('100%')
+      .padding(18)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(24)
+      .borderWidth(1)
+      .borderColor('#DAE5DB')
+
+      Column({ space: 12 }) {
+        Text('操作区')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#18231E')
+          .width('100%')
+
+        Row({ space: 10 }) {
+          Button('刷新直播流信息')
+            .layoutWeight(1)
+            .height(46)
+            .fontSize(14)
+            .fontColor('#173228')
+            .backgroundColor('#E7F1EA')
+            .borderRadius(18)
+            .onClick(async () => {
+              await this.refreshLiveInfo();
+            })
+
+          Button(this.localLiveRunning ? '重启直播流' : '辅助起直播流')
+            .layoutWeight(1)
+            .height(46)
+            .fontSize(14)
+            .fontColor('#F7FBF9')
+            .backgroundColor('#214538')
+            .borderRadius(18)
+            .onClick(async () => {
+              await this.stopSelfLive();
+              await this.startSelfLive();
+              await this.refreshLiveInfo();
+            })
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          Button(this.isRecording ? '录制中' : '开始录制')
+            .layoutWeight(1)
+            .height(50)
+            .fontSize(15)
+            .fontColor('#FFF8F1')
+            .backgroundColor(this.isRecording ? '#B85A19' : '#D4732E')
+            .borderRadius(18)
+            .onClick(async () => {
+              await this.startRecording();
+            })
+
+          Button('暂停录制')
+            .layoutWeight(1)
+            .height(50)
+            .fontSize(15)
+            .fontColor('#5B3B00')
+            .backgroundColor('#F4E3B9')
+            .borderRadius(18)
+            .onClick(async () => {
+              await this.pauseRecording();
+            })
+
+          Button(this.isPlayingRecord ? '停止播放' : '播放录音')
+            .layoutWeight(1)
+            .height(50)
+            .fontSize(15)
+            .fontColor('#F7F9FF')
+            .backgroundColor(this.isPlayingRecord ? '#8E3B41' : '#30579B')
+            .borderRadius(18)
+            .onClick(async () => {
+              await this.playRecording();
+            })
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .padding(18)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(24)
+      .borderWidth(1)
+      .borderColor('#DAE5DB')
     }
     .width('100%')
-    .padding({ top: 12, bottom: 12 })
-    .borderWidth({ bottom: index !== length - 1 ? 1 : 0 })
-    .borderColor({ bottom: '#DDDDDD' })
-    .onClick(async () => {
-      await this.applyMode(index);
-    })
   }
 
   @Builder
   private buildModeMenu() {
-    Column() {
-      ForEach(this.menuItems, (item: NoiseReductionModeMenuItem, index: number) => {
-        this.buildMenuItem(item, index, this.menuItems.length)
-      })
+    Column({ space: 14 }) {
+      Row() {
+        Column({ space: 6 }) {
+          Text('降噪档位')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#18231E')
+            .width('100%')
+
+        Text(`当前模式：${this.menuItems[this.selectedMenu].title}`)
+            .fontSize(13)
+            .fontColor('#627064')
+            .width('100%')
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+
+        Text('下拉切换')
+          .fontSize(12)
+          .fontColor('#5D6A62')
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor('#EEF3ED')
+          .borderRadius(999)
+      }
+      .width('100%')
+
+      Column({ space: 12 }) {
+        Select(this.modeSelectOptions)
+          .width('100%')
+          .selected(this.selectedMenu)
+          .value(this.menuItems[this.selectedMenu].title)
+          .font({ size: 16, weight: 700 })
+          .fontColor('#18231E')
+          .selectedOptionFont({ size: 16, weight: 700 })
+          .optionFont({ size: 15, weight: 500 })
+          .menuAlign(MenuAlignType.START, { dx: 0, dy: 0 })
+          .onSelect((index: number) => {
+            void this.applyMode(index);
+          })
+
+        this.buildDetailBlock('模式说明', this.getSelectedModeDescription(), '#F7FAF8')
+
+        Row({ space: 10 }) {
+          this.buildMetricCard('当前选择', this.menuItems[this.selectedMenu].title, '#EEF2F7', this.getModeAccentColor())
+          this.buildMetricCard('档位值', `${this.menuItems[this.selectedMenu].value}`, '#F9F2E8', '#8F4C1A')
+        }
+        .width('100%')
+      }
+      .width('100%')
     }
     .width('100%')
-    .padding({ left: 12, right: 12, bottom: 12 })
+    .padding(18)
     .backgroundColor('#FFFFFF')
-    .borderRadius({ bottomLeft: 12, bottomRight: 12 })
+    .borderRadius(24)
+    .borderWidth(1)
+    .borderColor('#DAE5DB')
+    .shadow({ radius: 18, offsetX: 0, offsetY: 8, color: '#1218392F' })
   }
 
   build() {
-    Column() {
-      Column() {
+    Scroll() {
+      Column({ space: 18 }) {
         this.buildHeader()
         this.buildStatusArea()
         if (this.isPanelExpand) {
           this.buildModeMenu()
         }
       }
-      .width('88%')
-      .backgroundColor('#FFFFFF')
-      .borderRadius(12)
-      .shadow({ radius: 16, offsetX: 0, offsetY: 4, color: '#33000000' })
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 20, bottom: 28 })
     }
+    .scrollBar(BarState.Off)
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor('#EDEFF2')
+    .backgroundColor('#EEF2EB')
   }
 }
