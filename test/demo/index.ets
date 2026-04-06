@@ -1,5 +1,6 @@
 import audio from '@ohos.multimedia.audio';
 import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
+import fs from '@ohos.file.fs';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 
@@ -17,12 +18,25 @@ const LOG_TAG: string = 'zyy';
 @Entry
 @Component
 struct SingleExpandablePanel {
+  private liveStreamInfo: audio.AudioStreamInfo = {
+    samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_48000,
+    channels: audio.AudioChannel.CHANNEL_2,
+    sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
+    encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW
+  };
   private audioManager = audio.getAudioManager();
   private streamManager = this.audioManager.getStreamManager();
   private effectManager = this.audioManager.getEffectManager();
   private atManager = abilityAccessCtrl.createAtManager();
   private localLiveCapturer: audio.AudioCapturer | null | undefined = undefined;
   private currentLiveInfo: Readonly<audio.AudioCapturerChangeInfo> | undefined = undefined;
+  private recordFileFd: number = -1;
+  private recordFilePath: string = '';
+  private recordedBytes: number = 0;
+  private liveReadDataCallback: ((buffer: ArrayBuffer) => void) | undefined = undefined;
+  private lastRecordStatusUpdateMs: number = 0;
+  private playbackRenderer: audio.AudioRenderer | null | undefined = undefined;
+  private playbackToken: number = 0;
 
   @State isPanelExpand: boolean = true;
   @State menuItems: NoiseReductionModeMenuItem[] = [
@@ -34,13 +48,20 @@ struct SingleExpandablePanel {
   @State currentModeText: string = '当前档位：未知';
   @State lastResultText: string = '最近操作：无';
   @State localLiveRunning: boolean = false;
+  @State isRecording: boolean = false;
+  @State hasRecordedFile: boolean = false;
+  @State isPlayingRecord: boolean = false;
+  @State recordStateText: string = '录音状态：未开始';
+  @State playStateText: string = '播放状态：未播放';
+  @State recordFileText: string = '录音文件：未生成';
+  @State recordDataText: string = '录音数据：0 B';
 
   aboutToAppear(): void {
     void this.initPage();
   }
 
   aboutToDisappear(): void {
-    void this.stopSelfLive();
+    void this.releasePageResources();
   }
 
   private async initPage(): Promise<void> {
@@ -52,8 +73,11 @@ struct SingleExpandablePanel {
       console.info(`${LOG_TAG} requestMicrophonePermission denied`);
       return;
     }
-    await this.startSelfLive();
     await this.refreshLiveInfo();
+    if (!this.localLiveRunning) {
+      this.recordStateText = '录音状态：待开始';
+      this.lastResultText = '最近操作：点击开始录制会自动启动直播流';
+    }
   }
 
   private async requestMicrophonePermission(): Promise<boolean> {
@@ -68,10 +92,286 @@ struct SingleExpandablePanel {
     }
   }
 
+  private async releasePageResources(): Promise<void> {
+    await this.stopPlayback(false);
+    await this.stopSelfLive();
+  }
+
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(() => resolve(), ms);
     });
+  }
+
+  private getRecordFilePath(): string {
+    const context = getContext(this) as common.UIAbilityContext & { cacheDir: string };
+    return `${context.cacheDir}/live_capture_${Date.now()}.pcm`;
+  }
+
+  private getReadableBytes(bytes: number): string {
+    if (bytes < 1024) {
+      return `${bytes} B`;
+    }
+    if (bytes < 1024 * 1024) {
+      return `${(bytes / 1024).toFixed(2)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  private updateRecordStatus(force: boolean = false): void {
+    const now = Date.now();
+    if (!force && now - this.lastRecordStatusUpdateMs < 500) {
+      return;
+    }
+    this.lastRecordStatusUpdateMs = now;
+    this.recordFileText = this.recordFilePath.length > 0 ? `录音文件：${this.recordFilePath}` : '录音文件：未生成';
+    this.recordDataText = `录音数据：${this.getReadableBytes(this.recordedBytes)}`;
+  }
+
+  private prepareRecordFile(): void {
+    this.closeRecordFile();
+    this.recordFilePath = this.getRecordFilePath();
+    const file = fs.openSync(this.recordFilePath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+    this.recordFileFd = file.fd;
+    this.recordedBytes = 0;
+    this.lastRecordStatusUpdateMs = 0;
+    this.updateRecordStatus(true);
+  }
+
+  private closeRecordFile(): void {
+    if (this.recordFileFd >= 0) {
+      try {
+        fs.closeSync(this.recordFileFd);
+      } catch (error) {
+        console.error(`${LOG_TAG} closeRecordFile failed, error=${JSON.stringify(error)}`);
+      }
+    }
+    this.recordFileFd = -1;
+  }
+
+  private registerReadDataCallback(): void {
+    if (!this.localLiveCapturer || this.liveReadDataCallback) {
+      return;
+    }
+    this.liveReadDataCallback = (buffer: ArrayBuffer): void => {
+      if (!this.isRecording || this.recordFileFd < 0 || buffer.byteLength === 0) {
+        return;
+      }
+      try {
+        fs.writeSync(this.recordFileFd, buffer);
+        this.recordedBytes += buffer.byteLength;
+        this.updateRecordStatus();
+      } catch (error) {
+        this.recordDataText = '录音数据：写入失败';
+        console.error(`${LOG_TAG} write live pcm failed, error=${JSON.stringify(error)}`);
+      }
+    };
+    this.localLiveCapturer.on('readData', this.liveReadDataCallback);
+  }
+
+  private unregisterReadDataCallback(): void {
+    if (!this.localLiveCapturer || !this.liveReadDataCallback) {
+      this.liveReadDataCallback = undefined;
+      return;
+    }
+    try {
+      this.localLiveCapturer.off('readData', this.liveReadDataCallback);
+    } catch (error) {
+      console.error(`${LOG_TAG} unregister readData failed, error=${JSON.stringify(error)}`);
+    }
+    this.liveReadDataCallback = undefined;
+  }
+
+  private createPlaybackRendererOptions(): audio.AudioRendererOptions {
+    return {
+      streamInfo: this.liveStreamInfo,
+      rendererInfo: {
+        content: audio.ContentType.CONTENT_TYPE_MUSIC,
+        usage: audio.StreamUsage.STREAM_USAGE_MUSIC,
+        rendererFlags: 0
+      }
+    };
+  }
+
+  private readRecordedBuffer(): ArrayBuffer {
+    if (this.recordFilePath.length === 0) {
+      return new ArrayBuffer(0);
+    }
+    let fd: number = -1;
+    try {
+      const stats = fs.statSync(this.recordFilePath);
+      if (stats.size <= 0) {
+        return new ArrayBuffer(0);
+      }
+      const file = fs.openSync(this.recordFilePath, fs.OpenMode.READ_ONLY);
+      fd = file.fd;
+      const buffer = new ArrayBuffer(stats.size);
+      fs.readSync(fd, buffer);
+      return buffer;
+    } catch (error) {
+      console.error(`${LOG_TAG} readRecordedBuffer failed, error=${JSON.stringify(error)}`);
+      return new ArrayBuffer(0);
+    } finally {
+      if (fd >= 0) {
+        fs.closeSync(fd);
+      }
+    }
+  }
+
+  private getPlaybackChunkSize(renderer: audio.AudioRenderer): number {
+    try {
+      const size = Number(renderer.getBufferSizeSync());
+      return size > 0 ? size : 4096;
+    } catch (error) {
+      console.error(`${LOG_TAG} getPlaybackChunkSize failed, error=${JSON.stringify(error)}`);
+      return 4096;
+    }
+  }
+
+  private async releasePlaybackRenderer(renderer: audio.AudioRenderer | null | undefined): Promise<void> {
+    if (!renderer) {
+      return;
+    }
+    try {
+      await renderer.release();
+    } catch (error) {
+      console.error(`${LOG_TAG} releasePlaybackRenderer failed, error=${JSON.stringify(error)}`);
+    }
+  }
+
+  private async stopPlayback(updateText: boolean = true): Promise<void> {
+    this.playbackToken += 1;
+    const renderer = this.playbackRenderer;
+    this.playbackRenderer = undefined;
+    if (renderer) {
+      try {
+        await renderer.stop();
+      } catch (error) {
+        console.error(`${LOG_TAG} stopPlayback.stop failed, error=${JSON.stringify(error)}`);
+      }
+      await this.releasePlaybackRenderer(renderer);
+    }
+    this.isPlayingRecord = false;
+    if (updateText) {
+      this.playStateText = '播放状态：已停止';
+      this.lastResultText = '最近操作：已停止播放录音';
+    }
+  }
+
+  private async startRecording(): Promise<void> {
+    if (!this.localLiveCapturer || !this.localLiveRunning) {
+      await this.startSelfLive();
+      await this.refreshLiveInfo();
+    }
+    if (!this.localLiveCapturer) {
+      this.lastResultText = '最近操作：直播流未启动，无法录音';
+      return;
+    }
+    if (this.isRecording) {
+      this.lastResultText = '最近操作：录音已在进行中';
+      return;
+    }
+    if (this.isPlayingRecord) {
+      await this.stopPlayback(false);
+    }
+    this.prepareRecordFile();
+    this.isRecording = true;
+    this.hasRecordedFile = false;
+    this.recordStateText = '录音状态：录制中';
+    this.playStateText = '播放状态：未播放';
+    this.lastResultText = '最近操作：开始录制直播音频';
+  }
+
+  private async pauseRecording(): Promise<void> {
+    if (!this.isRecording) {
+      this.lastResultText = '最近操作：当前没有正在进行的录音';
+      return;
+    }
+    const hasRecordedFile = this.recordedBytes > 0 && this.recordFilePath.length > 0;
+    const finalRecordFilePath = this.recordFilePath;
+    this.isRecording = false;
+    this.closeRecordFile();
+    this.updateRecordStatus(true);
+    this.hasRecordedFile = hasRecordedFile;
+    await this.stopSelfLive();
+    await this.refreshLiveInfo();
+    if (hasRecordedFile) {
+      this.recordStateText = '录音状态：已暂停，直播流已停止，可播放';
+      this.lastResultText = `最近操作：录音已暂停并停止直播流，PCM文件=${finalRecordFilePath}`;
+    } else {
+      this.recordStateText = '录音状态：已暂停，直播流已停止，无有效数据';
+      this.lastResultText = '最近操作：录音已暂停并停止直播流，但没有采集到有效数据';
+    }
+  }
+
+  private async playRecording(): Promise<void> {
+    if (this.isPlayingRecord) {
+      await this.stopPlayback();
+      return;
+    }
+    if (this.isRecording) {
+      this.lastResultText = '最近操作：请先暂停录制，再播放录音';
+      return;
+    }
+    if (!this.hasRecordedFile || this.recordFilePath.length === 0) {
+      this.lastResultText = '最近操作：没有可播放的录音文件';
+      return;
+    }
+    const pcmBuffer = this.readRecordedBuffer();
+    if (pcmBuffer.byteLength === 0) {
+      this.lastResultText = '最近操作：录音文件为空，无法播放';
+      return;
+    }
+
+    let renderer: audio.AudioRenderer | null | undefined = undefined;
+    const playbackToken = ++this.playbackToken;
+    try {
+      renderer = await audio.createAudioRenderer(this.createPlaybackRendererOptions());
+      if (!renderer) {
+        throw new Error('createAudioRenderer returned null');
+      }
+      this.playbackRenderer = renderer;
+      this.isPlayingRecord = true;
+      this.playStateText = '播放状态：播放中';
+      this.lastResultText = '最近操作：开始播放录音';
+      await renderer.start();
+
+      const chunkSize = this.getPlaybackChunkSize(renderer);
+      for (let offset = 0; offset < pcmBuffer.byteLength; offset += chunkSize) {
+        if (playbackToken !== this.playbackToken) {
+          return;
+        }
+        const chunk = pcmBuffer.slice(offset, Math.min(offset + chunkSize, pcmBuffer.byteLength));
+        await renderer.write(chunk);
+      }
+      if (playbackToken === this.playbackToken) {
+        await renderer.drain();
+      }
+      if (playbackToken === this.playbackToken) {
+        this.playStateText = '播放状态：播放完成';
+        this.lastResultText = '最近操作：录音播放完成';
+      }
+    } catch (error) {
+      if (playbackToken === this.playbackToken) {
+        this.playStateText = '播放状态：播放失败';
+        this.handleError('playRecording', error as Object);
+      }
+    } finally {
+      const ownsRenderer = this.playbackRenderer === renderer;
+      if (ownsRenderer) {
+        this.playbackRenderer = undefined;
+      }
+      if (renderer && ownsRenderer) {
+        try {
+          await renderer.stop();
+        } catch (_) {
+        }
+        await this.releasePlaybackRenderer(renderer);
+      }
+      if (playbackToken === this.playbackToken) {
+        this.isPlayingRecord = false;
+      }
+    }
   }
 
   private async startSelfLive(): Promise<void> {
@@ -80,33 +380,36 @@ struct SingleExpandablePanel {
     }
 
     try {
-      const streamInfo: audio.AudioStreamInfo = {
-          samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_48000,
-          channels: audio.AudioChannel.CHANNEL_2,
-          sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
-          encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW
-      };
       const capturerInfo: audio.AudioCapturerInfo = {
           source: audio.SourceType.SOURCE_TYPE_LIVE,
           capturerFlags: 0
       };
       const capturerOptions: audio.AudioCapturerOptions = {
-        streamInfo: streamInfo,
+        streamInfo: this.liveStreamInfo,
         capturerInfo: capturerInfo
       };
 
       this.localLiveCapturer = await audio.createAudioCapturer(capturerOptions);
       if (this.localLiveCapturer) {
+        this.registerReadDataCallback();
         await this.localLiveCapturer.start();
       }
       this.localLiveRunning = true;
-      this.lastResultText = '最近操作：本地直播录音流已启动';
+      this.updateRecordStatus(true);
+      this.recordStateText = '录音状态：未开始';
+      this.lastResultText = '最近操作：本地直播录音流已启动，可开始录制';
       console.info(
-        `${LOG_TAG} startSelfLive success, source=${audio.SourceType.SOURCE_TYPE_LIVE}, running=${this.localLiveRunning}`
+        `${LOG_TAG} startSelfLive success, source=${audio.SourceType.SOURCE_TYPE_LIVE}, running=${this.localLiveRunning}, ` +
+        `recordFile=${this.recordFilePath}`
       );
     } catch (error) {
+      this.unregisterReadDataCallback();
+      this.closeRecordFile();
+      this.recordFilePath = '';
+      this.updateRecordStatus(true);
       this.localLiveCapturer = undefined;
       this.localLiveRunning = false;
+      this.isRecording = false;
       this.handleError('startSelfLive', error);
     }
   }
@@ -123,12 +426,25 @@ struct SingleExpandablePanel {
       this.handleError('stopSelfLive.stop', error);
     }
 
+    const hasRecordingData = this.recordedBytes > 0 && this.recordFilePath.length > 0;
+    this.isRecording = false;
+    this.unregisterReadDataCallback();
+
     try {
       await this.localLiveCapturer.release();
     } catch (error) {
       this.handleError('stopSelfLive.release', error);
     }
 
+    this.closeRecordFile();
+    this.updateRecordStatus(true);
+    this.hasRecordedFile = hasRecordingData;
+    this.recordStateText = hasRecordingData ? '录音状态：直播流已停止，录音可播放' : '录音状态：直播流已停止';
+    if (hasRecordingData) {
+      this.lastResultText = `最近操作：直播录音已停止，PCM文件=${this.recordFilePath}`;
+    } else {
+      this.lastResultText = '最近操作：直播录音流已停止';
+    }
     this.localLiveCapturer = undefined;
     this.localLiveRunning = false;
   }
@@ -143,7 +459,7 @@ struct SingleExpandablePanel {
         this.currentLiveInfo = undefined;
         this.liveStatusText = '未发现直播录音流';
         this.currentModeText = '当前档位：未知';
-        this.lastResultText = '最近操作：请先启动直播录音流';
+        this.lastResultText = '最近操作：请点击开始录制，自动启动直播流';
         return;
       }
 
@@ -172,6 +488,7 @@ struct SingleExpandablePanel {
         this.currentLiveInfo.clientUid,
         this.currentLiveInfo.deviceDescriptors[0]
       );
+      console.info(`zyy getNoiseReductionMode success, uid=${this.currentLiveInfo.clientUid}, mode=${mode}`);
       this.selectedMenu = mode === this.menuItems[1].value ? 1 : 0;
       this.currentModeText = `当前档位：${this.menuItems[this.selectedMenu].title}`;
       this.lastResultText = '最近操作：查询降噪档位成功';
@@ -262,6 +579,26 @@ struct SingleExpandablePanel {
         .fontColor('#666666')
         .width('100%')
 
+      Text(this.recordStateText)
+        .fontSize(13)
+        .fontColor('#333333')
+        .width('100%')
+
+      Text(this.playStateText)
+        .fontSize(13)
+        .fontColor('#333333')
+        .width('100%')
+
+      Text(this.recordFileText)
+        .fontSize(13)
+        .fontColor('#333333')
+        .width('100%')
+
+      Text(this.recordDataText)
+        .fontSize(13)
+        .fontColor('#333333')
+        .width('100%')
+
       Row({ space: 8 }) {
         Button('刷新直播流信息')
           .layoutWeight(1)
@@ -269,12 +606,33 @@ struct SingleExpandablePanel {
             await this.refreshLiveInfo();
           })
 
-        Button(this.localLiveRunning ? '重启直播流' : '启动直播流')
+        Button(this.localLiveRunning ? '重启直播流' : '辅助起直播流')
           .layoutWeight(1)
           .onClick(async () => {
             await this.stopSelfLive();
             await this.startSelfLive();
             await this.refreshLiveInfo();
+          })
+      }
+      .width('100%')
+
+      Row({ space: 8 }) {
+        Button(this.isRecording ? '录制中' : '开始录制')
+          .layoutWeight(1)
+          .onClick(async () => {
+            await this.startRecording();
+          })
+
+        Button('暂停录制')
+          .layoutWeight(1)
+          .onClick(async () => {
+            await this.pauseRecording();
+          })
+
+        Button(this.isPlayingRecord ? '停止播放' : '播放录音')
+          .layoutWeight(1)
+          .onClick(async () => {
+            await this.playRecording();
           })
       }
       .width('100%')
