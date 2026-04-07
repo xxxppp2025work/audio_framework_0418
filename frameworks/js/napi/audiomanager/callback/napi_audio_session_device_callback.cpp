@@ -117,9 +117,11 @@ void NapiAudioSessionDeviceCallback::SafeJsCallbackAudioSessionDeviceWork(
             static_cast<int32_t>(event->audioSessionDeviceEvent.recommendedAction), args[PARAM0]);
         CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr,
             "%{public}s fail to recommendedAction callback", request.c_str());
-        nstatus = NapiParamUtils::SetDeviceDescriptors(env, event->audioSessionDeviceEvent.preDevices, deviceObj);
-        CHECK_AND_BREAK_LOG(nstatus == napi_ok && deviceObj != nullptr, "fail to convert to jsobj");
-        napi_set_named_property(env, args[PARAM0], "preDevices", deviceObj);
+        napi_value preDeviceObj = nullptr;
+        nstatus = NapiParamUtils::SetDeviceDescriptors(
+            env, event->audioSessionDeviceEvent.preDevices, preDeviceObj);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && preDeviceObj != nullptr, "fail to convert to jsobj");
+        napi_set_named_property(env, args[PARAM0], "preDevices", preDeviceObj);
 
         const size_t argCount = ARGS_ONE;
         napi_value result = nullptr;
