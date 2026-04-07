@@ -845,7 +845,8 @@ IAudioStream::StreamClass AudioRendererPrivate::DecideStreamClassAndUpdateRender
             rendererInfo_.pipeType = PIPE_TYPE_OUT_LOWLATENCY;
             ret = IAudioStream::StreamClass::VOIP_STREAM;
         } else {
-            rendererInfo_.rendererFlags = AUDIO_FLAG_VOIP_FAST;
+            rendererInfo_.originalFlag = AUDIO_FLAG_MMAP;
+ 	        rendererInfo_.rendererFlags = AUDIO_FLAG_MMAP;
             rendererInfo_.pipeType = PIPE_TYPE_OUT_LOWLATENCY;
             ret = IAudioStream::StreamClass::FAST_STREAM;
         }
@@ -2438,6 +2439,10 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     targetClass = DecideStreamClassAndUpdateRendererInfo(flag);
     if (targetClass == IAudioStream::VOIP_STREAM) {
         switchInfo.rendererInfo.originalFlag = AUDIO_FLAG_VOIP_FAST;
+ 	    switchInfo.rendererInfo.rendererFlags = AUDIO_FLAG_VOIP_FAST;
+ 	} else if (targetClass == IAudioStream::FAST_STREAM) {
+ 	    switchInfo.rendererInfo.originalFlag = AUDIO_FLAG_MMAP;
+ 	    switchInfo.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     }
     std::shared_ptr<IAudioStream> newAudioStream = IAudioStream::GetPlaybackStream(targetClass, switchInfo.params,
         switchInfo.eStreamType, appInfo_.appUid);

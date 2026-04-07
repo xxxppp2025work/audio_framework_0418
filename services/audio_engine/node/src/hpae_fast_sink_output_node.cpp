@@ -54,7 +54,7 @@ HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
 
 HpaeFastSinkOutputNode::~HpaeFastSinkOutputNode()
 {
-    StopUpdateThread(); // todo
+    StopUpdateThread();
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
@@ -399,7 +399,6 @@ void HpaeFastSinkOutputNode::InitAudiobuffer(bool resetReadWritePos)
     }
     return;
 }
-
 
 void HpaeFastSinkOutputNode::AsyncGetPosTime()
 {

@@ -1441,15 +1441,24 @@ AudioRingerMode AudioAdapterManager::GetRingerMode() const
     return ringerMode_.load();
 }
 
-bool AudioAdapterManager::IsPaRoute(uint32_t routeFlag)
+ bool AudioAdapterManager::IsPaRoute(uint32_t routeFlag)
 {
+    int32_t enableNewRoute = 0;
+    GetSysPara("persist.multimedia.enable_new_route", enableNewRoute);
+    if (IsLowLatencyRoute(routeFlag)) {
+        return enableNewRoute == 1;
+    }
     if ((routeFlag & AUDIO_OUTPUT_FLAG_DIRECT) ||
-        (routeFlag & AUDIO_OUTPUT_FLAG_HWDECODING) ||
-        (routeFlag & AUDIO_OUTPUT_FLAG_FAST) ||
-        (routeFlag & AUDIO_INPUT_FLAG_FAST)) {
+        (routeFlag & AUDIO_OUTPUT_FLAG_HWDECODING)) {
         return false;
     }
     return true;
+}
+
+bool AudioAdapterManager::IsLowLatencyRoute(uint32_t routeFlag)
+{
+    return (routeFlag & AUDIO_OUTPUT_FLAG_FAST) || (routeFlag & AUDIO_OUTPUT_FLAG_VOIP_FAST) ||
+        (routeFlag & AUDIO_INPUT_FLAG_FAST) || (routeFlag & AUDIO_INPUT_FLAG_VOIP_FAST);
 }
 
 void AudioAdapterManager::DepressVolume(float &volume, int32_t volumeLevel,
@@ -1596,9 +1605,23 @@ AudioIOHandle AudioAdapterManager::OpenPaAudioPort(std::shared_ptr<AudioPipeInfo
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     int32_t result = SUCCESS;
     if (pipeInfo->pipeRole_ == PIPE_ROLE_OUTPUT) {
-        std::string idInfo = GetHdiSinkIdInfo(pipeInfo->moduleInfo_);
         IAudioSinkAttr attr = GetAudioSinkAttr(pipeInfo->moduleInfo_);
-        result = audioServerProxy_->CreateHdiSinkPort(pipeInfo->moduleInfo_.className, idInfo, attr, ioHandle);
+        if (IsLowLatencyRoute(pipeInfo->routeFlag_)) {
+            std::string idInfo = HDI_ID_INFO_DEFAULT;
+            HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+            GetSinkIdInfoAndIdType(pipeInfo, idInfo, idType);
+            if ((pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_VOIP) ||
+                (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_VOIP_FAST)) {
+                AUDIO_INFO_LOG("Use voip mmap");
+                attr.audioStreamFlag = AUDIO_FLAG_VOIP_FAST;
+            } else {
+                attr.audioStreamFlag = AUDIO_FLAG_MMAP;
+            }
+            result = audioServerProxy_->CreateSinkPort(HDI_ID_BASE_RENDER, idType, idInfo, attr, ioHandle);
+        } else {
+            std::string idInfo = GetHdiSinkIdInfo(pipeInfo->moduleInfo_);
+            result = audioServerProxy_->CreateHdiSinkPort(pipeInfo->moduleInfo_.className, idInfo, attr, ioHandle);
+        }
     } else if (pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
         std::string idInfo = GetHdiSourceIdInfo(pipeInfo->moduleInfo_);
         IAudioSourceAttr attr = GetAudioSourceAttr(pipeInfo->moduleInfo_);
@@ -1654,8 +1677,9 @@ AudioIOHandle AudioAdapterManager::OpenNotPaAudioPort(std::shared_ptr<AudioPipeI
         HdiIdType idType = HDI_ID_TYPE_PRIMARY;
         GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
         IAudioSourceAttr attr = GetAudioSourceAttr(pipeInfo->moduleInfo_);
-        if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_FAST) {
-            if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_VOIP) {
+        if (IsLowLatencyRoute(pipeInfo->routeFlag_)) {
+            if ((pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_VOIP) ||
+                (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_VOIP_FAST)) {
                 AUDIO_INFO_LOG("Use voip mmap");
                 attr.audioStreamFlag = AUDIO_FLAG_VOIP_FAST;
             } else {

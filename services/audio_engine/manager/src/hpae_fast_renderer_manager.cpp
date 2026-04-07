@@ -330,7 +330,7 @@ int32_t HpaeFastRendererManager::InitSinkInner(bool isReload)
     }
     nodeInfo.channels = sinkInfo_.channels;
     nodeInfo.format = sinkInfo_.format;
-    nodeInfo.frameLen = 0;
+    nodeInfo.frameLen = sinkInfo_.frameLen;
     nodeInfo.nodeId = 0;
     nodeInfo.samplingRate = sinkInfo_.samplingRate;
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
@@ -427,16 +427,16 @@ void HpaeFastRendererManager::Process()
 {
     if (sinkOutputNode_ != nullptr && IsRunning()) {
         UpdateAppsUid();
-        // if (appsUid_.empty()) {
-        //     int64_t now = ClockTime::GetCurNano();
-        //     noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
-        //     if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
-        //         outputCluster_->Stop();
-        //         return;
-        //     }
-        // } else {
-        //     noneStreamTime_ = 0;
-        // }
+        if (appsUid_.empty()) {
+            int64_t now = ClockTime::GetCurNano();
+            noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
+            if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
+                outputCluster_->Stop();
+                return;
+            }
+        } else {
+            noneStreamTime_ = 0;
+        }
         sinkOutputNode_->DoProcess();
     }
 }
@@ -667,7 +667,7 @@ int32_t HpaeFastRendererManager::SetMute(bool isMute)
 {
     auto request = [this, isMute]() {
         isMute_ = isMute;
-    };
+    };f
     SendRequest(request, __func__);
     return SUCCESS;
 }
