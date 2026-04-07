@@ -835,6 +835,10 @@ int32_t AudioSuiteEngine::PrintInfo(uint32_t pipelineId, int32_t fd)
         managerCallback_.OnPrintInfo(SUCCESS, fd);
     };
     
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+    
 
 std::string AudioSuiteEngine::GenerateTextSnapshot(uint32_t pipelineId)
 {
