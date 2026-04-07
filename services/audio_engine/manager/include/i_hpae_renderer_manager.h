@@ -78,6 +78,10 @@ public:
     virtual int32_t GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo) = 0;
     virtual int32_t RefreshProcessClusterByDevice() = 0;
     virtual HpaeSinkInfo GetSinkInfo() = 0;
+    virtual int32_t GetSpanSizeInFrame(uint32_t sessionId, uint32_t &spanSizeInFrame)
+    {
+        return ERR_NOT_SUPPORTED;
+    }
     virtual int32_t AddNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node) = 0;
     virtual int32_t AddAllNodesToSink(
         const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs, bool isConnect) = 0;

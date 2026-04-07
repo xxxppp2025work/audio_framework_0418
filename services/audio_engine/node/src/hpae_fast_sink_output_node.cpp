@@ -280,6 +280,48 @@ int32_t HpaeFastSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &appsUi
     return audioRendererSink_->UpdateAppsUid(appsUid);
 }
 
+int32_t HpaeFastSinkOutputNode::RefreshSpanSize(bool &isUpdated)
+{
+    isUpdated = false;
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, ERR_ILLEGAL_STATE, "audioRendererSink_ is nullptr");
+
+    int oldFd = dstBufferFd_;
+    uint32_t oldTotal = dstTotalSizeInframe_;
+    uint32_t oldSpan = dstSpanSizeInframe_;
+    uint32_t oldByte = dstByteSizePerFrame_;
+    uint32_t oldSync = syncInfoSize_;
+
+    int32_t ret = GetAdapterBufferInfo();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAdapterBufferInfo failed");
+
+    isUpdated = (oldFd != dstBufferFd_) || (oldTotal != dstTotalSizeInframe_) ||
+        (oldSpan != dstSpanSizeInframe_) || (oldByte != dstByteSizePerFrame_) || (oldSync != syncInfoSize_);
+    if (!isUpdated) {
+        return SUCCESS;
+    }
+
+    GetNodeInfo().frameLen = dstSpanSizeInframe_;
+    readTimeModel_.SetSpanCount(dstSpanSizeInframe_);
+    writeTimeModel_.SetSpanCount(dstSpanSizeInframe_);
+
+    AudioBufferHolder holder = syncInfoSize_ != 0 ? AUDIO_SERVER_ONLY_WITH_SYNC : AUDIO_SERVER_ONLY;
+    dstAudioBuffer_ = OHAudioBuffer::CreateFromRemote(dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_,
+        holder, dstBufferFd_, INVALID_BUFFER_FD);
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "CreateFromRemote fail");
+    InitAudiobuffer(true);
+    InitTransBuffer();
+    curWritePos_ = 0;
+    needReSyncPosition_ = true;
+    AUDIO_INFO_LOG("RefreshSpanSize success, span:%{public}u byte:%{public}u", dstSpanSizeInframe_,
+        dstByteSizePerFrame_);
+    return SUCCESS;
+}
+
+uint32_t HpaeFastSinkOutputNode::GetSpanSizeInFrame() const
+{
+    return dstSpanSizeInframe_;
+}
+
 void HpaeFastSinkOutputNode::NotifyStreamChangeToSink(StreamChangeType change,
     uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid)
 {

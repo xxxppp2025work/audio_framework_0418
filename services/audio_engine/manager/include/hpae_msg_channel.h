@@ -26,6 +26,7 @@ namespace HPAE {
 typedef std::chrono::high_resolution_clock::time_point TimePoint;
 enum HpaeMsgCode {
     UPDATE_STATUS,
+    UPDATE_SPAN_SIZE,
     INIT_DEVICE_RESULT,
     MOVE_SINK_INPUT,
     MOVE_ALL_SINK_INPUT,

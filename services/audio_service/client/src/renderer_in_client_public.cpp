@@ -119,6 +119,16 @@ int32_t RendererInClientInner::OnOperationHandled(Operation operation, int64_t r
         // fix it when restoreAudioStream work right
         return SUCCESS;
     }
+    if (operation == UPDATE_SPANSIZE) {
+        int32_t ret = InitSharedBuffer();
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+            "InitSharedBuffer for UPDATE_SPANSIZE failed:%{public}d", ret);
+        if (renderMode_ == RENDER_MODE_CALLBACK) {
+            uint64_t bufferDurationInUs = bufferSizeInMsec_ == 0 ?
+                OLD_BUF_DURATION_IN_USEC : static_cast<uint64_t>(bufferSizeInMsec_) * AUDIO_US_PER_MS;
+            InitCallbackBuffer(bufferDurationInUs);
+        }
+    }
 
     std::unique_lock<std::mutex> lock(callServerMutex_);
     notifiedOperation_ = operation;

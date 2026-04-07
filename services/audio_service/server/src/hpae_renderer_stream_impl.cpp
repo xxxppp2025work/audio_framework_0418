@@ -995,10 +995,13 @@ int32_t HpaeRendererStreamImpl::SetLoudnessGain(float loudnessGain)
 
 void HpaeRendererStreamImpl::InitRingBuffer()
 {
-    uint32_t maxLength = 20; // 20 for dup and dual play, only for enqueue buffer
-    size_t bufferSize = maxLength * spanSizeInFrame_ * byteSizePerFrame_;
+    static constexpr int32_t DEFAULT_SPAN_SIZE = 2;
+    size_t bufferSize = (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
+        usedSampleRate_ / AUDIO_US_PER_S * byteSizePerFrame_;
+    bufferSize = std::max(bufferSize, spanSizeInFrame_ * byteSizePerFrame_ * static_cast<size_t>(20));
+    ringBufferCapacityInBytes_ = bufferSize;
     AUDIO_INFO_LOG("bufferSize: %{public}zu, spanSizeInFrame: %{public}zu, byteSizePerFrame: %{public}zu,"
-        "maxLength:%{public}u", bufferSize, spanSizeInFrame_, byteSizePerFrame_, maxLength);
+        "reservedCapacity:%{public}zu", bufferSize, spanSizeInFrame_, byteSizePerFrame_, ringBufferCapacityInBytes_);
     // create ring buffer
     ringBuffer_ = AudioRingCache::Create(bufferSize);
     if (ringBuffer_ == nullptr) {
@@ -1050,10 +1053,37 @@ int32_t HpaeRendererStreamImpl::WriteDataFromRingBuffer(bool forceData, int8_t *
 
 void HpaeRendererStreamImpl::OnStatusUpdate(IOperation operation, uint32_t streamIndex)
 {
+    if (operation == OPERATION_UPDATE_SPANSIZE) {
+        uint32_t spanSizeInFrame = 0;
+        int32_t ret = IHpaeManager::GetHpaeManager().GetStreamSpanSize(HPAE_STREAM_CLASS_TYPE_PLAY,
+            processConfig_.originalSessionId, spanSizeInFrame);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "GetStreamSpanSize failed:%{public}d", ret);
+        ret = UpdateSpanSize(spanSizeInFrame);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "UpdateSpanSize failed:%{public}d", ret);
+    }
     auto statusCallback = statusCallback_.lock();
     if (statusCallback) {
         statusCallback->OnStatusUpdate(operation);
     }
+}
+
+int32_t HpaeRendererStreamImpl::UpdateSpanSize(uint32_t spanSizeInFrame)
+{
+    CHECK_AND_RETURN_RET_LOG(spanSizeInFrame != 0, ERR_INVALID_PARAM, "spanSizeInFrame is 0");
+    if (spanSizeInFrame_ == spanSizeInFrame) {
+        return SUCCESS;
+    }
+    spanSizeInFrame_ = spanSizeInFrame;
+    minBufferSize_ = MIN_BUFFER_SIZE * byteSizePerFrame_ * spanSizeInFrame_;
+    if (ringBuffer_ != nullptr) {
+        size_t requiredSize = std::max(ringBufferCapacityInBytes_,
+            spanSizeInFrame_ * byteSizePerFrame_ * static_cast<size_t>(20));
+        if (ringBuffer_->GetCahceSize() != requiredSize) {
+            ringBuffer_->ReConfig(requiredSize, true);
+        }
+        ringBufferCapacityInBytes_ = requiredSize;
+    }
+    return SUCCESS;
 }
 
 void HpaeRendererStreamImpl::SetSendDataEnabled(bool enabled)

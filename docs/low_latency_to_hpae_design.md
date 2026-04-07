@@ -431,16 +431,75 @@ sequenceDiagram
     FRM->>FSO: manager thread later drives DoProcess()
 ```
 
-## 9. 当前设计边界
+### 8.3 MoveStream + SpanSize 同步链路
+
+低时延迁移到 HPAE 后，不再沿用原低时延“销毁重建流”的做法，而是改成复用流并同步 spanSize。
+
+当前实现中的主链路如下：
+
+```mermaid
+sequenceDiagram
+    participant ACS as AudioCoreService
+    participant HM as HpaeManager
+    participant FRM as HpaeFastRendererManager
+    participant FSO as HpaeFastSinkOutputNode
+    participant HRS as HpaeRendererStreamImpl
+    participant RIS as RendererInServer
+    participant RIC as RendererInClientInner
+
+    ACS->>HM: MoveSinkInputByIndexOrName(...)
+    HM->>FRM: MoveStream(sessionId, sinkName)
+    FRM->>HM: TriggerCallback(MOVE_SINK_INPUT,...)
+    HM->>FRM: AddNodeToSink(sinkInputNode)
+    FRM->>FSO: RefreshSpanSize()
+    FSO-->>FRM: new spanSizeInFrame
+    FRM->>HM: TriggerCallback(UPDATE_SPAN_SIZE,...)
+    HM->>HRS: OnStatusUpdate(OPERATION_UPDATE_SPANSIZE)
+    HRS->>HM: GetStreamSpanSize(...)
+    HRS->>RIS: OnStatusUpdate(OPERATION_UPDATE_SPANSIZE)
+    RIS->>RIS: RefreshServerBufferForSpanSizeUpdate()
+    RIS->>RIC: OnOperationHandled(UPDATE_SPANSIZE)
+    RIC->>RIC: InitSharedBuffer()
+    RIC->>RIC: InitCallbackBuffer() when renderMode == CALLBACK
+```
+
+这一条链路满足下面三个约束：
+
+1. 低时延 spanSize 的真值来源是 `HpaeFastSinkOutputNode`
+2. move 发生时由 renderer manager 向 sink output 获取新的 spanSize
+3. server/client buffer 通过 callback 重新同步，但 stream 本身不销毁重建
+
+## 9. RingBuffer 弹性化
+
+相关文件：
+
+- `services/audio_service/server/src/hpae_renderer_stream_impl.cpp`
+
+当前实现中，`HpaeRendererStreamImpl::InitRingBuffer()` 不再只按“当前 spanSize * 固定倍数”创建最小 ring buffer，而是参考 server buffer 的思路，按更大的预留容量创建 `AudioRingCache`。
+
+设计意图是：
+
+1. spanSize 变化时尽量复用 ring buffer
+2. 仅在必要时通过 `ReConfig()` 调整，而不是销毁重建
+3. 降低 move-stream 时因为 spanSize 变化导致的频繁 buffer 重建
+
+对应实现点：
+
+- `InitRingBuffer()` 使用更大的预留容量初始化 `AudioRingCache`
+- `UpdateSpanSize()` 在收到 `OPERATION_UPDATE_SPANSIZE` 后更新本地 `spanSizeInFrame_`
+- 如果 ring buffer 存在，则按新的要求做 `ReConfig()`
+
+## 10. 当前设计边界
 
 当前文档描述的是“最新已提交代码”，因此也保留当前边界：
 
 1. 新路由开关打开后，`IsNormalIpcStream()` 影响范围大于“只迁移低时延”
 2. `OpenPaAudioPort()` 输出侧仍为了兼容历史 routeFlag 同时识别 `VOIP` / `VOIP_FAST`
 3. `HpaeFastRendererManager` / `HpaeFastSinkOutputNode` 已经落地，但仍是第一版 fast-path 架构
-4. 更深层的 DSP buffer 对齐、完整时序校验、输出 cluster 细化，仍需继续补全
+4. `RendererInServer` 当前为了刷新 spanSize，会重建 server shared buffer；因此“流对象复用”已实现，但“共享内存数据完全无损复用”仍有残余风险
+5. 更深层的 DSP buffer 对齐、完整时序校验、输出 cluster 细化，仍需继续补全
 
-## 10. 结论
+## 11. 结论
 
 基于当前“和同事一起工作的代码”，低时延归一到 HPAE 已经形成了两段式架构：
 

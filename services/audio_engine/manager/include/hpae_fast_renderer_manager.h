@@ -105,6 +105,7 @@ public:
     int32_t GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo) override;
     int32_t RefreshProcessClusterByDevice() override;
     HpaeSinkInfo GetSinkInfo() override;
+    int32_t GetSpanSizeInFrame(uint32_t sessionId, uint32_t &spanSizeInFrame) override;
     std::string GetThreadName() override;
     int32_t DumpSinkInfo() override;
     std::string GetDeviceHDFDumpInfo() override;

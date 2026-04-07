@@ -101,6 +101,7 @@ void HpaeManagerThread::DeactivateThread()
 HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Message queue exceeds the upper limit
 {
     RegisterHandler(UPDATE_STATUS, &HpaeManager::HandleUpdateStatus);
+    RegisterHandler(UPDATE_SPAN_SIZE, &HpaeManager::HandleUpdateSpanSize);
     RegisterHandler(INIT_DEVICE_RESULT, &HpaeManager::HandleInitDeviceResult);
     RegisterHandler(MOVE_SINK_INPUT, &HpaeManager::HandleMoveSinkInput);
     RegisterHandler(MOVE_ALL_SINK_INPUT, &HpaeManager::HandleMoveAllSinkInputs);
@@ -1119,9 +1120,6 @@ void HpaeManager::HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> s
         sinkInputs_[sessionId].deviceSinkId = sinkNameSinkIdMap_[sinkName];
         sinkInputs_[sessionId].sinkName = sinkName;
     }
-    if (auto serviceCallback = serviceCallback_.lock()) {
-        serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
-    }
 }
 
 void HpaeManager::HandleMoveSourceOutput(HpaeCaptureMoveInfo moveInfo, std::string sourceName)
@@ -1288,6 +1286,27 @@ void HpaeManager::HandleUpdateStatus(
         auto it = capturerIdStreamInfoMap_.find(sessionId);
         CHECK_AND_RETURN(it != capturerIdStreamInfoMap_.end());
         UpdateStatus(it->second.statusCallback, operation, sessionId);
+    }
+}
+
+void HpaeManager::HandleUpdateSpanSize(uint32_t sessionId, uint32_t spanSizeInFrame,
+    HpaeStreamClassType streamClassType)
+{
+    AUDIO_INFO_LOG("HandleUpdateSpanSize streamClassType:%{public}d sessionId:%{public}u span:%{public}u",
+        streamClassType, sessionId, spanSizeInFrame);
+    if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
+        auto it = rendererIdStreamInfoMap_.find(sessionId);
+        CHECK_AND_RETURN_LOG(it != rendererIdStreamInfoMap_.end(), "renderer session not found");
+        it->second.streamInfo.frameLen = spanSizeInFrame;
+        UpdateStatus(it->second.statusCallback, OPERATION_UPDATE_SPANSIZE, sessionId);
+        if (auto serviceCallback = serviceCallback_.lock()) {
+            serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
+        }
+    } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD) {
+        auto it = capturerIdStreamInfoMap_.find(sessionId);
+        CHECK_AND_RETURN_LOG(it != capturerIdStreamInfoMap_.end(), "capturer session not found");
+        it->second.streamInfo.frameLen = spanSizeInFrame;
+        UpdateStatus(it->second.statusCallback, OPERATION_UPDATE_SPANSIZE, sessionId);
     }
 }
 
@@ -1910,6 +1929,22 @@ int32_t HpaeManager::RegisterStatusCallback(HpaeStreamClassType streamClassType,
     };
     SendRequest(request, __func__);
     return SUCCESS;
+}
+
+int32_t HpaeManager::GetStreamSpanSize(HpaeStreamClassType streamClassType, uint32_t sessionId,
+    uint32_t &spanSizeInFrame)
+{
+    if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY &&
+        rendererIdStreamInfoMap_.find(sessionId) != rendererIdStreamInfoMap_.end()) {
+        spanSizeInFrame = static_cast<uint32_t>(rendererIdStreamInfoMap_[sessionId].streamInfo.frameLen);
+        return SUCCESS;
+    }
+    if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD &&
+        capturerIdStreamInfoMap_.find(sessionId) != capturerIdStreamInfoMap_.end()) {
+        spanSizeInFrame = static_cast<uint32_t>(capturerIdStreamInfoMap_[sessionId].streamInfo.frameLen);
+        return SUCCESS;
+    }
+    return ERR_INVALID_OPERATION;
 }
 
 // record stream interface
