@@ -69,6 +69,7 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {FILE_SOURCE, TYPE_FILE_IO},
     {REMOTE_CLASS, TYPE_REMOTE_AUDIO},
     {PRIMARY_UNPROCESS_MIC, TYPE_PRIMARY},
+    {PRIMARY_LIVE_MIC, TYPE_PRIMARY},
     {PRIMARY_VOICE_RECOGNITION_MIC, TYPE_PRIMARY},
     {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
 };
@@ -84,6 +85,7 @@ static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
     switch (routeFlag) {
         case AUDIO_INPUT_FLAG_AI:               return PRIMARY_AI_MIC;
         case AUDIO_INPUT_FLAG_UNPROCESS:        return PRIMARY_UNPROCESS_MIC;
+        case AUDIO_INPUT_FLAG_LIVE:             return PRIMARY_LIVE_MIC;
         case AUDIO_INPUT_FLAG_ULTRASONIC:       return PRIMARY_ULTRASONIC_MIC;
         case AUDIO_INPUT_FLAG_VOICE_RECOGNITION:return PRIMARY_VOICE_RECOGNITION_MIC;
         case AUDIO_INPUT_FLAG_RAW_AI:           return PRIMARY_RAW_AI_MIC;
@@ -532,6 +534,8 @@ std::string AudioPolicyUtils::GetInputDeviceClassBySourcePortName(std::string so
         {FILE_SOURCE, FILE_CLASS},
         {BLUETOOTH_MIC, A2DP_CLASS},
         {PRIMARY_AI_MIC, PRIMARY_CLASS},
+        {PRIMARY_UNPROCESS_MIC, PRIMARY_CLASS},
+        {PRIMARY_LIVE_MIC, PRIMARY_CLASS},
         {PORT_NONE, INVALID_CLASS},
         {PRIMARY_ULTRASONIC_MIC, PRIMARY_CLASS},
         {PRIMARY_VOICE_RECOGNITION_MIC, PRIMARY_CLASS},
@@ -805,7 +809,7 @@ DeviceType AudioPolicyUtils::GetDeviceType(const std::string &deviceName)
     if (deviceName == "Speaker") {
         devType = DeviceType::DEVICE_TYPE_SPEAKER;
     } else if (deviceName == "Built_in_mic" || deviceName == PRIMARY_AI_MIC || deviceName == PRIMARY_UNPROCESS_MIC
-        || deviceName == PRIMARY_ULTRASONIC_MIC ||
+        || deviceName == PRIMARY_LIVE_MIC || deviceName == PRIMARY_ULTRASONIC_MIC ||
         deviceName == PRIMARY_VOICE_RECOGNITION_MIC || deviceName == PRIMARY_RAW_AI_MIC) {
         devType = DeviceType::DEVICE_TYPE_MIC;
     } else if (deviceName == "Built_in_wakeup") {

@@ -68,6 +68,7 @@ private:
         {"cellular call in", PIPE_TYPE_IN_CELLULAR_CALL},
         {"primary in AI", PIPE_TYPE_IN_NORMAL_AI},
         {"primary in unprocess", PIPE_TYPE_IN_NORMAL_UNPROCESS},
+        {"primary in live", PIPE_TYPE_IN_NORMAL_LIVE},
         {"primary in ULTRASONIC", PIPE_TYPE_IN_NORMAL_ULTRASONIC},
         {"primary in voice recognition", PIPE_TYPE_IN_NORMAL_VOICE_RECOGNITION},
         {"primary in raw ai", PIPE_TYPE_IN_NORMAL_RAW_AI}
