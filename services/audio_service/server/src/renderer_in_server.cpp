@@ -334,6 +334,12 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
             HandleOperationStopped(RENDERER_STAGE_STOP_OK);
             OnCheckActiveMusicTime("Stopped");
             break;
+        case OPERATION_UPDATE_SPANSIZE: {
+            int32_t ret = RefreshServerBufferForSpanSizeUpdate();
+            stateListener->OnOperationHandled(UPDATE_SPANSIZE,
+                ret == SUCCESS ? static_cast<int64_t>(spanSizeInFrame_) : static_cast<int64_t>(ret));
+            break;
+        }
         case OPERATION_FLUSHED:
             HandleOperationFlushed();
             stateListener->OnOperationHandled(FLUSH_STREAM, 0);
@@ -1215,6 +1221,36 @@ int32_t RendererInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<
     buffer = audioServerBuffer_;
     spanSizeInFrame = spanSizeInFrame_;
     engineTotalSizeInFrame = engineTotalSizeInFrame_;
+    return SUCCESS;
+}
+
+void RendererInServer::UpdateStreamStatusByRendererState()
+{
+    CHECK_AND_RETURN(audioServerBuffer_ != nullptr && audioServerBuffer_->GetStreamStatus() != nullptr);
+    switch (status_.load()) {
+        case I_STATUS_STARTED:
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_RUNNING);
+            break;
+        case I_STATUS_PAUSED:
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_PAUSED);
+            break;
+        case I_STATUS_STOPPED:
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_STOPPED);
+            break;
+        default:
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_IDEL);
+            break;
+    }
+}
+
+int32_t RendererInServer::RefreshServerBufferForSpanSizeUpdate()
+{
+    std::lock_guard<std::mutex> lock(writeLock_);
+    audioServerBuffer_ = nullptr;
+    isBufferConfiged_ = false;
+    int32_t ret = ConfigServerBuffer();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ConfigServerBuffer failed:%{public}d", ret);
+    UpdateStreamStatusByRendererState();
     return SUCCESS;
 }
 

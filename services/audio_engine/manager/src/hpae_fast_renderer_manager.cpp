@@ -199,13 +199,13 @@ bool HpaeFastRendererManager::SetSessionFade(uint32_t sessionId, IOperation oper
 
 static bool AdjustFrameLen(HpaeNodeInfo &inNodeInfo, const HpaeNodeInfo &outNodeInfo)
 {
-  // Check if input node's frameLen nedds to modify;
-  const std::size_t inFrameLenUs = inNodeInfo.framlen * AUDIO_US_PER_MS / inNodeInfo.samplingRate;
-  const std::size_t outFrameLenUs = outNodeInfo.framlen * AUDIO_US_PER_MS / outNodeInfo.samplingRate;
-  if (inFrameLenUs != outFrameLenUs) {
-    inNodeInfo.framlen = outFrameLenUs * inNodeInfo.samplingRate / AUDIO_US_PER_MS;
-    return true;
-  }
+    // Check if input node's frameLen needs to modify.
+    const std::size_t inFrameLenUs = inNodeInfo.frameLen * AUDIO_US_PER_MS / inNodeInfo.samplingRate;
+    const std::size_t outFrameLenUs = outNodeInfo.frameLen * AUDIO_US_PER_MS / outNodeInfo.samplingRate;
+    if (inFrameLenUs != outFrameLenUs) {
+        inNodeInfo.frameLen = outFrameLenUs * inNodeInfo.samplingRate / AUDIO_US_PER_MS;
+        return true;
+    }
     return false;
 }
 
@@ -218,12 +218,15 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
     nodeInfo.statusCallback = weak_from_this();
     uint32_t sessionId = nodeInfo.sessionId;
     AUDIO_INFO_LOG("[FinishMove] session:%{public}u to sink:fast", sessionId);
-    const auto outNodeInfo = sinkOutputNode_->GetNodeInfo();
-    if (AdjustFrameLen(nodeInfo, outNodeInfo)) {
-        TriggerCallback(UPDATE_SPAN_SIZE, sessionId, nodeInfo.framLen, HPAE_STREAM_CLASS_TYPE_PLAY);
+    bool spanSizeUpdated = false;
+    if (sinkOutputNode_ != nullptr) {
+        sinkOutputNode_->RefreshSpanSize(spanSizeUpdated);
     }
+    const auto outNodeInfo = sinkOutputNode_->GetNodeInfo();
     node->SetNodeInfo(nodeInfo);
     sinkInputNodeMap_[sessionId] = node;
+    TriggerCallback(UPDATE_SPAN_SIZE, sessionId, static_cast<uint32_t>(nodeInfo.frameLen),
+        HPAE_STREAM_CLASS_TYPE_PLAY);
     
 #ifdef ENABLE_HIDUMP_DFX
     OnNotifyDfxNodeAdmin(true, nodeInfo);
@@ -431,7 +434,7 @@ void HpaeFastRendererManager::Process()
             int64_t now = ClockTime::GetCurNano();
             noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
             if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
-                outputCluster_->Stop();
+                sinkOutputNode_->RenderSinkStop();
                 return;
             }
         } else {
@@ -667,7 +670,7 @@ int32_t HpaeFastRendererManager::SetMute(bool isMute)
 {
     auto request = [this, isMute]() {
         isMute_ = isMute;
-    };f
+    };
     SendRequest(request, __func__);
     return SUCCESS;
 }
@@ -827,6 +830,15 @@ int32_t HpaeFastRendererManager::GetSinkInputInfo(uint32_t sessionId, HpaeSinkIn
         "GetSinkInputInfo not find sessionId %{public}u", sessionId);
     sinkInputInfo.nodeInfo = node->GetNodeInfo();
     sinkInputInfo.rendererSessionInfo.state = node->GetState();
+    return SUCCESS;
+}
+
+int32_t HpaeFastRendererManager::GetSpanSizeInFrame(uint32_t sessionId, uint32_t &spanSizeInFrame)
+{
+    auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
+    CHECK_AND_RETURN_RET_LOG(node, ERR_INVALID_OPERATION,
+        "GetSpanSizeInFrame not find sessionId %{public}u", sessionId);
+    spanSizeInFrame = static_cast<uint32_t>(node->GetNodeInfo().frameLen);
     return SUCCESS;
 }
 

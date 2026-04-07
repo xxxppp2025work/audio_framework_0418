@@ -128,6 +128,8 @@ public:
     int32_t Release(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
     int32_t RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t sessionId,
         const std::weak_ptr<IStreamStatusCallback> &callback) override;
+    int32_t GetStreamSpanSize(HpaeStreamClassType streamClassType, uint32_t sessionId,
+        uint32_t &spanSizeInFrame) override;
     // record stream interface
     int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
     int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeStreamInfo &streamInfo) override;
@@ -219,6 +221,7 @@ private:
     void RegisterHandler(HpaeMsgCode cmdID, void (HpaeManager::*func)(Args...));
     void HandleUpdateStatus(
         HpaeStreamClassType streamClassType, uint32_t sessionId, HpaeSessionState status, IOperation operation);
+    void HandleUpdateSpanSize(uint32_t sessionId, uint32_t spanSizeInFrame, HpaeStreamClassType streamClassType);
     void HandleReloadDeviceResult(std::string deviceName, int32_t result);
     void HandleInitDeviceResult(std::string deviceName, int32_t result);
     void HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> sinkInputNode, std::string sinkName);

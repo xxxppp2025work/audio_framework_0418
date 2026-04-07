@@ -21,10 +21,7 @@
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "audio_info.h"
-<<<<<<< HEAD
-=======
 #include "audio_performance_monitor.h"
->>>>>>> 2507bd1682 (Route low-latency playback into HPAE)
 #include "sink/i_audio_render_sink.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
@@ -65,6 +62,8 @@ public:
     // Configuration
     int32_t SetTimeoutStopThd(int64_t timeoutMs);
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
+    int32_t RefreshSpanSize(bool &isUpdated);
+    uint32_t GetSpanSizeInFrame() const;
 
     // Latency query
     uint64_t GetLatency();
@@ -132,10 +131,7 @@ private:
     uint32_t frameLenMs_ = FRAME_LEN_MS_DEFAULT;
     uint32_t timeoutThdFrames_ = TIME_OUT_STOP_THD_DEFAULT_FRAME;
     uint32_t timeoutStopCount_ = 0;
-<<<<<<< HEAD
-=======
     AdapterType adapterType_ = ADAPTER_TYPE_FAST;
->>>>>>> 2507bd1682 (Route low-latency playback into HPAE)
     int64_t lastWriteTime_ = 0;
     std::vector<char, AlignedAllocator<char, 16>> renderFrameData_;
 

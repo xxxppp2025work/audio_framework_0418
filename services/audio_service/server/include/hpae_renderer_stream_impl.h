@@ -107,6 +107,7 @@ public:
     void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos) override;
     void TriggerAppsUidUpdate() override;
 private:
+    int32_t UpdateSpanSize(uint32_t spanSizeInFrame);
     void SyncOffloadMode();
     void InitRingBuffer();
     int32_t WriteDataFromRingBuffer(bool forceData, int8_t *inputData, size_t &requestDataLen);
@@ -177,6 +178,7 @@ private:
     bool isCallbackMode_ = true; // true is callback buffer mode, false is write buffer mode
     bool isMoveAble_ = true;
     std::unique_ptr<AudioRingCache> ringBuffer_ = nullptr; // used by write buffer mode
+    size_t ringBufferCapacityInBytes_ = 0;
     FILE *dumpEnqueueIn_ = nullptr;
     const size_t preBufSizeInBytes_ = 0;
     std::atomic<bool> preBufDone_ = false;

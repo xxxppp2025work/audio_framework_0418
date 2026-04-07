@@ -161,6 +161,7 @@ public:
 
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
+    int32_t RefreshServerBufferForSpanSizeUpdate();
 
     int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId);
 
@@ -221,6 +222,7 @@ private:
         uint64_t currentWriteFrame, size_t requestDataInFrame);
     void ProcessManagerType();
     void HandleOperationStopped(RendererStage stage);
+    void UpdateStreamStatusByRendererState();
     bool IsMovieOffloadStream();
     bool IsMovieStream();
     template <typename T>

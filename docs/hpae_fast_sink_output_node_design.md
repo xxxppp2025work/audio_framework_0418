@@ -117,6 +117,29 @@ sequenceDiagram
     FSO->>FSO: PrepareNextLoop()
 ```
 
+### 4.5 MoveStream 时的 spanSize 刷新
+
+当前代码中，`HpaeFastSinkOutputNode` 已支持在 move-stream 场景下刷新自身 spanSize。
+
+入口在：
+
+- `HpaeFastRendererManager::AddSingleNodeToSink()`
+
+处理方式：
+
+1. manager 调用 `sinkOutputNode_->RefreshSpanSize(isUpdated)`
+2. `RefreshSpanSize()` 重新调用 `GetMmapBufferInfo()`
+3. 若 `dstSpanSizeInframe_ / dstByteSizePerFrame_ / fd / syncInfoSize` 有变化
+   - 更新 `GetNodeInfo().frameLen`
+   - 更新 `readTimeModel_ / writeTimeModel_`
+   - 重新创建 `OHAudioBuffer`
+   - 重新初始化 span 状态
+   - 重新初始化 `transBuffer_ / renderFrameData_`
+4. manager 再根据新的 output span 调整 input node frameLen
+5. manager 通过 `UPDATE_SPAN_SIZE` 回调给上层
+
+这意味着当前 `HpaeFastSinkOutputNode` 已经是低时延 spanSize 的真值来源。
+
 ## 5. 当前 public 接口
 
 当前类对外暴露的主要接口：
@@ -182,6 +205,12 @@ sequenceDiagram
 - jank 检查
 - 写入 MMAP buffer
 
+此外在 move-stream 场景下，它还承担：
+
+- 重新获取 `GetMmapBufferInfo()`
+- 重新确认当前 sink 的 spanSize
+- 在必要时刷新本地 `OHAudioBuffer` 与中转 buffer
+
 其中 `CheckJank` 当前已经和 `AudioEndpointInner::CheckJank` 对齐，采用相同的方法：
 
 1. 仅在 sink 处于 `STREAM_MANAGER_RUNNING` 时执行
@@ -198,6 +227,9 @@ sequenceDiagram
 - `WriteToDeviceBuffer()` 仍带有明显的 skeleton 注释
 - 一些更完整的时序/对齐判断还未完全覆盖
 - 当前没有独立的 fast output cluster
+- move-stream 后虽然已经能把新 spanSize 通知到 `RendererInServer/RendererInClientInner`
+  - 但 `RendererInServer` 当前仍通过重建 server shared buffer 来刷新 span
+  - 因此共享内存中的残留数据在 move 时仍存在丢失风险
 
 ## 8. 当前成员变量
 
@@ -242,9 +274,10 @@ sequenceDiagram
 
 1. `HpaeFastSinkOutputNode` 已经存在并可被 fast manager 驱动
 2. MMAP buffer 和 `OHAudioBuffer` 初始化能力已落地
-3. `DoProcess()` 已具备基础同步和写 buffer 框架
-4. `CheckJank` 已经改成与 `AudioEndpoint` 一致的同步帧/时间差判断方式
-5. 但更深层的 DSP buffer 对齐与完整时序校验仍需后续继续完善
+3. move-stream 场景下已经支持刷新 spanSize 并重建本地 MMAP 相关缓冲对象
+4. `DoProcess()` 已具备基础同步和写 buffer 框架
+5. `CheckJank` 已经改成与 `AudioEndpoint` 一致的同步帧/时间差判断方式
+6. 但更深层的 DSP buffer 对齐与完整时序校验仍需后续继续完善
 
 ## 10. 结论
 
