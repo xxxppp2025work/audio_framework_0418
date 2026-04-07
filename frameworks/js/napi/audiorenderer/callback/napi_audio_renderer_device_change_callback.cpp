@@ -317,10 +317,11 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::SafeJsCallbackOutputDe
             args[PARAM0]);
         CHECK_AND_BREAK_LOG(nstatus == napi_ok && deviceObj != nullptr,
             " fail to convert to jsobj");
-        nstatus = NapiParamUtils::SetValueDeviceInfo(env, event->preDeviceInfo_, deviceObj);
-        CHECK_AND_BREAK_LOG(nstatus == napi_ok && deviceObj != nullptr,
+        napi_value preDeviceObj = nullptr;
+        nstatus = NapiParamUtils::SetValueDeviceInfo(env, event->preDeviceInfo_, preDeviceObj);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && preDeviceObj != nullptr,
             " fail to convert to jsobj");
-        napi_set_named_property(env, args[PARAM0], "preDevices", deviceObj);
+        napi_set_named_property(env, args[PARAM0], "preDevices", preDeviceObj);
 
         napi_value result = nullptr;
         nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
