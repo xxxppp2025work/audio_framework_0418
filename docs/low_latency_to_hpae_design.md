@@ -469,6 +469,14 @@ sequenceDiagram
 2. move 发生时由 renderer manager 向 sink output 获取新的 spanSize
 3. server/client buffer 通过 callback 重新同步，但 stream 本身不销毁重建
 
+实现细节补充：
+
+- `HpaeFastRendererManager::AddSingleNodeToSink()` 在 move 到新 sink 后，会先调用
+  `HpaeFastSinkOutputNode::RefreshSpanSize()`
+- 然后基于新的 output `frameLen` 调用 `AdjustFrameLen()` 回写 `sinkInputNode` 的 `nodeInfo.frameLen`
+- `GetStreamSpanSize()` 取到的是回写后的 `sinkInputNode` span，因此后续
+  `HpaeRendererStreamImpl -> RendererInServer -> RendererInClientInner` 链路看到的是 move 后的新值
+
 ## 9. RingBuffer 弹性化
 
 相关文件：
@@ -488,6 +496,34 @@ sequenceDiagram
 - `InitRingBuffer()` 使用更大的预留容量初始化 `AudioRingCache`
 - `UpdateSpanSize()` 在收到 `OPERATION_UPDATE_SPANSIZE` 后更新本地 `spanSizeInFrame_`
 - 如果 ring buffer 存在，则按新的要求做 `ReConfig()`
+
+### 9.1 HpaeRendererStreamImpl 中 span 相关状态
+
+当前已经跟随 `OPERATION_UPDATE_SPANSIZE` 刷新的状态：
+
+- `spanSizeInFrame_`
+- `minBufferSize_`
+- `ringBufferCapacityInBytes_`
+- `ringBuffer_` 容量（通过 `ReConfig(..., true)` 复用已有缓存）
+
+当前不需要随 span 单独重置、保持原值的状态：
+
+- `byteSizePerFrame_`
+  - 由 stream format/channel 决定，move-stream 不改变格式时无需刷新
+- `usedSampleRate_`
+  - 由 stream config 决定，低时延 move 不改变采样率
+- `preBufSizeInBytes_`
+  - 按预缓冲时长换算出的字节阈值，不是按 span 个数保存的状态
+- `preBufDone_`
+  - 仅表示预缓冲门限是否满足，不作为 span 真值缓存
+- `mutePaddingFrames_`
+  - 记录运行期补静音帧累计值，与 span 更新没有直接耦合
+
+因此当前 `HpaeRendererStreamImpl` 的 span 更新边界是明确的：
+
+1. 对外暴露给 server/client 的 span 由 `spanSizeInFrame_` 承担
+2. 跟随 span 变化调整的本地 buffer 能力由 `minBufferSize_` 和 `ringBuffer_` 承担
+3. 其他字段继续以 stream format/sampleRate 为真值，不在 move-span 回调里重复刷新
 
 ## 10. 当前设计边界
 

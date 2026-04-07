@@ -140,6 +140,12 @@ sequenceDiagram
 
 这意味着当前 `HpaeFastSinkOutputNode` 已经是低时延 spanSize 的真值来源。
 
+补充说明：
+
+- `HpaeFastRendererManager::AddSingleNodeToSink()` 不仅刷新 sink output 自身的 span
+- 还会把新的 output `frameLen` 通过 `AdjustFrameLen()` 回写到对应 `HpaeSinkInputNode`
+- 因此 `GetStreamSpanSize()` 返回的是 move 后已经对齐 output 时长的新值，而不是旧 sink 残留值
+
 ## 5. 当前 public 接口
 
 当前类对外暴露的主要接口：
