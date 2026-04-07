@@ -19,32 +19,44 @@
 #include <chrono>
 #include <csignal>
 
-#include "audio_wakeup_client_manager.h"
-#include "audio_stream_types.h"
-#include "audio_stream_info_ext.h"
+#include "manager/hdi_adapter_manager.h"
+#include "common/hdi_adapter_info.h"
+#include "source/i_audio_source_callback.h"
 #include "audio_common_log.h"
 
 using namespace OHOS::AudioStandard;
 
 static volatile bool g_running = true;
 
-class WakeupMonitorCallback : public WakeUpSourceCallback {
+class HdiWakeupMonitorCallback : public IAudioSourceCallback {
 public:
-    void OnCapturerState(bool isActive) override
+    void OnCaptureState(bool isActive) override
     {
         if (isActive) {
-            std::cout << "[WAKEUP SUCCESS] 小艺唤醒成功！流类型: STREAM_WAKEUP (" << STREAM_WAKEUP << ")" << std::endl;
-            AUDIO_INFO_LOG("Wakeup detected: Stream type STREAM_WAKEUP (%d)", STREAM_WAKEUP);
+            std::cout << "[WAKEUP SUCCESS] 小艺唤醒成功！(HDI层检测)" << std::endl;
+            AUDIO_INFO_LOG("Wakeup detected via HDI: isActive=%d", isActive);
         } else {
             std::cout << "[WAKEUP STATE] 唤醒状态: 未激活" << std::endl;
             AUDIO_INFO_LOG("Wakeup state: inactive");
         }
     }
 
-    void OnWakeupClose() override
+    void OnWakeupClose(void) override
     {
         std::cout << "[WAKEUP CLOSE] 唤醒源关闭" << std::endl;
         AUDIO_INFO_LOG("Wakeup source closed");
+    }
+
+    void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
+        const std::string &condition, const std::string &value) override
+    {
+        AUDIO_INFO_LOG("Capture param changed: key=%d, value=%s", key, value.c_str());
+    }
+
+    void OnInputPipeChange(AudioPipeChangeType changeType,
+        std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) override
+    {
+        AUDIO_INFO_LOG("Input pipe changed: type=%d", changeType);
     }
 };
 
@@ -59,24 +71,43 @@ void SignalHandler(int signal)
 int main(int argc, char *argv[])
 {
     std::cout << "========================================" << std::endl;
-    std::cout << "  小艺唤醒监听工具" << std::endl;
+    std::cout << "  小艺唤醒监听工具 (HDI层)" << std::endl;
     std::cout << "========================================" << std::endl;
-    std::cout << "正在初始化音频唤醒监听..." << std::endl;
+    std::cout << "正在初始化 HDI 层监听..." << std::endl;
 
-    auto callback = std::make_shared<WakeupMonitorCallback>();
+    auto callback = std::make_shared<HdiWakeupMonitorCallback>();
     if (callback == nullptr) {
         std::cerr << "[ERROR] 创建回调对象失败" << std::endl;
         return -1;
     }
 
-    int32_t result = AudioWakeupClientManager::GetInstance().SetAudioCapturerSourceCallback(callback);
-    if (result != 0) {
-        std::cerr << "[ERROR] 注册唤醒回调失败，错误码: " << result << std::endl;
-        return -1;
-    }
+    IdHandler &idHandler = IdHandler::GetInstance();
 
-    std::cout << "[SUCCESS] 唤醒监听已启动" << std::endl;
-    std::cout << "[INFO] 监听流类型: STREAM_WAKEUP (" << STREAM_WAKEUP << ")" << std::endl;
+    std::function<bool(uint32_t)> limitFunc = [&idHandler] (uint32_t id) -> bool {
+        uint32_t type = idHandler.ParseType(id);
+        std::string info = idHandler.ParseInfo(id);
+        
+        AUDIO_INFO_LOG("Checking capture id: type=%d, info=%s", type, info.c_str());
+        
+        if (type == HDI_ID_TYPE_WAKEUP && info == "Built_in_wakeup") {
+            AUDIO_INFO_LOG("Accepting wakeup callback for id=%u", id);
+            return true;
+        }
+        return false;
+    };
+
+    std::function<std::shared_ptr<IAudioSourceCallback>(uint32_t)> callbackGenerator = 
+        [callback](uint32_t captureId) -> std::shared_ptr<IAudioSourceCallback> {
+            AUDIO_INFO_LOG("Generating callback for captureId=%u", captureId);
+            return callback;
+        };
+
+    std::cout << "[INFO] 注册 HDI 层回调..." << std::endl;
+    HdiAdapterManager::GetInstance().RegistSourceCallbackGenerator(
+        HDI_CB_CAPTURE_WAKEUP, callbackGenerator, limitFunc);
+
+    std::cout << "[SUCCESS] HDI 层监听已启动" << std::endl;
+    std::cout << "[INFO] 监听类型: HDI_CB_CAPTURE_WAKEUP" << std::endl;
     std::cout << "[INFO] 按 Ctrl+C 退出程序" << std::endl;
     std::cout << "========================================" << std::endl;
 
