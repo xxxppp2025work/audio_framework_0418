@@ -12,6 +12,25 @@
 # limitations under the License.
 
 import("//build/ohos.gni")
+import("../../../config.gni")
+
+config("audio_debug_manager_config") {
+  include_dirs = [
+    "include",
+    "../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../interfaces/inner_api/native/audiorenderer/include",
+    "../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../interfaces/inner_api/native/audioloopback/include",
+  ]
+  cflags = [
+    "-Wall",
+    "-Werror",
+  ]
+}
+
+config("audio_external_library_config") {
+  include_dirs = [ "../../../interfaces/inner_api/native/audiodebugmanager/include" ]
+}
 
 ohos_shared_library("audio_debug_manager") {
   branch_protector_ret = "pac_ret"
@@ -23,22 +42,20 @@ ohos_shared_library("audio_debug_manager") {
     ubsan = true
     boundary_sanitize = true
   }
+  install_enable = true
 
-  include_dirs = [
-    "include",
-    "../../../interfaces/inner_api/native/audiorenderer/include",
-  ]
+  configs = [ ":audio_debug_manager_config" ]
 
   sources = [ "src/audio_debug_manager.cpp" ]
-
-  cflags = [
-    "-Wall",
-    "-Werror",
-  ]
 
   cflags_cc = [ "-std=c++20" ]
 
   external_deps = [ "hilog:libhilog" ]
+
+  public_configs = [ ":audio_external_library_config" ]
+
+  version_script = "../../../audio_framework.versionscript"
+  innerapi_tags = [ "platformsdk" ]
 
   part_name = "audio_framework"
   subsystem_name = "multimedia"
@@ -47,11 +64,11 @@ ohos_shared_library("audio_debug_manager") {
 group("audio_debug_manager_tests") {
   testonly = true
   deps = [
-    "tests/audioDebugClient:audio_debug_client",
-    "tests/unittest:audioDebugManagerUnitTest",
-    "tests/unittest:AudioRendererDebugUnitTest",
-    "tests/unittest:AudioCapturerDebugUnitTest",
-    "tests/unittest:AudioLoopbackDebugUnitTest",
-    "tests/fuzzer:audio_debug_manager_fuzzer",
+    "tests:audio_debug_client",
+    "tests:audioDebugManagerUnitTest",
+    "tests:AudioRendererDebugUnitTest",
+    "tests:AudioCapturerDebugUnitTest",
+    "tests:AudioLoopbackDebugUnitTest",
+    "tests:audio_debug_manager_fuzzer",
   ]
 }

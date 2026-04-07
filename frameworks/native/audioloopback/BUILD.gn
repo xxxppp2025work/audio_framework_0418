@@ -18,6 +18,7 @@ config("audio_loopback_config") {
   include_dirs = [
     "./include",
     "../audiostream/include",
+    "../aduiodebugmanager/include",
     "../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../interfaces/inner_api/native/audiocommon/include",
     "../../../interfaces/inner_api/native/audiocapturer/include",
@@ -91,10 +92,9 @@ ohos_shared_library("audio_loopback") {
 }
 
 config("audio_external_library_config") {
-  include_dirs =
-      [
-        "../../../interfaces/inner_api/native/audiocapturer/include",
-        "../../../interfaces/inner_api/native/audiorenderer/include",
-        "../../../interfaces/inner_api/native/audioloopback/include",
-    ]
+  include_dirs = [
+    "../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../interfaces/inner_api/native/audiorenderer/include",
+    "../../../interfaces/inner_api/native/audioloopback/include",
+  ]
 }

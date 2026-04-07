@@ -22,6 +22,7 @@ config("audio_capturer_config") {
     "../../../frameworks/native/audiostream/include",
     "../../../services/audio_service/client/include",
     "../audioschedule/include",
+    "../aduiodebugmanager/include",
   ]
 
   cflags = [
