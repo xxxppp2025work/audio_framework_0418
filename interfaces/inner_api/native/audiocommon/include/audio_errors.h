@@ -212,6 +212,9 @@ const int32_t ERR_NO_MEMORY = BASE_AUDIO_ERR_OFFSET - 48;
 /** object init failed */
 const int32_t ERR_INIT_FAILED = BASE_AUDIO_ERR_OFFSET - 49;
 
+/** endpoint start failed */
+const int32_t ERR_ENDPOINT_START_FAILED = BASE_AUDIO_ERR_OFFSET - 50;
+
 /** Ipc related error */
 const int32_t ERR_IPC = BASE_AUDIO_ERR_OFFSET - 100;
 
