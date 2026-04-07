@@ -121,3 +121,28 @@ int main(int argc, char *argv[])
     std::cout << "[INFO] 监听已停止" << std::endl;
     return 0;
 }
+
+
+
+[OHOS ERROR] [NINJA] FAILED: multimedia/audio_framework/audio_stream_wakeup_test exe.unstripped/multimedia/audio_framework/audio_stream_wakeup_test
+[OHOS ERROR] [NINJA] /usr/bin/env "../../../build/toolchain/gcc_link_wrapper.py" --output="multimedia/audio_framework/audio_stream_wakeup_test" --strip="../../../prebuilts/clang/ohos/linux-x86_64/llvm/bin/llvm-strip" --unstripped-file="./exe.unstripped/multimedia/audio_framework/audio_stream_wakeup_test" --clang-base-dir="/srv/workspace/DEV_adb14626c/code/prebuilts/clang/ohos"  --mini-debug -- ../../../prebuilts/clang/ohos/linux-x86_64/llvm/bin/clang++ -Wl,--pack-dyn-relocs=android+relr -Wl,--fatal-warnings -Wl,--build-id=md5 -fPIC -Wl,-z,noexecstack -Wl,-z,now -Wl,-z,relro -Wl,-z,defs -Wl,--as-needed -fuse-ld=lld -Wl,-z,max-page-size=4096 -Wl,--icf=all -Wl,--color-diagnostics -flto=thin -Wl,--thinlto-jobs=16 -Wl,--thinlto-cache-dir=thinlto-cache -Wl,--thinlto-cache-policy=cache_size_bytes=100g -Wl,--lto-O2 -Wl,--no-undefined -Wl,--exclude-libs=libunwind_llvm.a -Wl,--exclude-libs=libc++_static.a -Wl,--exclude-libs=libvpx_assembly_arm.a --target=aarch64-linux-ohos -Wl,--hash-style=gnu -march=armv8-a -mlse-tuned -Werror -Wl,--warn-shared-textrel -Wl,-O2 -Wl,--gc-sections -Wl,--gdb-index --sysroot=obj/third_party/musl -nostdlib -Lobj/third_party/musl/usr/lib/aarch64-linux-ohos -L../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos -Wl,--warn-shared-textrel -Bdynamic -Wl,-z,nocopyreloc -pie -fsanitize-trap=all -ftrap-function=abort -flto -fsanitize=cfi -fsanitize-cfi-cross-dso -Wl,--version-script=../../../build/config/sanitizers/cfi.versionscript -fno-sanitize=cfi -fsanitize=cfi-vcall -fsanitize=cfi-icall -fcfi-trap-function=__cfi_fail_report -Wl,--script=../../../vendor/huawei/base/hiviewdfx/hilog/interfaces/native/innerkits/hilog.lds -o "./exe.unstripped/multimedia/audio_framework/audio_stream_wakeup_test" obj/third_party/musl/usr/lib/aarch64-linux-ohos/Scrt1.o obj/third_party/musl/usr/lib/aarch64-linux-ohos/crti.o -Wl,--start-group  @"multimedia/audio_framework/audio_stream_wakeup_test.rsp"  -lunwind ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/libclang_rt.builtins.a -lc++ -lc ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/aarch64-linux-ohos/libc++abi.a ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/libclang_rt.gwp_asan.a -ldl -lm ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/libclang_rt.ubsan_minimal.so -Wl,--end-group  obj/third_party/musl/usr/lib/aarch64-linux-ohos/crtn.o
+[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::IdHandler::GetInstance()
+[OHOS ERROR] [NINJA] >>> referenced by audio_stream_wakeup_test.cpp:85 (/srv/workspace/DEV_adb14626c/code/out/generic_generic_arm_64only/general_all_phone_standard/../../../foundation/multimedia/audio_framework/services/audio_service/test/example/audio_stream_wakeup_test.cpp:85)
+[OHOS ERROR] [NINJA] >>>               lto.tmp:(main.cfi)
+[OHOS ERROR] [NINJA]
+[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::HdiAdapterManager::GetInstance()
+[OHOS ERROR] [NINJA] >>> referenced by audio_stream_wakeup_test.cpp:107 (/srv/workspace/DEV_adb14626c/code/out/generic_generic_arm_64only/general_all_phone_standard/../../../foundation/multimedia/audio_framework/services/audio_service/test/example/audio_stream_wakeup_test.cpp:107)
+[OHOS ERROR] [NINJA] >>>               lto.tmp:(main.cfi)
+[OHOS ERROR] [NINJA]
+[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::HdiAdapterManager::RegistSourceCallbackGenerator(HdiAdapterCallbackType, std::__h::function<std::__h::shared_ptr<OHOS::AudioStandard::IAudioSourceCallback> (unsigned int)>, std::__h::function<bool (unsigned int)> const&)
+[OHOS ERROR] [NINJA] >>> referenced by audio_stream_wakeup_test.cpp:107 (/srv/workspace/DEV_adb14626c/code/out/generic_generic_arm_64only/general_all_phone_standard/../../../foundation/multimedia/audio_framework/services/audio_service/test/example/audio_stream_wakeup_test.cpp:107)
+[OHOS ERROR] [NINJA] >>>               lto.tmp:(main.cfi)
+[OHOS ERROR] [NINJA]
+[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::IdHandler::ParseType(unsigned int)
+[OHOS ERROR] [NINJA] >>> referenced by audio_stream_wakeup_test.cpp:88 (/srv/workspace/DEV_adb14626c/code/out/generic_generic_arm_64only/general_all_phone_standard/../../../foundation/multimedia/audio_framework/services/audio_service/test/example/audio_stream_wakeup_test.cpp:88)
+[OHOS ERROR] [NINJA] >>>               lto.tmp:(std::__h::__function::__func<main::$_0, std::__h::allocator<main::$_0>, bool (unsigned int)>::operator()(unsigned int&&))
+[OHOS ERROR] [NINJA]
+[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::IdHandler::ParseInfo(unsigned int)
+[OHOS ERROR] [NINJA] >>> referenced by audio_stream_wakeup_test.cpp:89 (/srv/workspace/DEV_adb14626c/code/out/generic_generic_arm_64only/general_all_phone_standard/../../../foundation/multimedia/audio_framework/services/audio_service/test/example/audio_stream_wakeup_test.cpp:89)
+[OHOS ERROR] [NINJA] >>>               lto.tmp:(std::__h::__function::__func<main::$_0, std::__h::allocator<main::$_0>, bool (unsigned int)>::operator()(unsigned int&&))
+[OHOS ERROR] [NINJA] clang-15: error: linker command failed with exit code 1 (use -v to see invocation)
