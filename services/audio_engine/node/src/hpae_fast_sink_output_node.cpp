@@ -1,0 +1,606 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef LOG_TAG
+#define LOG_TAG "HpaeFastSinkOutputNode"
+#endif
+
+#include "hpae_fast_sink_output_node.h"
+#include "audio_errors.h"
+#include <cinttypes>
+
+#include "hpae_format_convert.h"
+#include "hpae_node_common.h"
+#include "audio_engine_log.h"
+
+namespace OHOS {
+namespace AudioStandard {
+namespace HPAE {
+namespace {
+    constexpr uint32_t TIME_MS_PER_SEC = 1000;
+    constexpr uint32_t FRAME_LEN_20MS = 20;
+    constexpr size_t MAX_TRANS_BUFFER_SIZE = 1 * 1024 * 1024; // 1M
+    constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
+    constexpr int64_t AUDIO_NS_PER_SECOND = 1000000000;
+    constexpr int64_t AUDIO_NS_PER_US = 1000;
+    constexpr uint32_t WAIT_GET_POS_TIMEOUT_MS = 20;
+}
+
+HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
+    : HpaeNode(nodeInfo),
+      renderFrameData_(nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format))
+{
+    frameLenMs_ = nodeInfo.samplingRate ? nodeInfo.frameLen * TIME_MS_PER_SEC / nodeInfo.samplingRate : 0;
+    readTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
+    writeTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
+#ifdef ENABLE_HIDUMP_DFX
+    SetNodeName("hpaeFastSinkOutputNode");
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
+    }
+#endif
+}
+
+HpaeFastSinkOutputNode::~HpaeFastSinkOutputNode()
+{
+    StopUpdateThread(); // todo
+#ifdef ENABLE_HIDUMP_DFX
+    AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
+        GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
+#endif
+}
+
+void HpaeFastSinkOutputNode::DoProcess()
+{
+    Trace trace("HpaeFastSinkOutputNode::DoProcess " + GetTraceInfo());
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    CHECK_AND_RETURN_LOG(dstAudioBuffer_ != nullptr, "dstAudioBuffer_ is nullptr");
+    CHECK_AND_RETURN(!CheckIfSuspend());
+
+    int64_t wakeUpTime = ClockTime::GetCurNano();
+    int64_t curTime = wakeUpTime;
+    uint64_t curWritePos = dstAudioBuffer_->GetCurWriteFrame();
+
+    if (needReSyncPosition_) {
+        ReSyncPosition();
+        needReSyncPosition_ = false;
+        wakeUpTime = ClockTime::GetCurNano();
+    }
+
+    CheckTimeAndBufferReady(curWritePos, wakeUpTime, curTime);
+    HpaePcmBuffer *pcmBuffer = nullptr;
+    CHECK_AND_RETURN_LOG(GetRenderFrameDataInner(pcmBuffer), "GetRenderFrameDataInner failed");
+    CHECK_AND_RETURN_LOG(WriteToDeviceBuffer(pcmBuffer, curWritePos) == SUCCESS, "WriteToDeviceBuffer failed");
+    CHECK_AND_RETURN_LOG(PrepareNextLoop(curWritePos, wakeUpTime), "PrepareNextLoop failed");
+}
+
+const char *HpaeFastSinkOutputNode::GetRenderFrameData()
+{
+    return renderFrameData_.empty() ? nullptr : renderFrameData_.data();
+}
+
+bool HpaeFastSinkOutputNode::Reset()
+{
+    const auto preOutputMap = inputStream_.GetPreOutputMap();
+    for (const auto &preOutput : preOutputMap) {
+        inputStream_.DisConnect(preOutput.first);
+    }
+    return true;
+}
+
+bool HpaeFastSinkOutputNode::ResetAll()
+{
+    const auto preOutputMap = inputStream_.GetPreOutputMap();
+    for (const auto &preOutput : preOutputMap) {
+        std::shared_ptr<HpaeNode> hpaeNode = preOutput.second;
+        if (hpaeNode != nullptr && hpaeNode->ResetAll()) {
+            inputStream_.DisConnect(preOutput.first);
+        }
+    }
+    return true;
+}
+
+void HpaeFastSinkOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
+{
+    inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
+#ifdef ENABLE_HIDUMP_DFX
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeId());
+    }
+#endif
+}
+
+void HpaeFastSinkOutputNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
+{
+    inputStream_.DisConnect(preNode->GetOutputPort());
+#ifdef ENABLE_HIDUMP_DFX
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), preNode->GetSharedInstance()->GetNodeId());
+    }
+#endif
+}
+
+int32_t HpaeFastSinkOutputNode::GetRenderSinkInstance(const std::string &deviceClass, const std::string &deviceNetId)
+{
+    std::string idInfo = deviceNetId.empty() ? HDI_ID_INFO_DEFAULT : deviceNetId;
+    renderId_ = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, idInfo, true);
+    audioRendererSink_ = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
+    if (audioRendererSink_ == nullptr) {
+        HdiAdapterManager::GetInstance().ReleaseId(renderId_);
+        renderId_ = HDI_INVALID_ID;
+        return ERROR;
+    }
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
+        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+
+    sinkOutAttr_ = attr;
+    if (audioRendererSink_->IsInited()) {
+        SetSinkState(STREAM_MANAGER_IDLE);
+        AUDIO_WARNING_LOG("audioRenderSink already inited");
+        return SUCCESS;
+    }
+
+    // Initialize the HDI adapter (FastAudioRenderSink)
+    // This opens the HDI driver and prepares the mmap buffer on the HDI side
+    int32_t ret = audioRendererSink_->Init(attr);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "audioRendererSink_ init failed, errCode is %{public}d", ret);
+    SetSinkState(STREAM_MANAGER_IDLE);
+
+    ret = PrepareDeviceBuffer();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "PrepareDeviceBuffer failed, ret:%{public}d", ret);
+
+    return ret;
+}
+
+int32_t HpaeFastSinkOutputNode::RenderSinkStart()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
+        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+
+    int32_t ret = audioRendererSink_->Start();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "audioRendererSink_ start failed, errCode is %{public}d", ret);
+    SetSinkState(STREAM_MANAGER_RUNNING);
+    timeoutStopCount_ = 0;
+    lastWriteTime_ = ClockTime::GetCurNano();
+    stopUpdateThread_.store(false);
+    AsyncGetPosTime();
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::RenderSinkStop()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
+        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    SetSinkState(STREAM_MANAGER_SUSPENDED);
+    StopUpdateThread();
+    int32_t ret = audioRendererSink_->Stop();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "audioRendererSink_ stop failed, errCode is %{public}d", ret);
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
+        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    StopUpdateThread();
+    SetSinkState(STREAM_MANAGER_RELEASED);
+
+    // Release mmap buffer resources
+    dstAudioBuffer_ = nullptr;
+    transBuffer_ = nullptr;
+    dstBufferFd_ = -1;
+    dstTotalSizeInframe_ = 0;
+    dstSpanSizeInframe_ = 0;
+    dstByteSizePerFrame_ = 0;
+    syncInfoSize_ = 0;
+    dstSpanSizeInByte_ = 0;
+    curWritePos_ = 0;
+
+    audioRendererSink_->DeInit();
+    audioRendererSink_ = nullptr;
+    if (renderId_ != HDI_INVALID_ID) {
+        HdiAdapterManager::GetInstance().ReleaseId(renderId_);
+        renderId_ = HDI_INVALID_ID;
+    }
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::RenderSinkFlush()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, ERR_ILLEGAL_STATE, "audioRendererSink_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "dstAudioBuffer_ is nullptr");
+    int32_t ret = audioRendererSink_->Flush();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Flush failed");
+    dstAudioBuffer_->ResetCurReadWritePos(0, 0);
+    needReSyncPosition_ = true;
+    return SUCCESS;
+}
+
+size_t HpaeFastSinkOutputNode::GetPreOutNum()
+{
+    return inputStream_.GetPreOutputNum();
+}
+
+StreamManagerState HpaeFastSinkOutputNode::GetSinkState() const
+{
+    return state_;
+}
+
+int32_t HpaeFastSinkOutputNode::SetSinkState(StreamManagerState sinkState)
+{
+    HILOG_COMM_INFO("[SetSinkState]Sink[%{public}s] state change:"
+        "[%{public}s]-->[%{public}s]", GetDeviceClass().c_str(),
+        ConvertStreamManagerState2Str(state_).c_str(),
+        ConvertStreamManagerState2Str(sinkState).c_str());
+    state_ = sinkState;
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::SetTimeoutStopThd(int64_t timeoutMs)
+{
+    CHECK_AND_RETURN_RET_LOG(timeoutMs >= 0, ERR_INVALID_PARAM,
+        "timeoutMs must be non-negative, got %{public}" PRId64, timeoutMs);
+    timeoutThdFrames_ = frameLenMs_ == 0 ? TIME_OUT_STOP_THD_DEFAULT_FRAME : (timeoutMs / frameLenMs_);
+    if (timeoutThdFrames_ == 0) {
+        timeoutThdFrames_ = 1;
+    }
+    AUDIO_INFO_LOG("timeoutThdFrames_:%{public}u, timeoutMs:%{public}" PRId64, timeoutThdFrames_, timeoutMs);
+    return SUCCESS;
+}
+
+int32_t HpaeFastSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &appsUid)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, ERROR, "audioRendererSink_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_->IsInited(), ERR_ILLEGAL_STATE, "audioRendererSink_ not init");
+    return audioRendererSink_->UpdateAppsUid(appsUid);
+}
+
+void HpaeFastSinkOutputNode::NotifyStreamChangeToSink(StreamChangeType change,
+    uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid)
+{
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    CHECK_AND_RETURN_LOG(audioRendererSink_->IsInited(), "audioRendererSink_ not init");
+    audioRendererSink_->NotifyStreamChangeToSink(change, sessionId, usage, state, appUid);
+}
+
+uint64_t HpaeFastSinkOutputNode::GetLatency()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, 0, "audioRendererSink_ is nullptr");
+    uint32_t latency = 0;
+    if (audioRendererSink_->GetLatency(latency) != SUCCESS) {
+        return 0;
+    }
+    return latency;
+}
+
+int32_t HpaeFastSinkOutputNode::GetAdapterBufferInfo()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr,
+        ERR_INVALID_HANDLE, "sink is null");
+
+    int32_t ret = audioRendererSink_->GetMmapBufferInfo(
+        dstBufferFd_, dstTotalSizeInframe_, dstSpanSizeInframe_,
+        dstByteSizePerFrame_, syncInfoSize_);
+
+    if (ret != SUCCESS || dstBufferFd_ == -1 || dstTotalSizeInframe_ == 0
+        || dstSpanSizeInframe_ == 0 || dstByteSizePerFrame_ == 0) {
+        AUDIO_ERR_LOG("GetMmapBufferInfo fail, ret:%{public}d, fd:%{public}d, "
+            "totalFrame:%{public}u, spanFrame:%{public}u, bytePerFrame:%{public}u",
+            ret, dstBufferFd_, dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_);
+        return ERR_ILLEGAL_STATE;
+    }
+    AUDIO_INFO_LOG("mmap buffer info: totalFrame:%{public}u, spanFrame:%{public}u, bytePerFrame:%{public}u",
+        dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_);
+    return SUCCESS;
+}
+
+void HpaeFastSinkOutputNode::InitTransBuffer() //todo
+{
+    dstSpanSizeInByte_ = static_cast<size_t>(dstSpanSizeInframe_) * dstByteSizePerFrame_;
+    if (dstSpanSizeInByte_ == 0 || dstSpanSizeInByte_ > MAX_TRANS_BUFFER_SIZE) {
+        AUDIO_WARNING_LOG("dstSpanSizeInByte is too large:%{public}zu, use default value.", dstSpanSizeInByte_);
+        dstSpanSizeInByte_ = MAX_TRANS_BUFFER_SIZE;
+    }
+    transBuffer_ = std::make_unique<uint8_t[]>(dstSpanSizeInByte_);
+}
+
+int32_t HpaeFastSinkOutputNode::PrepareDeviceBuffer()
+{
+    if (dstAudioBuffer_ != nullptr) {
+        AUDIO_INFO_LOG("mmap buffer already prepared, fd:%{public}d", dstBufferFd_);
+        return SUCCESS;
+    }
+
+    // Step A: Get mmap buffer info from HDI adapter
+    int32_t ret = GetAdapterBufferInfo();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED,
+        "GetAdapterBufferInfo fail, ret:%{public}d", ret);
+    GetNodeInfo().frameLen = dstSpanSizeInframe_;
+    readTimeModel_.SetSpanCount(dstSpanSizeInframe_);
+    writeTimeModel_.SetSpanCount(dstSpanSizeInframe_);
+    // Step B: Create OHAudioBuffer from the remote mmap buffer
+    AudioBufferHolder holder = syncInfoSize_ != 0 ?
+        AUDIO_SERVER_ONLY_WITH_SYNC : AUDIO_SERVER_ONLY;
+    dstAudioBuffer_ = OHAudioBuffer::CreateFromRemote(
+        dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_,
+        holder, dstBufferFd_, INVALID_BUFFER_FD);
+
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE,
+        "CreateFromRemote fail");
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_->GetBufferHolder() == holder, ERR_ILLEGAL_STATE,
+        "Buffer holder mismatch");
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_->GetStreamStatus() != nullptr, ERR_INVALID_PARAM,
+        "Stream status is null");
+
+    // Step C: Initialize stream status and clear data buffer
+    dstAudioBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_IDEL);
+
+    ret = memset_s(dstAudioBuffer_->GetDataBase(), dstAudioBuffer_->GetDataSize(),
+        0, dstAudioBuffer_->GetDataSize());
+    if (ret != EOK) {
+        AUDIO_WARNING_LOG("memset buffer fail, ret:%{public}d, fd:%{public}d", ret, dstBufferFd_);
+    }
+
+    InitAudiobuffer(true);
+    InitTransBuffer();
+    curWritePos_ = 0;
+
+    AUDIO_INFO_LOG("PrepareDeviceBuffer success, fd:%{public}d, spanSizeInByte:%{public}zu",
+        dstBufferFd_, dstSpanSizeInByte_);
+    return SUCCESS;
+}
+
+void HpaeFastSinkOutputNode::InitAudiobuffer(bool resetReadWritePos)
+{
+    CHECK_AND_RETURN_LOG((dstAudioBuffer_ != nullptr), "dst audio buffer is null.");
+    if (resetReadWritePos) {
+        dstAudioBuffer_->ResetCurReadWritePos(0, 0, false);
+    }
+
+    uint32_t spanCount = dstAudioBuffer_->GetSpanCount();
+    for (uint32_t i = 0; i < spanCount; i++) {
+        SpanInfo *spanInfo = dstAudioBuffer_->GetSpanInfoByIndex(i);
+        CHECK_AND_RETURN_LOG(spanInfo != nullptr, "InitAudiobuffer failed.");
+        spanInfo->spanStatus = SPAN_READ_DONE;
+        spanInfo->offsetInFrame = 0;
+
+        spanInfo->readStartTime = 0;
+        spanInfo->readDoneTime = 0;
+
+        spanInfo->writeStartTime = 0;
+        spanInfo->writeDoneTime = 0;
+
+        spanInfo->volumeStart = 1 << VOLUME_SHIFT_NUMBER; // 65536 for initialize
+        spanInfo->volumeEnd = 1 << VOLUME_SHIFT_NUMBER; // 65536 for initialize
+        spanInfo->isMute = false;
+    }
+    return;
+}
+
+
+void HpaeFastSinkOutputNode::AsyncGetPosTime()
+{
+    if (updatePosTimeThread_.joinable()) {
+        return;
+    }
+    updatePosTimeThread_ = std::thread([this]() {
+        while (!stopUpdateThread_.load()) {
+            uint64_t frames = 0;
+            int64_t nanoTime = 0;
+            (void)GetDeviceHandleInfo(frames, nanoTime);
+            std::unique_lock<std::mutex> lock(updateThreadLock_);
+            updateThreadCV_.wait_for(lock, std::chrono::milliseconds(WAIT_GET_POS_TIMEOUT_MS),
+                [this]() { return stopUpdateThread_.load(); });
+        }
+    });
+}
+
+void HpaeFastSinkOutputNode::StopUpdateThread()
+{
+    stopUpdateThread_.store(true);
+    updateThreadCV_.notify_all();
+    if (updatePosTimeThread_.joinable()) {
+        updatePosTimeThread_.join();
+    }
+}
+
+bool HpaeFastSinkOutputNode::TriggerPrepareNextLoop()
+{
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, false, "dstAudioBuffer_ is nullptr");
+    uint64_t curWritePos = dstAudioBuffer_->GetCurWriteFrame();
+    int64_t wakeUpTime = ClockTime::GetCurNano();
+    return PrepareNextLoop(curWritePos, wakeUpTime);
+}
+
+bool HpaeFastSinkOutputNode::TriggerPrepareNextLoop(uint64_t curWritePos, int64_t &wakeUpTime)
+{
+    return PrepareNextLoop(curWritePos, wakeUpTime);
+}
+
+bool HpaeFastSinkOutputNode::IsCheckingSuspend() const
+{
+    return isCheckingSuspend_;
+}
+
+bool HpaeFastSinkOutputNode::CheckIfSuspend()
+{
+    if (GetPreOutNum() == 0) {
+        isCheckingSuspend_ = true;
+        timeoutStopCount_++;
+        if (timeoutStopCount_ > timeoutThdFrames_ && GetSinkState() == STREAM_MANAGER_RUNNING) {
+            AUDIO_INFO_LOG("timeout stop sink");
+            RendererSinkStop();
+        }
+        return true;
+    }
+    timeoutStopCount_ = 0;
+    isCheckingSuspend_ = false;
+    return false;
+}
+
+void HpaeFastSinkOutputNode::ReSyncPosition()
+{
+    uint64_t frame = 0;
+    int64_t nanoTime = 0;
+    if (!GetDeviceHandleInfo(frame, nanoTime)) {
+        return;
+    }
+    readTimeModel_.ResetFrameStamp(frame, nanoTime);
+    writeTimeModel_.ResetFrameStamp(frame, nanoTime);
+    posInFrame_.store(frame);
+    timeInNano_.store(nanoTime);
+    if (dstAudioBuffer_ != nullptr) {
+        dstAudioBuffer_->SetHandleInfo(frame, nanoTime);
+    }
+}
+
+bool HpaeFastSinkOutputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, false, "audioRendererSink_ is nullptr");
+    int64_t timeSec = 0;
+    int64_t timeNanoSec = 0;
+    int32_t ret = audioRendererSink_->GetMmapHandlePosition(frames, timeSec, timeNanoSec);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetMmapHandlePosition failed");
+    nanoTime = timeSec * AUDIO_NS_PER_SECOND + timeNanoSec;
+    auto result = readTimeModel_.UpdataFrameStamp(frames, nanoTime);
+    if (result == NEED_MODIFY) {
+        readTimeModel_.ResetFrameStamp(frames, nanoTime);
+    }
+    posInFrame_.store(frames);
+    timeInNano_.store(nanoTime);
+    if (dstAudioBuffer_ != nullptr) {
+        dstAudioBuffer_->SetHandleInfo(frames, nanoTime);
+    }
+    return true;
+}
+
+bool HpaeFastSinkOutputNode::CheckAllBufferReady(int64_t checkTime, uint64_t curWritePos)
+{
+    if (dstAudioBuffer_ == nullptr) {
+        return false;
+    }
+    int64_t predictWakeupTime = GetPredictNextReadTime(curWritePos) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    return predictWakeupTime <= checkTime;
+}
+
+void HpaeFastSinkOutputNode::CheckTimeAndBufferReady(uint64_t &curWritePos, int64_t &wakeUpTime, int64_t &curTime)
+{
+    if (curTime - wakeUpTime > THREE_MILLISECOND_DURATION_NS) {
+        AUDIO_WARNING_LOG("Wake up cost %{public}" PRId64 " ms", (curTime - wakeUpTime) / AUDIO_NS_PER_US);
+    }
+    if (!CheckAllBufferReady(wakeUpTime, curWritePos)) {
+        curTime = ClockTime::GetCurNano();
+    }
+}
+
+bool HpaeFastSinkOutputNode::PrepareNextLoop(uint64_t curWritePos, int64_t &wakeUpTime)
+{
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, false, "dstAudioBuffer_ is nullptr");
+    CheckSyncInfo(curWritePos);
+    wakeUpTime = GetPredictNextReadTime(curWritePos + dstSpanSizeInframe_) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    CheckWakeUpTime(wakeUpTime);
+    return true;
+}
+
+int64_t HpaeFastSinkOutputNode::GetPredictNextReadTime(uint64_t posInFrame)
+{
+    int64_t predictWakeupTime = readTimeModel_.GetTimeOfPos(posInFrame);
+    if (predictWakeupTime <= 0) {
+        return ClockTime::GetCurNano() + ONE_MILLISECOND_DURATION_NS;
+    }
+    return predictWakeupTime;
+}
+
+void HpaeFastSinkOutputNode::CheckWakeUpTime(int64_t &wakeUpTime)
+{
+    int64_t curTime = ClockTime::GetCurNano();
+    if (wakeUpTime - curTime > MAX_WAKEUP_TIME_NS) {
+        wakeUpTime = curTime + RELATIVE_SLEEP_TIME_NS;
+    }
+}
+
+void HpaeFastSinkOutputNode::CheckJank(uint64_t curWritePos) // todo
+{
+    (void)curWritePos;
+    if (lastWriteTime_ == 0) {
+        return;
+    }
+    int64_t cost = (ClockTime::GetCurNano() - lastWriteTime_) / AUDIO_NS_PER_US;
+    if (cost > static_cast<int64_t>(frameLenMs_) * MILLISECOND_PER_SECOND) {
+        AUDIO_WARNING_LOG("Fast sink output jank detected, cost %{public}" PRId64 " us", cost);
+    }
+}
+
+void HpaeFastSinkOutputNode::CheckSyncInfo(uint64_t curWritePos)
+{
+    uint64_t frame = posInFrame_.load();
+    int64_t nanoTime = timeInNano_.load();
+    if (dstAudioBuffer_ != nullptr) {
+        dstAudioBuffer_->SetHandleInfo(frame, nanoTime);
+        dstAudioBuffer_->SetCurWriteFrame(curWritePos);
+    }
+}
+
+bool HpaeFastSinkOutputNode::GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer)
+{
+    std::vector<HpaePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();
+    CHECK_AND_RETURN_RET(!outputVec.empty(), false);
+    pcmBuffer = outputVec.front();
+    CHECK_AND_RETURN_RET_LOG(pcmBuffer != nullptr, false, "pcmBuffer is nullptr");
+    size_t convertSize = std::min(renderFrameData_.size(), static_cast<size_t>(
+        pcmBuffer->GetChannelCount() * pcmBuffer->GetFrameLen() * GetSizeFromFormat(GetBitWidth())));
+    CHECK_AND_RETURN_RET(convertSize > 0, false);
+    ConvertFromFloat(GetBitWidth(), pcmBuffer->GetChannelCount() * pcmBuffer->GetFrameLen(),
+        pcmBuffer->GetPcmDataBuffer(), renderFrameData_.data());
+    return true;
+}
+
+int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, uint64_t curWritePos)
+{
+    CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "dstAudioBuffer_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(dstSpanSizeInByte_ > 0, ERR_INVALID_PARAM, "dstSpanSizeInByte_ is invalid");
+    CHECK_AND_RETURN_RET_LOG(pcmBuffer != nullptr, ERR_INVALID_PARAM, "pcmBuffer is nullptr");
+
+    BufferDesc writeBuf = {};
+    int32_t ret = dstAudioBuffer_->GetWriteBuffer(curWritePos, writeBuf);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetWriteBuffer failed");
+
+    size_t writeSize = std::min(renderFrameData_.size(), writeBuf.bufLength);
+    if (writeSize == 0) {
+        return ERR_INVALID_PARAM;
+    }
+    ret = memcpy_s(writeBuf.buffer, writeBuf.bufLength, renderFrameData_.data(), writeSize);
+    CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
+    writeBuf.dataLength = writeSize;
+
+    // The real DSP-buffer pacing will be completed with the future fast renderer manager/cluster integration.
+    dstAudioBuffer_->SetCurWriteFrame(curWritePos + dstSpanSizeInframe_);
+    lastWriteTime_ = ClockTime::GetCurNano();
+    return SUCCESS;
+}
+}  // namespace HPAE
+}  // namespace AudioStandard
+}  // namespace OHOS
