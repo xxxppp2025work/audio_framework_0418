@@ -1212,12 +1212,13 @@ int32_t AudioProcessInClientInner::Start()
     CHECK_AND_RETURN_RET_LOG(
         ret, ERR_ILLEGAL_STATE, "Start failed, invalid status: %{public}s", GetStatusInfo(targetStatus).c_str());
 
-    if (processProxy_->Start() != SUCCESS) {
+    int32_t result = processProxy_->Start();
+    if (result != SUCCESS) {
         streamStatus_->store(StreamStatus::STREAM_IDEL);
         AUDIO_ERR_LOG("Start failed to call process proxy, reset status to IDEL.");
         startFadein_.store(false);
         threadStatusCV_.notify_all();
-        return ERR_OPERATION_FAILED;
+        return result == ERR_ENDPOINT_START_FAILED ? ERR_ENDPOINT_START_FAILED : ERR_OPERATION_FAILED;
     }
     UpdateHandleInfo();
     streamStatus_->store(StreamStatus::STREAM_RUNNING);
