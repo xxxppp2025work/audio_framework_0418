@@ -589,7 +589,7 @@ int32_t AudioProcessInServer::Resume()
                 "stream:%{public}d!", sessionId_));
     }
     TurnOnRemoteMicIndicator();
-    MarkStaticFadeIn(false);
+    MarkStaticFadeIn(true);
     CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
     int32_t result = SUCCESS;
