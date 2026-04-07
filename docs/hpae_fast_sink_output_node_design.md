@@ -1,0 +1,257 @@
+# HpaeFastSinkOutputNode 设计说明
+
+## 1. 文档目的
+
+本文档只描述当前代码中的 `HpaeFastSinkOutputNode` 设计与职责，不再描述早期草稿中的理想架构。
+
+当前代码对应文件：
+
+- `services/audio_engine/node/include/hpae_fast_sink_output_node.h`
+- `services/audio_engine/node/src/hpae_fast_sink_output_node.cpp`
+- `services/audio_engine/manager/include/hpae_fast_renderer_manager.h`
+- `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
+
+## 2. 当前定位
+
+`HpaeFastSinkOutputNode` 是 HPAE 低时延输出节点，当前由 `HpaeFastRendererManager` 持有并驱动。
+
+它的定位不是普通 `HpaeSinkOutputNode` 的直接替代，而是面向 MMAP/共享内存输出的低时延专用 sink output node。
+
+## 3. 当前关系图
+
+当前代码中的真实关系如下：
+
+```mermaid
+flowchart LR
+    A[HpaeFastRendererManager] --> B[HpaeFastSinkOutputNode]
+    C[HpaeSinkInputNode] --> D[HpaeAudioFormatConverterNode]
+    D --> E[HpaeGainNode]
+    E --> F[HpaeMixerNode]
+    F --> B
+    B --> G[IAudioRenderSink]
+    B --> H[OHAudioBuffer]
+```
+
+说明：
+
+- `HpaeFastRendererManager` 负责线程和 session 管理
+- 每个 session 拥有：
+  - `HpaeSinkInputNode`
+  - `HpaeAudioFormatConverterNode`
+  - `HpaeGainNode`
+- 多个 session 经过共享的 `HpaeMixerNode`
+- `HpaeFastSinkOutputNode` 作为最终输出节点连接在 mixer 后面
+
+## 4. 当前处理流程
+
+### 4.1 初始化
+
+`HpaeFastRendererManager::InitSinkInner()` 当前流程：
+
+1. 根据 `HpaeSinkInfo` 组装 `HpaeNodeInfo`
+2. 创建 `HpaeFastSinkOutputNode`
+3. 设置 suspend timeout
+4. 获取 render sink 实例
+5. 组装 `IAudioSinkAttr`
+6. `RenderSinkInit(attr)`
+7. 创建 `HpaeMixerNode`
+8. `sinkOutputNode_->Connect(mixerNode_)`
+
+### 4.2 CreateStream
+
+`HpaeFastRendererManager::CreateStream()` 当前流程：
+
+1. `CheckStreamInfo(streamInfo)`
+2. `CreateInputSession(streamInfo)`
+3. `CreateFastNodes(nodeInfo)`
+4. 建立 per-session node map
+5. session 进入 `HPAE_SESSION_PREPARED`
+
+### 4.3 Start
+
+`HpaeFastRendererManager::Start(sessionId)` 当前流程：
+
+1. session 置为 `HPAE_SESSION_RUNNING`
+2. `ConnectInputCluster(sessionId)`
+3. `SetSessionFade(sessionId, OPERATION_STARTED)`
+
+### 4.4 DoProcess
+
+`HpaeFastSinkOutputNode::DoProcess()` 当前流程：
+
+1. 校验 `audioRendererSink_` 与 `dstAudioBuffer_`
+2. `CheckIfSuspend()`
+3. 必要时 `ReSyncPosition()`
+4. `CheckTimeAndBufferReady()`
+5. `GetRenderFrameDataInner(pcmBuffer)`
+6. `WriteToDeviceBuffer(pcmBuffer, curWritePos)`
+7. `CheckJank(curWritePos)`
+8. `PrepareNextLoop(curWritePos, wakeUpTime)`
+
+补充说明：
+
+- `renderFrameData_` 是写入 MMAP/DSP buffer 前的中转 buffer
+- 它不应该以构造时输入 `HpaeNodeInfo` 的原始 frame 大小固定
+- 它应当与目标输出 span 大小一致
+- 当前代码已改为在 `PrepareDeviceBuffer() -> InitTransBuffer()` 阶段，按 `dstSpanSizeInByte_` 重新分配
+
+时序如下：
+
+```mermaid
+sequenceDiagram
+    participant FRM as HpaeFastRendererManager
+    participant FSO as HpaeFastSinkOutputNode
+    participant SI as HpaeSinkInputNode
+    participant SINK as IAudioRenderSink
+    participant BUF as OHAudioBuffer
+
+    FRM->>FSO: DoProcess()
+    FSO->>FSO: CheckIfSuspend()
+    FSO->>FSO: ReSyncPosition / CheckTimeAndBufferReady
+    FSO->>SI: GetRenderFrameDataInner()
+    SI-->>FSO: HpaePcmBuffer
+    FSO->>SINK: GetMmapHandlePosition()
+    FSO->>BUF: GetWriteBuffer(...)
+    FSO->>BUF: SetCurWriteFrame(...)
+    FSO->>FSO: CheckJank()
+    FSO->>FSO: PrepareNextLoop()
+```
+
+## 5. 当前 public 接口
+
+当前类对外暴露的主要接口：
+
+- `DoProcess`
+- `Reset`
+- `ResetAll`
+- `Connect`
+- `DisConnect`
+- `GetRenderSinkInstance`
+- `RenderSinkInit`
+- `RenderSinkStart`
+- `RenderSinkStop`
+- `RenderSinkDeInit`
+- `RenderSinkFlush`
+- `GetRenderFrameData`
+- `GetSinkState`
+- `SetSinkState`
+- `GetPreOutNum`
+- `SetTimeoutStopThd`
+- `UpdateAppsUid`
+- `NotifyStreamChangeToSink`
+- `GetLatency`
+
+## 6. 当前 private 能力
+
+当前已经落到类内的低时延/MMAP 相关方法：
+
+- `PrepareDeviceBuffer`
+- `GetAdapterBufferInfo`
+- `InitTransBuffer`
+- `InitAudiobuffer`
+- `AsyncGetPosTime`
+- `StopUpdateThread`
+- `TriggerPrepareNextLoop`
+- `IsCheckingSuspend`
+- `CheckIfSuspend`
+- `ReSyncPosition`
+- `GetDeviceHandleInfo`
+- `CheckAllBufferReady`
+- `CheckTimeAndBufferReady`
+- `PrepareNextLoop`
+- `GetPredictNextReadTime`
+- `CheckWakeUpTime`
+- `CheckJank`
+- `CheckSyncInfo`
+- `GetRenderFrameDataInner`
+- `WriteToDeviceBuffer`
+
+## 7. 与 AudioEndpoint 的对应关系
+
+当前代码中，`HpaeFastSinkOutputNode` 已经把 `AudioEndpoint` 里的下列低时延职责搬进 HPAE node 层：
+
+- MMAP buffer 信息获取
+- `OHAudioBuffer` 构建
+- span 初始化
+- 设备 handle pos 获取
+- 线性时间模型更新
+- resync
+- 下一拍时间预测
+- wakeup 时间修正
+- 超时 suspend
+- jank 检查
+- 写入 MMAP buffer
+
+其中 `CheckJank` 当前已经和 `AudioEndpointInner::CheckJank` 对齐，采用相同的方法：
+
+1. 仅在 sink 处于 `STREAM_MANAGER_RUNNING` 时执行
+2. 若 `syncInfoSize_ != 0`，先调用 `CheckSyncInfo(curWritePos)`
+3. `CheckSyncInfo()` 内部通过比较 `sync write frame` 和 `sync read frame` 判断写指针是否慢于读指针
+4. 当出现 `write < read` 时，使用 `ClockTime::GetCurNano() - lastWriteTime_` 计算间隔
+5. 通过 `AudioPerformanceMonitor::ReportWriteSlow(adapterType_, cost)` 上报卡顿
+6. 每次 `CheckJank()` 完成后调用 `AudioPerformanceMonitor::RecordTimeStamp(adapterType_, ClockTime::GetCurNano())`
+
+这说明当前 fast sink 的卡顿判断已经不是简单的固定阈值比较，而是与 `AudioEndpoint` 一样，通过“两次时间差 + 同步帧关系”来判断。
+
+但是还没有完全迁完 `AudioEndpoint` 的所有细节，当前仍然是第一版实现：
+
+- `WriteToDeviceBuffer()` 仍带有明显的 skeleton 注释
+- 一些更完整的时序/对齐判断还未完全覆盖
+- 当前没有独立的 fast output cluster
+
+## 8. 当前成员变量
+
+当前实现中最关键的状态变量包括：
+
+- `InputPort<HpaePcmBuffer*> inputStream_`
+- `std::shared_ptr<IAudioRenderSink> audioRendererSink_`
+- `uint32_t renderId_`
+- `IAudioSinkAttr sinkOutAttr_`
+- `StreamManagerState state_`
+- `LinearPosTimeModel readTimeModel_`
+- `LinearPosTimeModel writeTimeModel_`
+- `std::shared_ptr<OHAudioBuffer> dstAudioBuffer_`
+- `int dstBufferFd_`
+- `uint32_t dstTotalSizeInframe_`
+- `uint32_t dstSpanSizeInframe_`
+- `uint32_t dstByteSizePerFrame_`
+- `uint32_t syncInfoSize_`
+- `std::unique_ptr<uint8_t[]> transBuffer_`
+- `size_t dstSpanSizeInByte_`
+- `uint64_t curWritePos_`
+- `std::vector<char, AlignedAllocator<char, 16>> renderFrameData_`
+- `std::thread updatePosTimeThread_`
+- `std::atomic<bool> stopUpdateThread_`
+- `bool isCheckingSuspend_`
+- `bool needReSyncPosition_`
+- `std::atomic<uint64_t> posInFrame_`
+- `std::atomic<int64_t> timeInNano_`
+
+关于 `renderFrameData_`：
+
+- 它不是输入数据长度的缓存
+- 它是发往 `dspBuffer` 之前的中转缓存
+- 它的大小需要与目标 MMAP span 的字节大小保持一致
+- 当前实现已经改成通过 `dstSpanSizeInByte_` 动态调整
+
+## 9. 当前边界与限制
+
+这份文档只描述当前代码已合入的能力，不额外承诺未完成部分。
+
+当前边界：
+
+1. `HpaeFastSinkOutputNode` 已经存在并可被 fast manager 驱动
+2. MMAP buffer 和 `OHAudioBuffer` 初始化能力已落地
+3. `DoProcess()` 已具备基础同步和写 buffer 框架
+4. `CheckJank` 已经改成与 `AudioEndpoint` 一致的同步帧/时间差判断方式
+5. 但更深层的 DSP buffer 对齐与完整时序校验仍需后续继续完善
+
+## 10. 结论
+
+基于当前“和同事一起工作的代码”，`HpaeFastSinkOutputNode` 已经不再只是概念设计，而是：
+
+- 已被 `HpaeFastRendererManager` 接入
+- 已进入 `IHpaeRendererManager::CreateRendererManager` 选择路径
+- 已承担低时延输出节点的 MMAP 初始化和基础处理流程
+
+后续如果引入 fast output cluster、补齐更完整的 `AudioEndpoint` 低时延时序逻辑，应继续在本文档基础上做增量更新。
