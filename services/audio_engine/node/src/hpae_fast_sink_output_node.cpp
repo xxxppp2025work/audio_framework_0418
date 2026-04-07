@@ -38,8 +38,7 @@ namespace {
 }
 
 HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
-    : HpaeNode(nodeInfo),
-      renderFrameData_(nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format))
+    : HpaeNode(nodeInfo)
 {
     frameLenMs_ = nodeInfo.samplingRate ? nodeInfo.frameLen * TIME_MS_PER_SEC / nodeInfo.samplingRate : 0;
     readTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
@@ -85,6 +84,7 @@ void HpaeFastSinkOutputNode::DoProcess()
     HpaePcmBuffer *pcmBuffer = nullptr;
     CHECK_AND_RETURN_LOG(GetRenderFrameDataInner(pcmBuffer), "GetRenderFrameDataInner failed");
     CHECK_AND_RETURN_LOG(WriteToDeviceBuffer(pcmBuffer, curWritePos) == SUCCESS, "WriteToDeviceBuffer failed");
+    CheckJank(curWritePos);
     CHECK_AND_RETURN_LOG(PrepareNextLoop(curWritePos, wakeUpTime), "PrepareNextLoop failed");
 }
 
@@ -164,6 +164,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     int32_t ret = audioRendererSink_->Init(attr);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "audioRendererSink_ init failed, errCode is %{public}d", ret);
+    adapterType_ = attr.audioStreamFlag == AUDIO_FLAG_VOIP_FAST ? ADAPTER_TYPE_VOIP_FAST : ADAPTER_TYPE_FAST;
     SetSinkState(STREAM_MANAGER_IDLE);
 
     ret = PrepareDeviceBuffer();
@@ -183,6 +184,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkStart()
         "audioRendererSink_ start failed, errCode is %{public}d", ret);
     SetSinkState(STREAM_MANAGER_RUNNING);
     timeoutStopCount_ = 0;
+    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(adapterType_, INIT_LASTWRITTEN_TIME);
     lastWriteTime_ = ClockTime::GetCurNano();
     stopUpdateThread_.store(false);
     AsyncGetPosTime();
@@ -324,6 +326,7 @@ void HpaeFastSinkOutputNode::InitTransBuffer() //todo
         AUDIO_WARNING_LOG("dstSpanSizeInByte is too large:%{public}zu, use default value.", dstSpanSizeInByte_);
         dstSpanSizeInByte_ = MAX_TRANS_BUFFER_SIZE;
     }
+    renderFrameData_.resize(dstSpanSizeInByte_);
     transBuffer_ = std::make_unique<uint8_t[]>(dstSpanSizeInByte_);
 }
 
@@ -541,26 +544,34 @@ void HpaeFastSinkOutputNode::CheckWakeUpTime(int64_t &wakeUpTime)
     }
 }
 
-void HpaeFastSinkOutputNode::CheckJank(uint64_t curWritePos) // todo
+void HpaeFastSinkOutputNode::CheckJank(uint64_t curWritePos)
 {
-    (void)curWritePos;
-    if (lastWriteTime_ == 0) {
+    if (GetSinkState() != STREAM_MANAGER_RUNNING) {
         return;
     }
-    int64_t cost = (ClockTime::GetCurNano() - lastWriteTime_) / AUDIO_NS_PER_US;
-    if (cost > static_cast<int64_t>(frameLenMs_) * MILLISECOND_PER_SECOND) {
-        AUDIO_WARNING_LOG("Fast sink output jank detected, cost %{public}" PRId64 " us", cost);
+    if (syncInfoSize_ != 0) {
+        CheckSyncInfo(curWritePos);
+        lastWriteTime_ = ClockTime::GetCurNano();
     }
+    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(adapterType_, ClockTime::GetCurNano());
 }
 
 void HpaeFastSinkOutputNode::CheckSyncInfo(uint64_t curWritePos)
 {
-    uint64_t frame = posInFrame_.load();
-    int64_t nanoTime = timeInNano_.load();
-    if (dstAudioBuffer_ != nullptr) {
-        dstAudioBuffer_->SetHandleInfo(frame, nanoTime);
-        dstAudioBuffer_->SetCurWriteFrame(curWritePos);
+    CHECK_AND_RETURN(dstAudioBuffer_ != nullptr);
+    CHECK_AND_RETURN(dstSpanSizeInframe_ != 0);
+
+    uint32_t curWriteFrame = curWritePos / dstSpanSizeInframe_;
+    dstAudioBuffer_->SetSyncWriteFrame(curWriteFrame);
+    uint32_t curReadFrame = dstAudioBuffer_->GetSyncReadFrame();
+    Trace trace("Sync: writeIndex:" + std::to_string(curWriteFrame) + " readIndex:" + std::to_string(curReadFrame));
+
+    if (curWriteFrame >= curReadFrame) {
+        return;
     }
+    AUDIO_WARNING_LOG("write %{public}d is slower than read %{public}d ", curWriteFrame, curReadFrame);
+    int64_t cost = (ClockTime::GetCurNano() - lastWriteTime_) / AUDIO_US_PER_SECOND;
+    AudioPerformanceMonitor::GetInstance().ReportWriteSlow(adapterType_, cost);
 }
 
 bool HpaeFastSinkOutputNode::GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer)

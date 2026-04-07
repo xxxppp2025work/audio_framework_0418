@@ -1,0 +1,75 @@
+# 低时延归一到 HPAE 验证说明
+
+## 1. 验证范围
+
+本轮验证聚焦以下内容：
+
+1. 代码实现是否与设计链路一致
+2. 低时延 flag 是否能进入 HPAE 相关打开端口和建流链路
+3. 文档是否覆盖分析、设计、实现边界和残余风险
+
+按当前要求，本轮先不新增 UT，UT 等完整开发后统一补充。
+
+## 2. 静态验证结果
+
+### 2.1 客户端入口
+
+- `services/audio_service/client/src/i_audio_stream.cpp`
+  - 新路由打开时，`FAST_STREAM / VOIP_STREAM` 创建 `RendererInClient`
+
+- `frameworks/native/audiorenderer/src/audio_renderer.cpp`
+  - 普通低时延修正为 `AUDIO_FLAG_MMAP`
+  - VOIP 低时延保持 `AUDIO_FLAG_VOIP_FAST`
+
+- `services/audio_service/client/src/renderer_in_client.cpp`
+  - `ConstructConfig` 允许 `AUDIO_FLAG_MMAP / AUDIO_FLAG_VOIP_FAST`
+  - `InitIpcStream` 通过 `CreateAudioProcess` 进入服务端
+
+### 2.2 打开端口链路
+
+- `services/audio_policy/server/domain/volume/src/audio_adapter_manager.cpp`
+  - `IsPaRoute` 使用 `persist.multimedia.enable_new_route`
+  - `IsLowLatencyRoute` 已覆盖 `FAST / VOIP_FAST`
+  - 输出低时延命中 `OpenPaAudioPort`
+  - `OpenPaAudioPort` 调用 `audioServiceAdapter_->OpenAudioPort(..., AudioModuleInfo)`
+
+- `frameworks/native/audioadapter/src/pro_audio_service_adapter_impl.cpp`
+  - `OpenAudioPort` 继续调用 `IHpaeManager::GetHpaeManager().OpenAudioPort(audioModuleInfo)`
+
+### 2.3 建流链路
+
+- `services/audio_service/server/src/audio_server.cpp`
+  - 新路由打开时，`IsNormalIpcStream` 返回 `true`
+
+- `services/audio_service/server/src/renderer_in_server.cpp`
+  - `Init` 调用 `IStreamManager::GetPlaybackManager(...).CreateRender`
+
+- `services/audio_service/server/src/i_stream_manager.cpp`
+  - 普通播放在 HPAE 场景下使用 `HpaeAdapterManager`
+
+- `services/audio_service/server/src/hpae_adapter_manager.cpp`
+  - 创建 `HpaeRendererStreamImpl`
+
+- `services/audio_service/server/src/hpae_renderer_stream_impl.cpp`
+  - `InitParams` 调用 `IHpaeManager::GetHpaeManager().CreateStream`
+
+## 3. Review 结论
+
+### 3.1 本轮已收口问题
+
+1. `RendererInClient::GetInstance` 参数不匹配问题已修正
+2. 普通 `FAST` 的低时延 flag 已从混用 `AUDIO_FLAG_VOIP_FAST` 调整为 `AUDIO_FLAG_MMAP`
+3. `VOIP_FAST` 已纳入 `IsLowLatencyRoute` 判定
+
+### 3.2 当前仍需联调确认
+
+1. `persist.multimedia.enable_new_route` 打开后，普通流统一进入 IPC 的影响面是否符合预期
+2. 低时延普通流与 VOIP 低时延流在设备切换、重建流场景下的行为是否一致
+3. `OpenPaAudioPort -> ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort` 在线上环境中的回调和时序是否稳定
+4. `RendererInServer -> HpaeRendererStreamImpl -> HpaeManager::CreateStream` 在真实设备上的首包、停启、切路由行为是否符合预期
+
+## 4. 本轮未做内容
+
+1. 未执行完整 `hb build`
+2. 未执行集成联调
+3. 未新增 UT
