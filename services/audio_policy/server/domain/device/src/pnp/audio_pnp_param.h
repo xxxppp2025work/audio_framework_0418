@@ -27,10 +27,10 @@
 #define INPUT_EVT_MAX_CNT       4
 #define MOVE_NUM 16
 #define REMOVE_AUDIO_DEVICE '0'
-#define SWITCH_STATE_PATH    "/sys/class/switch/h2w/state"
-#define SWITCH_STATE_PATH_LINEIN    "/sys/class/switch/h2w_linein/state"
-#define SWITCH_STATE_PATH_LINEOUT   "/sys/class/switch/h2w_lineout/state"
-#define SWITCH_STATE_PATH_MICIN    "/sys/class/switch/h2w_micin/state"
+#define SWITCH_STATE_PATH    "/sys/class/audio_plug/h2w/state"
+#define SWITCH_STATE_PATH_LINEIN    "/sys/class/audio_plug/h2w_linein/state"
+#define SWITCH_STATE_PATH_LINEOUT   "/sys/class/audio_plug/h2w_lineout/state"
+#define SWITCH_STATE_PATH_MICIN    "/sys/class/audio_plug/h2w_micin/state"
 #define STATE_PATH_ITEM_SIZE 1
 
 #define STATE_NOT_SUPPORTED     0
@@ -70,7 +70,7 @@
 #define WAIT_THREAD_END_TIME_MS 1
 
 #define DP_PORT_COUNT           5
-#define DP_PATH                 "/sys/class/switch/hdmi_audio"
+#define DP_PATH                 "/sys/class/audio_plug/hdmi_audio"
 #define DEVICE_PORT             "device_port="
 
 #include <string>
