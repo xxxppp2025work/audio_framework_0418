@@ -30,7 +30,7 @@ namespace HPAE {
 static const std::string DEVICE_CLASS_OFFLOAD = "offload";
 static const std::string DEVICE_CLASS_PRIMARY_MMAP = "primary_mmap";
 static const std::string DEVICE_CLASS_PRIMARY_MMAP_VOIP = "primary_mmap_voip";
-static const std::string DEVICE_CLASS_A2DP_VOIP = "primary_mmap_voip";
+static const std::string DEVICE_CLASS_A2DP_VOIP = "a2dp_fast";
 static const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
 static const std::string DEVICE_CLASS_ULTRA_FAST = "ultra_fast";
 static const std::string DEVICE_NAME_INNER_CAP = "InnerCapturerSink";
