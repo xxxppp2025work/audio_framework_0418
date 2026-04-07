@@ -1078,7 +1078,7 @@ int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
         // call sink start
         std::unique_lock<std::mutex> lock(startStatusLock_);
         if (!isStarted_) {
-            CHECK_AND_CALL_FUNC_RETURN_RET(StartDevice(RUNNING, INT64_MAX), ERR_OPERATION_FAILED,
+            CHECK_AND_CALL_FUNC_RETURN_RET(StartDevice(RUNNING, INT64_MAX), ERR_ENDPOINT_START_FAILED,
                 HILOG_COMM_ERROR("[OnStart]StartDevice failed"));
             return SUCCESS;
         }

@@ -787,6 +787,10 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
     } else {
         ret = processClient_->Start();
     }
+
+    // AudioEndpoint startDevice failed due to incompatibility issues, should not be returned to the applications.
+    // It can only return when the caller is soundPool.
+    ret = (ERR_ENDPOINT_START_FAILED && rendererInfo_.playerType != PLAYER_TYPE_SOUND_POOL) ? SUCCESS : ret;
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false,
         "%{public}s: Client test stop fail, ret %{public}d.", logTag_.c_str(), ret);
     state_ = RUNNING;
