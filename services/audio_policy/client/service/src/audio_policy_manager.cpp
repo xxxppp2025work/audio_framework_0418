@@ -3466,15 +3466,6 @@ int32_t AudioPolicyManager::GetSupportedNoiseReductionModes(
     return SUCCESS;
 }
 
-bool AudioPolicyManager::IsExternalDeviceSupported()
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
-    bool isSupported = false;
-    gsp->IsExternalDeviceSupported(isSupported);
-    return isSupported;
-}
-
 int32_t AudioPolicyManager::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();

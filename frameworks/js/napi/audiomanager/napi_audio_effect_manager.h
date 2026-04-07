@@ -50,7 +50,6 @@ private:
     static napi_value SetNoiseReductionMode(napi_env env, napi_callback_info info);
     static napi_value GetNoiseReductionMode(napi_env env, napi_callback_info info);
     static napi_value GetSupportedNoiseReductionModes(napi_env env, napi_callback_info info);
-    static napi_value IsExternalDeviceSupported(napi_env env, napi_callback_info info);
     static napi_value UpdateDeviceNoiseReductionCapability(napi_env env, napi_callback_info info);
     static napi_value OnNoiseReductionSettingChange(napi_env env, napi_callback_info info);
     static napi_value OffNoiseReductionSettingChange(napi_env env, napi_callback_info info);

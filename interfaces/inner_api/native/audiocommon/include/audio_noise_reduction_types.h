@@ -27,7 +27,7 @@ namespace AudioStandard {
 
 enum NoiseReductionMode : int32_t {
     NOISE_REDUCTION_MODE_FIDELITY = 0,
-    NOISE_REDUCTION_MODE_PURE_VOCALS = 3,
+    NOISE_REDUCTION_MODE_PURE_VOCALS = 1,
     // Compatibility alias for previous enum naming.
     NOISE_REDUCTION_MODE_ORIGINAL = NOISE_REDUCTION_MODE_FIDELITY,
     NOISE_REDUCTION_MODE_MAX

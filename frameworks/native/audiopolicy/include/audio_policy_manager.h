@@ -677,7 +677,6 @@ public:
         NoiseReductionMode &mode);
     int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
         std::vector<NoiseReductionMode> &modes);
-    bool IsExternalDeviceSupported();
     int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
     bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
     int32_t SetAudioRouteCallback(uint32_t sessionId, std::shared_ptr<AudioRouteCallback> callback, uint32_t clientUid);

@@ -382,7 +382,6 @@ public:
         int32_t &noiseReductionMode) override;
     int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
         std::vector<int32_t> &modes) override;
-    int32_t IsExternalDeviceSupported(bool &ret) override;
     int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability) override;
     int32_t SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret) override;
 

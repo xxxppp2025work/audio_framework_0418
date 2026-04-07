@@ -5779,16 +5779,6 @@ int32_t AudioPolicyServer::GetSupportedNoiseReductionModes(
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::IsExternalDeviceSupported(bool &ret)
-{
-    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("is external device supported permission denied");
-        return ERR_PERMISSION_DENIED;
-    }
-    ret = audioEffectService_.IsExternalDeviceSupported();
-    return SUCCESS;
-}
-
 int32_t AudioPolicyServer::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {

@@ -64,11 +64,6 @@ int32_t AudioEffectManager::GetSupportedNoiseReductionModes(
     return AudioPolicyManager::GetInstance().GetSupportedNoiseReductionModes(device, modes);
 }
 
-bool AudioEffectManager::IsExternalDeviceSupported()
-{
-    return AudioPolicyManager::GetInstance().IsExternalDeviceSupported();
-}
-
 int32_t AudioEffectManager::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
     return AudioPolicyManager::GetInstance().UpdateDeviceNoiseReductionCapability(capability);

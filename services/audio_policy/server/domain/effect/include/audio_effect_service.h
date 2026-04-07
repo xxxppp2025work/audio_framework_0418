@@ -65,7 +65,6 @@ public:
         NoiseReductionMode &mode);
     int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
         std::vector<NoiseReductionMode> &modes);
-    bool IsExternalDeviceSupported();
     int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
     void EvaluateLiveNoiseReductionMode(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
 

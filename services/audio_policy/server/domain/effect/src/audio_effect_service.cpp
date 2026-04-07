@@ -30,8 +30,6 @@
 #include "audio_server_proxy.h"
 #include "audio_setting_provider.h"
 #include "i_hpae_manager.h"
-#include "parameter.h"
-#include "parameters.h"
 #include "system_ability_definition.h"
 
 namespace OHOS {
@@ -43,7 +41,6 @@ constexpr char LEGACY_LOCAL_NETWORK_ID[] = "local";
 const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
 const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
 const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
-const std::string EXTERNAL_DEVICE_NR_ENABLE_KEY = "const.audio.external_device.noise_reduction.enable";
 
 bool IsValidNoiseReductionMode(NoiseReductionMode mode)
 {
@@ -1315,16 +1312,6 @@ int32_t AudioEffectService::GetSupportedNoiseReductionModes(
     EnsureNoiseReductionDataLoadedLocked();
     modes = GetSupportedNoiseReductionModesLocked(BuildNoiseReductionDeviceKey(*device));
     return SUCCESS;
-}
-
-bool AudioEffectService::IsExternalDeviceSupported()
-{
-    if (OHOS::system::GetBoolParameter(EXTERNAL_DEVICE_NR_ENABLE_KEY, false)) {
-        return true;
-    }
-    std::lock_guard<std::mutex> lock(noiseReductionMutex_);
-    EnsureNoiseReductionDataLoadedLocked();
-    return !noiseReductionCapabilityMap_.empty();
 }
 
 int32_t AudioEffectService::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)

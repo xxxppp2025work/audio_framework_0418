@@ -174,7 +174,6 @@ napi_value NapiAudioEffectMgr::Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("setNoiseReductionMode", SetNoiseReductionMode),
         DECLARE_NAPI_FUNCTION("getNoiseReductionMode", GetNoiseReductionMode),
         DECLARE_NAPI_FUNCTION("getSupportedNoiseReductionModes", GetSupportedNoiseReductionModes),
-        DECLARE_NAPI_FUNCTION("isExternalDeviceSupported", IsExternalDeviceSupported),
         DECLARE_NAPI_FUNCTION("updateDeviceNoiseReductionCapability", UpdateDeviceNoiseReductionCapability),
         DECLARE_NAPI_FUNCTION("onNoiseReductionSettingChange", OnNoiseReductionSettingChange),
         DECLARE_NAPI_FUNCTION("offNoiseReductionSettingChange", OffNoiseReductionSettingChange),
@@ -461,20 +460,6 @@ napi_value NapiAudioEffectMgr::GetSupportedNoiseReductionModes(napi_env env, nap
     CHECK_AND_RETURN_RET_LOG(BuildNoiseReductionModeArray(env, modes, result) == napi_ok,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM, "Combining mode data fail"),
         "Build mode array failed");
-    return result;
-}
-
-napi_value NapiAudioEffectMgr::IsExternalDeviceSupported(napi_env env, napi_callback_info info)
-{
-    napi_value result = nullptr;
-    size_t argc = PARAM0;
-    auto *napiEffectMgr = GetParamWithSync(env, info, argc, nullptr);
-    CHECK_AND_RETURN_RET_LOG(argc == PARAM0 && napiEffectMgr != nullptr && napiEffectMgr->audioEffectMngr_ != nullptr,
-        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID,
-        "incorrect parameter types: The type of options must be empty"), "argc invalid");
-
-    bool isSupported = napiEffectMgr->audioEffectMngr_->IsExternalDeviceSupported();
-    NapiParamUtils::SetValueBoolean(env, isSupported, result);
     return result;
 }
 

@@ -307,7 +307,6 @@ interface IAudioPolicy {
     void GetNoiseReductionMode([in] int clientUid, [in] sharedptr<AudioDeviceDescriptor> device,
         [out] int noiseReductionMode);
     void GetSupportedNoiseReductionModes([in] sharedptr<AudioDeviceDescriptor> device, [out] List<int> modes);
-    void IsExternalDeviceSupported([out] boolean ret);
     void UpdateDeviceNoiseReductionCapability([in] NoiseReductionCapability capability);
     // AudioPolicyInterfaceCode end
 

@@ -1219,5 +1219,22 @@ HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_006, TestSize.Level4)
     EXPECT_EQ(modes[1], NOISE_REDUCTION_MODE_PURE_VOCALS);
     EXPECT_NE(audioEffectService_->GetSupportedNoiseReductionModes(remoteMic, modes), 0);
 }
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_007.
+* @tc.desc  : SetNoiseReductionMode should record mode by uid and device.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_007, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_FIDELITY;
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1601, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioEffectService_->GetNoiseReductionMode(1601, micDevice, mode), 0);
+    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_PURE_VOCALS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
