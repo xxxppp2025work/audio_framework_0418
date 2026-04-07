@@ -223,6 +223,9 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
         sinkOutputNode_->RefreshSpanSize(spanSizeUpdated);
     }
     const auto outNodeInfo = sinkOutputNode_->GetNodeInfo();
+    bool frameLenAdjusted = AdjustFrameLen(nodeInfo, outNodeInfo);
+    AUDIO_INFO_LOG("[FinishMove] session:%{public}u sinkSpanUpdated:%{public}d inputFrameLenAdjusted:%{public}d "
+        "newFrameLen:%{public}zu", sessionId, spanSizeUpdated, frameLenAdjusted, nodeInfo.frameLen);
     node->SetNodeInfo(nodeInfo);
     sinkInputNodeMap_[sessionId] = node;
     TriggerCallback(UPDATE_SPAN_SIZE, sessionId, static_cast<uint32_t>(nodeInfo.frameLen),
