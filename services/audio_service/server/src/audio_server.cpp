@@ -3149,7 +3149,8 @@ int32_t AudioServer::CreateHdiSinkPort(const std::string &deviceClass, const std
 bool AudioServer::NeedDelayCreateSink(const uint32_t idBase, const uint32_t idType, const std::string &idInfo)
 {
     CHECK_AND_RETURN_RET(idBase == HDI_ID_BASE_RENDER, false);
-    if (HDI_ID_TYPE_FAST == idType || HDI_ID_INFO_MMAP == idInfo || HDI_ID_INFO_USB == idInfo) {
+    if (HDI_ID_TYPE_FAST == idType || HDI_ID_INFO_MMAP == idInfo || HDI_ID_INFO_USB == idInfo ||
+        HDI_ID_INFO_VOIP == idinfo) {
         AUDIO_INFO_LOG("delay create");
         return true;
     }
