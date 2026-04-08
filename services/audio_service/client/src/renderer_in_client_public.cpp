@@ -810,7 +810,6 @@ int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
         debugInfo.pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
         debugInfo.effectMode = static_cast<AudioEffectMode>(rendererInfo.effectMode);
     };
-    fillClientDebugInfo();
 
     int32_t ret = AudioPolicyManager::GetInstance().GetAudioDebugInfo(sessionId, debugInfo);
     if (ret != SUCCESS) {

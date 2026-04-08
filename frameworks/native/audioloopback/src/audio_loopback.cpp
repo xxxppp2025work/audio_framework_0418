@@ -304,44 +304,12 @@ AudioLoopbackEqualizerPreset AudioLoopbackPrivate::GetEqualizerPreset()
 
 int32_t AudioLoopbackPrivate::GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) const
 {
-    debugInfo = AudioLoopbackDebugInfo();
-
-    if (audioRenderer_ != nullptr) {
-        (void)audioRenderer_->GetAudioStreamId(debugInfo.sessionId);
-    }
-
-    const DeviceType outputDeviceType = AudioPolicyManager::GetInstance().GetActiveOutputDevice();
-    const DeviceType inputDeviceType = AudioPolicyManager::GetInstance().GetActiveInputDevice();
-    const bool isDeviceSupported = (outputDeviceType == inputDeviceType) &&
-        (validDevice.find(outputDeviceType) != validDevice.end()) &&
-        (validDevice.find(inputDeviceType) != validDevice.end());
-
-    AudioLoopbackState state = LOOPBACK_STATE_IDLE;
-    {
-        std::lock_guard<std::mutex> stateLock(stateMutex_);
-        state = currentState_;
-    }
-
-    AudioLoopbackStatus status = LOOPBACK_AVAILABLE_IDLE;
-    if (state == LOOPBACK_STATE_RUNNING) {
-        status = LOOPBACK_AVAILABLE_RUNNING;
-    } else if (!isDeviceSupported) {
-        status = LOOPBACK_UNAVAILABLE_DEVICE;
-    } else if (state == LOOPBACK_STATE_DESTROYED || state == LOOPBACK_STATE_DESTROYING) {
-        status = LOOPBACK_UNAVAILABLE_SCENE;
-    }
-
-    debugInfo.status = static_cast<int32_t>(status);
-    debugInfo.mode = static_cast<int32_t>(mode_);
-    debugInfo.outputDeviceType = outputDeviceType;
-    debugInfo.inputDeviceType = inputDeviceType;
+    (void)debugInfo;
+    AUDIO_INFO_LOG("GetLoopbackDebugInfo is not implemented currently");
     return SUCCESS;
 }
 
-
-
 bool AudioLoopbackPrivate::SetKaraokeParameters(const std::string &parameters)
-
 {
     bool ret = AudioPolicyManager::GetInstance().SetKaraokeParameters(activeOutputDevice_, parameters);
     if (!ret) {

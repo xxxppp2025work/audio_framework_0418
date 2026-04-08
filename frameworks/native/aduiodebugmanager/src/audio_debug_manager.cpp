@@ -96,7 +96,7 @@ int32_t AudioDebugManagerPrivate::GetAudioRendererDebugInfo(const AudioRenderer 
 
     std::shared_ptr<AudioRendererDebugCallback> debugCallback = nullptr;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(rendererMutex_);
         const uintptr_t rendererKey = BuildObjectKey(audioRenderer);
         auto callbackIter = audioRendererDebugCallbacks_.find(rendererKey);
         if (callbackIter == audioRendererDebugCallbacks_.end() || callbackIter->second == nullptr) {
@@ -160,7 +160,7 @@ bool AudioDebugManagerPrivate::RegisterAudioRenderer(const AudioRenderer *audioR
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(rendererMutex_);
     audioRendererDebugCallbacks_[BuildObjectKey(audioRenderer)] = debugCallback;
     return true;
 }
@@ -172,7 +172,7 @@ bool AudioDebugManagerPrivate::UnregisterAudioRenderer(const AudioRenderer *audi
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(rendererMutex_);
     audioRendererDebugCallbacks_.erase(BuildObjectKey(audioRenderer));
     return true;
 }
@@ -201,7 +201,7 @@ bool AudioDebugManagerPrivate::ShowAllAudioRenderersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> rendererKeys;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(rendererMutex_);
         for (const auto &item : audioRendererDebugCallbacks_) {
             rendererKeys.insert(item.first);
         }
@@ -228,7 +228,7 @@ int32_t AudioDebugManagerPrivate::GetAudioCapturerDebugInfo(const AudioCapturer 
 
     std::shared_ptr<AudioCapturerDebugCallback> debugCallback = nullptr;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(capturerMutex_);
         const uintptr_t capturerKey = BuildObjectKey(audioCapturer);
         auto callbackIter = audioCapturerDebugCallbacks_.find(capturerKey);
         if (callbackIter == audioCapturerDebugCallbacks_.end() || callbackIter->second == nullptr) {
@@ -268,7 +268,7 @@ bool AudioDebugManagerPrivate::RegisterAudioCapturer(const AudioCapturer *audioC
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(capturerMutex_);
     audioCapturerDebugCallbacks_[BuildObjectKey(audioCapturer)] = debugCallback;
     return true;
 }
@@ -280,7 +280,7 @@ bool AudioDebugManagerPrivate::UnregisterAudioCapturer(const AudioCapturer *audi
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(capturerMutex_);
     audioCapturerDebugCallbacks_.erase(BuildObjectKey(audioCapturer));
     return true;
 }
@@ -309,7 +309,7 @@ bool AudioDebugManagerPrivate::ShowAllAudioCapturersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> capturerKeys;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(capturerMutex_);
         for (const auto &item : audioCapturerDebugCallbacks_) {
             capturerKeys.insert(item.first);
         }
@@ -337,7 +337,7 @@ int32_t AudioDebugManagerPrivate::GetAudioLoopbackDebugInfo(AudioLoopback *audio
 
     std::shared_ptr<AudioLoopbackDebugCallback> debugCallback = nullptr;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(loopbackMutex_);
         const uintptr_t loopbackKey = BuildObjectKey(audioLoopback);
         auto callbackIter = audioLoopbackDebugCallbacks_.find(loopbackKey);
         if (callbackIter == audioLoopbackDebugCallbacks_.end() || callbackIter->second == nullptr) {
@@ -375,7 +375,7 @@ bool AudioDebugManagerPrivate::RegisterAudioLoopback(const AudioLoopback *audioL
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(loopbackMutex_);
     audioLoopbackDebugCallbacks_[BuildObjectKey(audioLoopback)] = debugCallback;
     return true;
 }
@@ -387,7 +387,7 @@ bool AudioDebugManagerPrivate::UnregisterAudioLoopback(const AudioLoopback *audi
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(loopbackMutex_);
     audioLoopbackDebugCallbacks_.erase(BuildObjectKey(audioLoopback));
     return true;
 }
@@ -416,7 +416,7 @@ bool AudioDebugManagerPrivate::ShowAllAudioLoopbacksDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> loopbackKeys;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> lock(loopbackMutex_);
         for (const auto &item : audioLoopbackDebugCallbacks_) {
             loopbackKeys.insert(item.first);
         }

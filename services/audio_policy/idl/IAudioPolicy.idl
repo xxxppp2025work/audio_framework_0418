@@ -46,7 +46,6 @@ sequenceable audio_device_info..OHOS.AudioStandard.VolumeBehavior;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneMix;
 sequenceable audio_system_manager..OHOS.AudioStandard.ActiveStreamVolumeInfo;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneVolumeConfig;
-sequenceable audio_pipe_info..OHOS.AudioStandard.AudioPipeInfo;
 sequenceable audio_debug_info..OHOS.AudioStandard.AudioDebugInfo;
 
 // ! WARNING !

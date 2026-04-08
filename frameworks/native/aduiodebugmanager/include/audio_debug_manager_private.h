@@ -22,8 +22,8 @@
 #include <string>
 
 #include "audio_debug_callback.h"
+#include "audio_debug_info.h"
 #include "audio_debug_manager.h"
-#include "audio_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -69,7 +69,9 @@ private:
     static std::string ParserAudioLoopbackDebugInfo(uintptr_t loopbackKey, const AudioLoopbackDebugInfo &debugInfo);
 
 private:
-    mutable std::mutex mutex_;
+    mutable std::mutex rendererMutex_;
+    mutable std::mutex capturerMutex_;
+    mutable std::mutex loopbackMutex_;
     std::map<uintptr_t, std::shared_ptr<AudioRendererDebugCallback>> audioRendererDebugCallbacks_;
     std::map<uintptr_t, std::shared_ptr<AudioCapturerDebugCallback>> audioCapturerDebugCallbacks_;
     std::map<uintptr_t, std::shared_ptr<AudioLoopbackDebugCallback>> audioLoopbackDebugCallbacks_;

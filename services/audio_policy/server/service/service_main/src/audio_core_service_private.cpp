@@ -1021,11 +1021,25 @@ int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioD
         audioDebugInfo.rendererInfo = streamIter->second->rendererInfo_;
         audioDebugInfo.capturerInfo = streamIter->second->capturerInfo_;
         audioDebugInfo.mainDeviceType = streamIter->second->GetMainNewDeviceType();
-        audioDebugInfo.volumeType = static_cast<AudioStreamType>(
-            VolumeUtils::GetVolumeTypeFromStreamUsage(streamIter->second->rendererInfo_.streamUsage));
     }
     audioDebugInfo.networkId = pipe->moduleInfo_.networkId;
     audioDebugInfo.macAddress = pipe->moduleInfo_.macAddress;
+
+    if (audioDebugInfo.pipeRole == PIPE_ROLE_OUTPUT) {
+        if (audioDebugInfo.volumeType == STREAM_DEFAULT) {
+            audioDebugInfo.volumeType = static_cast<AudioStreamType>(
+                VolumeUtils::GetVolumeTypeFromStreamUsage(audioDebugInfo.rendererInfo.streamUsage));
+        }
+
+        AudioVolume *audioVolume = AudioVolume::GetInstance();
+        CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_NULL_POINTER, "audioVolume is nullptr");
+
+        VolumeValues volumeValues = {};
+        audioDebugInfo.volume = audioVolume->GetVolume(audioDebugInfo.sessionId,
+            static_cast<int32_t>(audioDebugInfo.volumeType), audioDebugInfo.pipeClassName, &volumeValues);
+        audioDebugInfo.streamVolume = volumeValues.volumeStream;
+        audioDebugInfo.systemVolume = volumeValues.volumeSystem;
+    }
     return SUCCESS;
 }
 
