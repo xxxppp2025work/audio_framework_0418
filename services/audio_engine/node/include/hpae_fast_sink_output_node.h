@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <vector>
+#include <thread>
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "audio_info.h"
@@ -26,6 +27,7 @@
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "oh_audio_buffer.h"
+#include "linear_pos_time_model.h"
 
 namespace OHOS {
 namespace AudioStandard {

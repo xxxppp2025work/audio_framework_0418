@@ -23,16 +23,15 @@
 #include "hpae_format_convert.h"
 #include "hpae_node_common.h"
 #include "audio_engine_log.h"
+#include "audio_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 namespace {
     constexpr uint32_t TIME_MS_PER_SEC = 1000;
-    constexpr uint32_t FRAME_LEN_20MS = 20;
     constexpr size_t MAX_TRANS_BUFFER_SIZE = 1 * 1024 * 1024; // 1M
     constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
-    constexpr int64_t AUDIO_NS_PER_SECOND = 1000000000;
     constexpr int64_t AUDIO_NS_PER_US = 1000;
     constexpr uint32_t WAIT_GET_POS_TIMEOUT_MS = 20;
 }
@@ -496,7 +495,7 @@ bool HpaeFastSinkOutputNode::CheckIfSuspend()
         timeoutStopCount_++;
         if (timeoutStopCount_ > timeoutThdFrames_ && GetSinkState() == STREAM_MANAGER_RUNNING) {
             AUDIO_INFO_LOG("timeout stop sink");
-            RendererSinkStop();
+            RenderSinkStop();
         }
         return true;
     }
