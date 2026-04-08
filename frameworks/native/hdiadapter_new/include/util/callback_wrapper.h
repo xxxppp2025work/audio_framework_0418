@@ -67,7 +67,7 @@ public:
     void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) override;
     void OnCaptureState(bool isActive) override;
-    void OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen) override;
+    void OnCaptureCamcorderMetadata(CaptureCallbackType type, const unsigned char data[]) override;
     void OnWakeupClose(void) override;
     void OnInputPipeChange(AudioPipeChangeType changeType,
         std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) override;

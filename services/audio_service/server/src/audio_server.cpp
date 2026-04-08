@@ -2312,10 +2312,12 @@ void AudioServer::OnCaptureSourceParamChange(const std::string &networkId, const
     callback->OnAudioParameterChange(networkId, key, condition, value);
 }
 
-void AudioServer::OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen)
+void AudioServer::OnCaptureCamcorderMetadata(CaptureCallbackType type, const unsigned char data[])
 {
-    CHECK_AND_RETURN(data != nullptr && dataLen > 0);
-    AUDIO_DEBUG_LOG("OnCaptureCamcorderMetadata callback, dataLen: %{public}zu", dataLen);
+    CHECK_AND_RETURN_LOG(type == CB_CAMCORDER_METADATA,
+        "unsupported capture callback type: %{public}d", type);
+    CHECK_AND_RETURN_LOG(data != nullptr, "camcorder metadata payload is nullptr");
+    AUDIO_DEBUG_LOG("OnCaptureCamcorderMetadata callback, type: %{public}d", type);
 }
 
 void AudioServer::OnHdiRouteStateChange(const std::string &networkId, bool enable)
