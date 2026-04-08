@@ -22,6 +22,8 @@
 #include "audio_info.h"
 #include "audio_device_status.h"
 #include "audio_core_config_manager.h"
+#include "audio_select_interface_service.h"
+#include "audio_router_infra.h"
 #include "i_hpae_manager.h"
 #include "audio_volume.h"
 using namespace testing::ext;
@@ -30,6 +32,8 @@ namespace OHOS {
 namespace AudioStandard {
 bool g_hasPermission = false;
 const uint32_t TEST_SESSION_ID = 100001;
+const int32_t TEST_AUDIO_SELECT_UID = 10001;
+const uint32_t TEST_AUDIO_SELECT_STREAM_ID = 100101;
 static AudioPolicyServer* GetServerPtr()
 {
     return GetServerUtil::GetServerPtr();
@@ -556,6 +560,57 @@ HWTEST_F(AudioCoreServiceUnitTest, SetPreferredInputDeviceIfValid_005, TestSize.
     AudioCoreService audioCoreService;
 
     EXPECT_NO_THROW(audioCoreService.SetPreferredInputDeviceIfValid(streamDesc));
+}
+
+/**
+* @tc.name  : Test AudioSelectInterfaceService.
+* @tc.number: AudioSelectInterfaceService_SetInputDevice_001
+* @tc.desc  : Test SetInputDevice updates selected input device for stream.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, AudioSelectInterfaceService_SetInputDevice_001, TestSize.Level1)
+{
+    uint32_t sessionId = TEST_AUDIO_SELECT_STREAM_ID;
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    routerInfra.UpdateStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId, nullptr);
+
+    int32_t ret = AudioSelectInterfaceService::GetInstance().SetInputDevice(DEVICE_TYPE_MIC, sessionId,
+        TEST_AUDIO_SELECT_UID);
+    EXPECT_EQ(ret, SUCCESS);
+
+    auto selectedDevice = routerInfra.GetStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId);
+    ASSERT_NE(selectedDevice, nullptr);
+    EXPECT_EQ(selectedDevice->deviceType_, DEVICE_TYPE_MIC);
+
+    routerInfra.UpdateStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId, nullptr);
+}
+
+/**
+* @tc.name  : Test AudioSelectInterfaceService.
+* @tc.number: AudioSelectInterfaceService_SetPreferredInputDeviceIfValid_001
+* @tc.desc  : Test SetPreferredInputDeviceIfValid updates selected input device for stream.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, AudioSelectInterfaceService_SetPreferredInputDeviceIfValid_001, TestSize.Level1)
+{
+    GetPermission();
+    uint32_t sessionId = TEST_AUDIO_SELECT_STREAM_ID + 1;
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    routerInfra.UpdateStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = sessionId;
+    streamDesc->appInfo_.appUid = TEST_AUDIO_SELECT_UID;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->preferredInputDevice.deviceRole_ = INPUT_DEVICE;
+    streamDesc->preferredInputDevice.networkId_ = LOCAL_NETWORK_ID;
+
+    AudioSelectInterfaceService::GetInstance().SetPreferredInputDeviceIfValid(streamDesc);
+
+    auto selectedDevice = routerInfra.GetStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId);
+    ASSERT_NE(selectedDevice, nullptr);
+    EXPECT_EQ(selectedDevice->deviceType_, DEVICE_TYPE_MIC);
+
+    routerInfra.UpdateStreamSelectDevice(TEST_AUDIO_SELECT_UID, sessionId, nullptr);
 }
 
 /**
@@ -6838,9 +6893,9 @@ HWTEST_F(AudioCoreServiceUnitTest, ReloadNormalSource_007, TestSize.Level4)
 }
 
 /**
-* @tc.name  : Test HasNormalTypeCapturerSession.
-* @tc.number: HasNormalTypeCapturerSession_001
-* @tc.desc  : Test HasNormalTypeCapturerSession - empty pipeList returns false.
+* @tc.name  : Test ReleaseClient.
+* @tc.number: ReleaseClient_001
+* @tc.desc  : Test ReleaseClient - Verify switch stream behavior for both true/false needRemoveFromMap.
 */
 HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Level1)
 {
@@ -6848,9 +6903,109 @@ HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Le
     auto coreService = GetServerPtr()->coreService_;
     ASSERT_NE(coreService, nullptr);
 
-    std::vector<std::shared_ptr<AudioPipeInfo>> emptyPipeList;
-    bool result = coreService->HasNormalTypeCapturerSession(emptyPipeList);
-    EXPECT_EQ(result, false);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
+    streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
+    streamDesc->streamInfo_.channels = AudioChannel::MONO;
+    streamDesc->streamInfo_.encoding = AudioEncodingType::ENCODING_PCM;
+    streamDesc->streamInfo_.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->callerUid_ = getuid();
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    deviceDesc->networkId_ = LOCAL_NETWORK_ID;
+    deviceDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    deviceDesc->macAddress_ = "00:00:00:00:00:00";
+    streamDesc->newDeviceDescs_.clear();
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    uint32_t flag = AUDIO_OUTPUT_FLAG_NORMAL;
+    uint32_t originalSessionId = 0;
+    std::string networkId = LOCAL_NETWORK_ID;
+
+    streamDesc->createTimeStamp_ = ClockTime::GetCurNano();
+    auto result = GetServerPtr()->eventEntry_->CreateRendererClient(streamDesc, flag, originalSessionId, networkId);
+    EXPECT_EQ(result, SUCCESS);
+    pipeManager->AddSingleSwitchStream(originalSessionId, streamDesc);
+    EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId));
+    result = GetServerPtr()->coreService_->ReleaseClient(originalSessionId, SESSION_OP_MSG_DEFAULT, true);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_FALSE(pipeManager->IsSwitchStreamExist(originalSessionId));
+
+    originalSessionId = 0;
+    streamDesc->createTimeStamp_ = ClockTime::GetCurNano();
+    result = GetServerPtr()->eventEntry_->CreateRendererClient(streamDesc, flag, originalSessionId, networkId);
+    EXPECT_EQ(result, SUCCESS);
+    pipeManager->AddSingleSwitchStream(originalSessionId, streamDesc);
+    EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId));
+    result = GetServerPtr()->coreService_->ReleaseClient(originalSessionId, SESSION_OP_MSG_DEFAULT, false);
+    EXPECT_EQ(result, SUCCESS);
+    EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId));
+    pipeManager->RemoveSwitchStream(originalSessionId);
+}
+
+/**	 
+* @tc.name  : Test ReleaseClient.	 
+* @tc.number: ReleaseClient_002	 
+* @tc.desc  : Test ReleaseClient - When needRemoveFromMap is false, RemoveSwitchStream should not be called.	 
+*/	 
+HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_002, TestSize.Level1)	 
+{	 
+	auto pipeManager = AudioPipeManager::GetPipeManager();	 
+	pipeManager->curPipeList_.clear();	 
+
+	std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();	 
+	streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;	 
+	streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000; 
+	streamDesc->streamInfo_.channels = AudioChannel::MONO; 
+	streamDesc->streamInfo_.encoding = AudioEncodingType::ENCODING_PCM; 
+	streamDesc->streamInfo_.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO; 
+	streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA; 
+	streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;	 
+	streamDesc->createTimeStamp_ = ClockTime::GetCurNano();	 
+	streamDesc->callerUid_ = getuid(); 
+
+
+	uint32_t flag = AUDIO_OUTPUT_FLAG_NORMAL;	 
+	uint32_t originalSessionId = 0;	 
+	std::string networkId = LOCAL_NETWORK_ID;	 
+
+
+	std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>(); 
+	deviceDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP; 
+	deviceDesc->networkId_ = LOCAL_NETWORK_ID; 
+	deviceDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE; 
+	deviceDesc->macAddress_ = "00:00:00:00:00:00"; 
+	streamDesc->newDeviceDescs_.clear(); 
+	streamDesc->newDeviceDescs_.push_back(deviceDesc); 
+
+	auto result = GetServerPtr()->eventEntry_->CreateRendererClient(streamDesc, flag, originalSessionId, networkId); 
+	EXPECT_EQ(result, SUCCESS); 
+
+	pipeManager->AddSingleSwitchStream(originalSessionId, streamDesc); 
+	EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId)); 
+	result = GetServerPtr()->coreService_->ReleaseClient(originalSessionId, SESSION_OP_MSG_DEFAULT, false); 
+	EXPECT_EQ(result, SUCCESS); 
+	EXPECT_TRUE(pipeManager->IsSwitchStreamExist(originalSessionId)); 
+	pipeManager->RemoveSwitchStream(originalSessionId); 
+}	 
+
+/**
+* @tc.name  : Test HasNormalTypeCapturerSession.
+* @tc.number: HasNormalTypeCapturerSession_001
+* @tc.desc  : Test HasNormalTypeCapturerSession - empty pipeList returns false.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Level1)
+{
+	AUDIO_INFO_LOG("AudioCoreServiceUnitTest HasNormalTypeCapturerSession_001 start");
+	auto coreService = GetServerPtr()->coreService_;
+	ASSERT_NE(coreService, nullptr);
+
+	std::vector<std::shared_ptr<AudioPipeInfo>> emptyPipeList;
+	bool result = coreService->HasNormalTypeCapturerSession(emptyPipeList);
+	EXPECT_EQ(result, false);
 }
 
 /**
@@ -6860,19 +7015,17 @@ HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Le
 */
 HWTEST_F(AudioCoreServiceUnitTest, OnCapturerSessionRemoved_002, TestSize.Level1)
 {
-    AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_002 start");
-    auto coreService = GetServerPtr()->coreService_;
-    ASSERT_NE(coreService, nullptr);
+	AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_002 start");
+	auto coreService = GetServerPtr()->coreService_;
+	ASSERT_NE(coreService, nullptr);
 
-    uint64_t sessionId = 500001;
-    coreService->sessionWithInputPipeRouteFlag_[sessionId] = AUDIO_INPUT_FLAG_NORMAL;
-
-    coreService->OnCapturerSessionRemoved(sessionId);
-    EXPECT_EQ(coreService->sessionWithInputPipeRouteFlag_.count(sessionId), 0);
-
-    coreService->sessionSourceTypeMap_.clear();
-    coreService->capturerSessionIdisRemovedSet_.clear();
-    coreService->sessionWithInputPipeRouteFlag_.clear();
+	uint64_t sessionId = 500001;
+	coreService->sessionWithInputPipeRouteFlag_[sessionId] = AUDIO_INPUT_FLAG_NORMAL;
+	coreService->OnCapturerSessionRemoved(sessionId);
+	EXPECT_EQ(coreService->sessionWithInputPipeRouteFlag_.count(sessionId), 0);
+	coreService->sessionSourceTypeMap_.clear();
+	coreService->capturerSessionIdisRemovedSet_.clear();
+	coreService->sessionWithInputPipeRouteFlag_.clear();
 }
 
 /**
