@@ -62,6 +62,7 @@ const int32_t SIGNAL_DATA_SIZE = 96;
 const size_t TIME_TEXT_LENGTH = 32;
 const size_t DATE_LENGTH = 17;
 static uint32_t g_sessionToMock = 0;
+constexpr int32_t UID_MEDIA = 1013;
 constexpr int32_t UID_AUDIO = 1041;
 constexpr int32_t UID_AUDIO_BROKER = 5557;
 constexpr int32_t UID_MSDP_SA = 6699;
@@ -172,6 +173,8 @@ static const std::unordered_map<DeviceType, std::string> DEVICE_TYPE_NAME_MAP = 
     {DEVICE_TYPE_REMOTE_CAST, "REMOTE_CAST"},
     {DEVICE_TYPE_HEARING_AID, "HEARING_AID"},
     {DEVICE_TYPE_BT_SPP, "BT_SPP"},
+    {DEVICE_TYPE_LINE_DIGITAL, "LINE_DIGITAL"},
+    {DEVICE_TYPE_WIRED_MICIN, "WIRED_MICIN"},
 };
 
 static const std::set<SourceType> BACKGROUND_SOURCE_TYPE = {
@@ -527,6 +530,27 @@ bool PermissionUtil::VerifySelfPermission()
 
     AUDIO_ERR_LOG("Check self app permission reject");
     return false;
+}
+
+bool PermissionUtil::VerifyBluetoothPermission()
+{
+    uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
+    if (callingUid == UID_MEDIA || callingUid == BOOTUP_MUSIC_UID) {
+        // bootup use media kit
+        return false;
+    }
+#ifdef AUDIO_BUILD_VARIANT_ROOT
+    // root user case for auto test
+    if (callingUid == ROOT_UID) {
+        return true;
+    }
+#endif
+    uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
+
+    int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, "ohos.permission.USE_BLUETOOTH");
+    CHECK_AND_RETURN_RET(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED, false);
+
+    return true;
 }
 
 bool PermissionUtil::VerifySystemPermission()
@@ -1866,11 +1890,12 @@ std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::defaultVolumeM
     {STREAM_VOICE_CALL_ASSISTANT, STREAM_VOICE_CALL_ASSISTANT},
 
     {STREAM_RING, STREAM_RING},
-    {STREAM_SYSTEM, STREAM_RING},
-    {STREAM_NOTIFICATION, STREAM_RING},
-    {STREAM_SYSTEM_ENFORCED, STREAM_RING},
-    {STREAM_DTMF, STREAM_RING},
     {STREAM_VOICE_RING, STREAM_RING},
+
+    {STREAM_SYSTEM, STREAM_NOTIFICATION},
+    {STREAM_NOTIFICATION, STREAM_NOTIFICATION},
+    {STREAM_SYSTEM_ENFORCED, STREAM_NOTIFICATION},
+    {STREAM_DTMF, STREAM_NOTIFICATION},
 
     {STREAM_MUSIC, STREAM_MUSIC},
     {STREAM_MEDIA, STREAM_MUSIC},
@@ -1939,11 +1964,12 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
         STREAM_USAGE_VOICE_CALL_ASSISTANT}},
     {STREAM_RING, {
         STREAM_USAGE_RINGTONE,
+        STREAM_USAGE_VOICE_RINGTONE}},
+    {STREAM_NOTIFICATION, {
         STREAM_USAGE_SYSTEM,
         STREAM_USAGE_NOTIFICATION,
         STREAM_USAGE_ENFORCED_TONE,
-        STREAM_USAGE_DTMF,
-        STREAM_USAGE_VOICE_RINGTONE}},
+        STREAM_USAGE_DTMF}},
 #ifdef FEATURE_AUDIO_ZONE
     {STREAM_MUSIC, {
         STREAM_USAGE_UNKNOWN,
@@ -2148,6 +2174,7 @@ AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsag
 
 std::map<AudioVolumeType, std::vector<StreamUsage>> VolumeUtils::streamToStreamUsageMap_ = {
     {STREAM_RING, {STREAM_USAGE_VOICE_RINGTONE}},
+    {STREAM_NOTIFICATION, {STREAM_USAGE_NOTIFICATION}},
     {STREAM_VOICE_CALL, {STREAM_USAGE_VOICE_MODEM_COMMUNICATION, STREAM_USAGE_VOICE_COMMUNICATION}},
     {STREAM_VOICE_ASSISTANT, {STREAM_USAGE_VOICE_ASSISTANT}},
     {STREAM_ALARM, {STREAM_USAGE_ALARM}},

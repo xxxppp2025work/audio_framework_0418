@@ -86,6 +86,8 @@
     *GetModuleInfo*;
     *SetEndpointMuteForSwitchDevice*;
     *RequestUserPrivacyAuthority*;
+    *ReportPlaybackCaptureUserChoice*;
+    *CheckInnerCapVoIP*;
   local:
     *;
 };

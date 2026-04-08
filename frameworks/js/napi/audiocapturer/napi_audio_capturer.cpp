@@ -1056,7 +1056,7 @@ napi_value NapiAudioCapturer::SetMuteHint(napi_env env, napi_callback_info info)
             "AudioCapturer state is error.");
         CHECK_AND_RETURN_LOG(napiAudioCapturer->audioCapturer_ != nullptr, "audioCapturer_ is nullptr");
         context->intValue = napiAudioCapturer->audioCapturer_->SetMuteHint(context->muteHint);
-        if (context->intValue == ERROR_ILLEGAL_STATE) {
+        if (context->intValue == ERROR_ILLEGAL_STATE || context->intValue == ERR_ILLEGAL_STATE) {
             context->SignError(NAPI_ERR_ILLEGAL_STATE);
             return;
         }
@@ -1617,7 +1617,7 @@ napi_value NapiAudioCapturer::SetIndependentAudioSessionStrategy(napi_env env, n
         "param2 verification failed: behavior wrong value"),
         "valueType invalid");
     CHECK_AND_RETURN_RET_LOG(
-        behavior < (static_cast<uint32_t>(AudioSessionBehaviorFlags::MUTE_WHEN_INTERRUPTED) << 1),
+        (behavior & ~static_cast<uint32_t>(AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "Parameter verification failed. behavior param is out of range"), "invaild behavior param");
 

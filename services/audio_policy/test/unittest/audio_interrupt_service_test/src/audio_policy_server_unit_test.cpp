@@ -28,6 +28,7 @@
 #include "token_setproc.h"
 #include "audio_bundle_manager.h"
 #include "audio_zone_info.h"
+#include "audio_unit_test.h"
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
 #include "input_manager.h"
@@ -2929,9 +2930,16 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_148, TestSize.Level1)
     ret = server->SetSystemVolumeLevelLegacy(AudioStreamType::STREAM_MUSIC, volumeLevel);
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+    volumeLevel = 6;
+    ret = server->SetSystemVolumeLevelLegacy(AudioStreamType::STREAM_MUSIC, volumeLevel);
+    EXPECT_EQ(ret, SUCCESS);
+    MockNative::Resume();
+
     volumeLevel = server->audioVolumeManager_.GetMinVolumeLevel(AudioStreamType::STREAM_RING);
     ret = server->SetSystemVolumeLevelLegacy(AudioStreamType::STREAM_RING, volumeLevel);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
 }
 
 #ifdef TEMP_DISABLE
@@ -3593,48 +3601,6 @@ HWTEST(AudioPolicyUnitTest, GetBundleNameFromUidandGetBundleInfoFromUid_001, Tes
     bundleInfo = AudioBundleManager::GetBundleInfoFromUid(666);
     callerName = AudioBundleManager::GetBundleNameFromUid(666);
     EXPECT_EQ(callerName, "");
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_001
-* @tc.desc  : VerifyBluetoothPermission for UID_BOOTUP_MUSIC
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_001, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_BOOTUP_MUSIC = 1003;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_BOOTUP_MUSIC));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_002
-* @tc.desc  : VerifyBluetoothPermission for UID_MEDIA
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_002, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MEDIA = 1013;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MEDIA));
-}
-
-/**
-* @tc.name  : Test VerifyBluetoothPermission.
-* @tc.number: VerifyBluetoothPermission_003
-* @tc.desc  : VerifyBluetoothPermission for UID_MCU
-*/
-HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_003, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    constexpr int32_t UID_MCU = 7500;
-    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MCU));
 }
 
 /**

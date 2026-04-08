@@ -18,6 +18,16 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 
 const TAG = "[AudioStreamManagerJsTest]";
 
+function isPCDevice() {
+  try {
+    let deviceInfo = requireNapi('deviceInfo');
+    return deviceInfo.deviceType === 'pc' || deviceInfo.deviceType === '2in1';
+  } catch (e) {
+    console.info(`${TAG} isPCDevice: deviceInfo not available, treating as non-PC device`);
+    return false;
+  }
+}
+
 describe("AudioStreamManagerJsTest", function () {
   const ERROR_INPUT_INVALID = '401';
   const ERROR_INVALID_PARAM = '6800101';
@@ -509,6 +519,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("getSupportedAudioEffectProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} getSupportedAudioEffectProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEffectArray = audioStreamManager.getSupportedAudioEffectProperty();
@@ -534,6 +549,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("getAudioEffectProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} getAudioEffectProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEffectArray = audioStreamManager.getAudioEffectProperty();
@@ -562,6 +582,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("getSupportedAudioEnhanceProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} getSupportedAudioEnhanceProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEnhanceArray = audioStreamManager.getSupportedAudioEnhanceProperty();
@@ -587,6 +612,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("getAudioEnhanceProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} getAudioEnhanceProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEnhanceArray = audioStreamManager.getAudioEnhanceProperty();
@@ -615,6 +645,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("setAudioEffectProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} setAudioEffectProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEffectArray = audioStreamManager.getAudioEffectProperty();
@@ -725,6 +760,11 @@ describe("AudioStreamManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("setAudioEnhanceProperty001", 0, async function (done) {
+    if (!isPCDevice()) {
+      console.info(`${TAG} setAudioEnhanceProperty001 is not supported on non-PC device`);
+      done();
+      return;
+    }
     try {
       let audioStreamManager = audio.getAudioManager().getStreamManager();
       let audioEnhanceArray = audioStreamManager.getAudioEnhanceProperty();
@@ -1555,103 +1595,6 @@ describe("AudioStreamManagerJsTest", function () {
       expect(e.code).assertEqual(ERROR_INVALID_PARAM);
       done();
       return;
-    }
-  });
-
-  /*
-   * @tc.name:audioCapturerReadMicInData001
-   * @tc.desc:Verify onReadMicInData/offReadMicInData can register and unregister callback
-   * @tc.type: FUNC
-   */
-  it("audioCapturerReadMicInData001", 0, async function (done) {
-    let audioCapturer = null;
-    const readMicInDataCallback = (data) => {
-      console.info(`${TAG} audioCapturerReadMicInData001 callback: ${JSON.stringify(data)}`);
-    };
-
-    try {
-      audioCapturer = await audio.createAudioCapturer(getCapturerOptionsForReadMicInData());
-      expect(typeof audioCapturer.onReadMicInData).assertEqual("function");
-      expect(typeof audioCapturer.offReadMicInData).assertEqual("function");
-
-      audioCapturer.onReadMicInData(readMicInDataCallback);
-      audioCapturer.offReadMicInData(readMicInDataCallback);
-      expect(true).assertTrue();
-    } catch (e) {
-      console.error(`${TAG} audioCapturerReadMicInData001 ERROR: ${e.message}`);
-      expect().assertFail();
-    } finally {
-      if (audioCapturer !== null) {
-        try {
-          await audioCapturer.release();
-        } catch (releaseError) {
-          console.error(`${TAG} audioCapturerReadMicInData001 release ERROR: ${releaseError.message}`);
-        }
-      }
-      done();
-    }
-  });
-
-  /*
-   * @tc.name:audioCapturerReadMicInData002
-   * @tc.desc:Verify onReadMicInData rejects invalid callback type
-   * @tc.type: FUNC
-   */
-  it("audioCapturerReadMicInData002", 0, async function (done) {
-    let audioCapturer = null;
-
-    try {
-      audioCapturer = await audio.createAudioCapturer(getCapturerOptionsForReadMicInData());
-      audioCapturer.onReadMicInData(1);
-      expect(false).assertTrue();
-    } catch (e) {
-      console.info(`${TAG} audioCapturerReadMicInData002 PASS: ${e.message}`);
-      expect(e.code).assertEqual(ERROR_INPUT_INVALID);
-    } finally {
-      if (audioCapturer !== null) {
-        try {
-          await audioCapturer.release();
-        } catch (releaseError) {
-          console.error(`${TAG} audioCapturerReadMicInData002 release ERROR: ${releaseError.message}`);
-        }
-      }
-      done();
-    }
-  });
-
-  /*
-   * @tc.name:audioCapturerReadMicInData003
-   * @tc.desc:Verify readData and readMicInData can both be registered and removed
-   * @tc.type: FUNC
-   */
-  it("audioCapturerReadMicInData003", 0, async function (done) {
-    let audioCapturer = null;
-    const readDataCallback = (data) => {
-      console.info(`${TAG} audioCapturerReadMicInData003 readData callback`);
-    };
-    const readMicInDataCallback = (data) => {
-      console.info(`${TAG} audioCapturerReadMicInData003 readMicInData callback`);
-    };
-
-    try {
-      audioCapturer = await audio.createAudioCapturer(getCapturerOptionsForReadMicInData());
-      audioCapturer.on('readData', readDataCallback);
-      audioCapturer.on('readMicInData', readMicInDataCallback);
-      audioCapturer.off('readMicInData', readMicInDataCallback);
-      audioCapturer.off('readData', readDataCallback);
-      expect(true).assertTrue();
-    } catch (e) {
-      console.error(`${TAG} audioCapturerReadMicInData003 ERROR: ${e.message}`);
-      expect().assertFail();
-    } finally {
-      if (audioCapturer !== null) {
-        try {
-          await audioCapturer.release();
-        } catch (releaseError) {
-          console.error(`${TAG} audioCapturerReadMicInData003 release ERROR: ${releaseError.message}`);
-        }
-      }
-      done();
     }
   });
 })

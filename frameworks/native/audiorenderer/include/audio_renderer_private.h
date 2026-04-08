@@ -33,7 +33,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-constexpr uint32_t INVALID_SESSION_ID = static_cast<uint32_t>(-1);
 class RendererPolicyServiceDiedCallback;
 class OutputDeviceChangeWithInfoCallbackImpl;
 class FormatUnsupportedErrorCallbackImpl;
@@ -177,6 +176,7 @@ public:
     int32_t SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
     bool IsRendererFlagsSupportStatic(const int32_t rendererFlags);
     int32_t SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior) override;
+    int32_t SetMainUseArk(bool isMainUseArk) override;
 
     static inline AudioStreamParams ConvertToAudioStreamParams(const AudioRendererParams params)
     {
@@ -287,7 +287,7 @@ private:
     AppInfo appInfo_ = {};
     AudioInterrupt audioInterrupt_ = {STREAM_USAGE_UNKNOWN, CONTENT_TYPE_UNKNOWN,
         {AudioStreamType::STREAM_DEFAULT, SourceType::SOURCE_TYPE_INVALID, true}, 0};
-    uint32_t sessionID_ = INVALID_SESSION_ID;
+    uint32_t sessionID_ = INVALID_STREAM_ID;
     std::shared_ptr<AudioRendererProxyObj> rendererProxyObj_;
     FILE *dumpFile_ = nullptr;
     std::shared_ptr<AudioRendererErrorCallback> audioRendererErrorCallback_ = nullptr;
@@ -332,6 +332,7 @@ private:
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
     std::atomic<int32_t> audioInterruptState_ = INVALID;
+    bool isFirstSetMainUseArk_ = true;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {
@@ -357,7 +358,7 @@ private:
     AudioInterrupt audioInterrupt_ {};
     bool isForcePaused_ = false;
     bool isForceDucked_ = false;
-    uint32_t sessionID_ = INVALID_SESSION_ID;
+    uint32_t sessionID_ = INVALID_STREAM_ID;
     std::mutex mutex_;
     bool switching_ = false;
     std::condition_variable switchStreamCv_;

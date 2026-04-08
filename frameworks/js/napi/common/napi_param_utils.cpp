@@ -56,6 +56,7 @@ const std::vector<DeviceType> DEVICE_TYPE_SET = {
     DEVICE_TYPE_ACCESSORY,
     DEVICE_TYPE_NEARLINK,
     DEVICE_TYPE_HEARING_AID,
+    DEVICE_TYPE_WIRED_MICIN,
     DEVICE_TYPE_DEFAULT
 };
 
@@ -954,6 +955,7 @@ napi_status NapiParamUtils::SetValueVolumeEvent(const napi_env& env, const Volum
     SetValueInt32(env, "volumeMode",
         NapiAudioEnum::GetJsAudioVolumeMode(static_cast<AudioVolumeMode>(volumeEvent.volumeMode)), result);
     SetValueInt32(env, "percentage", static_cast<int32_t>(volumeEvent.volumeDegree), result);
+    SetValueInt32(env, "appUid", volumeEvent.appUid, result);
     return napi_ok;
 }
 

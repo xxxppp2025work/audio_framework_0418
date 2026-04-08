@@ -462,7 +462,7 @@ public:
     AudioSamplingRate samplingRate;
     AudioEncodingType encoding = AudioEncodingType::ENCODING_PCM;
     AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
-    AudioChannel channels;
+    AudioChannel channels = AudioChannel::CHANNEL_UNKNOW;
     AudioChannelLayout channelLayout  = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
     // Add customSampleRate Init Value 0
     uint32_t customSampleRate = 0;
@@ -523,6 +523,7 @@ struct AudioStreamData {
 struct AudioCallBackStreamInfo {
     uint64_t framePosition = 0;
     uint64_t hdiFramePosition = 0;
+    uint64_t rewindTime = 0;
     uint64_t framesWritten = 0;
     std::vector<uint64_t> timestamp = {Timestamp::Timestampbase::BASESIZE, 0};
     uint64_t latency = 0;

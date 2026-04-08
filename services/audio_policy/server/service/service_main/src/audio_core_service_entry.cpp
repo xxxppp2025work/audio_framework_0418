@@ -137,6 +137,8 @@ int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t sessionId,
             return coreService_->StartClient(sessionId);
         case SESSION_OPERATION_PAUSE:
             return coreService_->PauseClient(sessionId);
+        case SESSION_OPERATION_STANDBY:
+            return coreService_->StandbyClient(sessionId);
         case SESSION_OPERATION_STOP:
             return coreService_->StopClient(sessionId);
         case SESSION_OPERATION_RELEASE:
@@ -195,6 +197,13 @@ int32_t AudioCoreService::EventEntry::SetOffloadAllowedForUid(uint32_t uid, bool
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
     return coreService_->SetOffloadAllowedForUid(uid, allowed);
+}
+
+int32_t AudioCoreService::EventEntry::SetSplitModeReady()
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    return coreService_->SetSplitModeReady();
 }
 
 int32_t AudioCoreService::EventEntry::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
@@ -303,6 +312,12 @@ void AudioCoreService::EventEntry::OnConnectFailed(AudioDeviceDescriptor &desc)
     coreService_->OnConnectFailed(desc);
 }
 
+void AudioCoreService::EventEntry::OnVehiclePriorityChanged(bool enable)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    coreService_->OnVehiclePriorityChanged(enable);
+}
+
 int32_t AudioCoreService::EventEntry::SetAudioScene(AudioScene audioScene, const int32_t uid, const int32_t pid)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
@@ -329,12 +344,11 @@ int32_t AudioCoreService::EventEntry::SetDeviceActive(InternalDeviceType deviceT
     return coreService_->SetDeviceActive(deviceType, active, uid);
 }
 
-int32_t AudioCoreService::EventEntry::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
-    const SourceType sourceType, bool isRunning)
+int32_t AudioCoreService::EventEntry::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID, int32_t uid)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     AUDIO_INFO_LOG("withlock");
-    return coreService_->SetInputDevice(deviceType, sessionID, sourceType, isRunning);
+    return coreService_->SetInputDevice(deviceType, sessionID, uid);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::EventEntry::GetPreferredOutputDeviceDescriptors(
@@ -462,6 +476,13 @@ int32_t AudioCoreService::EventEntry::SelectOutputDevice(sptr<AudioRendererFilte
     }
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     return coreService_->SelectOutputDevice(audioRendererFilter, selectedDesc, audioDeviceSelectMode);
+}
+
+int32_t AudioCoreService::EventEntry::SetMediaOutputDeviceByUid(DeviceType deviceType, const int32_t uid)
+{
+    Trace trace("KeyAction AudioCoreService::SetMediaOutputDeviceByUid");
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    return coreService_->SetMediaOutputDeviceByUid(deviceType, uid);
 }
 
 int32_t AudioCoreService::EventEntry::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
