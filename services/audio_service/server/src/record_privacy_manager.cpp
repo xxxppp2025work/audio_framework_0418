@@ -20,7 +20,7 @@
  
 #include "audio_service_log.h"
 #include "audio_utils.h"
-#include "audio_privacy_manager_client.h"
+#include "audio_privacy_manager_in_server.h"
  
 namespace OHOS {
 namespace AudioStandard {
@@ -56,12 +56,12 @@ RecordPrivacyManager &RecordPrivacyManager::GetInstance()
  
 bool RecordPrivacyManager::StartUsingMicrophone(uint32_t targetTokenId) const
 {
-    return AudioPrivacyManagerClient::GetInstance().StartUsingMicrophone(targetTokenId);
+    return AudioPrivacyManagerInServer::GetInstance().StartUsingMicrophone(targetTokenId);
 }
 
 bool RecordPrivacyManager::StopUsingMicrophone(uint32_t targetTokenId) const
 {
-    return AudioPrivacyManagerClient::GetInstance().StopUsingMicrophone(targetTokenId);
+    return AudioPrivacyManagerInServer::GetInstance().StopUsingMicrophone(targetTokenId);
 }
 
 bool RecordPrivacyManager::NotifyPrivacyStart(uint32_t targetTokenId, uint32_t sessionId)
