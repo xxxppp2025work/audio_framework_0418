@@ -13,20 +13,31 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_DEBUG_CLIENT_H
-#define AUDIO_DEBUG_CLIENT_H
+#ifndef AUDIO_DEBUG_CALLBACK_H
+#define AUDIO_DEBUG_CALLBACK_H
 
-#include <string>
-#include <vector>
+#include "audio_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
+class AudioRendererDebugCallback {
+public:
+    virtual ~AudioRendererDebugCallback() = default;
+    virtual int32_t GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) = 0;
+};
 
-std::vector<std::string> SplitCommandLine(const std::string &line);
-void PrintHelp(const std::string &topic = "");
-bool HandleCommand(const std::string &line, bool &exitRequested);
+class AudioCapturerDebugCallback {
+public:
+    virtual ~AudioCapturerDebugCallback() = default;
+    virtual int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) = 0;
+};
 
+class AudioLoopbackDebugCallback {
+public:
+    virtual ~AudioLoopbackDebugCallback() = default;
+    virtual int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) = 0;
+};
 } // namespace AudioStandard
 } // namespace OHOS
 
-#endif // AUDIO_DEBUG_CLIENT_H
+#endif // AUDIO_DEBUG_CALLBACK_H

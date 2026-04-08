@@ -790,65 +790,35 @@ float RendererInClientInner::GetSpeed()
 int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
 {
     debugInfo = AudioDebugInfo();
-    AudioRendererDebugInfo &rendererDebugInfo = debugInfo.rendererDebugInfo;
 
-    if (GetAudioSessionID(rendererDebugInfo.sessionId) != SUCCESS) {
+    uint32_t sessionId = UINT32_MAX;
+    if (GetAudioSessionID(sessionId) != SUCCESS) {
         AUDIO_WARNING_LOG("GetAudioSessionID failed");
     }
 
     AudioStreamParams streamInfo;
-    if (GetAudioStreamInfo(streamInfo) == SUCCESS) {
-        rendererDebugInfo.samplingRate = static_cast<int32_t>(streamInfo.samplingRate);
-        rendererDebugInfo.channels = static_cast<AudioChannel>(streamInfo.channels);
-        rendererDebugInfo.bitWidth = static_cast<int32_t>(
-            GetAudioFormatSize(static_cast<AudioSampleFormat>(streamInfo.format)) * 8);
-        rendererDebugInfo.encoding = static_cast<AudioEncodingType>(streamInfo.encoding);
-    }
+    (void)GetAudioStreamInfo(streamInfo);
 
     AudioRendererInfo rendererInfo;
     GetRendererInfo(rendererInfo);
-    rendererDebugInfo.streamUsage = rendererInfo.streamUsage;
-    rendererDebugInfo.rendererFlags = rendererInfo.rendererFlags;
-    rendererDebugInfo.speed = GetSpeed();
 
-    rendererDebugInfo.streamVolumeDb = clientVolume_;
-    rendererDebugInfo.volumeType = static_cast<AudioStreamType>(
-        VolumeUtils::GetVolumeTypeFromStreamUsage(rendererInfo.streamUsage));
+    auto fillClientDebugInfo = [&debugInfo, &sessionId, &rendererInfo, &streamInfo, this]() {
+        debugInfo.sessionId = sessionId;
+        debugInfo.rendererInfo = rendererInfo;
+        debugInfo.streamParams = streamInfo;
+        debugInfo.speed = GetSpeed();
+        debugInfo.pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
+        debugInfo.effectMode = static_cast<AudioEffectMode>(rendererInfo.effectMode);
+    };
+    fillClientDebugInfo();
 
-    AudioPipeDebugInfo pipeDebugInfo;
-    int32_t ret = AudioPolicyManager::GetInstance().GetPipeDebugInfoBySessionId(rendererDebugInfo.sessionId,
-        pipeDebugInfo);
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioDebugInfo(sessionId, debugInfo);
     if (ret != SUCCESS) {
-        AUDIO_WARNING_LOG("GetPipeDebugInfoBySessionId failed, sessionId:%{public}u, ret:%{public}d",
-            rendererDebugInfo.sessionId, ret);
-    } else {
-        rendererDebugInfo.pipeId = pipeDebugInfo.id_;
-        rendererDebugInfo.paIndex = pipeDebugInfo.paIndex_;
-        rendererDebugInfo.pipeRole = pipeDebugInfo.pipeRole_;
-        rendererDebugInfo.pipeName = pipeDebugInfo.name_;
-        rendererDebugInfo.routeFlag = pipeDebugInfo.routeFlag_;
-        rendererDebugInfo.adapterName = pipeDebugInfo.adapterName_;
-        rendererDebugInfo.moduleName = pipeDebugInfo.moduleName_;
-        rendererDebugInfo.pipeFormat = pipeDebugInfo.pipeFormat_;
-        rendererDebugInfo.pipeRate = pipeDebugInfo.pipeRate_;
-        rendererDebugInfo.pipeChannels = pipeDebugInfo.pipeChannels_;
-        rendererDebugInfo.pipeChannelLayout = pipeDebugInfo.pipeChannelLayout_;
-        rendererDebugInfo.pipeDeviceType = pipeDebugInfo.pipeDeviceType_;
-        rendererDebugInfo.mainDeviceType = pipeDebugInfo.mainDeviceType_;
-        rendererDebugInfo.networkId = pipeDebugInfo.networkId_;
-        rendererDebugInfo.macAddress = pipeDebugInfo.macAddress_;
+        AUDIO_WARNING_LOG("GetAudioDebugInfo failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+        return SUCCESS;
     }
 
-    int32_t volumeLevel = AudioPolicyManager::GetInstance().GetVolumeLevelByUsage(rendererInfo.streamUsage);
-    if (volumeLevel >= 0) {
-        DeviceType volumeDeviceType = rendererDebugInfo.mainDeviceType;
-        if (volumeDeviceType == DEVICE_TYPE_NONE) {
-            volumeDeviceType = AudioPolicyManager::GetInstance().GetActiveOutputDevice();
-        }
-        rendererDebugInfo.combinedVolumeDb = AudioPolicyManager::GetInstance().GetVolumeInDbByStream(
-            rendererInfo.streamUsage, volumeLevel, volumeDeviceType);
-    }
-
+    fillClientDebugInfo();
     return SUCCESS;
 }
 

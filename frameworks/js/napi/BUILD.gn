@@ -37,7 +37,7 @@ ohos_shared_library("audio") {
     "audiomanager",
     "audiomanager/callback",
     "asrcontroller",
-    "../../native/aduiodebugmanager/include",
+    "../../../interfaces/inner_api/native/audiodebugmanager/include",
   ]
 
   if (audio_framework_feature_new_napi) {

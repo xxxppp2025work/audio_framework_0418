@@ -33,7 +33,6 @@
 #include <audio_session_info.h>
 #include <audio_stream_info.h>
 #include <audio_asr.h>
-#include "audio_debug_info.h"
 #include "audio_shared_memory.h"
 #include "audio_pipe_types.h"
 

@@ -22,6 +22,24 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace {
+class AudioCapturerDebugCallbackMock : public AudioCapturerDebugCallback {
+public:
+    int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) override
+    {
+        (void)debugInfo;
+        return SUCCESS;
+    }
+};
+
+class AudioLoopbackDebugCallbackMock : public AudioLoopbackDebugCallback {
+public:
+    int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) override
+    {
+        (void)debugInfo;
+        return SUCCESS;
+    }
+};
+
 void FuzzAudioDebugManager(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size == 0) {
@@ -44,17 +62,17 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
             (void)manager.ShowAllAudioLoopbacksDebugInfo(-1);
             break;
         case 4:
-            (void)manager.RegisterAudioRenderer(nullptr);
+            (void)manager.RegisterAudioRenderer(nullptr, nullptr);
             (void)manager.UnregisterAudioRenderer(nullptr);
             (void)manager.ShowAudioRendererDebugInfo(nullptr, -1);
             break;
         case 5:
-            (void)manager.RegisterAudioCapturer(nullptr);
+            (void)manager.RegisterAudioCapturer(nullptr, nullptr);
             (void)manager.UnregisterAudioCapturer(nullptr);
             (void)manager.ShowAudioCapturerDebugInfo(nullptr, -1);
             break;
         case 6:
-            (void)manager.RegisterAudioLoopback(nullptr);
+            (void)manager.RegisterAudioLoopback(nullptr, nullptr);
             (void)manager.UnregisterAudioLoopback(nullptr);
             (void)manager.ShowAudioLoopbackDebugInfo(nullptr, -1);
             break;

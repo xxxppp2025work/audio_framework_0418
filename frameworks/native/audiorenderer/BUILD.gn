@@ -24,7 +24,7 @@ config("audio_renderer_config") {
     "../../../services/audio_service/client/include",
     "../../../services/audio_service/test/example",
     "../audioschedule/include",
-    "../aduiodebugmanager/include",
+    "../../../interfaces/inner_api/native/audiodebugmanager/include",
   ]
   cflags = [
     "-Wall",

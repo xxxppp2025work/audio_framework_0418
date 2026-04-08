@@ -17,65 +17,51 @@
 #define AUDIO_DEBUG_MANAGER_H
 
 #include <cstdint>
-#include <mutex>
-#include <set>
-#include <string>
-
-#include "audio_capturer.h"
-#include "audio_info.h"
-#include "audio_loopback.h"
-#include "audio_renderer.h"
+#include <memory>
 
 namespace OHOS {
 namespace AudioStandard {
+
+class AudioCapturer;
+class AudioLoopback;
+class AudioRenderer;
+class AudioRendererDebugCallback;
+class AudioCapturerDebugCallback;
+class AudioLoopbackDebugCallback;
 
 class AudioDebugManager {
 public:
     static AudioDebugManager &GetInstance();
 
-    bool ShowAppAudioDebugInfo(int32_t fd) const;
+    virtual bool ShowAppAudioDebugInfo(int32_t fd) const = 0;
 
-    bool ShowAllAudioRenderersDebugInfo(int32_t fd) const;
-    bool ShowAllAudioCapturersDebugInfo(int32_t fd) const;
-    bool ShowAllAudioLoopbacksDebugInfo(int32_t fd) const;
+    virtual bool ShowAllAudioRenderersDebugInfo(int32_t fd) const = 0;
+    virtual bool ShowAllAudioCapturersDebugInfo(int32_t fd) const = 0;
+    virtual bool ShowAllAudioLoopbacksDebugInfo(int32_t fd) const = 0;
 
-    bool RegisterAudioRenderer(const AudioRenderer *audioRenderer);
-    bool UnregisterAudioRenderer(const AudioRenderer *audioRenderer);
-    bool ShowAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const;
+    virtual bool RegisterAudioRenderer(const AudioRenderer *audioRenderer,
+        const std::shared_ptr<AudioRendererDebugCallback> &debugCallback) = 0;
+    virtual bool UnregisterAudioRenderer(const AudioRenderer *audioRenderer) = 0;
+    virtual bool ShowAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const = 0;
 
-    bool RegisterAudioCapturer(const AudioCapturer *audioCapturer);
-    bool UnregisterAudioCapturer(const AudioCapturer *audioCapturer);
-    bool ShowAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const;
+    virtual bool RegisterAudioCapturer(const AudioCapturer *audioCapturer,
+        const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback) = 0;
+    virtual bool UnregisterAudioCapturer(const AudioCapturer *audioCapturer) = 0;
+    virtual bool ShowAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const = 0;
 
-    bool RegisterAudioLoopback(const AudioLoopback *audioLoopback);
-    bool UnregisterAudioLoopback(const AudioLoopback *audioLoopback);
-    bool ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const;
+    virtual bool RegisterAudioLoopback(const AudioLoopback *audioLoopback,
+        const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback) = 0;
+    virtual bool UnregisterAudioLoopback(const AudioLoopback *audioLoopback) = 0;
+    virtual bool ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const = 0;
+
+    virtual ~AudioDebugManager() = default;
+
+protected:
+    AudioDebugManager() = default;
 
 private:
-    AudioDebugManager() = default;
-    ~AudioDebugManager() = default;
     AudioDebugManager(const AudioDebugManager &) = delete;
     AudioDebugManager &operator=(const AudioDebugManager &) = delete;
-
-    static uintptr_t BuildObjectKey(const void *ptr);
-    static void LogAudioDebugInfo(const std::string &debugInfo);
-    static bool WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo);
-    static bool PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo);
-
-    static int32_t GetAudioRendererDebugInfo(const AudioRenderer *audioRenderer, AudioRendererDebugInfo &debugInfo);
-    static std::string ParserAudiorendererDebugInfo(uintptr_t rendererKey, const AudioRendererDebugInfo &debugInfo);
-
-    static int32_t GetAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, AudioCapturerDebugInfo &debugInfo);
-    static std::string ParserAudioCapturerDebugInfo(uintptr_t capturerKey, const AudioCapturerDebugInfo &debugInfo);
-
-    static int32_t GetAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, AudioLoopbackDebugInfo &debugInfo);
-    static std::string ParserAudioLoopbackDebugInfo(uintptr_t loopbackKey, const AudioLoopbackDebugInfo &debugInfo);
-
-private:
-    mutable std::mutex mutex_;
-    std::set<uintptr_t> audioRenderers_;
-    std::set<uintptr_t> audioCapturers_;
-    std::set<uintptr_t> audioLoopbacks_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

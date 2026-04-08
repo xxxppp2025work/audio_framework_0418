@@ -13,8 +13,9 @@
  * limitations under the License.
  */
 
-#include "audio_debug_manager.h"
+#include "audio_debug_manager_private.h"
 
+#include <cinttypes>
 #include <set>
 #include <sstream>
 #include <string>
@@ -24,27 +25,28 @@
 #define LOG_TAG "AudioDebugManager"
 #endif
 
+#include "audio_errors.h"
 #include "audio_renderer_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
 AudioDebugManager &AudioDebugManager::GetInstance()
 {
-    static AudioDebugManager instance;
+    static AudioDebugManagerPrivate instance;
     return instance;
 }
 
-uintptr_t AudioDebugManager::BuildObjectKey(const void *ptr)
+uintptr_t AudioDebugManagerPrivate::BuildObjectKey(const void *ptr)
 {
     return reinterpret_cast<uintptr_t>(ptr);
 }
 
-void AudioDebugManager::LogAudioDebugInfo(const std::string &debugInfo)
+void AudioDebugManagerPrivate::LogAudioDebugInfo(const std::string &debugInfo)
 {
     AUDIO_INFO_LOG("%{public}s", debugInfo.c_str());
 }
 
-bool AudioDebugManager::WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo)
+bool AudioDebugManagerPrivate::WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo)
 {
     std::string output = debugInfo + "\n";
     const char *buffer = output.c_str();
@@ -61,7 +63,7 @@ bool AudioDebugManager::WriteAudioDebugInfo(int32_t fd, const std::string &debug
     return true;
 }
 
-bool AudioDebugManager::PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo)
+bool AudioDebugManagerPrivate::PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo)
 {
     if (fd < 0) {
         AUDIO_INFO_LOG("fd is invalid, fallback to log output");
@@ -71,7 +73,7 @@ bool AudioDebugManager::PrintfAudioDebugInfo(int32_t fd, const std::string &debu
     return WriteAudioDebugInfo(fd, debugInfo);
 }
 
-bool AudioDebugManager::ShowAppAudioDebugInfo(int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAppAudioDebugInfo(int32_t fd) const
 {
     AUDIO_INFO_LOG("Show app audio debug info start, fd:%{public}d", fd);
     bool ret = true;
@@ -84,69 +86,86 @@ bool AudioDebugManager::ShowAppAudioDebugInfo(int32_t fd) const
     return ret;
 }
 
-int32_t AudioDebugManager::GetAudioRendererDebugInfo(const AudioRenderer *audioRenderer, AudioRendererDebugInfo &debugInfo)
+int32_t AudioDebugManagerPrivate::GetAudioRendererDebugInfo(const AudioRenderer *audioRenderer,
+    AudioRendererDebugInfo &debugInfo) const
 {
     if (audioRenderer == nullptr) {
         AUDIO_ERR_LOG("Get renderer debug info failed: audioRenderer is nullptr");
         return ERR_INVALID_PARAM;
     }
-    int32_t ret = audioRenderer->GetRendererDebugInfo(debugInfo);
+
+    std::shared_ptr<AudioRendererDebugCallback> debugCallback = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const uintptr_t rendererKey = BuildObjectKey(audioRenderer);
+        auto callbackIter = audioRendererDebugCallbacks_.find(rendererKey);
+        if (callbackIter == audioRendererDebugCallbacks_.end() || callbackIter->second == nullptr) {
+            AUDIO_WARNING_LOG("Get renderer debug info failed: callback not found, key:%{public}" PRIuPTR, rendererKey);
+            return ERR_ILLEGAL_STATE;
+        }
+        debugCallback = callbackIter->second;
+    }
+
+    int32_t ret = debugCallback->GetRendererDebugInfo(debugInfo);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("Get renderer debug info failed, ret:%{public}d", ret);
     }
     return ret;
 }
 
-std::string AudioDebugManager::ParserAudiorendererDebugInfo(uintptr_t rendererKey,
+std::string AudioDebugManagerPrivate::ParserAudiorendererDebugInfo(uintptr_t rendererKey,
     const AudioRendererDebugInfo &debugInfo)
 {
     std::stringstream ss;
-    ss << "audioRenderer[" << rendererKey << "]"
-       << " sessionId: " << debugInfo.sessionId
-       << ", samplingRate: " << debugInfo.samplingRate
-       << ", channels: " << static_cast<int32_t>(debugInfo.channels)
-       << ", bitWidth: " << debugInfo.bitWidth
-       << ", encoding: " << static_cast<int32_t>(debugInfo.encoding)
-       << ", streamUsage: " << static_cast<int32_t>(debugInfo.streamUsage)
-       << ", rendererFlags: " << debugInfo.rendererFlags
-       << ", speed: " << debugInfo.speed
-       << ", systemAudioEffectState: " << debugInfo.systemAudioEffectState
-       << ", pipeId: " << debugInfo.pipeId
-       << ", paIndex: " << debugInfo.paIndex
-       << ", pipeRole: " << static_cast<int32_t>(debugInfo.pipeRole)
-       << ", pipeName: " << debugInfo.pipeName
-       << ", routeFlag: " << debugInfo.routeFlag
-       << ", adapterName: " << debugInfo.adapterName
-       << ", moduleName: " << debugInfo.moduleName
-       << ", pipeFormat: " << debugInfo.pipeFormat
-       << ", pipeRate: " << debugInfo.pipeRate
-       << ", pipeChannels: " << debugInfo.pipeChannels
-       << ", pipeChannelLayout: " << debugInfo.pipeChannelLayout
-       << ", pipeDeviceType: " << debugInfo.pipeDeviceType
-       << ", mainDeviceType: " << static_cast<int32_t>(debugInfo.mainDeviceType)
-       << ", networkId: " << debugInfo.networkId
-       << ", macAddress: " << debugInfo.macAddress
-       << ", volumeType: " << static_cast<int32_t>(debugInfo.volumeType)
-       << ", streamVolumeDb: " << debugInfo.streamVolumeDb
-       << ", combinedVolumeDb: " << debugInfo.combinedVolumeDb
-       << ", currentFocusState: " << debugInfo.currentFocusState
-       << ", historyFocusAction: " << debugInfo.historyFocusAction;
+    ss << "audioRenderer[" << rendererKey << "]\n"
+       << "  sessionId: " << debugInfo.sessionId << "\n"
+       << "  samplingRate: " << debugInfo.samplingRate << "\n"
+       << "  channels: " << static_cast<int32_t>(debugInfo.channels) << "\n"
+       << "  format: " << static_cast<int32_t>(debugInfo.format) << "\n"
+       << "  encoding: " << static_cast<int32_t>(debugInfo.encoding) << "\n"
+       << "  streamUsage: " << static_cast<int32_t>(debugInfo.streamUsage) << "\n"
+       << "  rendererFlags: " << debugInfo.rendererFlags << "\n"
+       << "  speed: " << debugInfo.speed << "\n"
+       << "  pitch: " << debugInfo.pitch << "\n"
+       << "  effectMode: " << static_cast<int32_t>(debugInfo.effectMode) << "\n"
+       << "  pipeId: " << debugInfo.pipeId << "\n"
+       << "  paIndex: " << debugInfo.paIndex << "\n"
+       << "  pipeRole: " << static_cast<int32_t>(debugInfo.pipeRole) << "\n"
+       << "  pipeName: " << debugInfo.pipeName << "\n"
+       << "  routeFlag: " << debugInfo.routeFlag << "\n"
+       << "  adapterName: " << debugInfo.adapterName << "\n"
+       << "  moduleName: " << debugInfo.moduleName << "\n"
+       << "  pipeFormat: " << debugInfo.pipeFormat << "\n"
+       << "  pipeRate: " << debugInfo.pipeRate << "\n"
+       << "  pipeChannels: " << debugInfo.pipeChannels << "\n"
+       << "  pipeChannelLayout: " << debugInfo.pipeChannelLayout << "\n"
+       << "  pipeDeviceType: " << debugInfo.pipeDeviceType << "\n"
+       << "  mainDeviceType: " << static_cast<int32_t>(debugInfo.mainDeviceType) << "\n"
+       << "  networkId: " << debugInfo.networkId << "\n"
+       << "  macAddress: " << debugInfo.macAddress << "\n"
+       << "  volumeType: " << static_cast<int32_t>(debugInfo.volumeType) << "\n"
+       << "  streamVolume: " << debugInfo.streamVolume << "\n"
+       << "  systemVolume: " << debugInfo.systemVolume << "\n"
+       << "  volume: " << debugInfo.volume << "\n"
+       << "  hintType: " << debugInfo.hintType << "\n"
+       << "  historyHintType: " << debugInfo.historyHintType;
     return ss.str();
 }
 
-bool AudioDebugManager::RegisterAudioRenderer(const AudioRenderer *audioRenderer)
+bool AudioDebugManagerPrivate::RegisterAudioRenderer(const AudioRenderer *audioRenderer,
+    const std::shared_ptr<AudioRendererDebugCallback> &debugCallback)
 {
-    if (audioRenderer == nullptr) {
-        AUDIO_ERR_LOG("Register renderer failed: audioRenderer is nullptr");
+    if (audioRenderer == nullptr || debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register renderer failed: invalid input");
         return false;
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioRenderers_.insert(BuildObjectKey(audioRenderer));
+    audioRendererDebugCallbacks_[BuildObjectKey(audioRenderer)] = debugCallback;
     return true;
 }
 
-bool AudioDebugManager::UnregisterAudioRenderer(const AudioRenderer *audioRenderer)
+bool AudioDebugManagerPrivate::UnregisterAudioRenderer(const AudioRenderer *audioRenderer)
 {
     if (audioRenderer == nullptr) {
         AUDIO_ERR_LOG("Unregister renderer failed: audioRenderer is nullptr");
@@ -154,11 +173,11 @@ bool AudioDebugManager::UnregisterAudioRenderer(const AudioRenderer *audioRender
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioRenderers_.erase(BuildObjectKey(audioRenderer));
+    audioRendererDebugCallbacks_.erase(BuildObjectKey(audioRenderer));
     return true;
 }
 
-bool AudioDebugManager::ShowAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const
 {
     if (audioRenderer == nullptr) {
         AUDIO_ERR_LOG("Show renderer debug info failed: audioRenderer is nullptr");
@@ -178,19 +197,20 @@ bool AudioDebugManager::ShowAudioRendererDebugInfo(const AudioRenderer *audioRen
     return true;
 }
 
-bool AudioDebugManager::ShowAllAudioRenderersDebugInfo(int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAllAudioRenderersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> rendererKeys;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        rendererKeys = audioRenderers_;
+        for (const auto &item : audioRendererDebugCallbacks_) {
+            rendererKeys.insert(item.first);
+        }
     }
     AUDIO_INFO_LOG("Show all renderer debug info, count:%{public}zu, fd:%{public}d", rendererKeys.size(), fd);
 
     bool ret = true;
     for (const auto key : rendererKeys) {
-        const auto *audioRenderer = reinterpret_cast<const AudioRenderer *>(key);
-        if (!ShowAudioRendererDebugInfo(audioRenderer, fd)) {
+        if (!ShowAudioRendererDebugInfo(reinterpret_cast<const AudioRenderer *>(key), fd)) {
             AUDIO_WARNING_LOG("Show renderer debug info failed in batch, key:%{public}" PRIuPTR, key);
             ret = false;
         }
@@ -198,47 +218,62 @@ bool AudioDebugManager::ShowAllAudioRenderersDebugInfo(int32_t fd) const
     return ret;
 }
 
-int32_t AudioDebugManager::GetAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, AudioCapturerDebugInfo &debugInfo)
+int32_t AudioDebugManagerPrivate::GetAudioCapturerDebugInfo(const AudioCapturer *audioCapturer,
+    AudioCapturerDebugInfo &debugInfo) const
 {
     if (audioCapturer == nullptr) {
         AUDIO_ERR_LOG("Get capturer debug info failed: audioCapturer is nullptr");
         return ERR_INVALID_PARAM;
     }
-    int32_t ret = audioCapturer->GetCapturerDebugInfo(debugInfo);
+
+    std::shared_ptr<AudioCapturerDebugCallback> debugCallback = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const uintptr_t capturerKey = BuildObjectKey(audioCapturer);
+        auto callbackIter = audioCapturerDebugCallbacks_.find(capturerKey);
+        if (callbackIter == audioCapturerDebugCallbacks_.end() || callbackIter->second == nullptr) {
+            AUDIO_WARNING_LOG("Get capturer debug info failed: callback not found, key:%{public}" PRIuPTR, capturerKey);
+            return ERR_ILLEGAL_STATE;
+        }
+        debugCallback = callbackIter->second;
+    }
+
+    int32_t ret = debugCallback->GetCapturerDebugInfo(debugInfo);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("Get capturer debug info failed, ret:%{public}d", ret);
     }
     return ret;
 }
 
-std::string AudioDebugManager::ParserAudioCapturerDebugInfo(uintptr_t capturerKey,
+std::string AudioDebugManagerPrivate::ParserAudioCapturerDebugInfo(uintptr_t capturerKey,
     const AudioCapturerDebugInfo &debugInfo)
 {
     std::stringstream ss;
     ss << "audioCapturer[" << capturerKey << "]"
        << " sessionId: " << debugInfo.sessionId
-       << ", sampleRate: " << debugInfo.sampleRate
+       << ", samplingRate: " << debugInfo.samplingRate
        << ", channels: " << static_cast<int32_t>(debugInfo.channels)
-       << ", bitWidth: " << debugInfo.bitWidth
+       << ", format: " << static_cast<int32_t>(debugInfo.format)
        << ", encoding: " << static_cast<int32_t>(debugInfo.encoding)
        << ", sourceType: " << static_cast<int32_t>(debugInfo.sourceType)
-       << ", customFlag: " << debugInfo.customFlag;
+       << ", capturerFlag: " << debugInfo.capturerFlag;
     return ss.str();
 }
 
-bool AudioDebugManager::RegisterAudioCapturer(const AudioCapturer *audioCapturer)
+bool AudioDebugManagerPrivate::RegisterAudioCapturer(const AudioCapturer *audioCapturer,
+    const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback)
 {
-    if (audioCapturer == nullptr) {
-        AUDIO_ERR_LOG("Register capturer failed: audioCapturer is nullptr");
+    if (audioCapturer == nullptr || debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register capturer failed: invalid input");
         return false;
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioCapturers_.insert(BuildObjectKey(audioCapturer));
+    audioCapturerDebugCallbacks_[BuildObjectKey(audioCapturer)] = debugCallback;
     return true;
 }
 
-bool AudioDebugManager::UnregisterAudioCapturer(const AudioCapturer *audioCapturer)
+bool AudioDebugManagerPrivate::UnregisterAudioCapturer(const AudioCapturer *audioCapturer)
 {
     if (audioCapturer == nullptr) {
         AUDIO_ERR_LOG("Unregister capturer failed: audioCapturer is nullptr");
@@ -246,11 +281,11 @@ bool AudioDebugManager::UnregisterAudioCapturer(const AudioCapturer *audioCaptur
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioCapturers_.erase(BuildObjectKey(audioCapturer));
+    audioCapturerDebugCallbacks_.erase(BuildObjectKey(audioCapturer));
     return true;
 }
 
-bool AudioDebugManager::ShowAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const
 {
     if (audioCapturer == nullptr) {
         AUDIO_ERR_LOG("Show capturer debug info failed: audioCapturer is nullptr");
@@ -270,12 +305,14 @@ bool AudioDebugManager::ShowAudioCapturerDebugInfo(const AudioCapturer *audioCap
     return true;
 }
 
-bool AudioDebugManager::ShowAllAudioCapturersDebugInfo(int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAllAudioCapturersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> capturerKeys;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        capturerKeys = audioCapturers_;
+        for (const auto &item : audioCapturerDebugCallbacks_) {
+            capturerKeys.insert(item.first);
+        }
     }
     AUDIO_INFO_LOG("Show all capturer debug info, count:%{public}zu, fd:%{public}d", capturerKeys.size(), fd);
 
@@ -290,20 +327,34 @@ bool AudioDebugManager::ShowAllAudioCapturersDebugInfo(int32_t fd) const
     return ret;
 }
 
-int32_t AudioDebugManager::GetAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, AudioLoopbackDebugInfo &debugInfo)
+int32_t AudioDebugManagerPrivate::GetAudioLoopbackDebugInfo(AudioLoopback *audioLoopback,
+    AudioLoopbackDebugInfo &debugInfo) const
 {
     if (audioLoopback == nullptr) {
         AUDIO_ERR_LOG("Get loopback debug info failed: audioLoopback is nullptr");
         return ERR_INVALID_PARAM;
     }
-    int32_t ret = audioLoopback->GetLoopbackDebugInfo(debugInfo);
+
+    std::shared_ptr<AudioLoopbackDebugCallback> debugCallback = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const uintptr_t loopbackKey = BuildObjectKey(audioLoopback);
+        auto callbackIter = audioLoopbackDebugCallbacks_.find(loopbackKey);
+        if (callbackIter == audioLoopbackDebugCallbacks_.end() || callbackIter->second == nullptr) {
+            AUDIO_WARNING_LOG("Get loopback debug info failed: callback not found, key:%{public}" PRIuPTR, loopbackKey);
+            return ERR_ILLEGAL_STATE;
+        }
+        debugCallback = callbackIter->second;
+    }
+
+    int32_t ret = debugCallback->GetLoopbackDebugInfo(debugInfo);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("Get loopback debug info failed, ret:%{public}d", ret);
     }
     return ret;
 }
 
-std::string AudioDebugManager::ParserAudioLoopbackDebugInfo(uintptr_t loopbackKey,
+std::string AudioDebugManagerPrivate::ParserAudioLoopbackDebugInfo(uintptr_t loopbackKey,
     const AudioLoopbackDebugInfo &debugInfo)
 {
     std::stringstream ss;
@@ -316,19 +367,20 @@ std::string AudioDebugManager::ParserAudioLoopbackDebugInfo(uintptr_t loopbackKe
     return ss.str();
 }
 
-bool AudioDebugManager::RegisterAudioLoopback(const AudioLoopback *audioLoopback)
+bool AudioDebugManagerPrivate::RegisterAudioLoopback(const AudioLoopback *audioLoopback,
+    const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback)
 {
-    if (audioLoopback == nullptr) {
-        AUDIO_ERR_LOG("Register loopback failed: audioLoopback is nullptr");
+    if (audioLoopback == nullptr || debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register loopback failed: invalid input");
         return false;
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioLoopbacks_.insert(BuildObjectKey(audioLoopback));
+    audioLoopbackDebugCallbacks_[BuildObjectKey(audioLoopback)] = debugCallback;
     return true;
 }
 
-bool AudioDebugManager::UnregisterAudioLoopback(const AudioLoopback *audioLoopback)
+bool AudioDebugManagerPrivate::UnregisterAudioLoopback(const AudioLoopback *audioLoopback)
 {
     if (audioLoopback == nullptr) {
         AUDIO_ERR_LOG("Unregister loopback failed: audioLoopback is nullptr");
@@ -336,11 +388,11 @@ bool AudioDebugManager::UnregisterAudioLoopback(const AudioLoopback *audioLoopba
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    audioLoopbacks_.erase(BuildObjectKey(audioLoopback));
+    audioLoopbackDebugCallbacks_.erase(BuildObjectKey(audioLoopback));
     return true;
 }
 
-bool AudioDebugManager::ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const
 {
     if (audioLoopback == nullptr) {
         AUDIO_ERR_LOG("Show loopback debug info failed: audioLoopback is nullptr");
@@ -360,12 +412,14 @@ bool AudioDebugManager::ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback,
     return true;
 }
 
-bool AudioDebugManager::ShowAllAudioLoopbacksDebugInfo(int32_t fd) const
+bool AudioDebugManagerPrivate::ShowAllAudioLoopbacksDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> loopbackKeys;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        loopbackKeys = audioLoopbacks_;
+        for (const auto &item : audioLoopbackDebugCallbacks_) {
+            loopbackKeys.insert(item.first);
+        }
     }
     AUDIO_INFO_LOG("Show all loopback debug info, count:%{public}zu, fd:%{public}d", loopbackKeys.size(), fd);
 

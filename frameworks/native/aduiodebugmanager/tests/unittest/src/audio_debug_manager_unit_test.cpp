@@ -21,6 +21,26 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+class AudioCapturerDebugCallbackMock : public AudioCapturerDebugCallback {
+public:
+    int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) override
+    {
+        (void)debugInfo;
+        return SUCCESS;
+    }
+};
+
+class AudioLoopbackDebugCallbackMock : public AudioLoopbackDebugCallback {
+public:
+    int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) override
+    {
+        (void)debugInfo;
+        return SUCCESS;
+    }
+};
+} // namespace
+
 class AudioDebugManagerUnitTest : public testing::Test {
 public:
     void SetUp() override {}
@@ -59,11 +79,11 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Leve
 {
     auto &manager = AudioDebugManager::GetInstance();
 
-    EXPECT_FALSE(manager.RegisterAudioCapturer(nullptr));
+    EXPECT_FALSE(manager.RegisterAudioCapturer(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioCapturer(nullptr));
     EXPECT_FALSE(manager.ShowAudioCapturerDebugInfo(nullptr, -1));
 
-    EXPECT_FALSE(manager.RegisterAudioLoopback(nullptr));
+    EXPECT_FALSE(manager.RegisterAudioLoopback(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioLoopback(nullptr));
     EXPECT_FALSE(manager.ShowAudioLoopbackDebugInfo(nullptr, -1));
 }
@@ -90,10 +110,12 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Leve
     auto &manager = AudioDebugManager::GetInstance();
     auto *capturer = reinterpret_cast<const AudioCapturer *>(static_cast<uintptr_t>(0x1000));
     auto *loopback = reinterpret_cast<const AudioLoopback *>(static_cast<uintptr_t>(0x2000));
+    auto capturerCallback = std::make_shared<AudioCapturerDebugCallbackMock>();
+    auto loopbackCallback = std::make_shared<AudioLoopbackDebugCallbackMock>();
 
-    EXPECT_TRUE(manager.RegisterAudioCapturer(capturer));
+    EXPECT_TRUE(manager.RegisterAudioCapturer(capturer, capturerCallback));
     EXPECT_TRUE(manager.UnregisterAudioCapturer(capturer));
-    EXPECT_TRUE(manager.RegisterAudioLoopback(loopback));
+    EXPECT_TRUE(manager.RegisterAudioLoopback(loopback, loopbackCallback));
     EXPECT_TRUE(manager.UnregisterAudioLoopback(loopback));
 
     EXPECT_TRUE(manager.ShowAllAudioCapturersDebugInfo(-1));

@@ -73,6 +73,33 @@ static const std::map<AudioFlag, int32_t> INPUT_ROUTE_TO_STREAM_MAP = {
     {AUDIO_OUTPUT_FLAG_FAST, AUDIO_FLAG_MMAP},
 };
 
+class AudioCapturerDebugCallbackImpl : public AudioCapturerDebugCallback {
+public:
+    explicit AudioCapturerDebugCallbackImpl(const std::weak_ptr<AudioCapturer> &audioCapturer)
+        : audioCapturer_(audioCapturer) {}
+
+    int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) override
+    {
+        auto audioCapturer = audioCapturer_.lock();
+        return audioCapturer == nullptr ? ERR_ILLEGAL_STATE : audioCapturer->GetCapturerDebugInfo(debugInfo);
+    }
+
+private:
+    std::weak_ptr<AudioCapturer> audioCapturer_;
+};
+
+static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturer> &audioCapturer)
+{
+    if (audioCapturer == nullptr) {
+        return;
+    }
+    auto debugCallback = std::make_shared<AudioCapturerDebugCallbackImpl>(std::weak_ptr<AudioCapturer>(audioCapturer));
+    if (debugCallback == nullptr) {
+        return;
+    }
+    (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(audioCapturer.get(), debugCallback);
+}
+
 AudioCapturer::~AudioCapturer() = default;
 
 AudioCapturerPrivate::~AudioCapturerPrivate()
@@ -374,7 +401,7 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         capturer = nullptr;
     }
     if (capturer != nullptr) {
-        (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(capturer.get());
+        RegisterAudioCapturerDebugManager(capturer);
         if (AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
             capturer->isChannelChange_ = true;
         }
@@ -700,15 +727,15 @@ int32_t AudioCapturerPrivate::GetCapturerDebugInfo(AudioCapturerDebugInfo &debug
     }
 
     if (GetStreamInfo(streamInfo) == SUCCESS) {
-        debugInfo.sampleRate = static_cast<int32_t>(streamInfo.samplingRate);
+        debugInfo.samplingRate = static_cast<int32_t>(streamInfo.samplingRate);
         debugInfo.channels = streamInfo.channels;
-        debugInfo.bitWidth = static_cast<int32_t>(GetAudioFormatSize(streamInfo.format) * 8);
+        debugInfo.format = streamInfo.format;
         debugInfo.encoding = streamInfo.encoding;
     }
 
     if (GetCapturerInfo(capturerInfo) == SUCCESS) {
         debugInfo.sourceType = capturerInfo.sourceType;
-        debugInfo.customFlag = capturerInfo.capturerFlags;
+        debugInfo.capturerFlag = capturerInfo.capturerFlags;
     }
 
     return SUCCESS;

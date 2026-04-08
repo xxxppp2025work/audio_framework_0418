@@ -15,7 +15,7 @@
 
 #include "audio_manager/native_audio_debug_manager.h"
 
-#include "../aduiodebugmanager/include/audio_debug_manager.h"
+#include "audio_debug_manager.h"
 #include "OHAudioCapturer.h"
 #include "OHAudioRenderer.h"
 

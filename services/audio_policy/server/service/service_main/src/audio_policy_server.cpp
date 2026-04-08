@@ -50,6 +50,7 @@
 #include "standalone_mode_manager.h"
 #include "audio_injector_policy.h"
 #include "audio_safe_volume_event_subscriber.h"
+#include "audio_volume.h"
 #include "audio_volume_utils.h"
 #include "audio_select_interface_service.h"
 #include "audio_router_infra.h"
@@ -3810,15 +3811,36 @@ int32_t AudioPolicyServer::GetAvailableMicrophones(std::vector<sptr<MicrophoneDe
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::GetPipeDebugInfoBySessionId(uint32_t sessionId,
-    std::shared_ptr<AudioPipeDebugInfo> &pipeDebugInfo)
+static int32_t GetVolumeDebugInfo(AudioDebugInfo &audioDebugInfo)
+{
+    AudioVolume *audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_NULL_POINTER, "audioVolume is nullptr");
+
+    if (audioDebugInfo.volumeType == STREAM_DEFAULT) {
+        audioDebugInfo.volumeType = static_cast<AudioStreamType>(
+            VolumeUtils::GetVolumeTypeFromStreamUsage(audioDebugInfo.rendererInfo.streamUsage));
+    }
+
+    VolumeValues volumeValues = {};
+    audioDebugInfo.volume = audioVolume->GetVolume(audioDebugInfo.sessionId,
+        static_cast<int32_t>(audioDebugInfo.volumeType), audioDebugInfo.pipeClassName, &volumeValues);
+    audioDebugInfo.streamVolume = volumeValues.volumeStream;
+    audioDebugInfo.systemVolume = volumeValues.volumeSystem;
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::GetAudioDebugInfo(uint32_t sessionId,
+    std::shared_ptr<AudioDebugInfo> &audioDebugInfo)
 {
     CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_NULL_POINTER, "eventEntry_ is nullptr");
-    auto pipeDebugInfoValue = std::make_shared<AudioPipeDebugInfo>();
-    int32_t ret = eventEntry_->GetPipeDebugInfoBySessionId(sessionId, *pipeDebugInfoValue);
+    auto audioDebugInfoValue = std::make_shared<AudioDebugInfo>();
+    int32_t ret = eventEntry_->GetPipeDebugInfoBySessionId(sessionId, *audioDebugInfoValue);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
-        "GetPipeDebugInfoBySessionId failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
-    pipeDebugInfo = pipeDebugInfoValue;
+        "GetPipeDebugInfo failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+    ret = GetVolumeDebugInfo(*audioDebugInfoValue);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "GetVolumeDebugInfo failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+    audioDebugInfo = audioDebugInfoValue;
     return SUCCESS;
 }
 

@@ -18,7 +18,7 @@ config("audio_loopback_config") {
   include_dirs = [
     "./include",
     "../audiostream/include",
-    "../aduiodebugmanager/include",
+    "../../../interfaces/inner_api/native/audiodebugmanager/include",
     "../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../interfaces/inner_api/native/audiocommon/include",
     "../../../interfaces/inner_api/native/audiocapturer/include",

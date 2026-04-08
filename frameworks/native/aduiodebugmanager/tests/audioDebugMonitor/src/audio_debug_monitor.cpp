@@ -14,10 +14,10 @@
  */
 
 #ifndef LOG_TAG
-#define LOG_TAG "AudioDebugClient"
+#define LOG_TAG "AudioDebugMonitor"
 #endif
 
-#include "audio_debug_client.h"
+#include "audio_debug_monitor.h"
 
 #include <algorithm>
 #include <cctype>
@@ -1059,7 +1059,7 @@ int main(int argc, char *argv[])
     } else {
         PrintHelp();
         while (!exitRequested) {
-            cout << "AudioDebug> ";
+            cout << "AudioDebugMonitor> ";
             std::string line;
             if (!std::getline(cin, line)) {
                 break;

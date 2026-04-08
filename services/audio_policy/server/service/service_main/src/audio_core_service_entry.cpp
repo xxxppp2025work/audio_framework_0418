@@ -178,10 +178,10 @@ int32_t AudioCoreService::EventEntry::GetProcessDeviceInfoBySessionId(uint32_t s
 }
 
 int32_t AudioCoreService::EventEntry::GetPipeDebugInfoBySessionId(uint32_t sessionId,
-    AudioPipeDebugInfo &pipeDebugInfo)
+    AudioDebugInfo &audioDebugInfo)
 {
     std::shared_lock<std::shared_mutex> lock(eventMutex_);
-    return coreService_->GetPipeDebugInfoBySessionId(sessionId, pipeDebugInfo);
+    return coreService_->GetPipeDebugInfoBySessionId(sessionId, audioDebugInfo);
 }
 
 uint32_t AudioCoreService::EventEntry::GenerateSessionId()

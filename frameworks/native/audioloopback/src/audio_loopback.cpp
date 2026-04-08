@@ -50,6 +50,33 @@ namespace {
     };
 }
 
+class AudioLoopbackDebugCallbackImpl : public AudioLoopbackDebugCallback {
+public:
+    explicit AudioLoopbackDebugCallbackImpl(const std::weak_ptr<AudioLoopback> &audioLoopback)
+        : audioLoopback_(audioLoopback) {}
+
+    int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) override
+    {
+        auto audioLoopback = audioLoopback_.lock();
+        return audioLoopback == nullptr ? ERR_ILLEGAL_STATE : audioLoopback->GetLoopbackDebugInfo(debugInfo);
+    }
+
+private:
+    std::weak_ptr<AudioLoopback> audioLoopback_;
+};
+
+static void RegisterAudioLoopbackDebugManager(const std::shared_ptr<AudioLoopback> &audioLoopback)
+{
+    if (audioLoopback == nullptr) {
+        return;
+    }
+    auto debugCallback = std::make_shared<AudioLoopbackDebugCallbackImpl>(std::weak_ptr<AudioLoopback>(audioLoopback));
+    if (debugCallback == nullptr) {
+        return;
+    }
+    (void)AudioDebugManager::GetInstance().RegisterAudioLoopback(audioLoopback.get(), debugCallback);
+}
+
 std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackMode mode, const AppInfo &appInfo)
 {
     // This is just to pre-validate potential errors, with the actual audio protection
@@ -61,8 +88,10 @@ std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackM
         "Permission denied [tid:%{public}d]", tokenId);
     if (mode == LOOPBACK_HARDWARE) {
         static std::shared_ptr<AudioLoopbackPrivate> instance = std::make_shared<AudioLoopbackPrivate>(mode, appInfo);
+        RegisterAudioLoopbackDebugManager(instance);
         return instance;
     }
+
     AUDIO_ERR_LOG("Invalid mode");
     return nullptr;
 }

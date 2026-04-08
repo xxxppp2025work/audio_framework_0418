@@ -47,7 +47,7 @@ sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneMix;
 sequenceable audio_system_manager..OHOS.AudioStandard.ActiveStreamVolumeInfo;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneVolumeConfig;
 sequenceable audio_pipe_info..OHOS.AudioStandard.AudioPipeInfo;
-sequenceable audio_pipe_info..OHOS.AudioStandard.AudioPipeDebugInfo;
+sequenceable audio_debug_info..OHOS.AudioStandard.AudioDebugInfo;
 
 // ! WARNING !
 // ! WARNING ! When reordering entries up to the 'AudioPolicyInterfaceCode end' marker:
@@ -302,7 +302,7 @@ interface IAudioPolicy {
     void SetAncoSourceOutputStreamMute([in] int uid, [in] boolean setMute);
     void UpdateSafeVolumeByStrMode();
     void SetOffloadAllowedForUid([in] unsigned int uid, [in] boolean allowed);
-    void GetPipeDebugInfoBySessionId([in] unsigned int sessionId, [out] sharedptr<AudioPipeDebugInfo> pipeDebugInfo);
+    void GetAudioDebugInfo([in] unsigned int sessionId, [out] sharedptr<AudioDebugInfo> audioDebugInfo);
     // AudioPolicyInterfaceCode end
 
     // WARNING: above functions correspond with AudioPolicyInterfaceCode

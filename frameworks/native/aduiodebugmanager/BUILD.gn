@@ -16,11 +16,11 @@ import("../../../config.gni")
 
 config("audio_debug_manager_config") {
   include_dirs = [
-    "include",
     "../../../interfaces/inner_api/native/audiocommon/include",
-    "../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../interfaces/inner_api/native/audiodebugmanager/include",
     "../../../interfaces/inner_api/native/audioloopback/include",
+    "include",
   ]
   cflags = [
     "-Wall",
@@ -64,7 +64,7 @@ ohos_shared_library("audio_debug_manager") {
 group("audio_debug_manager_tests") {
   testonly = true
   deps = [
-    "tests:audio_debug_client",
+    "tests:audio_debug_monitor",
     "tests:audioDebugManagerUnitTest",
     "tests:AudioRendererDebugUnitTest",
     "tests:AudioCapturerDebugUnitTest",

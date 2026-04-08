@@ -36,7 +36,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_001, TestSize.Le
 {
     auto &manager = AudioDebugManager::GetInstance();
 
-    EXPECT_FALSE(manager.RegisterAudioRenderer(nullptr));
+    EXPECT_FALSE(manager.RegisterAudioRenderer(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioRenderer(nullptr));
     EXPECT_FALSE(manager.ShowAudioRendererDebugInfo(nullptr, -1));
 }

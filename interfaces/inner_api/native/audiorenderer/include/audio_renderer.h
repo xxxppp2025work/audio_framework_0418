@@ -25,6 +25,7 @@
 #include <timestamp.h>
 #include <mutex>
 #include "audio_effect.h"
+#include "audio_debug_callback.h"
 #include "audio_stream_change_info.h"
 
 namespace OHOS {
