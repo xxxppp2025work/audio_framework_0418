@@ -35,6 +35,7 @@ namespace AudioStandard {
 namespace HPAE {
 
 constexpr size_t FAST_REQUEST_COUNT = 5000;
+constexpr float SUSPEND_TIME_OUT_S = 3.5; // prevent stop not success
 
 class HpaeFastRendererManager : public IHpaeRendererManager {
 public:
@@ -55,7 +56,6 @@ public:
 
     // === Stream Control Methods ===
     int32_t Start(uint32_t sessionId) override;
-    int32_t StartWithSyncId(uint32_t sessionId, int32_t syncId) override;
     int32_t Pause(uint32_t sessionId) override;
     int32_t Flush(uint32_t sessionId) override;
     int32_t Drain(uint32_t sessionId) override;
@@ -167,6 +167,8 @@ private:
 
     // App UID tracking
     std::vector<int32_t> appsUid_;
+
+    int64_t noneStreamTime_ = 0; // if no stream, 3s time out to stop rendersink
 };
 
 }  // namespace HPAE
