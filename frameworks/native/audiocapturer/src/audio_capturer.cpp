@@ -1357,6 +1357,13 @@ void AudioStreamCallbackCapturer::OnStateChange(const State state,
     capturerObj->SetAudioInterrupt(audioInterrupt);
 }
 
+void AudioStreamCallbackCapturer::OnMetaData(const std::vector<uint8_t> &metaData)
+{
+    std::shared_ptr<AudioCapturerCallback> cb = callback_.lock();
+    CHECK_AND_RETURN_LOG(cb != nullptr, "AudioStreamCallbackCapturer::OnMetaData cb == nullptr.");
+    cb->OnMetaData(metaData);
+}
+
 std::vector<AudioSampleFormat> AudioCapturer::GetSupportedFormats()
 {
     return AUDIO_SUPPORTED_FORMATS;

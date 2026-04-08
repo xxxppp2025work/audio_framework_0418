@@ -32,11 +32,7 @@ public:
     virtual void OnCaptureSourceParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) {}
     virtual void OnCaptureState(bool isActive) {}
-<<<<<<< HEAD
-    virtual void OnCaptureCamcorderMetadata(const uint8_t *data, size_t dataLen) {}
-=======
     virtual void OnCaptureCamcorderMetadata(CaptureCallbackType type, const unsigned char data[]) {}
->>>>>>> e4a429134e5ccdea810533478d870b5fd1060b29
     virtual void OnWakeupClose(void) {}
     virtual void OnInputPipeChange(AudioPipeChangeType changeType,
         std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) {};

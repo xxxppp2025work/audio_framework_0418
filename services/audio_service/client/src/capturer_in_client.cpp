@@ -127,6 +127,20 @@ int32_t CapturerInClientInner::OnOperationHandled(Operation operation, int64_t r
     return SUCCESS;
 }
 
+int32_t CapturerInClientInner::OnMetaData(const std::vector<uint8_t> &metaData)
+{
+    CHECK_AND_RETURN_RET_LOG(!metaData.empty(), ERR_INVALID_PARAM, "metaData is empty");
+    std::shared_ptr<AudioStreamCallback> streamCb;
+    {
+        std::lock_guard<std::mutex> lock(streamCbMutex_);
+        streamCb = streamCallback_.lock();
+    }
+    CHECK_AND_RETURN_RET_LOG(streamCb != nullptr, ERR_ILLEGAL_STATE, "stream callback is nullptr");
+    AUDIO_DEBUG_LOG("OnMetaData() recv metaData size:%{public}zu.", metaData.size());
+    streamCb->OnMetaData(metaData);
+    return SUCCESS;
+}
+
 void CapturerInClientInner::SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId)
 {
     AUDIO_INFO_LOG("PID:%{public}d UID:%{public}d.", clientPid, clientUid);

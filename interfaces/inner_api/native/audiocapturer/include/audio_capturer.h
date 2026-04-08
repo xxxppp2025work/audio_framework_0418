@@ -17,7 +17,6 @@
 #define AUDIO_CAPTURER_H
 
 #include <memory>
-
 #include "audio_errors.h"
 #include "audio_stream_change_info.h"
 #include "microphone_descriptor.h"
@@ -90,6 +89,11 @@ public:
      * @since 8
      */
     virtual void OnStateChange(const CapturerState state) = 0;
+
+    virtual void OnMetaData(const std::vector<uint8_t> &metaData)
+    {
+        (void)metaData;
+    }
 };
 
 class CapturerPositionCallback {
