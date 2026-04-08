@@ -57,6 +57,7 @@ public:
 
     // IStreamListener
     int32_t OnOperationHandled(Operation operation, int64_t result) override;
+    int32_t OnMetaData(const std::vector<uint8_t> &metaData) override;
 
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
     void SetClientDeviceId(const std::string &deviceId) override;

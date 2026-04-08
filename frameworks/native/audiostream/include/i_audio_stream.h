@@ -36,6 +36,11 @@ public:
      * For details, refer InterruptEvent struct in audio_info.h
      */
     virtual void OnStateChange(const State state, const StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
+
+    virtual void OnMetaData(const std::vector<uint8_t> &metaData)
+    {
+        (void)metaData;
+    }
 };
 
 class RendererOrCapturerPolicyServiceDiedCallback {

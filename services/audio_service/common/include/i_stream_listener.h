@@ -16,6 +16,9 @@
 #ifndef I_STREAM_LISTENER_H
 #define I_STREAM_LISTENER_H
 
+#include <cstdint>
+#include <vector>
+
 namespace OHOS {
 namespace AudioStandard {
 enum Operation : int32_t {
@@ -41,6 +44,10 @@ public:
     virtual ~IStreamListener() = default;
 
     virtual int32_t OnOperationHandled(Operation operation, int64_t result) = 0;
+    virtual int32_t OnMetaData(const std::vector<uint8_t> &metaData)
+    {
+        return 0;
+    }
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -1247,7 +1247,7 @@ int32_t AudioCaptureSource::RegisterCamcorderMetadataCallback()
 
     camcorderMetadataHdiCb_ = {};
     camcorderMetadataHdiCb_.callback_.CaptureCallback = &AudioCaptureSource::CamcorderMetadataCallbackEntry;
-    camcorderMetadataHdiCb_.serviceCallback_ = [this](const AudioCaptureCallbackType callbackType,
+    camcorderMetadataHdiCb_.serviceCallback_ = [this](const CaptureCallbackType callbackType,
         const unsigned char callbackData[]) {
         HandleCamcorderMetadataCallback(callbackType, callbackData);
     };
@@ -1280,7 +1280,7 @@ int32_t AudioCaptureSource::CamcorderMetadataCallbackEntry(struct IAudioCaptureC
     return SUCCESS;
 }
 
-void AudioCaptureSource::HandleCamcorderMetadataCallback(enum AudioCaptureCallbackType type,
+void AudioCaptureSource::HandleCamcorderMetadataCallback(enum CaptureCallbackType type,
     const unsigned char data[])
 {
     CHECK_AND_RETURN_LOG(data != nullptr, "invalid camcorder metadata callback payload");
