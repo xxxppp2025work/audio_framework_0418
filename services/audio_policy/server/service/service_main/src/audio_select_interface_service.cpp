@@ -364,13 +364,67 @@ int32_t AudioSelectInterfaceService::SetMediaOutputDeviceByUid(DeviceType device
 int32_t AudioSelectInterfaceService::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc)
 {
+    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
+        ERROR, "ptr exception");
+    AUDIO_WARNING_LOG("uid[%{public}d] type[%{public}d] mac[%{public}s] pid[%{public}d]",
+        audioCapturerFilter->uid, selectedDesc[0]->deviceType_,
+        GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(), IPCSkeleton::GetCallingPid());
+    CHECK_AND_RETURN_RET_LOG(selectedDesc.size() == 1 && selectedDesc[0]->deviceRole_ == INPUT_DEVICE,
+        ERR_INVALID_OPERATION, "Device err");
+
+    auto coreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    int32_t selectUid = audioCapturerFilter->uid == -1 ? SYSTEM_UID : audioCapturerFilter->uid;
+    SourceType srcType = audioCapturerFilter->capturerInfo.sourceType;
+    AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(true);
+    if (audioCapturerFilter->capturerInfo.capturerFlags == STREAM_FLAG_FAST) {
+        if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
+            srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+            AudioRouterSelectStrategy::GetInstance().SetCallInputDevice(
+                selectUid, audioCapturerFilter->streamId, selectedDesc[0]);
+        } else {
+            AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(
+                selectUid, audioCapturerFilter->streamId, selectedDesc[0]);
+        }
+        int32_t result = AudioRouteMap::GetInstance().AddFastRouteMapInfo(audioCapturerFilter->uid,
+            selectedDesc[0]->networkId_, INPUT_DEVICE);
+        CheckAndWriteDeviceChangeExceptionEvent(result == SUCCESS, AudioStreamDeviceChangeReason::OVERRODE,
+            selectedDesc[0]->deviceType_, selectedDesc[0]->deviceRole_, result, "AddFastRouteMapInfo failed!");
+        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "AddFastRouteMapInfo failed! fastRouteMap is too large!");
+        AUDIO_INFO_LOG("Success for uid[%{public}d] device[%{public}s]",
+            audioCapturerFilter->uid, GetEncryptStr(selectedDesc[0]->networkId_).c_str());
+        coreService->FetchInputDeviceAndRoute("SelectInputDevice_1");
+        coreService->ReloadSourceForDeviceChange(AudioActiveDevice::GetInstance().GetCurrentInputDevice(),
+            AudioActiveDevice::GetInstance().GetCurrentOutputDevice(), "SelectInputDevice fast");
+        return SUCCESS;
+    }
+    auto ret = AudioRecoveryDevice::GetInstance().RefreshVirtualDevice(selectedDesc[0]);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+
+    if (scene == AUDIO_SCENE_PHONE_CALL || scene == AUDIO_SCENE_PHONE_CHAT ||
+        srcType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AudioRouterSelectStrategy::GetInstance().SetCallInputDevice(
+            selectUid, audioCapturerFilter->streamId, selectedDesc[0]);
+    } else {
+        AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(
+            selectUid, audioCapturerFilter->streamId, selectedDesc[0]);
+    }
+
+    AudioActiveDevice::GetInstance().NotifyUserSelectionEventForInput(selectedDesc[0], srcType);
+    coreService->FetchInputDeviceAndRoute("SelectInputDevice_2");
+
+    coreService->ReloadSourceForDeviceChange(AudioActiveDevice::GetInstance().GetCurrentInputDevice(),
+        AudioActiveDevice::GetInstance().GetCurrentOutputDevice(), "SelectInputDevice");
     return SUCCESS;
 }
 
 int32_t AudioSelectInterfaceService::SelectInputDeviceByUid(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
     int32_t uid)
 {
-    return SUCCESS;
+    AudioRouterSelectStrategy::GetInstance().SetMediaInputDevice(uid, INVALID_STREAM_ID, deviceDesc);
+    auto coreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    coreService->FetchInputDeviceAndRoute("SelectInputDeviceByUid");
 }
 
 int32_t AudioSelectInterfaceService::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
@@ -550,12 +604,6 @@ int32_t AudioSelectInterfaceService::SetInputDevice(
     CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
     coreService->FetchInputDeviceAndRoute("SetInputDevice");
     coreService->FetchOutputDeviceAndRoute("SetInputDevice");
-    return SUCCESS;
-}
-
-int32_t AudioSelectInterfaceService::PreferBluetoothAndNearlinkRecordByUid(int32_t uid,
-    BluetoothAndNearlinkPreferredRecordCategory category)
-{
     return SUCCESS;
 }
 

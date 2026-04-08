@@ -64,8 +64,6 @@ public:
 
     // AudioCapturer#setInputDeviceToAccessory
     int32_t SetInputDevice(const DeviceType deviceType, const uint32_t sessionID, int32_t uid);
-    // AudioSessionManager#setBluetoothAndNearlinkPreferredRecordCategory
-    int32_t PreferBluetoothAndNearlinkRecordByUid(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
     // AudioCapturer#AudioCapturerOptions#preferredInputDevice
     void SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
 
