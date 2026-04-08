@@ -257,6 +257,44 @@ HWTEST_F(AudioZoneServiceUnitTest, FindAudioZone_001, TestSize.Level1)
 
 /**
  * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: FindAudioZone_WithSupportType_001
+ * @tc.desc  : Test supportType filter with output and input query.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, FindAudioZone_WithSupportType_001, TestSize.Level1)
+{
+    ClearZone();
+
+    AudioZoneContext playOnlyContext;
+    playOnlyContext.supportType_ = AudioZoneSupportType::PLAY_ONLY;
+    int32_t playOnlyZoneId = AudioZoneService::GetInstance().CreateAudioZone("PlayOnlyZone", playOnlyContext, 0);
+
+    AudioZoneContext recordOnlyContext;
+    recordOnlyContext.supportType_ = AudioZoneSupportType::RECORD_ONLY;
+    int32_t recordOnlyZoneId = AudioZoneService::GetInstance().CreateAudioZone("RecordOnlyZone", recordOnlyContext, 0);
+
+    EXPECT_EQ(AudioZoneService::GetInstance().AddUidToAudioZone(playOnlyZoneId, 2001), SUCCESS);
+    EXPECT_EQ(AudioZoneService::GetInstance().AddUidToAudioZone(recordOnlyZoneId, 2002), SUCCESS);
+
+    EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(2001, STREAM_USAGE_MEDIA), playOnlyZoneId);
+    EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZoneByUid(2001, INPUT_DEVICE), 0);
+
+    EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZoneByUid(2002, INPUT_DEVICE), recordOnlyZoneId);
+    EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(2002, STREAM_USAGE_MEDIA), 0);
+
+    auto playOnlyDesc = AudioZoneService::GetInstance().GetAudioZone(playOnlyZoneId);
+    ASSERT_NE(playOnlyDesc, nullptr);
+    EXPECT_EQ(playOnlyDesc->supportType_, static_cast<int32_t>(AudioZoneSupportType::PLAY_ONLY));
+
+    AudioZoneContext updateContext;
+    updateContext.supportType_ = AudioZoneSupportType::PLAY_AND_RECORD;
+    AudioZoneService::GetInstance().UpdateContextForAudioZone(recordOnlyZoneId, updateContext);
+    EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(2002, STREAM_USAGE_MEDIA), recordOnlyZoneId);
+
+    ClearZone();
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
  * @tc.number: GetDeviceDescriptor
  * @tc.desc  : Test GetDeviceDescriptor interface.
  */
