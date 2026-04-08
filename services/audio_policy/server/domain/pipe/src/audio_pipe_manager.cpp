@@ -1,3 +1,11 @@
+
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/audioutils/src/audio_bundle_manager.cpp:22:
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/audioutils/include/audio_utils.h:35:
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_info.h:37:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_debug_info.h:25:10: fatal error: 'audio_pipe_info.h' file not found
+[OHOS ERROR] [NINJA] #include "audio_pipe_info.h"
+[OHOS ERROR] [NINJA]          ^~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] 1 error generated.
 /*
  * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
