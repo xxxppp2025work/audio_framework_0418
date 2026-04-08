@@ -111,7 +111,7 @@ private:
     NoiseReductionMode GetNoiseReductionModeForClientLocked(int32_t clientUid, const AudioDeviceDescriptor &device)
         const;
     bool ShouldApplyRequestedNoiseReductionModeLocked(int32_t clientUid, const AudioDeviceDescriptor &device) const;
-    void TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType);
+    void TryApplyNoiseReductionModeToHalLocked(NoiseReductionMode mode, DeviceType deviceType);
 
     mutable std::mutex appMuteHintMutex_;
     std::unordered_map<uint32_t, bool> appConfiguredCapturerMuteHint_;

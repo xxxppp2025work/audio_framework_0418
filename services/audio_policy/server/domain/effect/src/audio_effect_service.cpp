@@ -41,10 +41,21 @@ constexpr char LEGACY_LOCAL_NETWORK_ID[] = "local";
 const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
 const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
 const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
+constexpr char LIVE_EFFECT_ENABLE_KEY[] = "live_effect_enable";
+constexpr char LIVE_EFFECT_ENABLE_VALUE_NR_ON[] = "NRON";
+constexpr char LIVE_EFFECT_ENABLE_VALUE_VOICE[] = "VOICE";
 
 bool IsValidNoiseReductionMode(NoiseReductionMode mode)
 {
     return mode == NOISE_REDUCTION_MODE_FIDELITY || mode == NOISE_REDUCTION_MODE_PURE_VOCALS;
+}
+
+const char *NoiseReductionModeToHalValue(NoiseReductionMode mode)
+{
+    if (mode == NOISE_REDUCTION_MODE_PURE_VOCALS) {
+        return LIVE_EFFECT_ENABLE_VALUE_VOICE;
+    }
+    return LIVE_EFFECT_ENABLE_VALUE_NR_ON;
 }
 
 bool IsLocalNetworkId(const std::string &networkId)
@@ -1223,7 +1234,7 @@ void AudioEffectService::EvaluateLiveNoiseReductionMode(
         liveWinnerMode_ = NOISE_REDUCTION_MODE_FIDELITY;
         if (isLiveNoiseReductionApplied_) {
             isLiveNoiseReductionApplied_ = false;
-            TryApplyNoiseReductionModeToEngineLocked(NOISE_REDUCTION_MODE_FIDELITY, DEVICE_TYPE_MIC);
+            TryApplyNoiseReductionModeToHalLocked(NOISE_REDUCTION_MODE_FIDELITY, DEVICE_TYPE_MIC);
         }
         return;
     }
@@ -1242,22 +1253,15 @@ void AudioEffectService::EvaluateLiveNoiseReductionMode(
     liveWinnerUid_ = topLiveCapturer->clientUID;
     liveWinnerDeviceKey_ = deviceKey;
     liveWinnerMode_ = mode;
-    TryApplyNoiseReductionModeToEngineLocked(mode, device.deviceType_);
+    TryApplyNoiseReductionModeToHalLocked(mode, device.deviceType_);
 }
 
-void AudioEffectService::TryApplyNoiseReductionModeToEngineLocked(NoiseReductionMode mode, DeviceType deviceType)
+void AudioEffectService::TryApplyNoiseReductionModeToHalLocked(NoiseReductionMode mode, DeviceType deviceType)
 {
-    AudioEnhancePropertyArray properties = {};
-    AudioEnhanceProperty property = {};
-    property.enhanceClass = "voice_noise_reduction";
-    if (mode == NOISE_REDUCTION_MODE_PURE_VOCALS) {
-        property.enhanceProp = "PURE_VOCALS";
-    } else {
-        property.enhanceProp = "FIDELITY";
-    }
-    properties.property.push_back(property);
-    int32_t ret = AudioServerProxy::GetInstance().SetAudioEnhancePropertyProxy(properties, deviceType);
-    AUDIO_INFO_LOG("Apply noise reduction mode to engine ret:%{public}d", ret);
+    const char *halValue = NoiseReductionModeToHalValue(mode);
+    AUDIO_INFO_LOG("Apply noise reduction mode to hal, key:%{public}s, value:%{public}s, deviceType:%{public}d",
+        LIVE_EFFECT_ENABLE_KEY, halValue, deviceType);
+    AudioServerProxy::GetInstance().SetAudioParameterProxy(LIVE_EFFECT_ENABLE_KEY, halValue);
 }
 
 int32_t AudioEffectService::SetNoiseReductionMode(int32_t clientUid,
@@ -1282,7 +1286,7 @@ int32_t AudioEffectService::SetNoiseReductionMode(int32_t clientUid,
         return SUCCESS;
     }
     isLiveNoiseReductionApplied_ = true;
-    TryApplyNoiseReductionModeToEngineLocked(mode, device->deviceType_);
+    TryApplyNoiseReductionModeToHalLocked(mode, device->deviceType_);
     return SUCCESS;
 }
 
