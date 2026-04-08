@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_DEVICE_CAPABILITY_UNITTEST_H
-#define AUDIO_DEVICE_CAPABILITY_UNITTEST_H
+#ifndef AUDIO_DEVICE_CAPABILITY_UNIT_TEST_H
+#define AUDIO_DEVICE_CAPABILITY_UNIT_TEST_H
 
 #include "gtest/gtest.h"
 #include "audio_device_capability.h"
@@ -35,4 +35,4 @@ public:
 };
 } // namespace AudioStandard
 } // namespace OHOS
-#endif // AUDIO_DEVICE_CAPABILITY_UNITTEST_H
+#endif // AUDIO_DEVICE_CAPABILITY_UNIT_TEST_H
