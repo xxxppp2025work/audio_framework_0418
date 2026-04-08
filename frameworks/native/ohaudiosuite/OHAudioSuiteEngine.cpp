@@ -1320,5 +1320,34 @@ void OHAudioSuiteEngine::RemoveNode(OHAudioNode *node)
     }
 }
 
+int32_t OHAudioSuiteEngine::PrintInfo(uint32_t pipelineId, int32_t fd)
+{
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().PrintInfo(pipelineId, fd);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "PrintInfo failed, ret = %{public}d", ret);
+    return ret;
+}
+
+// C接口实现
+OH_AudioSuite_Result OH_AudioSuite_PrintInfo(
+    OH_AudioSuiteEngine *audioSuiteEngine, OH_AudioSuitePipeline *audioSuitePipeline, int fd)
+{
+    CHECK_AND_RETURN_RET_LOG(
+        audioSuiteEngine != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo audioSuiteEngine is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = ConvertAudioSuiteEngine(audioSuiteEngine);
+    CHECK_AND_RETURN_RET_LOG(
+        suiteEngine != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo suiteEngine is nullptr");
+
+    uint32_t pipelineId = INVALID_PIPELINE_ID;
+    if (audioSuitePipeline != nullptr) {
+        OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+        CHECK_AND_RETURN_RET_LOG(pipeline != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "PrintInfo pipeline is nullptr");
+        pipelineId = pipeline->GetPipelineId();
+    }
+
+    int32_t error = suiteEngine->PrintInfo(pipelineId, fd);
+    return ConvertError(error);
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS

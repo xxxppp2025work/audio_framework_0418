@@ -83,6 +83,24 @@ public:
     int32_t SetOptions(uint32_t nodeId, std::string name, std::string value) override;
     int32_t GetOptions(uint32_t nodeId, std::string name, std::string &value) override;
 
+    // Getter methods for PrintInfo
+    PipelineWorkMode GetPipelineWorkMode() const override
+    {
+        return pipelineWorkMode_;
+    }
+    const std::unordered_map<uint32_t, std::shared_ptr<AudioNode>> &GetNodeMap() const override
+    {
+        return nodeMap_;
+    }
+    const std::unordered_map<uint32_t, uint32_t> &GetConnections() const override
+    {
+        return connections_;
+    }
+    const std::unordered_map<uint32_t, std::vector<uint32_t>> &GetReverseConnections() const override
+    {
+        return reverseConnections_;
+    }
+
     // for queue and thread
     bool IsRunning(void) override;
     bool IsMsgProcessing() override;
