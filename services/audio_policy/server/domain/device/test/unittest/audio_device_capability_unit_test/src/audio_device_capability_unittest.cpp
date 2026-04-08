@@ -27,13 +27,13 @@ void AudioDeviceCapabilityUnitTest::TearDown(void) {}
 
 /**
  * @tc.name  : Test FromJsonString.
- * @tc.number: AudioDeviceStatus_001
- * @tc.desc  : Test WriteAllDeviceSysEvents deviceDescriptor == nullptr.
+ * @tc.number: FromJsonString.
+ * @tc.desc  : Test FromJsonString interface.
  */
 HWTEST_F(AudioDeviceCapabilityUnitTest, FromJsonString, TestSize.Level4)
 {
     RemoteDeviceCapability capability;
-    std::string jsno = R"({
+    std::string json = R"({
         "test": 2
     })";
     EXPECT_EQ(capability.protocol_, -1);
@@ -42,26 +42,26 @@ HWTEST_F(AudioDeviceCapabilityUnitTest, FromJsonString, TestSize.Level4)
         "support_remote_volume": true,
         "init_volume": 50,
         "init_mute_status": true,
-        "support_hilink_control": false,
+        "support_hilink_control": 0,
         "device_name": "Smart Speaker",
         "protocol": 2
     })";
     capability.FromJsonString(json);
     EXPECT_EQ(capability.protocol_, 2);
-    EXPECT_EQ(capability.support_hilink_control, false);
+    EXPECT_EQ(capability.isSupportHiLinkControl_, false);
 
     json = R"({
-        "stream_info": "[{\"type\":1, \"id\":\"123\"}]",
-        "support_remote_volume": true,
-        "init_volume": 50,
-        "init_mute_status": true,
-        "support_hilink_control": true,
-        "device_name": "Smart Speaker",
-        "protocol": 2
+        "stream_info": 1,
+        "support_remote_volume": "1",
+        "init_volume": "1",
+        "init_mute_status": "1",
+        "support_hilink_control": 1,
+        "device_name": 1,
+        "protocol": "1"
     })";
     capability.FromJsonString(json);
     EXPECT_EQ(capability.protocol_, 2);
-    EXPECT_EQ(capability.support_hilink_control, false);
+    EXPECT_EQ(capability.isSupportHiLinkControl_, true);
 }
-} // namespace AudioStandard
-} // namespace OHOS
+}
+}
