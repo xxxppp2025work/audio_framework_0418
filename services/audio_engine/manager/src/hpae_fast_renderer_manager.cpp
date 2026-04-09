@@ -79,7 +79,8 @@ int32_t HpaeFastRendererManager::CreateFastNodes(const HpaeNodeInfo &nodeInfo)
 {
     Trace trace("HpaeFastRendererManager::CreateFastNodes id[" + std::to_string(nodeInfo.sessionId) + "]");
     HpaeNodeInfo outputNodeInfo = mixerNode_->GetNodeInfo();
-
+    outputNodeInfo.streamType = nodeInfo.streamType;
+    outputNodeInfo.sessionId = nodeInfo.sessionId;
     auto converter = std::make_shared<HpaeAudioFormatConverterNode>(nodeInfo, outputNodeInfo);
     converter->SetDownmixNormalization(false);
     converterNodeMap_[nodeInfo.sessionId] = converter;
@@ -787,9 +788,22 @@ void HpaeFastRendererManager::OnNodeStatusUpdate(uint32_t sessionId, IOperation 
 
 void HpaeFastRendererManager::OnFadeDone(uint32_t sessionId)
 {
-    
+    auto request = [this, sessionId]() {
+        Trace trace("[" + std::to_string(sessionId) + "]HpaeRendererManager::OnFadeDone");
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
+            "Fade done, not find sessionId %{public}u", sessionId);
+        CHECK_AND_RETURN_LOG(sinkInputNodeMap_[sessionId]->GetState() != HPAE_SESSION_RUNNING,
+            "no need disconnect renderer input session, %{public}u is running", sessionId);
+        AUDIO_INFO_LOG("Fade done, call back at RendererManager");
+        DisConnectInputCluster(sessionId);
+        IOperation operation = sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_STOPPING ?
+            OPERATION_STOPPED : OPERATION_PAUSED;
+        HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPED : HPAE_SESSION_PAUSED;
+        sinkInputNodeMap_[sessionId]->SetState(state);
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, state, operation);
+    };
+    SendRequest(request, __func__);
 }
-
 void HpaeFastRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
 {
     uint64_t processLatency = 0;

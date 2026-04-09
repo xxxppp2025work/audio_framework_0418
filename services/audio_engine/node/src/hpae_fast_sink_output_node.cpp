@@ -152,24 +152,17 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
         "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
 
     sinkOutAttr_ = attr;
-    if (audioRendererSink_->IsInited()) {
-        SetSinkState(STREAM_MANAGER_IDLE);
-        AUDIO_WARNING_LOG("audioRenderSink already inited");
-        return SUCCESS;
+    int32_t ret = -1;
+    if (!audioRendererSink_->IsInited()) {
+        ret = audioRendererSink_->Init(attr);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+            "audioRendererSink_ init failed, errCode is %{public}d", ret);
     }
-
-    // Initialize the HDI adapter (FastAudioRenderSink)
-    // This opens the HDI driver and prepares the mmap buffer on the HDI side
-    int32_t ret = audioRendererSink_->Init(attr);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
-        "audioRendererSink_ init failed, errCode is %{public}d", ret);
     adapterType_ = attr.audioStreamFlag == AUDIO_FLAG_VOIP_FAST ? ADAPTER_TYPE_VOIP_FAST : ADAPTER_TYPE_FAST;
     SetSinkState(STREAM_MANAGER_IDLE);
-
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
-
     return ret;
 }
 
