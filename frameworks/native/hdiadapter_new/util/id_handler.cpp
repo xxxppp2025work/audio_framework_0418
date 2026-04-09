@@ -122,8 +122,13 @@ uint32_t IdHandler::GetCaptureIdByDeviceClass(const std::string &deviceClass, co
     CHECK_AND_RETURN_RET_LOG(!deviceClass.empty(), HDI_INVALID_ID, "invalid device class");
     AUDIO_INFO_LOG("deviceClass: %{public}s, sourceType: %{public}d, info: %{public}s, routeFlag: %{public}u",
         deviceClass.c_str(), sourceType, info.c_str(), routeFlag);
+    bool isFastCapture = (routeFlag & AUDIO_INPUT_FLAG_FAST) || (routeFlag & AUDIO_INPUT_FLAG_VOIP_FAST);
+    bool isVoipCapture = (routeFlag & AUDIO_INPUT_FLAG_VOIP) || (routeFlag & AUDIO_INPUT_FLAG_VOIP_FAST);
 
     if (deviceClass == "primary") {
+        if (isFastCapture) {
+            return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_FAST, isVoipCapture ? HDI_ID_INFO_VOIP : info);
+        }
 #ifdef MULTI_BUS_ENABLE
         return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, info);
 #endif
@@ -140,6 +145,9 @@ uint32_t IdHandler::GetCaptureIdByDeviceClass(const std::string &deviceClass, co
     } else if (deviceClass == "va") {
         return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_VA, HDI_ID_INFO_VA);
     } else if (deviceClass == "usb") {
+        if (isFastCapture) {
+            return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_FAST, HDI_ID_INFO_USB);
+        }
         return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB);
     } else if (deviceClass == "a2dp") {
         return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_BLUETOOTH, HDI_ID_INFO_DEFAULT);

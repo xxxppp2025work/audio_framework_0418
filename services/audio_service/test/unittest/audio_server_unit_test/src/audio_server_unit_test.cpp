@@ -30,6 +30,7 @@
 #include "iservice_registry.h"
 #include "audio_service_types.h"
 #include "audio_server_hpae_dump.h"
+#include "parameters.h"
 #include "manager/hdi_adapter_manager.h"
 
 using namespace testing::ext;
@@ -2129,6 +2130,29 @@ HWTEST_F(AudioServerUnitTest, IsNormalIpcStream_001, TestSize.Level1)
     config.capturerInfo.capturerFlags = AUDIO_FLAG_NORMAL;
     config.audioMode = AUDIO_MODE_RECORD;
     EXPECT_TRUE(audioServer->IsNormalIpcStream(config));
+}
+
+/**
+ * @tc.name  : Test IsNormalIpcStream API
+ * @tc.type  : FUNC
+ * @tc.number: IsNormalIpcStream_002
+ * @tc.desc  : Test low latency record uses normal ipc stream path when new route is enabled.
+ */
+HWTEST_F(AudioServerUnitTest, IsNormalIpcStream_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    std::string oldValue = system::GetParameter("persist.multimedia.enable_new_route", "0");
+    system::SetParameter("persist.multimedia.enable_new_route", "1");
+
+    AudioProcessConfig config;
+    config.audioMode = AUDIO_MODE_RECORD;
+    config.capturerInfo.capturerFlags = AUDIO_FLAG_MMAP;
+    EXPECT_TRUE(audioServer->IsNormalIpcStream(config));
+
+    config.capturerInfo.capturerFlags = AUDIO_FLAG_VOIP_FAST;
+    EXPECT_TRUE(audioServer->IsNormalIpcStream(config));
+
+    system::SetParameter("persist.multimedia.enable_new_route", oldValue);
 }
 
 /**
