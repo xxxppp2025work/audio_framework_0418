@@ -466,9 +466,11 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
 
     config.audioMode = AUDIO_MODE_RECORD;
 
-    if (capturerInfo_.capturerFlags != 0) {
+    if (capturerInfo_.capturerFlags != AUDIO_FLAG_NORMAL &&
+        capturerInfo_.capturerFlags != AUDIO_FLAG_MMAP &&
+        capturerInfo_.capturerFlags != AUDIO_FLAG_VOIP_FAST) {
         AUDIO_WARNING_LOG("ConstructConfig find Capturer flag invalid:%{public}d", capturerInfo_.capturerFlags);
-        capturerInfo_.capturerFlags = 0;
+        capturerInfo_.capturerFlags = AUDIO_FLAG_NORMAL;
     }
     config.capturerInfo = capturerInfo_;
 

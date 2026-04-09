@@ -27,6 +27,8 @@
 #include "audio_system_manager.h"
 #include "fast_audio_stream.h"
 #include "audio_client_tracker_callback_service.h"
+#include "capturer_in_client.h"
+#include "parameters.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -266,6 +268,25 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_MISCELLANEOUS_002, TestSize.Level1)
     status = capturer->SetCaptureMode(AudioCaptureMode::CAPTURE_MODE_CALLBACK);
 
     EXPECT_EQ(status, ERR_ILLEGAL_STATE);
+}
+
+/**
+* @tc.name  : Test MISCELLANEOUS classes of module audio capturer.
+* @tc.number: Audio_Capturer_MISCELLANEOUS_002A.
+* @tc.desc  : Test low latency capturer uses CapturerInClient when new route is enabled.
+*/
+HWTEST(AudioCapturerUnitTest, Audio_Capturer_MISCELLANEOUS_002A, TestSize.Level1)
+{
+    std::string oldValue = system::GetParameter("persist.multimedia.enable_new_route", "0");
+    system::SetParameter("persist.multimedia.enable_new_route", "1");
+
+    AudioStreamParams tempParams = {};
+    auto audioStream = IAudioStream::GetRecordStream(IAudioStream::FAST_STREAM, tempParams,
+        STREAM_MUSIC, getpid());
+
+    EXPECT_NE(std::dynamic_pointer_cast<CapturerInClient>(audioStream), nullptr);
+
+    system::SetParameter("persist.multimedia.enable_new_route", oldValue);
 }
 
 /**
