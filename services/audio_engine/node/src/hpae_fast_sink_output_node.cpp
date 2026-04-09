@@ -206,7 +206,6 @@ int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
 
     // Release mmap buffer resources
     dstAudioBuffer_ = nullptr;
-    transBuffer_ = nullptr;
     dstBufferFd_ = -1;
     dstTotalSizeInframe_ = 0;
     dstSpanSizeInframe_ = 0;
@@ -363,7 +362,6 @@ void HpaeFastSinkOutputNode::InitTransBuffer() //todo
         dstSpanSizeInByte_ = MAX_TRANS_BUFFER_SIZE;
     }
     renderFrameData_.resize(dstSpanSizeInByte_);
-    transBuffer_ = std::make_unique<uint8_t[]>(dstSpanSizeInByte_);
 }
 
 int32_t HpaeFastSinkOutputNode::PrepareDeviceBuffer()

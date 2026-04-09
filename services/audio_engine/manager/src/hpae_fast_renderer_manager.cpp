@@ -81,6 +81,7 @@ int32_t HpaeFastRendererManager::CreateFastNodes(const HpaeNodeInfo &nodeInfo)
     HpaeNodeInfo outputNodeInfo = mixerNode_->GetNodeInfo();
     outputNodeInfo.streamType = nodeInfo.streamType;
     outputNodeInfo.sessionId = nodeInfo.sessionId;
+    outputNodeInfo.fadeType = nodeInfo.fadeType;
     auto converter = std::make_shared<HpaeAudioFormatConverterNode>(nodeInfo, outputNodeInfo);
     converter->SetDownmixNormalization(false);
     converterNodeMap_[nodeInfo.sessionId] = converter;
