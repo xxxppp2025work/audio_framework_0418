@@ -335,6 +335,7 @@ flowchart LR
 6. `WriteToDeviceBuffer(pcmBuffer, curWritePos)`
 7. `CheckJank(curWritePos)`
 8. `PrepareNextLoop(curWritePos, wakeUpTime)`
+   - 更新 `dstAudioBuffer_` 的 `CurWriteFrame/CurReadFrame`
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
@@ -356,6 +357,7 @@ sequenceDiagram
     FSO->>SINK: GetMmapHandlePosition()
     FSO->>BUF: GetWriteBuffer(curWritePos,...)
     FSO->>BUF: SetCurWriteFrame(curWritePos + span)
+    FSO->>BUF: SetCurReadFrame(curWritePos + span)
     FSO->>FSO: CheckJank()
     FSO->>FSO: PrepareNextLoop()
     FSO->>FSO: CheckWakeUpTime()
