@@ -30,6 +30,8 @@ struct SingleExpandablePanel {
   private atManager = abilityAccessCtrl.createAtManager();
   private localLiveCapturer: audio.AudioCapturer | null | undefined = undefined;
   private currentLiveInfo: Readonly<audio.AudioCapturerChangeInfo> | undefined = undefined;
+  private noiseReductionSettingCallback: ((action: audio.NoiseReductionConfigAction) => void) | undefined = undefined;
+  private subscribedNoiseReductionDevice: audio.AudioDeviceDescriptor | undefined = undefined;
   private recordFileFd: number = -1;
   private recordFilePath: string = '';
   private recordedBytes: number = 0;
@@ -55,10 +57,14 @@ struct SingleExpandablePanel {
   @State isRecording: boolean = false;
   @State hasRecordedFile: boolean = false;
   @State isPlayingRecord: boolean = false;
+  @State isNoiseReductionSettingSubscribed: boolean = false;
   @State recordStateText: string = '录音状态：未开始';
   @State playStateText: string = '播放状态：未播放';
   @State recordFileText: string = '录音文件：未生成';
   @State recordDataText: string = '录音数据：0 B';
+  @State supportedModesResultText: string = '支持模式接口：未调用';
+  @State capabilityUpdateResultText: string = '能力更新接口：未调用';
+  @State settingChangeResultText: string = '设置变更回调：未订阅';
 
   aboutToAppear(): void {
     void this.initPage();
@@ -95,6 +101,7 @@ struct SingleExpandablePanel {
   }
 
   private async releasePageResources(): Promise<void> {
+    this.unsubscribeNoiseReductionSettingChange();
     await this.stopPlayback(false);
     await this.stopSelfLive();
   }
@@ -115,6 +122,22 @@ struct SingleExpandablePanel {
     return new Promise((resolve) => {
       setTimeout(() => resolve(), ms);
     });
+  }
+
+  private getErrorCode(error: Object): number {
+    const businessError = error as BusinessError;
+    return businessError?.code ?? -1;
+  }
+
+  private getModeTitle(mode: audio.NoiseReductionMode): string {
+    return mode === this.menuItems[1].value ? this.menuItems[1].title : this.menuItems[0].title;
+  }
+
+  private formatModeList(modes: Array<audio.NoiseReductionMode>): string {
+    if (modes.length === 0) {
+      return '空';
+    }
+    return modes.map((mode: audio.NoiseReductionMode) => this.getModeTitle(mode)).join(' / ');
   }
 
   private getRecordFilePath(): string {
@@ -528,6 +551,106 @@ struct SingleExpandablePanel {
     }
   }
 
+  private async querySupportedNoiseReductionModes(): Promise<void> {
+    if (!this.currentLiveInfo) {
+      const ready = await this.ensureCurrentLiveInfo(3);
+      if (!ready || !this.currentLiveInfo) {
+        this.supportedModesResultText = '支持模式接口：失败，未发现直播录音流';
+        return;
+      }
+    }
+
+    try {
+      const modes = this.effectManager.getSupportedNoiseReductionModes(this.currentLiveInfo.deviceDescriptors[0]);
+      this.supportedModesResultText = `支持模式接口：成功，${this.formatModeList(modes)}`;
+      console.info(`${LOG_TAG} getSupportedNoiseReductionModes success, modes=${JSON.stringify(modes)}`);
+    } catch (error) {
+      this.supportedModesResultText = `支持模式接口：失败，错误码=${this.getErrorCode(error)}`;
+      console.error(`${LOG_TAG} getSupportedNoiseReductionModes failed, error=${JSON.stringify(error)}`);
+    }
+  }
+
+  private async updateNoiseReductionCapability(): Promise<void> {
+    if (!this.currentLiveInfo) {
+      const ready = await this.ensureCurrentLiveInfo(3);
+      if (!ready || !this.currentLiveInfo) {
+        this.capabilityUpdateResultText = '能力更新接口：失败，未发现直播录音流';
+        return;
+      }
+    }
+
+    try {
+      const capability: audio.NoiseReductionCapability = {
+        device: this.currentLiveInfo.deviceDescriptors[0],
+        supportedModes: [NR_MODE_FIDELITY, NR_MODE_PURE_VOCALS]
+      };
+      this.effectManager.updateDeviceNoiseReductionCapability(capability);
+      this.capabilityUpdateResultText = '能力更新接口：成功，已上报原声/纯净人声';
+      console.info(`${LOG_TAG} updateDeviceNoiseReductionCapability success`);
+    } catch (error) {
+      this.capabilityUpdateResultText = `能力更新接口：失败，错误码=${this.getErrorCode(error)}`;
+      console.error(`${LOG_TAG} updateDeviceNoiseReductionCapability failed, error=${JSON.stringify(error)}`);
+    }
+  }
+
+  private subscribeNoiseReductionSettingChange(device: audio.AudioDeviceDescriptor): void {
+    if (this.noiseReductionSettingCallback) {
+      return;
+    }
+    this.noiseReductionSettingCallback = (action: audio.NoiseReductionConfigAction): void => {
+      const deviceName = action.device.displayName ?? action.device.name ?? '未知设备';
+      this.settingChangeResultText =
+        `设置变更回调：成功，设备=${deviceName}，档位=${this.getModeTitle(action.noiseReductionMode)}`;
+      console.info(`${LOG_TAG} onNoiseReductionSettingChange callback, mode=${action.noiseReductionMode}, app=${action.appName}`);
+    };
+    this.effectManager.onNoiseReductionSettingChange(device, this.noiseReductionSettingCallback);
+    this.subscribedNoiseReductionDevice = device;
+    this.isNoiseReductionSettingSubscribed = true;
+    this.settingChangeResultText = '设置变更回调：订阅成功，请切换降噪档位验证';
+  }
+
+  private unsubscribeNoiseReductionSettingChange(): void {
+    if (!this.noiseReductionSettingCallback || !this.subscribedNoiseReductionDevice) {
+      this.noiseReductionSettingCallback = undefined;
+      this.subscribedNoiseReductionDevice = undefined;
+      this.isNoiseReductionSettingSubscribed = false;
+      return;
+    }
+    try {
+      this.effectManager.offNoiseReductionSettingChange(
+        this.subscribedNoiseReductionDevice,
+        this.noiseReductionSettingCallback
+      );
+      this.settingChangeResultText = '设置变更回调：已取消订阅';
+    } catch (error) {
+      this.settingChangeResultText = `设置变更回调：取消订阅失败，错误码=${this.getErrorCode(error)}`;
+      console.error(`${LOG_TAG} offNoiseReductionSettingChange failed, error=${JSON.stringify(error)}`);
+    }
+    this.noiseReductionSettingCallback = undefined;
+    this.subscribedNoiseReductionDevice = undefined;
+    this.isNoiseReductionSettingSubscribed = false;
+  }
+
+  private async toggleNoiseReductionSettingChange(): Promise<void> {
+    if (this.isNoiseReductionSettingSubscribed) {
+      this.unsubscribeNoiseReductionSettingChange();
+      return;
+    }
+    if (!this.currentLiveInfo) {
+      const ready = await this.ensureCurrentLiveInfo(3);
+      if (!ready || !this.currentLiveInfo) {
+        this.settingChangeResultText = '设置变更回调：订阅失败，未发现直播录音流';
+        return;
+      }
+    }
+    try {
+      this.subscribeNoiseReductionSettingChange(this.currentLiveInfo.deviceDescriptors[0]);
+    } catch (error) {
+      this.settingChangeResultText = `设置变更回调：订阅失败，错误码=${this.getErrorCode(error)}`;
+      console.error(`${LOG_TAG} onNoiseReductionSettingChange failed, error=${JSON.stringify(error)}`);
+    }
+  }
+
   private handleError(scene: string, error: Object): void {
     const businessError = error as BusinessError;
     const code = businessError?.code ?? -1;
@@ -802,6 +925,60 @@ struct SingleExpandablePanel {
             .onClick(async () => {
               await this.playRecording();
             })
+        }
+        .width('100%')
+
+        Column({ space: 10 }) {
+          Text('验收接口')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#18231E')
+            .width('100%')
+
+          Text('用于验收 getSupportedNoiseReductionModes、updateDeviceNoiseReductionCapability 和设置变更回调。')
+            .fontSize(13)
+            .fontColor('#627064')
+            .width('100%')
+
+          Row({ space: 10 }) {
+            Button('查支持模式')
+              .layoutWeight(1)
+              .height(46)
+              .fontSize(14)
+              .fontColor('#173228')
+              .backgroundColor('#E7F1EA')
+              .borderRadius(18)
+              .onClick(async () => {
+                await this.querySupportedNoiseReductionModes();
+              })
+
+            Button('更新能力')
+              .layoutWeight(1)
+              .height(46)
+              .fontSize(14)
+              .fontColor('#5A3900')
+              .backgroundColor('#F4E3B9')
+              .borderRadius(18)
+              .onClick(async () => {
+                await this.updateNoiseReductionCapability();
+              })
+
+            Button(this.isNoiseReductionSettingSubscribed ? '取消订阅回调' : '订阅设置回调')
+              .layoutWeight(1)
+              .height(46)
+              .fontSize(14)
+              .fontColor('#F7F9FF')
+              .backgroundColor(this.isNoiseReductionSettingSubscribed ? '#8E3B41' : '#30579B')
+              .borderRadius(18)
+              .onClick(async () => {
+                await this.toggleNoiseReductionSettingChange();
+              })
+          }
+          .width('100%')
+
+          this.buildDetailBlock('支持模式结果', this.supportedModesResultText, '#F7FAF8')
+          this.buildDetailBlock('能力更新结果', this.capabilityUpdateResultText, '#F7FAF8')
+          this.buildDetailBlock('设置变更回调', this.settingChangeResultText, '#F7FAF8')
         }
         .width('100%')
       }
