@@ -558,7 +558,12 @@ bool HpaeFastSinkOutputNode::PrepareNextLoop(uint64_t curWritePos, int64_t &wake
 {
     CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, false, "dstAudioBuffer_ is nullptr");
     CheckSyncInfo(curWritePos);
-    wakeUpTime = GetPredictNextReadTime(curWritePos + dstSpanSizeInframe_) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    uint64_t nextHandlePos = curWritePos + dstSpanSizeInframe_;
+    wakeUpTime = GetPredictNextReadTime(nextHandlePos) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    int32_t ret1 = dstAudioBuffer_->SetCurWriteFrame(nextHandlePos, false);
+    int32_t ret2 = dstAudioBuffer_->SetCurReadFrame(nextHandlePos, false);
+    CHECK_AND_RETURN_RET_LOG(ret1 == SUCCESS && ret2 == SUCCESS, false,
+        "SetCurWriteFrame or SetCurReadFrame failed, ret1:%{public}d ret2:%{public}d", ret1, ret2);
     CheckWakeUpTime(wakeUpTime);
     return true;
 }
@@ -642,8 +647,6 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
     writeBuf.dataLength = writeSize;
 
-    // The real DSP-buffer pacing will be completed with the future fast renderer manager/cluster integration.
-    dstAudioBuffer_->SetCurWriteFrame(curWritePos + dstSpanSizeInframe_);
     lastWriteTime_ = ClockTime::GetCurNano();
     return SUCCESS;
 }
