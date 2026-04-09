@@ -55,6 +55,7 @@ HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
 HpaeFastSinkOutputNode::~HpaeFastSinkOutputNode()
 {
     StopUpdateThread();
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
@@ -167,6 +168,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
+    InitDumpFile();
     return ret;
 }
 
@@ -215,6 +217,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
     syncInfoSize_ = 0;
     dstSpanSizeInByte_ = 0;
     curWritePos_ = 0;
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
 
     audioRendererSink_->DeInit();
     audioRendererSink_ = nullptr;
@@ -647,12 +650,13 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
     writeBuf.dataLength = writeSize;
     VolumeTools::DfxOperation(writeBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
+    DumpFileUtil::WriteDumpFile(dumpHdi_, static_cast<void *>(writeBuf.buffer), writeBuf.dataLength);
 
     lastWriteTime_ = ClockTime::GetCurNano();
     return SUCCESS;
 }
 
-AudioStreamInfo HpaeFastSinkOutputNode::GetDfxStreamInfo() const
+AudioStreamInfo HpaeFastSinkOutputNode::GetDfxStreamInfo()
 {
     AudioStreamInfo streamInfo = {};
     const auto &nodeInfo = GetNodeInfo();
@@ -662,6 +666,15 @@ AudioStreamInfo HpaeFastSinkOutputNode::GetDfxStreamInfo() const
     streamInfo.channels = nodeInfo.channels;
     streamInfo.channelLayout = nodeInfo.channelLayout;
     return streamInfo;
+}
+
+void HpaeFastSinkOutputNode::InitDumpFile()
+{
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
+    dumpHdiName_ = "hpae_fast_sink_hdi_audio_" + std::to_string(sinkOutAttr_.deviceType) + "_" +
+        GetDeviceClass() + "_" + GetTime() + "_" + std::to_string(sinkOutAttr_.sampleRate) + "_" +
+        std::to_string(sinkOutAttr_.channel) + "_" + std::to_string(sinkOutAttr_.format) + ".pcm";
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpHdiName_, &dumpHdi_);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
