@@ -35,6 +35,7 @@
 #include "policy_handler.h"
 #include "audio_engine_log.h"
 #include "core_service_handler.h"
+#include "audio_stream_enum.h"
 #include "audio_volume.h"
 #include "volume_tools.h"
 #include "audio_sink_latency_fetcher.h"
@@ -45,6 +46,7 @@ namespace OHOS {
 namespace AudioStandard {
 
 static constexpr int32_t MIN_BUFFER_SIZE = 2;
+static constexpr uint64_t FRAME_LEN_5MS = 5;
 static constexpr uint64_t FRAME_LEN_10MS = 10;
 static constexpr uint64_t FRAME_LEN_20MS = 20;
 static constexpr uint64_t FRAME_LEN_40MS = 40;
@@ -73,6 +75,11 @@ HpaeRendererStreamImpl::HpaeRendererStreamImpl(AudioProcessConfig processConfig,
         spanSizeInFrame_ = FRAME_LEN_40MS * usedSampleRate_ / AUDIO_MS_PER_S;
     } else {
         spanSizeInFrame_ = FRAME_LEN_100MS * usedSampleRate_ / AUDIO_MS_PER_S;
+    }
+    if (processConfig_.rendererInfo.audioFlag == AUDIO_OUTPUT_FLAG_FAST &&
+        processConfig_.isInnerCapturer == false) {
+        spanSizeInFrame_ = FRAME_LEN_5MS * usedSampleRate_ / AUDIO_MS_PER_S;
+        AUDIO_INFO_LOG("fast for spanSizeInFrame_ to 5ms: %{public}zu", spanSizeInFrame_);
     }
     byteSizePerFrame_ = (processConfig.streamInfo.channels *
         static_cast<size_t>(GetSizeFromFormat(processConfig.streamInfo.format)));
