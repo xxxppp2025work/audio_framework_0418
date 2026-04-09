@@ -36,7 +36,10 @@ public:
     static AudioLpback CreateAudioLoopbackWrapper(OHOS::AudioStandard::AudioLoopbackMode loopbackMode);
     AudioLoopbackStatus GetStatusSync();
     void SetVolumeSync(double volume);
+    double GetVolume();
     bool EnableSync(bool enable);
+    std::vector<OHOS::AudioStandard::AudioDevicePair> getSupportedDevicePairs();
+    OHOS::AudioStandard::AudioDevicePair getPreferredDevicePair();
     bool SetReverbPreset(AudioLoopbackReverbPreset preset);
     AudioLoopbackReverbPreset GetReverbPreset();
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset);

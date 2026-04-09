@@ -21,6 +21,10 @@
 namespace OHOS {
 namespace AudioStandard {
 
+struct AudioDevicePair {
+    AudioDeviceDescriptor inputDevice = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
+    AudioDeviceDescriptor outputDevice = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
+};
 
 class AudioLoopbackCallback {
 public:
@@ -58,6 +62,8 @@ public:
     virtual AudioLoopbackStatus GetStatus() = 0;
 
     virtual int32_t SetVolume(float volume) = 0;
+
+    virtual float GetVolume() = 0;
 
     virtual int32_t SetAudioLoopbackCallback(const std::shared_ptr<AudioLoopbackCallback> &callback) = 0;
 

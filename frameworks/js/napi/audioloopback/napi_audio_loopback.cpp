@@ -63,6 +63,9 @@ napi_value NapiAudioLoopback::Init(napi_env env, napi_value exports)
     napi_property_descriptor audio_loopback_properties[] = {
         DECLARE_NAPI_FUNCTION("getStatus", GetStatus),
         DECLARE_NAPI_FUNCTION("setVolume", SetVolume),
+        DECLARE_NAPI_FUNCTION("getVolume", GetVolume),
+        DECLARE_NAPI_FUNCTION("getSupportedDevicePairs", GetSupportedDevicePairs),
+        DECLARE_NAPI_FUNCTION("getPreferredDevicePair", GetPreferredDevicePair),
         DECLARE_NAPI_FUNCTION("enable", Enable),
         DECLARE_NAPI_FUNCTION("on", On),
         DECLARE_NAPI_FUNCTION("off", Off),
@@ -261,6 +264,65 @@ napi_value NapiAudioLoopback::SetVolume(napi_env env, napi_callback_info info)
         output = NapiParamUtils::GetUndefinedValue(env);
     };
     return NapiAsyncWork::Enqueue(env, context, "SetVolume", executor, complete);
+}
+
+napi_value NapiAudioLoopback::GetVolume(napi_env env, napi_callback_info info)
+{
+    auto context = std::make_shared<AudioLoopbackAsyncContext>();
+    if (context == nullptr) {
+        AUDIO_ERR_LOG("GetVolume failed : no memory");
+        NapiAudioError::ThrowError(env, "GetVolume failed : no memory", NAPI_ERR_NO_MEMORY);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    context->GetCbInfo(env, info);
+
+    auto executor = [context]() {
+        CHECK_AND_RETURN_LOG(CheckContextStatus(context), "context object state is error.");
+        auto obj = reinterpret_cast<NapiAudioLoopback*>(context->native);
+        ObjectRefMap objectGuard(obj);
+        auto *napiAudioLoopback = objectGuard.GetPtr();
+        CHECK_AND_RETURN_LOG(CheckAudioLoopbackStatus(napiAudioLoopback, context),
+            "context object state is error.");
+        context->volLevel = napiAudioLoopback->loopback_->GetVolume();
+    };
+
+    auto complete = [env, context](napi_value &output) {
+        NapiParamUtils::SetValueDouble(env, context->volLevel, output);
+    };
+    return NapiAsyncWork::Enqueue(env, context, "GetVolume", executor, complete);
+}
+
+napi_value NapiAudioLoopback::GetSupportedDevicePairs(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAM0;
+    NapiAudioLoopback *napiLoopback = GetParamWithSync(env, info, argc, nullptr);
+    CHECK_AND_RETURN_RET_LOG(napiLoopback != nullptr,
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_NO_MEMORY), "napiLoopback is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiLoopback->loopback_ != nullptr, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_NO_MEMORY), "loopback_ is nullptr");
+
+    AUDIO_INFO_LOG("GetSupportedDevicePairs called");
+    napi_value result = nullptr;
+    napi_status status = napi_create_array_with_length(env, 0, &result);
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM),
+        "napi_create_array_with_length failed");
+    return result;
+}
+
+napi_value NapiAudioLoopback::GetPreferredDevicePair(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAM0;
+    NapiAudioLoopback *napiLoopback = GetParamWithSync(env, info, argc, nullptr);
+    CHECK_AND_RETURN_RET_LOG(napiLoopback != nullptr,
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_NO_MEMORY), "napiLoopback is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiLoopback->loopback_ != nullptr, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_NO_MEMORY), "loopback_ is nullptr");
+
+    AUDIO_INFO_LOG("GetPreferredDevicePair called");
+    napi_value result = nullptr;
+    napi_get_null(env, &result);
+    return result;
 }
 
 napi_value NapiAudioLoopback::Enable(napi_env env, napi_callback_info info)

@@ -221,6 +221,14 @@ int32_t AudioLoopbackPrivate::SetVolume(float volume)
     return SUCCESS;
 }
 
+float AudioLoopbackPrivate::GetVolume()
+{
+    std::lock_guard<std::mutex> lock(loopbackMutex_);
+    std::string volumeStr = karaokeParams_["Karaoke_volume"];
+    int volumeInt = std::stoi(volumeStr);
+    return static_cast<float>(volumeInt) / VALUE_HUNDRED;
+}
+
 bool AudioLoopbackPrivate::SetReverbPreset(AudioLoopbackReverbPreset preset)
 {
     Trace trace("AudioLoopbackPrivate::SetReverbPreset");

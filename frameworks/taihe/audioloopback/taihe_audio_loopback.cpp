@@ -110,6 +110,27 @@ void AudioLoopbackImpl::SetVolumeSync(double volume)
     }
 }
 
+std::vector<OHOS::AudioStandard::AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
+{
+    AUDIO_INFO_LOG("getSupportedDevicePairs called");
+    return {};
+}
+
+OHOS::AudioStandard::AudioDevicePair AudioLoopbackImpl::getPreferredDevicePair()
+{
+    AUDIO_INFO_LOG("getPreferredDevicePair called");
+    return OHOS::AudioStandard::AudioDevicePair();
+}
+
+double AudioLoopbackImpl::GetVolume()
+{
+    if (loopback_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "loopback_ is nullptr");
+        return 0.0;
+    }
+    return static_cast<double>(loopback_->GetVolume());
+}
+
 bool AudioLoopbackImpl::EnableSync(bool enable)
 {
     if (loopback_ == nullptr) {
