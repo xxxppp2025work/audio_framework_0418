@@ -20,6 +20,8 @@
 #include "test_case_common.h"
 #include "audio_errors.h"
 #include "hpae_capturer_manager.h"
+#include "hpae_fast_capturer_manager.h"
+#include "i_hpae_capturer_manager.h"
 #include "hpae_node_common.h"
 
 using namespace OHOS;
@@ -135,6 +137,29 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerConstructTest, TestSize.Lev
     EXPECT_EQ(dstSourceInfo.channels == sourceInfo.channels, true);
     EXPECT_EQ(dstSourceInfo.ecType == sourceInfo.ecType, true);
     EXPECT_EQ(dstSourceInfo.micRef == sourceInfo.micRef, true);
+}
+
+/*
+ * tc.name   : Test IHpaeCapturerManager factory
+ * tc.type   : FUNC
+ * tc.number : HpaeCapturerManagerFactoryTest_001
+ * tc.desc   : Fast capture route should create HpaeFastCapturerManager
+ */
+HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerFactoryTest_001, TestSize.Level0)
+{
+    HpaeSourceInfo normalSourceInfo;
+    InitSourceInfo(normalSourceInfo);
+    std::shared_ptr<IHpaeCapturerManager> normalManager =
+        IHpaeCapturerManager::CreateCapturerManager(normalSourceInfo);
+    EXPECT_NE(std::dynamic_pointer_cast<HpaeCapturerManager>(normalManager), nullptr);
+
+    HpaeSourceInfo fastSourceInfo;
+    InitSourceInfo(fastSourceInfo);
+    fastSourceInfo.deviceClass = "primary";
+    fastSourceInfo.routeFlag = AUDIO_INPUT_FLAG_FAST;
+    std::shared_ptr<IHpaeCapturerManager> fastManager =
+        IHpaeCapturerManager::CreateCapturerManager(fastSourceInfo);
+    EXPECT_NE(std::dynamic_pointer_cast<HpaeFastCapturerManager>(fastManager), nullptr);
 }
 
 /*
