@@ -461,6 +461,21 @@ OH_AudioStream_Result OH_AudioStreamBuilder_SetCapturerFastStatusChangeCallback(
     OH_AudioCapturer_OnFastStatusChange callback, void* userData);
 
 /**
+ * @brief Enables or disables loopback effect for audio capturer.
+ *
+ * This function is only available for {@link #AUDIOSTREAM_TYPE_CAPTURER} type.
+ *
+ * @param builder Builder provided by OH_AudioStreamBuilder_Create().
+ * @param enabled use {@code true} to enable loopback effect. Default value is {@code false}.
+ * @return
+ *     {@link AUDIOSTREAM_SUCCESS} if the execution is successful.
+ *     {@link AUDIOSTREAM_ERROR_INVALID_PARAM} the param of builder is nullptr or builder type is invalid.
+ * @since 20
+ */
+OH_AudioStream_Result OH_AudioStreamBuilder_SetCapturerLoopbackEffectEnabled(OH_AudioStreamBuilder* builder,
+    bool enabled);
+
+/**
  * @brief Sets keep running flag for AudioRenderer stream.
  * By default, audio driver will enter standby mode when there is no audio data for a while, but some applications
  * want to disable auto standby to achieve lower audio starting latency.
