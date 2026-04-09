@@ -64,6 +64,7 @@ struct AudioManagerAsyncContext : public ContextBase {
     static bool CheckContextStatus(std::shared_ptr<AudioManagerAsyncContext> context);
     static bool CheckAudioManagerStatus(NapiAudioManager *napi,
         std::shared_ptr<AudioManagerAsyncContext> context);
+    static void ReportWakeupEvent(std::shared_ptr<AudioManagerAsyncContext> context);
     static void Destructor(napi_env env, void *nativeObject, void *finalizeHint);
     static napi_value Construct(napi_env env, napi_callback_info info);
     static napi_value CreateAudioManagerWrapper(napi_env env);

@@ -100,6 +100,34 @@ bool NapiAudioManager::CheckAudioManagerStatus(NapiAudioManager *napi,
     return true;
 }
 
+void NapiAudioManager::ReportWakeupEvent(std::shared_ptr<AudioManagerAsyncContext> context)
+{
+    CHECK_AND_RETURN_RET_LOG(context->key == "dfx", , "key is not dfx, skip wakeup event report");
+
+    for (const auto &kvPair : context->subKvpairs) {
+        if (kvPair.first == "update_wakeup_trace_result") {
+            nlohmann::json json;
+            if (nlohmann::json::accept(kvPair.second)) {
+                json = nlohmann::json::parse(kvPair.second);
+                if (json.contains("stage") && json.contains("result") && json.contains("errCode")) {
+                    if (json["stage"].is_number() && json["result"].is_number() && json["errCode"].is_number()) {
+                        int32_t stage = json["stage"].get<int32_t>();
+                        int32_t result = json["result"].get<int32_t>();
+                        int32_t errCode = json["errCode"].get<int32_t>();
+                        AUDIO_INFO_LOG("dfx update_wakeup_trace_result: stage=%{public}d, result=%{public}d, errCode=%{public}d",
+                            stage, result, errCode);
+                    } else {
+                        AUDIO_ERR_LOG("dfx update_wakeup_trace_result: invalid number type");
+                    }
+                }
+            } else {
+                AUDIO_ERR_LOG("Failed to parse dfx update_wakeup_trace_result: invalid JSON format");
+            }
+            break;
+        }
+    }
+}
+
 napi_status NapiAudioManager::InitNapiAudioManager(napi_env env, napi_value &constructor)
 {
     napi_property_descriptor audio_svc_mngr_properties[] = {
@@ -1025,31 +1053,9 @@ napi_value NapiAudioManager::SetExtraParameters(napi_env env, napi_callback_info
         NapiAudioError::ThrowError(env, context->errCode, context->errMessage);
         return NapiParamUtils::GetUndefinedValue(env);
     }
-    AUDIO_ERR_LOG("maobin debug start!");
-    if (context->key == "dfx") {
-        for (const auto &kvPair : context->subKvpairs) {
-            AUDIO_ERR_LOG("[maobin] kvPair.first: %{public}s", kvPair.first.c_str());
-            if (kvPair.first == "update_wakeup_trace_result") {
-                try {
-                    nlohmann::json json = nlohmann::json::parse(kvPair.second);
-                    if (json.contains("stage") && json.contains("result") && json.contains("errCode")) {
-                        std::string stageStr = json["stage"].get<std::string>();
-                        std::string resultStr = json["result"].get<std::string>();
-                        std::string errCodeStr = json["errCode"].get<std::string>();
-                        int32_t stage = std::stoi(stageStr, nullptr, 0);
-                        int32_t result = std::stoi(resultStr, nullptr, 0);
-                        int32_t errCode = std::stoi(errCodeStr, nullptr, 0);
-                        AUDIO_INFO_LOG("[maobin] dfx update_wakeup_trace_result: stage=%{public}d, result=%{public}d, errCode=%{public}d",
-                            stage, result, errCode);
-                    }
-                    break;
-                } catch (const std::exception &e) {
-                    AUDIO_ERR_LOG("[maobin] Failed to parse dfx update_wakeup_trace_result: %{public}s", e.what());
-                }
-            }
-        }
-    }
-    AUDIO_ERR_LOG("maobin debug end!");
+
+    ReportWakeupEvent(context);
+
     auto executor = [context]() {
         CHECK_AND_RETURN_LOG(CheckContextStatus(context), "context object state is error.");
         auto obj = reinterpret_cast<NapiAudioManager *>(context->native);
