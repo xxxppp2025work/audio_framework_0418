@@ -837,19 +837,19 @@ static void FillSpecialPipeInfo(AudioPipeInfo &info, std::shared_ptr<AdapterPipe
     } else if (pipeInfoPtr->name_ == "fast_output") {
         info.moduleInfo_.className = "primary_mmap";
         info.moduleInfo_.fileName = "fast_dump_file";
-        info.moduleInfo_.name = "FastRenererSink";
+        info.moduleInfo_.name = "FastRendererSink";
         info.moduleInfo_.lib = "libmodule-hdi-sink.z.so";
         info.moduleInfo_.role = "sink";
     } else if (pipeInfoPtr->name_ == "voip_fast_output") {
         info.moduleInfo_.className = "primary_mmap_voip";
         info.moduleInfo_.fileName = "fast_voip_dump_file";
-        info.moduleInfo_.name = "FastVOIPRenererSink";
+        info.moduleInfo_.name = "FastVOIPRendererSink";
         info.moduleInfo_.lib = "libmodule-hdi-sink.z.so";
         info.moduleInfo_.role = "sink";
     } else if (pipeInfoPtr->name_ == "fast_a2dp_output") {
         info.moduleInfo_.className = "a2dp_fast";
-        info.moduleInfo_.fileName = "fast_fast-dump_file";
-        info.moduleInfo_.name = "FastA2DPRenererSink";
+        info.moduleInfo_.fileName = "fast_fast-、——dump_file";
+        info.moduleInfo_.name = "FastA2DPRendererSink";
         info.moduleInfo_.lib = "libmodule-hdi-sink.z.so";
         info.moduleInfo_.role = "sink";
         info.moduleInfo_.bufferSize = "3840";
