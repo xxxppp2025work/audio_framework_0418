@@ -1236,5 +1236,81 @@ HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_007, TestSize.Level4)
     EXPECT_EQ(audioEffectService_->GetNoiseReductionMode(1601, micDevice, mode), 0);
     EXPECT_EQ(mode, NOISE_REDUCTION_MODE_PURE_VOCALS);
 }
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_008.
+* @tc.desc  : Update capability should normalize and expose supported modes for the device.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_008, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+
+    NoiseReductionCapability capability;
+    capability.device = micDevice;
+    capability.supportedModes = {
+        NOISE_REDUCTION_MODE_PURE_VOCALS,
+        NOISE_REDUCTION_MODE_FIDELITY,
+        NOISE_REDUCTION_MODE_PURE_VOCALS
+    };
+
+    EXPECT_EQ(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
+
+    std::vector<NoiseReductionMode> modes;
+    EXPECT_EQ(audioEffectService_->GetSupportedNoiseReductionModes(micDevice, modes), 0);
+    ASSERT_EQ(modes.size(), 2);
+    EXPECT_EQ(modes[0], NOISE_REDUCTION_MODE_FIDELITY);
+    EXPECT_EQ(modes[1], NOISE_REDUCTION_MODE_PURE_VOCALS);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_009.
+* @tc.desc  : Update capability should reset recorded mode if the current mode is no longer supported.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_009, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+
+    EXPECT_EQ(audioEffectService_->SetNoiseReductionMode(1701, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+
+    NoiseReductionCapability capability;
+    capability.device = micDevice;
+    capability.supportedModes = { NOISE_REDUCTION_MODE_FIDELITY };
+    EXPECT_EQ(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
+
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_PURE_VOCALS;
+    EXPECT_EQ(audioEffectService_->GetNoiseReductionMode(1701, micDevice, mode), 0);
+    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_FIDELITY);
+
+    std::vector<NoiseReductionMode> modes;
+    EXPECT_EQ(audioEffectService_->GetSupportedNoiseReductionModes(micDevice, modes), 0);
+    ASSERT_EQ(modes.size(), 1);
+    EXPECT_EQ(modes[0], NOISE_REDUCTION_MODE_FIDELITY);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: LiveNoiseReductionPriority_010.
+* @tc.desc  : Update capability should fail when supportedModes becomes empty after normalization.
+*/
+HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_010, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    auto micDevice = BuildMicInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+
+    NoiseReductionCapability capability;
+    capability.device = micDevice;
+    capability.supportedModes = {};
+    EXPECT_NE(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
+
+    capability.supportedModes = { static_cast<NoiseReductionMode>(NOISE_REDUCTION_MODE_MAX) };
+    EXPECT_NE(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
+}
 } // namespace AudioStandard
 } // namespace OHOS
