@@ -121,9 +121,6 @@ private:
     uint32_t dstByteSizePerFrame_ = 0;
     uint32_t syncInfoSize_ = 0;
 
-    // Transient buffer for data processing before memcpy to mmap
-    std::unique_ptr<uint8_t[]> transBuffer_ = nullptr;
-
     // Single span size in bytes = dstSpanSizeInframe_ * dstByteSizePerFrame_
     size_t dstSpanSizeInByte_ = 0;
 
