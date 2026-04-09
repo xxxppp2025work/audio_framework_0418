@@ -28,6 +28,7 @@ namespace HPAE {
 class IHpaeCapturerManager : public HpaeStreamManager {
 public:
     virtual ~IHpaeCapturerManager() {}
+    static std::shared_ptr<IHpaeCapturerManager> CreateCapturerManager(HpaeSourceInfo &sourceInfo);
     virtual int32_t CreateStream(const HpaeStreamInfo& streamInfo) = 0;
     virtual int32_t DestroyStream(uint32_t sessionId) = 0;
 
