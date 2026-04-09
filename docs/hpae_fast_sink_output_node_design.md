@@ -87,6 +87,8 @@ flowchart LR
 6. `WriteToDeviceBuffer(pcmBuffer, curWritePos)`
 7. `CheckJank(curWritePos)`
 8. `PrepareNextLoop(curWritePos, wakeUpTime)`
+9. `CheckWakeUpTime(wakeUpTime)`
+10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
 补充说明：
 
@@ -115,6 +117,8 @@ sequenceDiagram
     FSO->>BUF: SetCurWriteFrame(...)
     FSO->>FSO: CheckJank()
     FSO->>FSO: PrepareNextLoop()
+    FSO->>FSO: CheckWakeUpTime()
+    FSO->>FSO: AbsoluteSleep(wakeUpTime)
 ```
 
 ### 4.5 MoveStream 时的 spanSize 刷新

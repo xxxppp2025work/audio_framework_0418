@@ -85,6 +85,8 @@ void HpaeFastSinkOutputNode::DoProcess()
     CHECK_AND_RETURN_LOG(WriteToDeviceBuffer(pcmBuffer, curWritePos) == SUCCESS, "WriteToDeviceBuffer failed");
     CheckJank(curWritePos);
     CHECK_AND_RETURN_LOG(PrepareNextLoop(curWritePos, wakeUpTime), "PrepareNextLoop failed");
+    CheckWakeUpTime(wakeUpTime);
+    ClockTime::AbsoluteSleep(wakeUpTime);
 }
 
 const char *HpaeFastSinkOutputNode::GetRenderFrameData()

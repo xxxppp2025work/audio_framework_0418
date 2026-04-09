@@ -335,6 +335,8 @@ flowchart LR
 6. `WriteToDeviceBuffer(pcmBuffer, curWritePos)`
 7. `CheckJank(curWritePos)`
 8. `PrepareNextLoop(curWritePos, wakeUpTime)`
+9. `CheckWakeUpTime(wakeUpTime)`
+10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
 时序如下：
 
@@ -356,6 +358,8 @@ sequenceDiagram
     FSO->>BUF: SetCurWriteFrame(curWritePos + span)
     FSO->>FSO: CheckJank()
     FSO->>FSO: PrepareNextLoop()
+    FSO->>FSO: CheckWakeUpTime()
+    FSO->>FSO: AbsoluteSleep(wakeUpTime)
 ```
 
 ### 7.4 与 AudioEndpoint 的关系
