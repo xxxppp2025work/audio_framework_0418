@@ -467,19 +467,19 @@ struct SingleExpandablePanel {
         `${LOG_TAG} refreshLiveInfo success, uid=${liveInfo.clientUid}, streamId=${liveInfo.streamId}, ` +
         `device=${device.displayName ?? device.name ?? '未知设备'}`
       );
-      await this.loadCurrentMode();
+      this.loadCurrentMode();
     } catch (error) {
       this.handleError('refreshLiveInfo', error);
     }
   }
 
-  private async loadCurrentMode(): Promise<void> {
+  private loadCurrentMode(): void {
     if (!this.currentLiveInfo) {
       return;
     }
 
     try {
-      const mode: audio.NoiseReductionMode = await this.effectManager.getNoiseReductionMode(
+      const mode: audio.NoiseReductionMode = this.effectManager.getNoiseReductionMode(
         this.currentLiveInfo.clientUid,
         this.currentLiveInfo.deviceDescriptors[0]
       );
@@ -511,7 +511,7 @@ struct SingleExpandablePanel {
     }
 
     try {
-      await this.effectManager.setNoiseReductionMode(
+      this.effectManager.setNoiseReductionMode(
         this.currentLiveInfo.clientUid,
         this.currentLiveInfo.deviceDescriptors[0],
         item.value
