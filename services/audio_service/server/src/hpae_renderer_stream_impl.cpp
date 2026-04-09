@@ -56,9 +56,6 @@ static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
 static const std::string DEVICE_CLASS_OFFLOAD = "offload";
 static const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
 static const std::string DEVICE_CLASS_A2DP = "a2dp";
-static constexpr float AUDIO_VOLUME_EPSILON = 0.0001;
-static constexpr uint32_t DUCK_UNDUCK_STEP_TIME = 20;
-static constexpr uint32_t DUCK_UNDUCK_STEP_TIME_US = 20000;
 static std::shared_ptr<IAudioRenderSink> GetRenderSinkInstance(std::string deviceClass, std::string deviceNetId);
 static inline FadeType GetFadeType(uint64_t expectedPlaybackDurationMs);
 HpaeRendererStreamImpl::HpaeRendererStreamImpl(AudioProcessConfig processConfig, bool isMoveAble, bool isCallbackMode,
@@ -791,7 +788,6 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, streamType, renderId, &volumes);
     AUDIO_INFO_LOG("sessionID %{public}u, renderId %{public}d, volume: %{public}f, durationMs: %{public}u",
         streamIndex_, renderId, volume, volumes.durationMs);
-    uint32_t sessionId = streamIndex_;
     AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
     AudioVolume::GetInstance()->Monitor(streamIndex_, true);
     std::shared_ptr<IAudioRenderSink> audioRendererSinkInstance = GetRenderSinkInstance(deviceClass, deviceNetId);

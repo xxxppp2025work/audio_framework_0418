@@ -36,6 +36,7 @@
 #include "istandard_audio_service.h"
 #include "audio_active_device.h"
 #include "audio_connected_device.h"
+#include "audio_iohandle_map.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -381,7 +382,7 @@ public:
         std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>& IoHandleDeviceMap);
     void RemoveAudioPipeVolume(uint32_t IoHandle);
     void UpdateVolumeForAllPipes();
-    void UpdateTypeVolumeForAllPipes(VolumeType volumeType);
+    void UpdateTypeVolumeForAllPipes(AudioVolumeType volumeType);
 
     class RemoteVolumeCallback : public AudioParameterCallback {
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
@@ -423,7 +424,8 @@ private:
           audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
           volumeDataMaintainer_(),
           audioActiveDevice_(AudioActiveDevice::GetInstance()),
-          audioConnectedDevice_(AudioConnectedDevice::GetInstance())
+          audioConnectedDevice_(AudioConnectedDevice::GetInstance()),
+          audioIOHandleMap_(AudioIOHandleMap::GetInstance())
     {}
 
     AudioStreamType GetStreamIDByType(std::string streamType);
@@ -584,6 +586,7 @@ private:
     VolumeDataMaintainer volumeDataMaintainer_;
     AudioActiveDevice &audioActiveDevice_;
     AudioConnectedDevice &audioConnectedDevice_;
+    AudioIoHandleMap &audioIOHandleMap_;
     std::atomic<bool> isPrimarySinkExist_ {true};
     std::atomic<int64_t> legacyHighVolumeCheckTime_ = 0;
 

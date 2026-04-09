@@ -2578,7 +2578,7 @@ void AudioCoreService::SetVoiceCallMuteForSwitchDevice()
 
     AUDIO_INFO_LOG("%{public}" PRId64" us for modem call update route", WAIT_MODEM_CALL_SET_VOLUME_TIME_US);
     usleep(WAIT_MODEM_CALL_SET_VOLUME_TIME_US);
-    Unmute in SetVolumeForSwitchDevice after update route.
+    // Unmute in SetVolumeForSwitchDevice after update route.
 }
 
 void AudioCoreService::MuteSinkPort(const std::string &oldSinkName, const std::string &newSinkName,

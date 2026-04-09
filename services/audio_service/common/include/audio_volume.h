@@ -27,7 +27,7 @@
 namespace OHOS {
 namespace AudioStandard {
 class StreamVolume;
-class SystemVolume;
+class PipeVolume;
 class AppVolume;
 class SystemAppVolume;
 enum FadePauseState {
@@ -72,7 +72,7 @@ public:
     //pipe volume
     void SetPipeVolume(PipeVolume &pipeVolume);
     void SetPipeVolumeMute(uint32_t pipeId, AudioVolumeType volumeType, bool muted);
-    bool RemovePipeVolume(uint32_t pipeId);
+    void RemovePipeVolume(uint32_t pipeId, AudioVolumeType volumeType);
 
     // stream type convert
     int32_t ConvertStreamTypeStrToInt(const std::string &streamType);
@@ -190,13 +190,14 @@ private:
 
 class PipeVolume {
 public:
+    PipeVolume() = default;
     PipeVolume(uint32_t pipeId, AudioVolumeType volumeType, float volume, int32_t noMuteVolumeLevel,
         bool isMuted)
         : pipeId_(pipeId), volumeType_(volumeType), noMuteVolumeLevel_(noMuteVolumeLevel),
             isMuted_(isMuted), volume_(volume) {};
     ~PipeVolume() = default;
-    AudioVolumeType GetVolumeType() {return volumeType_;};
-    int32_t GetPipeId() {return pipeId_;};
+    AudioVolumeType GetVolumeType() const {return volumeType_;};
+    int32_t GetPipeId() const {return pipeId_;};
 
 private:
     uint32_t pipeId_ = 0;

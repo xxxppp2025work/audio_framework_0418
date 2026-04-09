@@ -1158,6 +1158,8 @@ std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>
         auto firstDevice = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(firstDevice != nullptr);
         ioHandleDeviceMap[pipeInfo->id_] = firstDevice;
+        AUDIO_INFO_LOG("pipeName:%{public}s, ioHandle:%{public}u, sessionId:%{public}u, device:%{public}s",
+            pipeInfo->name_.c_str(), pipeInfo->id_, streamDesc->sessionId_, firstDevice->GetName().c_str());
         
         for (size_t i = 1; i < streamDesc->newDeviceDescs_.size(); i++) {
             auto device = streamDesc->newDeviceDescs_[i];
@@ -1168,9 +1170,11 @@ std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>
             CHECK_AND_CONTINUE(!sinkName.empty());
             
             AudioIOHandle ioHandle = OPEN_PORT_FAILURE;
-            CHECK_AND_CONTINUE_LOG(audioIOHandleMap_.GetModuleIdByKey(sinkName, ioHandle),
+            CHECK_AND_CONTINUE_LOG(AudioIOHandleMap::GetInstance().GetModuleIdByKey(sinkName, ioHandle),
                 "can not find %{public}s in io map", sinkName.c_str());
             ioHandleDeviceMap[ioHandle] = device;
+            AUDIO_INFO_LOG("sinkName:%{public}s, ioHandle:%{public}u, sessionId:%{public}u, device:%{public}s",
+                sinkName.c_str(), ioHandle, streamDesc->sessionId_, device->GetName().c_str());
         }
     }
     
@@ -1216,37 +1220,37 @@ std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>
     CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, {}, "deviceDesc is null");
     
     std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>> ioHandleDeviceMap;
-    std::shared_ptr<AudioPipeInfo> targetPipe = nullptr;
     
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     
     for (auto &pipeInfo : curPipeList_) {
+        std::shared_ptr<AudioPipeInfo> targetPipe = nullptr;
         CHECK_AND_CONTINUE(pipeInfo != nullptr);
+        AUDIO_INFO_LOG("pipeId:%{public}d", pipeInfo->id_);
         CHECK_AND_CONTINUE(!pipeInfo->streamDescriptors_.empty());
         
         for (auto &streamDesc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE(streamDesc != nullptr);
+            AUDIO_INFO_LOG("sessionId:%{public}u", streamDesc->sessionId_);
             CHECK_AND_CONTINUE(!streamDesc->newDeviceDescs_.empty());
             
             auto firstDevice = streamDesc->newDeviceDescs_.front();
             CHECK_AND_CONTINUE(firstDevice != nullptr);
             
             if (firstDevice->IsSameDeviceDescPtr(deviceDesc)) {
+                AUDIO_INFO_LOG("pipeId:%{public}d, sessionId:%{public}d", pipeInfo->id_, streamDesc->sessionId_);
                 targetPipe = pipeInfo;
                 break;
             }
         }
         
         if (targetPipe != nullptr) {
-            break;
+            auto pipeMap = ProcessPipeForDeviceMap(targetPipe);
+            ioHandleDeviceMap.insert(pipeMap.begin(), pipeMap.end());
         }
     }
     
-    if (targetPipe != nullptr) {
-        return ProcessPipeForDeviceMap(targetPipe);
-    }
-    
-    return {};
+    return ioHandleDeviceMap;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -27,6 +27,7 @@
 #include "audio_stream_monitor.h"
 #include "audio_mute_factor_manager.h"
 #include "volume_tools.h"
+#include "audio_volume_utils.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -121,29 +122,32 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
     VolumeValues *volumes)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    int32_t volumeLevel = 0;
     volumes->volumeStream = 1.0f;
+    int32_t appUid = -1;
     auto it = streamVolume_.find(sessionId);
     if (it != streamVolume_.end()) {
         volumes->volumeStream = it->second.totalVolume_;
         volumes->volumeHistory = it->second.historyVolume_;
         volumes->volumeApp = it->second.appVolume_;
         volumes->durationMs = it->second.durationMs_;
+        appUid = it->second.GetAppUid();
         if (volumeType == STREAM_VOICE_ASSISTANT && !it->second.IsSystemApp()) {
             volumeType = STREAM_MUSIC;
         }
     } else {
         AUDIO_DEBUG_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
     }
-    volumes->volumeSystem = 1.0f;
+    volumes->volumePipe = 1.0f;     //Some devices and volume types always use the maximum volume and do not maintain it in the pipeVolume
     std::string volumeKey = std::to_string(pipeId) + "|" + std::to_string(volumeType);
     auto itSV = pipeVolume_.find(volumeKey);
     if (itSV != pipeVolume_.end()) {
-        volumes->volumeSystem = itSV->second.volume_;
-        volumeLevel = itSV->second.volumeLevel_;
+        volumes->volumePipe = itSV->second.volume_;
+        volumeLevel = itSV->second.noMuteVolumeLevel_;
     } else {
-        AUDIO_ERR_LOG("no system volume, volumeType:%{public}d deviceClass%{public}s", volumeType, deviceClass.c_str());
+        AUDIO_ERR_LOG("no pipe volume, volumeType:%{public}d pipeId:%{public}d", volumeType, pipeId);
     }
-    float sysVolume = volumes->volumeSystem;
+    float sysVolume = volumes->volumePipe;
     if (it != streamVolume_.end() && it->second.IsVirtualKeyboard() && itSV != pipeVolume_.end()) {
         sysVolume = itSV->second.isMuted_ ? 0.0f : 1.0f;
     }
@@ -641,7 +645,7 @@ void AudioVolume::SetDefaultAppVolume(int32_t level)
 
 void AudioVolume::SetPipeVolume(PipeVolume &pipeVolume)
 {
-    auto volumeType = pipeVolume.GetVolumeType();
+    AudioVolumeType volumeType = pipeVolume.GetVolumeType();
 #ifdef MULTI_ALARM_LEVEL
     if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
         AUDIO_WARNING_LOG("pipe volume, volumeType:%{public}d is not settable", volumeType);
@@ -673,20 +677,21 @@ void AudioVolume::SetPipeVolumeMute(uint32_t pipeId, AudioVolumeType volumeType,
         AUDIO_INFO_LOG("pipeId:%{public}d, volumeType:%{public}d, isMuted:%{public}d",
             pipeId, volumeType, isMuted);
     } else {
-        AUDIO_ERROR_LOG("pipe volume type not exist, pipeId:%{public}d, volumeType:%{public}d,",
+        AUDIO_ERR_LOG("pipe volume type not exist, pipeId:%{public}d, volumeType:%{public}d,",
             pipeId, volumeType);
     }
     PrintPipeVolumes();
 }
 
-void AudioVolume::RemovePipeVolume(uint32_t pipeId)
+void AudioVolume::RemovePipeVolume(uint32_t pipeId, AudioVolumeType volumeType)
 {
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = pipeVolume_.find(pipeId);
+    std::string key = std::to_string(pipeId) + "|" + std::to_string(volumeType);
+    auto it = pipeVolume_.find(key);
     if (it != pipeVolume_.end()) {
-        pipeVolume_.erase(pipeId);
+        pipeVolume_.erase(key);
     } else {
-        AUDIO_ERROR_LOG("pipe volume already delete, pipeId:%{public}u", pipeId);
+        AUDIO_ERR_LOG("pipe volume already delete, key:%{public}s", key.c_str());
     }
     PrintPipeVolumes();
 }

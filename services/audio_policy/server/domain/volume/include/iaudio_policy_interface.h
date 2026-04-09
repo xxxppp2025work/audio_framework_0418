@@ -341,7 +341,7 @@ public:
         std::unordered_map<AudioIOHandle, std::shared_ptr<AudioDeviceDescriptor>>& IoHandleDeviceMap) = 0;
     virtual void RemoveAudioPipeVolume(uint32_t IoHandle) = 0;
     virtual void UpdateVolumeForAllPipes() = 0;
-    virtual void UpdateTypeVolumeForAllPipes(VolumeType volumeType) = 0;
+    virtual void UpdateTypeVolumeForAllPipes(AudioVolumeType volumeType) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

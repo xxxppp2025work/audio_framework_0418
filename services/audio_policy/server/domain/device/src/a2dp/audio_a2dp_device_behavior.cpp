@@ -178,7 +178,7 @@ int32_t AudioA2dpDeviceBehavior::LoadA2dpModule(DeviceType deviceType, const Aud
             AUDIO_INFO_LOG("Add PipeInfo %{public}u in load a2dp.", pipeInfo->id_);
             auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
             if (!ioHandleAndDeviceMap.empty()) {
-                audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+                AudioPolicyManager::GetInstance().UpdateAudioPipeVolume(ioHandleAndDeviceMap);
             }
         } else {
             // At least one a2dp device is already connected. A new a2dp device is connecting.
@@ -218,7 +218,7 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
         CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "CloseAudioPort failed %{public}d", result);
     }
     pipeManager->RemoveAudioPipeInfo(activateDeviceIOHandle);
-    audioPolicyManager_->RemoveAudioPipeVolume(activateDeviceIOHandle);
+    AudioPolicyManager::GetInstance()->RemoveAudioPipeVolume(activateDeviceIOHandle);
 
     AudioA2dpDevice::GetInstance().GetA2dpModuleInfo(moduleInfo, context.audioStreamInfo);
     uint32_t paIndex = 0;
@@ -247,7 +247,7 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
     AUDIO_INFO_LOG("Close paIndex: %{public}u, open paIndex: %{public}u", curPaIndex, paIndex);
     auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
     if (!ioHandleAndDeviceMap.empty()) {
-        audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+        AudioPolicyManager::GetInstance().UpdateAudioPipeVolume(ioHandleAndDeviceMap);
     }
     return SUCCESS;
 }

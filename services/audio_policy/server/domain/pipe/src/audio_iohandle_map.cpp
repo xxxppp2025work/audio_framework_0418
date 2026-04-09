@@ -213,7 +213,7 @@ int32_t AudioIOHandleMap::OpenPortAndInsertIOHandle(const std::string &moduleNam
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
     auto ioHandleAndDeviceMap = AudioPipeManager::GetPipeManager()->GetIoHandleAndDeviceDescMapForPipe(pipeInfo->id_);
     if (!ioHandleAndDeviceMap.empty()) {
-    audioPolicyManager_.UpdateAudioPipeVolume(ioHandleAndDeviceMap);
+        AudioPolicyManager::GetInstance().UpdateAudioPipeVolume(ioHandleAndDeviceMap);
     }
 
     AddIOHandleInfo(moduleName, ioHandle);
@@ -237,7 +237,7 @@ int32_t AudioIOHandleMap::ClosePortAndEraseIOHandle(const std::string &moduleNam
 
     uint32_t paIndex = pipeManager->GetPaIndexByIoHandle(ioHandle);
     pipeManager->RemoveAudioPipeInfo(ioHandle);
-    audioPolicyManager_->RemoveAudioPipeVolume(ioHandle);
+    AudioPolicyManager::GetInstance().RemoveAudioPipeVolume(ioHandle);
 
     int32_t result = AudioPolicyManagerFactory::GetAudioPolicyManager().CloseAudioPort(ioHandle, paIndex);
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "CloseAudioPort failed %{public}d", result);
