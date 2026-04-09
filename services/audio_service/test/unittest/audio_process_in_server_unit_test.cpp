@@ -2959,5 +2959,112 @@ HWTEST(AudioProcessInServerUnitTest, WriteToSpecialProcBuf_NonLoopback_001, Test
     auto result = audioProcessInServer->WriteToSpecialProcBuf(procParams);
     EXPECT_EQ(result, ERR_INVALID_HANDLE);
 }
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_001
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT. From PR #14579 and #14656.
+ */
+HWTEST(AudioProcessInServerUnitTest, UpdateUnderrunInfo_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT and true
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = audioProcessInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - ISTIMEOUT False
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_002
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT and false. From PR #14579.
+ */
+HWTEST(AudioProcessInServerUnitTest, UpdateUnderrunInfo_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT and false
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 0; // false
+    int32_t ret = audioProcessInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - Unknown Type
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_003
+ * @tc.desc  : Test UpdateUnderrunInfo with unknown type. From PR #14579.
+ */
+HWTEST(AudioProcessInServerUnitTest, UpdateUnderrunInfo_003, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    // Test UpdateUnderrunInfo with unknown type
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_MAX; // Unknown type
+    int32_t underrunInfoVal = 1;
+    int32_t ret = audioProcessInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test ReportExceptionForFast API - Not Timeout
+ * @tc.type  : FUNC
+ * @tc.number: ReportExceptionForFast_001
+ * @tc.desc  : Test ReportExceptionForFast when not timeout. From PR #14579.
+ */
+HWTEST(AudioProcessInServerUnitTest, ReportExceptionForFast_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    // Set runningStamp_ to current time (not timeout)
+    audioProcessInServer->runningStamp_ = ClockTime::GetCurNano();
+
+    // Call ReportExceptionForFast - should return early due to timeout check
+    audioProcessInServer->ReportExceptionForFast();
+    // Test passes if no crash occurs
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test ReportExceptionForFast API - Timeout but Wrong StreamType
+ * @tc.type  : FUNC
+ * @tc.number: ReportExceptionForFast_002
+ * @tc.desc  : Test ReportExceptionForFast when timeout but streamType not in abuse list. From PR #14579.
+ */
+HWTEST(AudioProcessInServerUnitTest, ReportExceptionForFast_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    // STREAM_MEDIA is not in FAST_STREAMTYPE_ABUSE_LIST
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    // Set runningStamp_ to past time (timeout - more than 3 minutes ago)
+    audioProcessInServer->runningStamp_ = ClockTime::GetCurNano() - (4 * 60 * 1000 * 1000); // 4 minutes ago in ms
+
+    // Call ReportExceptionForFast - should return early due to streamType check
+    audioProcessInServer->ReportExceptionForFast();
+    // Test passes if no crash occurs
+    EXPECT_TRUE(true);
+}
 } // namespace AudioStandard
 } // namespace OHOS

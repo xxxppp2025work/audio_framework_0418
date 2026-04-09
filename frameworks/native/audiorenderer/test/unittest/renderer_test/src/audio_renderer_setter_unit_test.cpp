@@ -2581,5 +2581,299 @@ HWTEST(AudioRendererUnitTest, SetIndependentAudioSessionStrategy_001, TestSize.L
     res = audioRendererPrivate->audioInterrupt_.behaviorFlags_.muteWhenInterruptFlag;
     EXPECT_TRUE(res);
 }
+
+/**
+ * @tc.name  : Test SetMainUseArk API - First Call Success
+ * @tc.number: SetMainUseArk_001
+ * @tc.desc  : Test SetMainUseArk interface. Returns SUCCESS on first call, ERROR_ILLEGAL_STATE on subsequent calls.
+ *             From PR #14579 and #14656 - if (!isFirstSetMainUseArk_) condition coverage.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Reset the flag to true to simulate first call
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Mock audioStream_ to avoid null pointer issues
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // First call should succeed (if condition: !isFirstSetMainUseArk_ is false)
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+    
+    // Second call should return ERROR_ILLEGAL_STATE (if condition: !isFirstSetMainUseArk_ is true)
+    ret = audioRendererPrivate->SetMainUseArk(false);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - AudioStream Null
+ * @tc.number: SetMainUseArk_002
+ * @tc.desc  : Test SetMainUseArk interface when audioStream_ is nullptr.
+ *             From PR #14579 and #14656 - CHECK_AND_RETURN_RET_LOG condition coverage.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_002, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Set audioStream_ to nullptr to test null check
+    audioRendererPrivate->audioStream_ = nullptr;
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Should return ERROR_ILLEGAL_STATE due to null audioStream_
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - UpdateUnderrunInfo Call Verification
+ * @tc.number: SetMainUseArk_003
+ * @tc.desc  : Test SetMainUseArk verifies UpdateUnderrunInfo is called with correct parameters.
+ *             From PR #14656 - audioStream_->UpdateUnderrunInfo(UNDERRUN_TYPE_ISUSEARK, isMainUseArk) call.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_003, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Reset the flag to true to simulate first call
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Create a mock audio stream that tracks UpdateUnderrunInfo calls
+    class MockAudioStreamForUpdate : public TestAudioStremStub {
+    public:
+        int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override
+        {
+            updateCallCount++;
+            lastUnderrunInfoKey = underrunInfoKey;
+            lastUnderrunInfoVal = underrunInfoVal;
+            return SUCCESS;
+        }
+        
+        int updateCallCount = 0;
+        uint32_t lastUnderrunInfoKey = 0;
+        int32_t lastUnderrunInfoVal = 0;
+    };
+    
+    auto mockAudioStream = std::make_shared<MockAudioStreamForUpdate>();
+    audioRendererPrivate->audioStream_ = mockAudioStream;
+    
+    // Call SetMainUseArk with true
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(mockAudioStream->updateCallCount, 1);
+    EXPECT_EQ(mockAudioStream->lastUnderrunInfoVal, 1); // true
+    
+    // Verify flag is reset
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - Multiple Initial Calls
+ * @tc.number: SetMainUseArk_004
+ * @tc.desc  : Test SetMainUseArk behavior when called multiple times from different code paths.
+ *             From PR #14579 - covers if conditions in NapiAudioRenderer::Write and RegisterRendererWriteDataCallback.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_004, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // Simulate first call (like from NapiAudioRenderer::Write)
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    int32_t ret1 = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret1, SUCCESS);
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+    
+    // Simulate second call (like from RegisterRendererWriteDataCallback)
+    // This should fail due to the if condition check
+    int32_t ret2 = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret2, ERROR_ILLEGAL_STATE);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - If Condition False Path (First Call)
+ * @tc.number: SetMainUseArk_005
+ * @tc.desc  : Test SetMainUseArk when isFirstSetMainUseArk_ is true (if condition false). From PR #14579 and #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_005, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // Set isFirstSetMainUseArk_ to true, so if condition (!isFirstSetMainUseArk_) is FALSE
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Should succeed because if condition is false
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, SUCCESS);
+    
+    // Verify isFirstSetMainUseArk_ is set to false after successful call
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - If Condition True Path (Subsequent Calls)
+ * @tc.number: SetMainUseArk_006
+ * @tc.desc  : Test SetMainUseArk when isFirstSetMainUseArk_ is false (if condition true). From PR #14579 and #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_006, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // Set isFirstSetMainUseArk_ to false, so if condition (!isFirstSetMainUseArk_) is TRUE
+    audioRendererPrivate->isFirstSetMainUseArk_ = false;
+    
+    // Should return ERROR_ILLEGAL_STATE because if condition is true
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+    
+    // Verify isFirstSetMainUseArk_ remains false
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - Parameter isMainUseArk True
+ * @tc.number: SetMainUseArk_007
+ * @tc.desc  : Test SetMainUseArk with isMainUseArk parameter set to true. From PR #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_007, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Create mock to track UpdateUnderrunInfo calls
+    class MockAudioStreamForTrueParam : public TestAudioStremStub {
+    public:
+        int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override
+        {
+            EXPECT_EQ(underrunInfoKey, UNDERRUN_TYPE_ISUSEARK);
+            EXPECT_EQ(underrunInfoVal, 1); // true
+            return SUCCESS;
+        }
+    };
+    
+    auto mockAudioStream = std::make_shared<MockAudioStreamForTrueParam>();
+    audioRendererPrivate->audioStream_ = mockAudioStream;
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - Parameter isMainUseArk False
+ * @tc.number: SetMainUseArk_008
+ * @tc.desc  : Test SetMainUseArk with isMainUseArk parameter set to false. From PR #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_008, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Create mock to track UpdateUnderrunInfo calls
+    class MockAudioStreamForFalseParam : public TestAudioStremStub {
+    public:
+        int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override
+        {
+            EXPECT_EQ(underrunInfoKey, UNDERRUN_TYPE_ISUSEARK);
+            EXPECT_EQ(underrunInfoVal, 0); // false
+            return SUCCESS;
+        }
+    };
+    
+    auto mockAudioStream = std::make_shared<MockAudioStreamForFalseParam>();
+    audioRendererPrivate->audioStream_ = mockAudioStream;
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    int32_t ret = audioRendererPrivate->SetMainUseArk(false);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - Third Call After First Success
+ * @tc.number: SetMainUseArk_009
+ * @tc.desc  : Test SetMainUseArk called third time to verify if condition consistently returns error. From PR #14579.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_009, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // First call - should succeed
+    EXPECT_EQ(audioRendererPrivate->SetMainUseArk(true), SUCCESS);
+    
+    // Second call - should fail with if condition true
+    EXPECT_EQ(audioRendererPrivate->SetMainUseArk(true), ERROR_ILLEGAL_STATE);
+    
+    // Third call - should still fail with if condition true
+    EXPECT_EQ(audioRendererPrivate->SetMainUseArk(false), ERROR_ILLEGAL_STATE);
+    
+    // Verify isFirstSetMainUseArk_ remains false
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - If Condition with Null Stream
+ * @tc.number: SetMainUseArk_010
+ * @tc.desc  : Test SetMainUseArk when audioStream_ is null and if condition check. From PR #14579 and #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_010, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    // Set both audioStream_ to null and isFirstSetMainUseArk_ to true
+    audioRendererPrivate->audioStream_ = nullptr;
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Should return ERROR_ILLEGAL_STATE due to null audioStream_
+    // The if condition should not be reached because null check comes first
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+    
+    // Verify isFirstSetMainUseArk_ remains true because the function returned early
+    EXPECT_TRUE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

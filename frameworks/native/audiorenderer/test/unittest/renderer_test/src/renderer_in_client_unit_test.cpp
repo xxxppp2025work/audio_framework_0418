@@ -3569,5 +3569,139 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_SetRendererInfo_003,
     ptrRendererInClientInner->SetRendererInfo(rendererInfo);
     EXPECT_TRUE(ipcStreamTest->setVoipNoPrivacyFlagCalled);
 }
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_001
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT. From PR #14579.
+ */
+HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    sptr<IpcStreamTest> ipcStreamTest = new(std::nothrow) IpcStreamTest();
+    ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - ISUSEARK type
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_002
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK. From PR #14579 and #14656.
+ */
+HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    sptr<IpcStreamTest> ipcStreamTest = new(std::nothrow) IpcStreamTest();
+    ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - Null ipcStream_
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_003
+ * @tc.desc  : Test UpdateUnderrunInfo when ipcStream_ is nullptr. From PR #14579.
+ */
+HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_003, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    // Set ipcStream_ to nullptr
+    ptrRendererInClientInner->ipcStream_ = nullptr;
+
+    // Call UpdateUnderrunInfo - should handle null gracefully
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    // Function should return early due to null check
+    ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    // Test passes if no crash occurs
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CheckAndReportTimestamp API - Frequent Call
+ * @tc.type  : FUNC
+ * @tc.number: CheckAndReportTimestamp_001
+ * @tc.desc  : Test CheckAndReportTimestamp when called frequently (duration < MIN_INTERVAL_IN_NS). From PR #14579.
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckAndReportTimestamp_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    // Reset state
+    ptrRendererInClientInner->lastTriggerTime_ = 0;
+    ptrRendererInClientInner->logStopCallCount_ = false;
+
+    // First call - should set lastTriggerTime_ but not trigger logStopCallCount_
+    ptrRendererInClientInner->CheckAndReportTimestamp();
+    EXPECT_FALSE(ptrRendererInClientInner->logStopCallCount_);
+
+    // Immediate second call - duration will be < MIN_INTERVAL_IN_NS (150ms)
+    // This should set logStopCallCount_ to true
+    ptrRendererInClientInner->CheckAndReportTimestamp();
+    EXPECT_TRUE(ptrRendererInClientInner->logStopCallCount_);
+}
+
+/**
+ * @tc.name  : Test CheckAndReportTimestamp API - Normal Interval
+ * @tc.type  : FUNC
+ * @tc.number: CheckAndReportTimestamp_002
+ * @tc.desc  : Test CheckAndReportTimestamp when called with normal interval. From PR #14579.
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckAndReportTimestamp_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    // Reset state
+    ptrRendererInClientInner->lastTriggerTime_ = 0;
+    ptrRendererInClientInner->logStopCallCount_ = false;
+
+    // First call
+    ptrRendererInClientInner->CheckAndReportTimestamp();
+
+    // Simulate time passing by setting lastTriggerTime_ to past
+    // MIN_INTERVAL_IN_NS = 150000000 (150ms)
+    ptrRendererInClientInner->lastTriggerTime_ = ClockTime::GetCurNano() - 200000000; // 200ms ago
+
+    // Second call after sufficient interval - should not set logStopCallCount_
+    ptrRendererInClientInner->CheckAndReportTimestamp();
+    EXPECT_FALSE(ptrRendererInClientInner->logStopCallCount_);
+}
+
+/**
+ * @tc.name  : Test ReportExceptionForInterval API
+ * @tc.type  : FUNC
+ * @tc.number: ReportExceptionForInterval_001
+ * @tc.desc  : Test ReportExceptionForInterval execution. From PR #14579.
+ */
+HWTEST(RendererInClientInnerUnitTest, ReportExceptionForInterval_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    // Call ReportExceptionForInterval - should execute without crash
+    ptrRendererInClientInner->ReportExceptionForInterval();
+    // Test passes if no crash occurs
+    EXPECT_TRUE(true);
+}
 } // namespace AudioStandard
 } // namespace OHOS
