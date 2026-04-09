@@ -339,6 +339,14 @@ flowchart LR
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
+维测补充：
+
+- `HpaeFastSinkOutputNode::WriteToDeviceBuffer()` 已接入 `VolumeTools::DfxOperation()`
+- 维测对象是已经准备写入 `dstAudioBuffer_` / DSP buffer 的最终输出数据
+- 这与迁移前 `AudioEndpoint` 的方式保持一致：
+  - trace 中可看到数据数值
+  - 日志中可看到连续有声音/无声音及对应帧段信息
+
 时序如下：
 
 ```mermaid

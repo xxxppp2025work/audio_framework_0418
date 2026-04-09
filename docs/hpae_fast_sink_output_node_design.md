@@ -91,6 +91,14 @@ flowchart LR
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
+维测补充：
+
+- `WriteToDeviceBuffer()` 在把数据写入 `dstAudioBuffer_` 后，会调用 `VolumeTools::DfxOperation()`
+- 这会复用 `AudioEndpoint` 之前的维测方式：
+  - 通过 `Trace::Count(logUtilsTag_, minVolume)` 把送给 DSP 数据的数值打到 trace
+  - 通过 `AudioLogUtils::ProcessVolumeData(...)` 输出连续有声音/无声音以及对应帧段统计
+- 因此当前 fast sink output 已经可以直接证明“送给 DSP 的数据是什么样子”
+
 补充说明：
 
 - `renderFrameData_` 是写入 MMAP/DSP buffer 前的中转 buffer

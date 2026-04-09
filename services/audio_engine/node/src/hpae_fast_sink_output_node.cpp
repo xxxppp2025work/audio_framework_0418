@@ -24,6 +24,7 @@
 #include "hpae_node_common.h"
 #include "audio_engine_log.h"
 #include "audio_utils.h"
+#include "volume_tools.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -42,6 +43,7 @@ HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
     frameLenMs_ = nodeInfo.samplingRate ? nodeInfo.frameLen * TIME_MS_PER_SEC / nodeInfo.samplingRate : 0;
     readTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
     writeTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
+    logUtilsTag_ = "HpaeFastSinkOutputNode::" + (nodeInfo.deviceClass.empty() ? std::string("Fast") : nodeInfo.deviceClass);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeFastSinkOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
@@ -644,9 +646,22 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     ret = memcpy_s(writeBuf.buffer, writeBuf.bufLength, renderFrameData_.data(), writeSize);
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
     writeBuf.dataLength = writeSize;
+    VolumeTools::DfxOperation(writeBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
 
     lastWriteTime_ = ClockTime::GetCurNano();
     return SUCCESS;
+}
+
+AudioStreamInfo HpaeFastSinkOutputNode::GetDfxStreamInfo() const
+{
+    AudioStreamInfo streamInfo = {};
+    const auto &nodeInfo = GetNodeInfo();
+    streamInfo.samplingRate = nodeInfo.samplingRate;
+    streamInfo.customSampleRate = nodeInfo.customSampleRate;
+    streamInfo.format = nodeInfo.format;
+    streamInfo.channels = nodeInfo.channels;
+    streamInfo.channelLayout = nodeInfo.channelLayout;
+    return streamInfo;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
