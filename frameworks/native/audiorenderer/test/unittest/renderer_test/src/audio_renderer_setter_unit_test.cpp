@@ -2581,5 +2581,60 @@ HWTEST(AudioRendererUnitTest, SetIndependentAudioSessionStrategy_001, TestSize.L
     res = audioRendererPrivate->audioInterrupt_.behaviorFlags_.muteWhenInterruptFlag;
     EXPECT_TRUE(res);
 }
+
+/**
+ * @tc.name  : Test SetMainUseArk API - isFirstSetMainUseArk_ is true
+ * @tc.number: SetMainUseArk_001
+ * @tc.desc  : Test SetMainUseArk when isFirstSetMainUseArk_ is true (if condition false, first call success).
+ *             From PR #14579 and #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // Set isFirstSetMainUseArk_ to true
+    audioRendererPrivate->isFirstSetMainUseArk_ = true;
+    
+    // Should succeed because isFirstSetMainUseArk_ is true
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, SUCCESS);
+    
+    // Verify isFirstSetMainUseArk_ is set to false after successful call
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
+/**
+ * @tc.name  : Test SetMainUseArk API - isFirstSetMainUseArk_ is false
+ * @tc.number: SetMainUseArk_002
+ * @tc.desc  : Test SetMainUseArk when isFirstSetMainUseArk_ is false (if condition true, return error).
+ *             From PR #14579 and #14656.
+ */
+HWTEST(AudioRendererUnitTest, SetMainUseArk_002, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_NE(nullptr, audioRendererPrivate);
+
+    std::shared_ptr<TestAudioStremStub> testAudioStreamStub = std::make_shared<TestAudioStremStub>();
+    audioRendererPrivate->audioStream_ = testAudioStreamStub;
+    
+    // Set isFirstSetMainUseArk_ to false
+    audioRendererPrivate->isFirstSetMainUseArk_ = false;
+    
+    // Should return ERROR_ILLEGAL_STATE because isFirstSetMainUseArk_ is false
+    int32_t ret = audioRendererPrivate->SetMainUseArk(true);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+    
+    // Verify isFirstSetMainUseArk_ remains false
+    EXPECT_FALSE(audioRendererPrivate->isFirstSetMainUseArk_);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

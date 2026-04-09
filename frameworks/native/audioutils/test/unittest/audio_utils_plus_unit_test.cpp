@@ -811,5 +811,168 @@ HWTEST(AudioUtilsPlusUnitTest, GetStreamUsageByVolumeTypeForFetchDevice, TestSiz
     EXPECT_EQ(usages.size(), 1);
 }
 
+/**
+* @tc.name  : Test UpdateIsBackPlay API
+* @tc.type  : FUNC
+* @tc.number: UpdateIsBackPlay_001
+* @tc.desc  : Test UpdateIsBackPlay with valid appPid. From PR #14579 and #14656.
+*/
+HWTEST(AudioUtilsPlusUnitTest, UpdateIsBackPlay_001, TestSize.Level3)
+{
+    uint32_t sessionId1 = 1001;
+    uint32_t tokenId1 = 100001;
+    int32_t appPid1 = 100001;
+    uint32_t sessionId2 = 1002;
+    uint32_t tokenId2 = 100002;
+    int32_t appPid2 = 100002;
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId1, tokenId1, appPid1);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId2, tokenId2, appPid2);
+
+    // Test UpdateIsBackPlay with first appPid
+    AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(appPid1, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId1].isBackPlay);
+    EXPECT_FALSE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId2].isBackPlay);
+
+    // Test UpdateIsBackPlay with second appPid
+    AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(appPid2, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId2].isBackPlay);
+
+    // Test UpdateIsBackPlay with non-existent appPid
+    AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(999999, true);
+    // Should not crash and existing entries should remain unchanged
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId1].isBackPlay);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId2].isBackPlay);
+}
+
+/**
+* @tc.name  : Test UpdateIsUseArk API
+* @tc.type  : FUNC
+* @tc.number: UpdateIsUseArk_001
+* @tc.desc  : Test UpdateIsUseArk with valid sessionId. From PR #14579 and #14656.
+*/
+HWTEST(AudioUtilsPlusUnitTest, UpdateIsUseArk_001, TestSize.Level3)
+{
+    uint32_t sessionId = 111111;
+    uint32_t tokenId = 100001;
+    int32_t appPid = 100001;
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId, appPid);
+
+    // Test UpdateIsUseArk with true
+    AudioPerformanceMonitor::GetInstance().UpdateIsUseArk(sessionId, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isUseArk);
+
+    // Test UpdateIsUseArk with false
+    AudioPerformanceMonitor::GetInstance().UpdateIsUseArk(sessionId, false);
+    EXPECT_FALSE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isUseArk);
+}
+
+/**
+* @tc.name  : Test UpdateIsUseArk API - Non-existent Session
+* @tc.type  : FUNC
+* @tc.number: UpdateIsUseArk_002
+* @tc.desc  : Test UpdateIsUseArk with non-existent sessionId. From PR #14656.
+*/
+HWTEST(AudioUtilsPlusUnitTest, UpdateIsUseArk_002, TestSize.Level3)
+{
+    uint32_t sessionId = 999999; // Non-existent session
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+
+    // Should not crash and should create entry
+    AudioPerformanceMonitor::GetInstance().UpdateIsUseArk(sessionId, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isUseArk);
+}
+
+/**
+* @tc.name  : Test UpdateIsTimeoutCB API
+* @tc.type  : FUNC
+* @tc.number: UpdateIsTimeoutCB_001
+* @tc.desc  : Test UpdateIsTimeoutCB with valid sessionId. From PR #14579 and #14656.
+*/
+HWTEST(AudioUtilsPlusUnitTest, UpdateIsTimeoutCB_001, TestSize.Level3)
+{
+    uint32_t sessionId = 222222;
+    uint32_t tokenId = 200002;
+    int32_t appPid = 200002;
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId, appPid);
+
+    // Test UpdateIsTimeoutCB with true
+    AudioPerformanceMonitor::GetInstance().UpdateIsTimeoutCB(sessionId, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isTimeoutCb);
+
+    // Test UpdateIsTimeoutCB with false
+    AudioPerformanceMonitor::GetInstance().UpdateIsTimeoutCB(sessionId, false);
+    EXPECT_FALSE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isTimeoutCb);
+}
+
+/**
+* @tc.name  : Test UpdateIsNoDdl API
+* @tc.type  : FUNC
+* @tc.number: UpdateIsNoDdl_001
+* @tc.desc  : Test UpdateIsNoDdl with valid sessionId. From PR #14579 and #14656.
+*/
+HWTEST(AudioUtilsPlusUnitTest, UpdateIsNoDdl_001, TestSize.Level3)
+{
+    uint32_t sessionId = 333333;
+    uint32_t tokenId = 300003;
+    int32_t appPid = 300003;
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId, appPid);
+
+    // Test UpdateIsNoDdl with true
+    AudioPerformanceMonitor::GetInstance().UpdateIsNoDdl(sessionId, true);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isNoDdl);
+
+    // Test UpdateIsNoDdl with false
+    AudioPerformanceMonitor::GetInstance().UpdateIsNoDdl(sessionId, false);
+    EXPECT_FALSE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isNoDdl);
+}
+
+/**
+* @tc.name  : Test StartSilenceMonitor API - appPid Parameter
+* @tc.type  : FUNC
+* @tc.number: StartSilenceMonitor_001
+* @tc.desc  : Test StartSilenceMonitor stores appPid correctly. From PR #14579.
+*/
+HWTEST(AudioUtilsPlusUnitTest, StartSilenceMonitor_001, TestSize.Level3)
+{
+    uint32_t sessionId = 444444;
+    uint32_t tokenId = 400004;
+    int32_t appPid = 400004;
+
+    AudioPerformanceMonitor::GetInstance().silenceDetectMap_ = {};
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId, appPid);
+
+    // Verify appPid is stored correctly
+    EXPECT_EQ(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].appPid, appPid);
+    EXPECT_EQ(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].tokenId, tokenId);
+    EXPECT_TRUE(AudioPerformanceMonitor::GetInstance().silenceDetectMap_[sessionId].isRunning);
+}
+
+/**
+* @tc.name  : Test FrameRecordInfo Default Values
+* @tc.type  : FUNC
+* @tc.number: FrameRecordInfo_Default_001
+* @tc.desc  : Test FrameRecordInfo default values for new fields. From PR #14579.
+*/
+HWTEST(AudioUtilsPlusUnitTest, FrameRecordInfo_Default_001, TestSize.Level3)
+{
+    FrameRecordInfo info;
+
+    // Test default values for new fields added in PR #14579
+    EXPECT_FALSE(info.isBackPlay);
+    EXPECT_FALSE(info.isUseArk);
+    EXPECT_FALSE(info.isTimeoutCb);
+    EXPECT_FALSE(info.isNoDdl);
+    EXPECT_EQ(info.appPid, 0);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

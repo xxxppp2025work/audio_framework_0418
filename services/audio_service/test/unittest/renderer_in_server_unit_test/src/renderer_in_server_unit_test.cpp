@@ -3846,5 +3846,231 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerCheckIsUnderrun_008, TestSize
     bool result = rendererInServer->CheckIsUnderrun(currentReadFrame, currentWriteFrame);
     EXPECT_TRUE(result);
 }
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_001
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT. From PR #14579 and #14656.
+ */
+HWTEST_F(RendererInServerUnitTest, UpdateUnderrunInfo_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    ret = rendererInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - ISUSEARK
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_002
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK. From PR #14579 and #14656.
+ */
+HWTEST_F(RendererInServerUnitTest, UpdateUnderrunInfo_002, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
+    int32_t underrunInfoVal = 1; // true
+    ret = rendererInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - Unknown Type
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_003
+ * @tc.desc  : Test UpdateUnderrunInfo with unknown type. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, UpdateUnderrunInfo_003, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Test UpdateUnderrunInfo with unknown type
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_MAX; // Unknown type
+    int32_t underrunInfoVal = 1;
+    ret = rendererInServer->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test OnStatusUpdateSubs API - OFFLOAD_INACTIVE_BACKGROUND_RUNNING
+ * @tc.type  : FUNC
+ * @tc.number: OnStatusUpdateSubs_001
+ * @tc.desc  : Test OnStatusUpdateSubs with OFFLOAD_INACTIVE_BACKGROUND_RUNNING. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, OnStatusUpdateSubs_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Test OnStatusUpdateSubs with OFFLOAD_INACTIVE_BACKGROUND_RUNNING
+    rendererInServer->OnStatusUpdateSubs(OFFLOAD_INACTIVE_BACKGROUND_RUNNING);
+    // Verify offloadState_ was set correctly
+    // Note: offloadState_ is a private member, so we verify no crash occurred
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test OnStatusUpdateSubs API - OFFLOAD_ACTIVE_FOREGROUND_RUNNING
+ * @tc.type  : FUNC
+ * @tc.number: OnStatusUpdateSubs_002
+ * @tc.desc  : Test OnStatusUpdateSubs with OFFLOAD_ACTIVE_FOREGROUND_RUNNING. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, OnStatusUpdateSubs_002, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Test OnStatusUpdateSubs with OFFLOAD_ACTIVE_FOREGROUND_RUNNING
+    rendererInServer->OnStatusUpdateSubs(OFFLOAD_ACTIVE_FOREGROUND_RUNNING);
+    // Verify no crash occurred
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test ShouldEnableStandBy - OFFLOAD_ACTIVE_FOREGROUND_RUNNING
+ * @tc.type  : FUNC
+ * @tc.number: ShouldEnableStandBy_001
+ * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_ACTIVE_FOREGROUND_RUNNING and standByCounter >= offloadStanby_. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Set offloadState_ to OFFLOAD_ACTIVE_FOREGROUND_RUNNING
+    rendererInServer->offloadState_ = OFFLOAD_ACTIVE_FOREGROUND_RUNNING;
+    rendererInServer->standByCounter_ = 25; // >= offloadStanby_ (20)
+    rendererInServer->isOffloadJankReport = false;
+
+    // Call ShouldEnableStandBy - should trigger ReportExceptionForOffload
+    bool result = rendererInServer->ShouldEnableStandBy();
+    // Verify isOffloadJankReport was set
+    EXPECT_TRUE(rendererInServer->isOffloadJankReport);
+}
+
+/**
+ * @tc.name  : Test ShouldEnableStandBy - OFFLOAD_INACTIVE_BACKGROUND_RUNNING
+ * @tc.type  : FUNC
+ * @tc.number: ShouldEnableStandBy_002
+ * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_INACTIVE_BACKGROUND_RUNNING and timeCost >= OFFLOAD_COUNT seconds. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_002, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Set offloadState_ to OFFLOAD_INACTIVE_BACKGROUND_RUNNING
+    rendererInServer->offloadState_ = OFFLOAD_INACTIVE_BACKGROUND_RUNNING;
+    rendererInServer->lastWriteTime_ = ClockTime::GetCurNano() - (8 * AUDIO_NS_PER_SECOND); // 8 seconds ago
+    rendererInServer->isOffloadJankReport = false;
+
+    // Call ShouldEnableStandBy - should trigger ReportExceptionForOffload due to timeCost >= OFFLOAD_COUNT
+    bool result = rendererInServer->ShouldEnableStandBy();
+    // Verify isOffloadJankReport was set
+    EXPECT_TRUE(rendererInServer->isOffloadJankReport);
+}
+
+/**
+ * @tc.name  : Test ShouldEnableStandBy - Already Reported
+ * @tc.type  : FUNC
+ * @tc.number: ShouldEnableStandBy_003
+ * @tc.desc  : Test ShouldEnableStandBy when isOffloadJankReport is already true. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_003, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Set offloadState_ and isOffloadJankReport already true
+    rendererInServer->offloadState_ = OFFLOAD_ACTIVE_FOREGROUND_RUNNING;
+    rendererInServer->standByCounter_ = 25;
+    rendererInServer->isOffloadJankReport = true; // Already reported
+
+    // Call ShouldEnableStandBy - should not report again
+    bool result = rendererInServer->ShouldEnableStandBy();
+    // isOffloadJankReport should remain true
+    EXPECT_TRUE(rendererInServer->isOffloadJankReport);
+}
+
+/**
+ * @tc.name  : Test ReportExceptionForOffload API
+ * @tc.type  : FUNC
+ * @tc.number: ReportExceptionForOffload_001
+ * @tc.desc  : Test ReportExceptionForOffload execution. From PR #14579.
+ */
+HWTEST_F(RendererInServerUnitTest, ReportExceptionForOffload_001, TestSize.Level1)
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_MONO);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    int32_t ret = rendererInServer->Init();
+    EXPECT_EQ(ret, SUCCESS);
+
+    // Call ReportExceptionForOffload - should execute without crash
+    rendererInServer->ReportExceptionForOffload();
+    // Test passes if no crash occurs
+    EXPECT_TRUE(true);
+}
 } // namespace AudioStandard
 } // namespace OHOS

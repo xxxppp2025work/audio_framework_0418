@@ -2698,5 +2698,119 @@ HWTEST(AudioProcessInClientUnitTest, IsRestoreNeeded_001, TestSize.Level1)
     EXPECT_EQ(ptrAudioProcessInClientInner->CheckAndWaitBufferReadyForPlayback(), true);
     EXPECT_EQ(ptrAudioProcessInClientInner->IsRestoreNeeded(), true);
 }
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_001
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT. From PR #14656.
+ */
+HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_001, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+    ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
+
+    // Mock processProxy_ for UpdateUnderrunInfo call
+    auto mockProcessProxy = sptr<MockIAudioProcess>::MakeSptr();
+    ptrAudioProcessInClientInner->processProxy_ = mockProcessProxy;
+
+    // Expect UpdateUnderrunInfo to be called with UNDERRUN_TYPE_ISTIMEOUT
+    EXPECT_CALL(*mockProcessProxy, UpdateUnderrunInfo(testing::_, testing::_)).Times(1).WillOnce(Return(0));
+
+    // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - Different Types
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_002
+ * @tc.desc  : Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK. From PR #14656.
+ */
+HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_002, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+    ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
+
+    // Mock processProxy_ for UpdateUnderrunInfo call
+    auto mockProcessProxy = sptr<MockIAudioProcess>::MakeSptr();
+    ptrAudioProcessInClientInner->processProxy_ = mockProcessProxy;
+
+    // Expect UpdateUnderrunInfo to be called with UNDERRUN_TYPE_ISUSEARK
+    EXPECT_CALL(*mockProcessProxy, UpdateUnderrunInfo(testing::_, testing::_)).Times(1).WillOnce(Return(0));
+
+    // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test UpdateUnderrunInfo API - Null Proxy
+ * @tc.type  : FUNC
+ * @tc.number: UpdateUnderrunInfo_003
+ * @tc.desc  : Test UpdateUnderrunInfo when processProxy_ is nullptr. From PR #14656.
+ */
+HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_003, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+    ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
+
+    // Set processProxy_ to nullptr
+    ptrAudioProcessInClientInner->processProxy_ = nullptr;
+
+    // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    int32_t underrunInfoVal = 1; // true
+    int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test CallClientHandleCurrent with Timeout
+ * @tc.type  : FUNC
+ * @tc.number: CallClientHandleCurrent_002
+ * @tc.desc  : Test CallClientHandleCurrent when client handle callback is too slow. From PR #14656.
+ */
+HWTEST(AudioProcessInClientUnitTest, CallClientHandleCurrent_002, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    // Mock processProxy_ for UpdateUnderrunInfo call
+    auto mockProcessProxy = sptr<MockIAudioProcess>::MakeSptr();
+    ptrAudioProcessInClientInner->processProxy_ = mockProcessProxy;
+
+    // Setup callback that simulates slow execution
+    ptrAudioProcessInClientInner->cb_->OnWriteData = [](size_t length) {
+        // Simulate slow callback by sleeping
+        usleep(100000); // 100ms - much longer than the 10ms limit
+    };
+
+    ptrAudioProcessInClientInner->voipMmap_ = true; // Set to trigger the timeout check
+    ptrAudioProcessInClientInner->CallClientHandleCurrent();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
