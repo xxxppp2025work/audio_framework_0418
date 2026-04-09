@@ -346,6 +346,7 @@ flowchart LR
 - 这与迁移前 `AudioEndpoint` 的方式保持一致：
   - trace 中可看到数据数值
   - 日志中可看到连续有声音/无声音及对应帧段信息
+- 同时已接入 `DumpFileUtil` 的 PCM dump，能够直接保留写给 DSP 的实际 PCM 数据
 
 时序如下：
 

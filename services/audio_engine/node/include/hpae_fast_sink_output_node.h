@@ -22,6 +22,7 @@
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "audio_info.h"
+#include "audio_dump_pcm.h"
 #include "audio_performance_monitor.h"
 #include "sink/i_audio_render_sink.h"
 #include "common/hdi_adapter_info.h"
@@ -104,7 +105,8 @@ private:
     void CheckSyncInfo(uint64_t curWritePos);
     bool GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer);
     int32_t WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, uint64_t curWritePos);
-    AudioStreamInfo GetDfxStreamInfo() const;
+    AudioStreamInfo GetDfxStreamInfo();
+    void InitDumpFile();
 
     InputPort<HpaePcmBuffer*> inputStream_;
     std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;
@@ -135,6 +137,8 @@ private:
     int64_t lastWriteTime_ = 0;
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
+    FILE *dumpHdi_ = nullptr;
+    std::string dumpHdiName_ = "";
     std::vector<char, AlignedAllocator<char, 16>> renderFrameData_;
 
     // Position update thread
