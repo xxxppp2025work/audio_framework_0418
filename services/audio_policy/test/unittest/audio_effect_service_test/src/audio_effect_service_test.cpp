@@ -1309,7 +1309,11 @@ HWTEST(AudioEffectServiceTest, LiveNoiseReductionPriority_010, TestSize.Level4)
     capability.supportedModes = {};
     EXPECT_NE(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
 
-    capability.supportedModes = { static_cast<NoiseReductionMode>(NOISE_REDUCTION_MODE_MAX) };
+    // NOISE_REDUCTION_MODE_MAX follows the previous enum item value.
+    // Because NOISE_REDUCTION_MODE_ORIGINAL is an alias of FIDELITY, MAX is not an invalid mode here.
+    capability.supportedModes = {
+        static_cast<NoiseReductionMode>(static_cast<int32_t>(NOISE_REDUCTION_MODE_MAX) + 1)
+    };
     EXPECT_NE(audioEffectService_->UpdateDeviceNoiseReductionCapability(capability), 0);
 }
 } // namespace AudioStandard
