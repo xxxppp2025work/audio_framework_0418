@@ -469,6 +469,8 @@ private:
     int32_t RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads) override;
     int32_t GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret) override;
     int32_t SetAudioBalanceStatus();
+    void ReportWakeupEvent(const std::string &key,
+        const std::vector<std::pair<std::string, std::string>> &kvpairs);
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
     bool AudioParameterValueCheck(const std::string &key, const std::string &value);

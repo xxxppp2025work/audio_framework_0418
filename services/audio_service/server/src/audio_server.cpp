@@ -28,6 +28,7 @@
 #include <vector>
 #include <format>
 #include <optional>
+#include "nlohmann/json.hpp"
 
 #include "bundle_mgr_interface.h"
 #include "bundle_mgr_proxy.h"
@@ -850,6 +851,40 @@ bool AudioServer::SetEffectLiveParameter(const std::vector<std::pair<std::string
 }
 // LCOV_EXCL_STOP
 
+void AudioServer::ReportWakeupEvent(const std::string &key,
+    const std::vector<std::pair<std::string, std::string>> &kvpairs)
+{
+    CHECK_AND_RETURN_RET_LOG(key == "dfx", , "key is not dfx, skip wakeup event report");
+
+    for (const auto &kvPair : kvpairs) {
+        if (kvPair.first == "update_wakeup_trace_result") {
+            nlohmann::json json;
+            if (nlohmann::json::accept(kvPair.second)) {
+                json = nlohmann::json::parse(kvPair.second);
+                if (json.contains("stage") && json.contains("result") && json.contains("errCode")) {
+                    if (json["stage"].is_string() && json["result"].is_string() && json["errCode"].is_string()) {
+                        std::string stageStr = json["stage"].get<std::string>();
+                        std::string resultStr = json["result"].get<std::string>();
+                        std::string errCodeStr = json["errCode"].get<std::string>();
+                        
+                        int32_t stage = std::stoi(stageStr, nullptr, 0);
+                        int32_t result = std::stoi(resultStr, nullptr, 0);
+                        int32_t errCode = std::stoi(errCodeStr, nullptr, 0);
+                        
+                        AUDIO_INFO_LOG("dfx update_wakeup_trace_result: stage=%{public}d, result=%{public}d, errCode=%{public}d",
+                            stage, result, errCode);
+                    } else {
+                        AUDIO_ERR_LOG("dfx update_wakeup_trace_result: invalid string type");
+                    }
+                }
+            } else {
+                AUDIO_ERR_LOG("Failed to parse dfx update_wakeup_trace_result: invalid JSON format");
+            }
+            break;
+        }
+    }
+}
+
 int32_t AudioServer::SetExtraParameters(const std::string &key,
     const std::vector<StringPair> &kvpairs)
 {
@@ -882,6 +917,11 @@ int32_t AudioServer::SetExtraParameters(const std::string &key,
     if (key == PCM_DUMP_KEY) {
         ret = SetPcmDumpParameter(newPair);
         CHECK_AND_RETURN_RET_LOG(ret, ERROR, "set audiodump parameters failed");
+        return SUCCESS;
+    }
+
+    if (key == "dfx") {
+        ReportWakeupEvent(key, newPair);
         return SUCCESS;
     }
 
@@ -1005,6 +1045,14 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
         AudioServer::audioParameters[key] = value;
         SetA2dpAudioParameter(key + "=" + value + ";");
         return SUCCESS;
+    }
+
+    if (value == "create_start") {
+        AUDIO_INFO_LOG("create_start received from audio_capture");
+    }
+
+    if (value == "create_exit") {
+        AUDIO_INFO_LOG("create_exit received from audio_capture");
     }
 
     AudioParamKey parmKey = AudioParamKey::NONE;
