@@ -600,6 +600,8 @@ public:
 
     int32_t SetInputDevice(int32_t deviceType, uint32_t sessionID, int32_t sourceType, bool isRunning) override;
 
+    int32_t SetSplitModeReady() override;
+    
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
     int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn, bool &isAllowed,
@@ -828,6 +830,7 @@ private:
     int32_t SetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t volumePercentage);
     int32_t GetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t &volumePercentage);
     int32_t SetSystemAppVolumeMutedForUidInternal(int32_t appUid, bool muted);
+    bool IsEnhancedRoutingAvailableForSelectMode(int32_t audioDeviceSelectMode);
 
     // Permission and privacy
     bool VerifyPermission(const std::string &permissionName, uint32_t tokenId = 0, bool isRecording = false);
