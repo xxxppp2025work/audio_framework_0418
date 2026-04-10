@@ -884,7 +884,7 @@ static void FillSpecialPipeInfo(AudioPipeInfo &info, std::shared_ptr<AdapterPipe
         info.moduleInfo_.role = "sink";
     } else if (pipeInfoPtr->name_ == "fast_a2dp_output") {
         info.moduleInfo_.className = "a2dp_fast";
-        info.moduleInfo_.fileName = "fast_fast-、——dump_file";
+        info.moduleInfo_.fileName = "a2dp_fast_dump_file";
         info.moduleInfo_.name = "FastA2DPRendererSink";
         info.moduleInfo_.lib = "libmodule-hdi-sink.z.so";
         info.moduleInfo_.role = "sink";
