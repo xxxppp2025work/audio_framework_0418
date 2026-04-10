@@ -62,6 +62,7 @@ public:
         INTERRUPT_EVENT_WITH_CLIENTID,
         PREFERRED_OUTPUT_DEVICE_UPDATED,
         PREFERRED_INPUT_DEVICE_UPDATED,
+        PREFERRED_INPUT_DEVICE_FILTER_UPDATED,
         DISTRIBUTED_ROUTING_ROLE_CHANGE,
         RENDERER_INFO_EVENT,
         CAPTURER_INFO_EVENT,
@@ -197,6 +198,7 @@ public:
         const int32_t &clientId);
     bool SendPreferredOutputDeviceUpdated();
     bool SendPreferredInputDeviceUpdated();
+    bool SendPreferredInputDeviceUpdatedByFilter();
     bool SendDistributedRoutingRoleChange(const std::shared_ptr<AudioDeviceDescriptor> descriptor,
         const CastType &type);
     bool SendRendererInfoEvent(const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
@@ -223,7 +225,7 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
     int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable);
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1);
-    int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo);
+    int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo, const int32_t uid = -1);
     bool SendAudioSceneChangeEvent(const AudioScene &audioScene);
     bool SendAudioSessionDeactiveCallback(const std::pair<int32_t, AudioSessionDeactiveEvent> &sessionDeactivePair);
     bool SendNnStateChangeCallback(const int32_t &state);

@@ -20,6 +20,8 @@
 #include "napi/native_node_api.h"
 #include "napi_async_work.h"
 #include "audio_system_manager.h"
+#include "audio_stream_types.h"
+#include "audio_policy_interface.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -28,6 +30,7 @@ inline const std::string PREFERRED_OUTPUT_DEVICE_CALLBACK_NAME = "preferredOutpu
 inline const std::string PREFER_OUTPUT_DEVICE_CALLBACK_NAME = "preferOutputDeviceChangeForRendererInfo";
 inline const std::string PREFER_OUTPUT_DEVICE_BY_FILTER_CALLBACK_NAME = "preferredOutputDeviceChangeByFilter";
 inline const std::string PREFERRED_INPUT_DEVICE_CALLBACK_NAME  = "preferredInputDeviceChangeForCapturerInfo";
+inline const std::string PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME  = "preferredInputDeviceChangeByFilter";
 
 class NapiAudioPreferredOutputDeviceChangeCallback : public AudioPreferredOutputDeviceChangeCallback {
 public:
@@ -82,6 +85,8 @@ private:
     bool regAmInputDevChgTsfn_ = false;
     napi_threadsafe_function amInputDevChgTsfn_ = nullptr;
 };
+
+
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif /* NAPI_AUDIO_ROUTING_MANAGER_CALLBACK_H */

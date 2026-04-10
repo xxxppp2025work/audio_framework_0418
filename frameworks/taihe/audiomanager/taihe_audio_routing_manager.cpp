@@ -487,7 +487,8 @@ void AudioRoutingManagerImpl::OnPreferredInputDeviceChangeForCapturerInfo(AudioC
 }
 
 void AudioRoutingManagerImpl::RegisterPreferredInputDeviceChangeCallback(AudioCapturerInfo const &capturerInfo,
-    std::shared_ptr<uintptr_t> &callback, const std::string &cbName, AudioRoutingManagerImpl *audioRoutingManagerImpl)
+    std::shared_ptr<uintptr_t> &callback, const std::string &cbName, 
+    AudioRoutingManagerImpl *audioRoutingManagerImpl, const int32_t uid)
 {
     if ((audioRoutingManagerImpl == nullptr) || (audioRoutingManagerImpl->audioMngr_ == nullptr) ||
         (audioRoutingManagerImpl->audioRoutingMngr_ == nullptr)) {
@@ -511,7 +512,7 @@ void AudioRoutingManagerImpl::RegisterPreferredInputDeviceChangeCallback(AudioCa
     cb->SaveCallbackReference(callback);
 
     int32_t ret = audioRoutingManagerImpl->audioRoutingMngr_->SetPreferredInputDeviceChangeCallback(
-        captureInfo, cb);
+        captureInfo, cb, uid);
     CHECK_AND_RETURN_RET_LOG(ret == OHOS::AudioStandard::SUCCESS, TaiheAudioError::ThrowError(ret),
         "Registering Preferred Input Device Change Callback Failed %{public}d", ret);
 
@@ -577,6 +578,51 @@ void AudioRoutingManagerImpl::RegisterPreferredOutputDeviceChangeByFilterCallbac
     AddPreferredOutputDeviceChangeCallback(audioRoutingManagerImpl, cb);
 }
 
+void AudioRoutingManagerImpl::OnPreferredInputDeviceChangeByFilter(
+    AudioCapturerFilter const &filters,
+    callback_view<void(array_view<AudioDeviceDescriptor>)> callback)
+{
+    auto cacheCallback = TaiheParamUtils::TypeCallback(callback);
+    RegisterPreferredInputDeviceChangeByFilterCallback(filters, cacheCallback,
+        PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME, this);
+}
+
+void AudioRoutingManagerImpl::RegisterPreferredInputDeviceChangeByFilterCallback(
+    AudioCapturerFilter const &filters,
+    std::shared_ptr<uintptr_t> &callback, const std::string &cbName, 
+    AudioRoutingManagerImpl *audioRoutingManagerImpl)
+{
+    if ((audioRoutingManagerImpl == nullptr) || (audioRoutingManagerImpl->audioMngr_ == nullptr) ||
+        (audioRoutingManagerImpl->audioRoutingMngr_ == nullptr)) {
+        AUDIO_ERR_LOG("AudioRoutingManagerImpl::Failed to retrieve stream mgr taihe instance.");
+        return;
+    }
+    CHECK_AND_RETURN_LOG(GetTaihePrefInputDeviceChangeCb(callback, audioRoutingManagerImpl) == nullptr,
+        "Do not allow duplicate registration of the same callback");
+
+    OHOS::sptr<OHOS::AudioStandard::AudioCapturerFilter> audioCapturerFilter;
+    int32_t status = TaiheParamUtils::GetAudioCapturerFilter(audioCapturerFilter, filters);
+    CHECK_AND_RETURN_LOG(status == AUDIO_OK, "Parameter verification failed.");
+    CHECK_AND_RETURN_LOG(audioCapturerFilter != nullptr,
+        "Parameter verification failed. The audioCapturerFilter obj is NULL.");
+
+    OHOS::AudioStandard::AudioCapturerInfo capturerInfo = audioCapturerFilter->capturerInfo;
+    int32_t uid = audioCapturerFilter->uid;
+
+    std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback> cb =
+        std::make_shared<TaiheAudioPreferredInputDeviceChangeCallback>();
+    CHECK_AND_RETURN_LOG(cb != nullptr, "Memory allocation failed!!");
+
+    cb->SaveCallbackReference(callback);
+
+    int32_t ret = audioRoutingManagerImpl->audioRoutingMngr_->SetPreferredInputDeviceChangeCallback(
+        capturerInfo, cb, uid);
+    CHECK_AND_RETURN_RET_LOG(ret == OHOS::AudioStandard::SUCCESS, TaiheAudioError::ThrowError(ret),
+        "Registering Preferred Input Device Change By Filter Callback Failed %{public}d", ret);
+
+    AddPreferredInputDeviceChangeCallback(audioRoutingManagerImpl, cb);
+}
+
 void AudioRoutingManagerImpl::OffPreferredOutputDeviceChangeByFilter(
     optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback)
 {
@@ -585,6 +631,16 @@ void AudioRoutingManagerImpl::OffPreferredOutputDeviceChangeByFilter(
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
     UnregisterPreferredOutputDeviceChangeCallback(cacheCallback, this);
+}
+
+void AudioRoutingManagerImpl::OffPreferredInputDeviceChangeByFilter(
+    optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback)
+{
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
+    if (callback.has_value()) {
+        cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
+    }
+    UnregisterPreferredInputDeviceChangeCallback(cacheCallback, this);
 }
 
 void AudioRoutingManagerImpl::OffPreferOutputDeviceChangeForRendererInfo(
@@ -618,6 +674,7 @@ void AudioRoutingManagerImpl::UnregisterPreferredInputDeviceChangeCallback(std::
 
     RemoveAllPrefInputDeviceChangeCallback(audioRoutingManagerImpl);
 }
+
 void AudioRoutingManagerImpl::UnregisterPreferredOutputDeviceChangeCallback(std::shared_ptr<uintptr_t> &callback,
     AudioRoutingManagerImpl *audioRoutingManagerImpl)
 {
@@ -655,7 +712,7 @@ std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback> AudioRoutingManage
             cb = iter;
         }
     }
-    return cb;
+return cb;
 }
 
 void AudioRoutingManagerImpl::RemovePreferredInputDeviceChangeCallback(

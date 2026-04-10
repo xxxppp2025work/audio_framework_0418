@@ -283,5 +283,7 @@ bool NapiAudioPreferredInputDeviceChangeCallback::ContainSameJsCallback(napi_val
 
     return isEquals;
 }
+
+
 }  // namespace AudioStandard
 }  // namespace OHOS
