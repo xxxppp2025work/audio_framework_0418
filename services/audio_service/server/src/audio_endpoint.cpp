@@ -46,6 +46,7 @@ namespace AudioStandard {
 namespace {
     static constexpr int32_t SHARED_VOLUME_MAX = 65536;
     static constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
+    static constexpr float VOLUME_EPSILON = 1e-6f; // Epsilon for volume comparison
     static constexpr int64_t RECORD_DELAY_TIME_NS = 4000000; // 4ms = 4 * 1000 * 1000ns
     static constexpr int64_t RECORD_VOIP_DELAY_TIME_NS = 20000000; // 20ms = 20 * 1000 * 1000ns
     static constexpr int64_t MAX_SPAN_DURATION_NS = 100000000; // 100ms = 100 * 1000 * 1000ns
@@ -1436,112 +1437,129 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::ConstructEnforcedToneVolume
     enforcedToneVolume.volumeEnd = fixedVolume;
     enforcedToneVolume.volumeHap = fixedVolume;
     enforcedToneVolume.muteFlag = false;
+    enforcedToneVolume.volumeStepGain = 0.0f;
+    enforcedToneVolume.preVolume = fixedVolume;
+    enforcedToneVolume.needVolumeRamp = false;
     return enforcedToneVolume;
 }
 
 AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
 {
     Trace trace("AudioEndpointInner::CalculateVolume");
-    Volume vol = {true, 1.0f, 0};
+    VolumeResult result;
+    
     AudioStreamType streamType = processList_[i]->GetAudioStreamType();
+    uint32_t sessionId = processList_[i]->GetAudioSessionId();
+    AudioProcessConfig clientConfig = processList_[i]->GetAudioProcessConfig();
+    
     if (streamType == STREAM_SYSTEM_ENFORCED && VolumeUtils::IsEnforcedToneVolumeFixed()) {
         return ConstructEnforcedToneVolume();
     }
+    
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    DeviceType deviceType = PolicyHandler::GetInstance().GetActiveOutPutDevice();
-    bool getVolumeRet = PolicyHandler::GetInstance().GetSharedVolume(volumeType, deviceType, vol);
-
-    AudioProcessConfig clientConfig = processList_[i]->GetAudioProcessConfig();
+    // 使用 deviceInfo_ 的设备类型，替代 PolicyHandler::GetActiveOutPutDevice()
+    DeviceType deviceType = deviceInfo_.deviceType_;
     bool isVirtualKeyboard = clientConfig.rendererInfo.isVirtualKeyboard;
-    int32_t appUid = clientConfig.appInfo.appUid;
-    AudioVolumeMode volumeMode = clientConfig.rendererInfo.volumeMode;
-    uint32_t sessionId = processList_[i]->GetAudioSessionId();
-
-    // shared_lock volumeMutex_
-    // 判断 AudioVolume::isDoNotDisturbStatus_ 是否在免打扰模式
-    // 从 AudioVolume::streamVolume_ 按sessionId查找流
-    // 从 AudioVolume::doNotDisturbStatusWhiteListVolume_ 按appuid查找是否在白名单
-    // 返回 0/1
-    int32_t doNotDisturbStatusVolume = static_cast<int32_t>(AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(
-        streamType, appUid, sessionId));
     
-    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
-
-    // 应用音量处理：AudioProcessInClientInner 中不处理应用音量，从AudioVolume获取，在AudioVolume中维护
-
-    // shared_lock volumeMutex_
-    // AudioVolume::GetAppVolumeInternal 从 AudioVolume::appVolume_ 中按照appUid查找
-    float appVolume = AudioVolume::GetInstance()->GetAppVolume(appUid, volumeMode);
-
-    // TODO: AudioVolume::appVolume_ 和 StreamVolume::appVolume_ 是什么关系?
-    // AddStreamVolume 时 StreamVolume::appVolume_ = AudioVolume::GetAppVolumeInternal 也就是从 AudioVolume::appVolume_ 里查出来的
-
-    // 这个 GetStreamVolume 就是 AudioProcessInClientInner::SetVolume 传入的float [0.0-1.0] * GetFactorFromRamp 
-    // TODO: 看下 OHAudioBufferBase::GetFactorFromRamp OHAudioBufferBase::GetMuteFactor 为什么要*65536?
+    // 绝对音量支持判断：保留 PolicyHandler 调用（跨服务访问，由 AudioPolicy 管理）
+    bool isAbsVolumeSupported = (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP &&
+        volumeType == STREAM_MUSIC && PolicyHandler::GetInstance().IsAbsVolumeSupported());
+    bool isNearlinkAbsVolume = IsNearlinkAbsVolSupportStream(deviceType, volumeType);
+    bool isRemoteDevice = deviceInfo_.networkId_ != LOCAL_NETWORK_ID;
+    bool isSpecialScene = isAbsVolumeSupported || isNearlinkAbsVolume || isRemoteDevice || isVirtualKeyboard;
     
+    struct VolumeValues volumes;
+    float finalVolume = AudioVolume::GetInstance()->GetVolume(
+        sessionId, streamType, deviceInfo_.deviceClass_, &volumes);
     
-    // processBufferList_ 在 AudioEndpointInner::AddProcessStreamToList 函数中 push_back processBuffer
-    // 调用链： 
-    //  AudioServer::CreateAudioStream
-    //      -> AudioService::GetAudioProcess process = AudioProcessInServer::Create
-    //          -> AudioService::LinkProcessToEndpoint
-    //              -> LinkProcessStream 
-    //                  -> AddEndpointStreamVolume -> AudioVolume::AddStreamVolume ===============================> 内部设置应用音量 这里将流音量加入AudioVolume管理
-    //                  -(endpointStatus_ == IDEL)-> AddProcessStreamToList
-    //                  -(endpointStatus_ == RUNNING)-> LinkProcessStreamExt -> AddProcessStreamToList
-
-    // GetStreamVolume & SetStreamVolume
-    //  AudioProcessInClientInner::SetVolume 传入 vol (0.0f, 1.0f) ===============================> TODO: 在这里怎加一个IPC将传入的流音量传到AudioVolume
-    //      -> OHAudioBuffer::SetStreamVolume
-    //          -> OHAudioBufferBase::SetStreamVolume
-
-    // AudioVolume中streamvolume管理：
-    //  AddStreamVolume ==============================> [√] 调用链上会调用该方法将低时延的流音量纳入AudioVolume管理
-    //  RemoveStreamVolume ===========================> [ ]
-    //  SetStreamVolume ==============================> [ ]
-    //  SetStreamVolumeDuckFactor ====================> [ ]
-    //  SetStreamVolumeLowPowerFactor ================> [ ]
-    //  SetStreamVolumeMute ==========================> [ ]
-    //  SetNonInterruptMute ==========================> [ ]
-    //  SetDualStreamVolumeMute ======================> [ ]
-
-    // AudioVolume::StreamVolume 到 OHAudioBufferBase 变量映射
-    //  duckFactor_ & durationMs_  AudioVolume::SetStreamVolumeDuckFactor AudioProcessInClientInner::SetDuckVolume (DUCK_UNDUCK_DURATION_MS = 500 ms) ===============================> TODO: 在这里怎加一个IPC将传入的duckfactor传到AudioVolume
-    //  muteFactor AudioVolume::SetStreamVolumeMute AudioProcessInClientInner::SetMute ===============================> TODO: 在这里怎加一个IPC将传入的mute传到AudioVolume
-
-#define __REFACTOR__
-
-#ifndef __REFACTOR__
-    // GetStreamVolume = OHAudioBufferBase::streamVolume * GetFactorFromRamp()
-    // GetMuteFactor 用 AudioVolume 替换
-    int32_t volumeFromOhaudioBuffer = processBufferList_[i]->GetStreamVolume() *
-        processBufferList_[i]->GetMuteFactor() * (1 << VOLUME_SHIFT_NUMBER);
-#else
-    // streamVolume = volume_ * duckFactor_ * lowPowerFactor_ 
-    int32_t streamVolume = AudioVolume::GetInstance().GetStreamVolume(sessionId);
-#endif
-
-    // AudioVolume::GetVolumeValues
-    // volumes->volume = sysVolume * volumes->volumeStream * doNotDisturbStatusVolume * mdmMuteFactor;
-    float baseVolume = volumeFromOhaudioBuffer * appVolume * doNotDisturbStatusVolume * mdmMuteFactor;
-
-    VolumeResult result;
-    if (deviceInfo_.networkId_ != LOCAL_NETWORK_ID || (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP
-        && volumeType == STREAM_MUSIC && PolicyHandler::GetInstance().IsAbsVolumeSupported()) || !getVolumeRet ||
-        IsNearlinkAbsVolSupportStream(deviceType, volumeType)) {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume);
-    } else if (isVirtualKeyboard) {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume);
-    } else {
-        result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume * vol.volumeFloat);
+    float volumeForStart = finalVolume;
+    float volumeForEnd = volumes.volumeStream;
+    if (isSpecialScene) {
+        // 特殊场景（蓝牙A2DP绝对音量、Nearlink绝对音量、远程设备、虚拟键盘等）：
+        // 设备自行管理系统音量，此处只应用流音量和应用音量，不应用系统音量系数
+        volumeForStart = volumes.volumeStream * volumes.volumeApp;
+        // 检查所有静音因素：免打扰、MDM静音等
+        // volumes.volume <= VOLUME_EPSILON 表示已静音（包含所有静音因子）
+        if (volumes.volume <= VOLUME_EPSILON) {
+            volumeForStart = 0.0f;
+        }
+        volumeForEnd = volumes.volumeStream;
     }
-    AUDIO_DEBUG_LOG("sessionId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
-        sessionId, result.volumeStart, volumeFromOhaudioBuffer);
+    
+    if (volumeForStart >= 1.0f - VOLUME_EPSILON) {
+        result.volumeStart = 1 << VOLUME_SHIFT_NUMBER;
+    } else if (volumeForStart <= VOLUME_EPSILON) {
+        result.volumeStart = 0;
+    } else {
+        result.volumeStart = static_cast<int32_t>(volumeForStart * (1 << VOLUME_SHIFT_NUMBER));
+    }
+    
+    AUDIO_DEBUG_LOG("sessionId: %{public}d, volumeStart: %{public}d, finalVolume: %{public}f",
+        sessionId, result.volumeStart, finalVolume);
+    
     result.muteFlag = processList_[i]->GetMuteState();
-    result.volumeEnd = volumeFromOhaudioBuffer;
-    result.volumeHap = result.muteFlag ? 0 : volumeFromOhaudioBuffer;
-    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, result.volumeStart);
-
+    // volumeForEnd 边界检查（与 volumeForStart 保持一致）
+    if (volumeForEnd >= 1.0f - VOLUME_EPSILON) {
+        result.volumeEnd = 1 << VOLUME_SHIFT_NUMBER;
+    } else if (volumeForEnd <= VOLUME_EPSILON) {
+        result.volumeEnd = 0;
+    } else {
+        result.volumeEnd = static_cast<int32_t>(volumeForEnd * (1 << VOLUME_SHIFT_NUMBER));
+    }
+    result.volumeHap = result.muteFlag ? 0 : result.volumeEnd;
+    
+    float curVolume = static_cast<float>(result.volumeStart) / (1 << VOLUME_SHIFT_NUMBER);
+    float preVolume = volumes.volumeHistory;
+    uint32_t durationMs = volumes.durationMs;
+    
+    uint32_t frameLen = processList_[i]->GetSpanSizeInFrame();
+    
+    if (frameLen == 0) {
+        AUDIO_ERR_LOG("frameLen is 0, cannot calculate volume step gain");
+        result.volumeStepGain = 0.0f;
+        result.preVolume = preVolume;
+        result.needVolumeRamp = false;
+        return result;
+    }
+    
+    if (dstStreamInfo_.samplingRate == 0) {
+        AUDIO_ERR_LOG("samplingRate is 0, cannot calculate volume step gain");
+        result.volumeStepGain = 0.0f;
+        result.preVolume = preVolume;
+        result.needVolumeRamp = false;
+        return result;
+    }
+    
+    uint32_t remainDurationMs = 0;
+    uint32_t spanInFrameMs = static_cast<uint32_t>((frameLen * 1000.0f) / dstStreamInfo_.samplingRate);
+    
+    if (spanInFrameMs == 0) {
+        AUDIO_WARNING_LOG("spanInFrameMs is 0, volume ramping disabled");
+        result.volumeStepGain = 0.0f;
+        result.preVolume = preVolume;
+        result.needVolumeRamp = false;
+        return result;
+    }
+    
+    uint32_t times = durationMs / spanInFrameMs;
+    const uint32_t MIN_RAMP_TIMES = 2; // 最小渐变次数，确保渐变平滑
+    if (times > 0) {
+        if (times < MIN_RAMP_TIMES && durationMs > 0) {
+            times = MIN_RAMP_TIMES; // 确保至少有足够的渐变次数
+        }
+        curVolume = (curVolume - preVolume) / times + preVolume;
+        remainDurationMs = durationMs - spanInFrameMs;
+    }
+    
+    result.volumeStepGain = (curVolume - preVolume) / frameLen;
+    result.preVolume = preVolume;
+    result.needVolumeRamp = (fabs(curVolume - preVolume) > VOLUME_EPSILON);
+    
+    if (result.needVolumeRamp) {
+        AudioVolume::GetInstance()->SetHistoryVolume(sessionId, curVolume, remainDurationMs);
+        AudioVolume::GetInstance()->Monitor(sessionId, true);
+    }
+    
     return result;
 }
 
@@ -1599,6 +1617,9 @@ void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
     streamData.volumeStart = volResult.volumeStart;
     streamData.volumeEnd = volResult.volumeEnd;
     streamData.volumeHap = volResult.volumeHap;
+    streamData.volumeStepGain = volResult.volumeStepGain;
+    streamData.preVolume = volResult.preVolume;
+    streamData.needVolumeRamp = volResult.needVolumeRamp;
     processServer->PrepareStreamDataBuffer(spanSizeInByte, ringBuffer, streamData);
     CheckPlaySignal(streamData.bufferDesc.buffer, streamData.bufferDesc.bufLength);
     audioDataList.push_back(streamData);

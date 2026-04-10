@@ -72,14 +72,18 @@ void MixS16Volume(const std::vector<AudioStreamData> &srcDataList, const AudioSt
     size_t loopCount = dstData.bufferDesc.dataLength / sizeof(int16_t);
 
     int16_t *dstPtr = reinterpret_cast<int16_t *>(dstData.bufferDesc.buffer);
-    for (size_t offset = 0; loopCount > 0; loopCount--) {
+    for (size_t offset = 0; loopCount > 0; loopCount--, offset++) {
         int32_t sum = 0;
         for (size_t i = 0; i < srcListSize; i++) {
             int32_t vol = srcDataList[i].volumeStart;
+            if (srcDataList[i].needVolumeRamp) {
+                float gain = srcDataList[i].preVolume + srcDataList[i].volumeStepGain * offset;
+                gain = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+                vol = static_cast<int32_t>(gain * (1 << 16));
+            }
             int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDataList[i].bufferDesc.buffer) + offset;
             sum += (*srcPtr * static_cast<int64_t>(vol)) / VOLUME_DIV_NUMBER;
         }
-        offset++;
         *dstPtr++ = sum > INT16_MAX ? INT16_MAX : (sum < INT16_MIN ? INT16_MIN : sum);
     }
 }
@@ -107,10 +111,16 @@ void MixS24Volume(const std::vector<AudioStreamData> &srcDataList, const AudioSt
     size_t loopCount = dstData.bufferDesc.dataLength / FORMAT_S24_BYTES;
 
     uint8_t *dstPtr = reinterpret_cast<uint8_t *>(dstData.bufferDesc.buffer);
-    for (size_t offset = 0; loopCount > 0; loopCount--, offset += FORMAT_S24_BYTES) {
+    for (size_t frameIdx = 0; loopCount > 0; loopCount--, frameIdx++) {
         int64_t sum = 0;
         for (size_t i = 0; i < srcListSize; i++) {
             int32_t vol = srcDataList[i].volumeStart;
+            if (srcDataList[i].needVolumeRamp) {
+                float gain = srcDataList[i].preVolume + srcDataList[i].volumeStepGain * frameIdx;
+                gain = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+                vol = static_cast<int32_t>(gain * (1 << 16));
+            }
+            size_t offset = frameIdx * FORMAT_S24_BYTES;
             uint8_t *srcBuffer = srcDataList[i].bufferDesc.buffer + offset;
             uint32_t srcAudioBuffer24Bit = (srcBuffer[2] << BIT_16) | (srcBuffer[1] << BIT_8) | srcBuffer[0];
             int32_t srcAudioData24Bit = (static_cast<int32_t>(srcAudioBuffer24Bit) << BIT_8) >> BIT_8;
@@ -129,14 +139,18 @@ void MixS32Volume(const std::vector<AudioStreamData> &srcDataList, const AudioSt
     size_t loopCount = dstData.bufferDesc.dataLength / sizeof(int32_t);
 
     int32_t *dstPtr = reinterpret_cast<int32_t *>(dstData.bufferDesc.buffer);
-    for (size_t offset = 0; loopCount > 0; loopCount--) {
+    for (size_t offset = 0; loopCount > 0; loopCount--, offset++) {
         int64_t sum = 0;
         for (size_t i = 0; i < srcListSize; i++) {
             int32_t vol = srcDataList[i].volumeStart;
+            if (srcDataList[i].needVolumeRamp) {
+                float gain = srcDataList[i].preVolume + srcDataList[i].volumeStepGain * offset;
+                gain = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+                vol = static_cast<int32_t>(gain * (1 << 16));
+            }
             int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDataList[i].bufferDesc.buffer) + offset;
             sum += (*srcPtr * static_cast<int64_t>(vol)) / VOLUME_DIV_NUMBER;
         }
-        offset++;
         sum = sum > INT32_MAX ? INT32_MAX : (sum < INT32_MIN ? INT32_MIN : sum);
         *dstPtr++ = static_cast<int32_t>(sum);
     }

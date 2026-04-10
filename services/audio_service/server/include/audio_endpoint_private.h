@@ -180,6 +180,9 @@ private:
         float volumeEnd;
         float volumeHap;
         bool muteFlag;
+        float volumeStepGain;  // Volume gain step per frame for smooth ramping (normalized 0.0-1.0)
+        float preVolume;       // Previous volume value before current change (normalized 0.0-1.0)
+        bool needVolumeRamp;   // Flag indicating if volume ramping is needed
     };
 
     VolumeResult CalculateVolume(size_t i);

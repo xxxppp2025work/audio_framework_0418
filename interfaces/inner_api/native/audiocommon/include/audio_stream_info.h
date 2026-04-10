@@ -512,6 +512,9 @@ struct AudioStreamData {
     int32_t volumeEnd;
     int32_t volumeHap;
     std::unordered_map<int32_t, bool> isInnerCapeds;
+    float volumeStepGain;  // Volume gain step per frame for smooth ramping (normalized 0.0-1.0)
+    float preVolume;       // Previous volume value before current change (normalized 0.0-1.0)
+    bool needVolumeRamp;   // Flag indicating if volume ramping is needed
 };
 
 struct AudioCallBackStreamInfo {
