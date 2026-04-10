@@ -120,6 +120,7 @@ public:
     bool IsMediaPlaying();
     bool IsVoipStreamActive();
     bool IsStreamRunning(StreamUsage streamUsage);
+    bool IsVoipOrCellularStreamActive();
     void UpdateAppVolume(int32_t appUid, int32_t volume);
     void ReportExceptionForBackMute(uint32_t sessionId, uint32_t usage, int32_t uid);
 
