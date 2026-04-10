@@ -238,5 +238,20 @@ HWTEST_F(AudiZoneClientUnitTest, AudiZoneClientUnitTest_005, TestSize.Level4)
     audioZoneClient->Restore();
     EXPECT_NE(nullptr, audioZoneClient->audioZoneCallback_);
 }
+
+/**
+* @tc.name  : Test AudiZoneClientUnitTest.
+* @tc.number: AudiZoneClientUnitTest_006
+* @tc.desc  : Test GetCurrentRendererChangeInfosForZone invalid param.
+*/
+HWTEST_F(AudiZoneClientUnitTest, AudiZoneClientUnitTest_006, TestSize.Level4)
+{
+    auto zoneManager = AudioZoneManager::GetInstance();
+    ASSERT_NE(zoneManager, nullptr);
+
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> infos;
+    int32_t ret = zoneManager->GetCurrentRendererChangeInfosForZone(-1, infos);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+}
 } // namespace AudioStandard
 } // namespace OHOS
