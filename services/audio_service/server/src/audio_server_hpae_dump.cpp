@@ -53,6 +53,7 @@ void AudioServerHpaeDump::InitDumpFuncMap()
     dumpFuncMap[u"-cm"] = &AudioServerHpaeDump::AudioCacheMemoryDump;
     dumpFuncMap[u"-pm"] = &AudioServerHpaeDump::AudioPerformMonitorDump;
     dumpFuncMap[u"-ha"] = &AudioServerHpaeDump::HdiAdapterDump;
+    dumpFuncMap[u"-boot"] = &AudioServerHpaeDump::AudioServerBootDump;
 }
 
 void AudioServerHpaeDump::AudioDataDump(std::string &dumpString, std::queue<std::u16string> &argQue)
@@ -180,6 +181,7 @@ void AudioServerHpaeDump::HelpInfoDump(string &dumpString)
     AppendFormat(dumpString, "  -h\t\t\t|help text for hidumper audio\n");
     AppendFormat(dumpString, "  -p\t\t\t|dump hpae playback streams\n");
     AppendFormat(dumpString, "  -r\t\t\t|dump hpae record streams\n");
+    AppendFormat(dumpString, "  -boot\t\t\t|dump audio server boot state inf o\n");
 }
 
 int32_t AudioServerHpaeDump::Initialize()
@@ -388,5 +390,53 @@ void AudioServerHpaeDump::OnDumpSourceOutputsInfoCb(std::vector<HpaeInputOutputI
     AUDIO_INFO_LOG("AudioServerHpaeDump OnDumpSourceOutputsInfoCb result %{public}d", result);
     callbackCV_.notify_all();
 }
+
+void AudioServerHpaeDump::RecordBootStateTime(AudioServerBootState state, int64_t curTime)
+{
+    int64_t *value = nullptr;
+    switch (state) {
+        case AudioServerBootState::BEGIN:
+            value = &serverBootInfo_.begin;
+            break;
+        case AudioServerBootState::LOAD_LIBXML2:
+            value = &serverBootInfo_.loadLibxml2;
+            break;
+        case AudioServerBootState::PUBLISH_AVAILABLE:
+            value = &serverBootInfo_.publishAvailable;
+            break;
+        case AudioServerBootState::INIT_PREEAUDIO:
+            value = &serverBootInfo_.initPreAudio;
+            break;
+        case AudioServerBootState::LOAD_AUDIO_PARAM_CONFIG_XML:
+            value = &serverBootInfo_.loadAudioParamConfigXml;
+            break;
+        case AudioServerBootState::STAY_RESIDENT:
+            value = &serverBootInfo_.stayResident;
+            break;
+        case AudioServerBootState::END:
+            value = &serverBootInfo_.end;
+            break;
+        default:
+            AUDIO_ERR_LOG("RecordBootStateTime invalid state %{public}d", static_cast<int32_t>(state));
+    }
+    CHECK_AND_RETURN(value != nullptr && *value == 0);
+    *value = curTime;
+}
+
+void AudioServerHpaeDump::AudioServerBootDump(std::string &dumpString)
+{
+    AUDIO_INFO_LOG("AudioServerBootDump");
+    AppendFormat(dumpString, "==== Audio Server Boot State Timestamp(ms) ====\n");
+    AppendFormat(dumpString, "start audio server:\t\t\t\t %s\n", std::to_string(serverBootInfo_.begin).c_str());
+    AppendFormat(dumpString, "  - Load Libxml2:\t\t\t\t %s\n", std::to_string(serverBootInfo_.loadLibxml2).c_str());
+    AppendFormat(dumpString, "audio server publish available:\t\t\t %s\n",
+        std::to_string(serverBootInfo_.publishAvailable).c_str());
+    AppendFormat(dumpString, "  - Init PreAudio:\t\t\t\t %s\n", std::to_string(serverBootInfo_.initPreAudio).c_str());
+    AppendFormat(dumpString, "  - load audio_param_config.xml:\t\t %s\n",
+        std::to_string(serverBootInfo_.loadAudioParamConfigXml).c_str());
+    AppendFormat(dumpString, "  - stay resident:\t\t\t\t %s\n", std::to_string(serverBootInfo_.stayResident).c_str());
+    AppendFormat(dumpString, "started audio server:\t\t\t\t %s\n", std::to_string(serverBootInfo_.end).c_str());
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS
