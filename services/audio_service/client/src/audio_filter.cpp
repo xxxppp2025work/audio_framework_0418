@@ -14,6 +14,7 @@
  */
 
 #include "audio_policy_interface.h"
+#include "client_fault_reporter.h"
 #include "audio_service_log.h"
 #include "audio_stream_types.h"
 
@@ -39,7 +40,8 @@ AudioRendererFilter *AudioRendererFilter::Unmarshalling(Parcel &parcel)
 {
     auto info = new(std::nothrow) AudioRendererFilter();
     if (info == nullptr) {
-        return nullptr;
+        return ReportClientFaultAndReturnDefault<AudioRendererFilter *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+            ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "AudioRendererFilter alloc failed");
     }
     info->uid = parcel.ReadInt32();
     info->rendererInfo.contentType = static_cast<ContentType>(parcel.ReadInt32());
@@ -68,7 +70,9 @@ bool AudioCapturerFilter::Marshalling(Parcel &parcel) const
 AudioCapturerFilter *AudioCapturerFilter::Unmarshalling(Parcel &in)
 {
     auto audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
-    CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr, nullptr);
+    CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr,
+        ReportClientFaultAndReturnDefault<AudioCapturerFilter *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+            ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "AudioCapturerFilter alloc failed"));
 
     audioCapturerFilter->uid = in.ReadInt32();
     audioCapturerFilter->capturerInfo.sourceType = static_cast<SourceType>(in.ReadInt32());

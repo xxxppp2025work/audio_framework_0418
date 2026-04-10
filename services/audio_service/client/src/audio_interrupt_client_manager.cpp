@@ -19,6 +19,7 @@
 #include "audio_focus_info_change_callback_impl.h"
 #include "audio_utils.h"
 #include "audio_errors.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -79,28 +80,35 @@ int32_t AudioInterruptClientManager::GetAudioFocusInfoList(
     std::list<std::pair<AudioInterrupt, AudioFocuState>> &focusInfoList)
 {
     AUDIO_DEBUG_LOG("Entered %{public}s", __func__);
-    return AudioPolicyManager::GetInstance().GetAudioFocusInfoList(focusInfoList);
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioFocusInfoList(focusInfoList);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAudioFocusInfoList failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::RegisterFocusInfoChangeCallback(
     const std::shared_ptr<AudioFocusInfoChangeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     int32_t clientId = getpid();
     AUDIO_DEBUG_LOG("RegisterFocusInfoChangeCallback clientId:%{public}d", clientId);
     if (audioFocusInfoCallback_ == nullptr) {
         audioFocusInfoCallback_ = std::make_shared<AudioFocusInfoChangeCallbackImpl>();
-        CHECK_AND_RETURN_RET_LOG(audioFocusInfoCallback_ != nullptr, ERROR,
-            "Failed to allocate memory for audioInterruptCallback");
+        CHECK_AND_RETURN_RET(audioFocusInfoCallback_ != nullptr, ReturnClientFault(
+            AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Failed to allocate memory for audioInterruptCallback"));
         int32_t ret = AudioPolicyManager::GetInstance().RegisterFocusInfoChangeCallback(clientId,
             audioFocusInfoCallback_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Failed set callback");
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+            ret, __FUNCTION__, "Failed set callback"));
     }
 
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
-    CHECK_AND_RETURN_RET_LOG(cbFocusInfo != nullptr, ERROR, "cbFocusInfo is nullptr");
+    CHECK_AND_RETURN_RET(cbFocusInfo != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        ERROR, __FUNCTION__, "cbFocusInfo is nullptr"));
     cbFocusInfo->SaveCallback(callback);
 
     return SUCCESS;
@@ -114,15 +122,15 @@ int32_t AudioInterruptClientManager::UnregisterFocusInfoChangeCallback(
 
     if (callback == nullptr) {
         ret = AudioPolicyManager::GetInstance().UnregisterFocusInfoChangeCallback(clientId);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+            ret, __FUNCTION__, "UnregisterFocusInfoChangeCallback(all) failed"));
         audioFocusInfoCallback_.reset();
         audioFocusInfoCallback_ = nullptr;
-        if (!ret) {
-            AUDIO_DEBUG_LOG("AudioInterruptClientManager::UnregisterVolumeKeyEventCallback success");
-        }
         return ret;
     }
-    CHECK_AND_RETURN_RET_LOG(audioFocusInfoCallback_ != nullptr, ERROR,
-        "Failed to allocate memory for audioInterruptCallback");
+    CHECK_AND_RETURN_RET(audioFocusInfoCallback_ != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        "audioFocusInfoCallback_ is nullptr"));
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
     cbFocusInfo->RemoveCallback(callback);
@@ -133,35 +141,52 @@ int32_t AudioInterruptClientManager::UnregisterFocusInfoChangeCallback(
 int32_t AudioInterruptClientManager::ActivateAudioInterrupt(AudioInterrupt &audioInterrupt)
 {
     AUDIO_DEBUG_LOG("stub implementation");
-    return AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt);
+    int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ActivateAudioInterrupt failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::SetAppConcurrencyMode(const int32_t appUid, const int32_t mode)
 {
     bool ret = PermissionUtil::VerifyIsSystemApp();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED,
-        "SetAppConcurrencyMode: No system permission");
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "system app permission denied"));
     ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-        "SetAppConcurrencyMode: No system permission");
-    return AudioPolicyManager::GetInstance().SetAppConcurrencyMode(appUid, mode);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+        ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().SetAppConcurrencyMode(appUid, mode);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        result, __FUNCTION__, "SetAppConcurrencyMode failed"));
+    return result;
 }
 
 int32_t AudioInterruptClientManager::DeactivateAudioInterrupt(const AudioInterrupt &audioInterrupt) const
 {
     AUDIO_DEBUG_LOG("stub implementation");
-    return AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt);
+    int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL,
+        ret, __FUNCTION__, "DeactivateAudioInterrupt failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::SetAudioInterruptCallback(const uint32_t sessionID,
     const std::shared_ptr<AudioInterruptCallback> &callback, uint32_t clientUid, const int32_t zoneID)
 {
-    return AudioPolicyManager::GetInstance().SetAudioInterruptCallback(sessionID, callback, clientUid, zoneID);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioInterruptCallback(sessionID, callback, clientUid, zoneID);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetAudioInterruptCallback failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t sessionId)
 {
-    return AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(zoneId, sessionId);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(zoneId, sessionId);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioInterruptCallback failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
@@ -169,7 +194,8 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
 {
     int32_t clientId = getpid();
     AUDIO_INFO_LOG("client id: %{public}d", clientId);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     if (audioInterruptCallback_ != nullptr) {
         callback->cbMutex_.lock();
@@ -181,16 +207,19 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
     }
 
     audioInterruptCallback_ = std::make_shared<AudioManagerInterruptCallbackImpl>();
-    CHECK_AND_RETURN_RET_LOG(audioInterruptCallback_ != nullptr, ERROR,
-        "Failed to allocate memory for audioInterruptCallback");
+    CHECK_AND_RETURN_RET(audioInterruptCallback_ != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        "Failed to allocate memory for audioInterruptCallback"));
 
     int32_t ret =
         AudioPolicyManager::GetInstance().SetAudioManagerInterruptCallback(clientId, audioInterruptCallback_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Failed set callback");
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "Failed set callback"));
 
     std::shared_ptr<AudioManagerInterruptCallbackImpl> cbInterrupt =
         std::static_pointer_cast<AudioManagerInterruptCallbackImpl>(audioInterruptCallback_);
-    CHECK_AND_RETURN_RET_LOG(cbInterrupt != nullptr, ERROR, "cbInterrupt is nullptr");
+    CHECK_AND_RETURN_RET(cbInterrupt != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        ERROR, __FUNCTION__, "cbInterrupt is nullptr"));
     cbInterrupt->SaveCallback(callback);
 
     return SUCCESS;
@@ -202,6 +231,8 @@ int32_t AudioInterruptClientManager::UnsetAudioManagerInterruptCallback()
     AUDIO_INFO_LOG("client id: %{public}d", clientId);
 
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioManagerInterruptCallback(clientId);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioManagerInterruptCallback failed"));
     if (audioInterruptCallback_ != nullptr) {
         audioInterruptCallback_.reset();
         audioInterruptCallback_ = nullptr;
@@ -214,26 +245,38 @@ int32_t AudioInterruptClientManager::RequestAudioFocus(const AudioInterrupt &aud
 {
     int32_t clientId = getpid();
     AUDIO_INFO_LOG("RequestAudioFocus client id: %{public}d", clientId);
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.contentType >= CONTENT_TYPE_UNKNOWN &&
-        audioInterrupt.contentType <= CONTENT_TYPE_ULTRASONIC, ERR_INVALID_PARAM, "Invalid content type");
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.streamUsage >= STREAM_USAGE_UNKNOWN &&
-        audioInterrupt.streamUsage <= STREAM_USAGE_ULTRASONIC, ERR_INVALID_PARAM, "Invalid stream usage");
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.audioFocusType.streamType >= STREAM_VOICE_CALL &&
-        audioInterrupt.audioFocusType.streamType <= STREAM_TYPE_MAX, ERR_INVALID_PARAM, "Invalid stream type");
-    return AudioPolicyManager::GetInstance().RequestAudioFocus(clientId, audioInterrupt);
+    CHECK_AND_RETURN_RET(audioInterrupt.contentType >= CONTENT_TYPE_UNKNOWN &&
+        audioInterrupt.contentType <= CONTENT_TYPE_ULTRASONIC, ReturnClientFault(
+        AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid content type"));
+    CHECK_AND_RETURN_RET(audioInterrupt.streamUsage >= STREAM_USAGE_UNKNOWN &&
+        audioInterrupt.streamUsage <= STREAM_USAGE_ULTRASONIC, ReturnClientFault(
+        AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid stream usage"));
+    CHECK_AND_RETURN_RET(audioInterrupt.audioFocusType.streamType >= STREAM_VOICE_CALL &&
+        audioInterrupt.audioFocusType.streamType <= STREAM_TYPE_MAX, ReturnClientFault(
+        AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid stream type"));
+    int32_t ret = AudioPolicyManager::GetInstance().RequestAudioFocus(clientId, audioInterrupt);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL,
+        ret, __FUNCTION__, "RequestAudioFocus failed"));
+    return ret;
 }
 
 int32_t AudioInterruptClientManager::AbandonAudioFocus(const AudioInterrupt &audioInterrupt)
 {
     int32_t clientId = getpid();
     AUDIO_INFO_LOG("AbandonAudioFocus client id: %{public}d", clientId);
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.contentType >= CONTENT_TYPE_UNKNOWN &&
-        audioInterrupt.contentType <= CONTENT_TYPE_ULTRASONIC, ERR_INVALID_PARAM, "Invalid content type");
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.streamUsage >= STREAM_USAGE_UNKNOWN &&
-        audioInterrupt.streamUsage <= STREAM_USAGE_ULTRASONIC, ERR_INVALID_PARAM, "Invalid stream usage");
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt.audioFocusType.streamType >= STREAM_VOICE_CALL &&
-        audioInterrupt.audioFocusType.streamType <= STREAM_TYPE_MAX, ERR_INVALID_PARAM, "Invalid stream type");
-    return AudioPolicyManager::GetInstance().AbandonAudioFocus(clientId, audioInterrupt);
+    CHECK_AND_RETURN_RET(audioInterrupt.contentType >= CONTENT_TYPE_UNKNOWN &&
+        audioInterrupt.contentType <= CONTENT_TYPE_ULTRASONIC, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid content type"));
+    CHECK_AND_RETURN_RET(audioInterrupt.streamUsage >= STREAM_USAGE_UNKNOWN &&
+        audioInterrupt.streamUsage <= STREAM_USAGE_ULTRASONIC, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid stream usage"));
+    CHECK_AND_RETURN_RET(audioInterrupt.audioFocusType.streamType >= STREAM_VOICE_CALL &&
+        audioInterrupt.audioFocusType.streamType <= STREAM_TYPE_MAX, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid stream type"));
+    int32_t ret = AudioPolicyManager::GetInstance().AbandonAudioFocus(clientId, audioInterrupt);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL,
+        ret, __FUNCTION__, "AbandonAudioFocus failed"));
+    return ret;
 }
 
 bool AudioInterruptClientManager::RequestIndependentInterrupt(FocusType focusType)
@@ -248,6 +291,10 @@ bool AudioInterruptClientManager::RequestIndependentInterrupt(FocusType focusTyp
     int32_t result = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt);
 
     AUDIO_DEBUG_LOG("Rresult -> %{public}d", result);
+    if (result != SUCCESS) {
+        ReportClientFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, result, __FUNCTION__,
+            "ActivateAudioInterrupt failed");
+    }
     return (result == SUCCESS) ? true:false;
 }
 
@@ -262,12 +309,19 @@ bool AudioInterruptClientManager::AbandonIndependentInterrupt(FocusType focusTyp
     audioInterrupt.streamId = static_cast<uint32_t>(clientId);
     int32_t result = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt);
     AUDIO_DEBUG_LOG("result -> %{public}d", result);
+    if (result != SUCCESS) {
+        ReportClientFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, result, __FUNCTION__,
+            "DeactivateAudioInterrupt failed");
+    }
     return (result == SUCCESS) ? true:false;
 }
 
 int32_t AudioInterruptClientManager::InjectInterruption(const std::string networkId, InterruptEvent &event)
 {
-    return AudioPolicyManager::GetInstance().InjectInterruption(networkId, event);
+    int32_t ret = AudioPolicyManager::GetInstance().InjectInterruption(networkId, event);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "InjectInterruption failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -23,6 +23,7 @@
 #include "audio_manager_util.h"
 #include "audio_policy_manager.h"
 #include "audio_utils.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -41,11 +42,13 @@ int32_t AudioStreamManager::RegisterAudioRendererEventListener(const int32_t cli
     const std::shared_ptr<AudioRendererStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("client id: %{public}d", clientPid);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     std::lock_guard<std::mutex> lock(rendererStateChangeCallbacksMutex_);
     int32_t ret = AudioPolicyManager::GetInstance().RegisterAudioRendererEventListener(callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterAudioRendererEventListener failed"));
 
     rendererStateChangeCallbacks_.push_back(callback);
     return ret;
@@ -58,7 +61,8 @@ int32_t AudioStreamManager::UnregisterAudioRendererEventListener(const int32_t c
     std::lock_guard<std::mutex> lock(rendererStateChangeCallbacksMutex_);
     int32_t ret = AudioPolicyManager::GetInstance().UnregisterAudioRendererEventListener(
         rendererStateChangeCallbacks_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnregisterAudioRendererEventListener failed"));
 
     rendererStateChangeCallbacks_.clear();
     return ret;
@@ -68,10 +72,12 @@ int32_t AudioStreamManager::RegisterAudioRendererEventListener(
     const std::shared_ptr<AudioRendererStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     int32_t ret = AudioPolicyManager::GetInstance().RegisterAudioRendererEventListener(callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterAudioRendererEventListener failed"));
 
     return ret;
 }
@@ -82,7 +88,8 @@ int32_t AudioStreamManager::UnregisterAudioRendererEventListener(
     AUDIO_INFO_LOG("in");
 
     int32_t ret = AudioPolicyManager::GetInstance().UnregisterAudioRendererEventListener(callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnregisterAudioRendererEventListener failed"));
 
     return ret;
 }
@@ -91,28 +98,41 @@ int32_t AudioStreamManager::RegisterAudioCapturerEventListener(const int32_t cli
     const std::shared_ptr<AudioCapturerStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("client id: %{public}d", clientPid);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterAudioCapturerEventListener(clientPid, callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
+    int32_t ret = AudioPolicyManager::GetInstance().RegisterAudioCapturerEventListener(clientPid, callback);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterAudioCapturerEventListener failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::UnregisterAudioCapturerEventListener(const int32_t clientPid)
 {
     AUDIO_INFO_LOG("client id: %{public}d", clientPid);
-    return AudioPolicyManager::GetInstance().UnregisterAudioCapturerEventListener(clientPid);
+    int32_t ret = AudioPolicyManager::GetInstance().UnregisterAudioCapturerEventListener(clientPid);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnregisterAudioCapturerEventListener failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetCurrentRendererChangeInfos(
     vector<shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos)
 {
     AUDIO_DEBUG_LOG("GetCurrentRendererChangeInfos");
-    return AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
+    int32_t ret = AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetCurrentRendererChangeInfos failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetCurrentCapturerChangeInfos(
     vector<shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos)
 {
     AUDIO_DEBUG_LOG("GetCurrentCapturerChangeInfos");
-    return AudioPolicyManager::GetInstance().GetCurrentCapturerChangeInfos(audioCapturerChangeInfos);
+    int32_t ret = AudioPolicyManager::GetInstance().GetCurrentCapturerChangeInfos(audioCapturerChangeInfos);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetCurrentCapturerChangeInfos failed"));
+    return ret;
 }
 
 static void UpdateEffectInfoArray(SupportedEffectConfig &supportedEffectConfig,
@@ -142,6 +162,8 @@ int32_t AudioStreamManager::GetEffectInfoArray(AudioSceneEffectInfo &audioSceneE
     std::string effectScene = AudioManagerUtil::GetEffectSceneName(streamUsage);
     SupportedEffectConfig supportedEffectConfig;
     int32_t ret = AudioPolicyManager::GetInstance().QueryEffectSceneMode(supportedEffectConfig);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "QueryEffectSceneMode failed"));
     uint32_t streamNum = supportedEffectConfig.postProcessNew.stream.size();
     if (streamNum >= 0) {
         int32_t sceneFlag = 0;
@@ -185,13 +207,16 @@ bool AudioStreamManager::IsStreamActive(AudioVolumeType volumeType) const
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, false, "volumeType=%{public}d. No system permission", volumeType);
+                CHECK_AND_RETURN_RET_LOG(ret, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                    ERR_PERMISSION_DENIED, __FUNCTION__, "No system permission for special stream query"),
+                    "volumeType=%{public}d. No system permission", volumeType);
                 break;
             }
         case STREAM_ALL:
         default:
             AUDIO_ERR_LOG("IsStreamActive: volumeType=%{public}d not supported", volumeType);
-            return false;
+            return ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED,
+                __FUNCTION__, "volumeType not supported");
     }
 
     return AudioPolicyManager::GetInstance().IsStreamActive(volumeType);
@@ -228,12 +253,15 @@ bool AudioStreamManager::IsStreamActiveByStreamUsage(StreamUsage streamUsage) co
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, false, "streamUsage=%{public}d. No system permission", streamUsage);
+                CHECK_AND_RETURN_RET_LOG(ret, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                    ERR_PERMISSION_DENIED, __FUNCTION__, "No system permission for special usage query"),
+                    "streamUsage=%{public}d. No system permission", streamUsage);
                 break;
             }
         default:
             AUDIO_ERR_LOG("IsStreamActiveByStreamUsage: streamUsage=%{public}d not supported", streamUsage);
-            return false;
+            return ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED,
+                __FUNCTION__, "streamUsage not supported");
     }
     return AudioPolicyManager::GetInstance().IsStreamActiveByStreamUsage(streamUsage);
 }
@@ -265,7 +293,10 @@ bool AudioStreamManager::IsOffloadPlaybackSupported(AudioStreamInfo &streamInfo,
 
 int32_t AudioStreamManager::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
 {
-    return AudioPolicyManager::GetInstance().SetOffloadAllowedForUid(uid, allowed);
+    int32_t ret = AudioPolicyManager::GetInstance().SetOffloadAllowedForUid(uid, allowed);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetOffloadAllowedForUid failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetHardwareOutputSamplingRate(std::shared_ptr<AudioDeviceDescriptor> &desc)
@@ -273,68 +304,93 @@ int32_t AudioStreamManager::GetHardwareOutputSamplingRate(std::shared_ptr<AudioD
     int32_t result = 0;
 
     if (desc == nullptr) {
-        std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-        CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "GetHardwareOutputSamplingRate fail");
+        desc = std::make_shared<AudioDeviceDescriptor>();
+        CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+            ERR_INVALID_PARAM, __FUNCTION__, "GetHardwareOutputSamplingRate fail"));
         desc->deviceType_ = DEVICE_TYPE_SPEAKER;
         desc->deviceRole_ = OUTPUT_DEVICE;
     }
 
     result = AudioPolicyManager::GetInstance().GetHardwareOutputSamplingRate(desc);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        result, __FUNCTION__, "GetHardwareOutputSamplingRate failed"));
     return result;
 }
 
 DirectPlaybackMode AudioStreamManager::GetDirectPlaybackSupport(const AudioStreamInfo &streamInfo,
     const StreamUsage &streamUsage)
 {
-    CHECK_AND_RETURN_RET_LOG(streamUsage > STREAM_USAGE_UNKNOWN && streamUsage < STREAM_USAGE_MAX,
-        DIRECT_PLAYBACK_NOT_SUPPORTED, "invalid streamUsage: %{public}d", streamUsage);
+    CHECK_AND_RETURN_RET(streamUsage > STREAM_USAGE_UNKNOWN && streamUsage < STREAM_USAGE_MAX,
+        ReportClientFaultAndReturnDefault<DirectPlaybackMode>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM,
+        ERR_INVALID_PARAM, __FUNCTION__, DIRECT_PLAYBACK_NOT_SUPPORTED, "invalid streamUsage"));
     return AudioPolicyManager::GetInstance().GetDirectPlaybackSupport(streamInfo, streamUsage);
 }
 
 int32_t AudioStreamManager::SetAudioFormatUnsupportedErrorCallback(
     const std::shared_ptr<AudioFormatUnsupportedErrorCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
     int32_t ret = AudioPolicyManager::GetInstance().SetAudioFormatUnsupportedErrorCallback(callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetAudioFormatUnsupportedErrorCallback failed"));
     return ret;
 }
 
 int32_t AudioStreamManager::UnsetAudioFormatUnsupportedErrorCallback()
 {
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioFormatUnsupportedErrorCallback();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioFormatUnsupportedErrorCallback failed"));
     return ret;
 }
 
 int32_t AudioStreamManager::GetSupportedAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetSupportedAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetSupportedAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetSupportedAudioEffectProperty failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetSupportedAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetSupportedAudioEnhanceProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetSupportedAudioEnhanceProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetSupportedAudioEnhanceProperty failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::SetAudioEffectProperty(const AudioEffectPropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().SetAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAudioEffectProperty failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAudioEffectProperty failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::SetAudioEnhanceProperty(const AudioEnhancePropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().SetAudioEnhanceProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioEnhanceProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAudioEnhanceProperty failed"));
+    return ret;
 }
 
 int32_t AudioStreamManager::GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetAudioEnhanceProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioEnhanceProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAudioEnhanceProperty failed"));
+    return ret;
 }
 
 bool AudioStreamManager::IsAcousticEchoCancelerSupported(SourceType sourceType)
@@ -344,7 +400,10 @@ bool AudioStreamManager::IsAcousticEchoCancelerSupported(SourceType sourceType)
 
 int32_t AudioStreamManager::ForceStopAudioStream(StopAudioType audioType)
 {
-    return AudioPolicyManager::GetInstance().ForceStopAudioStream(audioType);
+    int32_t ret = AudioPolicyManager::GetInstance().ForceStopAudioStream(audioType);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ForceStopAudioStream failed"));
+    return ret;
 }
 
 bool AudioStreamManager::IsCapturerFocusAvailable(const AudioCapturerInfo &capturerInfo)

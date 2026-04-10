@@ -19,6 +19,7 @@
 #include "audio_workgroup_callback_impl.h"
 #include "audio_common_log.h"
 #include "audio_errors.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -48,7 +49,8 @@ int32_t AudioWorkgroupCallbackImpl::OnWorkgroupChange(
     const AudioWorkgroupChangeInfoIpc &info)
 {
     if (workgroupCb_ == nullptr) {
-        return ERROR;
+        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "workgroup callback is null");
     }
     workgroupCb_->OnWorkgroupChange(info.changeInfo);
     return SUCCESS;

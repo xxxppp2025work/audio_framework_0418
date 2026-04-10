@@ -20,6 +20,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -34,13 +35,20 @@ AudioCombineDenoisingManager *AudioCombineDenoisingManager::GetInstance()
 int32_t AudioCombineDenoisingManager::RegisterNnStateEventListener(
     const std::shared_ptr<AudioNnStateChangeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterNnStateEventListener(callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
+    int32_t ret = AudioPolicyManager::GetInstance().RegisterNnStateEventListener(callback);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterNnStateEventListener failed"));
+    return ret;
 }
 
 int32_t AudioCombineDenoisingManager::UnregisterNnStateEventListener()
 {
-    return AudioPolicyManager::GetInstance().UnregisterNnStateEventListener();
+    int32_t ret = AudioPolicyManager::GetInstance().UnregisterNnStateEventListener();
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnregisterNnStateEventListener failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -14,6 +14,7 @@
  */
 
 #include "microphone_descriptor.h"
+#include "client_fault_reporter.h"
 #include "audio_service_log.h"
 
 namespace OHOS {
@@ -79,7 +80,9 @@ bool MicrophoneDescriptor::Marshalling(Parcel &parcel) const
 MicrophoneDescriptor *MicrophoneDescriptor::Unmarshalling(Parcel &parcel)
 {
     auto microphoneDescriptor = new(std::nothrow) MicrophoneDescriptor();
-    CHECK_AND_RETURN_RET(microphoneDescriptor != nullptr, nullptr);
+    CHECK_AND_RETURN_RET(microphoneDescriptor != nullptr,
+        ReportClientFaultAndReturnDefault<MicrophoneDescriptor *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+            ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "MicrophoneDescriptor alloc failed"));
 
     microphoneDescriptor->micId_ = parcel.ReadInt32();
     microphoneDescriptor->deviceType_ = static_cast<DeviceType>(parcel.ReadInt32());

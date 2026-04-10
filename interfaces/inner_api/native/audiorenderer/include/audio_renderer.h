@@ -1298,7 +1298,7 @@ private:
     virtual int32_t ReleaseImpl() { return 0; }
 
     static void SendRendererCreateError(const StreamUsage &sreamUsage,
-        const int32_t &errorCode);
+        const int32_t &errorCode, uint32_t faultCode);
     static bool CheckStreamTypeAndPermission(AudioStreamType audioStreamType, StreamUsage streamUsage);
     static std::mutex createRendererMutex_;
 };

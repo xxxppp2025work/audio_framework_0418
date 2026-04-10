@@ -26,6 +26,7 @@
 #include "audio_renderer_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
+#include "audio_fault_code.h"
 #include "audio_speed.h"
 
 #include "media_monitor_manager.h"
@@ -129,6 +130,40 @@ static AudioRendererParams SetStreamInfoToParams(const AudioStreamInfo &streamIn
 
 std::mutex AudioRenderer::createRendererMutex_;
 
+inline void ReportRendererFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, %{public}s", GetFaultDescription(faultCode).c_str(), extraInfo.c_str());
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_CREATE_ERROR_STATS,
+        Media::MediaMonitor::EventType::FAULT_EVENT);
+    bean->Add("FAULT_CODE", static_cast<int32_t>(faultCode));
+    bean->Add("ERROR_CODE", errCode);
+    bean->Add("FUNC_NAME", funcName);
+    bean->Add("IS_PLAYBACK", 1);
+    bean->Add("CLIENT_UID", static_cast<int32_t>(getuid()));
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+inline uint32_t GetRendererCreateParamFaultCode(const AudioStreamParams &params)
+{
+    if (!IAudioStream::IsFormatValid(params.format)) {
+        return AudioFaultCode::PLAY_CREATE_FORMAT_INVALID;
+    }
+    if (!IAudioStream::IsEncodingTypeValid(params.encoding)) {
+        return AudioFaultCode::PLAY_CREATE_ENCODING_INVALID;
+    }
+    bool isSampleRateValid = (params.customSampleRate == 0 && IAudioStream::IsSamplingRateValid(params.samplingRate)) ||
+        (params.customSampleRate != 0 && IAudioStream::IsCustomSampleRateValid(params.customSampleRate));
+    if (!isSampleRateValid) {
+        return AudioFaultCode::PLAY_CREATE_SAMPLE_RATE_INVALID;
+    }
+    if (!IAudioStream::IsPlaybackChannelRelatedInfoValid(params.encoding, params.channels, params.channelLayout)) {
+        return AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID;
+    }
+    return AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID;
+}
+
 AudioRenderer::~AudioRenderer() = default;
 AudioRendererPrivate::~AudioRendererPrivate()
 {
@@ -229,8 +264,7 @@ size_t GetFormatSize(const AudioStreamParams& info)
 
 int32_t AudioRenderer::FadeInAudioBuffer(const BufferDesc &buffer, AudioSampleFormat format, AudioChannel channel)
 {
-    CHECK_AND_RETURN_RET_LOG(buffer.buffer != nullptr && buffer.bufLength != 0 && buffer.dataLength != 0,
-        ERR_INVALID_PARAM, "Invalid buffer or length");
+    if (!(buffer.buffer != nullptr && buffer.bufLength != 0 && buffer.dataLength != 0)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_INVALID_PARAM, __FUNCTION__, "Invalid buffer or length"); return ERR_INVALID_PARAM; };
     BufferDesc tempBuffer = buffer;
     if (tempBuffer.bufLength > tempBuffer.dataLength) {
         AUDIO_INFO_LOG("less buffer case: bufLength: %{public}zu, dataLength: %{public}zu", tempBuffer.bufLength,
@@ -245,8 +279,7 @@ int32_t AudioRenderer::FadeInAudioBuffer(const BufferDesc &buffer, AudioSampleFo
 
 int32_t AudioRenderer::FadeOutAudioBuffer(const BufferDesc &buffer, AudioSampleFormat format, AudioChannel channel)
 {
-    CHECK_AND_RETURN_RET_LOG(buffer.buffer != nullptr && buffer.bufLength != 0 && buffer.dataLength != 0,
-        ERR_INVALID_PARAM, "Invalid buffer or length");
+    if (!(buffer.buffer != nullptr && buffer.bufLength != 0 && buffer.dataLength != 0)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_INVALID_PARAM, __FUNCTION__, "Invalid buffer or length"); return ERR_INVALID_PARAM; };
     BufferDesc tempBuffer = buffer;
     if (tempBuffer.bufLength > tempBuffer.dataLength) {
         AUDIO_INFO_LOG("less buffer case: bufLength: %{public}zu, dataLength: %{public}zu", tempBuffer.bufLength,
@@ -261,11 +294,11 @@ int32_t AudioRenderer::FadeOutAudioBuffer(const BufferDesc &buffer, AudioSampleF
 
 int32_t AudioRenderer::MuteAudioBuffer(uint8_t *addr, size_t offset, size_t length, AudioSampleFormat format)
 {
-    CHECK_AND_RETURN_RET_LOG(addr != nullptr && length != 0, ERR_INVALID_PARAM, "Invalid addr or length");
+    if (!(addr != nullptr && length != 0)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_INVALID_PARAM, __FUNCTION__, "Invalid addr or length"); return ERR_INVALID_PARAM; };
 
     bool formatValid = std::find(AUDIO_SUPPORTED_FORMATS.begin(), AUDIO_SUPPORTED_FORMATS.end(), format)
         != AUDIO_SUPPORTED_FORMATS.end();
-    CHECK_AND_RETURN_RET_LOG(formatValid, ERR_INVALID_PARAM, "Invalid AudioSampleFormat");
+    if (!(formatValid)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_FORMAT_INVALID, ERR_INVALID_PARAM, __FUNCTION__, "Invalid AudioSampleFormat"); return ERR_INVALID_PARAM; };
 
     size_t bitWidthSize = GetAudioFormatSize(format);
     if (bitWidthSize != 0 && length % bitWidthSize != 0) {
@@ -279,7 +312,7 @@ int32_t AudioRenderer::MuteAudioBuffer(uint8_t *addr, size_t offset, size_t leng
     } else {
         ret = memset_s(addr + offset, length, 0, length);
     }
-    CHECK_AND_RETURN_RET_LOG(ret == EOK, ERR_OPERATION_FAILED, "Mute failed!");
+    if (!(ret == EOK)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "Mute failed!"); return ERR_OPERATION_FAILED; };
     return SUCCESS;
 }
 
@@ -296,7 +329,7 @@ std::unique_ptr<AudioRenderer> AudioRenderer::Create(AudioStreamType audioStream
     }
 
     auto sharedRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, true);
-    CHECK_AND_RETURN_RET_LOG(sharedRenderer != nullptr, nullptr, "renderer is null");
+    if (!(sharedRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "renderer is null"); return nullptr; };
 
     return std::make_unique<SharedAudioRendererWrapper>(sharedRenderer);
 }
@@ -324,7 +357,7 @@ std::unique_ptr<AudioRenderer> AudioRenderer::Create(const std::string cachePath
     const AudioRendererOptions &rendererOptions, const AppInfo &appInfo)
 {
     auto sharedRenderer = CreateRenderer(rendererOptions, appInfo);
-    CHECK_AND_RETURN_RET_LOG(sharedRenderer != nullptr, nullptr, "renderer is null");
+    if (!(sharedRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "renderer is null"); return nullptr; };
 
     return std::make_unique<SharedAudioRendererWrapper>(sharedRenderer);
 }
@@ -333,25 +366,26 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
     std::shared_ptr<AudioSharedMemory> sharedMemory, std::shared_ptr<StaticBufferEventCallback> callback,
     const AppInfo &appInfo)
 {
-    CHECK_AND_RETURN_RET_LOG(sharedMemory != nullptr, nullptr, "sharedMemory is null");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, nullptr, "callback param is null");
+    if (!(sharedMemory != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_SHARED_MEMORY_NULL, -1, __FUNCTION__, "sharedMemory is null"); return nullptr; };
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_CALLBACK_NULL, -1, __FUNCTION__, "callback param is null"); return nullptr; };
         Trace trace("KeyAction AudioRenderer::StaticCreate");
     std::lock_guard<std::mutex> lock(createRendererMutex_);
-    CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr,
-        nullptr, "sa not start");
+    if (!(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_SERVER_PROXY_NULL, -1, __FUNCTION__, "sa not start"); return nullptr; };
     AudioStreamType audioStreamType = IAudioStream::GetStreamType(rendererOptions.rendererInfo.contentType,
         rendererOptions.rendererInfo.streamUsage);
     if (audioStreamType == STREAM_ULTRASONIC && getuid() != UID_MSDP_SA) {
-        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_INVALID_PARAM);
+        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_INVALID_PARAM,
+            AudioFaultCode::PLAY_CREATE_NO_SOUND);
         AUDIO_ERR_LOG("ULTRASONIC can only create by MSDP");
         return nullptr;
     }
 
     auto audioRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, false);
     if (audioRenderer == nullptr) {
-        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_OPERATION_FAILED);
+        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_OPERATION_FAILED,
+            AudioFaultCode::PLAY_CREATE_NO_SOUND);
     }
-    CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, nullptr, "Failed to create renderer object");
+    if (!(audioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "Failed to create renderer object"); return nullptr; };
 
     audioRenderer->rendererInfo_.isStatic = true;
     audioRenderer->staticBufferInfo_.sharedMemory_ = sharedMemory;
@@ -359,8 +393,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
     bool isVirtualKeyboard = audioRenderer->IsVirtualKeyboard(rendererFlags);
     rendererFlags = rendererFlags == AUDIO_FLAG_VKB_NORMAL ? AUDIO_FLAG_NORMAL : rendererFlags;
     rendererFlags = rendererFlags == AUDIO_FLAG_VKB_FAST ? AUDIO_FLAG_MMAP : rendererFlags;
-    CHECK_AND_RETURN_RET_LOG(audioRenderer->IsRendererFlagsSupportStatic(rendererFlags),
-        nullptr, "rendererFlags not support!");
+    if (!(audioRenderer->IsRendererFlagsSupportStatic(rendererFlags))) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_RENDERER_FLAGS_INVALID, -1, __FUNCTION__, "rendererFlags not support!"); return nullptr; };
 
     HILOG_COMM_INFO("[Create]StreamClientState for Renderer::StaticCreate. content: %{public}d, usage: %{public}d, "\
         "isOffloadAllowed: %{public}s, flags: %{public}d, uid: %{public}d, toneFlag: %{public}s",
@@ -378,12 +411,12 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
     AudioRendererParams params = SetStreamInfoToParams(rendererOptions.streamInfo);
     if (audioRenderer->SetParams(params) != SUCCESS) {
         audioRenderer = nullptr;
-        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_OPERATION_FAILED);
+        AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_OPERATION_FAILED,
+            AudioFaultCode::PLAY_CREATE_STREAM_FAIL);
     }
-    CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, nullptr, "SetParams failed in renderer!");
+    if (!(audioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, -1, __FUNCTION__, "SetParams failed in renderer!"); return nullptr; };
     audioRenderer->SetRenderMode(RENDER_MODE_STATIC);
-    CHECK_AND_RETURN_RET_LOG(audioRenderer->SetStaticBufferCallback(callback) == SUCCESS,
-        nullptr, "SetStaticBufferCallback fail");
+    if (!(audioRenderer->SetStaticBufferCallback(callback) == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_CALLBACK_FAIL, -1, __FUNCTION__, "SetStaticBufferCallback fail"); return nullptr; };
     return audioRenderer;
 }
 
@@ -426,8 +459,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
 {
     Trace trace("KeyAction AudioRenderer::Create");
     std::lock_guard<std::mutex> lock(createRendererMutex_);
-    CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr,
-        nullptr, "sa not start");
+    if (!(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_SERVER_PROXY_NULL, -1, __FUNCTION__, "sa not start"); return nullptr; };
     AudioStreamType audioStreamType = IAudioStream::GetStreamType(rendererOptions.rendererInfo.contentType,
         rendererOptions.rendererInfo.streamUsage);
     if (!CheckStreamTypeAndPermission(audioStreamType, rendererOptions.rendererInfo.streamUsage)) {
@@ -437,9 +469,9 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
     auto audioRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, false);
     if (audioRenderer == nullptr) {
         AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage,
-            ERR_OPERATION_FAILED);
+            ERR_OPERATION_FAILED, AudioFaultCode::PLAY_CREATE_NO_SOUND);
     }
-    CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, nullptr, "Failed to create renderer object");
+    if (!(audioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "Failed to create renderer object"); return nullptr; };
 
     int32_t rendererFlags = rendererOptions.rendererInfo.rendererFlags;
     bool isVirtualKeyboard = audioRenderer->IsVirtualKeyboard(rendererFlags);
@@ -469,7 +501,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
         HILOG_COMM_ERROR("[CreateRenderer]SetParams failed in renderer");
         audioRenderer = nullptr;
         AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage,
-            ERR_OPERATION_FAILED);
+            ERR_OPERATION_FAILED, AudioFaultCode::PLAY_CREATE_STREAM_FAIL);
     }
 
     return audioRenderer;
@@ -478,7 +510,8 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
 bool AudioRenderer::CheckStreamTypeAndPermission(AudioStreamType audioStreamType, StreamUsage streamUsage)
 {
     if (audioStreamType == STREAM_ULTRASONIC && getuid() != UID_MSDP_SA) {
-        AudioRenderer::SendRendererCreateError(streamUsage, ERR_INVALID_PARAM);
+        AudioRenderer::SendRendererCreateError(streamUsage, ERR_INVALID_PARAM,
+            AudioFaultCode::PLAY_CREATE_NO_SOUND);
         AUDIO_ERR_LOG("ULTRASONIC can only create by MSDP");
         return false;
     }
@@ -486,7 +519,8 @@ bool AudioRenderer::CheckStreamTypeAndPermission(AudioStreamType audioStreamType
 #ifdef MULTI_ALARM_LEVEL
     if ((audioStreamType == STREAM_ANNOUNCEMENT) || (audioStreamType == STREAM_EMERGENCY)) {
         if (!PermissionUtil::VerifySystemPermission()) {
-            AudioRenderer::SendRendererCreateError(streamUsage, ERR_PERMISSION_DENIED);
+            AudioRenderer::SendRendererCreateError(streamUsage, ERR_PERMISSION_DENIED,
+                AudioFaultCode::PLAY_CREATE_PERMISSION_DENIED);
             AUDIO_ERR_LOG("ANNOUNCEMENT or EMERGENCY can only create by system app");
             return false;
         }
@@ -496,8 +530,9 @@ bool AudioRenderer::CheckStreamTypeAndPermission(AudioStreamType audioStreamType
 }
 
 void AudioRenderer::SendRendererCreateError(const StreamUsage &sreamUsage,
-    const int32_t &errorCode)
+    const int32_t &errorCode, uint32_t faultCode)
 {
+    AUDIO_ERR_LOG("%{public}s", GetFaultDescription(faultCode).c_str());
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_STREAM_CREATE_ERROR_STATS,
         Media::MediaMonitor::FREQUENCY_AGGREGATION_EVENT);
@@ -505,6 +540,7 @@ void AudioRenderer::SendRendererCreateError(const StreamUsage &sreamUsage,
     bean->Add("CLIENT_UID", static_cast<int32_t>(getuid()));
     bean->Add("STREAM_TYPE", sreamUsage);
     bean->Add("ERROR_CODE", errorCode);
+    bean->Add("FAULT_CODE", static_cast<int32_t>(faultCode));
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
@@ -562,10 +598,8 @@ int32_t AudioRendererPrivate::InitAudioInterruptCallback(bool isRestoreAudio)
         (void)AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(audioInterrupt_.streamId);
     }
 
-    CHECK_AND_RETURN_RET_LOG(audioInterrupt_.mode == SHARE_MODE || audioInterrupt_.mode == INDEPENDENT_MODE,
-        ERR_INVALID_PARAM, "Invalid interrupt mode!");
-    CHECK_AND_RETURN_RET_LOG(audioStream_->GetAudioSessionID(audioInterrupt_.streamId) == 0, ERR_INVALID_INDEX,
-        "GetAudioSessionID failed");
+    if (!(audioInterrupt_.mode == SHARE_MODE || audioInterrupt_.mode == INDEPENDENT_MODE)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_INTERRUPT_MODE_INVALID, ERR_INVALID_PARAM, __FUNCTION__, "Invalid interrupt mode!"); return ERR_INVALID_PARAM; };
+    if (!(audioStream_->GetAudioSessionID(audioInterrupt_.streamId) == 0)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_SESSION_FAIL, ERR_INVALID_INDEX, __FUNCTION__, "GetAudioSessionID failed"); return ERR_INVALID_INDEX; };
     sessionID_ = audioInterrupt_.streamId;
     audioInterrupt_.streamUsage = rendererInfo_.streamUsage;
     audioInterrupt_.contentType = rendererInfo_.contentType;
@@ -581,8 +615,7 @@ int32_t AudioRendererPrivate::InitAudioInterruptCallback(bool isRestoreAudio)
 
     if (audioInterruptCallback_ == nullptr) {
         audioInterruptCallback_ = std::make_shared<AudioRendererInterruptCallbackImpl>(audioStream_, audioInterrupt_);
-        CHECK_AND_RETURN_RET_LOG(audioInterruptCallback_ != nullptr, ERROR,
-            "Failed to allocate memory for audioInterruptCallback_");
+        if (!(audioInterruptCallback_ != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ERROR, __FUNCTION__, "Failed to allocate memory for audioInterruptCallback_"); return ERROR; };
     }
     return AudioPolicyManager::GetInstance().SetAudioInterruptCallback(sessionID_, audioInterruptCallback_,
         appInfo_.appUid);
@@ -592,19 +625,19 @@ int32_t AudioRendererPrivate::InitOutputDeviceChangeCallback()
 {
     if (!outputDeviceChangeCallback_) {
         outputDeviceChangeCallback_ = std::make_shared<OutputDeviceChangeWithInfoCallbackImpl>();
-        CHECK_AND_RETURN_RET_LOG(outputDeviceChangeCallback_ != nullptr, ERROR, "Memory allocation failed");
+        if (!(outputDeviceChangeCallback_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__, "Memory allocation failed"); return ERROR; };
     }
 
     outputDeviceChangeCallback_->SetAudioRendererObj(weak_from_this());
 
     uint32_t sessionId;
     int32_t ret = GetAudioStreamIdInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Get sessionId failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_SESSION_FAIL, ret, __FUNCTION__, "Get sessionId failed"); return ret; };
 
     usedSessionId_.push_back(sessionId);
     ret = AudioPolicyManager::GetInstance().RegisterDeviceChangeWithInfoCallback(sessionId,
         outputDeviceChangeCallback_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Register failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ret, __FUNCTION__, "Register failed"); return ret; };
 
     return SUCCESS;
 }
@@ -645,30 +678,34 @@ int32_t AudioRendererPrivate::InitAudioStream(AudioStreamParams audioStreamParam
 int32_t AudioRendererPrivate::GetFrameCount(uint32_t &frameCount) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetFrameCount(frameCount);
 }
 
 int32_t AudioRendererPrivate::GetLatency(uint64_t &latency) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetLatency(latency);
 }
 
 void AudioRendererPrivate::SetAudioPrivacyType(AudioPrivacyType privacyType)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     rendererInfo_.privacyType = privacyType;
     currentStream->SetPrivacyType(privacyType);
 }
 
 int32_t AudioRendererPrivate::SetLoopTimes(int64_t bufferLoopTimes)
 {
-    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERR_NOT_SUPPORTED, "Can only be set in staticAudioRenderer!");
+    if (!(rendererInfo_.isStatic)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__, "Can only be set in staticAudioRenderer!"); return ERR_NOT_SUPPORTED; };
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERR_INVALID_OPERATION, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERR_INVALID_OPERATION, __FUNCTION__, "audioStream_ is nullptr"); return ERR_INVALID_OPERATION; };
     AUDIO_INFO_LOG("SetLoopTimes %{public}" PRId64, bufferLoopTimes);
     bufferLoopTimes = (bufferLoopTimes == INT64_MAX ? bufferLoopTimes : bufferLoopTimes + 1);
     return currentStream->SetLoopTimes(bufferLoopTimes < 0 ? -1 : bufferLoopTimes);
@@ -732,13 +769,17 @@ int32_t AudioRendererPrivate::SetParams(const AudioRendererParams params)
 #endif
 
     int32_t ret = IAudioStream::CheckRendererAudioStreamInfo(audioStreamParams);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CheckRendererAudioStreamInfo fail!");
+    if (!(ret == SUCCESS)) {
+        ReportRendererFault(GetRendererCreateParamFaultCode(audioStreamParams), ret, __FUNCTION__,
+            "CheckRendererAudioStreamInfo fail!");
+        return ret;
+    };
 
     isHWDecodingType_ = IsHWDecodingType(params.encodingType);
     rendererInfo_.audioFlag = isHWDecodingType_ ? AUDIO_OUTPUT_FLAG_HWDECODING : AUDIO_OUTPUT_FLAG_NORMAL;
 
     ret = PrepareAudioStream(audioStreamParams, audioStreamType, streamClass, rendererInfo_.audioFlag);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "PrepareAudioStream failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "PrepareAudioStream failed"); return ERR_INVALID_PARAM; };
 
     ret = InitAudioStream(audioStreamParams);
     if (ret != SUCCESS) {
@@ -785,8 +826,12 @@ int32_t AudioRendererPrivate::PrepareAudioStream(AudioStreamParams &audioStreamP
     std::string networkId = LOCAL_NETWORK_ID;
     int32_t ret = AudioPolicyManager::GetInstance().CreateRendererClient(
         streamDesc, flag, audioStreamParams.originalSessionId, networkId);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[PrepareAudioStream]CreateRendererClient failed"));
+    if (ret != SUCCESS) {
+        HILOG_COMM_ERROR("[PrepareAudioStream]CreateRendererClient failed");
+        ReportRendererFault(AudioFaultCode::PLAY_CREATE_POLICY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "CreateRendererClient failed");
+        return ERR_OPERATION_FAILED;
+    }
     HILOG_COMM_INFO("[PrepareAudioStream]StreamClientState for Renderer::CreateClient. id %{public}u, flag: %{public}u",
         audioStreamParams.originalSessionId, flag);
 
@@ -799,7 +844,7 @@ int32_t AudioRendererPrivate::PrepareAudioStream(AudioStreamParams &audioStreamP
     if (audioStream_ == nullptr) {
         audioStream_ = IAudioStream::GetPlaybackStream(streamClass, audioStreamParams, audioStreamType,
             appInfo_.appUid);
-        CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERR_INVALID_PARAM, "SetParams GetPlayBackStream failed.");
+        if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "SetParams GetPlayBackStream failed."); return ERR_INVALID_PARAM; };
         AUDIO_INFO_LOG("IAudioStream::GetStream success");
         isFastRenderer_ = IAudioStream::IsFastStreamClass(streamClass);
         audioStream_->NotifyRouteUpdate(flag, networkId);
@@ -881,7 +926,7 @@ int32_t AudioRendererPrivate::GetParams(AudioRendererParams &params) const
 {
     AudioStreamParams audioStreamParams;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t result = currentStream->GetAudioStreamInfo(audioStreamParams);
     if (!result) {
         params.sampleFormat = static_cast<AudioSampleFormat>(audioStreamParams.format);
@@ -905,7 +950,7 @@ int32_t AudioRendererPrivate::GetStreamInfo(AudioStreamInfo &streamInfo) const
 {
     AudioStreamParams audioStreamParams;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t result = currentStream->GetAudioStreamInfo(audioStreamParams);
     if (!result) {
         streamInfo.format = static_cast<AudioSampleFormat>(audioStreamParams.format);
@@ -924,18 +969,20 @@ int32_t AudioRendererPrivate::SetRendererCallback(const std::shared_ptr<AudioRen
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lockShared = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is null");
+        return ERROR_ILLEGAL_STATE;
+    }
     // If the client is using the deprecated SetParams API. SetRendererCallback must be invoked, after SetParams.
     // In general, callbacks can only be set after the renderer state is PREPARED.
     RendererState state = GetStatusInner();
-    CHECK_AND_RETURN_RET_LOG(state != RENDERER_NEW && state != RENDERER_RELEASED, ERR_ILLEGAL_STATE,
-        "incorrect state:%{public}d to register cb", state);
+    if (!(state != RENDERER_NEW && state != RENDERER_RELEASED)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__, "incorrect state to register cb"); return ERR_ILLEGAL_STATE; }
 
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "callback param is null");
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__, "callback param is null"); return ERR_INVALID_PARAM; };
 
     // Save reference for interrupt callback
-    CHECK_AND_RETURN_RET_LOG(audioInterruptCallback_ != nullptr, ERROR,
-        "audioInterruptCallback_ == nullptr");
+    if (!(audioInterruptCallback_ != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ERROR, __FUNCTION__, "audioInterruptCallback_ == nullptr"); return ERROR; };
     std::shared_ptr<AudioRendererInterruptCallbackImpl> cbInterrupt =
         std::static_pointer_cast<AudioRendererInterruptCallbackImpl>(audioInterruptCallback_);
     cbInterrupt->SaveCallback(callback);
@@ -943,8 +990,7 @@ int32_t AudioRendererPrivate::SetRendererCallback(const std::shared_ptr<AudioRen
     // Save and Set reference for stream callback. Order is important here.
     if (audioStreamCallback_ == nullptr) {
         audioStreamCallback_ = std::make_shared<AudioStreamCallbackRenderer>(weak_from_this());
-        CHECK_AND_RETURN_RET_LOG(audioStreamCallback_ != nullptr, ERROR,
-            "Failed to allocate memory for audioStreamCallback_");
+        if (!(audioStreamCallback_ != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ERROR, __FUNCTION__, "Failed to allocate memory for audioStreamCallback_"); return ERROR; };
     }
     std::shared_ptr<AudioStreamCallbackRenderer> cbStream =
         std::static_pointer_cast<AudioStreamCallbackRenderer>(audioStreamCallback_);
@@ -957,10 +1003,10 @@ int32_t AudioRendererPrivate::SetRendererCallback(const std::shared_ptr<AudioRen
 int32_t AudioRendererPrivate::SetRendererPositionCallback(int64_t markPosition,
     const std::shared_ptr<RendererPositionCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG((callback != nullptr) && (markPosition > 0), ERR_INVALID_PARAM,
-        "input param is invalid");
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__, "callback is null"); return ERR_INVALID_PARAM; };
+    if (!(markPosition > 0)) { ReportRendererFault(AudioFaultCode::CTRL_POSITION_INCONSISTENT, ERR_INVALID_PARAM, __FUNCTION__, "markPosition is invalid"); return ERR_INVALID_PARAM; };
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     currentStream->SetRendererPositionCallback(markPosition, callback);
 
     return SUCCESS;
@@ -969,17 +1015,21 @@ int32_t AudioRendererPrivate::SetRendererPositionCallback(int64_t markPosition,
 void AudioRendererPrivate::UnsetRendererPositionCallback()
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     currentStream->UnsetRendererPositionCallback();
 }
 
 int32_t AudioRendererPrivate::SetRendererPeriodPositionCallback(int64_t frameNumber,
     const std::shared_ptr<RendererPeriodPositionCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG((callback != nullptr) && (frameNumber > 0), ERR_INVALID_PARAM,
-        "input param is invalid");
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__, "callback is null"); return ERR_INVALID_PARAM; };
+    if (!(frameNumber > 0)) { ReportRendererFault(AudioFaultCode::CTRL_POSITION_INCONSISTENT, ERR_INVALID_PARAM, __FUNCTION__, "frameNumber is invalid"); return ERR_INVALID_PARAM; };
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     currentStream->SetRendererPeriodPositionCallback(frameNumber, callback);
 
     return SUCCESS;
@@ -988,7 +1038,11 @@ int32_t AudioRendererPrivate::SetRendererPeriodPositionCallback(int64_t frameNum
 void AudioRendererPrivate::UnsetRendererPeriodPositionCallback()
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     currentStream->UnsetRendererPeriodPositionCallback();
 }
 
@@ -1103,7 +1157,7 @@ int32_t AudioRendererPrivate::CheckAndRestoreAudioRenderer(std::string callingFu
         }
 
         // Return in advance if there's no need for restore.
-        CHECK_AND_RETURN_RET_LOG(audioStream_, ERR_ILLEGAL_STATE, "audioStream_ is nullptr");
+        if (!(audioStream_)) { ReportRendererFault(AudioFaultCode::PLAY_STATE_IPC_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERR_ILLEGAL_STATE; };
         RestoreStatus restoreStatus = audioStream_->CheckRestoreStatus();
         if (abortRestore_ || restoreStatus == NO_NEED_FOR_RESTORE) {
             return SUCCESS;
@@ -1210,19 +1264,31 @@ int32_t AudioRendererPrivate::StartImpl(StateChangeCmdType cmdType)
     bool silentControl = false;
     CHECK_AND_CALL_FUNC_RETURN_RET(IsAllowedStartBackground(sessionID_, audioInterrupt_.streamUsage, silentControl),
         ERROR, HILOG_COMM_ERROR("[Start]Start failed. IsAllowedStartBackground is false"));
+    if (audioStream_ == nullptr) {
+        HILOG_COMM_ERROR("[Start]audio stream is null");
+        ReportRendererFault(AudioFaultCode::PLAY_START_IPC_STREAM_NULL, ERROR, __FUNCTION__,
+            "audioStream is null");
+        return ERROR;
+    }
     RendererState state = GetStatusInner();
-    CHECK_AND_CALL_FUNC_RETURN_RET(state == RENDERER_PREPARED || state == RENDERER_STOPPED || state == RENDERER_PAUSED,
-        ERR_ILLEGAL_STATE, HILOG_COMM_ERROR("[Start]Start failed. Illegal state:%{public}u", state));
+    if (!(state == RENDERER_PREPARED || state == RENDERER_STOPPED || state == RENDERER_PAUSED)) {
+        HILOG_COMM_ERROR("[Start]Start failed. Illegal state:%{public}u", state);
+        ReportRendererFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Illegal state for start");
+        return ERR_ILLEGAL_STATE;
+    }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(!isSwitching_, ERR_ILLEGAL_STATE,
-        HILOG_COMM_ERROR("[Start]Start failed. Switching state: %{public}d", isSwitching_));
+    if (isSwitching_) {
+        HILOG_COMM_ERROR("[Start]Start failed. Switching state: %{public}d", isSwitching_);
+        ReportRendererFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer is switching");
+        return ERR_ILLEGAL_STATE;
+    }
 
     if (audioInterrupt_.audioFocusType.streamType == STREAM_DEFAULT ||
         audioInterrupt_.streamId == INVALID_STREAM_ID) {
         return ERR_ILLEGAL_STATE;
     }
-
-    CHECK_AND_CALL_FUNC_RETURN_RET(audioStream_ != nullptr, ERROR, HILOG_COMM_ERROR("[Start]audio stream is null"));
 
     float duckVolume = audioStream_->GetDuckVolume();
     bool isMute = audioStream_->GetMute() || silentControl;
@@ -1242,7 +1308,12 @@ int32_t AudioRendererPrivate::StartImpl(StateChangeCmdType cmdType)
         }
         audioInterrupt_.state = audioInterruptState_.load();
         int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(ret == 0, ERROR, HILOG_COMM_ERROR("[Start]ActivateAudioInterrupt Failed"));
+        if (ret != 0) {
+            HILOG_COMM_ERROR("[Start]ActivateAudioInterrupt Failed");
+            ReportRendererFault(AudioFaultCode::PLAY_START_INTERRUPT_FAIL, ERROR, __FUNCTION__,
+                "ActivateAudioInterrupt failed");
+            return ERROR;
+        }
     }
 
     return GetStartStreamResult(cmdType) ? SUCCESS : ERROR;
@@ -1259,7 +1330,7 @@ int32_t AudioRendererPrivate::Write(uint8_t *buffer, size_t bufferSize)
     });
     MockPcmData(buffer, bufferSize);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t size = currentStream->Write(buffer, bufferSize);
     if (size > 0) {
         DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(buffer), size);
@@ -1277,7 +1348,7 @@ int32_t AudioRendererPrivate::Write(uint8_t *pcmBuffer, size_t pcmSize, uint8_t 
         return inSwitchingFlag_ == false;
     });
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t size = currentStream->Write(pcmBuffer, pcmSize, metaBuffer, metaSize);
     if (size > 0) {
         DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(pcmBuffer), size);
@@ -1291,14 +1362,14 @@ RendererState AudioRendererPrivate::GetStatus() const
         return state_;
     }
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, RENDERER_INVALID, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, RENDERER_INVALID, __FUNCTION__, "audioStream_ is nullptr"); return RENDERER_INVALID; };
     return static_cast<RendererState>(currentStream->GetState());
 }
 
 bool AudioRendererPrivate::GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetAudioTime(timestamp, base);
 }
 
@@ -1306,7 +1377,7 @@ bool AudioRendererPrivate::GetAudioPosition(Timestamp &timestamp, Timestamp::Tim
 {
     AsyncCheckAudioRenderer("GetAudioPosition", false);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetAudioPosition(timestamp, base);
 }
 
@@ -1314,7 +1385,7 @@ int32_t AudioRendererPrivate::DrainImpl() const
 {
     Trace trace("KeyAction AudioRenderer::Drain");
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->DrainAudioStream() ? SUCCESS : ERROR;
 }
 
@@ -1322,8 +1393,12 @@ int32_t AudioRendererPrivate::FlushImpl() const
 {
     Trace trace("KeyAction AudioRenderer::Flush " + std::to_string(sessionID_));
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
-    return currentStream->FlushAudioStream() ? SUCCESS : ERROR;
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
+    if (!currentStream->FlushAudioStream()) {
+        ReportRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ERROR, __FUNCTION__, "FlushAudioStream failed");
+        return ERROR;
+    }
+    return SUCCESS;
 }
 
 bool AudioRendererPrivate::PauseTransitent(StateChangeCmdType cmdType)
@@ -1343,6 +1418,10 @@ bool AudioRendererPrivate::PauseTransitent(StateChangeCmdType cmdType)
         // no stream renderer don't need to change audio stream state
         state_ = RENDERER_PAUSED;
         return true;
+    }
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_NULL, ERROR, __FUNCTION__, "audioStream is null");
+        return false;
     }
 
     RendererState state = GetStatusInner();
@@ -1397,8 +1476,7 @@ int32_t AudioRendererPrivate::PauseImpl(StateChangeCmdType cmdType)
     }
     HILOG_COMM_INFO("StreamClientState for Renderer::Pause. id: %{public}u", sessionID_);
 
-    CHECK_AND_RETURN_RET_LOG(!isSwitching_, ERR_ILLEGAL_STATE, "Pause failed. Switching state: %{public}d",
-        isSwitching_);
+    if (!(!isSwitching_)) { ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__, "Pause failed. Switching state"); return ERR_ILLEGAL_STATE; }
 
     audioInterrupt_.state = audioInterruptState_.load();
     if (IsNoStreamRenderer()) {
@@ -1409,19 +1487,35 @@ int32_t AudioRendererPrivate::PauseImpl(StateChangeCmdType cmdType)
         state_ = RENDERER_PAUSED;
         return SUCCESS;
     }
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_NULL, ERROR, __FUNCTION__, "audioStream is null");
+        return ERROR;
+    }
 
     RendererState state = GetStatusInner();
-    CHECK_AND_CALL_FUNC_RETURN_RET(state == RENDERER_RUNNING, ERR_ILLEGAL_STATE,
-        HILOG_COMM_ERROR("[Pause]State of stream is not running. Illegal state:%{public}u", state));
+    if (state != RENDERER_RUNNING) {
+        HILOG_COMM_ERROR("[Pause]State of stream is not running. Illegal state:%{public}u", state);
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Illegal state for pause");
+        return ERR_ILLEGAL_STATE;
+    }
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_NULL, ERROR, __FUNCTION__, "audioStream is null");
+        return ERROR;
+    }
     bool result = audioStream_->PauseAudioStream(cmdType);
     if (result) {
         state_ = RENDERER_PAUSED;
+    } else {
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERROR, __FUNCTION__, "PauseAudioStream failed");
     }
 
     // When user is intentionally pausing, deactivate to remove from audioFocusInfoList_
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
     if (ret != 0) {
         AUDIO_ERR_LOG("DeactivateAudioInterrupt Failed");
+        ReportRendererFault(AudioFaultCode::PLAY_PAUSE_INTERRUPT_FAIL, ret, __FUNCTION__,
+            "DeactivateAudioInterrupt failed");
     }
     (void)audioStream_->SetDuckVolume(1.0f);
 
@@ -1436,8 +1530,7 @@ int32_t AudioRendererPrivate::StopImpl()
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
-    CHECK_AND_RETURN_RET_LOG(!isSwitching_, ERR_ILLEGAL_STATE,
-        "AudioRenderer::Stop failed. Switching state: %{public}d", isSwitching_);
+    if (!(!isSwitching_)) { ReportRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__, "AudioRenderer::Stop failed. Switching state"); return ERR_ILLEGAL_STATE; }
     audioInterrupt_.state = audioInterruptState_.load();
     if (IsNoStreamRenderer()) {
         // When the cellular call stream is stopping, only need to deactivate audio interrupt.
@@ -1449,13 +1542,21 @@ int32_t AudioRendererPrivate::StopImpl()
     }
 
     WriteUnderrunEvent();
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_STOP_STREAM_NULL, ERROR, __FUNCTION__, "audioStream is null");
+        return ERROR;
+    }
     bool result = audioStream_->StopAudioStream();
     if (result) {
         state_ = RENDERER_STOPPED;
+    } else {
+        ReportRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERROR, __FUNCTION__, "StopAudioStream failed");
     }
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt_);
     if (ret != 0) {
         AUDIO_WARNING_LOG("DeactivateAudioInterrupt Failed");
+        ReportRendererFault(AudioFaultCode::PLAY_STOP_INTERRUPT_FAIL, ret, __FUNCTION__,
+            "DeactivateAudioInterrupt failed");
     }
     (void)audioStream_->SetDuckVolume(1.0f);
 
@@ -1492,9 +1593,15 @@ int32_t AudioRendererPrivate::ReleaseImpl()
     if (audioStream_ == nullptr) {
         AUDIO_ERR_LOG("audioStream is null");
         SetReleaseFlagNoLock(false);
+        ReportRendererFault(AudioFaultCode::PLAY_RELEASE_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream is null");
         return ERR_ILLEGAL_STATE;
     }
     bool result = audioStream_->ReleaseAudioStream();
+    if (!result) {
+        ReportRendererFault(AudioFaultCode::PLAY_RELEASE_STREAM_FAIL, ERROR, __FUNCTION__,
+            "ReleaseAudioStream failed");
+    }
 
     // If Stop call was skipped, Release to take care of Deactivation
     audioInterrupt_.state = audioInterruptState_.load();
@@ -1521,14 +1628,14 @@ int32_t AudioRendererPrivate::GetBufferSize(size_t &bufferSize) const
 {
     Trace trace("AudioRenderer::GetBufferSize");
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetBufferSize(bufferSize);
 }
 
 int32_t AudioRendererPrivate::GetAudioStreamId(uint32_t &sessionID) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetAudioSessionID(sessionID);
 }
 
@@ -1539,7 +1646,7 @@ int32_t AudioRendererPrivate::SetAudioRendererDesc(AudioRendererDesc audioRender
     AudioStreamType audioStreamType = IAudioStream::GetStreamType(contentType, streamUsage);
     audioInterrupt_.audioFocusType.streamType = audioStreamType;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetAudioStreamType(audioStreamType);
 }
 
@@ -1547,7 +1654,7 @@ int32_t AudioRendererPrivate::SetStreamType(AudioStreamType audioStreamType)
 {
     audioInterrupt_.audioFocusType.streamType = audioStreamType;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetAudioStreamType(audioStreamType);
 }
 
@@ -1555,7 +1662,7 @@ int32_t AudioRendererPrivate::SetVolumeMode(int32_t mode)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
     AUDIO_INFO_LOG("SetVolumeMode mode = %{public}d", mode);
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     rendererInfo_.volumeMode = static_cast<AudioVolumeMode>(mode);
     return SUCCESS;
 }
@@ -1564,13 +1671,17 @@ int32_t AudioRendererPrivate::SetVolume(float volume) const
 {
     UpdateAudioInterruptStrategy(volume, true);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetVolume(volume);
 }
 
 void AudioRendererPrivate::UpdateAudioInterruptStrategy(float volume, bool setVolume) const
 {
-    CHECK_AND_RETURN_LOG(audioStream_ != nullptr, "audioStream_ is nullptr");
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     State currentState = audioStream_->GetState();
     bool isMute = audioStream_->GetMute();
     bool noNeedActive = setVolume && (audioStream_->GetVolume() > 0) && (volume > 0);
@@ -1597,19 +1708,22 @@ void AudioRendererPrivate::UpdateAudioInterruptStrategy(float volume, bool setVo
 float AudioRendererPrivate::GetVolume() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetVolume();
 }
 
 int32_t AudioRendererPrivate::SetLoudnessGain(float loudnessGain) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.streamUsage == STREAM_USAGE_MUSIC ||
         rendererInfo_.streamUsage == STREAM_USAGE_MOVIE ||
         rendererInfo_.streamUsage == STREAM_USAGE_AUDIOBOOK, ERROR_UNSUPPORTED, "audio stream type not supported");
-    CHECK_AND_RETURN_RET_LOG(((loudnessGain >= MIN_LOUDNESS_GAIN) && (loudnessGain <= MAX_LOUDNESS_GAIN)),
-        ERROR_INVALID_PARAM, "loudnessGain set invalid");
+    if (!(((loudnessGain >= MIN_LOUDNESS_GAIN) && (loudnessGain <= MAX_LOUDNESS_GAIN)))) {
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_LOUDNESS_GAIN_INVALID, ERROR_INVALID_PARAM, __FUNCTION__,
+            "loudnessGain set invalid");
+        return ERROR_INVALID_PARAM;
+    };
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.rendererFlags != AUDIO_FLAG_MMAP &&
         rendererInfo_.rendererFlags != AUDIO_FLAG_VOIP_FAST &&
         rendererInfo_.rendererFlags != AUDIO_FLAG_DIRECT &&
@@ -1621,7 +1735,11 @@ int32_t AudioRendererPrivate::SetLoudnessGain(float loudnessGain) const
 float AudioRendererPrivate::GetLoudnessGain() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, 0.0f, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return 0.0f;
+    }
 
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.streamUsage == STREAM_USAGE_MUSIC ||
         rendererInfo_.streamUsage == STREAM_USAGE_MOVIE ||
@@ -1639,7 +1757,7 @@ float AudioRendererPrivate::GetLoudnessGain() const
 int32_t AudioRendererPrivate::SetRenderRate(AudioRendererRate renderRate) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t ret = currentStream->SetRenderRate(renderRate);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     float speed = ConvertAudioRenderRateToSpeed(renderRate);
@@ -1657,37 +1775,44 @@ int32_t AudioRendererPrivate::SetRenderRate(AudioRendererRate renderRate) const
 AudioRendererRate AudioRendererPrivate::GetRenderRate() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, RENDER_RATE_NORMAL, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return RENDER_RATE_NORMAL;
+    }
     return currentStream->GetRenderRate();
 }
 
 int32_t AudioRendererPrivate::SetRendererSamplingRate(uint32_t sampleRate) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetRendererSamplingRate(sampleRate);
 }
 
 uint32_t AudioRendererPrivate::GetRendererSamplingRate() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetRendererSamplingRate();
 }
 
 int32_t AudioRendererPrivate::SetBufferDuration(uint64_t bufferDuration) const
 {
-    CHECK_AND_RETURN_RET_LOG(bufferDuration >= MINIMUM_BUFFER_SIZE_MSEC && bufferDuration <= MAXIMUM_BUFFER_SIZE_MSEC,
-        ERR_INVALID_PARAM, "Error: Please set the buffer duration between 5ms ~ 60ms");
+    if (!(bufferDuration >= MINIMUM_BUFFER_SIZE_MSEC && bufferDuration <= MAXIMUM_BUFFER_SIZE_MSEC)) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_BUFFER_DURATION_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "Error: Please set the buffer duration between 5ms ~ 60ms");
+        return ERR_INVALID_PARAM;
+    };
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetBufferSizeInMsec(bufferDuration);
 }
 
 int32_t AudioRendererPrivate::SetChannelBlendMode(ChannelBlendMode blendMode)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetChannelBlendMode(blendMode);
 }
 
@@ -1921,7 +2046,7 @@ int32_t AudioRendererPrivate::SetRenderMode(AudioRenderMode renderMode)
     AUDIO_INFO_LOG("Render mode: %{public}d", renderMode);
     audioRenderMode_ = renderMode;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t ret = currentStream->SetRenderMode(renderMode);
     callbackLoopTid_ = audioStream_->GetCallbackLoopTid();
     return ret;
@@ -1930,7 +2055,11 @@ int32_t AudioRendererPrivate::SetRenderMode(AudioRenderMode renderMode)
 AudioRenderMode AudioRendererPrivate::GetRenderMode() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, RENDER_MODE_NORMAL, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return RENDER_MODE_NORMAL;
+    }
     return currentStream->GetRenderMode();
 }
 
@@ -1938,7 +2067,7 @@ int32_t AudioRendererPrivate::GetBufferDesc(BufferDesc &bufDesc)
 {
     AsyncCheckAudioRenderer("GetBufferDesc", false);
     std::shared_ptr<IAudioStream> currentStream = audioStream_;
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t ret = currentStream->GetBufferDesc(bufDesc);
     return ret;
 }
@@ -1953,7 +2082,7 @@ int32_t AudioRendererPrivate::Enqueue(const BufferDesc &bufDesc)
     size_t length = isHWDecodingType_ ? bufDesc.dataLength : bufDesc.bufLength;
     DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(bufDesc.buffer), length);
     std::shared_ptr<IAudioStream> currentStream = audioStream_;
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t ret = currentStream->Enqueue(bufDesc);
     return ret;
 }
@@ -1961,21 +2090,21 @@ int32_t AudioRendererPrivate::Enqueue(const BufferDesc &bufDesc)
 int32_t AudioRendererPrivate::Clear() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->Clear();
 }
 
 int32_t AudioRendererPrivate::GetBufQueueState(BufferQueueState &bufState) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetBufQueueState(bufState);
 }
 
 int32_t AudioRendererPrivate::SetRendererWriteCallback(const std::shared_ptr<AudioRendererWriteCallback> &callback)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetRendererWriteCallback(callback);
 }
 
@@ -1983,7 +2112,7 @@ int32_t AudioRendererPrivate::SetRendererFirstFrameWritingCallback(
     const std::shared_ptr<AudioRendererFirstFrameWritingCallback> &callback)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetRendererFirstFrameWritingCallback(callback);
 }
 
@@ -2051,14 +2180,14 @@ int32_t AudioRendererPrivate::SetParallelPlayFlag(bool parallelPlayFlag)
 int32_t AudioRendererPrivate::SetLowPowerVolume(float volume) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetLowPowerVolume(volume);
 }
 
 float AudioRendererPrivate::GetLowPowerVolume() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetLowPowerVolume();
 }
 
@@ -2068,7 +2197,7 @@ int32_t AudioRendererPrivate::SetOffloadAllowed(bool isAllowed)
     AUDIO_PRERELEASE_LOGI("offload allowed: %{public}d", isAllowed);
     rendererInfo_.isOffloadAllowed = isAllowed;
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     currentStream->SetRendererInfo(rendererInfo_);
     return SUCCESS;
 }
@@ -2077,7 +2206,7 @@ int32_t AudioRendererPrivate::SetOffloadMode(int32_t state, bool isAppBack) cons
 {
     AUDIO_INFO_LOG("set offload mode for session %{public}u", sessionID_);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetOffloadMode(state, isAppBack);
 }
 
@@ -2085,16 +2214,16 @@ int32_t AudioRendererPrivate::UnsetOffloadMode() const
 {
     AUDIO_INFO_LOG("session %{public}u session unset offload", sessionID_);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     int32_t ret = currentStream->UnsetOffloadMode();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "unset offload failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_OFFLOAD_UNSET_FAIL, ret, __FUNCTION__, "unset offload failed"); return ret; };
     return SUCCESS;
 }
 
 float AudioRendererPrivate::GetSingleStreamVolume() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetSingleStreamVolume();
 }
 
@@ -2107,7 +2236,7 @@ int32_t AudioRendererPrivate::SelectOutputDeviceInner(const std::shared_ptr<Audi
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
     sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr, ERR_OPERATION_FAILED, "create renderer filter failed");
+    if (!(audioRendererFilter != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SWITCH_FILTER_NULL, ERR_OPERATION_FAILED, __FUNCTION__, "create renderer filter failed"); return ERR_OPERATION_FAILED; };
 
     audioRendererFilter->uid = static_cast<int32_t>(getuid());
     audioRendererFilter->streamId = static_cast<int32_t>(sessionID_);
@@ -2136,10 +2265,10 @@ int32_t AudioRendererPrivate::GetCurrentOutputDevices(AudioDeviceDescriptor &dev
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
     uint32_t sessionId = static_cast<uint32_t>(-1);
     int32_t ret = GetAudioStreamId(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get sessionId failed");
+    if (!(!ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_SESSION_FAIL, ret, __FUNCTION__, " Get sessionId failed"); return ret; };
 
     ret = AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, "Get Current Renderer devices failed");
+    if (!(!ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEVICE_INFO_FAIL, ret, __FUNCTION__, "Get Current Renderer devices failed"); return ret; };
 
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         if ((*it)->sessionId == static_cast<int32_t>(sessionId)) {
@@ -2152,7 +2281,7 @@ int32_t AudioRendererPrivate::GetCurrentOutputDevices(AudioDeviceDescriptor &dev
 uint32_t AudioRendererPrivate::GetUnderflowCount() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetUnderflowCount();
 }
 
@@ -2171,7 +2300,7 @@ int32_t AudioRendererPrivate::RegisterAudioPolicyServerDiedCb(const int32_t clie
     const std::shared_ptr<AudioRendererPolicyServiceDiedCallback> &callback)
 {
     AUDIO_INFO_LOG("RegisterAudioPolicyServerDiedCb client id: %{public}d", clientPid);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__, "callback is null"); return ERR_INVALID_PARAM; };
 
     std::lock_guard<std::mutex> lock(policyServiceDiedCallbackMutex_);
 
@@ -2191,6 +2320,8 @@ int32_t AudioRendererPrivate::RegisterOutputDeviceChangeWithInfoCallback(
     AUDIO_INFO_LOG("in");
     if (callback == nullptr) {
         AUDIO_ERR_LOG("callback is null");
+        ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "callback is null");
         return ERR_INVALID_PARAM;
     }
 
@@ -2286,7 +2417,7 @@ int32_t AudioRendererPrivate::UnsetOffloadModeInner() const
 {
     AUDIO_INFO_LOG("session %{public}u session unset offload", sessionID_);
     int32_t ret = audioStream_->UnsetOffloadMode();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "unset offload failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_OFFLOAD_UNSET_FAIL, ret, __FUNCTION__, "unset offload failed"); return ret; };
     return SUCCESS;
 }
 
@@ -2304,7 +2435,11 @@ RendererState AudioRendererPrivate::GetStatusInner() const
 // or AudioRendererPrivate::streamMutex_ held.
 void AudioRendererPrivate::SetAudioPrivacyTypeInner(AudioPrivacyType privacyType)
 {
-    CHECK_AND_RETURN_LOG(audioStream_ != nullptr, "audioStream_ is nullptr");
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     rendererInfo_.privacyType = privacyType;
     audioStream_->SetPrivacyType(privacyType);
 }
@@ -2424,7 +2559,11 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     std::shared_ptr<AudioStreamDescriptor> streamDesc = GenerateStreamDesc(switchInfo, restoreInfo);
 
     int32_t ret = IAudioStream::CheckRendererAudioStreamInfo(switchInfo.params);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CheckRendererAudioStreamInfo fail!");
+    if (!(ret == SUCCESS)) {
+        ReportRendererFault(GetRendererCreateParamFaultCode(switchInfo.params), ret, __FUNCTION__,
+            "CheckRendererAudioStreamInfo fail!");
+        return ret;
+    };
 
     uint32_t flag = isHWDecodingType_ ? AUDIO_OUTPUT_FLAG_HWDECODING : AUDIO_OUTPUT_FLAG_NORMAL;
     std::string networkId = LOCAL_NETWORK_ID;
@@ -2649,21 +2788,25 @@ void OutputDeviceChangeWithInfoCallbackImpl::OnRecreateStreamEvent(const uint32_
 AudioEffectMode AudioRendererPrivate::GetAudioEffectMode() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, EFFECT_NONE, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return EFFECT_NONE;
+    }
     return currentStream->GetAudioEffectMode();
 }
 
 int64_t AudioRendererPrivate::GetFramesWritten() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return framesAlreadyWritten_ + currentStream->GetFramesWritten();
 }
 
 int32_t AudioRendererPrivate::SetAudioEffectMode(AudioEffectMode effectMode) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetAudioEffectMode(effectMode);
 }
 
@@ -2671,14 +2814,18 @@ int32_t AudioRendererPrivate::SetVolumeWithRamp(float volume, int32_t duration)
 {
     AUDIO_INFO_LOG("volume:%{public}f duration:%{public}d", volume, duration);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->SetVolumeWithRamp(volume, duration);
 }
 
 void AudioRendererPrivate::SetPreferredFrameSize(int32_t frameSize)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return;
+    }
     currentStream->SetPreferredFrameSize(frameSize, false);
 }
 
@@ -2726,12 +2873,14 @@ int32_t AudioRendererPrivate::RegisterRendererPolicyServiceDiedCallback(const st
         audioPolicyServiceDiedCallback_ = std::make_shared<RendererPolicyServiceDiedCallback>();
         if (!audioPolicyServiceDiedCallback_) {
             AUDIO_ERR_LOG("Memory allocation failed!!");
+            ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ERROR, __FUNCTION__,
+                "Memory allocation failed");
             return ERROR;
         }
         audioPolicyServiceDiedCallback_->SetAudioRendererObj(weak_from_this());
         audioPolicyServiceDiedCallback_->SetAudioInterrupt(audioInterrupt_);
     }
-    CHECK_AND_RETURN_RET_LOG(ipcStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(ipcStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     ipcStream->RegisterRemoteDiedCallback(audioPolicyServiceDiedCallback_);
     return SUCCESS;
 }
@@ -2741,7 +2890,7 @@ int32_t AudioRendererPrivate::RemoveRendererPolicyServiceDiedCallback(const std:
     std::lock_guard<std::mutex> lock(rendererPolicyServiceDiedCbMutex_);
     AUDIO_DEBUG_LOG("RemoveRendererPolicyServiceDiedCallback");
     if (audioPolicyServiceDiedCallback_) {
-        CHECK_AND_RETURN_RET_LOG(ipcStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+        if (!(ipcStream != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
         ipcStream->UnregisterRemoteDiedCallback();
         audioPolicyServiceDiedCallback_ = nullptr;
     }
@@ -2834,14 +2983,17 @@ void AudioRendererPrivate::RestoreAudioInLoop(bool &restoreResult, int32_t &tryC
 int32_t AudioRendererPrivate::SetSpeed(float speed)
 {
     AUDIO_INFO_LOG("set speed %{public}f", speed);
-    CHECK_AND_RETURN_RET_LOG((speed >= MIN_STREAM_SPEED_LEVEL) && (speed <= MAX_STREAM_SPEED_LEVEL),
-        ERR_INVALID_PARAM, "invaild speed index");
+    if (!((speed >= MIN_STREAM_SPEED_LEVEL) && (speed <= MAX_STREAM_SPEED_LEVEL))) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_SPEED_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "invaild speed index");
+        return ERR_INVALID_PARAM;
+    };
     std::unique_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
 #ifdef SONIC_ENABLE
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     audioStream_->SetSpeed(speed);
 #endif
     speed_ = speed;
@@ -2857,14 +3009,17 @@ int32_t AudioRendererPrivate::SetSpeed(float speed)
 int32_t AudioRendererPrivate::SetPitch(float pitch)
 {
     AUDIO_INFO_LOG("set pitch %{public}f", pitch);
-    CHECK_AND_RETURN_RET_LOG((pitch >= MIN_STREAM_SPEED_LEVEL) && (pitch <= MAX_STREAM_SPEED_LEVEL),
-        ERR_INVALID_PARAM, "invaild pitch index");
+    if (!((pitch >= MIN_STREAM_SPEED_LEVEL) && (pitch <= MAX_STREAM_SPEED_LEVEL))) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_PITCH_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "invaild pitch index");
+        return ERR_INVALID_PARAM;
+    };
     std::unique_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
 #ifdef SONIC_ENABLE
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     audioStream_->SetPitch(pitch);
 #endif
     pitch_ = pitch;
@@ -2878,7 +3033,7 @@ float AudioRendererPrivate::GetSpeed()
         lock = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
 #ifdef SONIC_ENABLE
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return audioStream_->GetSpeed();
 #endif
     return speed_.value_or(1.0f);
@@ -2887,7 +3042,11 @@ float AudioRendererPrivate::GetSpeed()
 bool AudioRendererPrivate::IsOffloadEnable()
 {
     std::shared_ptr currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, false, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return false;
+    }
     bool enable = currentStream->GetOffloadEnable();
     AUDIO_INFO_LOG("GetOffloadEnable is [%{public}s]", (enable ? "true" : "false"));
     return enable;
@@ -2952,7 +3111,7 @@ void AudioRendererPrivate::SetSourceDuration(int64_t duration)
 int32_t AudioRendererPrivate::SetDefaultOutputDevice(DeviceType deviceType)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     if (deviceType != DEVICE_TYPE_EARPIECE && deviceType != DEVICE_TYPE_SPEAKER &&
         deviceType != DEVICE_TYPE_DEFAULT) {
         return ERR_NOT_SUPPORTED;
@@ -2960,7 +3119,7 @@ int32_t AudioRendererPrivate::SetDefaultOutputDevice(DeviceType deviceType)
     bool isSupportedStreamUsage = (find(AUDIO_DEFAULT_OUTPUT_DEVICE_SUPPORTED_STREAM_USAGES.begin(),
         AUDIO_DEFAULT_OUTPUT_DEVICE_SUPPORTED_STREAM_USAGES.end(), rendererInfo_.streamUsage) !=
         AUDIO_DEFAULT_OUTPUT_DEVICE_SUPPORTED_STREAM_USAGES.end());
-    CHECK_AND_RETURN_RET_LOG(isSupportedStreamUsage, ERR_NOT_SUPPORTED, "stream usage not supported");
+    if (!(isSupportedStreamUsage)) { ReportRendererFault(AudioFaultCode::PLAY_SWITCH_USAGE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__, "stream usage not supported"); return ERR_NOT_SUPPORTED; };
     AUDIO_INFO_LOG("set to %{public}d", deviceType);
     return currentStream->SetDefaultOutputDevice(deviceType);
 }
@@ -2978,7 +3137,7 @@ FastStatus AudioRendererPrivate::GetFastStatus()
 FastStatus AudioRendererPrivate::GetFastStatusInner()
 {
     // inner function. Must be called with AudioRendererPrivate::rendererMutex_ held.
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, FASTSTATUS_INVALID, "audioStream_ is nullptr");
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, FASTSTATUS_INVALID, __FUNCTION__, "audioStream_ is nullptr"); return FASTSTATUS_INVALID; };
     return audioStream_->GetFastStatus();
 }
 
@@ -2986,7 +3145,7 @@ FastStatus AudioRendererPrivate::GetFastStatusInner()
 int32_t AudioRendererPrivate::GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::Timestampbase base) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audioStream_ is nullptr"); return ERROR_ILLEGAL_STATE; };
     return currentStream->GetAudioTimestampInfo(timestamp, base);
 }
 
@@ -2994,11 +3153,11 @@ int32_t AudioRendererPrivate::InitFormatUnsupportedErrorCallback()
 {
     if (!formatUnsupportedErrorCallback_) {
         formatUnsupportedErrorCallback_ = std::make_shared<FormatUnsupportedErrorCallbackImpl>();
-        CHECK_AND_RETURN_RET_LOG(formatUnsupportedErrorCallback_ != nullptr, ERROR, "Memory allocation failed");
+        if (!(formatUnsupportedErrorCallback_ != nullptr)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ERROR, __FUNCTION__, "Memory allocation failed"); return ERROR; };
     }
     int32_t ret = AudioPolicyManager::GetInstance().SetAudioFormatUnsupportedErrorCallback(
         formatUnsupportedErrorCallback_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Register failed");
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__, "Register failed"); return ret; };
     return SUCCESS;
 }
 
@@ -3033,7 +3192,11 @@ void AudioRouteCallbackImpl::OnRouteUpdate(uint32_t routeFlag, const std::string
     std::shared_ptr<AudioRendererPrivate> sharedRenderer = renderer_.lock();
     CHECK_AND_RETURN_LOG(sharedRenderer != nullptr, "renderer is nullptr");
     std::shared_ptr<IAudioStream> currentStream = sharedRenderer->GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream is nullptr");
+        return;
+    }
     currentStream->NotifyRouteUpdate(routeFlag, networkId);
 }
 
@@ -3106,7 +3269,7 @@ int32_t AudioRendererPrivate::CheckAndStopAudioRenderer(std::string callingFunc)
     if (callbackLoopTid_ != gettid()) {
         lock.lock();
     }
-    CHECK_AND_RETURN_RET_LOG(audioStream_, ERR_INVALID_PARAM, "audioStream_ is nullptr");
+    if (!(audioStream_)) { ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERR_INVALID_PARAM, __FUNCTION__, "audioStream_ is nullptr"); return ERR_INVALID_PARAM; };
 
     bool isNeedStop = audioStream_->GetStopFlag();
     if (!isNeedStop) {
@@ -3158,21 +3321,25 @@ int32_t AudioRendererPrivate::SetTarget(RenderTarget target)
     CHECK_AND_RETURN_RET_LOG(state == RENDERER_PREPARED || state == RENDERER_STOPPED || state == RENDERER_PAUSED,
         ERR_ILLEGAL_STATE, "Set target failed. Illegal state: %{public}u", state);
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR, __FUNCTION__, "audioStream_ is nullptr"); return ERROR; };
     return currentStream->SetRenderTarget(target);
 }
 
 RenderTarget AudioRendererPrivate::GetTarget() const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, NORMAL_PLAYBACK, "audioStream_ is nullptr");
+    if (currentStream == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audioStream_ is nullptr");
+        return NORMAL_PLAYBACK;
+    }
     return currentStream->GetRenderTarget();
 }
 
 int32_t AudioRendererPrivate::GetKeepRunning(bool &keepRunning) const
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR, "audioStream_ is nullptr");
+    if (!(currentStream != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERROR, __FUNCTION__, "audioStream_ is nullptr"); return ERROR; };
     return currentStream->GetKeepRunning(keepRunning);
 }
 
@@ -3186,11 +3353,10 @@ bool AudioRendererPrivate::IsRendererFlagsSupportStatic(const int32_t rendererFl
 // inner function. Must be called with AudioRendererPrivate::createRendererMutex_ held.
 int32_t AudioRendererPrivate::SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback param is null");
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERR_NULL_POINTER, "audioStream_ is null");
+    if (!(callback != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_CALLBACK_NULL, ERR_INVALID_PARAM, __FUNCTION__, "callback param is null"); return ERR_INVALID_PARAM; };
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_IPC_STREAM_NULL, ERR_NULL_POINTER, __FUNCTION__, "audioStream_ is null"); return ERR_NULL_POINTER; }
     RendererState state = GetStatusInner();
-    CHECK_AND_RETURN_RET_LOG(state != RENDERER_NEW && state != RENDERER_RELEASED, ERR_ILLEGAL_STATE,
-        "incorrect state:%{public}d to register cb", state);
+    if (!(state != RENDERER_NEW && state != RENDERER_RELEASED)) { ReportRendererFault(AudioFaultCode::PLAY_CREATE_CALLBACK_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__, "incorrect state to register cb"); return ERR_ILLEGAL_STATE; }
     audioStream_->SetStaticTriggerRecreateCallback([this]() {AsyncCheckAudioRenderer("StaticRecreate", false);});
     return audioStream_->SetStaticBufferEventCallback(callback);
 }
@@ -3258,7 +3424,7 @@ void AudioRendererPrivate::SetSwitchInfoCallbacks(IAudioStream::SwitchInfo &info
 int32_t AudioRendererPrivate::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const
 {
     std::shared_lock lock(rendererMutex_);
-    CHECK_AND_RETURN_RET_LOG(GetStatusInner() != RENDERER_RELEASED, ERR_ILLEGAL_STATE, "state is released");
+    if (!(GetStatusInner() != RENDERER_RELEASED)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__, "state is released"); return ERR_ILLEGAL_STATE; };
     return audioStream_->GetLatencyWithFlag(latency, flag);
 }
 
@@ -3268,10 +3434,10 @@ int32_t AudioRendererPrivate::GetCurrentBackMuteStatus(bool &backMute)
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
     uint32_t sessionId = static_cast<uint32_t>(-1);
     int32_t ret = GetAudioStreamIdInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get sessionId failed");
+    if (!(!ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_SESSION_FAIL, ret, __FUNCTION__, " Get sessionId failed"); return ret; };
 
     ret = AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, "Get Current Renderer backMute failed");
+    if (!(!ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEVICE_INFO_FAIL, ret, __FUNCTION__, "Get Current Renderer backMute failed"); return ret; };
 
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         if ((*it)->sessionId == static_cast<int32_t>(sessionId)) {
@@ -3287,18 +3453,32 @@ bool AudioRendererPrivate::ResetStaticPlayPosition()
     Trace trace("KeyAction AudioRenderer::ResetStaticPlayPosition" + std::to_string(sessionID_));
     AUDIO_INFO_LOG("StreamClientState for Renderer::ResetStaticPlayPosition");
 
-    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, false, "not in static mode");
+    if (!rendererInfo_.isStatic) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "not in static mode");
+        return false;
+    }
     std::unique_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
 
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, false, "audio stream is null");
+    if (audioStream_ == nullptr) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "audio stream is null");
+        return false;
+    }
     RendererState state = GetStatusInner();
-    CHECK_AND_RETURN_RET_LOG(state == RENDERER_RUNNING, false,
-        "ResetStaticPlayPosition failed. Illegal state:%{public}u", state);
-    CHECK_AND_RETURN_RET_LOG(!isSwitching_, false,
-        "ResetStaticPlayPosition failed. Switching state: %{public}d", isSwitching_);
+    if (state != RENDERER_RUNNING) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "ResetStaticPlayPosition failed. Illegal state");
+        return false;
+    }
+    if (isSwitching_) {
+        ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "ResetStaticPlayPosition failed. Switching state");
+        return false;
+    }
     return audioStream_->ResetStaticPlayPosition();
 }
 
@@ -3323,7 +3503,7 @@ int32_t AudioRendererPrivate::SetIndependentAudioSessionStrategy(
 
 int32_t AudioRendererPrivate::SetMainUseArk(bool isMainUseArk)
 {
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audio stream is null");
+    if (!(audioStream_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERROR_ILLEGAL_STATE, __FUNCTION__, "audio stream is null"); return ERROR_ILLEGAL_STATE; };
     if (!isFirstSetMainUseArk_) {
         return ERROR_ILLEGAL_STATE;
     }

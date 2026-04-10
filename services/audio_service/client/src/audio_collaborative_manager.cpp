@@ -21,6 +21,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
+#include "client_fault_reporter.h"
 
 
 namespace OHOS {
@@ -50,31 +51,49 @@ bool AudioCollaborativeManager::IsCollaborativePlaybackSupported()
 bool AudioCollaborativeManager::IsCollaborativePlaybackSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice);
 }
 
 bool AudioCollaborativeManager::IsCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsCollaborativePlaybackEnabledForDevice(selectedAudioDevice);
 }
 
 int32_t AudioCollaborativeManager::SetCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled)
 {
-    return AudioPolicyManager::GetInstance().SetCollaborativePlaybackEnabledForDevice(
-        selectedAudioDevice, enabled);
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetCollaborativePlaybackEnabledForDevice(selectedAudioDevice,
+        enabled);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetCollaborativePlaybackEnabledForDevice failed"));
+    return ret;
 }
 
 int32_t AudioCollaborativeManager::RegisterCollaborationEnabledForCurrentDeviceEventListener(
     const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback)
 {
-    return AudioPolicyManager::GetInstance().RegisterCollaborationEnabledForCurrentDeviceEventListener(callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().RegisterCollaborationEnabledForCurrentDeviceEventListener(
+        callback);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterCollaborationEnabledForCurrentDeviceEventListener failed"));
+    return ret;
 }
 
 int32_t AudioCollaborativeManager::UnregisterCollaborationEnabledForCurrentDeviceEventListener()
 {
-    return AudioPolicyManager::GetInstance().UnregisterCollaborationEnabledForCurrentDeviceEventListener();
+    int32_t ret = AudioPolicyManager::GetInstance().UnregisterCollaborationEnabledForCurrentDeviceEventListener();
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnregisterCollaborationEnabledForCurrentDeviceEventListener failed"));
+    return ret;
 }
 } // AudioStandard
 } // OHOS

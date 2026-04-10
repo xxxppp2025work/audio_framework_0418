@@ -20,6 +20,7 @@
 #include "audio_capturer.h"
 #include "audio_policy_manager.h"
 #include "audio_renderer.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -41,39 +42,65 @@ int32_t AudioDeviceEnhanceManager::IsEnhancedRoutingSupported(bool &supported)
 
 int32_t AudioDeviceEnhanceManager::SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "desc is nullptr"));
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
     sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr, ERR_OPERATION_FAILED, "create renderer filter failed");
+    CHECK_AND_RETURN_RET(audioRendererFilter != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_FILTER_CREATE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "create renderer filter failed"));
     int32_t uid = static_cast<int32_t>(getuid());
     audioRendererFilter->uid = uid;
-    
-    return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
+
+    int32_t ret = AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
         APP_SELECT_INDEPENDENT);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectOutputDevice failed"));
+    return ret;
 }
 
 int32_t AudioDeviceEnhanceManager::SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "desc is nullptr"));
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors = { desc };
     sptr<AudioCapturerFilter> audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERR_OPERATION_FAILED, "create capturer filter failed");
+    CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_FILTER_CREATE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "create capturer filter failed"));
     int32_t uid = static_cast<int32_t>(getuid());
     audioCapturerFilter->uid = uid;
     audioCapturerFilter->audioDeviceSelectMode = APP_SELECT_INDEPENDENT;
-    return AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+    int32_t ret = AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectInputDevice failed"));
+    return ret;
 }
 
 int32_t AudioDeviceEnhanceManager::SelectOutputDeviceForAudioRenderer(
     std::shared_ptr<AudioRenderer> &renderer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
 {
-    CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_INVALID_PARAM, "renderer is nullptr");
-    return renderer->SelectOutputDevice(desc);
+    CHECK_AND_RETURN_RET(renderer != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "renderer is nullptr"));
+    CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "desc is nullptr"));
+    int32_t ret = renderer->SelectOutputDevice(desc);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectOutputDeviceForAudioRenderer failed"));
+    return ret;
 }
 
 int32_t AudioDeviceEnhanceManager::SelectInputDeviceForAudioCapturer(
     std::shared_ptr<AudioCapturer> &capturer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
 {
-    CHECK_AND_RETURN_RET_LOG(capturer != nullptr, ERR_INVALID_PARAM, "capturer is nullptr");
-    return capturer->SelectInputDevice(desc);
+    CHECK_AND_RETURN_RET(capturer != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "capturer is nullptr"));
+    CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "desc is nullptr"));
+    int32_t ret = capturer->SelectInputDevice(desc);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectInputDeviceForAudioCapturer failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

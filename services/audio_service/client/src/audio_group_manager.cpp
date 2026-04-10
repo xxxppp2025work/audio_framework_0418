@@ -24,11 +24,30 @@
 #include "audio_utils.h"
 
 #include "audio_group_manager.h"
+#include "client_fault_reporter.h"
 #include "istandard_audio_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
 static sptr<IStandardAudioService> g_sProxy = nullptr;
+namespace {
+int32_t ReturnStatusOrFault(uint32_t faultCode, int32_t ret, const char *funcName, const std::string &extraInfo)
+{
+    if (ret != SUCCESS) {
+        return ReturnClientFault(faultCode, ret, funcName, extraInfo);
+    }
+    return ret;
+}
+
+int32_t ReturnLegacyQueryOrReport(int32_t value, const char *funcName, const std::string &extraInfo)
+{
+    if (value < SUCCESS) {
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, value, funcName, extraInfo);
+    }
+    return value;
+}
+} // namespace
+
 AudioGroupManager::AudioGroupManager(int32_t groupId) : groupId_(groupId)
 {
 }
@@ -74,16 +93,19 @@ int32_t AudioGroupManager::SetVolume(AudioVolumeType volumeType, int32_t volume,
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "SetVolume: No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("SetVolume: volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     /* Call Audio Policy SetSystemVolumeLevel */
-    return AudioPolicyManager::GetInstance().SetSystemVolumeLevel(volumeType, volume, false, volumeFlag, uid);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSystemVolumeLevel(volumeType, volume, false, volumeFlag, uid);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__, "SetVolume failed");
 }
 
 AudioStreamType AudioGroupManager::GetActiveVolumeType(const int32_t clientUid)
@@ -97,11 +119,12 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
         std::string condition = "EVENT_TYPE=1;VOLUME_GROUP_ID=" + std::to_string(groupId_) + ";AUDIO_VOLUME_TYPE="
             + std::to_string(volumeType) + ";";
         std::string value;
-        CHECK_AND_RETURN_RET_LOG(g_sProxy != nullptr, ERROR, "g_sProxy is nullptr");
+        CHECK_AND_RETURN_RET(g_sProxy != nullptr, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__, "g_sProxy is nullptr"));
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
-        CHECK_AND_RETURN_RET_LOG(StringConverter(value, convertValue), 0,
-            "[AudioGroupManger]: convert invalid value: %{public}s", value.c_str());
+        CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
+            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
@@ -123,22 +146,27 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-                "GetVolume: No system permission");
+            CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("GetVolume volumeType=%{public}d not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "volumeType is not supported");
     }
 
-    return AudioPolicyManager::GetInstance().GetSystemVolumeLevel(volumeType, uid);
+    int32_t volume = AudioPolicyManager::GetInstance().GetSystemVolumeLevel(volumeType, uid);
+    return ReturnLegacyQueryOrReport(volume, __FUNCTION__, "GetVolume failed");
 }
 
 int32_t AudioGroupManager::GetMaxVolume(AudioVolumeType volumeType)
 {
     if (!IsAlived()) {
-        CHECK_AND_RETURN_RET_LOG(g_sProxy != nullptr, ERR_OPERATION_FAILED, "GetMaxVolume service unavailable");
+        CHECK_AND_RETURN_RET(g_sProxy != nullptr, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetMaxVolume service unavailable"));
     }
     if (connectType_ == CONNECT_TYPE_DISTRIBUTED) {
         std::string condition = "EVENT_TYPE=3;VOLUME_GROUP_ID=" + std::to_string(groupId_) + ";AUDIO_VOLUME_TYPE=" +
@@ -146,28 +174,34 @@ int32_t AudioGroupManager::GetMaxVolume(AudioVolumeType volumeType)
         std::string value;
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
-        CHECK_AND_RETURN_RET_LOG(StringConverter(value, convertValue), 0,
-            "[AudioGroupManger]: convert invalid value: %{public}s", value.c_str());
+        CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
+            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
     if (volumeType == STREAM_ALL) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "GetMaxVolume: No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-            "GetMaxVolume: STREAM_ULTRASONIC No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
-    return AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType);
+    int32_t maxVolume = AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType);
+    return ReturnLegacyQueryOrReport(maxVolume, __FUNCTION__, "GetMaxVolume failed");
 }
 
 int32_t AudioGroupManager::GetMinVolume(AudioVolumeType volumeType)
 {
     if (!IsAlived()) {
-        CHECK_AND_RETURN_RET_LOG(g_sProxy != nullptr, ERR_OPERATION_FAILED, "GetMinVolume service unavailable");
+        CHECK_AND_RETURN_RET(g_sProxy != nullptr, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetMinVolume service unavailable"));
     }
     if (connectType_ == CONNECT_TYPE_DISTRIBUTED) {
         std::string condition = "EVENT_TYPE=2;VOLUME_GROUP_ID=" + std::to_string(groupId_) + ";AUDIO_VOLUME_TYPE" +
@@ -175,23 +209,26 @@ int32_t AudioGroupManager::GetMinVolume(AudioVolumeType volumeType)
         std::string value;
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
-        CHECK_AND_RETURN_RET_LOG(StringConverter(value, convertValue), 0,
-            "[AudioGroupManger]: convert invalid value: %{public}s", value.c_str());
+        CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
+            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
     if (volumeType == STREAM_ALL) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-            "GetMinVolume: No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-            "GetMinVolume: STREAM_ULTRASONIC No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
-    return AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType);
+    int32_t minVolume = AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType);
+    return ReturnLegacyQueryOrReport(minVolume, __FUNCTION__, "GetMinVolume failed");
 }
 
 int32_t AudioGroupManager::SetMute(AudioVolumeType volumeType, bool mute, const DeviceType &deviceType)
@@ -228,11 +265,13 @@ int32_t AudioGroupManager::SetMute(AudioVolumeType volumeType, bool mute, const 
             break;
         default:
             AUDIO_ERR_LOG("volumeType [%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     /* Call Audio Policy SetStreamMute */
-    return AudioPolicyManager::GetInstance().SetStreamMute(volumeType, mute, false, deviceType);
+    int32_t ret = AudioPolicyManager::GetInstance().SetStreamMute(volumeType, mute, false, deviceType);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__, "SetMute failed");
 }
 
 int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute)
@@ -241,7 +280,8 @@ int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute
     if (connectType_ == CONNECT_TYPE_DISTRIBUTED) {
         std::string condition = "EVENT_TYPE=4;VOLUME_GROUP_ID=" + std::to_string(groupId_) + ";AUDIO_VOLUME_TYPE="
             + std::to_string(volumeType) + ";";
-        CHECK_AND_RETURN_RET_LOG(g_sProxy != nullptr, ERROR, "g_sProxy is nullptr");
+        CHECK_AND_RETURN_RET(g_sProxy != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+            ERROR, __FUNCTION__, "g_sProxy is nullptr"));
         std::string ret;
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, ret);
         isMute = (ret == "1" ? true : false);
@@ -266,13 +306,14 @@ int32_t AudioGroupManager::IsStreamMute(AudioVolumeType volumeType, bool &isMute
         case STREAM_ULTRASONIC:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-                "IsStreamMute: No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType [%{public}d] is not supported", volumeType);
-            return false;
+            return ReturnClientFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     isMute = AudioPolicyManager::GetInstance().GetStreamMute(volumeType);
@@ -290,19 +331,23 @@ int32_t AudioGroupManager::Init()
         AUDIO_INFO_LOG("AudioGroupManager::init set networkId %{public}s.", netWorkId_.c_str());
     } else {
         AUDIO_ERR_LOG("AudioGroupManager::init failed, has no valid group");
-        return ERROR;
+        return ReturnClientFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__,
+            "failed, has no valid group");
     }
 
     // init g_sProxy
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_RET_LOG(samgr != nullptr, ERROR, "AudioSystemManager::init failed");
+    CHECK_AND_RETURN_RET(samgr != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE,
+        ERROR, __FUNCTION__, "AudioSystemManager::init failed"));
 
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERROR, "AudioSystemManager::object is NULL.");
+    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL,
+        ERROR, __FUNCTION__, "AudioSystemManager::object is NULL."));
     g_sProxy = iface_cast<IStandardAudioService>(object);
     if (g_sProxy == nullptr) {
         AUDIO_DEBUG_LOG("AudioSystemManager::init g_sProxy is NULL.");
-        return ERROR;
+        return ReturnClientFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__,
+            "AudioSystemManager::init g_sProxy is NULL.");
     } else {
         AUDIO_DEBUG_LOG("AudioSystemManager::init g_sProxy is assigned.");
         return SUCCESS;
@@ -327,78 +372,93 @@ int32_t AudioGroupManager::GetGroupId()
 int32_t AudioGroupManager::SetRingerModeCallback(const int32_t clientId,
     const std::shared_ptr<AudioRingerModeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "AudioSystemManager: callback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "AudioSystemManager: callback is nullptr"));
 
     cbClientId_ = clientId;
 
-    return AudioPolicyManager::GetInstance().SetRingerModeCallback(clientId, callback, API_9);
+    int32_t ret = AudioPolicyManager::GetInstance().SetRingerModeCallback(clientId, callback, API_9);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "SetRingerModeCallback failed");
 }
 
 int32_t AudioGroupManager::UnsetRingerModeCallback(const int32_t clientId) const
 {
-    return AudioPolicyManager::GetInstance().UnsetRingerModeCallback(clientId);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetRingerModeCallback(clientId);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetRingerModeCallback(all) failed");
 }
 
 int32_t AudioGroupManager::UnsetRingerModeCallback(const int32_t clientId,
     const std::shared_ptr<AudioRingerModeCallback> &callback) const
 {
-    return AudioPolicyManager::GetInstance().UnsetRingerModeCallback(clientId, callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetRingerModeCallback(clientId, callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetRingerModeCallback failed");
 }
 
 int32_t AudioGroupManager::SetRingerMode(AudioRingerMode ringMode) const
 {
     AUDIO_INFO_LOG("ringer mode: %{public}d", ringMode);
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, ERROR,
-        "AudioGroupManager::SetRingerMode is not supported for local device.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED,
+        ERROR, __FUNCTION__, "SetRingerMode is only supported for LOCAL_NETWORK_ID"));
     /* Call Audio Policy SetRingerMode */
-    return AudioPolicyManager::GetInstance().SetRingerMode(ringMode);
+    int32_t ret = AudioPolicyManager::GetInstance().SetRingerMode(ringMode);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__, "SetRingerMode failed");
 }
 
 AudioRingerMode AudioGroupManager::GetRingerMode() const
 {
     /* Call Audio Policy GetRingerMode */
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, AudioRingerMode::RINGER_MODE_NORMAL,
-        "AudioGroupManager::SetRingerMode is not supported for local device.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReportClientFaultAndReturnDefault<AudioRingerMode>(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__, AudioRingerMode::RINGER_MODE_NORMAL,
+        "GetRingerMode is only supported for LOCAL_NETWORK_ID"));
     return (AudioPolicyManager::GetInstance().GetRingerMode());
 }
 
 int32_t AudioGroupManager::SetMicrophoneMute(bool isMute)
 {
     /* Call Audio Policy GetRingerMode */
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, ERROR,
-        "AudioGroupManager::SetRingerMode is not supported for local device.");
-    return AudioPolicyManager::GetInstance().SetMicrophoneMuteAudioConfig(isMute);
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED,
+        ERROR, __FUNCTION__, "SetMicrophoneMute is only supported for LOCAL_NETWORK_ID"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetMicrophoneMuteAudioConfig(isMute);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetMicrophoneMute failed");
 }
 
 int32_t AudioGroupManager::SetMicrophoneMutePersistent(const bool isMute, const PolicyType type)
 {
     AUDIO_INFO_LOG("Set persistent mic mute state, isMute is %{public}d", isMute);
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, ERROR,
-        "Failed due to not supported for local device.");
-    return AudioPolicyManager::GetInstance().SetMicrophoneMutePersistent(isMute, type);
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED,
+        ERROR, __FUNCTION__, "SetMicrophoneMutePersistent is only supported for LOCAL_NETWORK_ID"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetMicrophoneMutePersistent(isMute, type);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetMicrophoneMutePersistent failed");
 }
 
 bool AudioGroupManager::GetPersistentMicMuteState()
 {
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, ERROR,
-        "AudioGroupManager::GetPersistentMicMuteState is not supported for local device.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFaultBool(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+        "GetPersistentMicMuteState is only supported for LOCAL_NETWORK_ID"));
     return AudioPolicyManager::GetInstance().GetPersistentMicMuteState();
 }
 
 bool AudioGroupManager::IsMicrophoneMuteLegacy()
 {
     /* Call Audio Policy GetRingerMode */
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, false,
-        "AudioGroupManager::SetRingerMode is not supported for local device.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFaultBool(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+        "IsMicrophoneMuteLegacy is only supported for LOCAL_NETWORK_ID"));
     return AudioPolicyManager::GetInstance().IsMicrophoneMuteLegacy();
 }
 
 bool AudioGroupManager::IsMicrophoneMute()
 {
     /* Call Audio Policy GetRingerMode */
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, false,
-        "AudioGroupManager::SetRingerMode is not supported for local device.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFaultBool(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+        "IsMicrophoneMute is only supported for LOCAL_NETWORK_ID"));
     return AudioPolicyManager::GetInstance().IsMicrophoneMute();
 }
 
@@ -406,39 +466,50 @@ int32_t AudioGroupManager::SetMicStateChangeCallback(
     const std::shared_ptr<AudioManagerMicStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("Entered AudioRoutingManager::%{public}s", __func__);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "setMicrophoneMuteCallback::callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "setMicrophoneMuteCallback::callback is null"));
     int32_t clientId = static_cast<int32_t>(getpid());
-    return AudioPolicyManager::GetInstance().SetMicStateChangeCallback(clientId, callback);
+    int32_t ret = AudioPolicyManager::GetInstance().SetMicStateChangeCallback(clientId, callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "SetMicStateChangeCallback failed");
 }
 
 int32_t AudioGroupManager::UnsetMicStateChangeCallback(
     const std::shared_ptr<AudioManagerMicStateChangeCallback> &callback)
 {
-    return AudioPolicyManager::GetInstance().UnsetMicStateChangeCallback(callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetMicStateChangeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetMicStateChangeCallback failed");
 }
 
 bool AudioGroupManager::IsVolumeUnadjustable()
 {
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, ERROR, "is only supported for LOCAL_NETWORK_ID.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReturnClientFaultBool(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+        "IsVolumeUnadjustable is only supported for LOCAL_NETWORK_ID"));
     return AudioPolicyManager::GetInstance().IsVolumeUnadjustable();
 }
 
 int32_t AudioGroupManager::AdjustVolumeByStep(VolumeAdjustType adjustType)
 {
-    return AudioPolicyManager::GetInstance().AdjustVolumeByStep(adjustType);
+    int32_t ret = AudioPolicyManager::GetInstance().AdjustVolumeByStep(adjustType);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "AdjustVolumeByStep failed");
 }
 
 int32_t AudioGroupManager::AdjustSystemVolumeByStep(AudioVolumeType volumeType, VolumeAdjustType adjustType)
 {
-    return AudioPolicyManager::GetInstance().AdjustSystemVolumeByStep(volumeType, adjustType);
+    int32_t ret = AudioPolicyManager::GetInstance().AdjustSystemVolumeByStep(volumeType, adjustType);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "AdjustSystemVolumeByStep failed");
 }
 
 float AudioGroupManager::GetSystemVolumeInDb(AudioVolumeType volumeType, int32_t volumeLevel, DeviceType deviceType)
 {
     /* Call Audio Policy GetSystemVolumeInDb */
-    CHECK_AND_RETURN_RET_LOG(netWorkId_ == LOCAL_NETWORK_ID, static_cast<float>(ERROR),
-        "is only supported for LOCAL_NETWORK_ID.");
+    CHECK_AND_RETURN_RET(netWorkId_ == LOCAL_NETWORK_ID, ReportClientFaultAndReturnDefault<float>(
+        AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__, static_cast<float>(ERROR),
+        "GetSystemVolumeInDb is only supported for LOCAL_NETWORK_ID"));
     return AudioPolicyManager::GetInstance().GetSystemVolumeInDb(volumeType, volumeLevel, deviceType);
 }
 

@@ -20,6 +20,7 @@
 
 #include "audio_policy_manager.h"
 #include "audio_type_convert.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -32,28 +33,40 @@ AudioDevicesClientManager &AudioDevicesClientManager::GetInstance()
 int32_t AudioDevicesClientManager::SelectOutputDevice(
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() == 1 && audioDeviceDescriptors[0] != nullptr,
-        ERR_INVALID_PARAM, "invalid parameter");
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
-        ERR_INVALID_OPERATION, "not an output device.");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors.size() == 1 && audioDeviceDescriptors[0] != nullptr,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid parameter"));
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_DEVICE_ROLE_INVALID, ERR_INVALID_OPERATION, __FUNCTION__,
+            "not an output device"));
     sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr, ERR_OPERATION_FAILED, "create renderer filter failed");
+    CHECK_AND_RETURN_RET(audioRendererFilter != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_FILTER_CREATE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "create renderer filter failed"));
     audioRendererFilter->uid = -1;
     int32_t ret = AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectOutputDevice failed"));
     return ret;
 }
 
 int32_t AudioDevicesClientManager::SelectInputDevice(
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() == 1 && audioDeviceDescriptors[0] != nullptr,
-        ERR_INVALID_PARAM, "invalid parameter");
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::INPUT_DEVICE,
-        ERR_INVALID_OPERATION, "not an input device.");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors.size() == 1 && audioDeviceDescriptors[0] != nullptr,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid parameter"));
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::INPUT_DEVICE,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_DEVICE_ROLE_INVALID, ERR_INVALID_OPERATION, __FUNCTION__,
+            "not an input device"));
     sptr<AudioCapturerFilter> audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERR_OPERATION_FAILED, "create capturer filter failed");
+    CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_FILTER_CREATE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "create capturer filter failed"));
     audioCapturerFilter->uid = -1;
     int32_t ret = AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectInputDevice failed"));
     return ret;
 }
 
@@ -67,109 +80,150 @@ int32_t AudioDevicesClientManager::SelectOutputDevice(sptr<AudioRendererFilter> 
     const int32_t audioDeviceSelectMode) const
 {
     // basic check
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && audioDeviceDescriptors.size() != 0,
-        ERR_INVALID_PARAM, "invalid parameter");
+    CHECK_AND_RETURN_RET(audioRendererFilter != nullptr && !audioDeviceDescriptors.empty(),
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid parameter"));
 
     size_t validDeviceSize = 1;
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() <= validDeviceSize &&
-        audioDeviceDescriptors[0] != nullptr, ERR_INVALID_OPERATION, "device error");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors.size() <= validDeviceSize && audioDeviceDescriptors[0] != nullptr,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "device error"));
     audioRendererFilter->streamType = AudioTypeConvert::GetStreamType(audioRendererFilter->rendererInfo.contentType,
         audioRendererFilter->rendererInfo.streamUsage);
     // operation check
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
-        ERR_INVALID_OPERATION, "not an output device.");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_DEVICE_ROLE_INVALID, ERR_INVALID_OPERATION, __FUNCTION__,
+            "not an output device"));
 
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter->uid >= 0 || (audioRendererFilter->uid == -1),
-        ERR_INVALID_PARAM, "invalid uid.");
+    CHECK_AND_RETURN_RET(audioRendererFilter->uid >= 0 || audioRendererFilter->uid == -1,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid uid"));
 
-    CHECK_AND_RETURN_RET_LOG(audioDeviceSelectMode == 0 || audioDeviceSelectMode == 1,
-        ERR_INVALID_PARAM, "invalid audioDeviceSelectMode.");
+    CHECK_AND_RETURN_RET(audioDeviceSelectMode == 0 || audioDeviceSelectMode == 1,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid audioDeviceSelectMode"));
 
     AUDIO_DEBUG_LOG("[%{public}d] SelectOutputDevice: uid<%{public}d> streamType<%{public}d> device<name:%{public}s> " \
         " audioDeviceSelectMode<%{public}d>", getpid(), audioRendererFilter->uid,
         static_cast<int32_t>(audioRendererFilter->streamType), (audioDeviceDescriptors[0]->networkId_.c_str()),
         audioDeviceSelectMode);
 
-    return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
+    int32_t ret = AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
         audioDeviceSelectMode);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectOutputDevice failed"));
+    return ret;
 }
 
 int32_t AudioDevicesClientManager::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors) const
 {
     // basic check
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && audioDeviceDescriptors.size() != 0,
-        ERR_INVALID_PARAM, "invalid parameter");
+    CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr && !audioDeviceDescriptors.empty(),
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid parameter"));
 
     size_t validDeviceSize = 1;
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() <= validDeviceSize && audioDeviceDescriptors[0] != nullptr,
-        ERR_INVALID_OPERATION, "device error.");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors.size() <= validDeviceSize && audioDeviceDescriptors[0] != nullptr,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "device error"));
     // operation chack
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::INPUT_DEVICE,
-        ERR_INVALID_OPERATION, "not an input device");
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter->uid >= 0 || (audioCapturerFilter->uid == -1),
-        ERR_INVALID_PARAM, "invalid uid.");
+    CHECK_AND_RETURN_RET(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::INPUT_DEVICE,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_DEVICE_ROLE_INVALID, ERR_INVALID_OPERATION, __FUNCTION__,
+            "not an input device"));
+    CHECK_AND_RETURN_RET(audioCapturerFilter->uid >= 0 || audioCapturerFilter->uid == -1,
+        ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid uid"));
     AUDIO_DEBUG_LOG("[%{public}d] SelectInputDevice: uid<%{public}d> device<type:%{public}d>",
         getpid(), audioCapturerFilter->uid, static_cast<int32_t>(audioDeviceDescriptors[0]->deviceType_));
 
-    return AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+    int32_t ret = AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectInputDevice failed"));
+    return ret;
 }
 
 // LCOV_EXCL_START
 int32_t AudioDevicesClientManager::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
-        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ERR_INVALID_PARAM,
-        "invalid parameter: only support output device");
-    CHECK_AND_RETURN_RET_LOG(!audioDeviceDescriptors.empty(), ERR_INVALID_PARAM, "invalid parameter: empty list");
+    CHECK_AND_RETURN_RET(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
+        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+        "only support output device"));
+    CHECK_AND_RETURN_RET(!audioDeviceDescriptors.empty(), ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "empty device list"));
     for (const auto &devDesc : audioDeviceDescriptors) {
-        CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter: mull pointer in list");
+        CHECK_AND_RETURN_RET(devDesc != nullptr, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "null device descriptor in list"));
         CHECK_AND_RETURN_RET_LOG(!(devDesc->deviceType_ == DEVICE_TYPE_SPEAKER &&
             devDesc->networkId_ == LOCAL_NETWORK_ID),
-            ERR_INVALID_PARAM, "invalid parameter: speaker can not be excluded.");
-        CHECK_AND_RETURN_RET_LOG(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ERR_INVALID_PARAM,
-            "invalid parameter: earpiece can not be excluded.");
+            ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "speaker can not be excluded"), "invalid parameter: speaker can not be excluded.");
+        CHECK_AND_RETURN_RET(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "earpiece can not be excluded"));
     }
-    return AudioPolicyManager::GetInstance().ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    int32_t ret = AudioPolicyManager::GetInstance().ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ExcludeOutputDevices failed"));
+    return ret;
 }
 
 int32_t AudioDevicesClientManager::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
-        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ERR_INVALID_PARAM,
-        "invalid parameter: only support output device");
-    CHECK_AND_RETURN_RET_LOG(!audioDeviceDescriptors.empty(), ERR_INVALID_PARAM, "invalid parameter: empty list");
+    CHECK_AND_RETURN_RET(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
+        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+        "only support output device"));
+    CHECK_AND_RETURN_RET(!audioDeviceDescriptors.empty(), ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "empty device list"));
     for (const auto &devDesc : audioDeviceDescriptors) {
-        CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter: mull pointer in list");
+        CHECK_AND_RETURN_RET(devDesc != nullptr, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "null device descriptor in list"));
         CHECK_AND_RETURN_RET_LOG(!(devDesc->deviceType_ == DEVICE_TYPE_SPEAKER &&
             devDesc->networkId_ == LOCAL_NETWORK_ID),
-            ERR_INVALID_PARAM, "invalid parameter: speaker can not be excluded.");
-        CHECK_AND_RETURN_RET_LOG(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ERR_INVALID_PARAM,
-            "invalid parameter: earpiece can not be excluded.");
+            ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "speaker can not be excluded"), "invalid parameter: speaker can not be excluded.");
+        CHECK_AND_RETURN_RET(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "earpiece can not be excluded"));
     }
-    return AudioPolicyManager::GetInstance().UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    int32_t ret = AudioPolicyManager::GetInstance().UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "UnexcludeOutputDevices failed"));
+    return ret;
 }
 
 int32_t AudioDevicesClientManager::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
-        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ERR_INVALID_PARAM,
-        "invalid parameter: only support output device");
+    CHECK_AND_RETURN_RET(audioDevUsage == MEDIA_OUTPUT_DEVICES || audioDevUsage == CALL_OUTPUT_DEVICES ||
+        audioDevUsage == ALL_MEDIA_DEVICES || audioDevUsage == ALL_CALL_DEVICES, ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+        "only support output device"));
     auto unexcludeOutputDevices = GetExcludedDevices(audioDevUsage);
     if (unexcludeOutputDevices.empty()) {
         return SUCCESS;
     }
     for (const auto &devDesc : unexcludeOutputDevices) {
-        CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter: mull pointer in list");
+        CHECK_AND_RETURN_RET(devDesc != nullptr, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "null device descriptor in list"));
         CHECK_AND_RETURN_RET_LOG(!(devDesc->deviceType_ == DEVICE_TYPE_SPEAKER &&
             devDesc->networkId_ == LOCAL_NETWORK_ID),
-            ERR_INVALID_PARAM, "invalid parameter: speaker can not be excluded.");
-        CHECK_AND_RETURN_RET_LOG(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ERR_INVALID_PARAM,
-            "invalid parameter: earpiece can not be excluded.");
+            ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "speaker can not be excluded"), "invalid parameter: speaker can not be excluded.");
+        CHECK_AND_RETURN_RET(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ReturnClientFault(
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "earpiece can not be excluded"));
     }
-    return AudioPolicyManager::GetInstance().UnexcludeOutputDevices(audioDevUsage, unexcludeOutputDevices);
+    int32_t ret = AudioPolicyManager::GetInstance().UnexcludeOutputDevices(audioDevUsage, unexcludeOutputDevices);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "UnexcludeOutputDevices failed"));
+    return ret;
 }
 // LCOV_EXCL_STOP
 
@@ -199,7 +253,8 @@ int32_t AudioDevicesClientManager::GetPreferredInputDeviceDescriptors()
 {
     AudioCapturerInfo capturerInfo;
     auto dec = AudioPolicyManager::GetInstance().GetPreferredInputDeviceDescriptors(capturerInfo);
-    CHECK_AND_RETURN_RET(dec.size() > 0, ERROR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET(dec.size() > 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+        ERROR_INVALID_PARAM, __FUNCTION__, "no preferred input device descriptors"));
     return SUCCESS;
 }
 
@@ -220,18 +275,24 @@ int32_t AudioDevicesClientManager::SetDeviceActive(DeviceType deviceType, bool f
     int32_t uid = clientUid == -1 ? getuid() : clientUid;
     if (!IsActiveDeviceType(deviceType)) {
         AUDIO_ERR_LOG("device=%{public}d not supported", deviceType);
-        return ERR_NOT_SUPPORTED;
+        return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "device type not supported");
     }
 
     /* Call Audio Policy SetDeviceActive */
-    return (AudioPolicyManager::GetInstance().SetDeviceActive(static_cast<InternalDeviceType>(deviceType), flag, uid));
+    int32_t ret = AudioPolicyManager::GetInstance().SetDeviceActive(static_cast<InternalDeviceType>(deviceType),
+        flag, uid);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetDeviceActive failed"));
+    return ret;
 }
 
 bool AudioDevicesClientManager::IsDeviceActive(DeviceType deviceType) const
 {
     if (!IsActiveDeviceType(deviceType)) {
         AUDIO_ERR_LOG("device=%{public}d not supported", deviceType);
-        return ERR_NOT_SUPPORTED;
+        return ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "device type not supported");
     }
 
     /* Call Audio Policy IsDeviceActive */
@@ -252,10 +313,14 @@ int32_t AudioDevicesClientManager::SetDeviceChangeCallback(const DeviceFlag flag
     const std::shared_ptr<AudioManagerDeviceChangeCallback>& callback)
 {
     AUDIO_INFO_LOG("Entered %{public}s", __func__);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is nullptr"));
 
     int32_t clientId = getpid();
-    return AudioPolicyManager::GetInstance().SetDeviceChangeCallback(clientId, flag, callback);
+    int32_t ret = AudioPolicyManager::GetInstance().SetDeviceChangeCallback(clientId, flag, callback);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetDeviceChangeCallback failed"));
+    return ret;
 }
 
 int32_t AudioDevicesClientManager::UnsetDeviceChangeCallback(DeviceFlag flag,
@@ -263,7 +328,10 @@ int32_t AudioDevicesClientManager::UnsetDeviceChangeCallback(DeviceFlag flag,
 {
     AUDIO_INFO_LOG("Entered %{public}s", __func__);
     int32_t clientId = getpid();
-    return AudioPolicyManager::GetInstance().UnsetDeviceChangeCallback(clientId, flag, cb);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetDeviceChangeCallback(clientId, flag, cb);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetDeviceChangeCallback failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

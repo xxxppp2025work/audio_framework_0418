@@ -24,6 +24,7 @@
 #include "audio_manager_listener_stub_impl.h"
 #include "ipc_skeleton.h"
 #include "audio_server_death_recipient.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -47,11 +48,13 @@ AudioStreamClientManager &AudioStreamClientManager::GetInstance()
 int32_t AudioStreamClientManager::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        ERR_INVALID_PARAM, __FUNCTION__, "Audio service unavailable."));
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     int32_t ret = gasp->GetVolumeBySessionId(sessionId, volume);
     IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetVolumeBySessionId failed"), "failed: %{public}d", ret);
     return ret;
 }
 
@@ -59,9 +62,11 @@ int32_t AudioStreamClientManager::RegisterRendererDataTransferCallback(const Dat
     const std::shared_ptr<AudioRendererDataTransferStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERROR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERROR_INVALID_PARAM, __FUNCTION__, "callback is null"));
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERROR, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE,
+        ERROR, __FUNCTION__, "Audio service unavailable."));
 
     int32_t ret = SUCCESS;
 
@@ -70,18 +75,21 @@ int32_t AudioStreamClientManager::RegisterRendererDataTransferCallback(const Dat
         g_audioListener = new(std::nothrow) AudioManagerListenerStubImpl();
         if (g_audioListener == nullptr) {
             AUDIO_ERR_LOG("g_audioListener is null");
-            return ERROR;
+            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+                "g_audioListener is null");
         }
 
         sptr<IRemoteObject> object = g_audioListener->AsObject();
         if (object == nullptr) {
             AUDIO_ERR_LOG("as object result is null");
             g_audioListener = nullptr;
-            return ERROR;
+            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+                "as object result is null");
         }
 
         ret = gasp->RegisterDataTransferCallback(object);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "ret: %{public}d", ret);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+            ret, __FUNCTION__, "RegisterDataTransferCallback failed"));
 
         // register death recipent to restore proxy
         sptr<AudioServerDeathRecipient> asDeathRecipient =
@@ -98,9 +106,11 @@ int32_t AudioStreamClientManager::RegisterRendererDataTransferCallback(const Dat
     }
 
     auto callbackId = g_audioListener->AddDataTransferStateChangeCallback(param, callback);
-    CHECK_AND_RETURN_RET_LOG(callbackId != -1, ERROR_SYSTEM, "out of max register count");
+    CHECK_AND_RETURN_RET(callbackId != -1, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ERROR_SYSTEM, __FUNCTION__, "out of max register count"));
     ret = gasp->RegisterDataTransferMonitorParam(callbackId, param);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "RegisterDataTransferMonitorParam failed"));
     return ret;
 }
 
@@ -109,12 +119,15 @@ int32_t AudioStreamClientManager::UnregisterRendererDataTransferCallback(
     const std::shared_ptr<AudioRendererDataTransferStateChangeCallback> &callback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERROR_INVALID_PARAM, "callback is null");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERROR_INVALID_PARAM, __FUNCTION__, "callback is null"));
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERROR, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE,
+        ERROR, __FUNCTION__, "Audio service unavailable."));
 
     std::lock_guard<std::mutex> lock(g_audioListenerMutex);
-    CHECK_AND_RETURN_RET_LOG(g_audioListener != nullptr, ERROR_INVALID_PARAM, "audio listener is null");
+    CHECK_AND_RETURN_RET(g_audioListener != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        ERROR_INVALID_PARAM, __FUNCTION__, "audio listener is null"));
     auto callbackIds = g_audioListener->RemoveDataTransferStateChangeCallback(callback);
 
     for (auto callbackId : callbackIds) {

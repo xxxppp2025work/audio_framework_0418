@@ -19,6 +19,7 @@
 #include "audio_log.h"
 #include "ipc_skeleton.h"
 #include "audio_errors.h"
+#include "client_fault_reporter.h"
 
 namespace {
 constexpr size_t BIT_32 = 32;
@@ -35,7 +36,8 @@ AudioSystemClientEngineManager &AudioSystemClientEngineManager::GetInstance()
 int32_t AudioSystemClientEngineManager::IsWhispering()
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, 0, __FUNCTION__, "Audio service unavailable."));
     int32_t whisperRes = 0;
     gasp->IsWhispering(whisperRes);
     return whisperRes;
@@ -44,7 +46,8 @@ int32_t AudioSystemClientEngineManager::IsWhispering()
 const std::string AudioSystemClientEngineManager::GetAudioParameter(const std::string key)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, "", "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnDefault<std::string>(
+        AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, 0, __FUNCTION__, "", "Audio service unavailable."));
     std::string value = "";
     gasp->GetAudioParameter(key, value);
     return value;
@@ -53,7 +56,11 @@ const std::string AudioSystemClientEngineManager::GetAudioParameter(const std::s
 void AudioSystemClientEngineManager::SetAudioParameter(const std::string &key, const std::string &value)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr, "Audio service unavailable.");
+    if (gasp == nullptr) {
+        ReportClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio service unavailable.");
+        return;
+    }
     gasp->SetAudioParameter(key, value);
 }
 
@@ -61,10 +68,12 @@ int32_t AudioSystemClientEngineManager::GetExtraParameters(const std::string &ma
     const std::vector<std::string> &subKeys, std::vector<std::pair<std::string, std::string>> &result)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, 0, __FUNCTION__, "Audio service unavailable."));
     std::vector<StringPair> resultPair;
     int32_t ret = gasp->GetExtraParameters(mainKey, subKeys, resultPair);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "Get extra parameters failed");
+    CHECK_AND_RETURN_RET(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "Get extra parameters failed"));
     for (auto &pair : resultPair) {
         result.push_back(std::make_pair(pair.firstParam, pair.secondParam));
     }
@@ -75,12 +84,16 @@ int32_t AudioSystemClientEngineManager::SetExtraParameters(const std::string &ke
     const std::vector<std::pair<std::string, std::string>> &kvpairs)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
     std::vector<StringPair> pairs;
     for (const auto &pair : kvpairs) {
         pairs.push_back({pair.first, pair.second});
     }
-    return gasp->SetExtraParameters(key, pairs);
+    int32_t ret = gasp->SetExtraParameters(key, pairs);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetExtraParameters failed"));
+    return ret;
 }
 
 uint64_t AudioSystemClientEngineManager::GetTransactionId(DeviceType deviceType, DeviceRole deviceRole)
@@ -91,55 +104,73 @@ uint64_t AudioSystemClientEngineManager::GetTransactionId(DeviceType deviceType,
 void AudioSystemClientEngineManager::SetAudioMonoState(bool monoState)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr, "Audio service unavailable.");
+    if (gasp == nullptr) {
+        ReportClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio service unavailable.");
+        return;
+    }
     gasp->SetAudioMonoState(monoState);
 }
 
 void AudioSystemClientEngineManager::SetAudioBalanceValue(float balanceValue)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr, "Audio service unavailable.");
+    if (gasp == nullptr) {
+        ReportClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio service unavailable.");
+        return;
+    }
     gasp->SetAudioBalanceValue(balanceValue);
 }
 
 int32_t AudioSystemClientEngineManager::SetRenderWhitelist(std::vector<std::string> list)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        ERR_INVALID_PARAM, __FUNCTION__, "Audio service unavailable."));
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     int32_t ret = gasp->SetRenderWhitelist(list);
     IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetRenderWhitelist failed"), "failed: %{public}d", ret);
     return ret;
 }
 
 uint32_t AudioSystemClientEngineManager::GetEffectLatency(const std::string &sessionId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnDefault<uint32_t>(
+        AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__, 0,
+        "Audio service unavailable."));
     uint32_t latency = 0;
     int32_t res = gasp->GetEffectLatency(sessionId, latency);
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERR_OPERATION_FAILED, "GetEffectLatency failed");
+    CHECK_AND_RETURN_RET(res == SUCCESS, ReportClientFaultAndReturnDefault<uint32_t>(
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, res, __FUNCTION__, 0,
+        "GetEffectLatency failed"));
     return latency;
 }
 
 int32_t AudioSystemClientEngineManager::SetForegroundList(const std::vector<std::string> &list)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_ILLEGAL_STATE, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        ERR_ILLEGAL_STATE, __FUNCTION__, "Audio service unavailable."));
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     int32_t ret = gasp->SetForegroundList(list);
     IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetForegroundList failed"), "failed: %{public}d", ret);
     return ret;
 }
 
 int32_t AudioSystemClientEngineManager::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_ILLEGAL_STATE, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        ERR_ILLEGAL_STATE, __FUNCTION__, "Audio service unavailable."));
     int32_t ret = gasp->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetStandbyStatus failed"), "failed: %{public}d", ret);
     return ret;
 }
 
@@ -147,18 +178,22 @@ int32_t AudioSystemClientEngineManager::GetStandbyStatus(uint32_t sessionId, boo
 int32_t AudioSystemClientEngineManager::CheckCaptureLimit(const AudioPlaybackCaptureConfig &config, int32_t &innerCapId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_ILLEGAL_STATE, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        ERR_ILLEGAL_STATE, __FUNCTION__, "Audio service unavailable."));
     int32_t ret = gasp->CheckCaptureLimit(config, innerCapId);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "CheckCaptureLimit failed"), "failed: %{public}d", ret);
     return ret;
 }
 
 int32_t AudioSystemClientEngineManager::ReleaseCaptureLimit(int32_t innerCapId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_ILLEGAL_STATE, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE,
+        ERR_ILLEGAL_STATE, __FUNCTION__, "Audio service unavailable."));
     int32_t ret = gasp->ReleaseCaptureLimit(innerCapId);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ReleaseCaptureLimit failed"), "failed: %{public}d", ret);
     return ret;
 }
 #endif
@@ -166,17 +201,22 @@ int32_t AudioSystemClientEngineManager::ReleaseCaptureLimit(int32_t innerCapId)
 int32_t AudioSystemClientEngineManager::GenerateSessionId(uint32_t &sessionId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
     int32_t ret = gasp->GenerateSessionId(sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get sessionId failed");
+    CHECK_AND_RETURN_RET(ret == 0, ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        AUDIO_ERR, __FUNCTION__, "Get sessionId failed"));
     return 0;
 }
 
 int32_t AudioSystemClientEngineManager::ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        ERR_INVALID_PARAM, __FUNCTION__, "Audio service unavailable."));
     int32_t res = gasp->ReportPlaybackCaptureUserChoice(sessionId, choice);
+    CHECK_AND_RETURN_RET(res == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        res, __FUNCTION__, "ReportPlaybackCaptureUserChoice failed"));
     return res;
 }
 } // namespace AudioStandard

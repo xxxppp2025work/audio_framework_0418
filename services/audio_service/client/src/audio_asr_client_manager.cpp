@@ -16,6 +16,7 @@
 #include "audio_asr_client_manager.h"
 #include "audio_service_proxy.h"
 #include "audio_log.h"
+#include "client_fault_reporter.h"
 
 
 namespace OHOS {
@@ -29,17 +30,23 @@ AudioAsrClientManager &AudioAsrClientManager::GetInstance()
 int32_t AudioAsrClientManager::SetAsrAecMode(const AsrAecMode asrAecMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrAecMode(static_cast<int32_t>(asrAecMode));
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
+    int32_t ret = gasp->SetAsrAecMode(static_cast<int32_t>(asrAecMode));
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAsrAecMode failed"));
+    return ret;
 }
 
 int32_t AudioAsrClientManager::GetAsrAecMode(AsrAecMode &asrAecMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
     int32_t mode = 0;
     int32_t ret = gasp->GetAsrAecMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrAec Mode audio parameters failed");
+    CHECK_AND_RETURN_RET(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAsrAecMode failed"));
     asrAecMode = static_cast<AsrAecMode>(mode);
     return 0;
 }
@@ -47,17 +54,23 @@ int32_t AudioAsrClientManager::GetAsrAecMode(AsrAecMode &asrAecMode)
 int32_t AudioAsrClientManager::SetAsrNoiseSuppressionMode(const AsrNoiseSuppressionMode asrNoiseSuppressionMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrNoiseSuppressionMode(static_cast<int32_t>(asrNoiseSuppressionMode));
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
+    int32_t ret = gasp->SetAsrNoiseSuppressionMode(static_cast<int32_t>(asrNoiseSuppressionMode));
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAsrNoiseSuppressionMode failed"));
+    return ret;
 }
 
 int32_t AudioAsrClientManager::GetAsrNoiseSuppressionMode(AsrNoiseSuppressionMode &asrNoiseSuppressionMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
     int32_t mode = 0;
     int32_t ret = gasp->GetAsrNoiseSuppressionMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrAec Mode audio parameters failed");
+    CHECK_AND_RETURN_RET(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAsrNoiseSuppressionMode failed"));
     asrNoiseSuppressionMode = static_cast<AsrNoiseSuppressionMode>(mode);
     return 0;
 }
@@ -65,17 +78,23 @@ int32_t AudioAsrClientManager::GetAsrNoiseSuppressionMode(AsrNoiseSuppressionMod
 int32_t AudioAsrClientManager::SetAsrWhisperDetectionMode(const AsrWhisperDetectionMode asrWhisperDetectionMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrWhisperDetectionMode(static_cast<int32_t>(asrWhisperDetectionMode));
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
+    int32_t ret = gasp->SetAsrWhisperDetectionMode(static_cast<int32_t>(asrWhisperDetectionMode));
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAsrWhisperDetectionMode failed"));
+    return ret;
 }
 
 int32_t AudioAsrClientManager::GetAsrWhisperDetectionMode(AsrWhisperDetectionMode &asrWhisperDetectionMode)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
     int32_t mode = 0;
     int32_t ret = gasp->GetAsrWhisperDetectionMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrWhisperDetection Mode audio parameters failed");
+    CHECK_AND_RETURN_RET(ret == 0, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAsrWhisperDetectionMode failed"));
     asrWhisperDetectionMode = static_cast<AsrWhisperDetectionMode>(mode);
     return 0;
 }
@@ -83,15 +102,23 @@ int32_t AudioAsrClientManager::GetAsrWhisperDetectionMode(AsrWhisperDetectionMod
 int32_t AudioAsrClientManager::SetAsrVoiceControlMode(const AsrVoiceControlMode asrVoiceControlMode, bool on)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrVoiceControlMode(static_cast<int32_t>(asrVoiceControlMode), on);
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
+    int32_t ret = gasp->SetAsrVoiceControlMode(static_cast<int32_t>(asrVoiceControlMode), on);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAsrVoiceControlMode failed"));
+    return ret;
 }
 
 int32_t AudioAsrClientManager::SetAsrVoiceMuteMode(const AsrVoiceMuteMode asrVoiceMuteMode, bool on)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrVoiceMuteMode(static_cast<int32_t>(asrVoiceMuteMode), on);
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE,
+        0, __FUNCTION__, "Audio service unavailable."));
+    int32_t ret = gasp->SetAsrVoiceMuteMode(static_cast<int32_t>(asrVoiceMuteMode), on);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAsrVoiceMuteMode failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

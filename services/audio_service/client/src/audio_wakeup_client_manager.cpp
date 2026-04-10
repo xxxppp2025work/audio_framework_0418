@@ -20,6 +20,7 @@
 #include "audio_common_log.h"
 #include "audio_errors.h"
 #include "audio_manager_listener_stub_impl.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -50,16 +51,22 @@ int32_t AudioWakeupClientManager::RegisterWakeupSourceCallback()
     remoteWakeUpCallback_ = std::make_shared<WakeUpCallbackImpl>();
 
     sptr<AudioManagerListenerStubImpl> wakeupCloseCbStub = new(std::nothrow) AudioManagerListenerStubImpl();
-    CHECK_AND_RETURN_RET_LOG(wakeupCloseCbStub != nullptr, ERROR, "wakeupCloseCbStub is null");
+    CHECK_AND_RETURN_RET(wakeupCloseCbStub != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        ERROR, __FUNCTION__, "wakeupCloseCbStub is null"));
     wakeupCloseCbStub->SetWakeupSourceCallback(remoteWakeUpCallback_);
 
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERROR, "GetAudioParameter::Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE,
+        ERROR, __FUNCTION__, "Audio service unavailable."));
 
     sptr<IRemoteObject> object = wakeupCloseCbStub->AsObject();
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERROR, "SetWakeupCloseCallback listenerStub object is nullptr");
+    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL,
+        ERROR, __FUNCTION__, "listenerStub object is nullptr"));
 
-    return gasp->SetWakeupSourceCallback(object);
+    int32_t ret = gasp->SetWakeupSourceCallback(object);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetWakeupSourceCallback failed"));
+    return ret;
 }
 
 int32_t AudioWakeupClientManager::SetAudioCapturerSourceCallback(

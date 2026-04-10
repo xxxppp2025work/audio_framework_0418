@@ -20,6 +20,7 @@
 #include "ipc_stream_listener_impl.h"
 #include "audio_service_log.h"
 #include "audio_errors.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -37,7 +38,8 @@ int32_t IpcStreamListenerImpl::OnOperationHandled(int32_t operation, int64_t res
     if (listener == nullptr) {
         AUDIO_WARNING_LOG("OnOperationHandled() find innerListener_ is null, operation:%{public}d result:"
             "%{public}" PRId64".", operation, result);
-        return ERR_ILLEGAL_STATE;
+        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "innerListener is null");
     }
     return listener->OnOperationHandled(static_cast<Operation>(operation), result);
 }

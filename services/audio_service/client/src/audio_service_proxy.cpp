@@ -19,6 +19,7 @@
 #include "audio_server_death_recipient.h"
 #include "audio_utils.h"
 #include "iservice_registry.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -41,14 +42,20 @@ const sptr<IStandardAudioService> AudioServiceProxy::GetAudioSystemManagerProxy(
         AudioXCollie xcollieGetSystemAbilityManager("GetSystemAbilityManager", XCOLLIE_TIME_OUT_SECONDS,
              nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
         auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr, "get sa manager failed");
+        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_IPC, __FUNCTION__, nullptr, "get sa manager failed"),
+            "get sa manager failed");
         xcollieGetSystemAbilityManager.CancelXCollieTimer();
 
         AudioXCollie xcollieGetSystemAbility("GetSystemAbility", XCOLLIE_TIME_OUT_SECONDS);
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
-        CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr, "get audio service remote object failed");
+        CHECK_AND_RETURN_RET_LOG(object != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
+            AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_IPC, __FUNCTION__, nullptr,
+            "get audio service remote object failed"), "get audio service remote object failed");
         g_asProxy = iface_cast<IStandardAudioService>(object);
-        CHECK_AND_RETURN_RET_LOG(g_asProxy != nullptr, nullptr, "get audio service proxy failed");
+        CHECK_AND_RETURN_RET_LOG(g_asProxy != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
+            AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_IPC, __FUNCTION__, nullptr,
+            "get audio service proxy failed"), "get audio service proxy failed");
         xcollieGetSystemAbility.CancelXCollieTimer();
 
         // register death recipent to restore proxy

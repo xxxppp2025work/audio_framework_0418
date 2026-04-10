@@ -21,6 +21,7 @@
 #include "audio_service_log.h"
 
 #include "audio_anahs_manager.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -32,13 +33,20 @@ AudioAnahsManager *AudioAnahsManager::GetInstance()
 
 int32_t AudioAnahsManager::SetAudioDeviceAnahsCallback(const std::shared_ptr<AudioDeviceAnahs> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
-    return AudioPolicyManager::GetInstance().SetAudioDeviceAnahsCallback(callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioDeviceAnahsCallback(callback);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetAudioDeviceAnahsCallback failed"));
+    return ret;
 }
 
 int32_t AudioAnahsManager::UnsetAudioDeviceAnahsCallback()
 {
-    return AudioPolicyManager::GetInstance().UnsetAudioDeviceAnahsCallback();
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioDeviceAnahsCallback();
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioDeviceAnahsCallback failed"));
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

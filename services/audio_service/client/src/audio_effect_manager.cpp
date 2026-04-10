@@ -21,6 +21,7 @@
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_policy_manager.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -33,17 +34,26 @@ AudioEffectManager *AudioEffectManager::GetInstance()
 
 int32_t AudioEffectManager::GetSupportedAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetSupportedAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetSupportedAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetSupportedAudioEffectProperty failed"));
+    return ret;
 }
 
 int32_t AudioEffectManager::SetAudioEffectProperty(const AudioEffectPropertyArrayV3 &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().SetAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetAudioEffectProperty failed"));
+    return ret;
 }
 
 int32_t AudioEffectManager::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray)
 {
-    return AudioPolicyManager::GetInstance().GetAudioEffectProperty(propertyArray);
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioEffectProperty(propertyArray);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetAudioEffectProperty failed"));
+    return ret;
 }
 
 } // namespace AudioStandard

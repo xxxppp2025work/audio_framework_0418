@@ -19,6 +19,7 @@
 #include "audio_errors.h"
 #include "audio_manager_listener_stub_impl.h"
 #include "audio_service_log.h"
+#include "client_fault_reporter.h"
 
 using namespace std;
 
@@ -53,7 +54,9 @@ int32_t AudioManagerListenerStubImpl::OnAudioParameterChange(const std::string &
 int32_t AudioManagerListenerStubImpl::OnHdiRouteStateChange(const std::string &networkId, bool enable)
 {
     std::shared_ptr<AudioParameterCallback> cb = callback_.lock();
-    CHECK_AND_RETURN_RET_LOG(cb != nullptr, SUCCESS, "OnHdiRouteStateChange error");
+    CHECK_AND_RETURN_RET_LOG(cb != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__,
+        "AudioParameterCallback is null"), "OnHdiRouteStateChange error");
     cb->OnHdiRouteStateChange(networkId, enable);
     return SUCCESS;
 }
@@ -101,10 +104,12 @@ int32_t AudioManagerListenerStubImpl::OnMuteStateChange(int32_t callbackId, int3
     std::shared_ptr<AudioRendererDataTransferStateChangeCallback> callback = nullptr;
     std::unique_lock<std::mutex> lock(stateChangeMutex_);
     auto it = stateChangeCallbackMap_.find(callbackId);
-    CHECK_AND_RETURN_RET(it != stateChangeCallbackMap_.end(), SUCCESS);
+    CHECK_AND_RETURN_RET(it != stateChangeCallbackMap_.end(), ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, SUCCESS, __FUNCTION__, "callbackId not found"));
     callback = stateChangeCallbackMap_[callbackId].second;
     lock.unlock();
-    CHECK_AND_RETURN_RET(callback != nullptr, SUCCESS);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__, "callback is null"));
     callback->OnMuteStateChange(uid, sessionId, isMuted);
 
     return SUCCESS;

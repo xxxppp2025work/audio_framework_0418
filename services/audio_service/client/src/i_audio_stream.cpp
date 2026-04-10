@@ -25,6 +25,7 @@
 #include "audio_policy_manager.h"
 #include "capturer_in_client.h"
 #include "renderer_in_client.h"
+#include "client_fault_reporter.h"
 
 #ifdef SUPPORT_LOW_LATENCY
 #include "fast_audio_stream.h"
@@ -148,10 +149,13 @@ int32_t IAudioStream::CheckRendererAudioStreamInfo(const AudioStreamParams info)
         !((info.customSampleRate == 0 && IsSamplingRateValid(info.samplingRate)) ||
         (info.customSampleRate != 0 && IsCustomSampleRateValid(info.customSampleRate)))) {
         AUDIO_ERR_LOG("Unsupported audio renderer parameter");
-        return ERR_NOT_SUPPORTED;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::PLAY_CREATE_INVALID_PARAM,
+            ERR_NOT_SUPPORTED, __FUNCTION__, "Unsupported audio renderer parameter");
     }
-    CHECK_AND_RETURN_RET(IsPlaybackChannelRelatedInfoValid(info.encoding, info.channels, info.channelLayout),
-        ERR_NOT_SUPPORTED);
+    if (!IsPlaybackChannelRelatedInfoValid(info.encoding, info.channels, info.channelLayout)) {
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID,
+            ERR_NOT_SUPPORTED, __FUNCTION__, "Playback channel info invalid");
+    }
     return SUCCESS;
 }
 
@@ -160,9 +164,13 @@ int32_t IAudioStream::CheckCapturerAudioStreamInfo(const AudioStreamParams info)
     if (!IsFormatValid(info.format) || !IsEncodingTypeValid(info.encoding) ||
         !IsSamplingRateValid(info.samplingRate)) {
         AUDIO_ERR_LOG("Unsupported audio capturer parameter");
-        return ERR_NOT_SUPPORTED;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CAP_CREATE_INVALID_PARAM,
+            ERR_NOT_SUPPORTED, __FUNCTION__, "Unsupported audio capturer parameter");
     }
-    CHECK_AND_RETURN_RET(IsRecordChannelRelatedInfoValid(info.channels, info.channelLayout), ERR_NOT_SUPPORTED);
+    if (!IsRecordChannelRelatedInfoValid(info.channels, info.channelLayout)) {
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CAP_CREATE_CHANNEL_INFO_INVALID,
+            ERR_NOT_SUPPORTED, __FUNCTION__, "Record channel info invalid");
+    }
     return SUCCESS;
 }
 
@@ -202,12 +210,14 @@ int32_t IAudioStream::GetByteSizePerFrame(const AudioStreamParams &params, size_
             bitWidthSize = 4; // size is 4
             break;
         default:
-            return ERR_INVALID_PARAM;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+                ERR_INVALID_PARAM, __FUNCTION__, "format invalid");
             break;
     }
  
     if (params.channels < 1 || params.channels > 16) { // 1 is min channel size, 16 is max channel size
-        return ERR_INVALID_PARAM;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+            ERR_INVALID_PARAM, __FUNCTION__, "channels invalid");
     }
     result = bitWidthSize * static_cast<size_t>(params.channels);
     return SUCCESS;
@@ -234,12 +244,14 @@ int32_t IAudioStream::GetByteSizePerFrameWithEc(const AudioStreamParams &params,
             bitWidthSize = 4; // size is 4
             break;
         default:
-            return ERR_INVALID_PARAM;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+                ERR_INVALID_PARAM, __FUNCTION__, "format invalid");
             break;
     }
 
     if (params.channels < 1 || params.channels > 16) { // 1 is min channel size, 16 is max channel size
-        return ERR_INVALID_PARAM;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+            ERR_INVALID_PARAM, __FUNCTION__, "channels invalid");
     }
     result = bitWidthSize * static_cast<size_t>(params.channels + params.ecChannels);
     return SUCCESS;
@@ -266,13 +278,15 @@ int32_t IAudioStream::GetByteSizePerFrameWithMicInEc(const AudioStreamParams &pa
             bitWidthSize = 4; // size is 4
             break;
         default:
-            return ERR_INVALID_PARAM;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+                ERR_INVALID_PARAM, __FUNCTION__, "format invalid");
             break;
     }
 
     size_t totalChannels = static_cast<size_t>(params.channels + params.micInChannels + params.ecChannels);
     if (totalChannels < 1 || totalChannels > 16) { // 1 is min channel size, 16 is max channel size
-        return ERR_INVALID_PARAM;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::ERR_INVALID_PARAM,
+            ERR_INVALID_PARAM, __FUNCTION__, "total channels invalid");
     }
     result = bitWidthSize * totalChannels;
     return SUCCESS;

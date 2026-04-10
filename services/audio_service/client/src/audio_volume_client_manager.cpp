@@ -19,9 +19,28 @@
 #include "audio_policy_manager.h"
 #include "audio_utils.h"
 #include "ipc_skeleton.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+int32_t ReturnStatusOrFault(uint32_t faultCode, int32_t ret, const char *funcName, const std::string &extraInfo)
+{
+    if (ret != SUCCESS) {
+        return ReturnClientFault(faultCode, ret, funcName, extraInfo);
+    }
+    return ret;
+}
+
+int32_t ReturnLegacyQueryOrReport(int32_t value, const char *funcName, const std::string &extraInfo)
+{
+    if (value < SUCCESS) {
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, value, funcName, extraInfo);
+    }
+    return value;
+}
+} // namespace
+
 AudioVolumeClientManager &AudioVolumeClientManager::GetInstance()
 {
     static AudioVolumeClientManager instance;
@@ -73,16 +92,19 @@ int32_t AudioVolumeClientManager::SetVolume(AudioVolumeType volumeType, int32_t 
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     /* Call Audio Policy SetSystemVolumeLevel */
-    return AudioPolicyManager::GetInstance().SetSystemVolumeLevel(volumeType, volumeLevel, uid == 0, 0, uid);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSystemVolumeLevel(volumeType, volumeLevel, uid == 0, 0, uid);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__, "SetVolume failed");
 }
 
 int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType, int32_t volumeLevel,
@@ -116,16 +138,21 @@ int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     /* Call Audio Policy SetSystemVolumeLevel */
-    return AudioPolicyManager::GetInstance().SetSystemVolumeLevelWithDevice(volumeType, volumeLevel, deviceType);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSystemVolumeLevelWithDevice(volumeType, volumeLevel,
+        deviceType);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetVolumeWithDevice failed");
 }
 
 int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t uid) const
@@ -153,24 +180,30 @@ int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t 
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "volumeType is not supported");
     }
 
-    return AudioPolicyManager::GetInstance().GetSystemVolumeLevel(volumeType, uid);
+    int32_t volumeLevel = AudioPolicyManager::GetInstance().GetSystemVolumeLevel(volumeType, uid);
+    return ReturnLegacyQueryOrReport(volumeLevel, __FUNCTION__, "GetVolume failed");
 }
 
 int32_t AudioVolumeClientManager::SetLowPowerVolume(int32_t streamId, float volume) const
 {
     AUDIO_INFO_LOG("streamId:%{public}d, vol:%{public}f.", streamId, volume);
-    CHECK_AND_RETURN_RET_LOG((volume >= 0) && (volume <= 1.0), ERR_INVALID_PARAM,
-        "Invalid Volume Input!");
+    CHECK_AND_RETURN_RET((volume >= 0) && (volume <= 1.0), ReturnClientFault(
+        AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__, "Invalid Volume Input!"));
 
-    return AudioPolicyManager::GetInstance().SetLowPowerVolume(streamId, volume);
+    int32_t ret = AudioPolicyManager::GetInstance().SetLowPowerVolume(streamId, volume);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetLowPowerVolume failed");
 }
 
 float AudioVolumeClientManager::GetLowPowerVolume(int32_t streamId) const
@@ -187,60 +220,80 @@ int32_t AudioVolumeClientManager::GetMaxVolume(AudioVolumeType volumeType)
 {
     if (volumeType == STREAM_ALL) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
 
-    return AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType);
+    int32_t maxVolume = AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType);
+    return ReturnLegacyQueryOrReport(maxVolume, __FUNCTION__, "GetMaxVolume failed");
 }
 
 int32_t AudioVolumeClientManager::GetMinVolume(AudioVolumeType volumeType)
 {
     if (volumeType == STREAM_ALL) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "STREAM_ULTRASONIC No system permission");
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
 
-    return AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType);
+    int32_t minVolume = AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType);
+    return ReturnLegacyQueryOrReport(minVolume, __FUNCTION__, "GetMinVolume failed");
 }
 
 int32_t AudioVolumeClientManager::GetDeviceMaxVolume(AudioVolumeType volumeType, DeviceType deviceType)
 {
     if (volumeType == STREAM_ALL) {
         bool ret1 = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret1, ERR_PERMISSION_DENIED, "No system permission");
+        CHECK_AND_RETURN_RET(ret1, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret2 = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret2, ERR_PERMISSION_DENIED, "STREAM_ULTRASONIC No system permission");
+        CHECK_AND_RETURN_RET(ret2, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
 
-    return AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType, deviceType);
+    int32_t maxVolume = AudioPolicyManager::GetInstance().GetMaxVolumeLevel(volumeType, deviceType);
+    return ReturnLegacyQueryOrReport(maxVolume, __FUNCTION__, "GetDeviceMaxVolume failed");
 }
 
 int32_t AudioVolumeClientManager::GetDeviceMinVolume(AudioVolumeType volumeType, DeviceType deviceType)
 {
     if (volumeType == STREAM_ALL) {
         bool ret1 = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret1, ERR_PERMISSION_DENIED, "No system permission");
+        CHECK_AND_RETURN_RET(ret1, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
     if (volumeType == STREAM_ULTRASONIC) {
         bool ret2 = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret2, ERR_PERMISSION_DENIED, "STREAM_ULTRASONIC No system permission");
+        CHECK_AND_RETURN_RET(ret2, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied for ultrasonic"));
     }
 
-    return AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType, deviceType);
+    int32_t minVolume = AudioPolicyManager::GetInstance().GetMinVolumeLevel(volumeType, deviceType);
+    return ReturnLegacyQueryOrReport(minVolume, __FUNCTION__, "GetDeviceMinVolume failed");
 }
 
 int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute, const DeviceType &deviceType)
@@ -270,16 +323,19 @@ int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute,
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType=%{public}d not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     /* Call Audio Policy SetStreamMute */
-    return AudioPolicyManager::GetInstance().SetStreamMute(volumeType, mute, true, deviceType);
+    int32_t ret = AudioPolicyManager::GetInstance().SetStreamMute(volumeType, mute, true, deviceType);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__, "SetMute failed");
 }
 
 bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
@@ -309,12 +365,14 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType=%{public}d not supported", volumeType);
-            return false;
+            return ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     return AudioPolicyManager::GetInstance().GetStreamMute(volumeType);
@@ -342,13 +400,15 @@ bool AudioVolumeClientManager::IsStreamActive(AudioVolumeType volumeType) const
         case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, false, "volumeType=%{public}d. No system permission", volumeType);
+            CHECK_AND_RETURN_RET(ret, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         case STREAM_ALL:
         default:
             AUDIO_ERR_LOG("volumeType=%{public}d not supported", volumeType);
-            return false;
+            return ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
     return AudioPolicyManager::GetInstance().IsStreamActive(volumeType);
@@ -362,19 +422,24 @@ float AudioVolumeClientManager::GetVolumeInUnitOfDb(AudioVolumeType volumeType, 
 
 int32_t AudioVolumeClientManager::SetMicrophoneMute(bool isMute)
 {
-    return AudioPolicyManager::GetInstance().SetMicrophoneMute(isMute);
+    int32_t ret = AudioPolicyManager::GetInstance().SetMicrophoneMute(isMute);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetMicrophoneMute failed");
 }
 
 int32_t AudioVolumeClientManager::SetVoiceRingtoneMute(bool isMute)
 {
     AUDIO_INFO_LOG("Set Voice Ringtone is %{public}d", isMute);
-    return AudioPolicyManager::GetInstance().SetVoiceRingtoneMute(isMute);
+    int32_t ret = AudioPolicyManager::GetInstance().SetVoiceRingtoneMute(isMute);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetVoiceRingtoneMute failed");
 }
 
 bool AudioVolumeClientManager::IsMicrophoneMute()
 {
     std::shared_ptr<AudioGroupManager> groupManager = GetGroupManager(DEFAULT_VOLUME_GROUP_ID);
-    CHECK_AND_RETURN_RET_LOG(groupManager != nullptr, false, "failed, groupManager is null");
+    CHECK_AND_RETURN_RET(groupManager != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+        ERROR, __FUNCTION__, "failed, groupManager is null"));
     return groupManager->IsMicrophoneMuteLegacy();
 }
 
@@ -404,11 +469,13 @@ int32_t AudioVolumeClientManager::RegisterVolumeKeyEventCallback(const int32_t c
 {
     AUDIO_DEBUG_LOG("AudioVolumeClientManager RegisterVolumeKeyEventCallback");
 
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "RegisterVolumeKeyEventCallbackcallback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "RegisterVolumeKeyEventCallbackcallback is nullptr"));
     volumeChangeClientPid_ = clientPid;
 
-    return AudioPolicyManager::GetInstance().SetVolumeKeyEventCallback(clientPid, callback, api_v);
+    int32_t ret = AudioPolicyManager::GetInstance().SetVolumeKeyEventCallback(clientPid, callback, api_v);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "RegisterVolumeKeyEventCallback failed");
 }
 
 int32_t AudioVolumeClientManager::UnregisterVolumeKeyEventCallback(const int32_t clientPid,
@@ -419,7 +486,8 @@ int32_t AudioVolumeClientManager::UnregisterVolumeKeyEventCallback(const int32_t
     if (!ret) {
         AUDIO_DEBUG_LOG("UnsetVolumeKeyEventCallback success");
     }
-    return ret;
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnregisterVolumeKeyEventCallback failed");
 }
 
 int32_t AudioVolumeClientManager::RegisterVolumeDegreeCallback(const int32_t clientPid,
@@ -427,11 +495,13 @@ int32_t AudioVolumeClientManager::RegisterVolumeDegreeCallback(const int32_t cli
 {
     AUDIO_DEBUG_LOG("register");
 
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is nullptr"));
     volumeChangeClientPid_ = clientPid;
 
-    return AudioPolicyManager::GetInstance().SetVolumeDegreeCallback(clientPid, callback, api_v);
+    int32_t ret = AudioPolicyManager::GetInstance().SetVolumeDegreeCallback(clientPid, callback, api_v);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "RegisterVolumeDegreeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::UnregisterVolumeDegreeCallback(const int32_t clientPid,
@@ -442,7 +512,8 @@ int32_t AudioVolumeClientManager::UnregisterVolumeDegreeCallback(const int32_t c
     if (!ret) {
         AUDIO_DEBUG_LOG("success");
     }
-    return ret;
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnregisterVolumeDegreeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::RegisterSystemVolumeChangeCallback(const int32_t clientPid,
@@ -450,11 +521,13 @@ int32_t AudioVolumeClientManager::RegisterSystemVolumeChangeCallback(const int32
 {
     AUDIO_DEBUG_LOG("AudioVolumeClientManager RegisterSystemVolumeChangeCallback");
 
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "RegisterSystemVolumeChangeCallback callback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "RegisterSystemVolumeChangeCallback callback is nullptr"));
     volumeChangeClientPid_ = clientPid;
 
-    return AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, callback);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "RegisterSystemVolumeChangeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::UnregisterSystemVolumeChangeCallback(const int32_t clientPid,
@@ -465,7 +538,8 @@ int32_t AudioVolumeClientManager::UnregisterSystemVolumeChangeCallback(const int
     if (!ret) {
         AUDIO_DEBUG_LOG("UnsetSystemVolumeChangeCallback success");
     }
-    return ret;
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnregisterSystemVolumeChangeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, int32_t degree, int32_t uid)
@@ -495,15 +569,19 @@ int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, in
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+                ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "volumeType is not supported");
     }
 
-    return AudioPolicyManager::GetInstance().SetSystemVolumeDegree(volumeType, degree, 0, uid);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSystemVolumeDegree(volumeType, degree, 0, uid);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetVolumeDegree failed");
 }
 
 int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, int32_t uid)
@@ -531,15 +609,19 @@ int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, in
 #endif
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
-            CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+            CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "self permission denied"));
             break;
         }
         default:
             AUDIO_ERR_LOG("volumeType[%{public}d] is not supported", volumeType);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "volumeType is not supported");
     }
 
-    return AudioPolicyManager::GetInstance().GetSystemVolumeDegree(volumeType, uid);
+    int32_t degree = AudioPolicyManager::GetInstance().GetSystemVolumeDegree(volumeType, uid);
+    return ReturnLegacyQueryOrReport(degree, __FUNCTION__, "GetVolumeDegree failed");
 }
 
 int32_t AudioVolumeClientManager::GetMinVolumeDegree(AudioVolumeType volumeType)
@@ -547,17 +629,21 @@ int32_t AudioVolumeClientManager::GetMinVolumeDegree(AudioVolumeType volumeType)
     if (volumeType == STREAM_ALL ||
         volumeType == STREAM_ULTRASONIC) {
         bool ret = PermissionUtil::VerifySelfPermission();
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
-            "volumeType=%{public}d has no system permission", volumeType);
+        CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "self permission denied"));
     }
 
-    return AudioPolicyManager::GetInstance().GetMinVolumeDegree(volumeType);
+    int32_t minDegree = AudioPolicyManager::GetInstance().GetMinVolumeDegree(volumeType);
+    return ReturnLegacyQueryOrReport(minDegree, __FUNCTION__, "GetMinVolumeDegree failed");
 }
 
 int32_t AudioVolumeClientManager::UpdateSafeVolumeByStrMode()
 {
     AUDIO_INFO_LOG("AudioVolumeClientManager::UpdateSafeVolumeByStrMode");
-    return AudioPolicyManager::GetInstance().UpdateSafeVolumeByStrMode();
+    int32_t ret = AudioPolicyManager::GetInstance().UpdateSafeVolumeByStrMode();
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "UpdateSafeVolumeByStrMode failed");
 }
 
 int32_t AudioVolumeClientManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
@@ -589,14 +675,18 @@ int32_t AudioVolumeClientManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+                CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                    AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                    "self permission denied"));
                 break;
             }
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "streamUsage is not supported");
     }
-    return AudioPolicyManager::GetInstance().GetMaxVolumeLevelByUsage(streamUsage);
+    int32_t maxVolume = AudioPolicyManager::GetInstance().GetMaxVolumeLevelByUsage(streamUsage);
+    return ReturnLegacyQueryOrReport(maxVolume, __FUNCTION__, "GetMaxVolumeByUsage failed");
 }
 
 int32_t AudioVolumeClientManager::GetMinVolumeByUsage(StreamUsage streamUsage)
@@ -628,14 +718,18 @@ int32_t AudioVolumeClientManager::GetMinVolumeByUsage(StreamUsage streamUsage)
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+                CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                    AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                    "self permission denied"));
                 break;
             }
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "streamUsage is not supported");
     }
-    return AudioPolicyManager::GetInstance().GetMinVolumeLevelByUsage(streamUsage);
+    int32_t minVolume = AudioPolicyManager::GetInstance().GetMinVolumeLevelByUsage(streamUsage);
+    return ReturnLegacyQueryOrReport(minVolume, __FUNCTION__, "GetMinVolumeByUsage failed");
 }
 
 int32_t AudioVolumeClientManager::GetVolumeByUsage(StreamUsage streamUsage)
@@ -667,14 +761,18 @@ int32_t AudioVolumeClientManager::GetVolumeByUsage(StreamUsage streamUsage)
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+                CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnLegacy(
+                    AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                    "self permission denied"));
                 break;
             }
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, "streamUsage is not supported");
     }
-    return AudioPolicyManager::GetInstance().GetVolumeLevelByUsage(streamUsage);
+    int32_t volume = AudioPolicyManager::GetInstance().GetVolumeLevelByUsage(streamUsage);
+    return ReturnLegacyQueryOrReport(volume, __FUNCTION__, "GetVolumeByUsage failed");
 }
 
 int32_t AudioVolumeClientManager::IsStreamMuteByUsage(StreamUsage streamUsage, bool &isMute)
@@ -706,12 +804,14 @@ int32_t AudioVolumeClientManager::IsStreamMuteByUsage(StreamUsage streamUsage, b
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+                CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+                    ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
                 break;
             }
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
-            return ERR_NOT_SUPPORTED;
+            return ReturnClientFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "streamUsage is not supported");
     }
     isMute = AudioPolicyManager::GetInstance().GetStreamMuteByUsage(streamUsage);
     return SUCCESS;
@@ -747,12 +847,15 @@ float AudioVolumeClientManager::GetVolumeInDbByStream(StreamUsage streamUsage,
 #endif
             {
                 bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+                CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnDefault<float>(
+                    AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__, 0.0f,
+                    "self permission denied"));
                 break;
             }
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
-            return ERR_NOT_SUPPORTED;
+            return ReportClientFaultAndReturnDefault<float>(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+                ERR_NOT_SUPPORTED, __FUNCTION__, 0.0f, "streamUsage is not supported");
     }
     return AudioPolicyManager::GetInstance().GetVolumeInDbByStream(streamUsage, volumeLevel, deviceType);
 }
@@ -760,7 +863,9 @@ float AudioVolumeClientManager::GetVolumeInDbByStream(StreamUsage streamUsage,
 std::vector<AudioVolumeType> AudioVolumeClientManager::GetSupportedAudioVolumeTypes()
 {
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, {}, "No system App");
+    CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnDefault<std::vector<AudioVolumeType>>(
+        AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__, {},
+        "self permission denied"));
     AUDIO_INFO_LOG("enter AudioVolumeClientManager::GetSupportedAudioVolumeTypes");
     return AudioPolicyManager::GetInstance().GetSupportedAudioVolumeTypes();
 }
@@ -768,7 +873,9 @@ std::vector<AudioVolumeType> AudioVolumeClientManager::GetSupportedAudioVolumeTy
 AudioVolumeType AudioVolumeClientManager::GetAudioVolumeTypeByStreamUsage(StreamUsage streamUsage)
 {
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, STREAM_DEFAULT, "No system App");
+    CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnDefault<AudioVolumeType>(
+        AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__, STREAM_DEFAULT,
+        "self permission denied"));
     AUDIO_INFO_LOG("enter AudioVolumeClientManager::GetAudioVolumeTypeByStreamUsage");
     return AudioPolicyManager::GetInstance().GetAudioVolumeTypeByStreamUsage(streamUsage);
 }
@@ -776,7 +883,9 @@ AudioVolumeType AudioVolumeClientManager::GetAudioVolumeTypeByStreamUsage(Stream
 std::vector<StreamUsage> AudioVolumeClientManager::GetStreamUsagesByVolumeType(AudioVolumeType audioVolumeType)
 {
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, {}, "No system App");
+    CHECK_AND_RETURN_RET(ret, ReportClientFaultAndReturnDefault<std::vector<StreamUsage>>(
+        AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__, {},
+        "self permission denied"));
     AUDIO_INFO_LOG("enter AudioVolumeClientManager::GetStreamUsagesByVolumeType");
     return AudioPolicyManager::GetInstance().GetStreamUsagesByVolumeType(audioVolumeType);
 }
@@ -787,55 +896,73 @@ int32_t AudioVolumeClientManager::RegisterStreamVolumeChangeCallback(const int32
 {
     AUDIO_DEBUG_LOG("register StreamVolumeChangeCallback clientPid:%{public}d", clientPid);
 
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "callback is nullptr"));
     volumeChangeClientPid_ = clientPid;
 
-    return AudioPolicyManager::GetInstance().SetStreamVolumeChangeCallback(clientPid, streamUsages, callback);
+    int32_t ret = AudioPolicyManager::GetInstance().SetStreamVolumeChangeCallback(clientPid, streamUsages, callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "RegisterStreamVolumeChangeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::UnregisterStreamVolumeChangeCallback(const int32_t clientPid,
     const std::shared_ptr<StreamVolumeChangeCallback> &callback)
 {
     AUDIO_DEBUG_LOG("unregister StreamVolumeChangeCallback clientPid:%{public}d", clientPid);
-    return AudioPolicyManager::GetInstance().UnsetStreamVolumeChangeCallback(callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetStreamVolumeChangeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnregisterStreamVolumeChangeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
     int32_t volume)
 {
     AUDIO_INFO_LOG("AudioVolumeClientManager::SetDeviceAbsVolumeSupported");
-    return AudioPolicyManager::GetInstance().SetDeviceAbsVolumeSupported(macAddress, support, volume);
+    int32_t ret = AudioPolicyManager::GetInstance().SetDeviceAbsVolumeSupported(macAddress, support, volume);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetDeviceAbsVolumeSupported failed");
 }
 
 int32_t AudioVolumeClientManager::SetAdjustVolumeForZone(int32_t zoneId)
 {
-    return AudioPolicyManager::GetInstance().SetAdjustVolumeForZone(zoneId);
+    int32_t ret = AudioPolicyManager::GetInstance().SetAdjustVolumeForZone(zoneId);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetAdjustVolumeForZone failed");
 }
 
 int32_t AudioVolumeClientManager::SetA2dpDeviceVolume(const std::string &macAddress, const int32_t volume,
     const bool updateUi)
 {
     AUDIO_INFO_LOG("volume: %{public}d, update ui: %{public}d", volume, updateUi);
-    return AudioPolicyManager::GetInstance().SetA2dpDeviceVolume(macAddress, volume, updateUi);
+    int32_t ret = AudioPolicyManager::GetInstance().SetA2dpDeviceVolume(macAddress, volume, updateUi);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetA2dpDeviceVolume failed");
 }
 
 int32_t AudioVolumeClientManager::SetNearlinkDeviceVolume(const std::string &macAddress, AudioVolumeType volumeType,
     const int32_t volume, const bool updateUi)
 {
     AUDIO_INFO_LOG("volume: %{public}d, update ui: %{public}d", volume, updateUi);
-    return AudioPolicyManager::GetInstance().SetNearlinkDeviceVolume(macAddress, volumeType, volume, updateUi);
+    int32_t ret = AudioPolicyManager::GetInstance().SetNearlinkDeviceVolume(macAddress, volumeType, volume,
+        updateUi);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetNearlinkDeviceVolume failed");
 }
 
 int32_t AudioVolumeClientManager::GetVolumeGroups(std::string networkId, std::vector<sptr<VolumeGroupInfo>> &infos)
 {
-    return AudioPolicyManager::GetInstance().GetVolumeGroupInfos(networkId, infos);
+    int32_t ret = AudioPolicyManager::GetInstance().GetVolumeGroupInfos(networkId, infos);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+        "GetVolumeGroups failed");
 }
 
 
 int32_t AudioVolumeClientManager::SetSelfAppVolume(int32_t volume, int32_t flag)
 {
     AUDIO_INFO_LOG("enter AudioVolumeClientManager::SetSelfAppVolume");
-    return AudioPolicyManager::GetInstance().SetSelfAppVolumeLevel(volume);
+    int32_t ret = AudioPolicyManager::GetInstance().SetSelfAppVolumeLevel(volume);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+        "SetSelfAppVolume failed");
 }
 
 // LCOV_EXCL_START
@@ -843,22 +970,30 @@ int32_t AudioVolumeClientManager::SetSystemAppVolumePercentageForUid(int32_t app
 {
     AUDIO_INFO_LOG("enter");
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return AudioPolicyManager::GetInstance().SetSystemAppVolumePercentageForUid(appUid, volumePercentage);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().SetSystemAppVolumePercentageForUid(appUid, volumePercentage);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, result, __FUNCTION__,
+        "SetSystemAppVolumePercentageForUid failed");
 }
 
 int32_t AudioVolumeClientManager::GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage) const
 {
     AUDIO_INFO_LOG("enter");
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return AudioPolicyManager::GetInstance().GetSystemAppVolumePercentageForUid(appUid, volumePercentage);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().GetSystemAppVolumePercentageForUid(appUid, volumePercentage);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, result, __FUNCTION__,
+        "GetSystemAppVolumePercentageForUid failed");
 }
 
 int32_t AudioVolumeClientManager::GetSelfAppVolume(int32_t &volumeLevel) const
 {
     AUDIO_INFO_LOG("enter AudioVolumeClientManager::GetSelfAppVolume");
-    return AudioPolicyManager::GetInstance().GetSelfAppVolumeLevel(volumeLevel);
+    int32_t ret = AudioPolicyManager::GetInstance().GetSelfAppVolumeLevel(volumeLevel);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+        "GetSelfAppVolume failed");
 }
 
 int32_t AudioVolumeClientManager::SetAppVolumeMuted(int32_t appUid, bool muted, int32_t volumeFlag)
@@ -866,68 +1001,90 @@ int32_t AudioVolumeClientManager::SetAppVolumeMuted(int32_t appUid, bool muted, 
     AUDIO_INFO_LOG("SetAppVolumeMuted: appUid[%{public}d], muted[%{public}d], flag[%{public}d]",
         appUid, muted, volumeFlag);
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "SetAppVolumeMuted: No system permission");
-    return AudioPolicyManager::GetInstance().SetAppVolumeMuted(appUid, muted, volumeFlag);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().SetAppVolumeMuted(appUid, muted, volumeFlag);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, result, __FUNCTION__,
+        "SetAppVolumeMuted failed");
 }
 
 int32_t AudioVolumeClientManager::SetAppRingMuted(int32_t appUid, bool muted)
 {
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "SetAppRingMuted: No system permission");
-    return AudioPolicyManager::GetInstance().SetAppRingMuted(appUid, muted);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED,
+        ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().SetAppRingMuted(appUid, muted);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, result, __FUNCTION__,
+        "SetAppRingMuted failed");
 }
 // LCOV_EXCL_STOP
 
 int32_t AudioVolumeClientManager::UnsetSelfAppVolumeCallback(
     const std::shared_ptr<AudioManagerAppVolumeChangeCallback> &callback)
 {
-    return AudioPolicyManager::GetInstance().UnsetSelfAppVolumeCallback(callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetSelfAppVolumeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetSelfAppVolumeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::SetSelfAppVolumeCallback(
     const std::shared_ptr<AudioManagerAppVolumeChangeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "SetSelfAppVolumeCallback: callback is nullptr");
-    return AudioPolicyManager::GetInstance().SetSelfAppVolumeChangeCallback(callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "SetSelfAppVolumeCallback: callback is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetSelfAppVolumeChangeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "SetSelfAppVolumeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::SetAppVolumeCallbackForUid(const int32_t appUid,
     const std::shared_ptr<AudioManagerAppVolumeChangeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "SetAppVolumeCallbackForUid: callback is nullptr");
-    return AudioPolicyManager::GetInstance().SetAppVolumeChangeCallbackForUid(appUid, callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "SetAppVolumeCallbackForUid: callback is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetAppVolumeChangeCallbackForUid(appUid, callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "SetAppVolumeCallbackForUid failed");
 }
 
 int32_t AudioVolumeClientManager::UnsetAppVolumeCallbackForUid(
     const std::shared_ptr<AudioManagerAppVolumeChangeCallback> &callback)
 {
-    return AudioPolicyManager::GetInstance().UnsetAppVolumeCallbackForUid(callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetAppVolumeCallbackForUid(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetAppVolumeCallbackForUid failed");
 }
 
 int32_t AudioVolumeClientManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute)
 {
     AUDIO_INFO_LOG("IsAppVolumeMute: appUid[%{public}d], muted[%{public}d]", appUid, owned);
     bool ret = PermissionUtil::VerifyIsSystemApp();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "IsAppVolumeMute: No system permission");
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "system app permission denied"));
     ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "IsAppVolumeMute: No system permission");
-    return AudioPolicyManager::GetInstance().IsAppVolumeMute(appUid, owned, isMute);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+        ERR_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().IsAppVolumeMute(appUid, owned, isMute);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, result, __FUNCTION__,
+        "IsAppVolumeMute failed");
 }
 
 int32_t AudioVolumeClientManager::UnsetActiveVolumeTypeCallback(
     const std::shared_ptr<AudioManagerActiveVolumeTypeChangeCallback> &callback)
 {
-    return AudioPolicyManager::GetInstance().UnsetActiveVolumeTypeCallback(callback);
+    int32_t ret = AudioPolicyManager::GetInstance().UnsetActiveVolumeTypeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ret, __FUNCTION__,
+        "UnsetActiveVolumeTypeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::SetActiveVolumeTypeCallback(
     const std::shared_ptr<AudioManagerActiveVolumeTypeChangeCallback> &callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "SetActiveVolumeTypeCallback: callback is nullptr");
-    return AudioPolicyManager::GetInstance().SetActiveVolumeTypeCallback(callback);
+    CHECK_AND_RETURN_RET(callback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "SetActiveVolumeTypeCallback: callback is nullptr"));
+    int32_t ret = AudioPolicyManager::GetInstance().SetActiveVolumeTypeCallback(callback);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ret, __FUNCTION__,
+        "SetActiveVolumeTypeCallback failed");
 }
 
 int32_t AudioVolumeClientManager::GetActiveStreamsVolumeInfo(
@@ -935,8 +1092,11 @@ int32_t AudioVolumeClientManager::GetActiveStreamsVolumeInfo(
 {
     AUDIO_INFO_LOG("enter");
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return AudioPolicyManager::GetInstance().GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+    CHECK_AND_RETURN_RET(ret, ReturnClientFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED,
+        ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__, "self permission denied"));
+    int32_t result = AudioPolicyManager::GetInstance().GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+    return ReturnStatusOrFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, result, __FUNCTION__,
+        "GetActiveStreamsVolumeInfo failed");
 }
 } // namespace AudioStandard
 } // namespace OHOS

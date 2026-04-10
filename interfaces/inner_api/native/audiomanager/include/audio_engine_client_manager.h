@@ -59,11 +59,11 @@ private:
             const std::shared_ptr<AudioInputPipeInfo> &changedPipeInfo) override;
 
         // Self funcs
-        bool AddOutputPipeChangeCallback(std::shared_ptr<AudioOutputPipeCallback> &callback);
-        bool RemoveOutputPipeChangeCallback(std::shared_ptr<AudioOutputPipeCallback> &callback);
+        int32_t AddOutputPipeChangeCallback(std::shared_ptr<AudioOutputPipeCallback> &callback, bool &needUpdate);
+        int32_t RemoveOutputPipeChangeCallback(std::shared_ptr<AudioOutputPipeCallback> &callback, bool &needUpdate);
         bool IsOutputPipeChangeEnable();
-        bool AddInputPipeChangeCallback(std::shared_ptr<AudioInputPipeCallback> &callback);
-        bool RemoveInputPipeChangeCallback(std::shared_ptr<AudioInputPipeCallback> &callback);
+        int32_t AddInputPipeChangeCallback(std::shared_ptr<AudioInputPipeCallback> &callback, bool &needUpdate);
+        int32_t RemoveInputPipeChangeCallback(std::shared_ptr<AudioInputPipeCallback> &callback, bool &needUpdate);
         bool IsInputPipeChangeEnable();
 
     private:

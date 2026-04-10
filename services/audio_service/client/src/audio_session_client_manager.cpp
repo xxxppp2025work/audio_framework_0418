@@ -22,6 +22,7 @@
 #include "audio_service_log.h"
 #include "audio_policy_manager.h"
 #include "audio_session_info.h"
+#include "client_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -36,7 +37,8 @@ int32_t AudioSessionClientManager::ActivateAudioSession(const AudioSessionStrate
 {
     AUDIO_INFO_LOG("Activate audio session with strategy: %{public}d", static_cast<int32_t>(strategy.concurrencyMode));
     int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioSession(strategy);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ActivateAudioSession failed, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ActivateAudioSession failed"), "ActivateAudioSession failed, ret:%{public}d", ret);
 
     std::lock_guard<std::mutex> lock(setDefaultOutputDeviceMutex_);
     if (setDefaultOutputDevice_) {
@@ -54,7 +56,8 @@ int32_t AudioSessionClientManager::DeactivateAudioSession()
 {
     AUDIO_INFO_LOG("in");
     int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioSession();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL,
+        ret, __FUNCTION__, "DeactivateAudioSession failed"), "failed, ret:%{public}d", ret);
 
     restoreParams_.OnAudioSessionDeactive();
     return ret;
@@ -75,11 +78,12 @@ int32_t AudioSessionClientManager::SetAudioSessionCallback(
     const std::shared_ptr<AudioSessionCallback> &audioSessionCallback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(audioSessionCallback != nullptr, ERR_INVALID_PARAM, "audioSessionCallback is null");
+    CHECK_AND_RETURN_RET(audioSessionCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "audioSessionCallback is null"));
 
     int32_t result = AudioPolicyManager::GetInstance().SetAudioSessionCallback(audioSessionCallback);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "SetAudioSessionCallback result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        result, __FUNCTION__, "SetAudioSessionCallback failed"));
     return result;
 }
 
@@ -87,8 +91,8 @@ int32_t AudioSessionClientManager::UnsetAudioSessionCallback()
 {
     AUDIO_INFO_LOG("Unset all audio session callbacks");
     int32_t result = AudioPolicyManager::GetInstance().UnsetAudioSessionCallback();
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "UnsetAudioSessionCallback(all) result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        result, __FUNCTION__, "UnsetAudioSessionCallback(all) failed"));
     return result;
 }
 
@@ -96,11 +100,12 @@ int32_t AudioSessionClientManager::UnsetAudioSessionCallback(
     const std::shared_ptr<AudioSessionCallback> &audioSessionCallback)
 {
     AUDIO_INFO_LOG("Unset one audio session callback");
-    CHECK_AND_RETURN_RET_LOG(audioSessionCallback != nullptr, ERR_INVALID_PARAM, "audioSessionCallback is null");
+    CHECK_AND_RETURN_RET(audioSessionCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "audioSessionCallback is null"));
 
     int32_t result = AudioPolicyManager::GetInstance().UnsetAudioSessionCallback(audioSessionCallback);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "UnsetAudioSessionCallback result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        result, __FUNCTION__, "UnsetAudioSessionCallback failed"));
     return result;
 }
 
@@ -109,7 +114,9 @@ int32_t AudioSessionClientManager::SetAudioSessionScene(const AudioSessionScene 
     AUDIO_INFO_LOG("Set audio session scene: %{public}d", static_cast<int32_t>(audioSessionScene));
 
     int32_t result = AudioPolicyManager::GetInstance().SetAudioSessionScene(audioSessionScene);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "SetAudioSessionScene failed, result:%{public}d", result);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        result, __FUNCTION__, "SetAudioSessionScene failed"), "SetAudioSessionScene failed, result:%{public}d",
+        result);
 
     RegisterAudioPolicyServerDiedCb();
     restoreParams_.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE,
@@ -127,7 +134,12 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioSessionClientManager::G
 
 int32_t AudioSessionClientManager::SelectInputDevice(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor)
 {
-    return AudioPolicyManager::GetInstance().SelectInputDevice(audioDeviceDescriptor);
+    CHECK_AND_RETURN_RET(audioDeviceDescriptor != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "audioDeviceDescriptor is null"));
+    int32_t ret = AudioPolicyManager::GetInstance().SelectInputDevice(audioDeviceDescriptor);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SelectInputDevice failed"));
+    return ret;
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioSessionClientManager::GetSelectedInputDevice()
@@ -137,13 +149,19 @@ std::shared_ptr<AudioDeviceDescriptor> AudioSessionClientManager::GetSelectedInp
 
 int32_t AudioSessionClientManager::ClearSelectedInputDevice()
 {
-    return AudioPolicyManager::GetInstance().ClearSelectedInputDevice();
+    int32_t ret = AudioPolicyManager::GetInstance().ClearSelectedInputDevice();
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ClearSelectedInputDevice failed"));
+    return ret;
 }
 
 int32_t AudioSessionClientManager::PreferBluetoothAndNearlinkRecord(
     BluetoothAndNearlinkPreferredRecordCategory category)
 {
-    return AudioPolicyManager::GetInstance().PreferBluetoothAndNearlinkRecord(category);
+    int32_t ret = AudioPolicyManager::GetInstance().PreferBluetoothAndNearlinkRecord(category);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "PreferBluetoothAndNearlinkRecord failed"));
+    return ret;
 }
 
 BluetoothAndNearlinkPreferredRecordCategory AudioSessionClientManager::GetPreferBluetoothAndNearlinkRecord()
@@ -155,11 +173,12 @@ int32_t AudioSessionClientManager::SetAudioSessionStateChangeCallback(
     const std::shared_ptr<AudioSessionStateChangedCallback> &stateChangedCallback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(stateChangedCallback != nullptr, ERR_INVALID_PARAM, "stateChangedCallback is null");
+    CHECK_AND_RETURN_RET(stateChangedCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "stateChangedCallback is null"));
 
     int32_t result = AudioPolicyManager::GetInstance().SetAudioSessionStateChangeCallback(stateChangedCallback);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "SetAudioSessionStateChangeCallback result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        result, __FUNCTION__, "SetAudioSessionStateChangeCallback failed"));
     return result;
 }
 
@@ -167,8 +186,8 @@ int32_t AudioSessionClientManager::UnsetAudioSessionStateChangeCallback()
 {
     AUDIO_INFO_LOG("Unset all audio session state callbacks");
     int32_t result = AudioPolicyManager::GetInstance().UnsetAudioSessionStateChangeCallback();
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "UnsetAudioSessionStateChangeCallback(all) result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        result, __FUNCTION__, "UnsetAudioSessionStateChangeCallback(all) failed"));
     return result;
 }
 
@@ -176,25 +195,30 @@ int32_t AudioSessionClientManager::UnsetAudioSessionStateChangeCallback(
     const std::shared_ptr<AudioSessionStateChangedCallback> &stateChangedCallback)
 {
     AUDIO_INFO_LOG("Unset one audio session state callback");
-    CHECK_AND_RETURN_RET_LOG(stateChangedCallback != nullptr, ERR_INVALID_PARAM, "stateChangedCallback is null");
+    CHECK_AND_RETURN_RET(stateChangedCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "stateChangedCallback is null"));
 
     int32_t result = AudioPolicyManager::GetInstance().UnsetAudioSessionStateChangeCallback(stateChangedCallback);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
-        "UnsetAudioSessionStateChangeCallback result:%{public}d", result);
+    CHECK_AND_RETURN_RET(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        result, __FUNCTION__, "UnsetAudioSessionStateChangeCallback failed"));
     return result;
 }
 
 int32_t AudioSessionClientManager::GetDefaultOutputDevice(DeviceType &deviceType)
 {
     AUDIO_INFO_LOG("GetDefaultOutputDevice");
-    return AudioPolicyManager::GetInstance().GetDefaultOutputDevice(deviceType);
+    int32_t ret = AudioPolicyManager::GetInstance().GetDefaultOutputDevice(deviceType);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        ret, __FUNCTION__, "GetDefaultOutputDevice failed"));
+    return ret;
 }
 
 int32_t AudioSessionClientManager::SetDefaultOutputDevice(DeviceType deviceType)
 {
     AUDIO_INFO_LOG("SetDefaultOutputDevice with deviceType: %{public}d", static_cast<int32_t>(deviceType));
     int32_t ret = AudioPolicyManager::GetInstance().SetDefaultOutputDevice(deviceType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetDefaultOutputDevice failed ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetDefaultOutputDevice failed"), "SetDefaultOutputDevice failed ret:%{public}d", ret);
 
     AUDIO_INFO_LOG("SetDefaultOutputDevice successful.");
     std::lock_guard<std::mutex> lock(setDefaultOutputDeviceMutex_);
@@ -209,7 +233,8 @@ int32_t AudioSessionClientManager::SetMediaOutputDevice(DeviceType deviceType)
 {
     AUDIO_INFO_LOG("SetMediaOutputDevice with deviceType: %{public}d", static_cast<int32_t>(deviceType));
     int32_t ret = AudioPolicyManager::GetInstance().SetMediaOutputDevice(deviceType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetMediaOutputDevice failed ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetMediaOutputDevice failed"), "SetMediaOutputDevice failed ret:%{public}d", ret);
 
     std::lock_guard<std::mutex> lock(setMediaOutputDeviceMutex_);
     setMediaOutputDevice_ = true;
@@ -223,10 +248,12 @@ int32_t AudioSessionClientManager::SetAudioSessionCurrentDeviceChangeCallback(
     const std::shared_ptr<AudioSessionCurrentDeviceChangedCallback> &deviceChangedCallback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(deviceChangedCallback != nullptr, ERR_INVALID_PARAM, "deviceChangedCallback is nullptr");
+    CHECK_AND_RETURN_RET(deviceChangedCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "deviceChangedCallback is nullptr"));
 
     int32_t ret = AudioPolicyManager::GetInstance().SetAudioSessionCurrentDeviceChangeCallback(deviceChangedCallback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetAudioSessionCurrentDeviceChangeCallback failed"),
         "SetAudioSessionCurrentDeviceChangeCallback ret:%{public}d", ret);
     return ret;
 }
@@ -235,11 +262,13 @@ int32_t AudioSessionClientManager::SetAudioSessionCurrentInputDeviceChangeCallba
     const std::shared_ptr<AudioSessionCurrentInputDeviceChangedCallback> &deviceChangedCallback)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(deviceChangedCallback != nullptr, ERR_INVALID_PARAM, "deviceChangedCallback is nullptr");
+    CHECK_AND_RETURN_RET(deviceChangedCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "deviceChangedCallback is nullptr"));
 
     int32_t ret =
         AudioPolicyManager::GetInstance().SetAudioSessionCurrentInputDeviceChangeCallback(deviceChangedCallback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+        ret, __FUNCTION__, "SetAudioSessionCurrentInputDeviceChangeCallback failed"),
         "SetAudioSessionCurrentInputDeviceChangeCallback ret:%{public}d", ret);
     return ret;
 }
@@ -248,7 +277,8 @@ int32_t AudioSessionClientManager::UnsetAudioSessionCurrentDeviceChangeCallback(
 {
     AUDIO_INFO_LOG("Unset all audio session device callbacks");
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioSessionCurrentDeviceChangeCallback();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioSessionCurrentDeviceChangeCallback(all) failed"),
         "UnsetAudioSessionCurrentDeviceChangeCallback(all) ret:%{public}d", ret);
     return ret;
 }
@@ -257,10 +287,13 @@ int32_t AudioSessionClientManager::UnsetAudioSessionCurrentDeviceChangeCallback(
     const std::shared_ptr<AudioSessionCurrentDeviceChangedCallback> &deviceChangedCallback)
 {
     AUDIO_INFO_LOG("Unset one audio session device callback");
-    CHECK_AND_RETURN_RET_LOG(deviceChangedCallback != nullptr, ERR_INVALID_PARAM, "deviceChangedCallback is nullptr");
+    CHECK_AND_RETURN_RET(deviceChangedCallback != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL,
+        ERR_INVALID_PARAM, __FUNCTION__, "deviceChangedCallback is nullptr"));
 
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioSessionCurrentDeviceChangeCallback(deviceChangedCallback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "UnsetAudioSessionCurrentDeviceChangeCallback ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioSessionCurrentDeviceChangeCallback failed"),
+        "UnsetAudioSessionCurrentDeviceChangeCallback ret:%{public}d", ret);
     return ret;
 }
 
@@ -269,7 +302,8 @@ int32_t AudioSessionClientManager::UnsetAudioSessionCurrentInputDeviceChangeCall
 {
     AUDIO_INFO_LOG("AudioSessionClientManager::UnsetAudioSessionCurrentInputDeviceChangeCallback");
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioSessionCurrentInputDeviceChangeCallback(callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL,
+        ret, __FUNCTION__, "UnsetAudioSessionCurrentInputDeviceChangeCallback failed"),
         "UnsetAudioSessionCurrentInputDeviceChangeCallback ret:%{public}d", ret);
     return ret;
 }
@@ -279,7 +313,8 @@ int32_t AudioSessionClientManager::EnableMuteSuggestionWhenMixWithOthers(bool en
     AUDIO_INFO_LOG("enable mute suggestion when mix with others, enable:%{public}d", enable);
 
     int32_t result = AudioPolicyManager::GetInstance().EnableMuteSuggestionWhenMixWithOthers(enable);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        result, __FUNCTION__, "EnableMuteSuggestionWhenMixWithOthers failed"),
         "EnableMuteSuggestionWhenMixWithOthers failed, result:%{public}d", result);
 
     restoreParams_.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION,
@@ -290,7 +325,10 @@ int32_t AudioSessionClientManager::EnableMuteSuggestionWhenMixWithOthers(bool en
 int32_t AudioSessionClientManager::SetCapturerMuteHint(bool mute)
 {
     AUDIO_INFO_LOG("set capturer mute hint, mute:%{public}d", mute);
-    return AudioPolicyManager::GetInstance().SetAudioSessionCapturerMuteHint(mute);
+    int32_t ret = AudioPolicyManager::GetInstance().SetAudioSessionCapturerMuteHint(mute);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "SetCapturerMuteHint failed"));
+    return ret;
 }
 
 void AudioSessionClientManager::RegisterAudioPolicyServerDiedCb()
@@ -331,7 +369,8 @@ void AudioSessionClientManager::OnAudioSessionStateChanged(const AudioSessionSta
 int32_t AudioSessionClientManager::SetAudioSessionBehavior(const uint32_t behavior)
 {
     int32_t result = AudioPolicyManager::GetInstance().SetAudioSessionBehavior(behavior);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        result, __FUNCTION__, "SetAudioSessionBehavior failed"),
         "SetAudioSessionBehavior failed, result:%{public}d", result);
 
     RegisterAudioPolicyServerDiedCb();
@@ -350,7 +389,9 @@ bool AudioSessionClientManager::Restore()
         if (setDefaultOutputDevice_) {
             AUDIO_INFO_LOG("restore need SetDefaultOutputDevice");
             auto ret = AudioPolicyManager::GetInstance().SetDefaultOutputDevice(setDeviceType_);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "SetDefaultOutputDevice failed, ret:%{public}d", ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore SetDefaultOutputDevice failed"),
+                "SetDefaultOutputDevice failed, ret:%{public}d", ret);
         }
     }
     
@@ -359,7 +400,9 @@ bool AudioSessionClientManager::Restore()
         if (setMediaOutputDevice_) {
             AUDIO_INFO_LOG("restore need SetMediaOutputDevice");
             auto ret = AudioPolicyManager::GetInstance().SetMediaOutputDevice(setMediaDeviceType_);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "SetMediaOutputDevice failed, ret:%{public}d", ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore SetMediaOutputDevice failed"),
+                "SetMediaOutputDevice failed, ret:%{public}d", ret);
         }
     }
 
@@ -501,27 +544,33 @@ bool AudioSessionRestoreParams::RestoreParams()
             AudioSessionStrategy strategy;
             strategy.concurrencyMode = static_cast<AudioConcurrencyMode>((*it)->optValue);
             ret = AudioPolicyManager::GetInstance().ActivateAudioSession(strategy);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore Activate params failed, ret:%{public}d", ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_START_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore Activate params failed"),
+                "Restore Activate params failed, ret:%{public}d", ret);
         }
 
         if ((*it)->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE) {
             AudioSessionScene audioSessionScene = static_cast<AudioSessionScene>((*it)->optValue);
             ret = AudioPolicyManager::GetInstance().SetAudioSessionScene(audioSessionScene);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore DeviceType params failed, ret:%{public}d", ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore SetAudioSessionScene failed"),
+                "Restore DeviceType params failed, ret:%{public}d", ret);
         }
 
         if ((*it)->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION) {
             bool enable = static_cast<bool>((*it)->optValue);
             ret = AudioPolicyManager::GetInstance().EnableMuteSuggestionWhenMixWithOthers(enable);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore MuteSuggestion params failed, ret:%{public}d",
-                ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore MuteSuggestion params failed"),
+                "Restore MuteSuggestion params failed, ret:%{public}d", ret);
         }
 
         if ((*it)->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_BEHAVIOR) {
             uint32_t behavior = static_cast<uint32_t>((*it)->optValue);
             ret = AudioPolicyManager::GetInstance().SetAudioSessionBehavior(behavior);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore Behavior params failed, ret:%{public}d",
-                ret);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ReturnClientFaultBool(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+                ret, __FUNCTION__, "Restore AudioSessionBehavior failed"),
+                "Restore Behavior params failed, ret:%{public}d", ret);
         }
     }
 

@@ -27,6 +27,7 @@
 #include "audio_workgroup_callback_stub.h"
 #include "audio_service_proxy.h"
 #include "audio_workgroup_client_manager.h"
+#include "client_fault_reporter.h"
 
 using namespace OHOS::RME;
 
@@ -87,12 +88,14 @@ void WorkgroupPrioRecorder::RecordThreadPrio(int32_t tokenId)
 int32_t WorkgroupPrioRecorder::RestoreGroupPrio(bool isByPermission)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
 
     std::lock_guard<std::mutex> lock(workgroupThreadsMutex_);
     if (gasp->RestoreAudioWorkgroupPrio(threads_) != AUDIO_OK) {
         AUDIO_ERR_LOG("[WorkgroupInClient] restore prio for workgroupId:%{public}d failed", GetGrpId());
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, AUDIO_ERR, __FUNCTION__,
+            "restore prio failed");
     }
 
     if (!isByPermission) {
@@ -106,7 +109,8 @@ int32_t WorkgroupPrioRecorder::RestoreGroupPrio(bool isByPermission)
 int32_t WorkgroupPrioRecorder::RestoreThreadPrio(int32_t tokenId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
     std::lock_guard<std::mutex> lock(workgroupThreadsMutex_);
     auto it = threads_.find(tokenId);
     if (it != threads_.end()) {
@@ -115,7 +119,8 @@ int32_t WorkgroupPrioRecorder::RestoreThreadPrio(int32_t tokenId)
         if (ipcRet != SUCCESS) {
             AUDIO_ERR_LOG("[WorkgroupInClient] change prio for tokenId:%{public}d failed, ret:%{public}d",
                 tokenId, ipcRet);
-            return AUDIO_ERR;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, AUDIO_ERR,
+                __FUNCTION__, "restore thread prio failed");
         } else {
             threads_.erase(tokenId);
         }
@@ -145,18 +150,21 @@ int32_t WorkgroupPrioRecorderManager::ExecuteAudioWorkgroupPrioImprove(int32_t w
     std::shared_ptr<WorkgroupPrioRecorder> recorder = GetRecorderByGrpId(workgroupId);
     if (!recorder) {
         AUDIO_ERR_LOG("[WorkgroupInClient] GetRecorderByGrpId workgroupId:%{public}d failed", workgroupId);
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, AUDIO_ERR, __FUNCTION__,
+            "GetRecorderByGrpId failed");
     }
 
     restoreByPermission = recorder->GetRestoreByPermission();
     if (needUpdatePrio || restoreByPermission) {
         const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-        CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+        CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+            AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
         int32_t ipcRet = gasp->ImproveAudioWorkgroupPrio(threads);
         if (ipcRet != SUCCESS) {
             AUDIO_ERR_LOG("[WorkgroupInClient] change prio for grp:%{public}d failed, ret:%{public}d",
                 workgroupId, ipcRet);
-            return AUDIO_ERR;
+            return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, AUDIO_ERR,
+                __FUNCTION__, "ImproveAudioWorkgroupPrio failed");
         }
         needUpdatePrio = false;
         recorder->SetRestoreByPermission(false);
@@ -171,28 +179,32 @@ int32_t WorkgroupPrioRecorderManager::CreateAudioWorkgroup()
     sptr<AudioWorkgroupCallbackImpl> workgroup = new(std::nothrow) AudioWorkgroupCallbackImpl();
     if (workgroup == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient] workgroup is null");
-        return ERROR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, AUDIO_ERR,
+            __FUNCTION__, "workgroup is null");
     }
 
     auto callback = std::make_shared<AudioWorkgroupChangeCallbackImpl>();
     if (callback == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient]workgroupChangeCallback_ Allocation Failed");
-        return ERROR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, AUDIO_ERR,
+            __FUNCTION__, "workgroupChangeCallback allocation failed");
     }
     workgroup->AddWorkgroupChangeCallback(callback);
 
     sptr<IRemoteObject> object = workgroup->AsObject();
     if (object == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient] object is null");
-        return ERROR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, AUDIO_ERR,
+            __FUNCTION__, "object is null");
     }
 
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
     int32_t workgroupId = 0;
     int32_t res = gasp->CreateAudioWorkgroup(object, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS && workgroupId >= 0, AUDIO_ERR,
-        "CreateAudioWorkgroup failed, res:%{public}d workgroupId:%{public}d", res, workgroupId);
+    CHECK_AND_RETURN_RET(res == SUCCESS && workgroupId >= 0, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CREATE_RESULT_INVALID, AUDIO_ERR, __FUNCTION__, "CreateAudioWorkgroup failed"));
 
     std::lock_guard<std::mutex> recorderLock(workgroupPrioRecorderMutex_);
     workgroupPrioRecorderMap_.emplace(workgroupId, std::make_shared<WorkgroupPrioRecorder>(workgroupId));
@@ -202,7 +214,8 @@ int32_t WorkgroupPrioRecorderManager::CreateAudioWorkgroup()
 int32_t WorkgroupPrioRecorderManager::ReleaseAudioWorkgroup(int32_t workgroupId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
     int32_t ret = gasp->ReleaseAudioWorkgroup(workgroupId);
 
     std::shared_ptr<WorkgroupPrioRecorder> recorder = GetRecorderByGrpId(workgroupId);
@@ -221,26 +234,33 @@ int32_t WorkgroupPrioRecorderManager::ReleaseAudioWorkgroup(int32_t workgroupId)
     if (startGroupPermissionMap_[pid].size() == 0) {
         startGroupPermissionMap_.erase(pid);
     }
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL,
+        ret, __FUNCTION__, "ReleaseAudioWorkgroup failed"));
     return ret;
 }
 
 int32_t WorkgroupPrioRecorderManager::AddThreadToGroup(int32_t workgroupId, int32_t tokenId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
 
     std::shared_ptr<WorkgroupPrioRecorder> recorder = GetRecorderByGrpId(workgroupId);
     if (recorder != nullptr) {
         recorder->RecordThreadPrio(tokenId);
     }
 
-    return gasp->AddThreadToGroup(workgroupId, tokenId);
+    int32_t ret = gasp->AddThreadToGroup(workgroupId, tokenId);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "AddThreadToGroup failed"));
+    return ret;
 }
 
 int32_t WorkgroupPrioRecorderManager::RemoveThreadFromGroup(int32_t workgroupId, int32_t tokenId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
+    CHECK_AND_RETURN_RET(gasp != nullptr, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__, "Audio service unavailable."));
 
     std::shared_ptr<WorkgroupPrioRecorder> recorder = GetRecorderByGrpId(workgroupId);
     if (recorder != nullptr) {
@@ -249,7 +269,10 @@ int32_t WorkgroupPrioRecorderManager::RemoveThreadFromGroup(int32_t workgroupId,
         }
     }
 
-    return gasp->RemoveThreadFromGroup(workgroupId, tokenId);
+    int32_t ret = gasp->RemoveThreadFromGroup(workgroupId, tokenId);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnClientFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        ret, __FUNCTION__, "RemoveThreadFromGroup failed"));
+    return ret;
 }
 
 int32_t WorkgroupPrioRecorderManager::StartGroup(int32_t workgroupId, uint64_t startTime, uint64_t deadlineTime,
@@ -257,25 +280,30 @@ int32_t WorkgroupPrioRecorderManager::StartGroup(int32_t workgroupId, uint64_t s
 {
     if (!IsValidToStartGroup(workgroupId)) {
         StopGroup(workgroupId);
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_START_PERMISSION_DENIED, AUDIO_ERR,
+            __FUNCTION__, "start workgroup not allowed");
     }
 
     Trace trace("[WorkgroupInClient] StartGroup workgroupId:" + std::to_string(workgroupId) +
         " startTime:" + std::to_string(startTime) + " deadlineTime:" + std::to_string(deadlineTime));
-    CHECK_AND_RETURN_RET_LOG(deadlineTime > startTime, ERR_INVALID_PARAM, "Invalid Audio Deadline params");
+    CHECK_AND_RETURN_RET(deadlineTime > startTime, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_START_INVALID_PARAM, AUDIO_ERR, __FUNCTION__, "Invalid Audio Deadline params"));
     int32_t audioDeadlineRate = static_cast<int32_t>(MS_PER_SECOND / (deadlineTime - startTime));
-    CHECK_AND_RETURN_RET_LOG(audioDeadlineRate >= AUDIO_DEADLINE_PARAM_MIN &&
-        audioDeadlineRate <= AUDIO_DEADLINE_PARAM_MAX, ERR_INVALID_PARAM, "Invalid Audio Deadline Rate");
+    CHECK_AND_RETURN_RET(audioDeadlineRate >= AUDIO_DEADLINE_PARAM_MIN &&
+        audioDeadlineRate <= AUDIO_DEADLINE_PARAM_MAX, ReportClientFaultAndReturnLegacy(
+        AudioFaultCode::CTRL_START_INVALID_PARAM, AUDIO_ERR, __FUNCTION__, "Invalid Audio Deadline Rate"));
     RME::SetFrameRateAndPrioType(workgroupId, audioDeadlineRate, 0);
 
     if (ExecuteAudioWorkgroupPrioImprove(workgroupId, threads, needUpdatePrio) != AUDIO_OK) {
         AUDIO_ERR_LOG("[WorkgroupInClient] execute audioworkgroup prio improve failed");
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_START_EXECUTE_FAIL, AUDIO_ERR,
+            __FUNCTION__, "execute audioworkgroup prio improve failed");
     }
 
     if (RME::BeginFrameFreq(deadlineTime - startTime) != 0) {
         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline BeginFrame failed");
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_START_EXECUTE_FAIL, AUDIO_ERR,
+            __FUNCTION__, "Audio Deadline BeginFrame failed");
     }
     return AUDIO_OK;
 }
@@ -284,7 +312,8 @@ int32_t WorkgroupPrioRecorderManager::StopGroup(int32_t workgroupId)
 {
     if (EndFrameFreq(0) != 0) {
         AUDIO_ERR_LOG("[WorkgroupInClient] Audio Deadline EndFrame failed");
-        return AUDIO_ERR;
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, AUDIO_ERR,
+            __FUNCTION__, "Audio Deadline EndFrame failed");
     }
     return AUDIO_OK;
 }
@@ -329,6 +358,8 @@ bool WorkgroupPrioRecorderManager::IsValidToStartGroup(int32_t workgroupId)
     std::lock_guard<std::mutex> lock(startGroupPermissionMapMutex_);
     auto outerIt = startGroupPermissionMap_.find(pid);
     if (outerIt == startGroupPermissionMap_.end()) {
+        ReportClientFault(AudioFaultCode::CTRL_START_PERMISSION_DENIED, AUDIO_ERR, __FUNCTION__,
+            "no workgroup permission recorded");
         return false;
     }
     const auto& innerMap = outerIt->second;
@@ -337,6 +368,8 @@ bool WorkgroupPrioRecorderManager::IsValidToStartGroup(int32_t workgroupId)
             return true;
         }
     }
+    ReportClientFault(AudioFaultCode::CTRL_START_PERMISSION_DENIED, AUDIO_ERR, __FUNCTION__,
+        "all workgroup permissions are denied");
     return false;
 }
 } // namespace AudioStandard

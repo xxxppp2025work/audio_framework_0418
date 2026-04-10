@@ -917,7 +917,7 @@ private:
     virtual int32_t StopImpl() const { return 0; }
     virtual int32_t ReleaseImpl() { return 0; }
     static void SendCapturerCreateError(const SourceType &sourceType,
-        const int32_t &errorCode);
+        const int32_t &errorCode, uint32_t faultCode);
 };
 }  // namespace AudioStandard
 }  // namespace OHOS
