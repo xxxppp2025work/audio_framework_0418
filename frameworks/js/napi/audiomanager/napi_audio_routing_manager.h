@@ -94,6 +94,8 @@ private:
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void RegisterPreferredInputDeviceChangeCallback(napi_env env, size_t argc, napi_value *args,
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
+    static void RegisterPreferredInputDeviceChangeByFilterCallback(napi_env env, size_t argc, napi_value *args,
+        const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void RegisterAvaiableDeviceChangeCallback(napi_env env, size_t argc, napi_value *args,
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void UnregisterDeviceChangeCallback(napi_env env, napi_value callback,
