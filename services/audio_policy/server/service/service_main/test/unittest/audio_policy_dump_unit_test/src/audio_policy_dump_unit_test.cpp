@@ -220,7 +220,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_010, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(AudioRingerMode::RINGER_MODE_SILENT);
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
     EXPECT_TRUE(dumpString.size() > 0);
@@ -238,7 +238,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_011, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(AudioRingerMode::RINGER_MODE_VIBRATE);
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
     EXPECT_TRUE(dumpString.size() > 0);
@@ -256,7 +256,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_012, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(static_cast<AudioRingerMode>(-1));
 
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
@@ -446,7 +446,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_021, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 0;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -470,7 +470,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_022, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 1;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -494,7 +494,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_023, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 2;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -518,7 +518,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_024, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 0;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));
@@ -543,7 +543,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_025, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 1;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));
@@ -587,7 +587,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_027, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 2;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));
@@ -723,6 +723,163 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_035, TestSize.Level4)
     ringerMode = static_cast<AudioRingerMode>(3);
     ret = audioPolicyDump.GetRingerModeType(ringerMode);
     EXPECT_NE(0, ret.size());
+}
+
+/**
+ * @tc.name  : Test RecordBootStateTime.
+ * @tc.number: AudioPolicyDumpUnitTest_036
+ * @tc.desc  : Test RecordBootStateTime AudioPolicyServerBootState
+ */
+HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_036, TestSize.Level4)
+{
+    auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
+    ASSERT_NE(audioPolicyDumpTest, nullptr);
+
+    // Call each state to cover branches
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::BEGIN, 100);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.begin, 100);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_LIBXML2, 200);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadLibxml2, 200);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG, 300);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadAudioPolicyConfig, 300);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_VOLUME_CONFIG, 400);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadAudioVolumeConfig, 400);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_POLICY_CONFIG, 500);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadPolicyConfig, 500);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_EFFECT_CONFIG, 600);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadAudioEffectConfig, 600);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_GLOBAL_CONFIG, 700);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadAudioPolicyGlobalConfig, 700);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_TONE_DTMF_CONFIG, 800);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.loadAudioToneDtmfConfig, 800);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::LISTENING_DEVICE_STATUS, 900);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.listeningDeviceStatus, 900);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::PUBLISH_AVAILABLE, 1000);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.publishAvailable, 1000);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::REGISTER_ACCESS_TOKEN_CB, 1100);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.registerAccessTokenCb, 1100);
+}
+
+/**
+ * @tc.name  : Test RecordBootStateTime.
+ * @tc.number: AudioPolicyDumpUnitTest_037
+ * @tc.desc  : Test RecordBootStateTime AudioPolicyServerBootState
+ */
+HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_037, TestSize.Level4)
+{
+    auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
+    ASSERT_NE(audioPolicyDumpTest, nullptr);
+
+    // Call each state to cover branches
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::REGISTER_VOLUME_KEY_EVENT, 1200);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.registerVolumeKeyEvent, 1200);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::INIT_VOLUME_DATABASE, 1300);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.initVolumeDatabase, 1300);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::INIT_DATABASE, 1400);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.initDatabase, 1400);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::GET_SCREEN_STATUS, 1450);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.getScreenStatus, 1450);
+
+    audioPolicyDumpTest->RecordBootStateTime(AudioPolicyServerBootState::END, 1500);
+    EXPECT_EQ(audioPolicyDumpTest->policyBootInfo_.end, 1500);
+}
+
+/**
+ * @tc.name  : Test RecordBootStateTime.
+ * @tc.number: AudioPolicyDumpUnitTest_038
+ * @tc.desc  : Test RecordBootStateTime BootAnimationState
+ */
+HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_038, TestSize.Level4)
+{
+    auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
+    ASSERT_NE(audioPolicyDumpTest, nullptr);
+
+    int32_t uid = 1003; // BOOT_ANIMATION_UID / BOOT_ANIMATION_UID
+
+    // Branch coverage for BootAnimationState
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::CREATE_RENDERER_BEGIN, uid, 100);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.createRendererBegin, 100);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::CHECK_POLICY_SERVICE_AVAILABLE, uid, 200);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.checkPolicyServiceAvailable, 200);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::GET_BUNDLE_NAME, uid, 300);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.getBundleName, 300);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::VERIFY_PERMISSION_IN_CREATE, uid, 400);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.verifyPermissionInCreate, 400);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::PREPARE_AUDIO_STREAM, uid, 500);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.prepareAudioStream, 500);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::WAIT_FOR_SERVICE_READY, uid, 600);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.waitForServiceReady, 600);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::INIT_AUDIO_STREAM, uid, 700);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.initAudioStream, 700);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::CREATE_FROM_LOCAL, uid, 800);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.createFromLocal, 800);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::SET_AUDIO_STREAM_INFO, uid, 900);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.setAudioStreamInfo, 900);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::CREATE_RENDERER_END, uid, 1000);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.createRendererEnd, 1000);
+}
+
+/**
+ * @tc.name  : Test RecordBootStateTime.
+ * @tc.number: AudioPolicyDumpUnitTest_039
+ * @tc.desc  : Test RecordBootStateTime BootAnimationState
+ */
+HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_039, TestSize.Level4)
+{
+    auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
+    ASSERT_NE(audioPolicyDumpTest, nullptr);
+
+    int32_t uid = 1003; // BOOT_ANIMATION_UID / BOOT_ANIMATION_UID
+
+    // Branch coverage for BootAnimationState
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::START_RENDERER_BEGIN, uid, 1100);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.startRendererBegin, 1100);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::FETCH_OUTPUT_DEVICES, uid, 1200);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.fetchOutputDevices, 1200);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::VERIFY_PERMISSION_IN_START, uid, 1300);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.verifyPermissionInStart, 1300);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::ACTIVATE_AUDIO_INTERRUPT, uid, 1400);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.activateAudioInterrupt, 1400);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::SET_VOLUME_DB, uid, 1500);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.setVolumeDb, 1500);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::PREE_AUDIO_START, uid, 1600);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.preAudioStart, 1600);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::WAIT_FOR_DATA_CONNECTION, uid, 1700);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.waitForDataConnection, 1700);
+
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::START_AUDIO_STREAM, uid, 1800);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.startAudioStream, 1800);
+    
+    audioPolicyDumpTest->RecordBootStateTime(BootAnimationState::START_RENDERER_END, uid, 1900);
+    EXPECT_EQ(audioPolicyDumpTest->bootAnimationInfo_.startRendererEnd, 1900);
 }
 } // namespace AudioStandard
 } // namespace OHOS

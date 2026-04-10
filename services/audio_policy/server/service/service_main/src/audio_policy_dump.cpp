@@ -29,6 +29,7 @@
 #include "media_monitor_manager.h"
 #include "audio_converter_parser.h"
 #include "audio_bundle_manager.h"
+#include "boot_animation_state_info.h"
 
 namespace {
 const std::string CALLER_NAME = "audio_server";
@@ -717,6 +718,221 @@ std::string AudioPolicyDump::GetRingerModeType(AudioRingerMode ringerMode)
             break;
     }
     return audioRingerMode;
+}
+
+void AudioPolicyDump::RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime)
+{
+    int64_t *value = nullptr;
+    switch(state) {
+        case AudioPolicyServerBootState::BEGIN:
+            value = &policyBootInfo_.begin; break;
+        case AudioPolicyServerBootState::LOAD_LIBXML2:
+            value = &policyBootInfo_.loadLibxml2; break;
+        case AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG:
+            value = &policyBootInfo_.loadAudioInterruptPolicyConfig; break;
+        case AudioPolicyServerBootState::LOAD_AUDIO_VOLUME_CONFIG:
+            value = &policyBootInfo_.loadAudioVolumeConfig; break;
+        case AudioPolicyServerBootState::LOAD_POLICY_CONFIG:
+            value = &policyBootInfo_.loadPolicyConfig; break;
+        case AudioPolicyServerBootState::LOAD_AUDIO_EFFECT_CONFIG:
+            value = &policyBootInfo_.loadAudioEffectConfig; break;
+        case AudioPolicyServerBootState::LOAD_AUDIO_POLICY_GLOBAL_CONFIG:
+            value = &policyBootInfo_.loadAudioPolicyGlobalConfig; break;
+        case AudioPolicyServerBootState::LOAD_AUDIO_TONE_DTMF_CONFIG:
+            value = &policyBootInfo_.loadAudioToneDtmfConfig; break;
+        case AudioPolicyServerBootState::LISTENING_DEVICE_STATUS:
+            value = &policyBootInfo_.listeningDeviceStatus; break;
+        case AudioPolicyServerBootState::PUBLISH_AVAILABLE:
+            value = &policyBootInfo_.publishAvailable; break;
+        case AudioPolicyServerBootState::REGISTER_ACCESS_TOKEN_CB:
+            value = &policyBootInfo_.registerAccessTokenCb; break;
+        case AudioPolicyServerBootState::REGISTER_VOLUME_KEY_EVENT:
+            value = &policyBootInfo_.registerVolumeKeyEvent; break;
+        case AudioPolicyServerBootState::INIT_VOLUME_DATABASE:
+            value = &policyBootInfo_.initVolumeDatabase; break;
+        case AudioPolicyServerBootState::INIT_DATABASE:
+            value = &policyBootInfo_.initDatabase; break;
+        case AudioPolicyServerBootState::GET_SCREEN_STATUS:
+            value = &policyBootInfo_.getScreenStatus; break;
+        case AudioPolicyServerBootState::END:
+            value = &policyBootInfo_.end; break;
+        default:
+            AUDIO_ERR_LOG("invalid boot state");
+            return;
+    }
+    CHECK_AND_RETURN(value && *value == 0);
+    *value = curTime;
+}
+
+void AudioPolicyDump::RecordBootAnimationClientStateTime(const BootAnimationInfo &info)
+{
+    bootAnimationInfo_.createRendererBegin = info.createRendererBegin;
+    bootAnimationInfo_.checkPolicyServiceAvailable = info.checkPolicyServiceAvailable;
+    bootAnimationInfo_.getBundleName = info.getBundleName;
+    bootAnimationInfo_.verifyPermissionInCreate = info.verifyPermissionInCreate;
+    bootAnimationInfo_.prepareAudioStream = info.prepareAudioStream;
+    bootAnimationInfo_.initAudioStream = info.initAudioStream;
+    bootAnimationInfo_.setAudioStreamInfo = info.setAudioStreamInfo;
+    bootAnimationInfo_.createRendererEnd = info.createRendererEnd;
+    bootAnimationInfo_.startRendererBegin = info.startRendererBegin;
+    bootAnimationInfo_.startAudioStream = info.startAudioStream;
+    bootAnimationInfo_.startRendererEnd = info.startRendererEnd;
+}
+
+void AudioPolicyDump::RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime)
+{
+    CHECK_AND_RETURN(uid == BOOT_ANIMATION_UID);
+    int64_t *value = nullptr;
+    switch(state) {
+        case BootAnimationState::CREATE_RENDERER_BEGIN:
+            value = &bootAnimationInfo_.createRendererBegin;
+            break;
+        case BootAnimationState::GET_BUNDLE_NAME:
+            value = &bootAnimationInfo_.getBundleName;
+            break;
+        case BootAnimationState::VERIFY_PERMISSION_IN_CREATE:
+            value = &bootAnimationInfo_.verifyPermissionInCreate;
+            break;
+        case BootAnimationState::PREPARE_AUDIO_STREAM:
+            value = &bootAnimationInfo_.prepareAudioStream;
+            break;
+        case BootAnimationState::WAIT_FOR_SERVICE_READY:
+            value = &bootAnimationInfo_.waitForServiceReady;
+            break;
+        case BootAnimationState::INIT_AUDIO_STREAM:
+            value = &bootAnimationInfo_.initAudioStream;
+            break;
+        case BootAnimationState::CREATE_FROM_LOCAL:
+            value = &bootAnimationInfo_.createFromLocal;
+            break;
+        case BootAnimationState::SET_AUDIO_STREAM_INFO:
+            value = &bootAnimationInfo_.setAudioStreamInfo;
+            break;
+        case BootAnimationState::CREATE_RENDERER_END:
+            value = &bootAnimationInfo_.createRendererEnd;
+            break;
+        default:
+            value = RecordBootAnimationStartStateTime(state);
+    }
+    CHECK_AND_RETURN(value && *value == 0);
+    *value = curTime;
+}
+
+int64_t *AudioPolicyDump::RecordBootAnimationStartStateTime(BootAnimationState state)
+{
+    int64_t *value = nullptr;
+    switch(state) {
+        case BootAnimationState::START_RENDERER_BEGIN:
+            value = &bootAnimationInfo_.startRendererBegin;
+            break;
+        case BootAnimationState::FETCH_OUTPUT_DEVICES:
+            value = &bootAnimationInfo_.fetchOutputDevices;
+            break;
+        case BootAnimationState::VERIFY_PERMISSION_IN_START:
+            value = &bootAnimationInfo_.verifyPermissionInStart;
+            break;
+        case BootAnimationState::ACTIVATE_AUDIO_INTERRUPT:
+            value = &bootAnimationInfo_.activateAudioInterrupt;
+            break;
+        case BootAnimationState::SET_VOLUME_DB:
+            value = &bootAnimationInfo_.setVolumeDb;
+            break;
+        case BootAnimationState::PREE_AUDIO_START:
+            value = &bootAnimationInfo_.preAudioStart;
+            break;
+        case BootAnimationState::WAIT_FOR_DATA_CONNECTION:
+            value = &bootAnimationInfo_.waitForDataConnection;
+            break;
+        case BootAnimationState::START_AUDIO_STREAM:
+            value = &bootAnimationInfo_.startAudioStream;
+            break;
+        case BootAnimationState::START_RENDERER_END:
+            value = &bootAnimationInfo_.startRendererEnd;
+            break;
+        default:
+            AUDIO_ERR_LOG("invalid boot animation state: %{public}d", static_cast<int32_t>(state));
+            break;
+    }
+    return value;
+}
+
+void AudioPolicyDump::AudioPolicyBootDump(std::string &dumpString)
+{
+    AppendFormat(dumpString, "==== Audio Policy Server Boot State Timestamp (ms) ====\n");
+    AppendFormat(dumpString, "start audio policy server:\t\t\t %s\n", std::to_string(policyBootInfo_.begin).c_str());
+    AppendFormat(dumpString, "  - load libxml2:\t\t\t\t %s\n", std::to_string(policyBootInfo_.loadLibxml2).c_str());
+    AppendFormat(dumpString, "  - load audio_interrupt_policy_config.xml:\t %s\n",
+        std::to_string(policyBootInfo_.loadAudioInterruptPolicyConfig).c_str());
+    AppendFormat(dumpString, "  - load audio_volume_config.xml:\t\t %s\n",
+        std::to_string(policyBootInfo_.loadAudioVolumeConfig).c_str());
+    AppendFormat(dumpString, "  - load audio_effect_config.xml:\t\t %s\n",
+        std::to_string(policyBootInfo_.loadAudioEffectConfig).c_str());
+    AppendFormat(dumpString, "  - load audio_policy_global_config.xml:\t %s\n",
+        std::to_string(policyBootInfo_.loadAudioPolicyGlobalConfig).c_str());
+    AppendFormat(dumpString, "  - load audio_policy_config.xml:\t\t %s\n",
+        std::to_string(policyBootInfo_.loadPolicyConfig).c_str());
+    AppendFormat(dumpString, "  - load audio_tone_dtmf_config.xml:\t\t %s\n",
+        std::to_string(policyBootInfo_.loadAudioToneDtmfConfig).c_str());
+    AppendFormat(dumpString, "  - listening device status:\t\t\t %s\n",
+        std::to_string(policyBootInfo_.listeningDeviceStatus).c_str());
+    AppendFormat(dumpString, "publish available:\t\t\t\t %s\n",
+        std::to_string(policyBootInfo_.publishAvailable).c_str());
+    AppendFormat(dumpString, "  - register access token callback:\t\t %s\n",
+        std::to_string(policyBootInfo_.registerAccessTokenCb).c_str());
+    AppendFormat(dumpString, "  - register volume key event:\t\t\t %s\n",
+        std::to_string(policyBootInfo_.registerVolumeKeyEvent).c_str());
+    AppendFormat(dumpString, "  - init volume database:\t\t\t %s\n",
+        std::to_string(policyBootInfo_.initVolumeDatabase).c_str());
+    AppendFormat(dumpString, "  - init database:\t\t\t\t %s\n",
+        std::to_string(policyBootInfo_.initDatabase).c_str());
+    AppendFormat(dumpString, "  - get screen status:\t\t\t\t %s\n",
+        std::to_string(policyBootInfo_.getScreenStatus).c_str());
+    AppendFormat(dumpString, "started audio policy server:\t\t\t %s\n\n",
+        std::to_string(policyBootInfo_.end).c_str());
+
+    BootAnimationDump(dumpString);
+}
+
+void AudioPolicyDump::BootAnimationDump(std::string &dumpString)
+{
+    AppendFormat(dumpString, "==== Boot Animation State Timestamp (ms) ====\n");
+    AppendFormat(dumpString, "create renderer begin:\t\t\t\t %s\n",
+std::to_string(bootAnimationInfo_.createRendererBegin).c_str());
+    AppendFormat(dumpString, "  - get bundle name:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.getBundleName).c_str());
+    AppendFormat(dumpString, "  - verify permission in create:\t\t %s\n",
+        std::to_string(bootAnimationInfo_.verifyPermissionInCreate).c_str());
+    AppendFormat(dumpString, "  - wait for service ready:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.waitForServiceReady).c_str());
+    AppendFormat(dumpString, "  - prepare audio stream:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.prepareAudioStream).c_str());
+    AppendFormat(dumpString, "  - init audio stream:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.initAudioStream).c_str());
+    AppendFormat(dumpString, "  - create from local:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.createFromLocal).c_str());
+    AppendFormat(dumpString, "  - set audio stream info:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.setAudioStreamInfo).c_str());
+    AppendFormat(dumpString, "create renderer end:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.createRendererEnd).c_str());
+    AppendFormat(dumpString, "start renderer begin:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.startRendererBegin).c_str());
+    AppendFormat(dumpString, "  - fetch output devices:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.fetchOutputDevices).c_str());
+    AppendFormat(dumpString, "  - verify permission in start:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.verifyPermissionInStart).c_str());
+    AppendFormat(dumpString, "  - activate audio interrupt:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.activateAudioInterrupt).c_str());
+    AppendFormat(dumpString, "  - set volume db:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.setVolumeDb).c_str());
+    AppendFormat(dumpString, "  - pre audio start:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.preAudioStart).c_str());
+    AppendFormat(dumpString, "  - wait for data connection:\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.waitForDataConnection).c_str());
+    AppendFormat(dumpString, "  - start audio stream:\t\t\t\t %s\n",
+        std::to_string(bootAnimationInfo_.startAudioStream).c_str());
+    AppendFormat(dumpString, "start renderer end:\t\t\t\t %s\n\n",
+        std::to_string(bootAnimationInfo_.startRendererEnd).c_str());
+
 }
 }
 }
