@@ -339,4 +339,5 @@ interface IAudioPolicy {
     void SetAudioZoneVolumeConfig([in] String zoneName, [in] List<AudioZoneVolumeConfig> configs);
     void TriggerAudioZoneVolumeSync();
     void SetMediaOutputDevice([in] int deviceType /* deviceType */);
+    void GetCurrentRendererChangeInfosForZone([in] int zoneId, [out] List<sharedptr<AudioRendererChangeInfo>> infos);
 }
