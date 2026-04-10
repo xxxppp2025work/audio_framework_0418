@@ -130,6 +130,7 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
         audioSupportedSceneTypes, processConfig_.rendererInfo.sceneType));
     streamInfo.effectInfo.systemVolumeType = VolumeUtils::GetVolumeTypeFromStreamType(processConfig_.streamType);
     streamInfo.effectInfo.streamUsage = processConfig_.rendererInfo.streamUsage;
+    // 
     streamInfo.sourceType = processConfig_.isInnerCapturer == true ? SOURCE_TYPE_PLAYBACK_CAPTURE : SOURCE_TYPE_INVALID;
     streamInfo.deviceName = deviceName;
     streamInfo.isMoveAble = isMoveAble_;

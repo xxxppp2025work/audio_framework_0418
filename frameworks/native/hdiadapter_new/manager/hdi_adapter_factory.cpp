@@ -108,6 +108,9 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRenderSink(uint32_t r
             sink = CreateRemoteOffloadRenderSink(info);
             break;
 #endif
+        case HDI_ID_TYPE_INTERPHONE:
+            sink = CreateRemoteOffloadRenderSink(info);
+            break;
         default:
             AUDIO_ERR_LOG("invalid type");
             break;

@@ -473,6 +473,9 @@ private:
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
     bool AudioParameterValueCheck(const std::string &key, const std::string &value);
+    bool IsNoDataStream(AudioMode mode, uint32_t routeFlag) const;
+    sptr<IRemoteObject> CreateNoDataStream(const AudioProcessConfig &config, int32_t callingUid,
+         std::shared_ptr<PipeInfoGuard> &pipeInfoGuard);
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;

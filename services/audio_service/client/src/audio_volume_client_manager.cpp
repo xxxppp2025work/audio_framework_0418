@@ -567,6 +567,7 @@ int32_t AudioVolumeClientManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_UNKNOWN:
         case STREAM_USAGE_MUSIC:
         case STREAM_USAGE_VOICE_COMMUNICATION:
+        case STREAM_USAGE_INTERPHONE:
         case STREAM_USAGE_VOICE_ASSISTANT:
         case STREAM_USAGE_ALARM:
         case STREAM_USAGE_VOICE_MESSAGE:
@@ -577,21 +578,19 @@ int32_t AudioVolumeClientManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_GAME:
         case STREAM_USAGE_AUDIOBOOK:
         case STREAM_USAGE_NAVIGATION:
-        case STREAM_USAGE_VIDEO_COMMUNICATION:
-            break;
-        case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
         case STREAM_USAGE_ULTRASONIC:
-#ifdef MULTI_ALARM_LEVEL
-        case STREAM_USAGE_ANNOUNCEMENT:
-        case STREAM_USAGE_EMERGENCY:
-#endif
-            {
-                bool ret = PermissionUtil::VerifySelfPermission();
-                CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
-                break;
-            }
+        case STREAM_USAGE_VOICE_CALL_ASSISTANT:
+        case STREAM_USAGE_VOICE_RINGTONE:
+        case STREAM_USAGE_NOTIFICATION_RINGTONE:
+        case STREAM_USAGE_VOICE_MODEM_COMMUNICATION:
+        case STREAM_USAGE_VIDEO_COMMUNICATION:
+            return MAX_VOLUME;
+        default:
+            return MAX_VOLUME;
+    }
+}
         default:
             AUDIO_ERR_LOG("streamUsage=%{public}d not supported", streamUsage);
             return ERR_NOT_SUPPORTED;
@@ -606,6 +605,7 @@ int32_t AudioVolumeClientManager::GetMinVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_UNKNOWN:
         case STREAM_USAGE_MUSIC:
         case STREAM_USAGE_VOICE_COMMUNICATION:
+        case STREAM_USAGE_INTERPHONE:
         case STREAM_USAGE_VOICE_ASSISTANT:
         case STREAM_USAGE_ALARM:
         case STREAM_USAGE_VOICE_MESSAGE:
@@ -645,6 +645,7 @@ int32_t AudioVolumeClientManager::GetVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_UNKNOWN:
         case STREAM_USAGE_MUSIC:
         case STREAM_USAGE_VOICE_COMMUNICATION:
+        case STREAM_USAGE_INTERPHONE:
         case STREAM_USAGE_VOICE_ASSISTANT:
         case STREAM_USAGE_ALARM:
         case STREAM_USAGE_VOICE_MESSAGE:
@@ -725,6 +726,7 @@ float AudioVolumeClientManager::GetVolumeInDbByStream(StreamUsage streamUsage,
         case STREAM_USAGE_UNKNOWN:
         case STREAM_USAGE_MUSIC:
         case STREAM_USAGE_VOICE_COMMUNICATION:
+        case STREAM_USAGE_INTERPHONE:
         case STREAM_USAGE_VOICE_ASSISTANT:
         case STREAM_USAGE_ALARM:
         case STREAM_USAGE_VOICE_MESSAGE:
