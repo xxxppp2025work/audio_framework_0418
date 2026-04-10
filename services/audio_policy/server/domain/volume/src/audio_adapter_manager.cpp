@@ -87,6 +87,16 @@ const std::unordered_map<DeviceType, std::vector<std::string>> DEVICE_CLASS_MAP 
 } // namespace
 
 // LCOV_EXCL_START
+void AudioAdapterManager::RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime)
+{
+    AudioCoreService::GetCoreService()->RecordBootStateTime(state, curTime);
+}
+
+void AudioAdapterManager::RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime)
+{
+    AudioCoreService::GetCoreService()->RecordBootStateTime(state, uid, curTime);
+}
+
 bool AudioAdapterManager::Init()
 {
     char testMode[10] = {0}; // 10 for system parameter usage
@@ -98,6 +108,7 @@ bool AudioAdapterManager::Init()
 
     std::unique_ptr<AudioVolumeParser> audiovolumeParser = make_unique<AudioVolumeParser>();
     CHECK_AND_RETURN_RET_LOG(audiovolumeParser, false, "audiovolumeParser is null");
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_VOLUME_CONFIG, ClockTime::GetCurMilli());
     auto lret = audiovolumeParser->LoadConfig(streamVolumeInfos_);
     lowerVolumeInfos_ = audiovolumeParser->GetLowerVolumeInfoCfg();
     AudioVolumeUtils::GetInstance().Init();
@@ -196,6 +207,7 @@ void AudioAdapterManager::InitKVStoreInternal()
 
     AUDIO_INFO_LOG("in");
     bool isFirstBoot = false;
+    RecordBootStateTime(AudioPolicyServerBootState::INIT_VOLUME_DATABASE, ClockTime::GetCurMilli());
     volumeDataMaintainer_.RegisterCloned();
     InitAudioPolicyKvStore(isFirstBoot);
 
@@ -408,7 +420,7 @@ void AudioAdapterManager::SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldTyp
         IPCSkeleton::SetCallingIdentity(identity);
         return;
     }
- 
+
     audioServerProxy_->SetAudioParameter(key, value);
     IPCSkeleton::SetCallingIdentity(identity);
     AUDIO_INFO_LOG("update LoudVolume [%{public}s]", value.c_str());
@@ -1348,7 +1360,7 @@ void AudioAdapterManager::UpdateVolumeForStream(std::shared_ptr<AudioStreamDescr
     HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
         "device: %{public}s, sessionId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
         volumeType, desc->GetName().c_str(), targetStream->sessionId_);
-    
+
     volumeDataMaintainer_.SaveVolumeUpdateStateToMap(desc, volumeType, false);
     AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
 }
@@ -1388,6 +1400,7 @@ void AudioAdapterManager::UpdateVolumeForStreams()
             setedVolume.insert(target);
             int32_t volumeLevel = GetStreamVolumeInternal(tempDesc, volumeType);
             SaveSystemVolumeForSwitchDevice(tempDesc, volumeType, volumeLevel);
+            RecordBootStateTime(BootAnimationState::SET_VOLUME_DB, streamDesc->GetRealUid(), ClockTime::GetCurMilli());
             SetVolumeDb(tempDesc, volumeType);
             UpdateVolumeForLowLatency(tempDesc, volumeType);
             HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
@@ -2425,6 +2438,7 @@ bool AudioAdapterManager::InitAudioPolicyKvStore(bool& isFirstBoot)
     std::vector<StoreId> storeIds;
     status = manager.GetAllKvStoreId(appId, storeIds);
 
+    RecordBootStateTime(AudioPolicyServerBootState::INIT_DATABASE, ClockTime::GetCurMilli());
     // open and initialize kvstore instance.
     if (audioPolicyKvStore_ == nullptr && storeIds.size() != static_cast<size_t>(0)) {
         uint32_t retries = 0;
