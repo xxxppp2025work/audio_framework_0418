@@ -560,6 +560,23 @@ int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    // Check interphone capturer conflict with VoIP/Cellular streams
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_INTERPHONE) {
+        if (pipeManager_->IsVoipOrCellularStreamActive()) {
+            AUDIO_ERR_LOG("Cannot create interphone capturer: VoIP or Cellular stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+
+    }
+    // Check VoIP/Cellular capturer conflict with interphone streams
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        if (pipeManager_->IsInterphoneStreamActive() || pipeManager_->IsInterphoneCapturerActive()) {
+            AUDIO_ERR_LOG("Cannot create VoIP/Cellular capturer: Interphone stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+    }
+
     if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
         CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
             "micin/ec capture denied: no system permission");
