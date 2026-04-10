@@ -3309,6 +3309,28 @@ int32_t AudioPolicyServer::GetCurrentRendererChangeInfos(
     return result;
 }
 
+int32_t AudioPolicyServer::GetCurrentRendererChangeInfosForZone(int32_t zoneId,
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos)
+{
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "zoneId %{public}d is invalid", zoneId);
+
+    bool hasBTPermission = PermissionUtil::VerifyBluetoothPermission();
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    int32_t result = AudioZoneService::GetInstance().GetCurrentRendererChangeInfosForZone(
+        zoneId, audioRendererChangeInfos);
+
+    int32_t apiVersion = GetApiTargetVersion();
+    AudioDeviceDescriptor::ClientInfo clientInfo { hasBTPermission, hasSystemPermission, apiVersion };
+
+    for (auto &info : audioRendererChangeInfos) {
+        CHECK_AND_RETURN_RET_LOG(info != nullptr, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
+            info->outputDeviceInfo.deviceType_, hasSystemPermission);
+        info->SetClientInfo(clientInfo);
+    }
+    return result;
+}
+
 int32_t AudioPolicyServer::GetCurrentCapturerChangeInfos(
     std::vector<shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos)
 {

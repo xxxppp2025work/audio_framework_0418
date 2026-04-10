@@ -195,6 +195,7 @@ interface IAudioPolicy {
     void SetZoneDeviceVisible([in] boolean visible);
     void EnableSystemVolumeProxy([in] int zoneId, [in] int deviceType, [in] boolean enable);
     void GetAudioInterruptForZone([in] int zoneId, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
+    void GetCurrentRendererChangeInfosForZone([in] int zoneId, [out] List<sharedptr<AudioRendererChangeInfo>> infos);
     void GetAudioInterruptForZone([in] int zoneId, [in] String deviceTag, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
     void EnableAudioZoneInterruptReport([in] int zoneId, [in] String deviceTag, [in] boolean enable);
     void InjectInterruptToAudioZone([in] int zoneId, [in] List<OrderedMap<AudioInterrupt, int>> interrupts);
