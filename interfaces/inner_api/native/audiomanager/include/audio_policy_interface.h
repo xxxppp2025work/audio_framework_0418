@@ -24,6 +24,7 @@
 #include "audio_info.h"
 #include "audio_interrupt_info.h"
 #include "audio_stream_change_info.h"
+#include "audio_stream_types.h"
 
 
 namespace OHOS {
