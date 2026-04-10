@@ -21,6 +21,9 @@
 #include "audio_device_info.h"
 #include "audio_common_utils.h"
 #include "audio_zone_client_manager_unit_test.h"
+#define private public
+#include "audio_stream_collector.h"
+#undef private
 
 #include <thread>
 #include <memory>
@@ -252,6 +255,67 @@ HWTEST_F(AudioZoneServiceUnitTest, FindAudioZone_001, TestSize.Level1)
     EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(1234, STREAM_USAGE_DTMF), zoneId); // match uid only
     EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(12345, STREAM_USAGE_RINGTONE), 0); // not found
     EXPECT_EQ(AudioZoneService::GetInstance().FindAudioZone(12345, STREAM_USAGE_ALARM), 0); // not found
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: GetCurrentRendererChangeInfosForZone_001
+ * @tc.desc  : Test GetCurrentRendererChangeInfosForZone with invalid zoneId.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, GetCurrentRendererChangeInfosForZone_001, TestSize.Level1)
+{
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> infos;
+    int32_t ret = AudioZoneService::GetInstance().GetCurrentRendererChangeInfosForZone(-1, infos);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_TRUE(infos.empty());
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: GetCurrentRendererChangeInfosForZone_002
+ * @tc.desc  : Test GetCurrentRendererChangeInfosForZone only returns target zone running renderer infos.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, GetCurrentRendererChangeInfosForZone_002, TestSize.Level1)
+{
+    auto &collector = AudioStreamCollector::GetAudioStreamCollector();
+    collector.audioRendererChangeInfos_.clear();
+
+    AudioZoneContext context;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("TestZoneRenderer", context, 0);
+    ASSERT_GT(zoneId, 0);
+    EXPECT_EQ(AudioZoneService::GetInstance().AddUidUsagesToAudioZone(zoneId, 1000, {STREAM_USAGE_MEDIA}), SUCCESS);
+
+    auto matchedInfo = std::make_shared<AudioRendererChangeInfo>();
+    matchedInfo->clientUID = 1000;
+    matchedInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    matchedInfo->rendererState = RENDERER_RUNNING;
+    matchedInfo->sessionId = 1;
+    collector.audioRendererChangeInfos_.push_back(matchedInfo);
+
+    auto otherZoneInfo = std::make_shared<AudioRendererChangeInfo>();
+    otherZoneInfo->clientUID = 2000;
+    otherZoneInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    otherZoneInfo->rendererState = RENDERER_RUNNING;
+    otherZoneInfo->sessionId = 2;
+    collector.audioRendererChangeInfos_.push_back(otherZoneInfo);
+
+    auto stoppedInfo = std::make_shared<AudioRendererChangeInfo>();
+    stoppedInfo->clientUID = 1000;
+    stoppedInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    stoppedInfo->rendererState = RENDERER_STOPPED;
+    stoppedInfo->sessionId = 3;
+    collector.audioRendererChangeInfos_.push_back(stoppedInfo);
+
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> infos;
+    int32_t ret = AudioZoneService::GetInstance().GetCurrentRendererChangeInfosForZone(zoneId, infos);
+    EXPECT_EQ(ret, SUCCESS);
+    ASSERT_EQ(infos.size(), 1);
+    EXPECT_EQ(infos[0]->clientUID, 1000);
+    EXPECT_EQ(infos[0]->sessionId, 1);
+    EXPECT_EQ(infos[0]->rendererState, RENDERER_RUNNING);
+
+    collector.audioRendererChangeInfos_.clear();
     AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
 }
 

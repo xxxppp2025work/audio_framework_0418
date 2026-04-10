@@ -27,6 +27,7 @@
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
+#include "audio_stream_collector.h"
 #include "audio_volume_manager.h"
 
 #undef LOG_DOMAIN
@@ -637,6 +638,27 @@ AudioZoneFocusList AudioZoneService::GetAudioInterruptForZone(int32_t zoneId)
         HILOG_COMM_ERROR("[GetAudioInterruptForZone]interruptService_ tmp is nullptr"));
     tmp->GetAudioFocusInfoList(zoneId, interrupts);
     return interrupts;
+}
+
+int32_t AudioZoneService::GetCurrentRendererChangeInfosForZone(int32_t zoneId,
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> &infos)
+{
+    CHECK_AND_RETURN_RET_LOG(CheckIsZoneValid(zoneId), ERR_INVALID_PARAM,
+        "zone id %{public}d is not valid", zoneId);
+
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> runningInfos;
+    int32_t result = AudioStreamCollector::GetAudioStreamCollector().GetRunningRendererInfos(runningInfos);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+        "GetRunningRendererInfos failed, result %{public}d", result);
+
+    for (const auto &info : runningInfos) {
+        CHECK_AND_CONTINUE(info != nullptr);
+        if (FindAudioZone(info->clientUID, info->rendererInfo.streamUsage) != zoneId) {
+            continue;
+        }
+        infos.push_back(std::make_shared<AudioRendererChangeInfo>(*info));
+    }
+    return SUCCESS;
 }
 
 bool AudioZoneService::CheckIsZoneValid(int32_t zoneId)
