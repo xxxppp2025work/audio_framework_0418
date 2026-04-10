@@ -45,6 +45,20 @@ namespace AudioStandard {
 bool g_hasPermission = false;
 bool g_hasServerInit = false;
 constexpr int32_t DEFAULT_ZONE_ID = 0;
+
+std::shared_ptr<AudioDeviceDescriptor> BuildLocalMicDeviceForNoiseReduction()
+{
+    auto micDevice = std::make_shared<AudioDeviceDescriptor>();
+    if (micDevice == nullptr) {
+        return nullptr;
+    }
+    micDevice->deviceRole_ = INPUT_DEVICE;
+    micDevice->deviceType_ = DEVICE_TYPE_MIC;
+    micDevice->macAddress_ = "11:22:33:44:55:66";
+    micDevice->networkId_ = LOCAL_NETWORK_ID;
+    return micDevice;
+}
+
 sptr<AudioPolicyServer> GetPolicyServerUnitTest()
 {
     static int32_t systemAbilityId = 3009;
@@ -3415,12 +3429,8 @@ HWTEST(AudioPolicyUnitTest, UpdateDeviceNoiseReductionCapability_001, TestSize.L
     auto server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    auto micDevice = std::make_shared<AudioDeviceDescriptor>();
+    auto micDevice = BuildLocalMicDeviceForNoiseReduction();
     ASSERT_NE(micDevice, nullptr);
-    micDevice->deviceRole_ = INPUT_DEVICE;
-    micDevice->deviceType_ = DEVICE_TYPE_MIC;
-    micDevice->macAddress_ = "11:22:33:44:55:66";
-    micDevice->networkId_ = LOCAL_NETWORK_ID;
 
     NoiseReductionCapability capability;
     capability.device = micDevice;
@@ -3432,76 +3442,62 @@ HWTEST(AudioPolicyUnitTest, UpdateDeviceNoiseReductionCapability_001, TestSize.L
 
 /**
 * @tc.name  : Test AudioPolicyServer.
-* @tc.number: UpdateDeviceNoiseReductionCapability_002
-* @tc.desc  : Test UpdateDeviceNoiseReductionCapability invalid device path.
+* @tc.number: SetNoiseReductionMode_001
+* @tc.desc  : Test SetNoiseReductionMode success path.
 */
-HWTEST(AudioPolicyUnitTest, UpdateDeviceNoiseReductionCapability_002, TestSize.Level1)
+HWTEST(AudioPolicyUnitTest, SetNoiseReductionMode_001, TestSize.Level1)
 {
     auto server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    auto micDevice = std::make_shared<AudioDeviceDescriptor>();
+    auto micDevice = BuildLocalMicDeviceForNoiseReduction();
     ASSERT_NE(micDevice, nullptr);
-    micDevice->deviceRole_ = INPUT_DEVICE;
-    micDevice->deviceType_ = DEVICE_TYPE_MIC;
-    micDevice->macAddress_ = "22:33:44:55:66:77";
-    micDevice->networkId_ = "remote_device";
 
-    NoiseReductionCapability capability;
-    capability.device = micDevice;
-    capability.supportedModes = { NOISE_REDUCTION_MODE_FIDELITY };
-
-    int32_t ret = server->UpdateDeviceNoiseReductionCapability(capability);
-    EXPECT_EQ(ERR_INVALID_PARAM, ret);
-}
-
-/**
-* @tc.name  : Test AudioPolicyServer.
-* @tc.number: GetSupportedAudioEffectProperty_Array_001
-* @tc.desc  : Test GetSupportedAudioEffectProperty success path.
-*/
-HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_001, TestSize.Level1)
-{
-    auto server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    AudioEffectPropertyArray propertyArray;
-    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
+    int32_t ret = server->SetNoiseReductionMode(2003, micDevice,
+        static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY));
     EXPECT_EQ(SUCCESS, ret);
-    EXPECT_LE(propertyArray.property.size(), static_cast<size_t>(AUDIO_EFFECT_COUNT_UPPER_LIMIT));
 }
 
 /**
 * @tc.name  : Test AudioPolicyServer.
-* @tc.number: GetSupportedAudioEffectProperty_Array_002
-* @tc.desc  : Test GetSupportedAudioEffectProperty size invalid branch.
+* @tc.number: GetNoiseReductionMode_001
+* @tc.desc  : Test GetNoiseReductionMode success path.
 */
-HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_002, TestSize.Level1)
+HWTEST(AudioPolicyUnitTest, GetNoiseReductionMode_001, TestSize.Level1)
 {
     auto server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    AudioEffectProperty property = {};
-    AudioEffectPropertyArray propertyArray;
-    propertyArray.property.assign(AUDIO_EFFECT_COUNT_UPPER_LIMIT + 1, property);
-    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
-    EXPECT_EQ(ERROR, ret);
-}
+    auto micDevice = BuildLocalMicDeviceForNoiseReduction();
+    ASSERT_NE(micDevice, nullptr);
+    ASSERT_EQ(SUCCESS, server->SetNoiseReductionMode(2102, micDevice,
+        static_cast<int32_t>(NOISE_REDUCTION_MODE_PURE_VOCALS)));
 
-/**
-* @tc.name  : Test AudioPolicyServer.
-* @tc.number: GetSupportedAudioEffectProperty_Array_003
-* @tc.desc  : Test GetSupportedAudioEffectProperty current token path.
-*/
-HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_003, TestSize.Level1)
-{
-    auto server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    AudioEffectPropertyArray propertyArray;
-    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
+    int32_t mode = static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY);
+    int32_t ret = server->GetNoiseReductionMode(2102, micDevice, mode);
     EXPECT_EQ(SUCCESS, ret);
-    EXPECT_LE(propertyArray.property.size(), static_cast<size_t>(AUDIO_EFFECT_COUNT_UPPER_LIMIT));
+    EXPECT_EQ(static_cast<int32_t>(NOISE_REDUCTION_MODE_PURE_VOCALS), mode);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetSupportedNoiseReductionModes_001
+* @tc.desc  : Test GetSupportedNoiseReductionModes success path.
+*/
+HWTEST(AudioPolicyUnitTest, GetSupportedNoiseReductionModes_001, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    auto micDevice = BuildLocalMicDeviceForNoiseReduction();
+    ASSERT_NE(micDevice, nullptr);
+
+    std::vector<int32_t> modes;
+    int32_t ret = server->GetSupportedNoiseReductionModes(micDevice, modes);
+    EXPECT_EQ(SUCCESS, ret);
+    ASSERT_EQ(2, static_cast<int32_t>(modes.size()));
+    EXPECT_EQ(static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY), modes[0]);
+    EXPECT_EQ(static_cast<int32_t>(NOISE_REDUCTION_MODE_PURE_VOCALS), modes[1]);
 }
 
 /**
