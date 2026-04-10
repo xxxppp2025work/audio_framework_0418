@@ -209,7 +209,10 @@ void AudioPolicyManagerTwoFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().GetAudioFocusInfoList(focusInfoList, zoneId);
     AudioPolicyManager::GetInstance().SetClientCallbacksEnable(callbackChange, enable, block);
     AudioPolicyManager::GetInstance().SetCallbackRendererInfo(rendererInfo);
-    AudioPolicyManager::GetInstance().SetCallbackCapturerInfo(capturerInfo);
+    AudioCapturerFilter capturerFilter;
+    capturerFilter.capturerInfo = capturerInfo;
+    capturerFilter.uid = -1;
+    AudioPolicyManager::GetInstance().SetCallbackCapturerInfo(capturerFilter);
     AudioPolicyManager::GetInstance().RegisterFocusInfoChangeCallback(clientId, callback);
     AudioPolicyManager::GetInstance().UnregisterFocusInfoChangeCallback(clientId);
 }

@@ -2218,10 +2218,10 @@ int32_t AudioPolicyServer::SetCallbackRendererInfo(const AudioRendererInfo &rend
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo)
+int32_t AudioPolicyServer::SetCallbackCapturerInfo(const AudioCapturerFilter &capturerFilter)
 {
     if (audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->SetCallbackCapturerInfo(capturerInfo);
+        audioPolicyServerHandler_->SetCallbackCapturerInfo(capturerFilter);
     }
     return SUCCESS;
 }

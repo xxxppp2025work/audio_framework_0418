@@ -1371,10 +1371,9 @@ HWTEST(AudioPolicyUnitTest, SetCallbackCapturerInfo_001, TestSize.Level1)
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
     EXPECT_NE(ptrAudioPolicyServer, nullptr);
-    SourceType sourceType = SOURCE_TYPE_INVALID;
-    int32_t capturerFlags = 0;
-    AudioCapturerInfo audioCapturerInfo(sourceType, capturerFlags);
-    int32_t result = ptrAudioPolicyServer->SetCallbackCapturerInfo(audioCapturerInfo);
+    AudioCapturerFilter audioCapturerFilter;
+    audioCapturerFilter.uid = -1;
+    int32_t result = ptrAudioPolicyServer->SetCallbackCapturerInfo(audioCapturerFilter);
     EXPECT_EQ(result, SUCCESS);
 }
 

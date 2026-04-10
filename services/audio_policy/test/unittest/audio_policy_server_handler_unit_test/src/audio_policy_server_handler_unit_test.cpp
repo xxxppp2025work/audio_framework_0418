@@ -1091,46 +1091,47 @@ HWTEST(AudioPolicyServerHandlerUnitTest, GetCallbackRendererInfoList_002, TestSi
 }
 
 /**
- * @tc.name  : GetCallbackCapturerInfoList_001
- * @tc.number: GetCallbackCapturerInfoList_001
- * @tc.desc  : Test GetCallbackCapturerInfoList method when clientPid is not found in the map.
+ * @tc.name  : GetCallbackCapturerFilterList_001
+ * @tc.number: GetCallbackCapturerFilterList_001
+ * @tc.desc  : Test GetCallbackCapturerFilterList method when clientPid is not found in the map.
  */
-HWTEST(AudioPolicyServerHandlerUnitTest, GetCallbackCapturerInfoList_001, TestSize.Level1)
+HWTEST(AudioPolicyServerHandlerUnitTest, GetCallbackCapturerFilterList_001, TestSize.Level1)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     int32_t clientPid = 123;
-    audioPolicyServerHandler_->GetCallbackCapturerInfoList(clientPid);
+    audioPolicyServerHandler_->GetCallbackCapturerFilterList(clientPid);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 0);
 }
 
 /**
- * @tc.name  : GetCallbackCapturerInfoList_002
- * @tc.number: GetCallbackCapturerInfoList_002
- * @tc.desc  : Test GetCallbackCapturerInfoList method when clientPid is found in the map.
+ * @tc.name  : GetCallbackCapturerFilterList_002
+ * @tc.number: GetCallbackCapturerFilterList_002
+ * @tc.desc  : Test GetCallbackCapturerFilterList method when clientPid is found in the map.
  */
-HWTEST(AudioPolicyServerHandlerUnitTest, GetCallbackCapturerInfoList_002, TestSize.Level1)
+HWTEST(AudioPolicyServerHandlerUnitTest, GetCallbackCapturerFilterList_002, TestSize.Level1)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     int32_t clientPid = 123;
-    std::vector<AudioCapturerInfo> infoList = {AudioCapturerInfo()};
-    audioPolicyServerHandler_->clientCbCapturerInfoMap_[clientPid] = infoList;
-    audioPolicyServerHandler_->GetCallbackCapturerInfoList(clientPid);
+    std::vector<AudioCapturerFilter> filterList = {AudioCapturerFilter()};
+    audioPolicyServerHandler_->clientCbCapturerFilterMap_[clientPid] = filterList;
+    audioPolicyServerHandler_->GetCallbackCapturerFilterList(clientPid);
     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 0);
 }
 
 /**
  * @tc.name  : SetCallbackCapturerInfo_001
  * @tc.number: SetCallbackCapturerInfo_001
- * @tc.desc  : Test SetCallbackCapturerInfo method when set audioCapturerInfo into clientCbCapturerInfoMap_.
+ * @tc.desc  : Test SetCallbackCapturerInfo method when set audioCapturerFilter into clientCbCapturerFilterMap_.
  */
 HWTEST(AudioPolicyServerHandlerUnitTest, SetCallbackCapturerInfo_001, TestSize.Level1)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
-    AudioCapturerInfo audioCapturerInfo;
-    int32_t ret = audioPolicyServerHandler_->SetCallbackCapturerInfo(audioCapturerInfo);
+    AudioCapturerFilter audioCapturerFilter;
+    audioCapturerFilter.uid = -1;
+    int32_t ret = audioPolicyServerHandler_->SetCallbackCapturerInfo(audioCapturerFilter);
     EXPECT_EQ(ret, AUDIO_OK);
 }
 
