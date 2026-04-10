@@ -508,6 +508,31 @@ void AudioCoreService::SetOpenedNormalSourceSessionId(uint64_t sessionId)
     sessionIdUsedToOpenSource_ = sessionId;
 }
 
+int32_t AudioCoreService::CheckStreamConflicts(const std::shared_ptr& streamDesc,
+    uint32_t& audioFlag)
+{
+    // Check interphone stream conflict with VoIP/Cellular stream
+    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_INTERPHONE) {
+        if (pipeManager_->IsVoipOrCellularStreamActive()) {
+            AUDIO_ERR_LOG("Cannot create interphone renderer: VoIP or Cellular stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+        audioFlag = AUDIO_OUTPUT_FLAG_INTERPHONE;
+        streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_INTERPHONE;
+        streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_INTERPHONE;
+    }
+    // Check VoIP/Cellular stream conflict with interphone stream
+    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+        if (pipeManager_->IsInterphoneStreamActive() || pipeManager_->IsInterphoneCapturerActive()) {
+            AUDIO_ERR_LOG("Cannot create VoIP/Cellular renderer: Interphone stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+    }
+    return SUCCESS;
+}
+
 int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     uint32_t &audioFlag, uint32_t &sessionId, std::string &networkId)
 {
@@ -537,6 +562,12 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
     CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0
         && streamDesc->newDeviceDescs_.front() != nullptr, ERR_NULL_POINTER, "Invalid deviceDesc");
 
+    // Check interphone stream conflict with VoIP/Cellular stream
+    int32_t ret = CheckStreamConflicts(streamDesc, audioFlag);
+    if (ret != SUCCESS) {
+        return ret;
+    }
+
     // Bluetooth may be inactive (paused ringtone stream at Speaker switches to A2dp)
     if (streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
         auto ret = ActivateOutputDevice(streamDesc, AudioStreamDeviceChangeReason::UNKNOWN);
@@ -545,7 +576,7 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
 
     // Fetch pipe
     audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
-    int32_t ret = FetchRendererPipeAndExecute(streamDesc, sessionId, audioFlag);
+    ret = FetchRendererPipeAndExecute(streamDesc, sessionId, audioFlag);
     networkId = streamDesc->newDeviceDescs_.front()->networkId_;
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
     AddSessionId(sessionId);
@@ -556,10 +587,35 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
     return SUCCESS;
 }
 
+int32_t AudioCoreService::CheckCapturerStreamConflicts(const std::shared_ptr& streamDesc) {
+// Check interphone capturer conflict with VoIP/Cellular streams
+if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_INTERPHONE) {
+    if (pipeManager_->IsVoipOrCellularStreamActive()) {
+            AUDIO_ERR_LOG("Cannot create interphone capturer: VoIP or Cellular stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+    }
+    // Check VoIP/Cellular capturer conflict with interphone streams
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        if (pipeManager_->IsInterphoneStreamActive() || pipeManager_->IsInterphoneCapturerActive()) {
+            AUDIO_ERR_LOG("Cannot create VoIP/Cellular capturer: Interphone stream is active");
+            return ERR_ILLEGAL_STATE;
+        }
+    }
+    return SUCCESS;
+}
+
 int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    // Check interphone capturer conflict with VoIP/Cellular streams
+    int32_t ret = CheckCapturerStreamConflicts(streamDesc);
+    if (ret != SUCCESS) {
+        return ret;
+    }
+
     if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
         CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
             "micin/ec capture denied: no system permission");
@@ -586,7 +642,7 @@ int32_t AudioCoreService::CreateCapturerClient(
         streamDesc->audioFlag_, sessionId);
 
     // Fetch pipe
-    int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
+    ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
     AddSessionId(sessionId);
     pipeManager_->RemoveSwitchStream(sessionId);
@@ -1050,6 +1106,28 @@ void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescripto
         streamDesc->newDeviceDescs_[0], sourceType == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
 }
 
+void AudioCoreService::ForceStopInterphoneStreamsIfNecessary(const std::shared_ptr<AudioStreamDescriptor>& streamDesc)
+{
+    // Force stop interphone streams when VoIP/Cellular stream starts
+    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK &&
+        (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION)) {
+        if (pipeManager_->IsInterphoneStreamActive()) {
+            AUDIO_INFO_LOG("Force stop interphone streams when VoIP/Cellular renderer starts");
+            ForceStopInterphoneRenderer();
+        }
+    }
+    if (streamDesc->audioMode_ == AUDIO_MODE_RECORD &&
+        (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL)) {
+        if (pipeManager_->IsInterphoneStreamActive() || pipeManager_->IsInterphoneCapturerActive()) {
+            AUDIO_INFO_LOG("Force stop interphone streams when VoIP/Cellular capturer starts");
+            ForceStopInterphoneRenderer();
+        }
+    }
+}
+
 int32_t AudioCoreService::StartClient(uint32_t sessionId)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET(!pipeManager_->IsModemCommunicationIdExist(sessionId), SUCCESS,
@@ -1057,6 +1135,9 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     CHECK_AND_CALL_FUNC_RETURN_RET(streamDesc != nullptr, ERR_NULL_POINTER,
         HILOG_COMM_ERROR("[StartClient]Cannot find session %{public}u", sessionId));
+
+    // Force stop interphone streams when VoIP/Cellular stream starts
+    ForceStopInterphoneStreamsIfNecessary(streamDesc);
     CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
     pipeManager_->StartClient(sessionId);
     CHECK_AND_CALL_FUNC_RETURN_RET(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM,
@@ -1110,6 +1191,34 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         ReloadCaptureSession(sessionId, SESSION_OPERATION_START);
     }
     return SUCCESS;
+}
+
+void AudioCoreService::ForceStopInterphoneRenderer()
+{
+    Trace trace("AudioCoreService::ForceStopInterphoneRenderer");
+
+    // Stop interphone renderer streams (downlink)
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> interphoneRenderers =
+        pipeManager_->GetStreamDescsByStreamUsage(STREAM_USAGE_INTERPHONE);
+
+    for (auto &streamDesc : interphoneRenderers) {
+        if (streamDesc != nullptr && streamDesc->streamStatus_ != STREAM_STATUS_STOPPED) {
+            AUDIO_INFO_LOG("Force stop interphone renderer, sessionId: %{public}u", streamDesc->sessionId_);
+            pipeManager_->StopClient(streamDesc->sessionId_);
+        }
+    }
+
+    // Stop interphone capturer streams (uplink)
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> interphoneCapturers =
+        pipeManager_->GetStreamDescsBySourceType(SOURCE_TYPE_INTERPHONE);
+
+    for (auto &streamDesc : interphoneCapturers) {
+        if (streamDesc != nullptr && streamDesc->streamStatus_ != STREAM_STATUS_STOPPED) {
+            AUDIO_INFO_LOG("Force stop interphone capturer, sessionId: %{public}u", streamDesc->sessionId_);
+            pipeManager_->StopClient(streamDesc->sessionId_);
+            ReloadCaptureSession(streamDesc->sessionId_, SESSION_OPERATION_STOP);
+        }
+    }
 }
 
 void AudioCoreService::FetchDeviceForSessionUseDefault(
