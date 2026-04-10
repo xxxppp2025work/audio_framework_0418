@@ -227,6 +227,7 @@ audio_ohos_library("audio_policy_service") {
     "server/src/audio_client_tracker_callback_listener.cpp",
     "server/src/audio_spatialization_state_change_callback.cpp",
     "server/src/audio_policy_manager_listener.cpp",
+    "server/domain/effect/src/audio_capture_effect_service.cpp",
     "server/domain/effect/src/audio_effect_service.cpp",
     "server/domain/interrupt/src/audio_interrupt_dfx_collector.cpp",
     "server/domain/interrupt/src/audio_interrupt_service.cpp",

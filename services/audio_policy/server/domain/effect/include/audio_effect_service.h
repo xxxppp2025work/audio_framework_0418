@@ -20,15 +20,15 @@
 #include <unordered_map>
 #include <vector>
 
+#include "audio_capture_effect_service.h"
 #include "audio_policy_log.h"
 #include "audio_effect.h"
-#include "audio_noise_reduction_types.h"
 #include "audio_effect_config_parser.h"
 #include "audio_stream_change_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
-class AudioEffectService {
+class AudioEffectService : public AudioCaptureEffectService {
 public:
     explicit AudioEffectService();
     ~AudioEffectService();
@@ -59,14 +59,6 @@ public:
     bool GetEffectiveAppMuteHint(uint32_t streamId) const;
     void EvaluateVoipBypassByAppMuteHint(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
     void UpdateVoipBypassByAppMuteHint(bool enable);
-    int32_t SetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
-        NoiseReductionMode mode);
-    int32_t GetNoiseReductionMode(int32_t clientUid, const std::shared_ptr<AudioDeviceDescriptor> &device,
-        NoiseReductionMode &mode);
-    int32_t GetSupportedNoiseReductionModes(const std::shared_ptr<AudioDeviceDescriptor> &device,
-        std::vector<NoiseReductionMode> &modes);
-    int32_t UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability);
-    void EvaluateLiveNoiseReductionMode(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
 
 private:
     OriginalEffectConfig oriEffectConfig_;
@@ -101,17 +93,6 @@ private:
     bool IsVoipCapturerInfo(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) const;
     bool GetEffectiveAppMuteHintLocked(uint32_t streamId) const;
     void UpdateVoipByAppMuteHintLocked(bool enable, uint32_t triggerSessionId);
-    void EnsureNoiseReductionDataLoadedLocked();
-    void PersistNoiseReductionModesLocked();
-    void PersistNoiseReductionCapabilitiesLocked();
-    std::vector<NoiseReductionMode> GetSupportedNoiseReductionModesLocked(const std::string &deviceKey) const;
-    void UpdateLiveSessionOrderLocked(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
-    std::shared_ptr<AudioCapturerChangeInfo> GetTopPriorityLiveCapturerLocked(
-        const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos) const;
-    NoiseReductionMode GetNoiseReductionModeForClientLocked(int32_t clientUid, const AudioDeviceDescriptor &device)
-        const;
-    bool ShouldApplyRequestedNoiseReductionModeLocked(int32_t clientUid, const AudioDeviceDescriptor &device) const;
-    void TryApplyNoiseReductionModeToHalLocked(NoiseReductionMode mode, DeviceType deviceType);
 
     mutable std::mutex appMuteHintMutex_;
     std::unordered_map<uint32_t, bool> appConfiguredCapturerMuteHint_;
@@ -119,18 +100,6 @@ private:
     bool currentVoipBypassByAppMuteHint_ = false;
     bool isVoipBypassByAppMuteHintStateValid_ = false;
     uint32_t lastVoipBypassTriggerSessionId_ = 0;
-    std::unordered_map<std::string, NoiseReductionMode> noiseReductionModeRecordMap_;
-    std::unordered_map<std::string, std::vector<NoiseReductionMode>> noiseReductionCapabilityMap_;
-    std::unordered_map<uint32_t, uint64_t> liveSessionOrderMap_;
-    uint64_t liveSessionOrderCounter_ = 0;
-    bool isLiveWinnerValid_ = false;
-    bool isLiveNoiseReductionApplied_ = false;
-    uint32_t liveWinnerSessionId_ = 0;
-    int32_t liveWinnerUid_ = -1;
-    std::string liveWinnerDeviceKey_;
-    NoiseReductionMode liveWinnerMode_ = NOISE_REDUCTION_MODE_FIDELITY;
-    bool noiseReductionDataLoaded_ = false;
-    mutable std::mutex noiseReductionMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
