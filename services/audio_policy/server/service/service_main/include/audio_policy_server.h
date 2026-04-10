@@ -57,6 +57,7 @@
 #include "audio_usb_manager.h"
 #endif
 #include "audio_pipe_selector.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -197,7 +198,7 @@ public:
 
     int32_t UnexcludeOutputDevices(int32_t audioDevUsage,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors) override;
-    
+
     int32_t CheckAndGetApiVersion(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs,
         bool hasSystemPermission);
 
@@ -601,7 +602,7 @@ public:
     int32_t SetInputDevice(int32_t deviceType, uint32_t sessionID, int32_t sourceType, bool isRunning) override;
 
     int32_t SetSplitModeReady() override;
-    
+
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
     int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn, bool &isAllowed,
@@ -671,7 +672,7 @@ public:
 
     int32_t SetCollaborativePlaybackEnabledForDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled) override;
-    
+
     int32_t IsCollaborativePlaybackEnabledForDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &enabled) override;
 
@@ -736,6 +737,12 @@ public:
     void AudioSessionInfoDump(std::string &dumpString);
     void AudioPipeManagerDump(std::string &dumpString);
     void SelectDeviceDump(std::string &dumpString);
+    void AudioPolicyBootDump(std::string &dumpString);
+    void RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime);
+    void RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime);
+    int32_t RecordBootAnimationClientStateTime(const BootAnimationInfo &info) override;
+    void RegisterPermStateChangeCallback();
+    void GetScreenStates();
 
     // for hibernate callback
     void CheckHibernateState(bool hibernate);

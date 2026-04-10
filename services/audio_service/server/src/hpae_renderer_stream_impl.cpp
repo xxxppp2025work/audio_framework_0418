@@ -38,6 +38,7 @@
 #include "audio_volume.h"
 #include "volume_tools.h"
 #include "audio_sink_latency_fetcher.h"
+#include "boot_animation_state_info.h"
 
 using namespace OHOS::AudioStandard::HPAE;
 
@@ -154,6 +155,8 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
 
 int32_t HpaeRendererStreamImpl::Start()
 {
+    CoreServiceHandler::GetInstance().RecordBootStateTime(static_cast<int32_t>(
+        BootAnimationState::PREE_AUDIO_START), processConfig_.appInfo.appUid, ClockTime::GetCurMilli());
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     preBufDone_.store(false);
     ClockTime::GetAllTimeStamp(timestamp_);
