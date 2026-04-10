@@ -146,6 +146,8 @@ void AudioInterruptService::Init(sptr<AudioPolicyServer> server)
 
     // load configuration
     std::unique_ptr<AudioFocusParser> parser = make_unique<AudioFocusParser>();
+    server->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG,
+        ClockTime::GetCurMilli());
     int32_t ret = parser->LoadConfig(focusCfgMap_);
     if (ret != SUCCESS) {
         WriteServiceStartupError();
