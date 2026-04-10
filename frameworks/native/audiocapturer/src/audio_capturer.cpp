@@ -599,6 +599,7 @@ IAudioStream::StreamClass AudioCapturerPrivate::DecideStreamClassAndUpdateCaptur
             capturerInfo_.pipeType = PIPE_TYPE_IN_VOIP;
             ret = IAudioStream::StreamClass::VOIP_STREAM;
         } else {
+            capturerInfo_.originalFlag = AUDIO_FLAG_MMAP;
             capturerInfo_.capturerFlags = AUDIO_FLAG_MMAP;
             capturerInfo_.pipeType = PIPE_TYPE_IN_LOWLATENCY;
             ret = IAudioStream::StreamClass::FAST_STREAM;
@@ -1867,6 +1868,10 @@ bool AudioCapturerPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     targetClass = DecideStreamClassAndUpdateCapturerInfo(flag);
     if (targetClass == IAudioStream::VOIP_STREAM) {
         switchInfo.capturerInfo.originalFlag = AUDIO_FLAG_VOIP_FAST;
+        switchInfo.capturerInfo.capturerFlags = AUDIO_FLAG_VOIP_FAST;
+    } else if (targetClass == IAudioStream::FAST_STREAM) {
+        switchInfo.capturerInfo.originalFlag = AUDIO_FLAG_MMAP;
+        switchInfo.capturerInfo.capturerFlags = AUDIO_FLAG_MMAP;
     }
     std::shared_ptr<IAudioStream> newAudioStream = IAudioStream::GetRecordStream(targetClass, switchInfo.params,
         switchInfo.eStreamType, appInfo_.appUid);

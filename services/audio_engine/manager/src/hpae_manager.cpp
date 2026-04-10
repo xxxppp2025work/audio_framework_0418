@@ -364,7 +364,7 @@ int32_t HpaeManager::CreateCaptureManager(HpaeSourceInfo &sourceInfo, uint32_t s
 {
     sinkSourceIndex_.fetch_add(1);
     sourceInfo.sourceId = sinkSourceIndex;
-    auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    auto capturerManager = IHpaeCapturerManager::CreateCapturerManager(sourceInfo);
     capturerManager->RegisterSendMsgCallback(weak_from_this());
     capturerManagerMap_[sourceInfo.sourceName] = capturerManager;
     sourceNameSourceIdMap_[sourceInfo.sourceName] = sinkSourceIndex;

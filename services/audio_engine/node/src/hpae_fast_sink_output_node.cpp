@@ -24,6 +24,9 @@
 #include "hpae_node_common.h"
 #include "audio_engine_log.h"
 #include "audio_utils.h"
+#include "volume_tools.h"
+#include "audio_volume.h"
+#include "policy_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -42,6 +45,7 @@ HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
     frameLenMs_ = nodeInfo.samplingRate ? nodeInfo.frameLen * TIME_MS_PER_SEC / nodeInfo.samplingRate : 0;
     readTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
     writeTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
+    logUtilsTag_ = "HpaeFastSinkOutputNode::" + (nodeInfo.deviceClass.empty() ? std::string("Fast") : nodeInfo.deviceClass);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeFastSinkOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
@@ -53,6 +57,7 @@ HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
 HpaeFastSinkOutputNode::~HpaeFastSinkOutputNode()
 {
     StopUpdateThread();
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
@@ -165,6 +170,11 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
+<<<<<<< HEAD
+=======
+    InitSinkVolume();
+    InitDumpFile();
+>>>>>>> d166d5473c472998201581ca36d4e7830fdd9ae8
     return ret;
 }
 
@@ -206,7 +216,6 @@ int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
 
     // Release mmap buffer resources
     dstAudioBuffer_ = nullptr;
-    transBuffer_ = nullptr;
     dstBufferFd_ = -1;
     dstTotalSizeInframe_ = 0;
     dstSpanSizeInframe_ = 0;
@@ -214,6 +223,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
     syncInfoSize_ = 0;
     dstSpanSizeInByte_ = 0;
     curWritePos_ = 0;
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
 
     audioRendererSink_->DeInit();
     audioRendererSink_ = nullptr;
@@ -363,7 +373,10 @@ void HpaeFastSinkOutputNode::InitTransBuffer() //todo
         dstSpanSizeInByte_ = MAX_TRANS_BUFFER_SIZE;
     }
     renderFrameData_.resize(dstSpanSizeInByte_);
+<<<<<<< HEAD
     transBuffer_ = std::make_unique<uint8_t[]>(dstSpanSizeInByte_);
+=======
+>>>>>>> d166d5473c472998201581ca36d4e7830fdd9ae8
 }
 
 int32_t HpaeFastSinkOutputNode::PrepareDeviceBuffer()
@@ -646,9 +659,47 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     ret = memcpy_s(writeBuf.buffer, writeBuf.bufLength, renderFrameData_.data(), writeSize);
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
     writeBuf.dataLength = writeSize;
+    VolumeTools::DfxOperation(writeBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
+    DumpFileUtil::WriteDumpFile(dumpHdi_, static_cast<void *>(writeBuf.buffer), writeBuf.dataLength);
 
     lastWriteTime_ = ClockTime::GetCurNano();
     return SUCCESS;
+}
+
+AudioStreamInfo HpaeFastSinkOutputNode::GetDfxStreamInfo()
+{
+    AudioStreamInfo streamInfo = {};
+    const auto &nodeInfo = GetNodeInfo();
+    streamInfo.samplingRate = nodeInfo.samplingRate;
+    streamInfo.customSampleRate = nodeInfo.customSampleRate;
+    streamInfo.format = nodeInfo.format;
+    streamInfo.channels = nodeInfo.channels;
+    streamInfo.channelLayout = nodeInfo.channelLayout;
+    return streamInfo;
+}
+
+void HpaeFastSinkOutputNode::InitDumpFile()
+{
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
+    dumpHdiName_ = "hpae_fast_sink_hdi_audio_" + std::to_string(sinkOutAttr_.deviceType) + "_" +
+        GetDeviceClass() + "_" + GetTime() + "_" + std::to_string(sinkOutAttr_.sampleRate) + "_" +
+        std::to_string(sinkOutAttr_.channel) + "_" + std::to_string(sinkOutAttr_.format) + ".pcm";
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpHdiName_, &dumpHdi_);
+}
+
+void HpaeFastSinkOutputNode::InitSinkVolume()
+{
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    Volume vol = {true, 1.0f, 0};
+    DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
+    if (sinkOutAttr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST) {
+        PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);
+        audioRendererSink_->SetVolume(vol.volumeFloat, vol.volumeFloat);
+        AUDIO_INFO_LOG("Init fast sink shared volume %{public}f with device %{public}d", vol.volumeFloat, deviceType);
+        return;
+    }
+    audioRendererSink_->SetVolume(1.0f, 1.0f);
+    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device %{public}d", deviceType);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

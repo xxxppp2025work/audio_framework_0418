@@ -22,6 +22,7 @@
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "audio_info.h"
+#include "audio_dump_pcm.h"
 #include "audio_performance_monitor.h"
 #include "sink/i_audio_render_sink.h"
 #include "common/hdi_adapter_info.h"
@@ -104,6 +105,9 @@ private:
     void CheckSyncInfo(uint64_t curWritePos);
     bool GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer);
     int32_t WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, uint64_t curWritePos);
+    AudioStreamInfo GetDfxStreamInfo();
+    void InitDumpFile();
+    void InitSinkVolume();
 
     InputPort<HpaePcmBuffer*> inputStream_;
     std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;
@@ -121,9 +125,6 @@ private:
     uint32_t dstByteSizePerFrame_ = 0;
     uint32_t syncInfoSize_ = 0;
 
-    // Transient buffer for data processing before memcpy to mmap
-    std::unique_ptr<uint8_t[]> transBuffer_ = nullptr;
-
     // Single span size in bytes = dstSpanSizeInframe_ * dstByteSizePerFrame_
     size_t dstSpanSizeInByte_ = 0;
 
@@ -135,6 +136,10 @@ private:
     uint32_t timeoutStopCount_ = 0;
     AdapterType adapterType_ = ADAPTER_TYPE_FAST;
     int64_t lastWriteTime_ = 0;
+    mutable int64_t volumeDataCount_ = 0;
+    std::string logUtilsTag_ = "";
+    FILE *dumpHdi_ = nullptr;
+    std::string dumpHdiName_ = "";
     std::vector<char, AlignedAllocator<char, 16>> renderFrameData_;
 
     // Position update thread
