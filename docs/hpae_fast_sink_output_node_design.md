@@ -103,6 +103,16 @@ flowchart LR
   - `RenderSinkDeInit()` / 析构时关闭 dump 文件
 - 因此当前 fast sink output 已经可以直接证明“送给 DSP 的数据是什么样子”
 
+迁移重构注意点：
+
+- `RenderSinkInit()` 不能只完成 `Init + PrepareDeviceBuffer`
+- 还必须补齐 `AudioEndpoint::ConfigOutputPoint()` 里已有的 sink 属性初始化逻辑
+- 当前已补齐的关键项包括：
+  - sink volume 初始化
+    - `VOIP_FAST` 读取共享 `STREAM_VOICE_CALL` 音量并下发给 sink
+    - 普通 fast sink 显式下发 `1.0`
+- 如果遗漏这类属性初始化，可能出现“送给 DSP 的 PCM 数据有声音，但设备实际无声”的表象问题
+
 补充说明：
 
 - `renderFrameData_` 是写入 MMAP/DSP buffer 前的中转 buffer
