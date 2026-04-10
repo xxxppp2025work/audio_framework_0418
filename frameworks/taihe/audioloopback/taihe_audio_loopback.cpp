@@ -28,6 +28,31 @@
 namespace ANI::Audio {
 static constexpr double MIN_VOLUME_IN_DOUBLE = 0.0;
 static constexpr double MAX_VOLUME_IN_DOUBLE = 1.0;
+
+static OHOS::AudioStandard::AudioDeviceDescriptor MakeDemoDeviceDescriptor(OHOS::AudioStandard::DeviceType deviceType,
+    OHOS::AudioStandard::DeviceRole deviceRole, int32_t deviceId, const std::string &deviceName)
+{
+    OHOS::AudioStandard::AudioDeviceDescriptor descriptor(OHOS::AudioStandard::AudioDeviceDescriptor::DEVICE_INFO);
+    descriptor.deviceType_ = deviceType;
+    descriptor.deviceRole_ = deviceRole;
+    descriptor.deviceId_ = deviceId;
+    descriptor.deviceName_ = deviceName;
+    descriptor.displayName_ = deviceName;
+    descriptor.networkId_ = "LocalDevice";
+    descriptor.macAddress_ = "00:00:00:00:00:00";
+    return descriptor;
+}
+
+static OHOS::AudioStandard::AudioDevicePair MakeDemoDevicePair(
+    const OHOS::AudioStandard::AudioDeviceDescriptor &inputDevice,
+    const OHOS::AudioStandard::AudioDeviceDescriptor &outputDevice)
+{
+    OHOS::AudioStandard::AudioDevicePair pair;
+    pair.inputDevice = inputDevice;
+    pair.outputDevice = outputDevice;
+    return pair;
+}
+
 std::mutex AudioLoopbackImpl::createMutex_;
 int32_t AudioLoopbackImpl::isConstructSuccess_ = OHOS::AudioStandard::SUCCESS;
 OHOS::AudioStandard::AudioLoopbackMode AudioLoopbackImpl::sLoopbackMode_ = OHOS::AudioStandard::LOOPBACK_HARDWARE;
@@ -113,13 +138,33 @@ void AudioLoopbackImpl::SetVolumeSync(double volume)
 std::vector<OHOS::AudioStandard::AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
 {
     AUDIO_INFO_LOG("getSupportedDevicePairs called");
-    return {};
+    return {
+        MakeDemoDevicePair(
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
+                1001, "BuiltIn Mic"),
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_SPEAKER, OHOS::AudioStandard::OUTPUT_DEVICE,
+                2001, "BuiltIn Speaker")),
+        MakeDemoDevicePair(
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
+                1002, "Loopback Mic"),
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP,
+                OHOS::AudioStandard::OUTPUT_DEVICE, 2002, "BT A2DP")),
+        MakeDemoDevicePair(
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_WIRED_MICIN, OHOS::AudioStandard::INPUT_DEVICE,
+                1003, "Wired MicIn"),
+            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADSET, OHOS::AudioStandard::OUTPUT_DEVICE,
+                2003, "Wired Headset"))
+    };
 }
 
 OHOS::AudioStandard::AudioDevicePair AudioLoopbackImpl::getPreferredDevicePair()
 {
     AUDIO_INFO_LOG("getPreferredDevicePair called");
-    return OHOS::AudioStandard::AudioDevicePair();
+    return MakeDemoDevicePair(
+        MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
+            1002, "Loopback Mic"),
+        MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP, OHOS::AudioStandard::OUTPUT_DEVICE,
+            2002, "BT A2DP"));
 }
 
 double AudioLoopbackImpl::GetVolume()
