@@ -137,6 +137,28 @@ void AudioSessionManagerImpl::SetDefaultOutputDeviceSync(DeviceType deviceType)
     }
 }
 
+void AudioSessionManagerImpl::SetMediaOutputDeviceSync(DeviceType deviceType)
+{
+    if (audioSessionMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioSessionMngr_ is nullptr");
+        return;
+    }
+
+    if (!(TaiheAudioEnum::IsLegalInputArgumentSetMediaOutputDeviceType(deviceType.get_value()))) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM,
+            "parameter verification failed: The param of mode must be enum deviceType");
+        return;
+    }
+
+    OHOS::AudioStandard::DeviceType audioDeviceType =
+        static_cast<OHOS::AudioStandard::DeviceType>(deviceType.get_value());
+    int32_t ret = audioSessionMngr_->SetMediaOutputDevice(audioDeviceType);
+    if (ret != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM);
+        return;
+    }
+}
+
 void AudioSessionManagerImpl::SetAudioSessionScene(AudioSessionScene scene)
 {
     if (audioSessionMngr_ == nullptr) {
@@ -182,7 +204,7 @@ void AudioSessionManagerImpl::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     }
 }
 
-void AudioSessionManagerImpl::SetCaptureMuteHintSync(bool mute)
+void AudioSessionManagerImpl::SetCapturerMuteHintSync(bool mute)
 {
     if (audioSessionMngr_ == nullptr) {
         AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
@@ -193,8 +215,6 @@ void AudioSessionManagerImpl::SetCaptureMuteHintSync(bool mute)
     int32_t ret = audioSessionMngr_->SetCapturerMuteHint(mute);
     if (ret == OHOS::AudioStandard::ERROR_ILLEGAL_STATE || ret == OHOS::AudioStandard::ERR_ILLEGAL_STATE) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_ILLEGAL_STATE);
-    } else if (ret == OHOS::AudioStandard::ERROR_INVALID_PARAM || ret == OHOS::AudioStandard::ERR_INVALID_PARAM) {
-        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM);
     } else if (ret != OHOS::AudioStandard::SUCCESS) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM);
     }

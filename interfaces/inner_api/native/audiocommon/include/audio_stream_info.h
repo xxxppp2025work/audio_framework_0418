@@ -137,6 +137,7 @@ struct AudioStreamParams {
     uint8_t micInFormat = 0;
     uint8_t micInChannels = 0;
     uint64_t micInChannelLayout = 0ULL;
+    bool isVoiceRecognitionMicInEcDegrade = false;
     uint8_t ultraFastFlag = 0;
 };
 
@@ -523,6 +524,7 @@ struct AudioStreamData {
 struct AudioCallBackStreamInfo {
     uint64_t framePosition = 0;
     uint64_t hdiFramePosition = 0;
+    uint64_t rewindTime = 0;
     uint64_t framesWritten = 0;
     std::vector<uint64_t> timestamp = {Timestamp::Timestampbase::BASESIZE, 0};
     uint64_t latency = 0;

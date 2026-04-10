@@ -16,6 +16,7 @@
 #ifndef RENDERER_IN_SERVER_H
 #define RENDERER_IN_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include "i_renderer_stream.h"
@@ -82,6 +83,7 @@ public:
     int32_t ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer);
     int32_t GetSessionId(uint32_t &sessionId);
     int32_t Start();
+    int32_t Standby();
     int32_t Pause();
     int32_t Flush();
     int32_t Drain(bool stopFlag = false);
@@ -99,7 +101,9 @@ public:
     int32_t SetAudioEffectMode(int32_t effectMode);
     int32_t GetAudioEffectMode(int32_t &effectMode);
     int32_t SetPrivacyType(int32_t privacyType);
+    int32_t SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag);
     int32_t GetPrivacyType(int32_t &privacyType);
+    bool GetVoipNoPrivacyFlag() const;
 
     int32_t SetOffloadMode(int32_t state, bool isAppBack);
     int32_t UnsetOffloadMode();
@@ -172,16 +176,19 @@ public:
     int32_t SetTarget(RenderTarget target, int32_t &ret);
     int32_t WriteDataInStaticMode(int8_t *inputData, size_t requestDataLen);
     int32_t SetLoopTimes(int64_t bufferLoopTimes);
+    int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal);
     int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
     int32_t ResetStaticPlayPosition();
 
     int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag);
     bool IsWriteFirst() const noexcept;
     int32_t CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_t &cacheCount);
+    void ReportExceptionForOffload();
 public:
     const AudioProcessConfig processConfig_;
 private:
     void OnStatusUpdateSub(IOperation operation);
+    void OnStatusUpdateSubs(IOperation operation);
     bool IsHighResolution() const noexcept;
     void WriteMuteDataSysEvent(BufferDesc &bufferDesc);
     bool IsInvalidBuffer(uint8_t *buffer, size_t bufferSize);
@@ -251,6 +258,7 @@ private:
     void MarkStaticFadeIn(bool isRefresh);
     void HandleIsWriteFirst(bool isWriteFirst);
     void HandleStreamUnderrun();
+    bool CheckIsUnderrun(uint64_t currentReadFrame, uint64_t currentWriteFrame);
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -259,6 +267,7 @@ private:
     std::string traceTag_;
     mutable int64_t volumeDataCount_ = 0;
     std::atomic<IStatus> status_ = I_STATUS_IDLE;
+    std::atomic<bool> voipNoPrivacyFlag_ = false;
     bool offloadEnable_ = false;
     std::atomic<bool> standByEnable_ = false;
     std::atomic<bool> muteFlag_ = false;
@@ -322,6 +331,7 @@ private:
     int32_t fadeoutFlag_ = 0;
     int32_t effectModeWhenDual_ = EFFECT_DEFAULT;
     std::map<int32_t, int32_t> renderEmptyCountForInnerCapToInnerCapIdMap_;
+    IOperation offloadState_;
 
     // only read & write in CheckAndWriterRenderStreamStandbySysEvent
     bool lastWriteStandbyEnableStatus_ = false;
@@ -361,6 +371,7 @@ private:
     std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
     std::unordered_map<int32_t, std::atomic<size_t>> innerCapFirstWriteMap_;
     bool isWriteFirst_ = false;
+    bool isOffloadJankReport = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

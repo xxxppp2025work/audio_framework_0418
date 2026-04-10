@@ -1298,8 +1298,7 @@ void AudioEffectChainManager::FindMaxEffectChannels(const std::string &sceneType
         uint32_t tmpChannelCount;
         uint64_t tmpChannelLayout;
         std::string deviceType = GetDeviceTypeName();
-        if (((deviceType == "DEVICE_TYPE_BLUETOOTH_A2DP") || (deviceType == "DEVICE_TYPE_SPEAKER") ||
-            (deviceType == "DEVICE_TYPE_NEARLINK")) && ExistAudioEffectChainInner(sceneType, info.sceneMode)) {
+        if (ExistAudioEffectChainInner(sceneType, info.sceneMode)) {
             tmpChannelLayout = info.channelLayout;
             tmpChannelCount = info.channels;
         } else {
@@ -2127,10 +2126,9 @@ bool AudioEffectChainManager::IsChannelLayoutSupportedForDspEffect(AudioChannelL
     uint64_t* tempChannelLayout = reinterpret_cast<uint64_t *>(effectHdiInput_ + 1);
     *tempChannelLayout = channelLayout;
     CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, false, "audioEffectHdiParam_ is nullptr");
-    if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, deviceType_) != SUCCESS) {
-        AUDIO_WARNING_LOG("query channel layout support failed :%{public}" PRIu64, channelLayout);
-        return false;
-    }
+    DeviceType deviceTypeTemp = deviceType_ == DEVICE_TYPE_NEARLINK ? DEVICE_TYPE_BLUETOOTH_A2DP : deviceType_;
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, deviceTypeTemp) == SUCCESS, false,
+        "query channel layout support failed :%{public}" PRIu64, channelLayout);
     return true;
 }
 
@@ -2169,6 +2167,7 @@ bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string 
 
 void AudioEffectChainManager::SetInitEffectBufferFlag(const bool isNeedInitEffectBuffer)
 {
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
     isNeedInitEffectBuffer_ = isNeedInitEffectBuffer;
 }
 } // namespace AudioStandard

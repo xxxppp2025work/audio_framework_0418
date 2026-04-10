@@ -145,6 +145,8 @@ public:
      */
     virtual void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
         const AudioStreamDeviceChangeReason reason) = 0;
+    virtual void OnOutputDeviceChangeWithPreDevice(const AudioDeviceDescriptor &deviceInfo,
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) {}
 };
 
 class AudioRendererFastStatusChangeCallback {
@@ -1016,6 +1018,12 @@ public:
         return -1;
     }
 
+    virtual int32_t SetMainUseArk(bool isMainUseArk)
+    {
+        (void)isMainUseArk;
+        return 0;
+    }
+    
     /**
      * @brief Gets the audio effect mode.
      *

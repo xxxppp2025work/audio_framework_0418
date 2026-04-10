@@ -17,14 +17,13 @@
 
 #include <unistd.h>
 #include "audio_errors.h"
+#include "audio_capturer.h"
 #include "audio_policy_manager.h"
+#include "audio_renderer.h"
+#include "audio_device_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
-namespace {
-const int32_t APP_SELECT_INDEPENDENT = 1;
-}
-
 AudioDeviceEnhanceManager &AudioDeviceEnhanceManager::GetInstance()
 {
     static AudioDeviceEnhanceManager manager;
@@ -46,7 +45,7 @@ int32_t AudioDeviceEnhanceManager::SelectOutputDevice(const std::shared_ptr<Audi
     audioRendererFilter->uid = uid;
     
     return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
-        APP_SELECT_INDEPENDENT);
+        SELECT_STRATEGY_INDEPENDENT);
 }
 
 int32_t AudioDeviceEnhanceManager::SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
@@ -56,8 +55,22 @@ int32_t AudioDeviceEnhanceManager::SelectInputDevice(const std::shared_ptr<Audio
     CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERR_OPERATION_FAILED, "create capturer filter failed");
     int32_t uid = static_cast<int32_t>(getuid());
     audioCapturerFilter->uid = uid;
-    audioCapturerFilter->audioDeviceSelectMode = APP_SELECT_INDEPENDENT;
+    audioCapturerFilter->audioDeviceSelectMode = SELECT_STRATEGY_INDEPENDENT;
     return AudioPolicyManager::GetInstance().SelectInputDevice(audioCapturerFilter, audioDeviceDescriptors);
+}
+
+int32_t AudioDeviceEnhanceManager::SelectOutputDeviceForAudioRenderer(
+    std::shared_ptr<AudioRenderer> &renderer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+{
+    CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_INVALID_PARAM, "renderer is nullptr");
+    return renderer->SelectOutputDevice(desc);
+}
+
+int32_t AudioDeviceEnhanceManager::SelectInputDeviceForAudioCapturer(
+    std::shared_ptr<AudioCapturer> &capturer, const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+{
+    CHECK_AND_RETURN_RET_LOG(capturer != nullptr, ERR_INVALID_PARAM, "capturer is nullptr");
+    return capturer->SelectInputDevice(desc);
 }
 } // namespace AudioStandard
 } // namespace OHOS
