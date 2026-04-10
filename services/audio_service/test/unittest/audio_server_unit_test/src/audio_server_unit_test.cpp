@@ -2750,6 +2750,9 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_001, TestSize.Level1)
 
     ret = audioServer->SetAudioParameter("outdoor_mode", "1");
     EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioServer->SetAudioParameter("live_effect_enable", "NRON");
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**

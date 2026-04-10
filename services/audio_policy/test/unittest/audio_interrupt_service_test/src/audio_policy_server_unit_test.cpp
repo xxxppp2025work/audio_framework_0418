@@ -104,6 +104,29 @@ void GetPermission()
     }
 }
 
+void GetPermissionWithoutAudioEffect()
+{
+    uint64_t tokenId;
+    const char *perms[1] = {
+        "ohos.permission.MICROPHONE",
+    };
+
+    NativeTokenInfoParams infoInstance = {
+        .dcapsNum = 0,
+        .permsNum = 1,
+        .aclsNum = 0,
+        .dcaps = nullptr,
+        .perms = perms,
+        .acls = nullptr,
+        .processName = "audio_policy_no_effect_permission",
+        .aplStr = "system_basic",
+    };
+    tokenId = GetAccessTokenId(&infoInstance);
+    SetSelfTokenID(tokenId);
+    OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
+    g_hasPermission = false;
+}
+
 void ReleaseServer()
 {
     GetPolicyServerUnitTest()->OnStop();
@@ -3380,6 +3403,233 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_224, TestSize.Level4)
     audioPolicyServer->interruptService_ = nullptr;
     audioPolicyServer->OnReceiveEvent(eventData);
     EXPECT_EQ(audioPolicyServer->isRingtoneEL2Ready_, true);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: UpdateDeviceNoiseReductionCapability_001
+* @tc.desc  : Test UpdateDeviceNoiseReductionCapability success path.
+*/
+HWTEST(AudioPolicyUnitTest, UpdateDeviceNoiseReductionCapability_001, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    auto micDevice = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(micDevice, nullptr);
+    micDevice->deviceRole_ = INPUT_DEVICE;
+    micDevice->deviceType_ = DEVICE_TYPE_MIC;
+    micDevice->macAddress_ = "11:22:33:44:55:66";
+    micDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    NoiseReductionCapability capability;
+    capability.device = micDevice;
+    capability.supportedModes = { NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS };
+
+    int32_t ret = server->UpdateDeviceNoiseReductionCapability(capability);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: UpdateDeviceNoiseReductionCapability_002
+* @tc.desc  : Test UpdateDeviceNoiseReductionCapability permission denied path.
+*/
+HWTEST(AudioPolicyUnitTest, UpdateDeviceNoiseReductionCapability_002, TestSize.Level1)
+{
+    uint64_t tokenId;
+    const char *perms[1] = {
+        "ohos.permission.MICROPHONE",
+    };
+    NativeTokenInfoParams infoInstance = {
+        .dcapsNum = 0,
+        .permsNum = 1,
+        .aclsNum = 0,
+        .dcaps = nullptr,
+        .perms = perms,
+        .acls = nullptr,
+        .processName = "audio_policy_nr_test",
+        .aplStr = "system_basic",
+    };
+    tokenId = GetAccessTokenId(&infoInstance);
+    SetSelfTokenID(tokenId);
+    OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
+
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    auto micDevice = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(micDevice, nullptr);
+    micDevice->deviceRole_ = INPUT_DEVICE;
+    micDevice->deviceType_ = DEVICE_TYPE_MIC;
+    micDevice->macAddress_ = "22:33:44:55:66:77";
+    micDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    NoiseReductionCapability capability;
+    capability.device = micDevice;
+    capability.supportedModes = { NOISE_REDUCTION_MODE_FIDELITY };
+
+    int32_t ret = server->UpdateDeviceNoiseReductionCapability(capability);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    GetPermission();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetSupportedAudioEffectProperty_Array_001
+* @tc.desc  : Test GetSupportedAudioEffectProperty success path.
+*/
+HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_001, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray propertyArray;
+    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_LE(propertyArray.property.size(), static_cast<size_t>(AUDIO_EFFECT_COUNT_UPPER_LIMIT));
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetSupportedAudioEffectProperty_Array_002
+* @tc.desc  : Test GetSupportedAudioEffectProperty size invalid branch.
+*/
+HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_002, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectProperty property = {};
+    AudioEffectPropertyArray propertyArray;
+    propertyArray.property.assign(AUDIO_EFFECT_COUNT_UPPER_LIMIT + 1, property);
+    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERROR, ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetSupportedAudioEffectProperty_Array_003
+* @tc.desc  : Test GetSupportedAudioEffectProperty permission denied branch.
+*/
+HWTEST(AudioPolicyUnitTest, GetSupportedAudioEffectProperty_Array_003, TestSize.Level1)
+{
+    GetPermissionWithoutAudioEffect();
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray propertyArray;
+    int32_t ret = server->GetSupportedAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    GetPermission();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: SetAudioEffectProperty_Array_001
+* @tc.desc  : Test SetAudioEffectProperty empty array branch.
+*/
+HWTEST(AudioPolicyUnitTest, SetAudioEffectProperty_Array_001, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray propertyArray;
+    int32_t ret = server->SetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERROR_INVALID_PARAM, ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: SetAudioEffectProperty_Array_002
+* @tc.desc  : Test SetAudioEffectProperty oversize branch.
+*/
+HWTEST(AudioPolicyUnitTest, SetAudioEffectProperty_Array_002, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectProperty property = {};
+    AudioEffectPropertyArray propertyArray;
+    propertyArray.property.assign(AUDIO_EFFECT_COUNT_UPPER_LIMIT + 1, property);
+    int32_t ret = server->SetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERROR_INVALID_PARAM, ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: SetAudioEffectProperty_Array_003
+* @tc.desc  : Test SetAudioEffectProperty permission denied branch.
+*/
+HWTEST(AudioPolicyUnitTest, SetAudioEffectProperty_Array_003, TestSize.Level1)
+{
+    GetPermissionWithoutAudioEffect();
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectProperty property = {};
+    AudioEffectPropertyArray propertyArray;
+    propertyArray.property.push_back(property);
+    int32_t ret = server->SetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    GetPermission();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: SetAudioEffectProperty_Array_004
+* @tc.desc  : Test SetAudioEffectProperty success path.
+*/
+HWTEST(AudioPolicyUnitTest, SetAudioEffectProperty_Array_004, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray supportedArray;
+    ASSERT_EQ(SUCCESS, server->GetSupportedAudioEffectProperty(supportedArray));
+    ASSERT_FALSE(supportedArray.property.empty());
+
+    AudioEffectPropertyArray propertyArray;
+    propertyArray.property.push_back(supportedArray.property[0]);
+    int32_t ret = server->SetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetAudioEffectProperty_Array_001
+* @tc.desc  : Test GetAudioEffectProperty success path.
+*/
+HWTEST(AudioPolicyUnitTest, GetAudioEffectProperty_Array_001, TestSize.Level1)
+{
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray propertyArray;
+    int32_t ret = server->GetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_LE(propertyArray.property.size(), static_cast<size_t>(AUDIO_EFFECT_COUNT_UPPER_LIMIT));
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: GetAudioEffectProperty_Array_002
+* @tc.desc  : Test GetAudioEffectProperty permission denied branch.
+*/
+HWTEST(AudioPolicyUnitTest, GetAudioEffectProperty_Array_002, TestSize.Level1)
+{
+    GetPermissionWithoutAudioEffect();
+    auto server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    AudioEffectPropertyArray propertyArray;
+    int32_t ret = server->GetAudioEffectProperty(propertyArray);
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+
+    GetPermission();
 }
 
 
