@@ -107,6 +107,7 @@ private:
     int32_t WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, uint64_t curWritePos);
     AudioStreamInfo GetDfxStreamInfo();
     void InitDumpFile();
+    void InitSinkVolume();
 
     InputPort<HpaePcmBuffer*> inputStream_;
     std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;

@@ -25,6 +25,8 @@
 #include "audio_engine_log.h"
 #include "audio_utils.h"
 #include "volume_tools.h"
+#include "audio_volume.h"
+#include "policy_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -168,6 +170,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
+    InitSinkVolume();
     InitDumpFile();
     return ret;
 }
@@ -675,6 +678,21 @@ void HpaeFastSinkOutputNode::InitDumpFile()
         GetDeviceClass() + "_" + GetTime() + "_" + std::to_string(sinkOutAttr_.sampleRate) + "_" +
         std::to_string(sinkOutAttr_.channel) + "_" + std::to_string(sinkOutAttr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpHdiName_, &dumpHdi_);
+}
+
+void HpaeFastSinkOutputNode::InitSinkVolume()
+{
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    Volume vol = {true, 1.0f, 0};
+    DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
+    if (sinkOutAttr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST) {
+        PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);
+        audioRendererSink_->SetVolume(vol.volumeFloat, vol.volumeFloat);
+        AUDIO_INFO_LOG("Init fast sink shared volume %{public}f with device %{public}d", vol.volumeFloat, deviceType);
+        return;
+    }
+    audioRendererSink_->SetVolume(1.0f, 1.0f);
+    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device %{public}d", deviceType);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

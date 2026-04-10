@@ -348,6 +348,15 @@ flowchart LR
   - 日志中可看到连续有声音/无声音及对应帧段信息
 - 同时已接入 `DumpFileUtil` 的 PCM dump，能够直接保留写给 DSP 的实际 PCM 数据
 
+重构注意点补充：
+
+- 低时延从 `AudioEndpoint` 迁移到 `HpaeFastSinkOutputNode` 时，不能只迁移数据同步和时序控制
+- `ConfigOutputPoint()` 里对 sink 的属性初始化也要同步迁移
+- 当前已经补齐 sink volume 初始化：
+  - `AUDIO_FLAG_VOIP_FAST` 使用共享 `STREAM_VOICE_CALL` 音量
+  - 其他 fast sink 显式初始化为 `1.0`
+- 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
+
 时序如下：
 
 ```mermaid
