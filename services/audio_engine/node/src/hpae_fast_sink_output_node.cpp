@@ -40,6 +40,7 @@ namespace {
     constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
     constexpr int64_t AUDIO_NS_PER_US = 1000;
     constexpr uint32_t WAIT_GET_POS_TIMEOUT_MS = 20;
+    const uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 40;
 }
 
 HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
@@ -174,11 +175,8 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
-<<<<<<< HEAD
-=======
     InitSinkVolume();
     InitDumpFile();
->>>>>>> d166d5473c472998201581ca36d4e7830fdd9ae8
     return ret;
 }
 
@@ -396,10 +394,6 @@ void HpaeFastSinkOutputNode::InitTransBuffer() //todo
         dstSpanSizeInByte_ = MAX_TRANS_BUFFER_SIZE;
     }
     renderFrameData_.resize(dstSpanSizeInByte_);
-<<<<<<< HEAD
-    transBuffer_ = std::make_unique<uint8_t[]>(dstSpanSizeInByte_);
-=======
->>>>>>> d166d5473c472998201581ca36d4e7830fdd9ae8
 }
 
 int32_t HpaeFastSinkOutputNode::PrepareDeviceBuffer()
@@ -733,16 +727,16 @@ void HpaeFastSinkOutputNode::InitDumpFile()
 void HpaeFastSinkOutputNode::InitSinkVolume()
 {
     CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
-    Volume vol = {true, 1.0f, 0};
-    DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
-    if (sinkOutAttr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST) {
-        PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);
-        audioRendererSink_->SetVolume(vol.volumeFloat, vol.volumeFloat);
-        AUDIO_INFO_LOG("Init fast sink shared volume %{public}f with device %{public}d", vol.volumeFloat, deviceType);
-        return;
-    }
+    // Volume vol = {true, 1.0f, 0};
+    // DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
+    // if (sinkOutAttr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST) {
+    //     PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);
+    //     audioRendererSink_->SetVolume(vol.volumeFloat, vol.volumeFloat);
+    //     AUDIO_INFO_LOG("Init fast sink shared volume %{public}f with device %{public}d", vol.volumeFloat, deviceType);
+    //     return;
+    // }
     audioRendererSink_->SetVolume(1.0f, 1.0f);
-    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device %{public}d", deviceType);
+    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device ");
 }
 
 void HpaeFastSinkOutputNode::BindCore()
