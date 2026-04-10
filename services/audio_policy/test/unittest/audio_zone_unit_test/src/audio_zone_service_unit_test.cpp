@@ -21,6 +21,9 @@
 #include "audio_device_info.h"
 #include "audio_common_utils.h"
 #include "audio_zone_client_manager_unit_test.h"
+#define private public
+#include "audio_stream_collector.h"
+#undef private
 
 #include <thread>
 #include <memory>
