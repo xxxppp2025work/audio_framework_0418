@@ -39,7 +39,7 @@ public:
     int32_t GetPreferredInputDeviceForCapturerInfo(AudioCapturerInfo captureInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     int32_t SetPreferredInputDeviceChangeCallback(AudioCapturerInfo capturerInfo,
-        const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback);
+        const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback, const int32_t uid = -1);
     int32_t UnsetPreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback = nullptr);
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();

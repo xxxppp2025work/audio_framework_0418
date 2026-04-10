@@ -378,7 +378,7 @@ public:
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
 
     int32_t SetPreferredInputDeviceChangeCallback(const AudioCapturerInfo &capturerInfo,
-        const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback);
+        const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback, const int32_t uid = -1);
 
     int32_t UnsetPreferredOutputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback = nullptr);
@@ -777,7 +777,7 @@ private:
     int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable, bool block = true);
     int32_t SetCallbackStreamInfo(const CallbackChange &callbackChange);
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1);
-    int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo);
+    int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo, const int32_t uid = -1);
     int32_t CheckAudioPolicyClientRegisted();
 
     std::mutex listenerStubMutex_;

@@ -1130,7 +1130,7 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SetCallbackCapturerInfo_001, TestSize.L
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     AudioCapturerInfo audioCapturerInfo;
-    int32_t ret = audioPolicyServerHandler_->SetCallbackCapturerInfo(audioCapturerInfo);
+    int32_t ret = audioPolicyServerHandler_->SetCallbackCapturerInfo(audioCapturerInfo, -1);
     EXPECT_EQ(ret, AUDIO_OK);
 }
 

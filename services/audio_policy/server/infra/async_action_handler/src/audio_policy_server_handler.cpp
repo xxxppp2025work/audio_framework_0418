@@ -2162,7 +2162,7 @@ std::vector<AudioRendererFilter> AudioPolicyServerHandler::GetCallbackRendererIn
     return it->second;
 }
 
-int32_t AudioPolicyServerHandler::SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo)
+int32_t AudioPolicyServerHandler::SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo, const int32_t uid)
 {
     int32_t clientPid = IPCSkeleton::GetCallingPid();
     lock_guard<mutex> lock(clientCbCapturerInfoMapMutex_);
@@ -2173,6 +2173,9 @@ int32_t AudioPolicyServerHandler::SetCallbackCapturerInfo(const AudioCapturerInf
         });
     if (it == capturerList.end()) {
         capturerList.push_back(capturerInfo);
+    }
+    if (uid != -1) {
+        pidUidMap_[clientPid] = uid;
     }
     return AUDIO_OK;
 }

@@ -1018,6 +1018,8 @@ napi_value NapiAudioRoutingManager::RegisterCallback(napi_env env, napi_value js
         RegisterPreferredOutputDeviceByFilterChangeCallback(env, argc, args, cbName, napiRoutingMgr);
     } else if (!cbName.compare(PREFERRED_INPUT_DEVICE_CALLBACK_NAME)) {
         RegisterPreferredInputDeviceChangeCallback(env, argc, args, cbName, napiRoutingMgr);
+    } else if (!cbName.compare(PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME)) {
+        RegisterPreferredInputDeviceChangeByFilterCallback(env, argc, args, cbName, napiRoutingMgr);
     } else if (!cbName.compare(AVAILABLE_DEVICE_CHANGE_CALLBACK_NAME)) {
         RegisterAvaiableDeviceChangeCallback(env, argc, args, cbName, napiRoutingMgr);
     } else if (!cbName.compare(MICROPHONE_BLOCKED_CALLBACK_NAME)) {
@@ -1227,6 +1229,47 @@ void NapiAudioRoutingManager::RegisterPreferredInputDeviceChangeCallback(napi_en
     AddPreferredInputDeviceChangeCallback(napiRoutingMgr, cb);
 }
 
+void NapiAudioRoutingManager::RegisterPreferredInputDeviceChangeByFilterCallback(napi_env env, size_t argc,
+    napi_value *args, const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr)
+{
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_THREE, NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+        "incorrect number of parameters: expected at least 3 parameters"), "argc invalid");
+
+    CHECK_AND_RETURN_LOG(args != nullptr, "args is invalid.");
+    CHECK_AND_RETURN_RET_LOG(NapiParamUtils::CheckArgType(env, args[PARAM2], napi_function),
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+        "incorrect parameter types: The type of callback must be function"), "callback invalid");
+    
+    CHECK_AND_RETURN_LOG(napiRoutingMgr != nullptr, "NapiRoutingMgr is NULL.");
+    CHECK_AND_RETURN_LOG(GetNapiPrefInputDeviceChangeCb(args[PARAM2], napiRoutingMgr) == nullptr,
+        "Do not allow duplicate registration of the same callback");
+
+    sptr<AudioCapturerFilter> audioCapturerFilter = nullptr;
+    napi_status status = NapiParamUtils::GetAudioCapturerFilter(env, audioCapturerFilter, args[PARAM1]);
+    CHECK_AND_RETURN_LOG(status == napi_ok, "Parameter verification failed.");
+    CHECK_AND_RETURN_LOG(audioCapturerFilter != nullptr,
+        "Parameter verification failed. The audioCapturerFilter obj is NULL.");
+
+    AudioCapturerInfo capturerInfo = audioCapturerFilter->capturerInfo;
+    CHECK_AND_RETURN_RET_LOG(capturerInfo.sourceType != SourceType::SOURCE_TYPE_INVALID,
+        NapiAudioError::ThrowError(env, NAPI_ERR_INVALID_PARAM,
+        "Parameter verification failed. Your source in AudioCapturerInfo is invalid."), "invalid sourceType");
+
+    std::shared_ptr<NapiAudioPreferredInputDeviceChangeCallback> cb =
+        std::make_shared<NapiAudioPreferredInputDeviceChangeCallback>(env);
+    CHECK_AND_RETURN_LOG(cb != nullptr, "Memory allocation failed!!");
+
+    cb->SaveCallbackReference(args[PARAM2]);
+    cb->CreatePreferredInTsfn(env);
+    
+    int32_t ret = napiRoutingMgr->audioRoutingMngr_->SetPreferredInputDeviceChangeCallback(
+        capturerInfo, cb, audioCapturerFilter->uid);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, NapiAudioError::ThrowError(env, ret),
+        "Registering Preferred Input Device By Filter Change Callback Failed %{public}d", ret);
+
+    AddPreferredInputDeviceChangeCallback(napiRoutingMgr, cb);
+}
+
 void NapiAudioRoutingManager::RegisterAvaiableDeviceChangeCallback(napi_env env, size_t argc, napi_value *args,
     const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr)
 {
@@ -1349,7 +1392,8 @@ napi_value NapiAudioRoutingManager::UnregisterCallback(napi_env env, napi_value 
         !callbackName.compare(PREFER_OUTPUT_DEVICE_CALLBACK_NAME) ||
         !callbackName.compare(PREFER_OUTPUT_DEVICE_BY_FILTER_CALLBACK_NAME)) {
         UnregisterPreferredOutputDeviceChangeCallback(env, callback, napiRoutingMgr);
-    } else if (!callbackName.compare(PREFERRED_INPUT_DEVICE_CALLBACK_NAME)) {
+    } else if (!callbackName.compare(PREFERRED_INPUT_DEVICE_CALLBACK_NAME) ||
+        !callbackName.compare(PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME)) {
         UnregisterPreferredInputDeviceChangeCallback(env, callback, napiRoutingMgr);
     } else if (!callbackName.compare(AVAILABLE_DEVICE_CHANGE_CALLBACK_NAME)) {
         UnregisterAvailableDeviceChangeCallback(env, callback, napiRoutingMgr);
