@@ -19,6 +19,7 @@
 #include <unordered_map>
 #include <memory>
 #include "audio_interrupt_service.h"
+#include "audio_stream_change_info.h"
 #include "istandard_audio_zone_client.h"
 #include "audio_policy_server_handler.h"
 #include "audio_zone.h"
@@ -81,6 +82,8 @@ public:
     int32_t GetSystemVolumeDegree(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType);
 
     std::list<std::pair<AudioInterrupt, AudioFocuState>> GetAudioInterruptForZone(int32_t zoneId);
+    int32_t GetCurrentRendererChangeInfosForZone(int32_t zoneId,
+        std::vector<std::shared_ptr<AudioRendererChangeInfo>> &infos);
     std::list<std::pair<AudioInterrupt, AudioFocuState>> GetAudioInterruptForZone(int32_t zoneId,
         const std::string &deviceTag);
     int32_t EnableAudioZoneInterruptReport(pid_t clientPid, int32_t zoneId,
