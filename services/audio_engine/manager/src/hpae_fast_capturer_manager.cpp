@@ -26,6 +26,7 @@
 #include "hpae_message_queue_monitor.h"
 #include "hpae_node_common.h"
 #include "hpae_stream_move_monitor.h"
+#include "audio_stream_enum.h"
 #include "safe_map.h"
 
 namespace OHOS {
@@ -195,7 +196,7 @@ int32_t HpaeFastCapturerManager::InitCapturerManager()
     nodeInfo.deviceNetId = sourceInfo_.deviceNetId;
     nodeInfo.deviceName = sourceInfo_.sourceName;
     nodeInfo.channels = sourceInfo_.channels;
-    nodeInfo.channelLayout = sourceInfo_.channelLayout;
+    nodeInfo.channelLayout = static_cast<AudioChannelLayout>(sourceInfo_.channelLayout);
     nodeInfo.format = sourceInfo_.format;
     nodeInfo.frameLen = FRAME_LEN_10MS * sourceInfo_.samplingRate / MILLISECOND_PER_SECOND;
     nodeInfo.samplingRate = sourceInfo_.samplingRate;

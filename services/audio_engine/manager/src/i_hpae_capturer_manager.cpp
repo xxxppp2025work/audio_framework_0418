@@ -20,6 +20,7 @@
 #include "hpae_capturer_manager.h"
 #include "hpae_fast_capturer_manager.h"
 #include "audio_engine_log.h"
+#include "audio_stream_enum.h"
 
 namespace OHOS {
 namespace AudioStandard {
