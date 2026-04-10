@@ -95,9 +95,9 @@
 | `InitLatencyMeasurement` / `DeinitLatencyMeasurement` | `HpaeFastSinkOutputNode::InitLatencyMeasurement` / `DeinitLatencyMeasurement` | 已迁移 | playback latency measurement 已迁入 sink output。 |
 | `CheckPlaySignal` | `HpaeFastSinkOutputNode::CheckPlaySignal` | 已迁移 | 通过写 DSP 前的最终 buffer 做 signal detect。 |
 | `CheckRecordSignal` | 无明确等价实现 | 不在本次范围 | record 侧未迁入当前播放 fast path。 |
-| `WriteMuteDataSysEvent` | `RendererInServer::WriteMuteDataSysEvent` | 部分迁移 | 当前 HPAE 播放路径已有 server 侧静音结果上报；但不是 `AudioEndpoint` 最终 mixed output 的 1:1 搬运。 |
+| `WriteMuteDataSysEvent` | `RendererInServer::WriteMuteDataSysEvent` + `HpaeFastSinkOutputNode::UpdateSilentState` | 部分迁移 | server 侧静音上报仍在；最终 DSP 输出侧也已补最终 buffer 的静音状态判断。 |
 | `IsInvalidBuffer` | `RendererInServer::IsInvalidBuffer` | 部分迁移 | 同类检查保留在 server 侧，不在 sink output。 |
-| `ReportDataToResSched` | `RendererInServer::ReportDataToResSched` | 部分迁移 | 当前 HPAE 播放路径已有 server 侧 ResSched 上报；sink output 最终输出侧没有单独再做一份。 |
+| `ReportDataToResSched` | `RendererInServer::ReportDataToResSched` | 部分迁移 | 当前 HPAE 播放路径已有 server 侧 ResSched 上报；最终输出侧目前只补静音状态判断，不重复上报。 |
 | `ProcessUpdateAppsUidForPlayback` | `HpaeFastRendererManager::UpdateAppsUid` + `HpaeFastSinkOutputNode::UpdateAppsUid` | 部分迁移 | app uid 更新有承接；当前还补齐了 `keepRunning` 向 sink output 的透传。 |
 | `ProcessUpdateAppsUidForRecord` | 无明确等价实现 | 不在本次范围 | 录制侧未迁。 |
 | `BindCore` | `HpaeFastSinkOutputNode::BindCore` | 已迁移 | 在 HPAE fast workloop 所在线程内完成绑核。 |

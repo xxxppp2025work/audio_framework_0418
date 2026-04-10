@@ -102,6 +102,10 @@ flowchart LR
   - `WriteToDeviceBuffer()` 每次把真正写给 DSP 的数据追加写入 dump 文件
   - `RenderSinkDeInit()` / 析构时关闭 dump 文件
 - 因此当前 fast sink output 已经可以直接证明“送给 DSP 的数据是什么样子”
+- 此外当前已在最终输出侧补齐静音状态检测：
+  - `UpdateSilentState()` 会对真正写给 DSP 的最终 buffer 做静音判断
+  - 这意味着 HPAE fast sink output 现在可以直接观察“最终输出是否持续静音”
+  - 但 `ResSched` 上报当前仍主要保留在 `RendererInServer` 侧
 
 迁移重构注意点：
 
@@ -117,6 +121,8 @@ flowchart LR
     - `ZeroVolumeCheck` / `HandleZeroVolumeStopEvent` / `HandleZeroVolumeStartEvent`
     - `keepRunning` 已从 stream 透传到 sink output，用于避免保活流被误停
     - 零音量停流只停止底层 sink，不中断 HPAE 主循环，便于后续非零数据自动恢复
+    - 当前设备类型在 `RenderSinkInit()` 时缓存到 node 内部，`ZeroVolumeCheck()` 直接使用缓存值
+    - 不再通过 `PolicyHandler` / binder 每 5ms 查询当前设备，避免跨 so 依赖和性能损耗
   - playback latency measurement
     - `InitLatencyMeasurement` / `CheckPlaySignal`
   - 最大振幅统计
