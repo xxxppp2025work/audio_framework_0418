@@ -49,6 +49,7 @@ public:
 
     void SetAppUid(int32_t appUid);
     int32_t GetAppUid();
+    bool GetKeepRunning();
 
     void SetOffloadEnabled(bool offloadEnable);
     bool GetOffloadEnabled();
@@ -88,7 +89,6 @@ private:
     float loudnessGain_ = 0.0f;
     float speed_ = 1.0f;
     std::atomic<uint64_t> hdiFramePosition_ = 0;
-    std::atomic<uint64_t> rewindTime_ = 0;
     uint32_t standbyCounter_ = 0;
 };
 

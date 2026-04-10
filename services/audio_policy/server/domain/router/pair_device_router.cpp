@@ -27,8 +27,7 @@ using namespace std;
 namespace OHOS {
 namespace AudioStandard {
 
-shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-    const uint32_t sessionID)
+shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
     if (AudioDeviceManager::GetAudioDeviceManager().GetScoState()) {
         std::string scoMac = Bluetooth::AudioHfpManager::GetAudioScoDeviceMac();
@@ -44,8 +43,7 @@ shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetMediaRenderDevice(StreamU
     return make_shared<AudioDeviceDescriptor>();
 }
 
-shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-    const uint32_t sessionID)
+shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
     return make_shared<AudioDeviceDescriptor>();
 }

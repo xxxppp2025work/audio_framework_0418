@@ -49,7 +49,6 @@
 
 #include "media_monitor_manager.h"
 #include "parameters.h"
-#include "app_bundle_manager.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -157,9 +156,6 @@ void RendererInClientInner::HandleStatusChangeOperation(Operation operation)
         case STOP_STREAM :
             state_ = STOPPED;
             break;
-        case STANDBY:
-            Standby();
-            break;
         default :
             break;
     }
@@ -203,14 +199,6 @@ int32_t RendererInClientInner::SetInMainThreadState(bool isInMainThread)
     return ERR_NOT_SUPPORTED;
 }
 
-void RendererInClientInner::CheckInnerCapVoIP()
-{
-    sptr<IStandardAudioService> gasp = RendererInClientInner::GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr,
-        "[CheckInnerCapVoIP]failed, can not get service.");
-    gasp->CheckInnerCapVoIP(sessionId_);
-}
-
 void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInfo)
 {
     rendererInfo_ = rendererInfo;
@@ -232,10 +220,6 @@ void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInf
     rendererInfo_.headTrackingEnabled = spatializationState.headTrackingEnabled;
     rendererInfo_.encodingType = curStreamParams_.encoding;
     rendererInfo_.channelLayout = curStreamParams_.channelLayout;
-    if (ipcStream_ != nullptr) {
-        int32_t ret = ipcStream_->SetVoipNoPrivacyFlag(rendererInfo_.voipNoPrivacyFlag);
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "SetVoipNoPrivacyFlag failed");
-    }
     UpdateTracker("UPDATE");
 }
 
@@ -1203,15 +1187,14 @@ bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 
 void RendererInClientInner::ReportExceptionForInterval()
 {
-    std::string appName = AppBundleManager::GetSelfBundleName();
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
-    bean->Add("APP_NAME", appName);
+    bean->Add("APP_NAME", GetBundleName());
     bean->Add("STREAM_TYPE", eStreamType_);
     bean->Add("TYPE", TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     AUDIO_ERR_LOG("ReportExceptionForInterval: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        appName.c_str(), eStreamType_, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
+        GetBundleName().c_str(), eStreamType_, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 

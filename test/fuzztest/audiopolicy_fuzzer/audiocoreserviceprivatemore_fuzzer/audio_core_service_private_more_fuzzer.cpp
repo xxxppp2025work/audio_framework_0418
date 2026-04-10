@@ -766,8 +766,7 @@ void AudioCoreServicePrivateUpdateRouteForCollaborationFuzzTest(FuzzedDataProvid
     uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
     InternalDeviceType deviceType = DeviceTypeVec[deviceTypeCount];
     AudioCollaborativeService::GetAudioCollaborativeService().isCollaborativeStateEnabled_ = true;
-    uint32_t sessionID = GetData<uint32_t>();
-    audioCoreService->UpdateRouteForCollaboration(deviceType, sessionID);
+    audioCoreService->UpdateRouteForCollaboration(deviceType);
 }
 
 void Test(FuzzedDataProvider& fdp)

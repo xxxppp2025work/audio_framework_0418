@@ -17,6 +17,7 @@
 #define HPAE_FAST_SINK_OUTPUT_NODE_H
 
 #include <memory>
+#include <sched.h>
 #include <vector>
 #include <thread>
 #include "hpae_node.h"
@@ -32,6 +33,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
+struct SignalDetectAgent;
 namespace HPAE {
 
 class HpaeFastSinkOutputNode : public InputNode<HpaePcmBuffer*> {
@@ -67,9 +69,11 @@ public:
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
     int32_t RefreshSpanSize(bool &isUpdated);
     uint32_t GetSpanSizeInFrame() const;
+    void SetNeedCheckZeroVolume(bool needCheckZeroVolume);
 
     // Latency query
     uint64_t GetLatency();
+    float GetMaxAmplitude() const;
 
     // Stream change notification
     void NotifyStreamChangeToSink(StreamChangeType change,
@@ -81,8 +85,16 @@ private:
     static constexpr int64_t RELATIVE_SLEEP_TIME_NS = 5000000;
     static constexpr int64_t MAX_WAKEUP_TIME_NS = 2000000000;
     static constexpr int64_t WRITE_TO_HDI_AHEAD_TIME_NS = -1000000;
+    static constexpr int64_t DELAY_STOP_HDI_TIME_FOR_ZERO_VOLUME_NS = 4000000000;
     static constexpr uint32_t FRAME_LEN_MS_DEFAULT = 20;
     static constexpr uint32_t TIME_OUT_STOP_THD_DEFAULT_FRAME = 150;
+    static constexpr int32_t CPU_INDEX = 2;
+
+    enum ZeroVolumeState : uint32_t {
+        INACTIVE = 0,
+        ACTIVE,
+        IN_TIMING
+    };
 
     int32_t PrepareDeviceBuffer();
     int32_t GetAdapterBufferInfo();
@@ -108,6 +120,14 @@ private:
     AudioStreamInfo GetDfxStreamInfo();
     void InitDumpFile();
     void InitSinkVolume();
+    void BindCore();
+    void InitLatencyMeasurement();
+    void DeinitLatencyMeasurement();
+    void CheckPlaySignal(uint8_t *buffer, size_t bufferSize);
+    void ZeroVolumeCheck(int32_t vol);
+    void HandleZeroVolumeStartEvent();
+    void HandleZeroVolumeStopEvent();
+    void ResetZeroVolumeState();
 
     InputPort<HpaePcmBuffer*> inputStream_;
     std::shared_ptr<IAudioRenderSink> audioRendererSink_ = nullptr;
@@ -149,6 +169,20 @@ private:
     std::atomic<bool> stopUpdateThread_ = false;
     bool isCheckingSuspend_ = false;
     bool needReSyncPosition_ = true;
+    bool isStarted_ = false;
+    bool coreBinded_ = false;
+    bool needCheckZeroVolume_ = true;
+    int64_t zeroVolumeStartTime_ = INT64_MAX;
+    ZeroVolumeState zeroVolumeState_ = INACTIVE;
+    bool latencyMeasEnabled_ = false;
+    bool signalDetected_ = false;
+    size_t detectedTime_ = 0;
+    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
+    float maxAmplitude_ = 0;
+    int64_t lastGetMaxAmplitudeTime_ = 0;
+    int64_t last10FrameStartTime_ = 0;
+    bool startUpdate_ = false;
+    int renderFrameNum_ = 0;
 
     // Position tracking
     std::atomic<uint64_t> posInFrame_ = 0;

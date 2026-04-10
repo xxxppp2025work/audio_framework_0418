@@ -25,8 +25,7 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
-shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-    const uint32_t sessionID)
+shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
     if (streamUsage == STREAM_USAGE_RINGTONE || streamUsage == STREAM_USAGE_VOICE_RINGTONE) {
         AUDIO_INFO_LOG("Ringtone skip user select");
@@ -51,8 +50,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
     }
 }
 
-shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-    const uint32_t sessionID)
+shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
     shared_ptr<AudioDeviceDescriptor> perDev_ =
         AudioRouterSelectStrategy::GetInstance().GetCallOutputDevice(INVALID_UID, INVALID_STREAM_ID);
@@ -73,7 +71,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallCaptureDevice(SourceT
     const uint32_t sessionID)
 {
     shared_ptr<AudioDeviceDescriptor> perDev_ =
-        AudioRouterSelectStrategy::GetInstance().GetCallInputDevice(INVALID_UID, INVALID_STREAM_ID);
+        AudioStateManager::GetAudioStateManager().GetPreferredCallCaptureDevice();
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
     vector<shared_ptr<AudioDeviceDescriptor>> callDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetAvailableDevicesByUsage(CALL_INPUT_DEVICES);
@@ -139,10 +137,10 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetRecordCaptureDevice(Sourc
     const uint32_t sessionID)
 {
     shared_ptr<AudioDeviceDescriptor> perDev_ =
-        AudioRouterSelectStrategy::GetInstance().GetMediaInputDevice(clientUID, sessionID, sourceType);
+        AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice();
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
     shared_ptr<AudioDeviceDescriptor> perRecognitionDev_ =
-        AudioRouterSelectStrategy::GetInstance().GetRecognitionInputDevice();
+        AudioStateManager::GetAudioStateManager().GetPreferredRecognitionCaptureDevice();
     if (sourceType == SOURCE_TYPE_VOICE_RECOGNITION && perRecognitionDev_ && perRecognitionDev_->deviceId_ != 0) {
         perDev_ = perRecognitionDev_;
     }

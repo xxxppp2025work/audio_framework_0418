@@ -111,6 +111,16 @@ flowchart LR
   - sink volume 初始化
     - `VOIP_FAST` 读取共享 `STREAM_VOICE_CALL` 音量并下发给 sink
     - 普通 fast sink 显式下发 `1.0`
+  - 播放线程 bind-core
+    - `AudioEndpointInner::BindCore` 已迁到 `HpaeFastSinkOutputNode::BindCore`
+  - 零音量检测停流/恢复
+    - `ZeroVolumeCheck` / `HandleZeroVolumeStopEvent` / `HandleZeroVolumeStartEvent`
+    - `keepRunning` 已从 stream 透传到 sink output，用于避免保活流被误停
+    - 零音量停流只停止底层 sink，不中断 HPAE 主循环，便于后续非零数据自动恢复
+  - playback latency measurement
+    - `InitLatencyMeasurement` / `CheckPlaySignal`
+  - 最大振幅统计
+    - `GetMaxAmplitude` 已迁到 `HpaeFastSinkOutputNode`，并通过 HPAE manager 聚合对外暴露
 - 如果遗漏这类属性初始化，可能出现“送给 DSP 的 PCM 数据有声音，但设备实际无声”的表象问题
 
 补充说明：
@@ -222,6 +232,15 @@ sequenceDiagram
 - `CheckSyncInfo`
 - `GetRenderFrameDataInner`
 - `WriteToDeviceBuffer`
+- `BindCore`
+- `InitLatencyMeasurement`
+- `DeinitLatencyMeasurement`
+- `CheckPlaySignal`
+- `ZeroVolumeCheck`
+- `HandleZeroVolumeStartEvent`
+- `HandleZeroVolumeStopEvent`
+- `ResetZeroVolumeState`
+- `GetMaxAmplitude`
 
 ## 7. 与 AudioEndpoint 的对应关系
 

@@ -63,8 +63,7 @@ public:
     MOCK_METHOD(ErrCode, OnRendererDeviceChange,
                 (uint32_t sessionId,
                  const AudioDeviceDescriptor& deviceInfo,
-                 const AudioStreamDeviceChangeReasonExt& reason,
-                 const AudioDeviceDescriptor& preDeviceInfo), (override));
+                 const AudioStreamDeviceChangeReasonExt& reason), (override));
     MOCK_METHOD(ErrCode, OnRecreateRendererStreamEvent,
                 (uint32_t sessionId,
                  int32_t streamFlag,

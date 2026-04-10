@@ -85,6 +85,8 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     if (!(appState.isBack && !appState.isSystem)) {
         streamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
         return true;
+    } else {
+        AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(sessionId, true);
     }
     bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
     if (appState.hasSession) {
@@ -104,7 +106,6 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
 void AudioBackgroundManager::NotifyAppStateChange(const int32_t uid, const int32_t pid, AppIsBackState state)
 {
     bool isBack = (state != STATE_FOREGROUND);
-    AudioPerformanceMonitor::GetInstance().UpdateIsBackPlay(pid, true);
     {
         std::lock_guard<std::mutex> lock(appStatesMapMutex_);
         if (state == STATE_END) {
@@ -284,9 +285,7 @@ void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppSt
     int32_t uid = 0;
     std::string appBundleName = "";
     appMgrClient_->GetBundleNameByPid(pid, appBundleName, uid);
-    if (!appBundleName.empty()) {
-        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
-    }
+    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
     appStatesMap_.insert(std::make_pair(pid, appState));
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,

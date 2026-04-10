@@ -62,8 +62,6 @@ public:
 
     int32_t Start() override;
 
-    int32_t Standby() override;
-
     int32_t Pause() override;
 
     int32_t Stop() override;
@@ -101,7 +99,6 @@ public:
     int32_t GetAudioEffectMode(int32_t &effectMode) override; // renderer only
 
     int32_t SetPrivacyType(int32_t privacyType) override; // renderer only
-    int32_t SetVoipNoPrivacyFlag(bool voipNoPrivacyFlag) override; // renderer only
 
     int32_t GetPrivacyType(int32_t &privacyType) override; // renderer only
 
@@ -149,8 +146,6 @@ public:
     int32_t SetRebuildFlag() override;
 
     int32_t SetLoopTimes(int64_t bufferLoopTimes) override; // for static renderer only
-
-    int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override;
 
     int32_t GetLatencyWithFlag(uint64_t &latency, uint32_t flag) override;
 

@@ -237,9 +237,7 @@ void IsSessionOutputDeviceChangedFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioSession = CreateAudioSession();
     CHECK_AND_RETURN(audioSession != nullptr);
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> oldDeviceDescriptors;
-    audioSession->IsSessionOutputDeviceChanged(
-        std::make_shared<AudioDeviceDescriptor>(), oldDeviceDescriptors);
+    audioSession->IsSessionOutputDeviceChanged(std::make_shared<AudioDeviceDescriptor>());
 }
 
 void GetSessionStreamUsageFuzzTest(FuzzedDataProvider& fdp)
