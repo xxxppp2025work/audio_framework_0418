@@ -179,7 +179,7 @@ public:
 
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
 
-    virtual int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override { return SUCCESS; }
+    virtual void UpdateUnderrunInfo(UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal) override {}
 
     virtual int32_t ResetStaticPlayPosition() override { return SUCCESS; }
 
@@ -3585,10 +3585,10 @@ HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_001, TestSize.Level4)
     ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
 
     // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
-    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
     int32_t underrunInfoVal = 1; // true
-    int32_t ret = ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
-    EXPECT_EQ(ret, SUCCESS);
+    ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_TRUE(true); // Function returns void
 }
 
 /**
@@ -3606,10 +3606,10 @@ HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_002, TestSize.Level4)
     ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
 
     // Test UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK
-    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
+    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
     int32_t underrunInfoVal = 1; // true
-    int32_t ret = ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
-    EXPECT_EQ(ret, SUCCESS);
+    ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
+    EXPECT_TRUE(true); // Function returns void
 }
 
 /**
@@ -3627,7 +3627,7 @@ HWTEST(RendererInClientInnerUnitTest, UpdateUnderrunInfo_003, TestSize.Level4)
     ptrRendererInClientInner->ipcStream_ = nullptr;
 
     // Call UpdateUnderrunInfo - should handle null gracefully
-    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
     int32_t underrunInfoVal = 1; // true
     // Function should return early due to null check
     ptrRendererInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
