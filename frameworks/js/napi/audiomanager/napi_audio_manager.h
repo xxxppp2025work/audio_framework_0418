@@ -135,7 +135,23 @@ struct AudioManagerAsyncContext : public ContextBase {
 }  // namespace OHOS
 #endif /* NAPI_AUDIO_MANAGER_H */
 
-04-09 20:54:59.649   860  5371 I C02B82/intell_voice_service/AudioCapturer: [ReportWakeupEvent][maobin] sourceType: 3, stage: 256, result: 0
-04-09 20:54:59.650   860  5371 W C03F07/MUSL-SIGCHAIN: signal_chain_handler call 3 rd sigchain action for signal: 11 sca_sigaction=5a5ec48900 noreturn=0 FREEZE_signo_11 thread_list_lock_status:-1 tl_lock_count=0 tl_lock_waiters=0 tl_lock_tid_fail=-1 tl_lock_count_tid=-1 tl_lock_count_fail=-10000 tl_lock_count_tid_sub=-1 thread_list_lock_after_lock=5371 thread_list_lock_pre_unlock=5371 thread_list_lock_pthread_exit=7967 thread_list_lock_tid_overlimit=-1 tl_lock_unlock_count=0 __pthread_gettid_np_tl_lock=0 __pthread_exit_tl_lock=0 __pthread_create_tl_lock=0 __pthread_key_delete_tl_lock=0 __synccall_tl_lock=0 __membarrier_tl_lock=0 install_new_tls_tl_lock=0 set_syscall_hooks_tl_lock=0 set_syscall_hooks_linux_tl_lock=0 fork_tl_lock=0 register_count=0 __custom_hook_flag=0g_dlcloseLockStatus=0g_dlcloseLockLastExitTid=0
-04-09 20:54:59.650   860  5371 I C02D11/DfxSignalHandler: DFX_SignalHandler :: signo(11), si_code(1), pid(860), tid(5371).
-04-09 20:54:59.650   860  5371 I C02D11/DfxSignalHandler: DFX_SignalHandler :: signo(11), pid(860), processName(intell_voice_service), threadName(ServMgrThread).
+04-10 11:21:28.867  9729  9729 I C05400/com.huawei.hmos.aibase/TravelMobilityCommonNapi: JsSmartMobilityStatus# JsSmartMobilityStatus enter.
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/WakeupResultHandlerImpl: mainProcess wakeupVassistant start parameter detail voice_wakeup, wakeup_long_take_anim, wakeup_kws3_the_first_stage isOneshot: false
+04-10 11:21:28.867  9729  9729 E C02B84/com.huawei.hmos.aibase/NapiAudioManager: [SetExtraParameters][maobin] main key: dfx
+04-10 11:21:28.867  9729  9729 I C01320/com.huawei.hmos.aibase/JSENV: startServiceExtensionAbility
+04-10 11:21:28.867  9729  9729 I C01342/com.huawei.hmos.aibase/ServiceExt: [JSEC1218]called
+04-10 11:21:28.867  9729 13257 E C02B8B/com.huawei.hmos.aibase/AudioSystemManager: [SetExtraParameters][maobin] main key: dfx
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/CoordinatorInstance: mainProcess enter startCoordination
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/WakeupInfoParser: Energy: 54.24
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/WakeupInfoParser: VprConfidence: 5
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/CoordinatorUtils: buildCoordinatorSceneInfo
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/CoordinatorUtils: buildSceneInfo:deviceName: phone,deviceType: 50,
+04-10 11:21:28.867  9729  9729 W A00010/com.huawei.hmos.aibase/CoordinatorUtils:        voiceAbsoluteEnergy: 54.24,VoiceConfidence: 5,inRadio: 1
+04-10 11:21:28.867  9729 11511 I C01342/com.huawei.hmos.aibase/ServiceExt: [AMC375]name:WakeupServiceExtAbility com.huawei.hmos.vassistant, userId=-1.
+04-10 11:21:28.867  9729  9729 I A00001/com.huawei.hmos.aibase/WakeUp_SceneInfo: lowerPriority :: 1775791288867
+04-10 11:21:28.867  9729  9729 I A00001/com.huawei.hmos.aibase/WakeUp_SceneInfo: minWakeupDelay :: 0
+04-10 11:21:28.867  9729  9729 I A00001/com.huawei.hmos.aibase/WakeUp_SceneInfo: maxWakeupDelay :: 0
+04-10 11:21:28.867  9729  9729 W A00001/com.huawei.hmos.aibase/WakeUp_WakeupCoordinator: 2026-04-01 1.0.0.800=================start::wake up=================
+04-10 11:21:28.867  9729  9729 I A00001/com.huawei.hmos.aibase/WakeUp_WakeupCoordinator: canWakeUp::voiceAbsoluteEnergy = 54.24; spatial spectrum = 0
+04-10 11:21:28.868   796  7869 E C02B87/audio_server/AudioServer: [VerifyClientPermission]Permission denied [tid:537693957], [ohos.permission.MODIFY_AUDIO_SETTINGS] for uid:20020100 tokenId:0
+04-10 11:21:28.868   796  7869 E C02B87/audio_server/AudioServer: [SetExtraParameters]set extra parameters failed: no permission.
