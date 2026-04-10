@@ -181,6 +181,7 @@ void AudioDeviceCommon::OnPreferredInputDeviceUpdated(DeviceType deviceType, std
 
     if (audioPolicyServerHandler_ != nullptr) {
         audioPolicyServerHandler_->SendPreferredInputDeviceUpdated();
+        audioPolicyServerHandler_->SendPreferredInputDeviceUpdatedByFilter();
     }
 }
 
