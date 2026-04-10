@@ -26,6 +26,7 @@
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_utils.h"
+#include "i_hpae_manager.h"
 #include "policy_handler.h"
 #include "core_service_handler.h"
 #include "ipc_stream_in_server.h"
@@ -1218,10 +1219,6 @@ float AudioService::GetMaxAmplitude(bool isOutputDevice)
 {
 #ifdef SUPPORT_LOW_LATENCY
     std::lock_guard<std::mutex> lock(processListMutex_);
-    if (linkedPairedList_.size() == 0) {
-        return 0;
-    }
-
     float fastAudioMaxAmplitude = 0;
     for (auto paired : linkedPairedList_) {
         if (isOutputDevice && (paired.second->GetDeviceRole() == OUTPUT_DEVICE)) {
@@ -1236,6 +1233,9 @@ float AudioService::GetMaxAmplitude(bool isOutputDevice)
                 fastAudioMaxAmplitude = curFastAudioMaxAmplitude;
             }
         }
+    }
+    if (isOutputDevice) {
+        fastAudioMaxAmplitude = std::max(fastAudioMaxAmplitude, HPAE::IHpaeManager::GetHpaeManager().GetMaxAmplitude());
     }
     return fastAudioMaxAmplitude;
 #else

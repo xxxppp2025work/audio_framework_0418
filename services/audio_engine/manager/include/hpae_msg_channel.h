@@ -139,6 +139,7 @@ struct HpaeDfxNodeInfo {
     std::string nodeName;
     SourceType sourceType;
     uint32_t routeFlag = 0;
+    bool keepRunning = false;
 };
 
 struct OffloadCallbackData {

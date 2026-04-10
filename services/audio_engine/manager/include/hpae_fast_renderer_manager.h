@@ -109,6 +109,7 @@ public:
     std::string GetThreadName() override;
     int32_t DumpSinkInfo() override;
     std::string GetDeviceHDFDumpInfo() override;
+    float GetMaxAmplitude() override;
 
     // === Reload ===
     int32_t ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload = false) override;

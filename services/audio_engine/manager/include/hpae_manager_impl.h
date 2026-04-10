@@ -162,6 +162,7 @@ public:
     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
 
     void TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
+    float GetMaxAmplitude() override;
 private:
     std::shared_ptr<HpaeManager> manager_;
 };

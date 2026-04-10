@@ -2914,6 +2914,16 @@ void HpaeManager::TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, uint
     SendRequest(request, __func__);
 }
 
+float HpaeManager::GetMaxAmplitude()
+{
+    float maxAmplitude = 0.0f;
+    for (const auto &[name, rendererManager] : rendererManagerMap_) {
+        CHECK_AND_CONTINUE(rendererManager != nullptr);
+        maxAmplitude = std::max(maxAmplitude, rendererManager->GetMaxAmplitude());
+    }
+    return maxAmplitude;
+}
+
 void HpaeManager::UpdateBypassSpatializationForStereo(bool bypass)
 {
     bypassSpatializationForStereo_ = bypass;

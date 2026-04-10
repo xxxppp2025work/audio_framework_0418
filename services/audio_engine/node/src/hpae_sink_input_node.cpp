@@ -266,6 +266,11 @@ int32_t HpaeSinkInputNode::GetAppUid()
     return appUid_;
 }
 
+bool HpaeSinkInputNode::GetKeepRunning()
+{
+    return GetNodeInfo().keepRunning;
+}
+
 void HpaeSinkInputNode::RewindHistoryBuffer(uint64_t rewindTime, uint64_t hdiFramePosition)
 {
     CHECK_AND_RETURN_LOG(historyBuffer_, "historyBuffer_ is nullptr");

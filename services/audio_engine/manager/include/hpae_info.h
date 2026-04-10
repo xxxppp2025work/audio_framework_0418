@@ -99,6 +99,7 @@ struct HpaeStreamInfo {
     HpaeEffectInfo effectInfo;
     std::string deviceName;
     bool isMoveAble = true;
+    bool keepRunning = false;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
     bool mixWithWakeUp = false;
 };

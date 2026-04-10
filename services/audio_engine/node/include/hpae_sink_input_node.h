@@ -49,6 +49,7 @@ public:
 
     void SetAppUid(int32_t appUid);
     int32_t GetAppUid();
+    bool GetKeepRunning();
 
     void SetOffloadEnabled(bool offloadEnable);
     bool GetOffloadEnabled();

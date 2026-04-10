@@ -355,6 +355,18 @@ flowchart LR
 - 当前已经补齐 sink volume 初始化：
   - `AUDIO_FLAG_VOIP_FAST` 使用共享 `STREAM_VOICE_CALL` 音量
   - 其他 fast sink 显式初始化为 `1.0`
+- 当前已经补齐播放线程 bind-core 逻辑：
+  - `AudioEndpointInner::BindCore` -> `HpaeFastSinkOutputNode::BindCore`
+- 当前已经补齐零音量检测停流逻辑：
+  - `ZeroVolumeCheck` / `HandleZeroVolumeStopEvent` / `HandleZeroVolumeStartEvent`
+  - `keepRunning` 已从 stream 透传到 sink output，用于避免保活流被误停
+  - 零音量停流只停止底层 sink，不打断 HPAE 主循环，便于后续非零数据恢复
+- 当前已经补齐 playback latency measurement：
+  - `InitLatencyMeasurement` / `CheckPlaySignal`
+- 当前已经补齐 `GetMaxAmplitude` 查询链：
+  - `HpaeFastSinkOutputNode` 统计
+  - `HpaeFastRendererManager` / `HpaeManager` 聚合
+  - `AudioService::GetMaxAmplitude()` 已补 HPAE fast path fallback
 - 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
 
 时序如下：

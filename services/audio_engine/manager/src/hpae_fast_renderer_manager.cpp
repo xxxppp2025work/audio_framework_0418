@@ -283,13 +283,16 @@ void HpaeFastRendererManager::MoveAllStreamToNewSink(const std::string &sinkName
 void HpaeFastRendererManager::UpdateAppsUid()
 {
     appsUid_.clear();
+    bool needCheckZeroVolume = true;
     for (auto &[sessionId, node] : sinkInputNodeMap_) {
         if (node->GetState() == HPAE_SESSION_RUNNING) {
             appsUid_.emplace_back(node->GetAppUid());
+            needCheckZeroVolume = node->GetKeepRunning() ? false : needCheckZeroVolume;
         }
     }
     if (sinkOutputNode_ != nullptr) {
         sinkOutputNode_->UpdateAppsUid(appsUid_);
+        sinkOutputNode_->SetNeedCheckZeroVolume(needCheckZeroVolume);
     }
 }
 
@@ -891,6 +894,11 @@ std::string HpaeFastRendererManager::GetDeviceHDFDumpInfo()
     std::string config;
     TransDeviceInfoToString(sinkInfo_, config);
     return config;
+}
+
+float HpaeFastRendererManager::GetMaxAmplitude()
+{
+    return sinkOutputNode_ != nullptr ? sinkOutputNode_->GetMaxAmplitude() : 0.0f;
 }
 
 int32_t HpaeFastRendererManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload)

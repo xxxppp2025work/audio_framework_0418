@@ -674,6 +674,12 @@ void HpaeManagerImpl::TriggerAppsUidUpdate(HpaeStreamClassType streamClassType, 
     manager_->TriggerAppsUidUpdate(streamClassType, sessionId);
 }
 
+float HpaeManagerImpl::GetMaxAmplitude()
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, 0.0f, "manager is nullptr");
+    return manager_->GetMaxAmplitude();
+}
+
 int32_t HpaeManagerImpl::SetAppsEnhanceMuteState(const uint32_t &sessionId, bool isMute)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERROR, "manager is nullptr");
