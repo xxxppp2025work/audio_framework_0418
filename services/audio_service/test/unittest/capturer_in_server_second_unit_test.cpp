@@ -706,6 +706,142 @@ HWTEST_F(CapturerInServerSecondUnitTest, CapturerInServerSecondUnitTest_038, Tes
 /**
  * @tc.name  : Test CapturerInServer.
  * @tc.type  : FUNC
+ * @tc.number: TurnOnMicIndicator_NotifyPrivacyStartFail_001.
+ * @tc.desc  : Test TurnOnMicIndicator failure path when NotifyPrivacyStart fails.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, TurnOnMicIndicator_NotifyPrivacyStartFail_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
+
+    auto &manager = RecordPrivacyManager::GetInstance();
+    manager.tokenIdRecordMap_.clear();
+    capturerInServer_->streamIndex_ = 200;
+    capturerInServer_->isMicIndicatorOn_ = false;
+    capturerInServer_->processConfig_.appInfo.appTokenId = 0;
+
+    auto ret = capturerInServer_->TurnOnMicIndicator();
+    EXPECT_FALSE(ret);
+    EXPECT_FALSE(capturerInServer_->isMicIndicatorOn_);
+    manager.tokenIdRecordMap_.clear();
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: StartInner_NeedTurnOnMicIndicatorSkip_001.
+ * @tc.desc  : Test StartInner when mic indicator should be skipped.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, StartInner_NeedTurnOnMicIndicatorSkip_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    processConfig.audioMode = AUDIO_MODE_RECORD;
+    processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
+
+    capturerInServer_->status_ = I_STATUS_IDLE;
+    capturerInServer_->streamIndex_ = 201;
+    capturerInServer_->stream_ = std::make_shared<ICapturerStreamTest1>();
+
+    auto ret = capturerInServer_->StartInner();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(capturerInServer_->isMicIndicatorOn_);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: StartInner_TurnOnMicIndicatorFail_001.
+ * @tc.desc  : Test StartInner when TurnOnMicIndicator fails.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, StartInner_TurnOnMicIndicatorFail_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    processConfig.audioMode = AUDIO_MODE_RECORD;
+    processConfig.capturerInfo.sourceType = SOURCE_TYPE_MIC;
+    processConfig.capturerInfo.isLoopback = false;
+    processConfig.appInfo.appTokenId = 0;
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
+
+    auto &manager = RecordPrivacyManager::GetInstance();
+    manager.tokenIdRecordMap_.clear();
+    capturerInServer_->status_ = I_STATUS_IDLE;
+    capturerInServer_->streamIndex_ = 202;
+    capturerInServer_->stream_ = std::make_shared<ICapturerStreamTest1>();
+    SwitchStreamInfo info = {
+        capturerInServer_->streamIndex_,
+        processConfig.callerUid,
+        processConfig.appInfo.appUid,
+        processConfig.appInfo.appPid,
+        processConfig.appInfo.appTokenId,
+        CAPTURER_RUNNING,
+    };
+
+    EXPECT_TRUE(SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_WAITING));
+    EXPECT_TRUE(SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_CREATED));
+    auto ret = capturerInServer_->StartInner();
+    EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
+    EXPECT_FALSE(capturerInServer_->isMicIndicatorOn_);
+    manager.tokenIdRecordMap_.clear();
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: Pause_MicIndicatorOn_001.
+ * @tc.desc  : Test Pause when mic indicator is on.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, Pause_MicIndicatorOn_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    processConfig.appInfo.appTokenId = 1;
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
+
+    capturerInServer_->status_ = I_STATUS_STARTED;
+    capturerInServer_->streamIndex_ = 203;
+    capturerInServer_->isMicIndicatorOn_ = true;
+    capturerInServer_->stream_ = std::make_shared<ICapturerStreamTest1>();
+
+    auto ret = capturerInServer_->Pause();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(capturerInServer_->isMicIndicatorOn_);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: Stop_MicIndicatorOn_001.
+ * @tc.desc  : Test Stop when mic indicator is on.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, Stop_MicIndicatorOn_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    processConfig.appInfo.appTokenId = 1;
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
+
+    capturerInServer_->status_ = I_STATUS_STARTED;
+    capturerInServer_->streamIndex_ = 204;
+    capturerInServer_->isMicIndicatorOn_ = true;
+    capturerInServer_->stream_ = std::make_shared<ICapturerStreamTest1>();
+
+    auto ret = capturerInServer_->Stop();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(capturerInServer_->isMicIndicatorOn_);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
  * @tc.number: CapturerInServerSecondUnitTest_040.
  * @tc.desc  : Test Release interface.
  */
