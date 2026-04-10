@@ -140,6 +140,20 @@ void AudioPolicyClientHolder::OnPreferredInputDeviceUpdated(const AudioCapturerI
     audioPolicyClient_->OnPreferredInputDeviceUpdated(capturerInfo, desc);
 }
 
+void AudioPolicyClientHolder::OnPreferredInputDeviceUpdatedByFilter(
+    const AudioCapturerFilter &capturerFilter,
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+    for (auto &deviceDesc : desc) {
+        CHECK_AND_CONTINUE_LOG(deviceDesc != nullptr, "deviceDesc is nullptr.");
+        clientInfo.isSupportedDevice_ = CheckDeviceSupported(deviceDesc->deviceType_);
+        deviceDesc->SetClientInfo(clientInfo);
+    }
+    audioPolicyClient_->OnPreferredInputDeviceUpdatedByFilter(capturerFilter, desc);
+}
+
 void AudioPolicyClientHolder::OnRendererStateChange(
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos)
 {

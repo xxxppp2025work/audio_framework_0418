@@ -444,6 +444,14 @@ bool AudioPolicyServerHandler::SendPreferredInputDeviceUpdated()
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendPreferredInputDeviceUpdatedByFilter()
+{
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::PREFERRED_INPUT_DEVICE_FILTER_UPDATED));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "SendPreferredInputDeviceUpdatedByFilter event failed");
+    return ret;
+}
+
 bool AudioPolicyServerHandler::SendDistributedRoutingRoleChange(
     const std::shared_ptr<AudioDeviceDescriptor> descriptor, const CastType &type)
 {
@@ -1426,6 +1434,28 @@ void AudioPolicyServerHandler::HandlePreferredInputDeviceUpdated()
     }
 }
 
+void AudioPolicyServerHandler::HandlePreferredInputDeviceUpdatedByFilter()
+{
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        int32_t clientPid = it->first;
+        std::vector<AudioCapturerFilter> capturerFilterList = GetCallbackCapturerFilterList(clientPid);
+        for (auto capturerFilter : capturerFilterList) {
+            auto deviceDescs = AudioCoreService::GetCoreService()->
+                GetPreferredInputDeviceDescInner(capturerFilter.capturerInfo, 
+                    capturerFilter.uid, LOCAL_NETWORK_ID);
+            if (!(it->second->hasBTPermission_)) {
+                AudioPolicyService::GetAudioPolicyService().UpdateDescWhenNoBTPermission(deviceDescs);
+            }
+            if (clientCallbacksMap_.count(clientPid) > 0 &&
+                clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE) > 0 &&
+                clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE]) {
+                it->second->OnPreferredInputDeviceUpdatedByFilter(capturerFilter, deviceDescs);
+            }
+        }
+    }
+}
+
 void AudioPolicyServerHandler::HandleDistributedRoutingRoleChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
@@ -1944,6 +1974,9 @@ void AudioPolicyServerHandler::HandleServiceEvent(const uint32_t &eventId,
         case EventAudioServerCmd::PREFERRED_INPUT_DEVICE_UPDATED:
             HandlePreferredInputDeviceUpdated();
             break;
+        case EventAudioServerCmd::PREFERRED_INPUT_DEVICE_FILTER_UPDATED:
+            HandlePreferredInputDeviceUpdatedByFilter();
+            break;
         case EventAudioServerCmd::AVAILABLE_AUDIO_DEVICE_CHANGE:
             HandleAvailableDeviceChange(event);
             break;
@@ -2182,6 +2215,37 @@ std::vector<AudioCapturerInfo> AudioPolicyServerHandler::GetCallbackCapturerInfo
     lock_guard<mutex> lock(clientCbCapturerInfoMapMutex_);
     auto it = clientCbCapturerInfoMap_.find(clientPid);
     if (it == clientCbCapturerInfoMap_.end()) {
+        return {};
+    }
+    return it->second;
+}
+
+int32_t AudioPolicyServerHandler::SetCallbackCapturerFilter(const AudioCapturerFilter &capturerFilter)
+{
+    int32_t clientPid = IPCSkeleton::GetCallingPid();
+    lock_guard<mutex> lock(clientCbCapturerFilterMapMutex_);
+    
+    auto &capturerFilterList = clientCbCapturerFilterMap_[clientPid];
+    
+    auto it = std::find_if(capturerFilterList.begin(), capturerFilterList.end(),
+        [&capturerFilter](const AudioCapturerFilter &existingFilter) {
+            return existingFilter.uid == capturerFilter.uid &&
+                   existingFilter.capturerInfo.sourceType == capturerFilter.capturerInfo.sourceType &&
+                   existingFilter.streamId == capturerFilter.streamId;
+        });
+    
+    if (it == capturerFilterList.end()) {
+        capturerFilterList.push_back(capturerFilter);
+    }
+    
+    return AUDIO_OK;
+}
+
+std::vector<AudioCapturerFilter> AudioPolicyServerHandler::GetCallbackCapturerFilterList(int32_t clientPid)
+{
+    lock_guard<mutex> lock(clientCbCapturerFilterMapMutex_);
+    auto it = clientCbCapturerFilterMap_.find(clientPid);
+    if (it == clientCbCapturerFilterMap_.end()) {
         return {};
     }
     return it->second;

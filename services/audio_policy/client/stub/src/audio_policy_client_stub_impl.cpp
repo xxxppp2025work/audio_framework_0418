@@ -1048,6 +1048,37 @@ size_t AudioPolicyClientStubImpl::GetPreferredInputDeviceChangeCallbackSize() co
     return preferredInputDeviceCallbackMap_.size();
 }
 
+int32_t AudioPolicyClientStubImpl::AddPreferredInputDeviceChangeByFilterCallback(const AudioCapturerFilter &capturerFilter,
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &cb)
+{
+    CHECK_AND_RETURN_RET_LOG(cb != nullptr, ERR_INVALID_PARAM, "cb is null");
+
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceFilterChangeMutex_);
+    preferredInputDeviceFilterChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemovePreferredInputDeviceChangeByFilterCallback(
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceFilterChangeMutex_);
+    if (cb == nullptr) {
+        preferredInputDeviceFilterChangeCallbackList_.clear();
+    } else {
+        preferredInputDeviceFilterChangeCallbackList_.erase(
+            std::remove(preferredInputDeviceFilterChangeCallbackList_.begin(),
+            preferredInputDeviceFilterChangeCallbackList_.end(), cb),
+            preferredInputDeviceFilterChangeCallbackList_.end());
+    }
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetPreferredInputDeviceChangeByFilterCallbackSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceFilterChangeMutex_);
+    return preferredInputDeviceFilterChangeCallbackList_.size();
+}
+
 int32_t AudioPolicyClientStubImpl::OnPreferredInputDeviceUpdated(const AudioCapturerInfo &capturerInfo,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
 {
@@ -1061,6 +1092,23 @@ int32_t AudioPolicyClientStubImpl::OnPreferredInputDeviceUpdated(const AudioCapt
     for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
         CHECK_AND_CONTINUE_LOG(iter != it->second.end() && (*iter) != nullptr, "iter is null");
         (*iter)->OnPreferredInputDeviceUpdated(desc);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnPreferredInputDeviceUpdatedByFilter(
+    const AudioCapturerFilter &capturerFilter,
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
+{
+    int32_t size = static_cast<int32_t>(desc.size());
+    CHECK_AND_RETURN_RET_LOG(size < PREFERRED_DEVICE_VALID_SIZE, ERR_INVALID_PARAM,
+        "get invalid size : %{public}d", size);
+    
+    std::lock_guard<std::mutex> lockCbMap(pInputDeviceFilterChangeMutex_);
+    for (auto &callback : preferredInputDeviceFilterChangeCallbackList_) {
+        if (callback != nullptr) {
+            callback->OnPreferredInputDeviceUpdatedByFilter(capturerFilter, desc);
+        }
     }
     return SUCCESS;
 }

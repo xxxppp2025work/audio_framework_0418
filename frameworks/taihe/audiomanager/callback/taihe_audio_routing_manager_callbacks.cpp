@@ -200,4 +200,103 @@ void TaiheAudioPreferredOutputDeviceChangeCallback::SafeJsCallbackActiveOutputDe
         (*cacheCallback)(TaiheParamUtils::SetDeviceDescriptors(event->desc));
     } while (0);
 }
+
+// TaiheAudioCapturerFilterChangeCallback implementation
+TaiheAudioCapturerFilterChangeCallback::TaiheAudioCapturerFilterChangeCallback()
+{
+    AUDIO_DEBUG_LOG("TaiheAudioCapturerFilterChangeCallback: instance create");
+}
+
+TaiheAudioCapturerFilterChangeCallback::~TaiheAudioCapturerFilterChangeCallback()
+{
+    AUDIO_DEBUG_LOG("TaiheAudioCapturerFilterChangeCallback: instance destroy");
+}
+
+bool TaiheAudioCapturerFilterChangeCallback::ContainSameJsCallback(std::shared_ptr<uintptr_t> callback)
+{
+    if (callback_ == nullptr) {
+        return false;
+    }
+    return TaiheParamUtils::IsSameRef(callback, callback_->cb_);
+}
+
+void TaiheAudioCapturerFilterChangeCallback::SaveCallbackReference(std::shared_ptr<uintptr_t> &callback)
+{
+    CHECK_AND_RETURN_LOG(callback != nullptr, "SaveCallbackReference: creating reference for callback fail");
+    callback_ = std::make_shared<AutoRef>(callback);
+    CHECK_AND_RETURN_LOG(callback_ != nullptr, "Memory allocation failed!!");
+
+    if (!mainHandler_) {
+        std::shared_ptr<OHOS::AppExecFwk::EventRunner> runner = OHOS::AppExecFwk::EventRunner::GetMainEventRunner();
+        CHECK_AND_RETURN_LOG(runner != nullptr, "runner is null");
+        mainHandler_ = std::make_shared<OHOS::AppExecFwk::EventHandler>(runner);
+    } else {
+        AUDIO_DEBUG_LOG("mainHandler_ is not nullptr");
+    }
+}
+
+void TaiheAudioCapturerFilterChangeCallback::OnPreferredInputDeviceUpdatedByFilter(
+    const OHOS::AudioStandard::AudioCapturerFilter &filter,
+    const std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> &desc)
+{
+    std::unique_ptr<AudioActiveInputDeviceFilterChangeJsCallback> cb =
+        std::make_unique<AudioActiveInputDeviceFilterChangeJsCallback>();
+    CHECK_AND_RETURN_LOG(cb != nullptr, "No memory");
+
+    cb->callback = callback_;
+    cb->callbackName = PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME;
+    cb->filter = filter;
+    cb->desc = desc;
+    
+    OnJsCallbackActiveInputDeviceFilterChange(cb);
+}
+
+void TaiheAudioCapturerFilterChangeCallback::OnJsCallbackActiveInputDeviceFilterChange(
+    std::unique_ptr<AudioActiveInputDeviceFilterChangeJsCallback> &jsCb)
+{
+    if (jsCb == nullptr || jsCb.get() == nullptr) {
+        AUDIO_ERR_LOG("OnJsCallbackActiveInputDeviceFilterChange: jsCb.get() is null");
+        return;
+    }
+    CHECK_AND_RETURN_LOG(mainHandler_ != nullptr, "mainHandler_ is nullptr");
+    
+    AudioActiveInputDeviceFilterChangeJsCallback *event = jsCb.release();
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
+    
+    auto sharePtr = shared_from_this();
+    auto task = [event, sharePtr]() {
+        if (sharePtr != nullptr) {
+            sharePtr->SafeJsCallbackActiveInputDeviceFilterChangeWork(event);
+        }
+    };
+    
+    mainHandler_->PostTask(task, "OnPreferredInputDeviceChangeByFilter", 0,
+        OHOS::AppExecFwk::EventQueue::Priority::IMMEDIATE, {});
+}
+
+void TaiheAudioCapturerFilterChangeCallback::SafeJsCallbackActiveInputDeviceFilterChangeWork(
+    AudioActiveInputDeviceFilterChangeJsCallback *event)
+{
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
+        "SafeJsCallbackActiveInputDeviceFilterChangeWork: no memory");
+    
+    std::shared_ptr<AudioActiveInputDeviceFilterChangeJsCallback> safeContext(
+        static_cast<AudioActiveInputDeviceFilterChangeJsCallback*>(event),
+        [](AudioActiveInputDeviceFilterChangeJsCallback *ptr) {
+            if (ptr != nullptr) {
+                delete ptr;
+                ptr = nullptr;
+            }
+        });
+    
+    std::string request = event->callbackName;
+    
+    do {
+        std::shared_ptr<taihe::callback<void(array_view<AudioDeviceDescriptor>)>> cacheCallback =
+            std::reinterpret_pointer_cast<taihe::callback<void(array_view<AudioDeviceDescriptor>)>>(
+                event->callback->cb_);
+        CHECK_AND_BREAK_LOG(cacheCallback != nullptr, "%{public}s get reference value fail", request.c_str());
+        (*cacheCallback)(TaiheParamUtils::SetDeviceDescriptors(event->desc));
+    } while (0);
+}
 } // namespace ANI::Audio

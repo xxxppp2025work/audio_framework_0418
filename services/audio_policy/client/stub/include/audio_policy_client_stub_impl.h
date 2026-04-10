@@ -89,6 +89,11 @@ public:
     int32_t RemovePreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &cb = nullptr);
     size_t GetPreferredInputDeviceChangeCallbackSize() const;
+    int32_t AddPreferredInputDeviceChangeByFilterCallback(const AudioCapturerFilter &capturerFilter,
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &cb);
+    int32_t RemovePreferredInputDeviceChangeByFilterCallback(
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &cb = nullptr);
+    size_t GetPreferredInputDeviceChangeByFilterCallbackSize() const;
     int32_t AddRendererStateChangeCallback(const std::shared_ptr<AudioRendererStateChangeCallback> &cb);
     int32_t RemoveRendererStateChangeCallback(
         const std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> &callbacks);
@@ -189,6 +194,8 @@ public:
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) override;
     int32_t OnPreferredInputDeviceUpdated(const AudioCapturerInfo &capturerInfo,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) override;
+    int32_t OnPreferredInputDeviceUpdatedByFilter(const AudioCapturerFilter &capturerFilter,
+        const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) override;
     int32_t OnRendererStateChange(
         const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos) override;
     int32_t OnCapturerStateChange(
@@ -270,6 +277,7 @@ private:
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
     std::unordered_map<SourceType,
         std::vector<std::shared_ptr<AudioPreferredInputDeviceChangeCallback>>> preferredInputDeviceCallbackMap_;
+    std::vector<std::shared_ptr<AudioCapturerFilterChangeCallback>> preferredInputDeviceFilterChangeCallbackList_;
 
     std::unordered_map<uint32_t,
         std::weak_ptr<DeviceChangeWithInfoCallback>> deviceChangeWithInfoCallbackMap_;
@@ -284,6 +292,7 @@ private:
     mutable std::mutex capturerStateChangeMutex_;
     mutable std::mutex pOutputDeviceChangeMutex_;
     mutable std::mutex pInputDeviceChangeMutex_;
+    mutable std::mutex pInputDeviceFilterChangeMutex_;
     mutable std::mutex volumeKeyEventMutex_;
     mutable std::mutex volumeDegreeEventMutex_;
     mutable std::mutex deviceChangeMutex_;

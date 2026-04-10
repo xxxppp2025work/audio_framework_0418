@@ -35,6 +35,7 @@ const std::string PREFERRED_OUTPUT_DEVICE_CALLBACK_NAME = "preferredOutputDevice
 const std::string PREFER_OUTPUT_DEVICE_CALLBACK_NAME = "preferOutputDeviceChangeForRendererInfo";
 const std::string PREFERRED_INPUT_DEVICE_CALLBACK_NAME  = "preferredInputDeviceChangeForCapturerInfo";
 const std::string PREFER_OUTPUT_DEVICE_BY_FILTER_CALLBACK_NAME = "preferredOutputDeviceChangeByFilter";
+const std::string PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME = "preferredInputDeviceChangeByFilter";
 
 class TaiheAudioPreferredInputDeviceChangeCallback :
     public OHOS::AudioStandard::AudioPreferredInputDeviceChangeCallback,
@@ -82,6 +83,35 @@ private:
 
     void OnJsCallbackActiveOutputDeviceChange(std::unique_ptr<AudioActiveOutputDeviceChangeJsCallback> &jsCb);
     static void SafeJsCallbackActiveOutputDeviceChangeWork(AudioActiveOutputDeviceChangeJsCallback *event);
+
+    std::mutex mutex_;
+    std::shared_ptr<AutoRef> callback_ = nullptr;
+    std::shared_ptr<OHOS::AppExecFwk::EventHandler> mainHandler_ = nullptr;
+};
+
+class TaiheAudioCapturerFilterChangeCallback :
+    public OHOS::AudioStandard::AudioCapturerFilterChangeCallback,
+    public std::enable_shared_from_this<TaiheAudioCapturerFilterChangeCallback> {
+public:
+    explicit TaiheAudioCapturerFilterChangeCallback();
+    virtual ~TaiheAudioCapturerFilterChangeCallback();
+    void SaveCallbackReference(std::shared_ptr<uintptr_t> &callback);
+    void OnPreferredInputDeviceUpdatedByFilter(
+        const OHOS::AudioStandard::AudioCapturerFilter &filter,
+        const std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> &desc) override;
+    bool ContainSameJsCallback(std::shared_ptr<uintptr_t> callback);
+private:
+    struct AudioActiveInputDeviceFilterChangeJsCallback {
+        std::shared_ptr<AutoRef> callback = nullptr;
+        std::string callbackName = "unknown";
+        OHOS::AudioStandard::AudioCapturerFilter filter;
+        std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> desc;
+    };
+
+    void OnJsCallbackActiveInputDeviceFilterChange(
+        std::unique_ptr<AudioActiveInputDeviceFilterChangeJsCallback> &jsCb);
+    static void SafeJsCallbackActiveInputDeviceFilterChangeWork(
+        AudioActiveInputDeviceFilterChangeJsCallback *event);
 
     std::mutex mutex_;
     std::shared_ptr<AutoRef> callback_ = nullptr;

@@ -386,6 +386,12 @@ public:
     int32_t UnsetPreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback = nullptr);
 
+    int32_t SetPreferredInputDeviceChangeByFilterCallback(const AudioCapturerFilter &capturerFilter,
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback);
+
+    int32_t UnsetPreferredInputDeviceChangeByFilterCallback(
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback = nullptr);
+
     int32_t GetAudioFocusInfoList(std::list<std::pair<AudioInterrupt, AudioFocuState>> &focusInfoList,
         const int32_t zoneID = 0);
 
@@ -778,6 +784,7 @@ private:
     int32_t SetCallbackStreamInfo(const CallbackChange &callbackChange);
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1);
     int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo);
+    int32_t SetCallbackCapturerFilter(const AudioCapturerFilter &capturerFilter);
     int32_t CheckAudioPolicyClientRegisted();
 
     std::mutex listenerStubMutex_;

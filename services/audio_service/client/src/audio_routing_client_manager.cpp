@@ -94,6 +94,22 @@ int32_t AudioRoutingClientManager::UnsetPreferredInputDeviceChangeCallback(
     return AudioPolicyManager::GetInstance().UnsetPreferredInputDeviceChangeCallback(callback);
 }
 
+int32_t AudioRoutingClientManager::SetPreferredInputDeviceChangeByFilterCallback(AudioCapturerFilter capturerFilter,
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    return AudioPolicyManager::GetInstance().SetPreferredInputDeviceChangeByFilterCallback(capturerFilter, callback);
+}
+
+int32_t AudioRoutingClientManager::UnsetPreferredInputDeviceChangeByFilterCallback(
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    AUDIO_INFO_LOG("Entered %{public}s", __func__);
+    return AudioPolicyManager::GetInstance().UnsetPreferredInputDeviceChangeByFilterCallback(callback);
+}
+
 std::vector<sptr<MicrophoneDescriptor>> AudioRoutingClientManager::GetAvailableMicrophones()
 {
     return AudioPolicyManager::GetInstance().GetAvailableMicrophones();

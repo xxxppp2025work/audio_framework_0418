@@ -56,6 +56,9 @@ public:
     MOCK_METHOD(ErrCode, OnPreferredInputDeviceUpdated,
                 (const AudioCapturerInfo& capturerInfo,
                  const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc), (override));
+    MOCK_METHOD(ErrCode, OnPreferredInputDeviceUpdatedByFilter,
+                (const AudioCapturerFilter& capturerFilter,
+                 const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc), (override));
     MOCK_METHOD(ErrCode, OnRendererStateChange,
                 (const std::vector<std::shared_ptr<AudioRendererChangeInfo>>& audioRendererChangeInfos), (override));
     MOCK_METHOD(ErrCode, OnCapturerStateChange,

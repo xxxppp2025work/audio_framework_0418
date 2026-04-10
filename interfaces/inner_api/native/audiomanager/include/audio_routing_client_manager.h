@@ -42,6 +42,10 @@ public:
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback);
     int32_t UnsetPreferredInputDeviceChangeCallback(
         const std::shared_ptr<AudioPreferredInputDeviceChangeCallback> &callback = nullptr);
+    int32_t SetPreferredInputDeviceChangeByFilterCallback(AudioCapturerFilter capturerFilter,
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback);
+    int32_t UnsetPreferredInputDeviceChangeByFilterCallback(
+        const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback = nullptr);
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAvailableDevices(AudioDeviceUsage usage);
     std::shared_ptr<AudioDeviceDescriptor> GetActiveBluetoothDevice();

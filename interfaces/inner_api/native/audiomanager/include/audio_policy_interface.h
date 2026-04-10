@@ -24,6 +24,7 @@
 #include "audio_info.h"
 #include "audio_interrupt_info.h"
 #include "audio_stream_change_info.h"
+#include "audio_stream_types.h"
 
 
 namespace OHOS {
@@ -156,6 +157,20 @@ class AudioPreferredInputDeviceChangeCallback {
      * @param vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptor.
      */
     virtual void OnPreferredInputDeviceUpdated(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) = 0;
+};
+
+class AudioCapturerFilterChangeCallback {
+public:
+    virtual ~AudioCapturerFilterChangeCallback() = default;
+    /**
+     * Called when preferred input device changes for specific filter
+     *
+     * @param AudioCapturerFilter filter - Filter that triggered the callback
+     * @param vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptor - Device list
+     */
+    virtual void OnPreferredInputDeviceUpdatedByFilter(
+        const AudioCapturerFilter &filter,
+        const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc) = 0;
 };
 
 // This callback is triggered when SetPreferredDevice() is called.

@@ -105,6 +105,18 @@ int32_t AudioRoutingManager::UnsetPreferredInputDeviceChangeCallback(
     return AudioRoutingClientManager::GetInstance().UnsetPreferredInputDeviceChangeCallback(callback);
 }
 
+int32_t AudioRoutingManager::SetPreferredInputDeviceChangeByFilterCallback(AudioCapturerFilter capturerFilter,
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    return AudioRoutingClientManager::GetInstance().SetPreferredInputDeviceChangeByFilterCallback(capturerFilter, callback);
+}
+
+int32_t AudioRoutingManager::UnsetPreferredInputDeviceChangeByFilterCallback(
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    return AudioRoutingClientManager::GetInstance().UnsetPreferredInputDeviceChangeByFilterCallback(callback);
+}
+
 vector<sptr<MicrophoneDescriptor>> AudioRoutingManager::GetAvailableMicrophones()
 {
     return AudioRoutingClientManager::GetInstance().GetAvailableMicrophones();

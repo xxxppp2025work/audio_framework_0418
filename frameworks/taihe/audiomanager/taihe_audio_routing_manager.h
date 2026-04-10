@@ -79,6 +79,10 @@ public:
         callback_view<void(array_view<AudioDeviceDescriptor>)> callback);
     void OffPreferredOutputDeviceChangeByFilter(
         optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback);
+    void OnPreferredInputDeviceChangeByFilter(AudioCapturerFilter const &filters,
+        callback_view<void(array_view<AudioDeviceDescriptor>)> callback);
+    void OffPreferredInputDeviceChangeByFilter(
+        optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback);
 
 private:
     static void RegisterDeviceChangeCallback(DeviceFlag deviceFlag, std::shared_ptr<uintptr_t> &callback,
@@ -96,6 +100,9 @@ private:
     static void RegisterPreferredOutputDeviceChangeByFilterCallback(AudioRendererFilter const &filters,
         std::shared_ptr<uintptr_t> &callback, const std::string &cbName,
         AudioRoutingManagerImpl *audioRoutingManagerImpl);
+    static void RegisterPreferredInputDeviceChangeByFilterCallback(AudioCapturerFilter const &filters,
+        std::shared_ptr<uintptr_t> &callback, const std::string &cbName,
+        AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void UnregisterDeviceChangeCallback(std::shared_ptr<uintptr_t> &callback,
         AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void UnregisterAvailableDeviceChangeCallback(std::shared_ptr<uintptr_t> &callback,
@@ -104,25 +111,35 @@ private:
         AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void UnregisterPreferredOutputDeviceChangeCallback(std::shared_ptr<uintptr_t> &callback,
         AudioRoutingManagerImpl *audioRoutingManagerImpl);
+    static void UnregisterPreferredInputDeviceChangeByFilterCallback(std::shared_ptr<uintptr_t> &callback,
+        AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void UnregisterMicrophoneBlockedCallback(std::shared_ptr<uintptr_t> &callback,
         AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void AddPreferredInputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
         std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback> cb);
+    static void AddPreferredInputDeviceChangeByFilterCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
+        std::shared_ptr<TaiheAudioCapturerFilterChangeCallback> cb);
     static void AddPreferredOutputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
         std::shared_ptr<TaiheAudioPreferredOutputDeviceChangeCallback> cb);
     static std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback> GetTaihePrefInputDeviceChangeCb(
+        std::shared_ptr<uintptr_t> &callback, AudioRoutingManagerImpl *audioRoutingManagerImpl);
+    static std::shared_ptr<TaiheAudioCapturerFilterChangeCallback> GetTaihePrefInputDeviceChangeByFilterCb(
         std::shared_ptr<uintptr_t> &callback, AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static std::shared_ptr<TaiheAudioPreferredOutputDeviceChangeCallback> GetTaihePrefOutputDeviceChangeCb(
         std::shared_ptr<uintptr_t> &callback, AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void RemovePreferredInputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
         std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback> cb);
+    static void RemovePreferredInputDeviceChangeByFilterCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
+        std::shared_ptr<TaiheAudioCapturerFilterChangeCallback> cb);
     static void RemovePreferredOutputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl,
         std::shared_ptr<TaiheAudioPreferredOutputDeviceChangeCallback> cb);
     static void RemoveAllPrefInputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl);
+    static void RemoveAllPrefInputDeviceChangeByFilterCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl);
     static void RemoveAllPrefOutputDeviceChangeCallback(AudioRoutingManagerImpl *audioRoutingManagerImpl);
 
     std::mutex preferredOutputDeviceMutex_;
     std::mutex preferredInputDeviceMutex_;
+    std::mutex preferredInputDeviceFilterMutex_;
     std::mutex mutex_;
 
     OHOS::AudioStandard::AudioSystemManager *audioMngr_;
@@ -131,6 +148,7 @@ private:
     std::shared_ptr<OHOS::AudioStandard::AudioManagerMicrophoneBlockedCallback> microphoneBlockedCallbackTaihe_
         = nullptr;
     std::list<std::shared_ptr<TaiheAudioPreferredInputDeviceChangeCallback>> preferredInputDeviceCallbacks_;
+    std::list<std::shared_ptr<TaiheAudioCapturerFilterChangeCallback>> preferredInputDeviceFilterCallbacks_;
     std::list<std::shared_ptr<TaiheAudioPreferredOutputDeviceChangeCallback>> preferredOutputDeviceCallbacks_;
     std::shared_ptr<OHOS::AudioStandard::AudioManagerDeviceChangeCallback> deviceChangeCallbackTaihe_ = nullptr;
     std::shared_ptr<OHOS::AudioStandard::AudioManagerAvailableDeviceChangeCallback>

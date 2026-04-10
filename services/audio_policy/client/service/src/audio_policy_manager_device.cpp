@@ -501,6 +501,49 @@ int32_t AudioPolicyManager::UnsetPreferredInputDeviceChangeCallback(
     return SUCCESS;
 }
 
+int32_t AudioPolicyManager::SetPreferredInputDeviceChangeByFilterCallback(const AudioCapturerFilter &capturerFilter,
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::SetPreferredInputDeviceChangeByFilterCallback");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddPreferredInputDeviceChangeByFilterCallback(capturerFilter, callback);
+        SetCallbackCapturerFilter(capturerFilter);
+        size_t callbackSize = audioPolicyClientStubCB_->GetPreferredInputDeviceChangeByFilterCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnsetPreferredInputDeviceChangeByFilterCallback(
+    const std::shared_ptr<AudioCapturerFilterChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("AudioPolicyManager::UnsetPreferredInputDeviceChangeByFilterCallback");
+    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemovePreferredInputDeviceChangeByFilterCallback(callback);
+        if (audioPolicyClientStubCB_->GetPreferredInputDeviceChangeByFilterCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_PREFERRED_INPUT_DEVICE_FILTER_CHANGE, false);
+        }
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyManager::RegisterDeviceChangeWithInfoCallback(
     const uint32_t sessionID, const std::weak_ptr<DeviceChangeWithInfoCallback> &callback)
 {

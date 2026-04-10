@@ -400,6 +400,8 @@ public:
 
     int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo) override;
 
+    int32_t SetCallbackCapturerFilter(const AudioCapturerFilter &capturerFilter) override;
+
     int32_t GetAudioFocusInfoList(std::vector<std::map<AudioInterrupt, int32_t>> &focusInfoList,
         int32_t zoneId) override;
 

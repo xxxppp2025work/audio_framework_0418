@@ -283,5 +283,140 @@ bool NapiAudioPreferredInputDeviceChangeCallback::ContainSameJsCallback(napi_val
 
     return isEquals;
 }
+
+// NapiAudioCapturerFilterChangeCallback implementation
+NapiAudioCapturerFilterChangeCallback::NapiAudioCapturerFilterChangeCallback(napi_env env)
+    : env_(env) {}
+
+NapiAudioCapturerFilterChangeCallback::~NapiAudioCapturerFilterChangeCallback()
+{
+    if (regAmInputDevFilterChgTsfn_) {
+        napi_release_threadsafe_function(amInputDevFilterChgTsfn_, napi_tsfn_abort);
+        regAmInputDevFilterChgTsfn_ = false;
+    }
+}
+
+void NapiAudioCapturerFilterChangeCallback::SaveCallbackReference(napi_value callback)
+{
+    napi_ref callbackRef = nullptr;
+    const int32_t refCount = ARGS_ONE;
+    std::string taskName = "NapiAudioCapturerFilterChangeCallback::destroy";
+    napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
+    CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr,
+        "SaveCallbackReference: creating reference for callback fail");
+    callback_ = std::make_shared<AutoRef>(env_, callbackRef, taskName);
+}
+
+void NapiAudioCapturerFilterChangeCallback::OnPreferredInputDeviceUpdatedByFilter(
+    const AudioCapturerFilter &filter,
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
+{
+    std::unique_ptr<AudioActiveInputDeviceFilterChangeJsCallback> jsCb =
+        std::make_unique<AudioActiveInputDeviceFilterChangeJsCallback>();
+    CHECK_AND_RETURN_LOG(jsCb != nullptr, "No memory");
+
+    jsCb->callback = callback_;
+    jsCb->callbackName = PREFER_INPUT_DEVICE_BY_FILTER_CALLBACK_NAME;
+    jsCb->filter = filter;
+    jsCb->desc = desc;
+    
+    OnJsCallbackActiveInputDeviceFilterChange(jsCb);
+}
+
+void NapiAudioCapturerFilterChangeCallback::CreatePreferredInputFilterTsfn(napi_env env)
+{
+    napi_value resourceName = nullptr;
+    napi_create_string_latin1(env, "AudioCapturerFilterChange", NAPI_AUTO_LENGTH, &resourceName);
+    
+    napi_create_threadsafe_function(env, nullptr, nullptr, resourceName, 0, 1, this,
+        ActiveInputDeviceFilterChangeTsfnFinalize, nullptr, SafeJsCallbackActiveInputDeviceFilterChangeWork,
+        &amInputDevFilterChgTsfn_);
+    
+    regAmInputDevFilterChgTsfn_ = true;
+}
+
+bool NapiAudioCapturerFilterChangeCallback::GetPreferredInputFilterTsfnFlag()
+{
+    return regAmInputDevFilterChgTsfn_;
+}
+
+bool NapiAudioCapturerFilterChangeCallback::ContainSameJsCallback(napi_value args)
+{
+    bool isEquals = false;
+    napi_value copyValue = nullptr;
+
+    napi_get_reference_value(env_, callback_->cb_, &copyValue);
+    CHECK_AND_RETURN_RET_LOG(args != nullptr, false, "args is nullptr");
+
+    CHECK_AND_RETURN_RET_LOG(napi_strict_equals(env_, copyValue, args, &isEquals) == napi_ok, false,
+        "Get napi_strict_equals failed");
+
+    return isEquals;
+}
+
+void NapiAudioCapturerFilterChangeCallback::ActiveInputDeviceFilterChangeTsfnFinalize(
+    napi_env env, void *data, void *hint)
+{
+    AUDIO_INFO_LOG("ActiveInputDeviceFilterChangeTsfnFinalize: safe thread resource release.");
+}
+
+void NapiAudioCapturerFilterChangeCallback::OnJsCallbackActiveInputDeviceFilterChange(
+    std::unique_ptr<AudioActiveInputDeviceFilterChangeJsCallback> &jsCb)
+{
+    if (jsCb.get() == nullptr) {
+        AUDIO_ERR_LOG("OnJsCallbackActiveInputDeviceFilterChange: jsCb.get() is null");
+        return;
+    }
+
+    AudioActiveInputDeviceFilterChangeJsCallback *event = jsCb.release();
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
+
+    napi_acquire_threadsafe_function(amInputDevFilterChgTsfn_);
+    napi_call_threadsafe_function(amInputDevFilterChgTsfn_, event, napi_tsfn_blocking);
+}
+
+void NapiAudioCapturerFilterChangeCallback::SafeJsCallbackActiveInputDeviceFilterChangeWork(
+    napi_env env, napi_value js_cb, void *context, void *data)
+{
+    AudioActiveInputDeviceFilterChangeJsCallback *event =
+        reinterpret_cast<AudioActiveInputDeviceFilterChangeJsCallback *>(data);
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
+        "SafeJsCallbackActiveInputDeviceFilterChangeWork: no memory");
+    
+    std::shared_ptr<AudioActiveInputDeviceFilterChangeJsCallback> safeContext(
+        static_cast<AudioActiveInputDeviceFilterChangeJsCallback*>(data),
+        [](AudioActiveInputDeviceFilterChangeJsCallback *ptr) {
+            if (ptr != nullptr) {
+                delete ptr;
+                ptr = nullptr;
+            }
+        });
+
+    std::string request = event->callbackName;
+    napi_ref callback = event->callback->cb_;
+    napi_handle_scope scope = nullptr;
+    napi_open_handle_scope(env, &scope);
+    CHECK_AND_RETURN_LOG(scope != nullptr, "scope is nullptr");
+    
+    do {
+        napi_value jsCallback = nullptr;
+        napi_status nstatus = napi_get_reference_value(env, callback, &jsCallback);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && jsCallback != nullptr,
+            "%{public}s get reference value fail", request.c_str());
+
+        napi_value args[ARGS_ONE] = { nullptr };
+        NapiParamUtils::SetDeviceDescriptors(env, event->desc, args[PARAM0]);
+        CHECK_AND_BREAK_LOG(args[PARAM0] != nullptr,
+            "%{public}s fail to create input device change callback", request.c_str());
+
+        const size_t argCount = ARGS_ONE;
+        napi_value result = nullptr;
+        nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok,
+            "%{public}s fail to call input device change callback", request.c_str());
+    } while (0);
+    
+    napi_close_handle_scope(env, scope);
+}
 }  // namespace AudioStandard
 }  // namespace OHOS

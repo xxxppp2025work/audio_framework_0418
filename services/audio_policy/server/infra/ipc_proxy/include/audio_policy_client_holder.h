@@ -42,6 +42,8 @@ public:
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     void OnPreferredInputDeviceUpdated(const AudioCapturerInfo &capturerInfo,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
+    void OnPreferredInputDeviceUpdatedByFilter(const AudioCapturerFilter &capturerFilter,
+        const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     void OnRendererStateChange(
         std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
     void OnCapturerStateChange(

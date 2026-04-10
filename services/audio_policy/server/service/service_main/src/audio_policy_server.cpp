@@ -2226,6 +2226,14 @@ int32_t AudioPolicyServer::SetCallbackCapturerInfo(const AudioCapturerInfo &capt
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::SetCallbackCapturerFilter(const AudioCapturerFilter &capturerFilter)
+{
+    if (audioPolicyServerHandler_ != nullptr) {
+        audioPolicyServerHandler_->SetCallbackCapturerFilter(capturerFilter);
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::IsStreamActive(int32_t streamType, bool &active)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(static_cast<AudioStreamType>(streamType));

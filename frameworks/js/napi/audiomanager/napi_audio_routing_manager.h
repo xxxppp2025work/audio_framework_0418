@@ -94,6 +94,8 @@ private:
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void RegisterPreferredInputDeviceChangeCallback(napi_env env, size_t argc, napi_value *args,
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
+    static void RegisterPreferredInputDeviceChangeByFilterCallback(napi_env env, size_t argc, napi_value *args,
+        const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void RegisterAvaiableDeviceChangeCallback(napi_env env, size_t argc, napi_value *args,
         const std::string &cbName, NapiAudioRoutingManager *napiRoutingMgr);
     static void UnregisterDeviceChangeCallback(napi_env env, napi_value callback,
@@ -101,6 +103,8 @@ private:
     static void UnregisterPreferredOutputDeviceChangeCallback(napi_env env, napi_value callback,
         NapiAudioRoutingManager *napiRoutingMgr);
     static void UnregisterPreferredInputDeviceChangeCallback(napi_env env, napi_value callback,
+        NapiAudioRoutingManager *napiRoutingMgr);
+    static void UnregisterPreferredInputDeviceChangeByFilterCallback(napi_env env, napi_value callback,
         NapiAudioRoutingManager *napiRoutingMgr);
     static void UnregisterAvailableDeviceChangeCallback(napi_env env, napi_value callback,
         NapiAudioRoutingManager *napiRoutingMgr);
@@ -126,6 +130,8 @@ private:
         napi_value args, NapiAudioRoutingManager *napiRoutingMgr);
     static std::shared_ptr<NapiAudioPreferredInputDeviceChangeCallback> GetNapiPrefInputDeviceChangeCb(
         napi_value args, NapiAudioRoutingManager *napiRoutingMgr);
+    static std::shared_ptr<NapiAudioCapturerFilterChangeCallback> GetNapiPrefInputDeviceChangeByFilterCb(
+        napi_value args, NapiAudioRoutingManager *napiRoutingMgr);
     static void AddPreferredOutputDeviceChangeCallback(NapiAudioRoutingManager *napiRoutingMgr,
         std::shared_ptr<NapiAudioPreferredOutputDeviceChangeCallback> cb);
     static void RemovePreferredOutputDeviceChangeCallback(NapiAudioRoutingManager *napiRoutingMgr,
@@ -136,9 +142,15 @@ private:
     static void RemovePreferredInputDeviceChangeCallback(NapiAudioRoutingManager *napiRoutingMgr,
         std::shared_ptr<NapiAudioPreferredInputDeviceChangeCallback> cb);
     static void RemoveAllPrefInputDeviceChangeCallback(napi_env env, NapiAudioRoutingManager *napiRoutingMgr);
+    static void AddPreferredInputDeviceChangeByFilterCallback(NapiAudioRoutingManager *napiRoutingMgr,
+        std::shared_ptr<NapiAudioCapturerFilterChangeCallback> cb);
+    static void RemovePreferredInputDeviceChangeByFilterCallback(NapiAudioRoutingManager *napiRoutingMgr,
+        std::shared_ptr<NapiAudioCapturerFilterChangeCallback> cb);
+    static void RemoveAllPrefInputDeviceChangeByFilterCallback(napi_env env, NapiAudioRoutingManager *napiRoutingMgr);
 
     std::mutex preferredOutputDeviceMutex_;
     std::mutex preferredInputDeviceMutex_;
+    std::mutex preferredInputDeviceFilterMutex_;
 
     AudioSystemManager *audioMngr_;
     AudioRoutingManager *audioRoutingMngr_ = nullptr;
@@ -146,6 +158,7 @@ private:
     std::shared_ptr<AudioManagerMicStateChangeCallback> micStateChangeCallbackNapi_ = nullptr;
     std::list<std::shared_ptr<NapiAudioPreferredOutputDeviceChangeCallback>> preferredOutputDeviceCallbacks_;
     std::list<std::shared_ptr<NapiAudioPreferredInputDeviceChangeCallback>> preferredInputDeviceCallbacks_;
+    std::list<std::shared_ptr<NapiAudioCapturerFilterChangeCallback>> preferredInputDeviceFilterCallbacks_;
     std::shared_ptr<AudioManagerAvailableDeviceChangeCallback> availableDeviceChangeCallbackNapi_ = nullptr;
     std::shared_ptr<AudioManagerMicrophoneBlockedCallback> microphoneBlockedCallbackNapi_ = nullptr;
 
