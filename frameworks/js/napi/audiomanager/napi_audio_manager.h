@@ -155,3 +155,4 @@ struct AudioManagerAsyncContext : public ContextBase {
 04-10 11:21:28.867  9729  9729 I A00001/com.huawei.hmos.aibase/WakeUp_WakeupCoordinator: canWakeUp::voiceAbsoluteEnergy = 54.24; spatial spectrum = 0
 04-10 11:21:28.868   796  7869 E C02B87/audio_server/AudioServer: [VerifyClientPermission]Permission denied [tid:537693957], [ohos.permission.MODIFY_AUDIO_SETTINGS] for uid:20020100 tokenId:0
 04-10 11:21:28.868   796  7869 E C02B87/audio_server/AudioServer: [SetExtraParameters]set extra parameters failed: no permission.
+sk-f96ba611fb404935983908cabe02f996
