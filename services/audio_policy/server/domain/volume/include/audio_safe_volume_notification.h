@@ -83,6 +83,17 @@ public:
 
 typedef AudioLegacyHighVolumeNotification* CreateLegacyHighVolumeNotification();
 
+class SafeVolumeNotificationLoader {
+public:
+    static void PublishSafeVolumeNotification(int32_t notificationId);
+    static void CancelSafeVolumeNotification(int32_t notificationId);
+    static void PublishLegacyHighVolumeNotification();
+    static void CancelLegacyHighVolumeNotification();
+
+private:
+    static constexpr const char* LIB_NAME = "libaudio_safe_volume_notification_impl.z.so";
+};
+
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_SAFE_VOLUME_NOTIFICATION_H
