@@ -220,7 +220,9 @@ bool Util::IsDualToneStreamType(const AudioStreamType streamType)
     if (VolumeUtils::IsPCVolumeEnable()) {
         return false;
     }
-    return streamType == STREAM_RING || streamType == STREAM_VOICE_RING || streamType == STREAM_ALARM;
+    // The notification is not dual tone type. But it always uses the volume of the speaker.
+    return streamType == STREAM_RING || streamType == STREAM_VOICE_RING ||
+        streamType == STREAM_ALARM || streamType == STREAM_NOTIFICATION;
 }
 
 bool Util::IsRingerOrAlarmerStreamUsage(const StreamUsage &usage)
@@ -1965,11 +1967,12 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
         STREAM_USAGE_VOICE_CALL_ASSISTANT}},
     {STREAM_RING, {
         STREAM_USAGE_RINGTONE,
+        STREAM_USAGE_VOICE_RINGTONE}},
+    {STREAM_NOTIFICATION, {
         STREAM_USAGE_SYSTEM,
         STREAM_USAGE_NOTIFICATION,
         STREAM_USAGE_ENFORCED_TONE,
-        STREAM_USAGE_DTMF,
-        STREAM_USAGE_VOICE_RINGTONE}},
+        STREAM_USAGE_DTMF}},
 #ifdef FEATURE_AUDIO_ZONE
     {STREAM_MUSIC, {
         STREAM_USAGE_UNKNOWN,
@@ -2175,6 +2178,7 @@ AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamUsage(StreamUsage streamUsag
 
 std::map<AudioVolumeType, std::vector<StreamUsage>> VolumeUtils::streamToStreamUsageMap_ = {
     {STREAM_RING, {STREAM_USAGE_VOICE_RINGTONE}},
+    {STREAM_NOTIFICATION, {STREAM_USAGE_NOTIFICATION}},
     {STREAM_VOICE_CALL, {STREAM_USAGE_VOICE_MODEM_COMMUNICATION, STREAM_USAGE_VOICE_COMMUNICATION, STREAM_USAGE_INTERPHONE}},
     {STREAM_VOICE_ASSISTANT, {STREAM_USAGE_VOICE_ASSISTANT}},
     {STREAM_ALARM, {STREAM_USAGE_ALARM}},
