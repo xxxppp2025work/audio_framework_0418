@@ -45,6 +45,7 @@
 #include "audio_utils.h"
 #include "async_action_handler.h"
 #include "audio_asr.h"
+#include "audio_stream_enum.h"
 
 #include "audio_service.h"
 #include "core_service_handler.h"
@@ -168,6 +169,7 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED,
     SOURCE_TYPE_LIVE,
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
+    SOURCE_TYPE_INTERPHONE,
 };
 
 const std::set<std::string> ASR_FORBIDDEN_KEYS = {
@@ -231,7 +233,7 @@ static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = 
     SOURCE_TYPE_VOICE_TRANSCRIPTION,
     SOURCE_TYPE_CAMCORDER,
     SOURCE_TYPE_UNPROCESSED,
-    SOURCE_TYPE_LIVE,
+    SOURCE_TYPE_LIVE
 };
 
 static bool IsVoiceModemCommunication(StreamUsage streamUsage, int32_t callingUid)
@@ -3138,6 +3140,10 @@ int32_t AudioServer::CreateHdiSinkPort(const std::string &deviceClass, const std
         // preSet a2dpParam needs to guarantee that init() and SetA2dpAudioParameter() not called in concurrency.
         std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
         sink->Init(attr);
+        if (attr.routeFlag == AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            sink->SetVolume(0.5f, 0.5f);
+            AUDIO_INFO_LOG("interphone CreateHdiSinkPort sink->SetVolume");
+        }
     }
 
     (deviceClass == "primary" && idInfo == HDI_ID_INFO_DEFAULT) ?
