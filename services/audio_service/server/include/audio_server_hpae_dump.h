@@ -27,6 +27,7 @@
 #include "audio_timer.h"
 #include "audio_errors.h"
 #include "i_audio_server_hpae_dump.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -36,10 +37,14 @@ class AudioServerHpaeDump : public IAudioServerHpaeDump, public AudioTimer,
 public:
     DISALLOW_COPY_AND_MOVE(AudioServerHpaeDump);
 
-    AudioServerHpaeDump();
+    AudioServerHpaeDump()
+    {
+        serverBootInfo_ = std::vector<int64_t>(static_cast<size_t>(AudioServerBootState::MAX), 0);
+    }
     ~AudioServerHpaeDump();
     int32_t Initialize() override;
     void AudioDataDump(std::string &dumpString, std::queue<std::u16string> &argQue) override;
+    void RecordBootStateTime(AudioServerBootState state, int64_t curTime) override;
     void OnDumpSinkInfoCb(std::string &dumpStr, int32_t result) override;
     void OnDumpSourceInfoCb(std::string &dumpStr, int32_t result) override;
     void OnDumpAllAvailableDeviceCb(int32_t result, HpaeDeviceInfo &&devicesInfo) override;
@@ -62,6 +67,8 @@ private:
     void HdiAdapterDump(std::string &dumpString);
     void PlaybackSinkInputDump(std::string &dumpString);
     void RecordSourceOutputDump(std::string &dumpString);
+    void AudioServerBootDump(std::string &dumpString);
+    std::string BootStateTime(AudioServerBootState state);
     bool GetDevicesInfo();
 
     using DumpFunc = void(AudioServerHpaeDump::*)(std::string &dumpString);
@@ -80,6 +87,7 @@ private:
     bool isFinishGetHdfModulesInfo_ = false;
     bool isFinishGetStreamInfo_ = false;
     HpaeDeviceInfo devicesInfo_;
+    AudioServerBootInfo serverBootInfo_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

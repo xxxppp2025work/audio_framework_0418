@@ -220,7 +220,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_010, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(AudioRingerMode::RINGER_MODE_SILENT);
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
     EXPECT_TRUE(dumpString.size() > 0);
@@ -238,7 +238,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_011, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(AudioRingerMode::RINGER_MODE_VIBRATE);
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
     EXPECT_TRUE(dumpString.size() > 0);
@@ -256,7 +256,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_012, TestSize.Level4)
     std::string dumpString = "";
     auto audioPolicyDumpTest = std::make_shared<AudioPolicyDump>();
     EXPECT_NE(audioPolicyDumpTest, nullptr);
-    
+
     audioPolicyDumpTest->audioPolicyManager_.SetRingerMode(static_cast<AudioRingerMode>(-1));
 
     audioPolicyDumpTest->GetRingerModeDump(dumpString);
@@ -446,7 +446,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_021, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 0;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -470,7 +470,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_022, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 1;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -494,7 +494,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_023, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.clear();
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     EXPECT_NE(rendererChangeInfo, nullptr);
-    
+
     rendererChangeInfo->rendererInfo.rendererFlags = 2;
     audioPolicyDumpTest->streamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -518,7 +518,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_024, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 0;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));
@@ -543,7 +543,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_025, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 1;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));
@@ -587,7 +587,7 @@ HWTEST_F(AudioPolicyDumpUnitTest, AudioPolicyDumpUnitTest_027, TestSize.Level4)
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.clear();
     std::shared_ptr<AudioCapturerChangeInfo> capturerChangeInfos_ = make_shared<AudioCapturerChangeInfo>();
     EXPECT_NE(capturerChangeInfos_, nullptr);
-    
+
     capturerChangeInfos_->clientUID = 0;
     capturerChangeInfos_->capturerInfo.capturerFlags = 2;
     audioPolicyDumpTest->streamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfos_));

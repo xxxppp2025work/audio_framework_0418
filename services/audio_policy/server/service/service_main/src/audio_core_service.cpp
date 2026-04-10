@@ -308,7 +308,8 @@ AudioCoreService::AudioCoreService()
       audioPipeSelector_(AudioPipeSelector::GetPipeSelector()),
       audioSessionService_(OHOS::Singleton<AudioSessionService>::GetInstance()),
       pipeManager_(AudioPipeManager::GetPipeManager()),
-      audioInjectorPolicy_(AudioInjectorPolicy::GetInstance())
+      audioInjectorPolicy_(AudioInjectorPolicy::GetInstance()),
+      audioPolicyDump_(AudioPolicyDump::GetInstance())
 {
     AUDIO_INFO_LOG("Ctor");
 }
@@ -344,6 +345,7 @@ void AudioCoreService::Init()
 
     // Register device status listener
     int32_t status = deviceStatusListener_->RegisterDeviceStatusListener();
+    RecordBootStateTime(AudioPolicyServerBootState::LISTENING_DEVICE_STATUS, ClockTime::GetCurMilli());
     if (status != SUCCESS) {
         AudioPolicyUtils::GetInstance().WriteServiceStartupError("Register for device status events failed");
         AUDIO_ERR_LOG("Register for device status events failed");
@@ -358,6 +360,16 @@ void AudioCoreService::DeInit()
     if (isBtListenerRegistered) {
         UnregisterBluetoothListener();
     }
+}
+
+void AudioCoreService::RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime)
+{
+    audioPolicyDump_.RecordBootStateTime(state, curTime);
+}
+
+void AudioCoreService::RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime)
+{
+    audioPolicyDump_.RecordBootStateTime(state, uid, curTime);
 }
 
 void AudioCoreService::SetCallbackHandler(std::shared_ptr<AudioPolicyServerHandler> handler)
@@ -1170,7 +1182,7 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     audioOffloadStream_.UnsetOffloadStatus(sessionId);
 
     HandlePlaybackStoppingOperations(streamDesc, "ReleaseClient");
-    
+
     RemoveUnusedPipe();
     if (opMsg == SESSION_OP_MSG_REMOVE_PIPE) {
         RemoveUnusedRecordPipe();
@@ -2656,7 +2668,7 @@ bool AudioCoreService::FindRemainingNormalSession(uint32_t sessionId, bool findR
             if (stream == nullptr || stream->sessionId_ == sessionId) {
                 continue;
             }
-                
+
             if (!specialSourceTypeSet_.count(stream->capturerInfo_.sourceType)) {
                 continue;
             }
@@ -3419,7 +3431,7 @@ void AudioCoreService::UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDesc
         moduleInfo.bufferSize = std::to_string(bufferSize);
         AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
     }
-    
+
     moduleInfo.macAddress = deviceDesc->GetMacAddress();
 }
 
@@ -3460,7 +3472,7 @@ void AudioCoreService::UpdatePrimaryMicModuleInfo(std::shared_ptr<AudioPipeInfo>
             || inputDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP_IN) {
         return;
     }
- 
+
     // update primary info for ec config to get later
     primaryMicModuleInfo_.channels = pipeInfo->moduleInfo_.channels;
     primaryMicModuleInfo_.rate = pipeInfo->moduleInfo_.rate;
@@ -3687,7 +3699,7 @@ int32_t AudioCoreService::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
     pipeManager_->GetStreamPropInfo(streamDesc, streamPropInfo);
     PipeStreamPropInfo targetInfo = *streamPropInfo;
-    
+
     AudioModuleInfo moduleInfo = pipeInfo->moduleInfo_;
     moduleInfo.channels = std::to_string(targetInfo.channels_);
     moduleInfo.rate = std::to_string(targetInfo.sampleRate_);

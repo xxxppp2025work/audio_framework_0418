@@ -49,6 +49,7 @@
 #include "audio_effect_chain_manager.h"
 #include "app_bundle_manager.h"
 #include "audio_resource_service.h"
+#include "boot_animation_state_info.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -153,7 +154,7 @@ int32_t RendererInServer::ConfigServerBuffer()
     stream_->GetByteSizePerFrame(byteSizePerFrame_);
     // default to 2, 40ms cache size for write mode
     engineTotalSizeInFrame_ = spanSizeInFrame_ * DEFAULT_SPAN_SIZE;
-    
+
     if (engineTotalSizeInFrame_ == 0 || spanSizeInFrame_ == 0 || engineTotalSizeInFrame_ % spanSizeInFrame_ != 0) {
         AUDIO_ERR_LOG("ConfigProcessBuffer: ERR_INVALID_PARAM");
         return ERR_INVALID_PARAM;
@@ -383,7 +384,7 @@ void RendererInServer::HandleOperationStarted()
     status_ = I_STATUS_STARTED;
     audioServerBuffer_->GetStreamStatus()->store(STREAM_RUNNING);
     startedTime_ = ClockTime::GetCurNano();
-    
+
     lastStartTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     lastWriteFrame_ = static_cast<int64_t>(audioServerBuffer_->GetCurReadFrame());
@@ -485,7 +486,7 @@ void RendererInServer::ReConfigDupStreamCallback()
     if (dupTotalSizeInFrameTemp == dupTotalSizeInFrame_) {
         return;
     }
-    
+
     if (dupTotalSizeInFrameTemp * dupByteSizePerFrame_ > MAX_INNERCAP_BUFFER_SIZE) {
         dupTotalSizeInFrameTemp = MAX_INNERCAP_BUFFER_SIZE / dupByteSizePerFrame_;
         AUDIO_INFO_LOG("dupTotalSizeInFrameTemp change to: %{public}u", static_cast<uint32_t>(dupTotalSizeInFrameTemp));
@@ -2092,7 +2093,7 @@ StreamCallbacks::StreamCallbacks(uint32_t streamIndex, std::weak_ptr<RendererInS
         DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpDupOutFileName_, &dumpDupOut_);
     }
 }
- 
+
 StreamCallbacks::~StreamCallbacks()
 {
     int32_t engineFlag = GetEngineFlag();
@@ -2602,7 +2603,7 @@ void RendererInServer::DumpStreamInfo(std::string &dumpString)
     AppendFormat(dumpString, "  - device type: %u\n", processConfig_.deviceType);
     AppendFormat(dumpString, "  - sink type: %s\n", GetManagerTypeStr(managerType_).c_str());
 }
-    
+
 void RendererInServer::DumpStatusInfo(std::string &dumpString)
 {
     // dump status info
@@ -2670,7 +2671,7 @@ std::unique_ptr<AudioRingCache>& RendererInServer::GetDupRingBuffer()
 {
     return dupRingBuffer_;
 }
- 
+
 int32_t RendererInServer::CreateDupBufferInner(int32_t innerCapId)
 {
     // todo dynamic
@@ -2703,7 +2704,7 @@ int32_t RendererInServer::CreateDupBufferInner(int32_t innerCapId)
     AUDIO_INFO_LOG("dupTotalSizeInFrame_: %{public}zu, dupSpanSizeInFrame_: %{public}zu,"
         "dupByteSizePerFrame_:%{public}zu dupSpanSizeInByte_: %{public}zu,",
         dupTotalSizeInFrame_, dupSpanSizeInFrame_, dupByteSizePerFrame_, dupSpanSizeInByte_);
- 
+
     // create dupBuffer in server
     innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() =
         AudioRingCache::Create(dupTotalSizeInFrame_ * dupByteSizePerFrame_);
@@ -2711,7 +2712,7 @@ int32_t RendererInServer::CreateDupBufferInner(int32_t innerCapId)
         ERR_OPERATION_FAILED, "Create dup buffer failed");
     return SUCCESS;
 }
- 
+
 int32_t RendererInServer::WriteDupBufferInner(const BufferDesc &bufferDesc, int32_t innerCapId)
 {
     size_t targetSize = bufferDesc.bufLength;
@@ -2994,6 +2995,8 @@ void RendererInServer::WaitForDataConnection()
             });
         AUDIO_INFO_LOG("data-connection blocking ends, reason %{public}s.", stopWaiting ? "connected" : "timeout");
     }
+    CoreServiceHandler::GetInstance().RecordBootStateTime(static_cast<int32_t>(
+        BootAnimationState::WAIT_FOR_DATA_CONNECTION), processConfig_.appInfo.appUid, ClockTime::GetCurMilli());
 }
 
 int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
@@ -3094,6 +3097,8 @@ int32_t RendererInServer::CreateServerBuffer()
     } else {
         // create OHAudioBuffer in server
         audioServerBuffer_ = OHAudioBufferBase::CreateFromLocal(bufferTotalSizeInFrame_, byteSizePerFrame_);
+        CoreServiceHandler::GetInstance().RecordBootStateTime(static_cast<int32_t>(
+            BootAnimationState::CREATE_FROM_LOCAL), processConfig_.appInfo.appUid, ClockTime::GetCurMilli());
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create oh audio buffer failed");
 
         // we need to clear data buffer to avoid dirty data.
