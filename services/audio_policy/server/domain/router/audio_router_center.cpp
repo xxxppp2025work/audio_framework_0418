@@ -16,6 +16,7 @@
 #define LOG_TAG "AudioRouterCenter"
 #endif
 
+#include "boot_animation_state_info.h"
 #include "audio_router_center.h"
 #include "audio_policy_service.h"
 #include "audio_zone_service.h"
@@ -269,6 +270,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
     };
     if (renderConfigMap_[streamUsage] == MEDIA_RENDER_ROUTERS ||
         renderConfigMap_[streamUsage] == TONE_RENDER_ROUTERS) {
+        AudioCoreServer::GetCoreService()->RecordBootStateTime(AudioPolicyServerBootState::VERIFY_SYSTEM_PERMISSION,
+            clientUID, ClockTime::GetCurMilli());
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
         AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(hasSystemPermission);
         shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
@@ -309,6 +312,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutputDevices(StreamUsage streamUsage,
     int32_t clientUID, std::string caller, const RouterType &bypassType, AudioPrivacyType privacyType)
 {
+    AudioCoreServer::GetCoreService()->RecordBootStateTime(AudioPolicyServerBootState::FETCH_OUTPUT_DEVICE, clientUID,
+        ClockTime::GetCurMilli());
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     RouterType routerType = ROUTER_TYPE_NONE;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZone(clientUID, streamUsage);

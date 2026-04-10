@@ -127,6 +127,39 @@ TEST_F(HpaeAudioServerHpaeDumpTest, ArgDataDump_001)
     audioServerHpaeDump_->ArgDataDump(dumpString, argQue);
     EXPECT_EQ(dumpString.empty(), false);
 }
+
+/**
+ * @tc.name  : Test RecordBootStateTime.
+ * @tc.number: AudioServerHpaeDumpUnitTest_004
+ * @tc.desc  : Test RecordBootStateTime AudioServerBootState
+ */
+TEST_F(HpaeAudioServerHpaeDumpTest, AudioServerHpaeDumpUnitTest_004)
+{
+    EXPECT_NE(audioServerHpaeDump_, nullptr);
+
+    // Call each state to cover branches
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::BEGIN, 100);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.begin, 100);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::LOAD_LIBXML2, 200);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.loadLibxml2, 200);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::PUBLISH_AVAILABLE, 300);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.publishAvailable, 300);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::INIT_PREEAUDIO, 400);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.initPreAudio, 400);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::LOAD_AUDIO_PARAM_CONFIG_XML, 500);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.loadAudioParamConfigXml, 500);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::STAY_RESIDENT, 600);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.stayResident, 600);
+
+    audioServerHpaeDump_->RecordBootStateTime(AudioServerBootState::END, 700);
+    EXPECT_EQ(audioServerHpaeDump_->serverBootInfo_.end, 700);
+}
+
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

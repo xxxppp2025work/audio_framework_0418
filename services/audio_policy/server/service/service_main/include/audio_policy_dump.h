@@ -43,6 +43,7 @@
 #include "audio_device_common.h"
 #include "audio_device_lock.h"
 #include "audio_device_manager.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -63,6 +64,12 @@ public:
     void XmlParsedDataMapDump(std::string &dumpString);
     void EffectManagerInfoDump(std::string &dumpString);
     void MicrophoneMuteInfoDump(std::string &dumpString);
+    void AudioPolicyBootDump(std::string &dumpString);
+    void BootAnimationDump(std::string &dumpString);
+    void RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime);
+    void RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime);
+    int64_t *RecordBootAnimationStartStateTime(BootAnimationState state);
+    void RecordBootAnimationClientStateTime(const BootAnimationInfo &info);
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetDumpDeviceInfo(
         std::string &dumpString, DeviceFlag deviceFlag);
@@ -126,6 +133,8 @@ private:
     ConnectType conneceType_ = CONNECT_TYPE_LOCAL;
     SupportedEffectConfig supportedEffectConfig_;
     ConverterConfig converterConfig_;
+    AudioPolicyServerBootInfo policyBootInfo_;
+    BootAnimationInfo bootAnimationInfo_;
 };
 
 }

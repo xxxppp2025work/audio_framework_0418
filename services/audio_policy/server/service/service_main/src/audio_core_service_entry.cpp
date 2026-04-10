@@ -105,6 +105,8 @@ void AudioCoreService::EventEntry::NotifyServiceReady()
 int32_t AudioCoreService::EventEntry::CreateRendererClient(
     std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &sessionId, std::string &networkId)
 {
+    coreService_->RecordBootStateTime(AudioPolicyServerBootState::WAIT_FOR_SERVICE_READY, streamDesc->GetClientUid(),
+        ClockTime::GetCurMilli());
     int32_t waitRet = WaitForServiceReady();
     CHECK_AND_RETURN_RET(waitRet != ERR_RETRY_IN_CLIENT, ERR_RETRY_IN_CLIENT);
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
@@ -152,6 +154,14 @@ int32_t AudioCoreService::EventEntry::ReloadCaptureSession(uint32_t sessionId, S
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     return coreService_->ReloadCaptureSession(sessionId, operation);
+}
+
+int32_t AudioCoreService::EventEntry::RecordBootStateTime(int32_t state, int32_t uid, int64_t curTime)
+{
+    CHECK_AND_RETURN_RET(uid == UID_BOOT_ANIMATION, SUCCESS);
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    coreService_->RecordBootStateTime(state, uid, curTime);
+    return SUCCESS;
 }
 
 std::string AudioCoreService::EventEntry::GetAdapterNameBySessionId(uint32_t sessionId)
