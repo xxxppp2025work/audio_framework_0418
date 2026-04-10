@@ -27,6 +27,7 @@
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
+#include "audio_stream_collector.h"
 #include "audio_volume_manager.h"
 
 #undef LOG_DOMAIN
