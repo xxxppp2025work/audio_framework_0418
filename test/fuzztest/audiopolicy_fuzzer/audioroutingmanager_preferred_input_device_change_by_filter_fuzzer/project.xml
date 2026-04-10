@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<info>
+    <name>AudioRoutingManagerPreferredInputDeviceChangeByFilterFuzzTest</name>
+    <desc>Test onPreferredInputDeviceChangeByFilter interface</desc>
+    <version>1.0</version>
+    <language>c++</language>
+    <suites>
+        <suite>fuzztest</suite>
+    </suites>
+    <owners>
+        <owner>audio_team@huawei.com</owner>
+    </owners>
+    <device_types>
+        <type>default</type>
+    </device_types>
+</info>
