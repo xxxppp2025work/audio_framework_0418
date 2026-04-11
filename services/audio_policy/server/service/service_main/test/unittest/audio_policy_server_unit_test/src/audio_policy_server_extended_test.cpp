@@ -278,6 +278,64 @@ HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_010, TestSize.Level4)
 
 /**
 * @tc.name  : Test AudioPolicyServer.
+* @tc.number: AudioPolicyServer_010A
+* @tc.desc  : Test UpdateMicPrivacyByCapturerState stop branch with privacy update failure.
+*/
+HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_010A, TestSize.Level4)
+{
+    Security::AccessToken::PermStateChangeScope scopeInfo;
+    sptr<AudioPolicyServer> server = new AudioPolicyServer(systemAbilityId_, runOnCreate_);
+    auto callback = std::make_shared<AudioPolicyServer::PerStateChangeCbCustomizeCallback>(scopeInfo, server);
+    ASSERT_NE(callback, nullptr);
+
+    server->streamCollector_.audioCapturerChangeInfos_.clear();
+    auto capturerInfo = std::make_shared<AudioCapturerChangeInfo>();
+    ASSERT_NE(capturerInfo, nullptr);
+    capturerInfo->appTokenId = 0;
+    capturerInfo->capturerState = CAPTURER_RUNNING;
+    capturerInfo->clientUID = 1;
+    server->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo);
+    ASSERT_EQ(server->streamCollector_.audioCapturerChangeInfos_.size(), 1);
+
+    bool targetMuteState = true;
+    uint32_t targetTokenId = 0;
+    int32_t appUid = 1;
+    EXPECT_NO_THROW(callback->UpdateMicPrivacyByCapturerState(targetMuteState, targetTokenId, appUid));
+
+    server->streamCollector_.audioCapturerChangeInfos_.clear();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: AudioPolicyServer_010B
+* @tc.desc  : Test UpdateMicPrivacyByCapturerState start branch with privacy update success.
+*/
+HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_010B, TestSize.Level4)
+{
+    Security::AccessToken::PermStateChangeScope scopeInfo;
+    sptr<AudioPolicyServer> server = new AudioPolicyServer(systemAbilityId_, runOnCreate_);
+    auto callback = std::make_shared<AudioPolicyServer::PerStateChangeCbCustomizeCallback>(scopeInfo, server);
+    ASSERT_NE(callback, nullptr);
+
+    server->streamCollector_.audioCapturerChangeInfos_.clear();
+    auto capturerInfo = std::make_shared<AudioCapturerChangeInfo>();
+    ASSERT_NE(capturerInfo, nullptr);
+    capturerInfo->appTokenId = 1;
+    capturerInfo->capturerState = CAPTURER_RUNNING;
+    capturerInfo->clientUID = 1;
+    server->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo);
+    ASSERT_EQ(server->streamCollector_.audioCapturerChangeInfos_.size(), 1);
+
+    bool targetMuteState = false;
+    uint32_t targetTokenId = 1;
+    int32_t appUid = 1;
+    EXPECT_NO_THROW(callback->UpdateMicPrivacyByCapturerState(targetMuteState, targetTokenId, appUid));
+
+    server->streamCollector_.audioCapturerChangeInfos_.clear();
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
 * @tc.number: AudioPolicyServer_011
 * @tc.desc  : Test UnsetAvailableDeviceChangeCallback.
 */
