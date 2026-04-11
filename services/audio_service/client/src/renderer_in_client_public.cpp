@@ -820,7 +820,7 @@ int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
         return SUCCESS;
     }
 
-    fillClientDebugInfo();
+    FillClientDebugInfo();
     return SUCCESS;
 }
 

@@ -32,7 +32,7 @@
 #include "napi_param_utils.h"
 #include "audio_errors.h"
 #include "audio_manager_log.h"
-#include "audio_debug_manager.h"
+#include "napi_audio_debugging_manager.h"
 #include "napi_dfx_utils.h"
 #ifdef FEATURE_HIVIEW_ENABLE
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
@@ -1701,158 +1701,14 @@ napi_value NapiAudioManager::GetDebugManager(napi_env env, napi_callback_info in
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    NapiAudioManager *napiAudioManager = nullptr;
-    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioManager));
-    if (status != napi_ok || napiAudioManager == nullptr || napiAudioManager->audioMngr_ == nullptr) {
-        NapiAudioError::ThrowError(env, "GetDebugManager unwrap failed", NAPI_ERR_SYSTEM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    napi_value debugManagerObj = nullptr;
-    status = napi_create_object(env, &debugManagerObj);
-    if (status != napi_ok) {
-        NapiAudioError::ThrowError(env, "Create debugManager object failed", NAPI_ERR_SYSTEM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    napi_property_descriptor debugProps[] = {
-        DECLARE_NAPI_FUNCTION("showAppInfo", ShowAppInfo),
-        DECLARE_NAPI_FUNCTION("showRendererInfo", ShowRendererInfo),
-        DECLARE_NAPI_FUNCTION("showCapturerInfo", ShowCapturerInfo),
-        DECLARE_NAPI_FUNCTION("showLoopbackInfo", ShowLoopbackInfo),
-        DECLARE_NAPI_FUNCTION("showSessionInfo", ShowSessionInfo),
-    };
-
-    status = napi_define_properties(env, debugManagerObj, sizeof(debugProps) / sizeof(debugProps[0]), debugProps);
-    if (status != napi_ok) {
-        NapiAudioError::ThrowError(env, "Define debugManager properties failed", NAPI_ERR_SYSTEM);
+    napi_value debugManagerObj = NapiAudioDebuggingManager::CreateDebuggingManagerWrapper(env);
+    if (debugManagerObj == nullptr) {
+        NapiAudioError::ThrowError(env, "CreateDebugManager failed", NAPI_ERR_SYSTEM);
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
     return debugManagerObj;
 }
 
-napi_value NapiAudioManager::ShowAppInfo(napi_env env, napi_callback_info info)
-{
-    size_t argc = 1;
-    napi_value args[1] = { nullptr };
-    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 1) {
-        NapiAudioError::ThrowError(env, "ShowAppInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    int32_t fd = -1;
-    if (NapiParamUtils::GetValueInt32(env, fd, args[0]) != napi_ok) {
-        NapiAudioError::ThrowError(env, "ShowAppInfo fd type invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    if (!AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(fd) != SUCCESS) {
-        NapiAudioError::ThrowError(env, "ShowAppInfo failed", NAPI_ERR_SYSTEM);
-    }
-    return NapiParamUtils::GetUndefinedValue(env);
-}
-
-napi_value NapiAudioManager::ShowRendererInfo(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = { nullptr };
-    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 2) {
-        NapiAudioError::ThrowError(env, "ShowRendererInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    NapiAudioRenderer *napiRenderer = nullptr;
-    status = napi_unwrap(env, args[0], reinterpret_cast<void **>(&napiRenderer));
-    if (status != napi_ok || napiRenderer == nullptr || napiRenderer->audioRenderer_ == nullptr) {
-        NapiAudioError::ThrowError(env, "ShowRendererInfo renderer invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    int32_t fd = -1;
-    if (NapiParamUtils::GetValueInt32(env, fd, args[1]) != napi_ok) {
-        NapiAudioError::ThrowError(env, "ShowRendererInfo fd type invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    if (!AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(reinterpret_cast<uintptr_t>(napiRenderer->audioRenderer_.get()), fd) != SUCCESS) {
-        NapiAudioError::ThrowError(env, "ShowRendererInfo failed", NAPI_ERR_SYSTEM);
-    }
-    return NapiParamUtils::GetUndefinedValue(env);
-}
-
-napi_value NapiAudioManager::ShowCapturerInfo(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = { nullptr };
-    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 2) {
-        NapiAudioError::ThrowError(env, "ShowCapturerInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    NapiAudioCapturer *napiCapturer = nullptr;
-    status = napi_unwrap(env, args[0], reinterpret_cast<void **>(&napiCapturer));
-    if (status != napi_ok || napiCapturer == nullptr || napiCapturer->audioCapturer_ == nullptr) {
-        NapiAudioError::ThrowError(env, "ShowCapturerInfo capturer invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    int32_t fd = -1;
-    if (NapiParamUtils::GetValueInt32(env, fd, args[1]) != napi_ok) {
-        NapiAudioError::ThrowError(env, "ShowCapturerInfo fd type invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    if (!AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(reinterpret_cast<uintptr_t>(napiCapturer->audioCapturer_.get()), fd) != SUCCESS) {
-        NapiAudioError::ThrowError(env, "ShowCapturerInfo failed", NAPI_ERR_SYSTEM);
-    }
-    return NapiParamUtils::GetUndefinedValue(env);
-}
-
-napi_value NapiAudioManager::ShowLoopbackInfo(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = { nullptr };
-    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 2) {
-        NapiAudioError::ThrowError(env, "ShowLoopbackInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    NapiAudioLoopback *napiLoopback = nullptr;
-    status = napi_unwrap(env, args[0], reinterpret_cast<void **>(&napiLoopback));
-    if (status != napi_ok || napiLoopback == nullptr || napiLoopback->loopback_ == nullptr) {
-        NapiAudioError::ThrowError(env, "ShowLoopbackInfo loopback invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    int32_t fd = -1;
-    if (NapiParamUtils::GetValueInt32(env, fd, args[1]) != napi_ok) {
-        NapiAudioError::ThrowError(env, "ShowLoopbackInfo fd type invalid", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    if (!AudioDebugManager::GetInstance().PrintAudioLoopbackDebugInfo(reinterpret_cast<uintptr_t>(napiLoopback->loopback_.get()), fd) != SUCCESS) {
-        NapiAudioError::ThrowError(env, "ShowLoopbackInfo failed", NAPI_ERR_SYSTEM);
-    }
-    return NapiParamUtils::GetUndefinedValue(env);
-}
-
-napi_value NapiAudioManager::ShowSessionInfo(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = { nullptr };
-    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 2) {
-        NapiAudioError::ThrowError(env, "ShowSessionInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
-        return NapiParamUtils::GetUndefinedValue(env);
-    }
-
-    NapiAudioError::ThrowError(env, "ShowSessionInfo is unsupported now", NAPI_ERR_UNSUPPORTED);
-    return NapiParamUtils::GetUndefinedValue(env);
-}
 }  // namespace AudioStandard
 }  // namespace OHOS
