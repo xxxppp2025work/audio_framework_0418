@@ -59,36 +59,6 @@ void GetPermission()
     OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
 }
 
-void GetPermissionWithoutManageSystemAudioEffects()
-{
-    constexpr int perNum = 9;
-    const char *perms[perNum] = {
-        "ohos.permission.MICROPHONE",
-        "ohos.permission.MANAGE_INTELLIGENT_VOICE",
-        "ohos.permission.MANAGE_AUDIO_CONFIG",
-        "ohos.permission.MICROPHONE_CONTROL",
-        "ohos.permission.MODIFY_AUDIO_SETTINGS",
-        "ohos.permission.ACCESS_NOTIFICATION_POLICY",
-        "ohos.permission.USE_BLUETOOTH",
-        "ohos.permission.CAPTURE_VOICE_DOWNLINK_AUDIO",
-        "ohos.permission.RECORD_VOICE_CALL",
-    };
-
-    NativeTokenInfoParams infoInstance = {
-        .dcapsNum = 0,
-        .permsNum = perNum,
-        .aclsNum = 0,
-        .dcaps = nullptr,
-        .perms = perms,
-        .acls = nullptr,
-        .processName = "audio_unit_test_without_effect_permission",
-        .aplStr = "system_basic",
-    };
-    uint64_t tokenId = GetAccessTokenId(&infoInstance);
-    SetSelfTokenID(tokenId);
-    OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
-}
-
 std::shared_ptr<AudioDeviceDescriptor> BuildNoiseReductionInputDevice()
 {
     auto device = std::make_shared<AudioDeviceDescriptor>();
@@ -120,6 +90,20 @@ public:
     int Dump(int fd, const std::vector<std::u16string> &args) { return 0; };
 
     DECLARE_INTERFACE_DESCRIPTOR(u"RemoteObjectTestStub");
+};
+
+class AudioPolicyServerNoiseReductionPermissionDeniedTest : public AudioPolicyServer {
+public:
+    AudioPolicyServerNoiseReductionPermissionDeniedTest(int32_t systemAbilityId, bool runOnCreate)
+        : AudioPolicyServer(systemAbilityId, runOnCreate) {}
+
+    ~AudioPolicyServerNoiseReductionPermissionDeniedTest() override = default;
+
+protected:
+    bool HasNoiseReductionPermission() override
+    {
+        return false;
+    }
 };
 
 void AudioPolicyServerUnitTest::SetUpTestCase(void)
@@ -500,9 +484,11 @@ HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_021, TestSize.Level4)
 */
 HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_022, TestSize.Level4)
 {
-    GetPermissionWithoutManageSystemAudioEffects();
+    auto deniedServer = std::make_shared<AudioPolicyServerNoiseReductionPermissionDeniedTest>(
+        systemAbilityId_, runOnCreate_);
     auto device = BuildNoiseReductionInputDevice();
     ASSERT_NE(device, nullptr);
+    ASSERT_NE(deniedServer, nullptr);
 
     int32_t clientUid = 1002;
     int32_t modeValue = static_cast<int32_t>(NOISE_REDUCTION_MODE_FIDELITY);
@@ -510,10 +496,10 @@ HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_022, TestSize.Level4)
     std::vector<int32_t> supportedModes;
     NoiseReductionCapability capability = BuildNoiseReductionCapability(device);
 
-    EXPECT_EQ(audioPolicyServer_->SetNoiseReductionMode(clientUid, device, modeValue), ERR_PERMISSION_DENIED);
-    EXPECT_EQ(audioPolicyServer_->GetNoiseReductionMode(clientUid, device, noiseReductionMode), ERR_PERMISSION_DENIED);
-    EXPECT_EQ(audioPolicyServer_->GetSupportedNoiseReductionModes(device, supportedModes), ERR_PERMISSION_DENIED);
-    EXPECT_EQ(audioPolicyServer_->UpdateDeviceNoiseReductionCapability(capability), ERR_PERMISSION_DENIED);
+    EXPECT_EQ(deniedServer->SetNoiseReductionMode(clientUid, device, modeValue), ERR_PERMISSION_DENIED);
+    EXPECT_EQ(deniedServer->GetNoiseReductionMode(clientUid, device, noiseReductionMode), ERR_PERMISSION_DENIED);
+    EXPECT_EQ(deniedServer->GetSupportedNoiseReductionModes(device, supportedModes), ERR_PERMISSION_DENIED);
+    EXPECT_EQ(deniedServer->UpdateDeviceNoiseReductionCapability(capability), ERR_PERMISSION_DENIED);
 }
 } // AudioStandard
 } // OHOS

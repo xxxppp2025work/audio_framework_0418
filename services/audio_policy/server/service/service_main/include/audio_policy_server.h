@@ -837,6 +837,7 @@ private:
     int32_t SetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t volumePercentage);
     int32_t GetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t &volumePercentage);
     int32_t SetSystemAppVolumeMutedForUidInternal(int32_t appUid, bool muted);
+    virtual bool HasNoiseReductionPermission();
 
     // Permission and privacy
     bool VerifyPermission(const std::string &permissionName, uint32_t tokenId = 0, bool isRecording = false);

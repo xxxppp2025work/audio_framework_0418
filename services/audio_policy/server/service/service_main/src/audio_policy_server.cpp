@@ -3019,6 +3019,11 @@ bool AudioPolicyServer::VerifyPermission(const std::string &permissionName, uint
     return PermissionUtil::VerifyGeneralPermission(permissionName, tokenId, isRecording);
 }
 
+bool AudioPolicyServer::HasNoiseReductionPermission()
+{
+    return VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) && PermissionUtil::VerifySystemPermission();
+}
+
 void AudioPolicyServer::GetStreamVolumeInfoMap(StreamVolumeInfoMap &streamVolumeInfos)
 {
     audioPolicyManager_.GetStreamVolumeInfoMap(streamVolumeInfos);
@@ -5735,7 +5740,7 @@ int32_t AudioPolicyServer::SetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, int32_t noiseReductionMode)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
-    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {
+    if (!HasNoiseReductionPermission()) {
         AUDIO_ERR_LOG("set noise reduction mode permission denied");
         return ERR_PERMISSION_DENIED;
     }
@@ -5749,7 +5754,7 @@ int32_t AudioPolicyServer::GetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, int32_t &noiseReductionMode)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
-    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {
+    if (!HasNoiseReductionPermission()) {
         AUDIO_ERR_LOG("get noise reduction mode permission denied");
         return ERR_PERMISSION_DENIED;
     }
@@ -5765,7 +5770,7 @@ int32_t AudioPolicyServer::GetSupportedNoiseReductionModes(
     const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<int32_t> &modes)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
-    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {
+    if (!HasNoiseReductionPermission()) {
         AUDIO_ERR_LOG("get noise reduction supported modes permission denied");
         return ERR_PERMISSION_DENIED;
     }
@@ -5781,7 +5786,7 @@ int32_t AudioPolicyServer::GetSupportedNoiseReductionModes(
 
 int32_t AudioPolicyServer::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
-    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS) || !PermissionUtil::VerifySystemPermission()) {
+    if (!HasNoiseReductionPermission()) {
         AUDIO_ERR_LOG("update noise reduction capability permission denied");
         return ERR_PERMISSION_DENIED;
     }
