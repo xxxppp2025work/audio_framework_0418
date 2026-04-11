@@ -5612,6 +5612,134 @@ int32_t AudioPolicyServer::IsAudioLoopbackSupported(int32_t modeIn, int32_t devi
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::GetLoopbackSupportedDevicePairs(
+ 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> &inputDevices,
+ 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices, int32_t &ret)
+{
+ 	ret = SUCCESS;
+
+ 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> connectedDevices = audioConnectedDevice_.GetCopy();
+ 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> usbHeadsetInputs;
+ 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> usbHeadsetOutputs;
+ 	std::shared_ptr<AudioDeviceDescriptor> micDevice = nullptr;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> nearlinkOutputs;
+
+ 	for (const auto &device : connectedDevices) {
+ 	    CHECK_AND_CONTINUE(device == nullptr);
+
+ 	    bool isUsbHeadset = device->deviceType_ == DEVICE_TYPE_USB_HEADSET ||
+ 	        device->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET;
+ 	    if (isUsbHeadset && device->deviceRole_ == INPUT_DEVICE) {
+ 	        usbHeadsetInputs.push_back(device);
+ 	        continue;
+ 	    }
+ 	    if (isUsbHeadset && device->deviceRole_ == OUTPUT_DEVICE) {
+ 	        usbHeadsetOutputs.push_back(device);
+ 	        continue;
+ 	    }
+ 	    if (device->deviceType_ == DEVICE_TYPE_MIC && device->deviceRole_ == INPUT_DEVICE) {
+ 	        micDevice = device;
+ 	        continue;
+ 	    }
+ 	    if (device->deviceType_ == DEVICE_TYPE_NEARLINK && device->deviceRole_ == OUTPUT_DEVICE) {
+ 	        bool isSupported = AudioServerProxy::GetInstance().IsAudioLoopbackSupported(
+ 	            LOOPBACK_HARDWARE, DEVICE_TYPE_NEARLINK);
+ 	        CHECK_AND_CONTINUE(!isSupported);
+ 	        nearlinkOutputs.push_back(device);
+ 	    }
+ 	}
+
+ 	for (const auto &inputDev : usbHeadsetInputs) {
+ 	    for (const auto &outputDev : usbHeadsetOutputs) {
+ 	        inputDevices.push_back(inputDev);
+ 	        outputDevices.push_back(outputDev);
+ 	    }
+ 	}
+
+ 	CHECK_AND_RETURN_RET(micDevice == nullptr, SUCCESS);
+ 	for (const auto &nearlinkDev : nearlinkOutputs) {
+ 	    inputDevices.push_back(micDevice);
+ 	    outputDevices.push_back(nearlinkDev);
+ 	}
+
+ 	for (const auto &inputDev : usbHeadsetInputs) {
+ 	    for (const auto &nearlinkDev : nearlinkOutputs) {
+ 	        inputDevices.push_back(inputDev);
+ 	        outputDevices.push_back(nearlinkDev);
+ 	    }
+ 	}
+
+ 	return SUCCESS;
+}
+ 	 
+int32_t AudioPolicyServer::GetLoopbackPreferredDevicePair(
+ 	std::shared_ptr<AudioDeviceDescriptor> &inputDevice,
+ 	std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret)
+{
+ 	ret = SUCCESS;
+
+ 	DeviceType currentOutputType = audioActiveDevice_.GetCurrentOutputDeviceType();
+ 	DeviceType currentInputType = audioActiveDevice_.GetCurrentInputDeviceType();
+
+ 	bool isUsbHeadsetOutput = currentOutputType == DEVICE_TYPE_USB_HEADSET ||
+ 	    currentOutputType == DEVICE_TYPE_USB_ARM_HEADSET;
+ 	if (isUsbHeadsetOutput && currentInputType == currentOutputType) {
+ 	    std::shared_ptr<AudioDeviceDescriptor> outputDesc =
+ 	        audioConnectedDevice_.CheckExistOutputDevice(currentOutputType,
+ 	            audioActiveDevice_.GetCurrentOutputDeviceMacAddr());
+ 	    std::shared_ptr<AudioDeviceDescriptor> inputDesc =
+ 	        audioConnectedDevice_.CheckExistInputDevice(currentInputType);
+
+ 	    if (outputDesc != nullptr && inputDesc != nullptr) {
+ 	        inputDevice = inputDesc;
+ 	        outputDevice = outputDesc;
+ 	        return SUCCESS;
+ 	    }
+ 	    ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	    return SUCCESS;
+ 	}
+
+ 	if (currentOutputType != DEVICE_TYPE_NEARLINK) {
+ 	    ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	    return SUCCESS;
+ 	}
+
+ 	bool isSupported = AudioServerProxy::GetInstance().IsAudioLoopbackSupported(
+ 	    LOOPBACK_HARDWARE, DEVICE_TYPE_NEARLINK);
+ 	if (!isSupported || currentOutputType != audioActiveDevice_.GetCurrentOutputDeviceType()) {
+ 	    ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	    return SUCCESS;
+ 	}
+
+ 	std::string remoteAddr = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+ 	isSupported = SleAudioDeviceManager::GetInstance().IsAudioLoopbackSupported(remoteAddr);
+ 	if (!isSupported) {
+ 	    ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	    return SUCCESS;
+ 	}
+
+ 	bool validInputType = currentInputType == DEVICE_TYPE_MIC ||
+ 	    currentInputType == DEVICE_TYPE_USB_HEADSET ||
+ 	    currentInputType == DEVICE_TYPE_USB_ARM_HEADSET;
+ 	if (!validInputType) {
+ 	    ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	    return SUCCESS;
+ 	}
+
+ 	std::shared_ptr<AudioDeviceDescriptor> outputDesc =
+ 	    audioConnectedDevice_.CheckExistOutputDevice(currentOutputType, remoteAddr);
+ 	std::shared_ptr<AudioDeviceDescriptor> inputDesc =
+ 	    audioConnectedDevice_.CheckExistInputDevice(currentInputType);
+
+ 	if (outputDesc != nullptr && inputDesc != nullptr) {
+ 	    inputDevice = inputDesc;
+ 	    outputDevice = outputDesc;
+ 	    return SUCCESS;
+ 	}
+ 	ret = ERR_DEVICE_NOT_SUPPORTED;
+ 	return SUCCESS;
+}
+
 int32_t AudioPolicyServer::UpdateDeviceInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t command)
 {
     std::vector<uid_t> allowedUids = { UID_NEARLINK_SA };
