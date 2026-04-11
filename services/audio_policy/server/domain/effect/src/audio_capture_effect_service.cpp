@@ -35,7 +35,6 @@ namespace OHOS {
 namespace AudioStandard {
 namespace {
 constexpr uint32_t INVALID_SESSION_ID = 0;
-constexpr char LEGACY_LOCAL_NETWORK_ID[] = "local";
 const std::string NOISE_REDUCTION_MODE_RECORD_KEY = "NoiseReductionModeRecord";
 const std::string NOISE_REDUCTION_CAPABILITY_RECORD_KEY = "NoiseReductionCapabilityRecord";
 const std::string NOISE_REDUCTION_TABLE_TYPE = "system";
@@ -56,20 +55,14 @@ const char *NoiseReductionModeToHalValue(NoiseReductionMode mode)
     return LIVE_EFFECT_ENABLE_VALUE_NR_ON;
 }
 
-bool IsLocalNetworkId(const std::string &networkId)
+bool IsValidNoiseReductionInputDevice(const AudioDeviceDescriptor &device)
 {
-    return networkId.empty() || networkId == LOCAL_NETWORK_ID || networkId == LEGACY_LOCAL_NETWORK_ID;
+    return device.deviceRole_ == INPUT_DEVICE;
 }
 
-bool IsSupportedNoiseReductionInputDevice(const AudioDeviceDescriptor &device)
+bool IsValidNoiseReductionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
-    return device.deviceRole_ == INPUT_DEVICE && device.deviceType_ == DEVICE_TYPE_MIC &&
-        IsLocalNetworkId(device.networkId_);
-}
-
-bool IsSupportedNoiseReductionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device)
-{
-    return device != nullptr && IsSupportedNoiseReductionInputDevice(*device);
+    return device != nullptr && IsValidNoiseReductionInputDevice(*device);
 }
 
 bool IsRunningLiveCapturer(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo)
@@ -92,7 +85,7 @@ std::string BuildNoiseReductionRecordKey(int32_t uid, const AudioDeviceDescripto
 
 std::vector<NoiseReductionMode> GetDefaultNoiseReductionModes()
 {
-    return {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS};
+    return {NOISE_REDUCTION_MODE_FIDELITY};
 }
 
 bool ContainsNoiseReductionMode(const std::vector<NoiseReductionMode> &modes, NoiseReductionMode mode)
@@ -288,7 +281,7 @@ std::shared_ptr<AudioCapturerChangeInfo> AudioCaptureEffectService::GetTopPriori
         if (!IsRunningLiveCapturer(capturerInfo)) {
             continue;
         }
-        if (!IsSupportedNoiseReductionInputDevice(capturerInfo->inputDeviceInfo)) {
+        if (!IsValidNoiseReductionInputDevice(capturerInfo->inputDeviceInfo)) {
             continue;
         }
         uint32_t sessionId = static_cast<uint32_t>(capturerInfo->sessionId);
@@ -311,6 +304,11 @@ NoiseReductionMode AudioCaptureEffectService::GetNoiseReductionModeForClient(int
 {
     auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, device));
     if (it == noiseReductionModeRecordMap_.end()) {
+        return NOISE_REDUCTION_MODE_FIDELITY;
+    }
+    std::vector<NoiseReductionMode> supportedModes =
+        GetSupportedNoiseReductionModesByDeviceKey(BuildNoiseReductionDeviceKey(device));
+    if (!ContainsNoiseReductionMode(supportedModes, it->second)) {
         return NOISE_REDUCTION_MODE_FIDELITY;
     }
     return it->second;
@@ -345,7 +343,7 @@ void AudioCaptureEffectService::EvaluateLiveNoiseReductionMode(
         return;
     }
     const AudioDeviceDescriptor &device = topLiveCapturer->inputDeviceInfo;
-    CHECK_AND_RETURN_LOG(IsSupportedNoiseReductionInputDevice(device), "invalid live input device");
+    CHECK_AND_RETURN_LOG(IsValidNoiseReductionInputDevice(device), "invalid live input device");
     std::string deviceKey = BuildNoiseReductionDeviceKey(device);
     NoiseReductionMode mode = GetNoiseReductionModeForClient(topLiveCapturer->clientUID, device);
     bool isSameWinner = isLiveWinnerValid_ && liveWinnerSessionId_ == static_cast<uint32_t>(topLiveCapturer->sessionId)
@@ -374,7 +372,7 @@ int32_t AudioCaptureEffectService::SetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode mode)
 {
     CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
-    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
+    CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionMode(mode), ERR_INVALID_PARAM, "Invalid mode");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
@@ -400,23 +398,18 @@ int32_t AudioCaptureEffectService::GetNoiseReductionMode(int32_t clientUid,
     const std::shared_ptr<AudioDeviceDescriptor> &device, NoiseReductionMode &mode)
 {
     CHECK_AND_RETURN_RET_LOG(clientUid >= 0, ERR_INVALID_PARAM, "Invalid clientUid");
-    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
+    CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
     EnsureNoiseReductionDataLoaded();
-    auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, *device));
-    if (it == noiseReductionModeRecordMap_.end()) {
-        mode = NOISE_REDUCTION_MODE_FIDELITY;
-        return SUCCESS;
-    }
-    mode = it->second;
+    mode = GetNoiseReductionModeForClient(clientUid, *device);
     return SUCCESS;
 }
 
 int32_t AudioCaptureEffectService::GetSupportedNoiseReductionModes(
     const std::shared_ptr<AudioDeviceDescriptor> &device, std::vector<NoiseReductionMode> &modes)
 {
-    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(device),
+    CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionInputDevice(device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::lock_guard<std::mutex> lock(noiseReductionMutex_);
     EnsureNoiseReductionDataLoaded();
@@ -426,7 +419,7 @@ int32_t AudioCaptureEffectService::GetSupportedNoiseReductionModes(
 
 int32_t AudioCaptureEffectService::UpdateDeviceNoiseReductionCapability(const NoiseReductionCapability &capability)
 {
-    CHECK_AND_RETURN_RET_LOG(IsSupportedNoiseReductionInputDevice(capability.device),
+    CHECK_AND_RETURN_RET_LOG(IsValidNoiseReductionInputDevice(capability.device),
         ERR_INVALID_PARAM, "Invalid input device");
     std::vector<NoiseReductionMode> modes = capability.supportedModes;
     NormalizeNoiseReductionModes(modes);
