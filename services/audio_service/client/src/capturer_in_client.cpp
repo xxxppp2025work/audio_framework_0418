@@ -29,6 +29,7 @@
 #include <string>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
@@ -46,6 +47,7 @@
 #include "audio_stream_tracker.h"
 #include "audio_process_config.h"
 #include "ipc_stream_listener_impl.h"
+#include "audio_stream_change_info.h"
 #include "ipc_stream_listener_stub.h"
 #include "callback_handler.h"
 #include "audio_safe_block_queue.h"
@@ -797,6 +799,77 @@ float CapturerInClientInner::GetSpeed()
     return 1.0;
 }
 
+int32_t CapturerInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
+{
+    debugInfo = AudioDebugInfo();
+
+    uint32_t sessionId = UINT32_MAX;
+    if (GetAudioSessionID(sessionId) != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioSessionID failed");
+    }
+
+    AudioStreamParams streamInfo;
+    (void)GetAudioStreamInfo(streamInfo);
+
+    AudioCapturerInfo capturerInfo = capturerInfo_;
+    capturerInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);
+    capturerInfo.encodingType = static_cast<uint8_t>(streamInfo.encoding);
+    capturerInfo.channelLayout = streamInfo.channelLayout;
+
+    auto fillClientInfo = [&]() {
+        debugInfo.sessionId = sessionId;
+        debugInfo.streamParams = streamInfo;
+        debugInfo.capturerInfo = capturerInfo;
+
+        Timestamp timestamp;
+        if (GetAudioTime(timestamp, Timestamp::Timestampbase::MONOTONIC)) {
+            debugInfo.captureTimestamp = timestamp;
+        }
+
+        size_t bufferSize = 0;
+        if (GetBufferSize(bufferSize) == SUCCESS) {
+            debugInfo.captureBufferSize = bufferSize;
+        }
+
+        debugInfo.captureOverflowCount = GetOverflowCount();
+    };
+
+    auto fillDeviceInfo = [&]() {
+        std::vector<std::shared_ptr<AudioCapturerChangeInfo>> changeInfos;
+        int32_t ret = AudioPolicyManager::GetInstance().GetCurrentCapturerChangeInfos(changeInfos);
+        if (ret != SUCCESS) {
+            AUDIO_WARNING_LOG("GetCurrentCapturerChangeInfos failed:%{public}d", ret);
+            return;
+        }
+        for (const auto &info : changeInfos) {
+            if (info == nullptr) {
+                continue;
+            }
+            if (info->sessionId == static_cast<int32_t>(sessionId)) {
+                debugInfo.inputDeviceInfo = info->inputDeviceInfo;
+                break;
+            }
+        }
+    };
+
+    fillClientInfo();
+    fillDeviceInfo();
+
+    if (sessionId == UINT32_MAX) {
+        return SUCCESS;
+    }
+
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioDebugInfo(sessionId, debugInfo);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioDebugInfo failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+        return SUCCESS;
+    }
+
+    fillClientInfo();
+    fillDeviceInfo();
+    return SUCCESS;
+}
+
 int32_t CapturerInClientInner::SetRenderRate(AudioRendererRate renderRate)
 {
     AUDIO_WARNING_LOG("SetRenderRate is only for renderer");
@@ -1207,6 +1280,7 @@ bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioSt
 
     AUDIO_INFO_LOG("Start SUCCESS, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
     UpdateTracker("RUNNING");
+
     return true;
 }
 

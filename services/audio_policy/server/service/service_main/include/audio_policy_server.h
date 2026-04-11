@@ -49,6 +49,7 @@
 #include "audio_policy_dump.h"
 #include "app_state_listener.h"
 #include "audio_core_service.h"
+#include "audio_debug_info.h"
 #include "audio_converter_parser.h"
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
 #include "audio_loud_volume_manager.h"
@@ -429,6 +430,8 @@ public:
         std::vector<sptr<MicrophoneDescriptor>> &micDescs) override;
 
     int32_t GetAvailableMicrophones(std::vector<sptr<MicrophoneDescriptor>> &retMicList) override;
+
+    int32_t GetAudioDebugInfo(uint32_t sessionId, std::shared_ptr<AudioDebugInfo> &audioDebugInfo) override;
 
     int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
         const int32_t volume = 0) override;
