@@ -1022,8 +1022,13 @@ int32_t AudioCoreService::GetStreamDebugInfo(uint32_t sessionId, const std::shar
     debugInfo.streamParams.format = static_cast<uint8_t>(streamIter->second->streamInfo_.format);
     debugInfo.streamParams.channels = static_cast<uint8_t>(streamIter->second->streamInfo_.channels);
     debugInfo.streamParams.channelLayout = static_cast<uint64_t>(streamIter->second->streamInfo_.channelLayout);
-    debugInfo.rendererInfo = streamIter->second->rendererInfo_;
-    debugInfo.capturerInfo = streamIter->second->capturerInfo_;
+
+    if (debugInfo.pipeRole == PIPE_ROLE_OUTPUT) {
+        debugInfo.rendererInfo = streamIter->second->rendererInfo_;
+    } else {
+        debugInfo.capturerInfo = streamIter->second->capturerInfo_;
+    }
+
     debugInfo.mainDeviceType = streamIter->second->GetMainNewDeviceType();
     return SUCCESS;
 }

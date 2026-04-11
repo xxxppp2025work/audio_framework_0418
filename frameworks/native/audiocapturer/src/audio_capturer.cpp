@@ -896,27 +896,46 @@ FastStatus AudioCapturerPrivate::GetFastStatus()
 
 int32_t AudioCapturerPrivate::GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
 {
-    AudioStreamInfo streamInfo;
-    AudioCapturerInfo capturerInfo;
-    uint32_t sessionId = INVALID_STREAM_ID;
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERR_ILLEGAL_STATE, "audioStream_ is nullptr");
 
-    debugInfo = AudioCapturerDebugInfo();
-
-    if (GetAudioStreamId(sessionId) == SUCCESS) {
-        debugInfo.sessionId = sessionId;
+    AudioDebugInfo audioDebugInfo;
+    int32_t ret = currentStream->GetAudioDebugInfo(audioDebugInfo);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioDebugInfo failed, ret:%{public}d", ret);
+        uint32_t sessionId = INVALID_STREAM_ID;
+        if (GetAudioStreamId(sessionId) == SUCCESS) {
+            audioDebugInfo.sessionId = sessionId;
+        }
+        AudioStreamInfo streamInfo;
+        if (GetStreamInfo(streamInfo) == SUCCESS) {
+            audioDebugInfo.streamParams.samplingRate = static_cast<uint32_t>(streamInfo.samplingRate);
+            audioDebugInfo.streamParams.channels = static_cast<uint8_t>(streamInfo.channels);
+            audioDebugInfo.streamParams.format = static_cast<uint8_t>(streamInfo.format);
+            audioDebugInfo.streamParams.encoding = static_cast<uint8_t>(streamInfo.encoding);
+            audioDebugInfo.streamParams.channelLayout = static_cast<uint64_t>(streamInfo.channelLayout);
+        }
+        AudioCapturerInfo capturerInfo;
+        if (GetCapturerInfo(capturerInfo) == SUCCESS) {
+            audioDebugInfo.capturerInfo = capturerInfo;
+        }
     }
 
-    if (GetStreamInfo(streamInfo) == SUCCESS) {
-        debugInfo.samplingRate = static_cast<int32_t>(streamInfo.samplingRate);
-        debugInfo.channels = streamInfo.channels;
-        debugInfo.format = streamInfo.format;
-        debugInfo.encoding = streamInfo.encoding;
-    }
-
-    if (GetCapturerInfo(capturerInfo) == SUCCESS) {
-        debugInfo.sourceType = capturerInfo.sourceType;
-        debugInfo.capturerFlag = capturerInfo.capturerFlags;
-    }
+    debugInfo.sessionId = audioDebugInfo.sessionId;
+    debugInfo.samplingRate = static_cast<int32_t>(audioDebugInfo.streamParams.samplingRate);
+    debugInfo.channels = static_cast<AudioChannel>(audioDebugInfo.streamParams.channels);
+    debugInfo.format = static_cast<AudioSampleFormat>(audioDebugInfo.streamParams.format);
+    debugInfo.encoding = static_cast<AudioEncodingType>(audioDebugInfo.streamParams.encoding);
+    debugInfo.channelLayout = static_cast<AudioChannelLayout>(audioDebugInfo.streamParams.channelLayout);
+    debugInfo.sourceType = audioDebugInfo.capturerInfo.sourceType;
+    debugInfo.capturerFlag = audioDebugInfo.capturerInfo.capturerFlags;
+    debugInfo.captureTimestamp = audioDebugInfo.captureTimestamp;
+    debugInfo.bufferSize = audioDebugInfo.captureBufferSize;
+    debugInfo.overflowCount = audioDebugInfo.captureOverflowCount;
+    debugInfo.muteWhenInterrupted = audioDebugInfo.muteWhenInterrupted;
+    debugInfo.inputDeviceInfo = audioDebugInfo.inputDeviceInfo;
+    debugInfo.pipeRole = audioDebugInfo.pipeRole;
+    debugInfo.pipeStreamInfo = audioDebugInfo.pipeStreamInfo;
 
     return SUCCESS;
 }
