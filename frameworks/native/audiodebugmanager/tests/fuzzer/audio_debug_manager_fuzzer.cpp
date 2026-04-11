@@ -50,39 +50,39 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
     const uint8_t mode = data[0] % 10;
     switch (mode) {
         case 0:
-            (void)manager.ShowAppAudioDebugInfo(-1);
+            (void)manager.PrintAppAudioDebugInfo(-1);
             break;
         case 1:
-            (void)manager.ShowAllAudioRenderersDebugInfo(-1);
+            (void)manager.PrintAllAudioRenderersDebugInfo(-1);
             break;
         case 2:
-            (void)manager.ShowAllAudioCapturersDebugInfo(-1);
+            (void)manager.PrintAllAudioCapturersDebugInfo(-1);
             break;
         case 3:
-            (void)manager.ShowAllAudioLoopbacksDebugInfo(-1);
+            (void)manager.PrintAllAudioLoopbacksDebugInfo(-1);
             break;
         case 4:
             (void)manager.RegisterAudioRenderer(nullptr, nullptr);
             (void)manager.UnregisterAudioRenderer(nullptr);
-            (void)manager.ShowAudioRendererDebugInfo(nullptr, -1);
+            (void)manager.PrintAudioRendererDebugInfo(nullptr, -1);
             break;
         case 5:
             (void)manager.RegisterAudioCapturer(nullptr, nullptr);
             (void)manager.UnregisterAudioCapturer(nullptr);
-            (void)manager.ShowAudioCapturerDebugInfo(nullptr, -1);
+            (void)manager.PrintAudioCapturerDebugInfo(nullptr, -1);
             break;
         case 6:
             (void)manager.RegisterAudioLoopback(nullptr, nullptr);
             (void)manager.UnregisterAudioLoopback(nullptr);
-            (void)manager.ShowAudioLoopbackDebugInfo(nullptr, -1);
+            (void)manager.PrintAudioLoopbackDebugInfo(nullptr, -1);
             break;
         default:
-            (void)manager.ShowAppAudioDebugInfo(static_cast<int32_t>(data[0]));
+            (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[0]));
             break;
     }
 
     if (size > 1) {
-        (void)manager.ShowAppAudioDebugInfo(static_cast<int32_t>(data[1]) - 128);
+        (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[1]) - 128);
     }
 }
 } // namespace

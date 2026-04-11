@@ -3832,6 +3832,10 @@ int32_t AudioPolicyServer::GetAudioDebugInfo(uint32_t sessionId,
     std::shared_ptr<AudioDebugInfo> &audioDebugInfo)
 {
     CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_NULL_POINTER, "eventEntry_ is nullptr");
+    auto callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission() ||
+        coreService_->IsStreamBelongToUid(callingUid, sessionId), ERR_PERMISSION_DENIED,
+        "GetAudioDebugInfo denied, sessionId:%{public}u, callingUid:%{public}d", sessionId, callingUid);
     auto audioDebugInfoValue = std::make_shared<AudioDebugInfo>();
     int32_t ret = eventEntry_->GetPipeDebugInfoBySessionId(sessionId, *audioDebugInfoValue);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,

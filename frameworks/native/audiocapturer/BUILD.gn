@@ -80,7 +80,7 @@ ohos_shared_library("audio_capturer") {
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
     "../audioschedule:audio_schedule",
-    "../aduiodebugmanager:audio_debug_manager",
+    "../audiodebugmanager:audio_debug_manager",
   ]
 
   if (audio_framework_feature_low_latency) {

@@ -33,26 +33,26 @@ class AudioDebugManager {
 public:
     static AudioDebugManager &GetInstance();
 
-    virtual bool ShowAppAudioDebugInfo(int32_t fd) const = 0;
+    virtual bool PrintAppAudioDebugInfo(int32_t fd) const = 0;
 
-    virtual bool ShowAllAudioRenderersDebugInfo(int32_t fd) const = 0;
-    virtual bool ShowAllAudioCapturersDebugInfo(int32_t fd) const = 0;
-    virtual bool ShowAllAudioLoopbacksDebugInfo(int32_t fd) const = 0;
+    virtual bool PrintAllAudioRenderersDebugInfo(int32_t fd) const = 0;
+    virtual bool PrintAllAudioCapturersDebugInfo(int32_t fd) const = 0;
+    virtual bool PrintAllAudioLoopbacksDebugInfo(int32_t fd) const = 0;
 
     virtual bool RegisterAudioRenderer(const AudioRenderer *audioRenderer,
         const std::shared_ptr<AudioRendererDebugCallback> &debugCallback) = 0;
     virtual bool UnregisterAudioRenderer(const AudioRenderer *audioRenderer) = 0;
-    virtual bool ShowAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const = 0;
+    virtual bool PrintAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const = 0;
 
     virtual bool RegisterAudioCapturer(const AudioCapturer *audioCapturer,
         const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback) = 0;
     virtual bool UnregisterAudioCapturer(const AudioCapturer *audioCapturer) = 0;
-    virtual bool ShowAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const = 0;
+    virtual bool PrintAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const = 0;
 
     virtual bool RegisterAudioLoopback(const AudioLoopback *audioLoopback,
         const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback) = 0;
     virtual bool UnregisterAudioLoopback(const AudioLoopback *audioLoopback) = 0;
-    virtual bool ShowAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const = 0;
+    virtual bool PrintAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const = 0;
 
     virtual ~AudioDebugManager() = default;
 

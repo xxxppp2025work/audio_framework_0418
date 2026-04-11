@@ -67,7 +67,7 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_001, TestSize.Leve
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_002, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.ShowAppAudioDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAppAudioDebugInfo(-1));
 }
 
 /**
@@ -81,11 +81,11 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Leve
 
     EXPECT_FALSE(manager.RegisterAudioCapturer(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioCapturer(nullptr));
-    EXPECT_FALSE(manager.ShowAudioCapturerDebugInfo(nullptr, -1));
+    EXPECT_FALSE(manager.PrintAudioCapturerDebugInfo(nullptr, -1));
 
     EXPECT_FALSE(manager.RegisterAudioLoopback(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioLoopback(nullptr));
-    EXPECT_FALSE(manager.ShowAudioLoopbackDebugInfo(nullptr, -1));
+    EXPECT_FALSE(manager.PrintAudioLoopbackDebugInfo(nullptr, -1));
 }
 
 /**
@@ -96,8 +96,8 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Leve
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_004, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.ShowAllAudioCapturersDebugInfo(-1));
-    EXPECT_TRUE(manager.ShowAllAudioLoopbacksDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAllAudioCapturersDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAllAudioLoopbacksDebugInfo(-1));
 }
 
 /**
@@ -118,8 +118,8 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Leve
     EXPECT_TRUE(manager.RegisterAudioLoopback(loopback, loopbackCallback));
     EXPECT_TRUE(manager.UnregisterAudioLoopback(loopback));
 
-    EXPECT_TRUE(manager.ShowAllAudioCapturersDebugInfo(-1));
-    EXPECT_TRUE(manager.ShowAllAudioLoopbacksDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAllAudioCapturersDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAllAudioLoopbacksDebugInfo(-1));
 }
 } // namespace AudioStandard
 } // namespace OHOS
