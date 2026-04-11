@@ -1,0 +1,288 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef AUDIO_DEBUG_INFO_H
+#define AUDIO_DEBUG_INFO_H
+
+#include <cstdint>
+#include <memory>
+#include <new>
+#include <string>
+
+#include "parcel.h"
+
+#include <audio_info.h>
+#include <audio_stream_descriptor.h>
+
+namespace OHOS {
+namespace AudioStandard {
+#define PIPE_INVALID_ID 0xFFFFFFFF
+
+struct AudioRendererDebugInfo {
+    uint32_t sessionId = 0;
+    int32_t samplingRate = 0;
+    AudioChannel channels = AudioChannel::CHANNEL_UNKNOW;
+    AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
+    AudioEncodingType encoding = AudioEncodingType::ENCODING_PCM;
+    StreamUsage streamUsage = AudioRendererInfo {}.streamUsage;
+    int32_t rendererFlags = AudioRendererInfo {}.rendererFlags;
+    float speed = 1.0f;
+    float pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
+
+    AudioEffectMode effectMode = EFFECT_NONE;
+
+    uint32_t pipeId = PIPE_INVALID_ID;
+    uint32_t paIndex = 0;
+    AudioPipeRole pipeRole = PIPE_ROLE_OUTPUT;
+    std::string pipeName = "undefine";
+    uint32_t routeFlag = 0;
+    std::string adapterName = "";
+    std::string moduleName = "";
+    std::string pipeFormat = "";
+    std::string pipeRate = "";
+    std::string pipeChannels = "";
+    std::string pipeChannelLayout = "";
+    std::string pipeDeviceType = "";
+    DeviceType mainDeviceType = DEVICE_TYPE_NONE;
+    std::string networkId = "";
+    std::string macAddress = "";
+
+    AudioStreamType volumeType = STREAM_DEFAULT;
+    float streamVolume = 0.0f;
+    float systemVolume = 0.0f;
+    float volume = 0.0f;
+
+    int32_t hintType = -1;
+    std::string historyHintType = "";
+};
+
+struct AudioCapturerDebugInfo {
+    uint32_t sessionId = 0;
+    int32_t samplingRate = 0;
+    AudioChannel channels = AudioChannel::CHANNEL_UNKNOW;
+    AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
+    AudioEncodingType encoding = AudioEncodingType::ENCODING_PCM;
+    SourceType sourceType = AudioCapturerInfo {}.sourceType;
+    int32_t capturerFlag = AudioCapturerInfo {}.capturerFlags;
+};
+
+struct AudioLoopbackDebugInfo {
+    uint32_t sessionId = 0;
+    int32_t status = -1;
+    int32_t mode = -1;
+    DeviceType outputDeviceType = DEVICE_TYPE_NONE;
+    DeviceType inputDeviceType = DEVICE_TYPE_NONE;
+};
+
+struct AudioDebugInfo {
+    uint32_t sessionId = 0;
+    AudioRendererInfo rendererInfo = AudioRendererInfo {};
+    AudioStreamParams streamParams = AudioStreamParams {};
+    AudioStreamDescriptor streamDesc;
+
+    // debug info about pipe
+    AudioStreamInfo pipeStreamInfo = AudioStreamInfo(SAMPLE_RATE_8000, AudioEncodingType::ENCODING_PCM,
+        AudioSampleFormat::INVALID_WIDTH, AudioChannel::CHANNEL_UNKNOW, AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    uint32_t pipeId = PIPE_INVALID_ID;
+    uint32_t paIndex = 0;
+    AudioPipeRole pipeRole = PIPE_ROLE_OUTPUT;
+    std::string pipeName = "undefine";
+    uint32_t routeFlag = 0;
+    std::string adapterName = "";
+    std::string moduleName = "";
+    std::string pipeFormat = "";
+    std::string pipeRate = "";
+    std::string pipeChannels = "";
+    std::string pipeChannelLayout = "";
+    std::string pipeDeviceType = "";
+    std::string pipeClassName = "";
+
+    // debug info about device
+    DeviceType mainDeviceType = DEVICE_TYPE_NONE;
+    std::string networkId = "";
+    std::string macAddress = "";
+
+    // debug info about volume
+    AudioStreamType volumeType = STREAM_DEFAULT;
+    float streamVolume = 0.0f;
+    float systemVolume = 0.0f;
+    float volume = 0.0f;
+
+    // debug info about renderer
+    float speed = 1.0f;
+    float pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
+    AudioEffectMode effectMode = EFFECT_NONE;
+
+    // debug info about Interrupt
+    int32_t hintType = -1;
+    std::string historyHintType = "";
+
+    // debug info about capturer
+    AudioCapturerInfo capturerInfo = AudioCapturerInfo {};
+
+    // debug info about loopback
+    int32_t loopbackStatus = -1;
+    int32_t loopbackMode = -1;
+    DeviceType loopbackOutputDeviceType = DEVICE_TYPE_NONE;
+    DeviceType loopbackInputDeviceType = DEVICE_TYPE_NONE;
+
+    bool Marshalling(Parcel &parcel) const
+    {
+        return parcel.WriteUint32(sessionId) &&
+            rendererInfo.Marshalling(parcel) &&
+            parcel.WriteUint32(streamParams.samplingRate) &&
+            parcel.WriteUint8(streamParams.encoding) &&
+            parcel.WriteUint8(streamParams.format) &&
+            parcel.WriteUint8(streamParams.channels) &&
+            parcel.WriteUint64(streamParams.channelLayout) &&
+            parcel.WriteUint32(streamParams.originalSessionId) &&
+            parcel.WriteUint32(streamParams.customSampleRate) &&
+            parcel.WriteBool(streamParams.isRemoteSpatialChannel) &&
+            parcel.WriteUint64(streamParams.remoteChannelLayout) &&
+            parcel.WriteUint32(streamParams.ecSamplingRate) &&
+            parcel.WriteUint8(streamParams.ecEncoding) &&
+            parcel.WriteUint8(streamParams.ecFormat) &&
+            parcel.WriteUint8(streamParams.ecChannels) &&
+            parcel.WriteUint64(streamParams.ecChannelLayout) &&
+            parcel.WriteUint32(streamParams.micInSamplingRate) &&
+            parcel.WriteUint8(streamParams.micInEncoding) &&
+            parcel.WriteUint8(streamParams.micInFormat) &&
+            parcel.WriteUint8(streamParams.micInChannels) &&
+            parcel.WriteUint64(streamParams.micInChannelLayout) &&
+            parcel.WriteUint8(streamParams.ultraFastFlag) &&
+            streamDesc.Marshalling(parcel) &&
+            pipeStreamInfo.Marshalling(parcel) &&
+            parcel.WriteUint32(pipeId) &&
+            parcel.WriteUint32(paIndex) &&
+            parcel.WriteInt32(static_cast<int32_t>(pipeRole)) &&
+            parcel.WriteString(pipeName) &&
+            parcel.WriteUint32(routeFlag) &&
+            parcel.WriteString(adapterName) &&
+            parcel.WriteString(moduleName) &&
+            parcel.WriteString(pipeFormat) &&
+            parcel.WriteString(pipeRate) &&
+            parcel.WriteString(pipeChannels) &&
+            parcel.WriteString(pipeChannelLayout) &&
+            parcel.WriteString(pipeDeviceType) &&
+            parcel.WriteString(pipeClassName) &&
+            parcel.WriteInt32(static_cast<int32_t>(mainDeviceType)) &&
+            parcel.WriteString(networkId) &&
+            parcel.WriteString(macAddress) &&
+            parcel.WriteInt32(static_cast<int32_t>(volumeType)) &&
+            parcel.WriteFloat(streamVolume) &&
+            parcel.WriteFloat(systemVolume) &&
+            parcel.WriteFloat(volume) &&
+            parcel.WriteFloat(speed) &&
+            parcel.WriteFloat(pitch) &&
+            parcel.WriteInt32(static_cast<int32_t>(effectMode)) &&
+            parcel.WriteInt32(hintType) &&
+            parcel.WriteString(historyHintType) &&
+            capturerInfo.Marshalling(parcel) &&
+            parcel.WriteInt32(loopbackStatus) &&
+            parcel.WriteInt32(loopbackMode) &&
+            parcel.WriteInt32(static_cast<int32_t>(loopbackOutputDeviceType)) &&
+            parcel.WriteInt32(static_cast<int32_t>(loopbackInputDeviceType));
+    }
+
+    static AudioDebugInfo *Unmarshalling(Parcel &parcel)
+    {
+        auto info = new(std::nothrow) AudioDebugInfo();
+        if (info == nullptr) {
+            return nullptr;
+        }
+        info->sessionId = parcel.ReadUint32();
+
+        std::unique_ptr<AudioRendererInfo> rendererInfoPtr(AudioRendererInfo::Unmarshalling(parcel));
+        if (rendererInfoPtr == nullptr) {
+            return nullptr;
+        }
+        info->rendererInfo = *rendererInfoPtr;
+
+        info->streamParams.samplingRate = parcel.ReadUint32();
+        info->streamParams.encoding = parcel.ReadUint8();
+        info->streamParams.format = parcel.ReadUint8();
+        info->streamParams.channels = parcel.ReadUint8();
+        info->streamParams.channelLayout = parcel.ReadUint64();
+        info->streamParams.originalSessionId = parcel.ReadUint32();
+        info->streamParams.customSampleRate = parcel.ReadUint32();
+        info->streamParams.isRemoteSpatialChannel = parcel.ReadBool();
+        info->streamParams.remoteChannelLayout = parcel.ReadUint64();
+        info->streamParams.ecSamplingRate = parcel.ReadUint32();
+        info->streamParams.ecEncoding = parcel.ReadUint8();
+        info->streamParams.ecFormat = parcel.ReadUint8();
+        info->streamParams.ecChannels = parcel.ReadUint8();
+        info->streamParams.ecChannelLayout = parcel.ReadUint64();
+        info->streamParams.micInSamplingRate = parcel.ReadUint32();
+        info->streamParams.micInEncoding = parcel.ReadUint8();
+        info->streamParams.micInFormat = parcel.ReadUint8();
+        info->streamParams.micInChannels = parcel.ReadUint8();
+        info->streamParams.micInChannelLayout = parcel.ReadUint64();
+        info->streamParams.ultraFastFlag = parcel.ReadUint8();
+
+        std::unique_ptr<AudioStreamDescriptor> streamDescPtr(AudioStreamDescriptor::Unmarshalling(parcel));
+        if (streamDescPtr == nullptr) {
+            return nullptr;
+        }
+        info->streamDesc = *streamDescPtr;
+
+        std::unique_ptr<AudioStreamInfo> pipeStreamInfoPtr(AudioStreamInfo::Unmarshalling(parcel));
+        if (pipeStreamInfoPtr == nullptr) {
+            return nullptr;
+        }
+        info->pipeStreamInfo = *pipeStreamInfoPtr;
+
+        info->pipeId = parcel.ReadUint32();
+        info->paIndex = parcel.ReadUint32();
+        info->pipeRole = static_cast<AudioPipeRole>(parcel.ReadInt32());
+        info->pipeName = parcel.ReadString();
+        info->routeFlag = parcel.ReadUint32();
+        info->adapterName = parcel.ReadString();
+        info->moduleName = parcel.ReadString();
+        info->pipeFormat = parcel.ReadString();
+        info->pipeRate = parcel.ReadString();
+        info->pipeChannels = parcel.ReadString();
+        info->pipeChannelLayout = parcel.ReadString();
+        info->pipeDeviceType = parcel.ReadString();
+        info->pipeClassName = parcel.ReadString();
+        info->mainDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        info->networkId = parcel.ReadString();
+        info->macAddress = parcel.ReadString();
+        info->volumeType = static_cast<AudioStreamType>(parcel.ReadInt32());
+        info->streamVolume = parcel.ReadFloat();
+        info->systemVolume = parcel.ReadFloat();
+        info->volume = parcel.ReadFloat();
+        info->speed = parcel.ReadFloat();
+        info->pitch = parcel.ReadFloat();
+        info->effectMode = static_cast<AudioEffectMode>(parcel.ReadInt32());
+        info->hintType = parcel.ReadInt32();
+        info->historyHintType = parcel.ReadString();
+
+        std::unique_ptr<AudioCapturerInfo> capturerInfoPtr(AudioCapturerInfo::Unmarshalling(parcel));
+        if (capturerInfoPtr == nullptr) {
+            return nullptr;
+        }
+        info->capturerInfo = *capturerInfoPtr;
+
+        info->loopbackStatus = parcel.ReadInt32();
+        info->loopbackMode = parcel.ReadInt32();
+        info->loopbackOutputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        info->loopbackInputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        return info;
+    }
+};
+} // namespace AudioStandard
+} // namespace OHOS
+
+#endif // AUDIO_DEBUG_INFO_H

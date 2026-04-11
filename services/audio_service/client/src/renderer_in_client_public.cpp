@@ -46,6 +46,7 @@
 #include "volume_tools.h"
 #include "audio_manager_util.h"
 #include "audio_effect_map.h"
+#include "audio_common_utils.h"
 
 #include "media_monitor_manager.h"
 #include "parameters.h"
@@ -787,6 +788,40 @@ float RendererInClientInner::GetSpeed()
 {
     std::lock_guard lock(speedMutex_);
     return realSpeed_.has_value() ? realSpeed_.value() : 1.0f;
+}
+
+int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
+{
+    debugInfo = AudioDebugInfo();
+
+    uint32_t sessionId = UINT32_MAX;
+    if (GetAudioSessionID(sessionId) != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioSessionID failed");
+    }
+
+    AudioStreamParams streamInfo;
+    (void)GetAudioStreamInfo(streamInfo);
+
+    AudioRendererInfo rendererInfo;
+    GetRendererInfo(rendererInfo);
+
+    auto fillClientDebugInfo = [&debugInfo, &sessionId, &rendererInfo, &streamInfo, this]() {
+        debugInfo.sessionId = sessionId;
+        debugInfo.rendererInfo = rendererInfo;
+        debugInfo.streamParams = streamInfo;
+        debugInfo.speed = GetSpeed();
+        debugInfo.pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
+        debugInfo.effectMode = static_cast<AudioEffectMode>(rendererInfo.effectMode);
+    };
+
+    int32_t ret = AudioPolicyManager::GetInstance().GetAudioDebugInfo(sessionId, debugInfo);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("GetAudioDebugInfo failed, sessionId:%{public}u, ret:%{public}d", sessionId, ret);
+        return SUCCESS;
+    }
+
+    fillClientDebugInfo();
+    return SUCCESS;
 }
 
 void RendererInClientInner::InitCallbackLoop()

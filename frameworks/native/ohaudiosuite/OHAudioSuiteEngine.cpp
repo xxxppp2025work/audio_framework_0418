@@ -541,6 +541,17 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetTempoAndPitch(
     return TemplateSetter(audioNode, &OHAudioSuiteEngine::SetTempoAndPitch, "SetTempoAndPitch", speed, pitch);
 }
 
+OH_AudioSuite_Result OH_AudioSuite_ShowInfo(
+    OH_AudioSuiteEngine *audioSuiteEngine, OH_AudioSuitePipeline *audioSuitePipeline, int32_t fd)
+{
+    (void)fd;
+    CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM,
+        "ShowInfo audioSuiteEngine is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioSuitePipeline != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM,
+        "ShowInfo audioSuitePipeline is nullptr");
+    return AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION;
+}
+
 namespace OHOS {
 namespace AudioStandard {
 

@@ -32,6 +32,7 @@
 #include "audio_info.h"
 #include "audio_system_client_engine_manager.h"
 #include "audio_capturer_types.h"
+#include "audio_debug_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B82
@@ -72,6 +73,33 @@ static const std::map<AudioFlag, int32_t> INPUT_ROUTE_TO_STREAM_MAP = {
     {AUDIO_OUTPUT_FLAG_DIRECT, AUDIO_FLAG_DIRECT},
     {AUDIO_OUTPUT_FLAG_FAST, AUDIO_FLAG_MMAP},
 };
+
+class AudioCapturerDebugCallbackImpl : public AudioCapturerDebugCallback {
+public:
+    explicit AudioCapturerDebugCallbackImpl(const std::weak_ptr<AudioCapturer> &audioCapturer)
+        : audioCapturer_(audioCapturer) {}
+
+    int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) override
+    {
+        auto audioCapturer = audioCapturer_.lock();
+        return audioCapturer == nullptr ? ERR_ILLEGAL_STATE : audioCapturer->GetCapturerDebugInfo(debugInfo);
+    }
+
+private:
+    std::weak_ptr<AudioCapturer> audioCapturer_;
+};
+
+static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturer> &audioCapturer)
+{
+    if (audioCapturer == nullptr) {
+        return;
+    }
+    auto debugCallback = std::make_shared<AudioCapturerDebugCallbackImpl>(std::weak_ptr<AudioCapturer>(audioCapturer));
+    if (debugCallback == nullptr) {
+        return;
+    }
+    (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(audioCapturer.get(), debugCallback);
+}
 
 AudioCapturer::~AudioCapturer() = default;
 
@@ -550,6 +578,12 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         capturer = nullptr;
     }
     InitializeCapturer(capturer, capturerOptions);
+    if (capturer != nullptr && AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
+        capturer->isChannelChange_ = true;
+    }
+    if (capturer != nullptr) {
+        RegisterAudioCapturerDebugManager(capturer);
+    }
     return capturer;
 }
 
@@ -857,6 +891,33 @@ FastStatus AudioCapturerPrivate::GetFastStatus()
     }
 
     return GetFastStatusInner();
+}
+
+int32_t AudioCapturerPrivate::GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
+{
+    AudioStreamInfo streamInfo;
+    AudioCapturerInfo capturerInfo;
+    uint32_t sessionId = INVALID_STREAM_ID;
+
+    debugInfo = AudioCapturerDebugInfo();
+
+    if (GetAudioStreamId(sessionId) == SUCCESS) {
+        debugInfo.sessionId = sessionId;
+    }
+
+    if (GetStreamInfo(streamInfo) == SUCCESS) {
+        debugInfo.samplingRate = static_cast<int32_t>(streamInfo.samplingRate);
+        debugInfo.channels = streamInfo.channels;
+        debugInfo.format = streamInfo.format;
+        debugInfo.encoding = streamInfo.encoding;
+    }
+
+    if (GetCapturerInfo(capturerInfo) == SUCCESS) {
+        debugInfo.sourceType = capturerInfo.sourceType;
+        debugInfo.capturerFlag = capturerInfo.capturerFlags;
+    }
+
+    return SUCCESS;
 }
 
 FastStatus AudioCapturerPrivate::GetFastStatusInner()
@@ -1372,6 +1433,7 @@ int32_t AudioCapturerPrivate::ReleaseImpl()
     (void)AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(sessionID_);
 
     RemoveCapturerPolicyServiceDiedCallback(audioStream_);
+    (void)AudioDebugManager::GetInstance().UnregisterAudioCapturer(this);
 
     return audioStream_->ReleaseAudioStream() ? SUCCESS : ERROR;
 }
