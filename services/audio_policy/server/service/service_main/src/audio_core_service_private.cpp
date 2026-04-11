@@ -987,6 +987,64 @@ int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
     return SUCCESS;
 }
 
+void AudioCoreService::FillPipeBaseDebugInfo(const std::shared_ptr<AudioPipeInfo> &pipe, AudioDebugInfo &debugInfo)
+{
+    debugInfo.pipeId = pipe->id_;
+    debugInfo.paIndex = pipe->paIndex_;
+    debugInfo.pipeRole = pipe->pipeRole_;
+    debugInfo.pipeName = pipe->name_;
+    debugInfo.routeFlag = pipe->routeFlag_;
+    debugInfo.adapterName = pipe->adapterName_;
+    debugInfo.moduleName = pipe->moduleInfo_.name;
+    debugInfo.pipeFormat = pipe->moduleInfo_.format;
+    debugInfo.pipeRate = pipe->moduleInfo_.rate;
+    debugInfo.pipeChannels = pipe->moduleInfo_.channels;
+    debugInfo.pipeChannelLayout = pipe->moduleInfo_.channelLayout;
+    debugInfo.pipeDeviceType = pipe->moduleInfo_.deviceType;
+    debugInfo.pipeClassName = pipe->moduleInfo_.className;
+    debugInfo.pipeStreamInfo = pipe->audioStreamInfo_;
+    debugInfo.networkId = pipe->moduleInfo_.networkId;
+    debugInfo.macAddress = pipe->moduleInfo_.macAddress;
+}
+
+void AudioCoreService::FillStreamDebugInfo(uint32_t sessionId, const std::shared_ptr<AudioPipeInfo> &pipe,
+    AudioDebugInfo &debugInfo)
+{
+    auto streamIter = pipe->streamDescMap_.find(sessionId);
+    if (streamIter == pipe->streamDescMap_.end() || streamIter->second == nullptr) {
+        return;
+    }
+    debugInfo.streamDesc = *streamIter->second;
+    debugInfo.pipeStreamInfo = streamIter->second->streamInfo_;
+    debugInfo.streamParams.samplingRate = static_cast<uint32_t>(streamIter->second->streamInfo_.samplingRate);
+    debugInfo.streamParams.encoding = static_cast<uint8_t>(streamIter->second->streamInfo_.encoding);
+    debugInfo.streamParams.format = static_cast<uint8_t>(streamIter->second->streamInfo_.format);
+    debugInfo.streamParams.channels = static_cast<uint8_t>(streamIter->second->streamInfo_.channels);
+    debugInfo.streamParams.channelLayout = static_cast<uint64_t>(streamIter->second->streamInfo_.channelLayout);
+    debugInfo.rendererInfo = streamIter->second->rendererInfo_;
+    debugInfo.capturerInfo = streamIter->second->capturerInfo_;
+    debugInfo.mainDeviceType = streamIter->second->GetMainNewDeviceType();
+}
+
+void AudioCoreService::FillVolumeDebugInfo(AudioDebugInfo &debugInfo)
+{
+    if (debugInfo.pipeRole != PIPE_ROLE_OUTPUT) {
+        return;
+    }
+    if (debugInfo.volumeType == STREAM_DEFAULT) {
+        debugInfo.volumeType = static_cast<AudioStreamType>(
+            VolumeUtils::GetVolumeTypeFromStreamUsage(debugInfo.rendererInfo.streamUsage));
+    }
+    AudioVolume *audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume is nullptr");
+
+    VolumeValues volumeValues = {};
+    debugInfo.volume = audioVolume->GetVolume(debugInfo.sessionId,
+        static_cast<int32_t>(debugInfo.volumeType), debugInfo.pipeClassName, &volumeValues);
+    debugInfo.streamVolume = volumeValues.volumeStream;
+    debugInfo.systemVolume = volumeValues.volumeSystem;
+}
+
 int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioDebugInfo &audioDebugInfo)
 {
     AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
@@ -996,52 +1054,9 @@ int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioD
         "cannot find pipe by sessionId:%{public}u", sessionId);
 
     audioDebugInfo.sessionId = sessionId;
-    audioDebugInfo.pipeId = pipe->id_;
-    audioDebugInfo.paIndex = pipe->paIndex_;
-    audioDebugInfo.pipeRole = pipe->pipeRole_;
-    audioDebugInfo.pipeName = pipe->name_;
-    audioDebugInfo.routeFlag = pipe->routeFlag_;
-    audioDebugInfo.adapterName = pipe->adapterName_;
-    audioDebugInfo.moduleName = pipe->moduleInfo_.name;
-    audioDebugInfo.pipeFormat = pipe->moduleInfo_.format;
-    audioDebugInfo.pipeRate = pipe->moduleInfo_.rate;
-    audioDebugInfo.pipeChannels = pipe->moduleInfo_.channels;
-    audioDebugInfo.pipeChannelLayout = pipe->moduleInfo_.channelLayout;
-    audioDebugInfo.pipeDeviceType = pipe->moduleInfo_.deviceType;
-    audioDebugInfo.pipeClassName = pipe->moduleInfo_.className;
-    audioDebugInfo.pipeStreamInfo = pipe->audioStreamInfo_;
-
-    auto streamIter = pipe->streamDescMap_.find(sessionId);
-    if (streamIter != pipe->streamDescMap_.end() && streamIter->second != nullptr) {
-        audioDebugInfo.streamDesc = *streamIter->second;
-        audioDebugInfo.pipeStreamInfo = streamIter->second->streamInfo_;
-        audioDebugInfo.streamParams.samplingRate = static_cast<uint32_t>(streamIter->second->streamInfo_.samplingRate);
-        audioDebugInfo.streamParams.encoding = static_cast<uint8_t>(streamIter->second->streamInfo_.encoding);
-        audioDebugInfo.streamParams.format = static_cast<uint8_t>(streamIter->second->streamInfo_.format);
-        audioDebugInfo.streamParams.channels = static_cast<uint8_t>(streamIter->second->streamInfo_.channels);
-        audioDebugInfo.streamParams.channelLayout = static_cast<uint64_t>(streamIter->second->streamInfo_.channelLayout);
-        audioDebugInfo.rendererInfo = streamIter->second->rendererInfo_;
-        audioDebugInfo.capturerInfo = streamIter->second->capturerInfo_;
-        audioDebugInfo.mainDeviceType = streamIter->second->GetMainNewDeviceType();
-    }
-    audioDebugInfo.networkId = pipe->moduleInfo_.networkId;
-    audioDebugInfo.macAddress = pipe->moduleInfo_.macAddress;
-
-    if (audioDebugInfo.pipeRole == PIPE_ROLE_OUTPUT) {
-        if (audioDebugInfo.volumeType == STREAM_DEFAULT) {
-            audioDebugInfo.volumeType = static_cast<AudioStreamType>(
-                VolumeUtils::GetVolumeTypeFromStreamUsage(audioDebugInfo.rendererInfo.streamUsage));
-        }
-
-        AudioVolume *audioVolume = AudioVolume::GetInstance();
-        CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_NULL_POINTER, "audioVolume is nullptr");
-
-        VolumeValues volumeValues = {};
-        audioDebugInfo.volume = audioVolume->GetVolume(audioDebugInfo.sessionId,
-            static_cast<int32_t>(audioDebugInfo.volumeType), audioDebugInfo.pipeClassName, &volumeValues);
-        audioDebugInfo.streamVolume = volumeValues.volumeStream;
-        audioDebugInfo.systemVolume = volumeValues.volumeSystem;
-    }
+    FillPipeBaseDebugInfo(pipe, audioDebugInfo);
+    FillStreamDebugInfo(sessionId, pipe, audioDebugInfo);
+    FillVolumeDebugInfo(audioDebugInfo);
     return SUCCESS;
 }
 
