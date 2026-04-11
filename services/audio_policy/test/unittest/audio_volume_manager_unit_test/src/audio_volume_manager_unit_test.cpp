@@ -698,7 +698,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_029, TestSize.Level1)
     audioVolumeManager->GetSystemVolumeLevel(streamType, zoneId);
 
     zoneId = 0;
-    audioVolumeManager->ringerModeMute_ = true;
+    audioVolumeManager->ringerModeManager_.SetRingerModeMute(true);
     audioVolumeManager->GetSystemVolumeLevel(streamType, zoneId);
 }
 
@@ -1115,7 +1115,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_052, TestSize.Level1)
     auto audioVolumeManager = std::make_shared<AudioVolumeManager>();
     ASSERT_TRUE(audioVolumeManager != nullptr);
 
-    audioVolumeManager->ringerModeMute_ = false;
+    audioVolumeManager->ringerModeManager_.SetRingerModeMute(false);
     audioVolumeManager->audioPolicyServerHandler_ = nullptr;
     audioVolumeManager->SetSafeVolumeCallback(streamType);
 
@@ -1282,7 +1282,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_061, TestSize.Level1)
 HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_062, TestSize.Level1)
 {
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
-    auto ret = audioVolumeManager.ResetRingerModeMute();
+    auto ret = audioVolumeManager.ringerModeManager_.ResetRingerModeMute();
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1311,7 +1311,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManagerDegree_001, TestSize.Leve
     ret = audioVolumeManager.GetMinVolumeDegree(STREAM_ALL, DEVICE_TYPE_NONE);
     EXPECT_EQ(ret, 0);
 
-    bool oldMuteState = audioVolumeManager.IsRingerModeMute();
+    bool oldMuteState = audioVolumeManager.ringerModeManager_.IsRingerModeMute();
     audioVolumeManager.SetRingerModeMute(false);
     ret = audioVolumeManager.GetSystemVolumeDegree(STREAM_RING);
     EXPECT_EQ(ret, 0);

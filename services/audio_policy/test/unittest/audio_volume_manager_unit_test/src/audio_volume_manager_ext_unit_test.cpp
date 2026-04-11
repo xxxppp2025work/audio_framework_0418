@@ -59,7 +59,7 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, GetSystemVolumeLevel_001, TestSize.Level
     int32_t zoneId = 0;
     AudioStreamType streamType = STREAM_RING;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioVolumeManager->SetRingerModeMute(false);
+    audioVolumeManager->ringerModeManager_.SetRingerModeMute(false);
     int32_t ret = audioVolumeManager->GetSystemVolumeLevel(streamType, zoneId);
     EXPECT_EQ(ret, 0);
 }

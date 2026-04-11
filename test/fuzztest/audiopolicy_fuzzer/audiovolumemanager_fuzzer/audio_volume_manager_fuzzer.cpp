@@ -247,7 +247,7 @@ void AudioVolumeManagerGetSystemVolumeLevelFuzzTest(FuzzedDataProvider& fdp)
     AudioStreamType streamType = g_fuzzUtils.GetData<AudioStreamType>();
     int32_t zoneId = g_fuzzUtils.GetData<int32_t>();
     bool flag = g_fuzzUtils.GetData<bool>();
-    audioVolumeManager.SetRingerModeMute(flag);
+    audioVolumeManager.ringerModeManager_.SetRingerModeMute(flag);
     audioVolumeManager.GetSystemVolumeLevel(streamType, zoneId);
 }
 
@@ -257,7 +257,7 @@ void AudioVolumeManagerGetSystemVolumeDegreeFuzzTest(FuzzedDataProvider& fdp)
     AudioStreamType streamType = g_fuzzUtils.GetData<AudioStreamType>();
     int32_t zoneId = g_fuzzUtils.GetData<int32_t>();
     bool flag = g_fuzzUtils.GetData<bool>();
-    audioVolumeManager.SetRingerModeMute(flag);
+    audioVolumeManager.ringerModeManager_.SetRingerModeMute(flag);
     audioVolumeManager.GetSystemVolumeDegree(streamType, zoneId);
 }
 
@@ -379,7 +379,7 @@ void AudioVolumeManagerDisableSafeMediaVolumeFuzzTest(FuzzedDataProvider& fdp)
 void AudioVolumeManagerResetRingerModeMuteFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
-    audioVolumeManager.ResetRingerModeMute();
+    audioVolumeManager.ringerModeManager_.ResetRingerModeMute();
 }
 
 void AudioVolumeManagerGetLoadFlagFuzzTest(FuzzedDataProvider& fdp)
