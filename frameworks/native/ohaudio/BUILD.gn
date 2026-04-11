@@ -60,6 +60,7 @@ ohos_shared_library("ohaudio") {
     "./OHAudioDeviceDescriptor.cpp",
     "./OHAudioDeviceEnhanceManager.cpp",
     "./OHAudioManager.cpp",
+    "./OHAudioDebugManager.cpp",
     "./OHAudioRenderer.cpp",
     "./OHAudioRoutingManager.cpp",
     "./OHAudioSessionManager.cpp",
@@ -75,6 +76,7 @@ ohos_shared_library("ohaudio") {
     "../../../services/audio_service:audio_engine_manager",
     "../../../services/audio_service:audio_policy_manager",
     "../../../services/audio_service:audio_stream_client",
+    "../aduiodebugmanager:audio_debug_manager",
     "../audiocapturer:audio_capturer",
     "../audiorenderer:audio_renderer",
   ]
