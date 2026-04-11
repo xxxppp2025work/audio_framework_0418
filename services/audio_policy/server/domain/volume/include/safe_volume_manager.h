@@ -23,6 +23,7 @@ namespace AudioStandard {
 
 class AudioActiveDevice;
 class IAudioPolicyInterface;
+enum DeviceType;
 
 class SafeVolumeManager {
 public:
@@ -34,6 +35,9 @@ public:
     void PublishLegacyHighVolumeNotification();
     void CancelLegacyHighVolumeNotification();
     bool DeviceIsSupportSafeVolume();
+    bool IsWiredHeadSet(const DeviceType &deviceType);
+    bool IsBlueTooth(const DeviceType &deviceType);
+    bool IsNearLink(const DeviceType &deviceType);
 
 private:
     static constexpr const char* LIB_NAME = "libaudio_safe_volume_notification_impl.z.so";
