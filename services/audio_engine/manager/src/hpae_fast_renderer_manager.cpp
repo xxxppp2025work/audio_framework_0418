@@ -294,6 +294,8 @@ void HpaeFastRendererManager::UpdateAppsUid()
         sinkOutputNode_->UpdateAppsUid(appsUid_);
         sinkOutputNode_->SetNeedCheckZeroVolume(needCheckZeroVolume);
     }
+    AUDIO_DEBUG_LOG("UpdateAppsUid size:%{public}zu needCheckZeroVolume:%{public}d", appsUid_.size(),
+        needCheckZeroVolume);
 }
 
 void HpaeFastRendererManager::NotifyStreamChangeToSink(
@@ -364,6 +366,9 @@ int32_t HpaeFastRendererManager::InitSinkInner(bool isReload)
     attr.filePath = sinkInfo_.filePath.c_str();
     attr.aux = sinkInfo_.splitMode.c_str();
     attr.audioStreamFlag = sinkInfo_.deviceClass == "primary_mmap_voip" ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
+    AUDIO_INFO_LOG("InitSinkInner attr, deviceClass:%{public}s deviceType:%{public}d flag:%{public}u "
+        "channelLayout:%{public}" PRIu64, sinkInfo_.deviceClass.c_str(), sinkInfo_.deviceType,
+        attr.audioStreamFlag, sinkInfo_.channelLayout);
     int32_t ret = sinkOutputNode_->RenderSinkInit(attr);
     isInit_.store(ret == SUCCESS);
     TriggerCallback(isReload ? RELOAD_AUDIO_SINK_RESULT : INIT_DEVICE_RESULT, sinkInfo_.deviceName, ret);
@@ -442,6 +447,8 @@ void HpaeFastRendererManager::Process()
             int64_t now = ClockTime::GetCurNano();
             noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
             if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
+                AUDIO_INFO_LOG("Process auto stop sink by empty apps, device:%{public}s timeout:%{public}f",
+                    sinkInfo_.deviceName.c_str(), SUSPEND_TIME_OUT_S);
                 sinkOutputNode_->RenderSinkStop();
                 return;
             }

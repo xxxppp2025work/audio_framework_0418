@@ -29,7 +29,6 @@
 #include "audio_utils.h"
 #include "volume_tools.h"
 #include "audio_volume.h"
-#include "policy_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -40,6 +39,7 @@ namespace {
     constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
     constexpr int64_t AUDIO_NS_PER_US = 1000;
     constexpr uint32_t WAIT_GET_POS_TIMEOUT_MS = 20;
+    const uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 40;
 }
 
 HpaeFastSinkOutputNode::HpaeFastSinkOutputNode(HpaeNodeInfo &nodeInfo)
@@ -146,23 +146,34 @@ void HpaeFastSinkOutputNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcm
 
 int32_t HpaeFastSinkOutputNode::GetRenderSinkInstance(const std::string &deviceClass, const std::string &deviceNetId)
 {
+    Trace trace("HpaeFastSinkOutputNode::GetRenderSinkInstance " + deviceClass + "_" + deviceNetId);
     std::string idInfo = deviceNetId.empty() ? HDI_ID_INFO_DEFAULT : deviceNetId;
     renderId_ = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, idInfo, true);
     audioRendererSink_ = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
     if (audioRendererSink_ == nullptr) {
+        AUDIO_ERR_LOG("GetRenderSinkInstance failed, deviceClass:%{public}s deviceNetId:%{public}s renderId:%{public}u",
+            deviceClass.c_str(), deviceNetId.c_str(), renderId_);
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
         renderId_ = HDI_INVALID_ID;
         return ERROR;
     }
+    AUDIO_INFO_LOG("GetRenderSinkInstance success, deviceClass:%{public}s deviceNetId:%{public}s renderId:%{public}u",
+        deviceClass.c_str(), deviceNetId.c_str(), renderId_);
     return SUCCESS;
 }
 
 int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
 {
+    Trace trace("HpaeFastSinkOutputNode::RenderSinkInit " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
         "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
 
     sinkOutAttr_ = attr;
+    currentOutputDevice_ = static_cast<DeviceType>(sinkOutAttr_.deviceType);
+    AUDIO_INFO_LOG("RenderSinkInit begin, sessionId:%{public}u flag:%{public}u deviceType:%{public}d rate:%{public}u "
+        "channel:%{public}u format:%{public}u deviceClass:%{public}s",
+        GetSessionId(), attr.audioStreamFlag, attr.deviceType, attr.sampleRate, attr.channel, attr.format,
+        GetDeviceClass().c_str());
     int32_t ret = -1;
     if (!audioRendererSink_->IsInited()) {
         ret = audioRendererSink_->Init(attr);
@@ -174,13 +185,20 @@ int32_t HpaeFastSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "PrepareDeviceBuffer failed, ret:%{public}d", ret);
+    SyncCurrentOutputDevice();
+    audioRendererSink_->RegisterCurrentDeviceCallback([this](bool) {
+        SyncCurrentOutputDevice();
+    });
     InitSinkVolume();
     InitDumpFile();
+    AUDIO_INFO_LOG("RenderSinkInit success, sessionId:%{public}u currentOutputDevice:%{public}d span:%{public}u "
+        "byteSize:%{public}u", GetSessionId(), currentOutputDevice_, dstSpanSizeInframe_, dstByteSizePerFrame_);
     return ret;
 }
 
 int32_t HpaeFastSinkOutputNode::RenderSinkStart()
 {
+    Trace trace("HpaeFastSinkOutputNode::RenderSinkStart " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
         "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
 
@@ -196,11 +214,14 @@ int32_t HpaeFastSinkOutputNode::RenderSinkStart()
     stopUpdateThread_.store(false);
     InitLatencyMeasurement();
     AsyncGetPosTime();
+    AUDIO_INFO_LOG("RenderSinkStart success, sessionId:%{public}u device:%{public}d adapterType:%{public}d",
+        GetSessionId(), currentOutputDevice_, adapterType_);
     return SUCCESS;
 }
 
 int32_t HpaeFastSinkOutputNode::RenderSinkStop()
 {
+    Trace trace("HpaeFastSinkOutputNode::RenderSinkStop " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
         "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
     SetSinkState(STREAM_MANAGER_SUSPENDED);
@@ -209,11 +230,14 @@ int32_t HpaeFastSinkOutputNode::RenderSinkStop()
     int32_t ret = audioRendererSink_->Stop();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "audioRendererSink_ stop failed, errCode is %{public}d", ret);
+    AUDIO_INFO_LOG("RenderSinkStop success, sessionId:%{public}u device:%{public}d", GetSessionId(),
+        currentOutputDevice_);
     return SUCCESS;
 }
 
 int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
 {
+    Trace trace("HpaeFastSinkOutputNode::RenderSinkDeInit " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
         "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
     StopUpdateThread();
@@ -239,17 +263,20 @@ int32_t HpaeFastSinkOutputNode::RenderSinkDeInit()
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
         renderId_ = HDI_INVALID_ID;
     }
+    AUDIO_INFO_LOG("RenderSinkDeInit success, sessionId:%{public}u", GetSessionId());
     return SUCCESS;
 }
 
 int32_t HpaeFastSinkOutputNode::RenderSinkFlush()
 {
+    Trace trace("HpaeFastSinkOutputNode::RenderSinkFlush " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, ERR_ILLEGAL_STATE, "audioRendererSink_ is nullptr");
     CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "dstAudioBuffer_ is nullptr");
     int32_t ret = audioRendererSink_->Flush();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Flush failed");
     dstAudioBuffer_->ResetCurReadWritePos(0, 0);
     needReSyncPosition_ = true;
+    AUDIO_INFO_LOG("RenderSinkFlush success, sessionId:%{public}u", GetSessionId());
     return SUCCESS;
 }
 
@@ -294,6 +321,10 @@ int32_t HpaeFastSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &appsUi
 
 void HpaeFastSinkOutputNode::SetNeedCheckZeroVolume(bool needCheckZeroVolume)
 {
+    if (needCheckZeroVolume_ != needCheckZeroVolume) {
+        AUDIO_INFO_LOG("SetNeedCheckZeroVolume change, sessionId:%{public}u from:%{public}d to:%{public}d",
+            GetSessionId(), needCheckZeroVolume_, needCheckZeroVolume);
+    }
     needCheckZeroVolume_ = needCheckZeroVolume;
 }
 
@@ -314,8 +345,15 @@ int32_t HpaeFastSinkOutputNode::RefreshSpanSize(bool &isUpdated)
     isUpdated = (oldFd != dstBufferFd_) || (oldTotal != dstTotalSizeInframe_) ||
         (oldSpan != dstSpanSizeInframe_) || (oldByte != dstByteSizePerFrame_) || (oldSync != syncInfoSize_);
     if (!isUpdated) {
+        AUDIO_DEBUG_LOG("RefreshSpanSize unchanged, sessionId:%{public}u span:%{public}u byte:%{public}u",
+            GetSessionId(), dstSpanSizeInframe_, dstByteSizePerFrame_);
         return SUCCESS;
     }
+
+    AUDIO_INFO_LOG("RefreshSpanSize change, sessionId:%{public}u old(fd:%{public}d total:%{public}u span:%{public}u "
+        "byte:%{public}u sync:%{public}u) -> new(fd:%{public}d total:%{public}u span:%{public}u byte:%{public}u "
+        "sync:%{public}u)", GetSessionId(), oldFd, oldTotal, oldSpan, oldByte, oldSync, dstBufferFd_,
+        dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_, syncInfoSize_);
 
     GetNodeInfo().frameLen = dstSpanSizeInframe_;
     readTimeModel_.SetSpanCount(dstSpanSizeInframe_);
@@ -682,6 +720,7 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     int32_t vol = channelVolumes.channel == 0 ? 0 : std::accumulate(channelVolumes.volStart,
         channelVolumes.volStart + channelVolumes.channel, static_cast<int64_t>(0)) / channelVolumes.channel;
     ZeroVolumeCheck(vol);
+    UpdateSilentState(writeBuf.buffer, writeBuf.dataLength);
     if (startUpdate_) {
         if (renderFrameNum_ == 0) {
             last10FrameStartTime_ = ClockTime::GetCurNano();
@@ -726,16 +765,222 @@ void HpaeFastSinkOutputNode::InitDumpFile()
 void HpaeFastSinkOutputNode::InitSinkVolume()
 {
     CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
-    Volume vol = {true, 1.0f, 0};
-    DeviceType deviceType = AudioVolume::GetInstance()->GetCurrentActiveDevice();
-    if (sinkOutAttr_.audioStreamFlag == AUDIO_FLAG_VOIP_FAST) {
-        PolicyHandler::GetInstance().GetSharedVolume(STREAM_VOICE_CALL, deviceType, vol);
-        audioRendererSink_->SetVolume(vol.volumeFloat, vol.volumeFloat);
-        AUDIO_INFO_LOG("Init fast sink shared volume %{public}f with device %{public}d", vol.volumeFloat, deviceType);
+    audioRendererSink_->SetVolume(1.0f, 1.0f);
+    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device %{public}d", currentOutputDevice_);
+}
+
+void HpaeFastSinkOutputNode::SyncCurrentOutputDevice()
+{
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    DeviceType outputDevice = audioRendererSink_->GetCurrentOutputDevice();
+    if (outputDevice == DEVICE_TYPE_INVALID || outputDevice == DEVICE_TYPE_NONE) {
         return;
     }
-    audioRendererSink_->SetVolume(1.0f, 1.0f);
-    AUDIO_INFO_LOG("Init fast sink default volume 1.0 with device %{public}d", deviceType);
+    if (currentOutputDevice_ != outputDevice) {
+        AUDIO_INFO_LOG("SyncCurrentOutputDevice change, sessionId:%{public}u from:%{public}d to:%{public}d",
+            GetSessionId(), currentOutputDevice_, outputDevice);
+    }
+    currentOutputDevice_ = outputDevice;
+}
+
+void HpaeFastSinkOutputNode::BindCore()
+{
+    if (coreBinded_) {
+        return;
+    }
+    cpu_set_t targetCpus;
+    CPU_ZERO(&targetCpus);
+    int32_t cpuNum = sysconf(_SC_NPROCESSORS_CONF);
+    for (int32_t i = CPU_INDEX; i < cpuNum; i++) {
+        CPU_SET(i, &targetCpus);
+    }
+    int32_t ret = sched_setaffinity(gettid(), sizeof(cpu_set_t), &targetCpus);
+    if (ret != 0) {
+        HILOG_COMM_ERROR("[BindCore]set target cpu failed, ret: %{public}d", ret);
+        return;
+    }
+    AUDIO_INFO_LOG("set pid: %{public}d, tid: %{public}d cpus", getpid(), gettid());
+    coreBinded_ = true;
+}
+
+void HpaeFastSinkOutputNode::InitLatencyMeasurement()
+{
+    if (latencyMeasEnabled_ || !AudioLatencyMeasurement::CheckIfEnabled()) {
+        return;
+    }
+    signalDetectAgent_ = std::make_shared<SignalDetectAgent>();
+    CHECK_AND_RETURN_LOG(signalDetectAgent_ != nullptr, "LatencyMeas signalDetectAgent_ is nullptr");
+    signalDetectAgent_->sampleRate_ = static_cast<int32_t>(sinkOutAttr_.sampleRate);
+    signalDetectAgent_->channels_ = sinkOutAttr_.channel;
+    signalDetectAgent_->sampleFormat_ = sinkOutAttr_.format;
+    signalDetectAgent_->formatByteSize_ = GetFormatByteSize(static_cast<AudioSampleFormat>(sinkOutAttr_.format));
+    latencyMeasEnabled_ = true;
+    signalDetected_ = false;
+    detectedTime_ = 0;
+}
+
+void HpaeFastSinkOutputNode::DeinitLatencyMeasurement()
+{
+    signalDetectAgent_ = nullptr;
+    latencyMeasEnabled_ = false;
+    signalDetected_ = false;
+    detectedTime_ = 0;
+}
+
+void HpaeFastSinkOutputNode::CheckPlaySignal(uint8_t *buffer, size_t bufferSize)
+{
+    if (!latencyMeasEnabled_) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(signalDetectAgent_ != nullptr, "LatencyMeas signalDetectAgent_ is nullptr");
+    size_t byteSize = static_cast<size_t>(GetFormatByteSize(static_cast<AudioSampleFormat>(sinkOutAttr_.format)));
+    size_t denominator = (sinkOutAttr_.sampleRate / MILLISECOND_PER_SECOND) * byteSize * sinkOutAttr_.channel;
+    CHECK_AND_RETURN(denominator != 0);
+    detectedTime_ += bufferSize / denominator;
+    if (detectedTime_ >= MILLISECOND_PER_SECOND && signalDetectAgent_->signalDetected_ &&
+        !signalDetectAgent_->dspTimestampGot_) {
+        AudioParamKey key = NONE;
+        std::string condition = "debug_audio_latency_measurement";
+        std::string dspTime = audioRendererSink_->GetAudioParameter(key, condition);
+        LatencyMonitor::GetInstance().UpdateDspTime(dspTime);
+        LatencyMonitor::GetInstance().UpdateSinkOrSourceTime(true, signalDetectAgent_->lastPeakBufferTime_);
+        AUDIO_INFO_LOG("LatencyMeas hpae fast sink signal detected");
+        LatencyMonitor::GetInstance().ShowTimestamp(true);
+        signalDetectAgent_->dspTimestampGot_ = true;
+        signalDetectAgent_->signalDetected_ = false;
+    }
+    signalDetected_ = signalDetectAgent_->CheckAudioData(buffer, bufferSize);
+    if (signalDetected_) {
+        AUDIO_INFO_LOG("LatencyMeas hpae fast sink signal detected");
+        detectedTime_ = 0;
+    }
+}
+
+bool HpaeFastSinkOutputNode::IsInvalidBuffer(uint8_t *buffer, size_t bufferSize) const
+{
+    bool isInvalid = false;
+    uint8_t ui8Data = 0;
+    int16_t i16Data = 0;
+    switch (sinkOutAttr_.format) {
+        case SAMPLE_U8:
+            CHECK_AND_RETURN_RET_LOG(bufferSize > 0, false, "buffer size is too small");
+            ui8Data = *buffer;
+            isInvalid = ui8Data == 0;
+            break;
+        case SAMPLE_S16LE:
+            CHECK_AND_RETURN_RET_LOG(bufferSize > 1, false, "buffer size is too small");
+            i16Data = *(reinterpret_cast<const int16_t*>(buffer));
+            isInvalid = i16Data == 0;
+            break;
+        default:
+            break;
+    }
+    return isInvalid;
+}
+
+void HpaeFastSinkOutputNode::UpdateSilentState(uint8_t *buffer, size_t bufferSize)
+{
+    if (IsInvalidBuffer(buffer, bufferSize)) {
+        if (startMuteTime_ == 0) {
+            startMuteTime_ = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        }
+        std::time_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        if ((currentTime - startMuteTime_ >= ONE_MINUTE) && !isInSilentState_) {
+            isInSilentState_ = true;
+            AUDIO_WARNING_LOG("final hpae fast sink output remains silent for some time, sessionId:%{public}u",
+                GetSessionId());
+        }
+        return;
+    }
+    if (startMuteTime_ != 0) {
+        startMuteTime_ = 0;
+    }
+    if (isInSilentState_) {
+        AUDIO_WARNING_LOG("final hpae fast sink output becomes non-silent, sessionId:%{public}u", GetSessionId());
+        isInSilentState_ = false;
+    }
+}
+
+void HpaeFastSinkOutputNode::ZeroVolumeCheck(int32_t vol)
+{
+    CHECK_AND_RETURN(needCheckZeroVolume_);
+    if (currentOutputDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
+        return;
+    }
+    if (std::abs(vol - 0) <= std::numeric_limits<float>::epsilon()) {
+        if (currentOutputDevice_ == DEVICE_TYPE_NEARLINK) {
+            return;
+        }
+        if (zeroVolumeState_ == INACTIVE) {
+            zeroVolumeStartTime_ = ClockTime::GetCurNano();
+            zeroVolumeState_ = IN_TIMING;
+            AUDIO_INFO_LOG("ZeroVolumeCheck enter timing, sessionId:%{public}u device:%{public}d", GetSessionId(),
+                currentOutputDevice_);
+            return;
+        }
+        if (zeroVolumeState_ == IN_TIMING &&
+            ClockTime::GetCurNano() - zeroVolumeStartTime_ > DELAY_STOP_HDI_TIME_FOR_ZERO_VOLUME_NS) {
+            zeroVolumeState_ = ACTIVE;
+            HandleZeroVolumeStopEvent();
+            AudioPerformanceMonitor::GetInstance().DeleteOvertimeMonitor(adapterType_);
+        }
+        return;
+    }
+    if (zeroVolumeState_ == INACTIVE) {
+        return;
+    }
+    if (zeroVolumeState_ == ACTIVE) {
+        HandleZeroVolumeStartEvent();
+    }
+    ResetZeroVolumeState();
+}
+
+void HpaeFastSinkOutputNode::HandleZeroVolumeStartEvent()
+{
+    Trace trace("HpaeFastSinkOutputNode::HandleZeroVolumeStartEvent " + std::to_string(GetSessionId()));
+    if (isStarted_) {
+        AUDIO_INFO_LOG("fast sink already started");
+        return;
+    }
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    int32_t ret = audioRendererSink_->Start();
+    if (ret != SUCCESS) {
+        AUDIO_INFO_LOG("Volume from zero to none-zero, start hpae fast sink failed");
+        isStarted_ = false;
+        return;
+    }
+    AUDIO_INFO_LOG("Volume from zero to none-zero, start hpae fast sink success");
+    stopUpdateThread_.store(false);
+    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(adapterType_, INIT_LASTWRITTEN_TIME);
+    lastWriteTime_ = ClockTime::GetCurNano();
+    AsyncGetPosTime();
+    isStarted_ = true;
+    needReSyncPosition_ = true;
+}
+
+void HpaeFastSinkOutputNode::HandleZeroVolumeStopEvent()
+{
+    Trace trace("HpaeFastSinkOutputNode::HandleZeroVolumeStopEvent " + std::to_string(GetSessionId()));
+    if (!isStarted_) {
+        AUDIO_INFO_LOG("fast sink already stopped");
+        return;
+    }
+    CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
+    StopUpdateThread();
+    int32_t ret = audioRendererSink_->Stop();
+    if (ret == SUCCESS) {
+        AUDIO_INFO_LOG("Volume from none-zero to zero more than 4s, stop hpae fast sink success");
+        isStarted_ = false;
+        return;
+    }
+    AUDIO_INFO_LOG("Volume from none-zero to zero more than 4s, stop hpae fast sink failed");
+    isStarted_ = true;
+}
+
+void HpaeFastSinkOutputNode::ResetZeroVolumeState()
+{
+    zeroVolumeStartTime_ = INT64_MAX;
+    zeroVolumeState_ = INACTIVE;
 }
 
 void HpaeFastSinkOutputNode::BindCore()

@@ -347,6 +347,9 @@ flowchart LR
   - trace 中可看到数据数值
   - 日志中可看到连续有声音/无声音及对应帧段信息
 - 同时已接入 `DumpFileUtil` 的 PCM dump，能够直接保留写给 DSP 的实际 PCM 数据
+- 当前还在最终输出侧补齐了静音状态检测：
+  - `UpdateSilentState()` 针对最终写 DSP 的 buffer 做持续静音判断
+  - server 侧 `ResSched` 上报仍保留在 `RendererInServer`
 
 重构注意点补充：
 
@@ -361,6 +364,7 @@ flowchart LR
   - `ZeroVolumeCheck` / `HandleZeroVolumeStopEvent` / `HandleZeroVolumeStartEvent`
   - `keepRunning` 已从 stream 透传到 sink output，用于避免保活流被误停
   - 零音量停流只停止底层 sink，不打断 HPAE 主循环，便于后续非零数据恢复
+  - 当前设备类型在 `RenderSinkInit()` 时缓存，`ZeroVolumeCheck()` 直接使用缓存值，不再每次跨模块查询
 - 当前已经补齐 playback latency measurement：
   - `InitLatencyMeasurement` / `CheckPlaySignal`
 - 当前已经补齐 `GetMaxAmplitude` 查询链：

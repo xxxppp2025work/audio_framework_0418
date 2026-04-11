@@ -1066,6 +1066,8 @@ void HpaeRendererStreamImpl::OnStatusUpdate(IOperation operation, uint32_t strea
         int32_t ret = IHpaeManager::GetHpaeManager().GetStreamSpanSize(HPAE_STREAM_CLASS_TYPE_PLAY,
             processConfig_.originalSessionId, spanSizeInFrame);
         CHECK_AND_RETURN_LOG(ret == SUCCESS, "GetStreamSpanSize failed:%{public}d", ret);
+        AUDIO_INFO_LOG("OnStatusUpdate recv span update, streamIndex:%{public}u sessionId:%{public}u span:%{public}u",
+            streamIndex_, processConfig_.originalSessionId, spanSizeInFrame);
         ret = UpdateSpanSize(spanSizeInFrame);
         CHECK_AND_RETURN_LOG(ret == SUCCESS, "UpdateSpanSize failed:%{public}d", ret);
     }
@@ -1079,14 +1081,20 @@ int32_t HpaeRendererStreamImpl::UpdateSpanSize(uint32_t spanSizeInFrame)
 {
     CHECK_AND_RETURN_RET_LOG(spanSizeInFrame != 0, ERR_INVALID_PARAM, "spanSizeInFrame is 0");
     if (spanSizeInFrame_ == spanSizeInFrame) {
+        AUDIO_DEBUG_LOG("UpdateSpanSize unchanged, sessionId:%{public}u span:%{public}u",
+            processConfig_.originalSessionId, spanSizeInFrame);
         return SUCCESS;
     }
+    AUDIO_INFO_LOG("UpdateSpanSize change, sessionId:%{public}u oldSpan:%{public}zu newSpan:%{public}u oldMinBuf:%{public}zu",
+        processConfig_.originalSessionId, spanSizeInFrame_, spanSizeInFrame, minBufferSize_);
     spanSizeInFrame_ = spanSizeInFrame;
     minBufferSize_ = MIN_BUFFER_SIZE * byteSizePerFrame_ * spanSizeInFrame_;
     if (ringBuffer_ != nullptr) {
         size_t requiredSize = std::max(ringBufferCapacityInBytes_,
             spanSizeInFrame_ * byteSizePerFrame_ * static_cast<size_t>(20));
         if (ringBuffer_->GetCahceSize() != requiredSize) {
+            AUDIO_INFO_LOG("UpdateSpanSize reconfig ringBuffer, sessionId:%{public}u old:%{public}zu new:%{public}zu",
+                processConfig_.originalSessionId, ringBuffer_->GetCahceSize(), requiredSize);
             ringBuffer_->ReConfig(requiredSize, true);
         }
         ringBufferCapacityInBytes_ = requiredSize;

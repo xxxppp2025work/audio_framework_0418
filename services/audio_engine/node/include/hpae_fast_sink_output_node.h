@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <sched.h>
+#include <ctime>
 #include <vector>
 #include <thread>
 #include "hpae_node.h"
@@ -89,6 +90,7 @@ private:
     static constexpr uint32_t FRAME_LEN_MS_DEFAULT = 20;
     static constexpr uint32_t TIME_OUT_STOP_THD_DEFAULT_FRAME = 150;
     static constexpr int32_t CPU_INDEX = 2;
+    static constexpr int32_t ONE_MINUTE = 60;
 
     enum ZeroVolumeState : uint32_t {
         INACTIVE = 0,
@@ -120,10 +122,13 @@ private:
     AudioStreamInfo GetDfxStreamInfo();
     void InitDumpFile();
     void InitSinkVolume();
+    void SyncCurrentOutputDevice();
     void BindCore();
     void InitLatencyMeasurement();
     void DeinitLatencyMeasurement();
     void CheckPlaySignal(uint8_t *buffer, size_t bufferSize);
+    bool IsInvalidBuffer(uint8_t *buffer, size_t bufferSize) const;
+    void UpdateSilentState(uint8_t *buffer, size_t bufferSize);
     void ZeroVolumeCheck(int32_t vol);
     void HandleZeroVolumeStartEvent();
     void HandleZeroVolumeStopEvent();
@@ -155,6 +160,7 @@ private:
     uint32_t timeoutThdFrames_ = TIME_OUT_STOP_THD_DEFAULT_FRAME;
     uint32_t timeoutStopCount_ = 0;
     AdapterType adapterType_ = ADAPTER_TYPE_FAST;
+    DeviceType currentOutputDevice_ = DEVICE_TYPE_INVALID;
     int64_t lastWriteTime_ = 0;
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
@@ -183,6 +189,8 @@ private:
     int64_t last10FrameStartTime_ = 0;
     bool startUpdate_ = false;
     int renderFrameNum_ = 0;
+    std::time_t startMuteTime_ = 0;
+    bool isInSilentState_ = false;
 
     // Position tracking
     std::atomic<uint64_t> posInFrame_ = 0;
