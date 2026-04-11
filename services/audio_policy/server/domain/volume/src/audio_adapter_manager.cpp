@@ -2454,8 +2454,8 @@ bool AudioAdapterManager::InitAudioPolicyKvStore(bool& isFirstBoot)
                 usleep(KVSTORE_CONNECT_RETRY_DELAY_TIME);
             }
         } while (retries <= KVSTORE_CONNECT_RETRY_COUNT);
-        RecordBootStateTime(AudioPolicyServerBootState::INIT_DATABASE, ClockTime::GetCurMilli());
     }
+    RecordBootStateTime(AudioPolicyServerBootState::INIT_DATABASE, ClockTime::GetCurMilli());
 
     if (audioPolicyKvStore_ != nullptr) {
         isNeedCopyVolumeData_ = true;

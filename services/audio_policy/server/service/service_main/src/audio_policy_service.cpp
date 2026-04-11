@@ -92,7 +92,7 @@ void AudioPolicyService::RecordBootStateTime(BootAnimationState state, int32_t u
 bool AudioPolicyService::Init(void)
 {
     audioPolicyManager_.Init();
-    RecordBootStateTime(AudioPolicyServerBootState::LOAD_POLICY_CONFIG, ClockTime::GetCurMilli());
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_CONFIG, ClockTime::GetCurMilli());
     audioEffectService_.EffectServiceInit();
     RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_EFFECT_CONFIG, ClockTime::GetCurMilli());
     audioDeviceManager_.ParseDeviceXml();

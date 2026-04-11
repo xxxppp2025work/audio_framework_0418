@@ -760,12 +760,12 @@ void AudioPolicyDump::RecordBootStateTime(BootAnimationState state, int32_t uid,
 
 std::string AudioPolicyDump::BootStateTime(AudioPolicyServerBootState state)
 {
-    CHECK_AND_RETURN_RET(state < AudioPolicyServerBootState::MAX, "0");
+    CHECK_AND_RETURN_RET(state < AudioPolicyServerBootState::MAX, "err");
     return std::to_string(policyBootInfo_[static_cast<size_t>(state)]);
 }
 std::string AudioPolicyDump::BootStateTime(BootAnimationState state)
 {
-    CHECK_AND_RETURN_RET(state < BootAnimationState::MAX, "0");
+    CHECK_AND_RETURN_RET(state < BootAnimationState::MAX, "err");
     return std::to_string(bootAnimationInfo_[static_cast<size_t>(state)]);
 }
 
@@ -773,19 +773,19 @@ void AudioPolicyDump::AudioPolicyBootDump(std::string &dumpString)
 {
     AppendFormat(dumpString, "==== Audio Policy Server Boot State Timestamp (ms) ====\n");
     AppendFormat(dumpString, "start audio policy server:\t\t\t %s\n",
-        BootStateTime(AudioPolicyServerBootState::START_AUDIO_POLICY_SERVER).c_str());
+        BootStateTime(AudioPolicyServerBootState::BEGIN).c_str());
     AppendFormat(dumpString, "  - load libxml2:\t\t\t\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_LIBXML2).c_str());
     AppendFormat(dumpString, "  - load audio_interrupt_policy_config.xml:\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG).c_str());
     AppendFormat(dumpString, "  - load audio_volume_config.xml:\t\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_VOLUME_CONFIG).c_str());
+    AppendFormat(dumpString, "  - load audio_policy_config.xml:\t\t %s\n",
+        BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_CONFIG).c_str());
     AppendFormat(dumpString, "  - load audio_effect_config.xml:\t\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_EFFECT_CONFIG).c_str());
     AppendFormat(dumpString, "  - load audio_policy_global_config.xml:\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_GLOBAL_CONFIG).c_str());
-    AppendFormat(dumpString, "  - load audio_policy_config.xml:\t\t %s\n",
-        BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_CONFIG).c_str());
     AppendFormat(dumpString, "  - load audio_tone_dtmf_config.xml:\t\t %s\n",
         BootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_TONE_DTMF_CONFIG).c_str());
     AppendFormat(dumpString, "  - listening device status:\t\t\t %s\n",
@@ -813,12 +813,12 @@ void AudioPolicyDump::BootAnimationDump(std::string &dumpString)
     AppendFormat(dumpString, "==== Boot Animation State Timestamp (ms) ====\n");
     AppendFormat(dumpString, "create renderer begin:\t\t\t\t %s\n",
         BootStateTime(BootAnimationState::CREATE_RENDERER_BEGIN).c_str());
-    AppendFormat(dumpString, "  - get bundle name:\t\t\t\t %s\n",
-        BootStateTime(BootAnimationState::GET_BUNDLE_NAME).c_str());
     AppendFormat(dumpString, "  - verify permission in create:\t\t %s\n",
         BootStateTime(BootAnimationState::VERIFY_PERMISSION_IN_CREATE).c_str());
     AppendFormat(dumpString, "  - wait for service ready:\t\t\t %s\n",
         BootStateTime(BootAnimationState::WAIT_FOR_SERVICE_READY).c_str());
+    AppendFormat(dumpString, "  - get bundle name:\t\t\t\t %s\n",
+        BootStateTime(BootAnimationState::GET_BUNDLE_NAME).c_str());
     AppendFormat(dumpString, "  - prepare audio stream:\t\t\t %s\n",
         BootStateTime(BootAnimationState::PREPARE_AUDIO_STREAM).c_str());
     AppendFormat(dumpString, "  - init audio stream:\t\t\t\t %s\n",
@@ -839,8 +839,8 @@ void AudioPolicyDump::BootAnimationDump(std::string &dumpString)
         BootStateTime(BootAnimationState::ACTIVATE_AUDIO_INTERRUPT).c_str());
     AppendFormat(dumpString, "  - set volume db:\t\t\t\t %s\n",
         BootStateTime(BootAnimationState::SET_VOLUME_DB).c_str());
-    AppendFormat(dumpString, "  - pre audio start:\t\t\t\t %s\n",
-        BootStateTime(BootAnimationState::PRE_AUDIO_START).c_str());
+    AppendFormat(dumpString, "  - pree audio start:\t\t\t\t %s\n",
+        BootStateTime(BootAnimationState::PREE_AUDIO_START).c_str());
     AppendFormat(dumpString, "  - wait for data connection:\t\t\t %s\n",
         BootStateTime(BootAnimationState::WAIT_FOR_DATA_CONNECTION).c_str());
     AppendFormat(dumpString, "  - start audio stream:\t\t\t\t %s\n",
