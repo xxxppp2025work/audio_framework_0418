@@ -5625,7 +5625,7 @@ int32_t AudioPolicyServer::IsAudioLoopbackSupported(int32_t modeIn, int32_t devi
     return SUCCESS;
 }
 
-bool IsDeviceSupportLoopback(std::shared_ptr<AudioDeviceDescriptor> device)
+bool AudioPolicyServer::IsDeviceSupportLoopback(std::shared_ptr<AudioDeviceDescriptor> device)
 {
     DeviceType type = device->getType();
     if (type == DEVICE_TYPE_USB_ARM_HEADSET || type == DEVICE_TYPE_USB_HEADSET) {
