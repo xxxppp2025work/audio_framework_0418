@@ -271,6 +271,16 @@ AudioLoopbackEqualizerPreset AudioLoopbackPrivate::GetEqualizerPreset()
     return currentEqualizerPreset_;
 }
 
+std::vector<AudioDevicePair> AudioLoopbackPrivate::GetSupportedDevicePairs()
+{
+ 	return AudioPolicyManager::GetInstance().GetLoopbackSupportedDevicePairs();
+}
+
+AudioDevicePair AudioLoopbackPrivate::GetPreferredDevicePair()
+{
+ 	return AudioPolicyManager::GetInstance().GetLoopbackPreferredDevicePair();
+}
+
 bool AudioLoopbackPrivate::SetKaraokeParameters(const std::string &parameters)
 {
     bool ret = AudioPolicyManager::GetInstance().SetKaraokeParameters(activeOutputDevice_, parameters);
@@ -436,9 +446,11 @@ AudioLoopbackErrorType AudioLoopbackPrivate::CheckDeviceSupport()
     activeInputDevice_ = AudioPolicyManager::GetInstance().GetActiveInputDevice();
     AUDIO_INFO_LOG("activeOutputDevice is %{public}d, activeInputDevice is %{public}d", activeOutputDevice_,
         activeInputDevice_);
-    if (activeOutputDevice_ == DEVICE_TYPE_NEARLINK && activeInputDevice_ == DEVICE_TYPE_MIC) {
+    if (activeOutputDevice_ == DEVICE_TYPE_NEARLINK) {
         bool ret = AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode_, activeOutputDevice_);
         CHECK_AND_RETURN_RET_LOG(ret, ERROR_DEVICE_NOT_SUPPORT, "Not supported nearlink device!");
+        CHECK_AND_RETURN_RET_LOG(activeInputDevice_ == DEVICE_TYPE_MIC || validDevice.count(activeInputDevice_),
+ 	        ERROR_DEVICE_NOT_SUPPORT, "Not supported input device with nearlink!");
         isRendererUsb_ = true;
         isCapturerUsb_ = true;
         AUDIO_INFO_LOG("nearlink case!");

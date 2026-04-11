@@ -33,39 +33,27 @@ static __thread napi_ref g_loopbackConstructor = nullptr;
 static constexpr double MIN_VOLUME_IN_DOUBLE = 0.0;
 static constexpr double MAX_VOLUME_IN_DOUBLE = 1.0;
 
-static AudioDeviceDescriptor MakeDemoDeviceDescriptor(DeviceType deviceType, DeviceRole deviceRole,
-    int32_t deviceId, const std::string &deviceName)
+static napi_status SetJsDevicePair(const napi_env &env, const std::shared_ptr<AudioDeviceDescriptor> &inputDevice,
+    const std::shared_ptr<AudioDeviceDescriptor> &outputDevice, napi_value &result)
 {
-    AudioDeviceDescriptor descriptor(AudioDeviceDescriptor::DEVICE_INFO);
-    descriptor.deviceType_ = deviceType;
-    descriptor.deviceRole_ = deviceRole;
-    descriptor.deviceId_ = deviceId;
-    descriptor.deviceName_ = deviceName;
-    descriptor.displayName_ = deviceName;
-    descriptor.networkId_ = "LocalDevice";
-    descriptor.macAddress_ = "00:00:00:00:00:00";
-    return descriptor;
-}
-
-static napi_status SetDemoDevicePair(const napi_env &env, const AudioDeviceDescriptor &inputDevice,
-    const AudioDeviceDescriptor &outputDevice, napi_value &result)
-{
+    CHECK_AND_RETURN_RET_LOG(inputDevice != nullptr && outputDevice != nullptr, napi_invalid_arg,
+        "SetJsDevicePair inputDevice or outputDevice is nullptr");
     napi_status status = napi_create_object(env, &result);
-    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetDemoDevicePair napi_create_object failed");
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetJsDevicePair napi_create_object failed");
 
     napi_value inputDeviceValue = nullptr;
-    status = NapiParamUtils::SetDeviceDescriptor(env, inputDevice, inputDeviceValue);
-    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetDemoDevicePair set inputDevice failed");
+    status = NapiParamUtils::SetDeviceDescriptor(env, *inputDevice, inputDeviceValue);
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetJsDevicePair set inputDevice failed");
 
     napi_value outputDeviceValue = nullptr;
-    status = NapiParamUtils::SetDeviceDescriptor(env, outputDevice, outputDeviceValue);
-    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetDemoDevicePair set outputDevice failed");
+    status = NapiParamUtils::SetDeviceDescriptor(env, *outputDevice, outputDeviceValue);
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetJsDevicePair set outputDevice failed");
 
     status = napi_set_named_property(env, result, "inputDevice", inputDeviceValue);
-    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetDemoDevicePair set inputDevice property failed");
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetJsDevicePair set inputDevice property failed");
 
     status = napi_set_named_property(env, result, "outputDevice", outputDeviceValue);
-    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetDemoDevicePair set outputDevice property failed");
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "SetJsDevicePair set outputDevice property failed");
     return napi_ok;
 }
 
@@ -340,35 +328,26 @@ napi_value NapiAudioLoopback::GetSupportedDevicePairs(napi_env env, napi_callbac
         NAPI_ERR_NO_MEMORY), "loopback_ is nullptr");
 
     AUDIO_INFO_LOG("GetSupportedDevicePairs called");
+    std::vector<AudioDevicePair> nativePairs = napiLoopback->loopback_->GetSupportedDevicePairs();
     napi_value result = nullptr;
-    constexpr size_t demoPairsSize = 3;
-    napi_status status = napi_create_array_with_length(env, demoPairsSize, &result);
+    napi_status status = napi_create_array(env, &result);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM),
-        "napi_create_array_with_length failed");
+        "napi_create_array failed");
 
-    std::vector<std::pair<AudioDeviceDescriptor, AudioDeviceDescriptor>> demoPairs = {
-        {
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, 1001, "BuiltIn Mic"),
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE, 2001, "BuiltIn Speaker")
-        },
-        {
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, 1002, "Loopback Mic"),
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE, 2002, "BT A2DP")
-        },
-        {
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_WIRED_MICIN, INPUT_DEVICE, 1003, "Wired MicIn"),
-            MakeDemoDeviceDescriptor(DEVICE_TYPE_WIRED_HEADSET, OUTPUT_DEVICE, 2003, "Wired Headset")
+    size_t insertIndex = 0;
+    for (const auto &nativePair : nativePairs) {
+        if (nativePair.first == nullptr || nativePair.second == nullptr) {
+            AUDIO_WARNING_LOG("GetSupportedDevicePairs skip invalid pair");
+            continue;
         }
-    };
-
-    for (size_t i = 0; i < demoPairs.size(); i++) {
         napi_value pairValue = nullptr;
-        status = SetDemoDevicePair(env, demoPairs[i].first, demoPairs[i].second, pairValue);
+        status = SetJsDevicePair(env, nativePair.first, nativePair.second, pairValue);
         CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM),
-            "SetDemoDevicePair failed");
-        status = napi_set_element(env, result, i, pairValue);
+            "SetJsDevicePair failed");
+        status = napi_set_element(env, result, insertIndex, pairValue);
         CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM),
             "napi_set_element failed");
+        insertIndex++;
     }
     return result;
 }
@@ -383,13 +362,15 @@ napi_value NapiAudioLoopback::GetPreferredDevicePair(napi_env env, napi_callback
         NAPI_ERR_NO_MEMORY), "loopback_ is nullptr");
 
     AUDIO_INFO_LOG("GetPreferredDevicePair called");
+    AudioDevicePair nativePair = napiLoopback->loopback_->GetPreferredDevicePair();
     napi_value result = nullptr;
-    AudioDeviceDescriptor inputDevice = MakeDemoDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE, 1002, "Loopback Mic");
-    AudioDeviceDescriptor outputDevice = MakeDemoDeviceDescriptor(
-        DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE, 2002, "BT A2DP");
-    napi_status status = SetDemoDevicePair(env, inputDevice, outputDevice, result);
+    if (nativePair.first == nullptr || nativePair.second == nullptr) {
+        napi_get_null(env, &result);
+        return result;
+    }
+    napi_status status = SetJsDevicePair(env, nativePair.first, nativePair.second, result);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM),
-        "SetDemoDevicePair failed");
+        "SetJsDevicePair failed");
     return result;
 }
 

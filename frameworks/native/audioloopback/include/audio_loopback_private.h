@@ -74,6 +74,10 @@ public:
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) override;
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
 
+    std::vector<AudioDevicePair> GetSupportedDevicePairs() override;
+                                
+ 	AudioDevicePair GetPreferredDevicePair() override;
+
     static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:
 

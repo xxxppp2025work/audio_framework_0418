@@ -29,27 +29,14 @@ namespace ANI::Audio {
 static constexpr double MIN_VOLUME_IN_DOUBLE = 0.0;
 static constexpr double MAX_VOLUME_IN_DOUBLE = 1.0;
 
-static OHOS::AudioStandard::AudioDeviceDescriptor MakeDemoDeviceDescriptor(OHOS::AudioStandard::DeviceType deviceType,
-    OHOS::AudioStandard::DeviceRole deviceRole, int32_t deviceId, const std::string &deviceName)
+static AudioDevicePair ConvertNativeDevicePair(const OHOS::AudioStandard::AudioDevicePair &nativePair)
 {
-    OHOS::AudioStandard::AudioDeviceDescriptor descriptor(OHOS::AudioStandard::AudioDeviceDescriptor::DEVICE_INFO);
-    descriptor.deviceType_ = deviceType;
-    descriptor.deviceRole_ = deviceRole;
-    descriptor.deviceId_ = deviceId;
-    descriptor.deviceName_ = deviceName;
-    descriptor.displayName_ = deviceName;
-    descriptor.networkId_ = "LocalDevice";
-    descriptor.macAddress_ = "00:00:00:00:00:00";
-    return descriptor;
-}
-
-static OHOS::AudioStandard::AudioDevicePair MakeDemoDevicePair(
-    const OHOS::AudioStandard::AudioDeviceDescriptor &inputDevice,
-    const OHOS::AudioStandard::AudioDeviceDescriptor &outputDevice)
-{
-    OHOS::AudioStandard::AudioDevicePair pair;
-    pair.inputDevice = inputDevice;
-    pair.outputDevice = outputDevice;
+    AudioDevicePair pair {
+        .inputDevice = nativePair.first == nullptr ? TaiheParamUtils::MakeEmptyDeviceDescriptor() :
+            TaiheParamUtils::SetDeviceDescriptor(*nativePair.first),
+        .outputDevice = nativePair.second == nullptr ? TaiheParamUtils::MakeEmptyDeviceDescriptor() :
+            TaiheParamUtils::SetDeviceDescriptor(*nativePair.second),
+    };
     return pair;
 }
 
@@ -135,36 +122,37 @@ void AudioLoopbackImpl::SetVolumeSync(double volume)
     }
 }
 
-std::vector<OHOS::AudioStandard::AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
+std::vector<AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
 {
     AUDIO_INFO_LOG("getSupportedDevicePairs called");
-    return {
-        MakeDemoDevicePair(
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
-                1001, "BuiltIn Mic"),
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_SPEAKER, OHOS::AudioStandard::OUTPUT_DEVICE,
-                2001, "BuiltIn Speaker")),
-        MakeDemoDevicePair(
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
-                1002, "Loopback Mic"),
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP,
-                OHOS::AudioStandard::OUTPUT_DEVICE, 2002, "BT A2DP")),
-        MakeDemoDevicePair(
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_WIRED_MICIN, OHOS::AudioStandard::INPUT_DEVICE,
-                1003, "Wired MicIn"),
-            MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADSET, OHOS::AudioStandard::OUTPUT_DEVICE,
-                2003, "Wired Headset"))
-    };
+    std::vector<AudioDevicePair> result;
+    CHECK_AND_RETURN_RET_LOG(loopback_ != nullptr, result, "loopback_ is nullptr");
+
+    std::vector<OHOS::AudioStandard::AudioDevicePair> nativePairs = loopback_->GetSupportedDevicePairs();
+    result.reserve(nativePairs.size());
+    for (const auto &nativePair : nativePairs) {
+        if (nativePair.first == nullptr || nativePair.second == nullptr) {
+            AUDIO_WARNING_LOG("getSupportedDevicePairs skip invalid pair");
+            continue;
+        }
+        result.emplace_back(ConvertNativeDevicePair(nativePair));
+    }
+    return result;
 }
 
-OHOS::AudioStandard::AudioDevicePair AudioLoopbackImpl::getPreferredDevicePair()
+AudioDevicePairOrNull AudioLoopbackImpl::getPreferredDevicePair()
 {
     AUDIO_INFO_LOG("getPreferredDevicePair called");
-    return MakeDemoDevicePair(
-        MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_MIC, OHOS::AudioStandard::INPUT_DEVICE,
-            1002, "Loopback Mic"),
-        MakeDemoDeviceDescriptor(OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP, OHOS::AudioStandard::OUTPUT_DEVICE,
-            2002, "BT A2DP"));
+    OHOS::AudioStandard::AudioDevicePair nativePair;
+    if (loopback_ == nullptr) {
+        AUDIO_WARNING_LOG("loopback_ is nullptr");
+        return AudioDevicePairOrNull::make_type_null();
+    }
+    nativePair = loopback_->GetPreferredDevicePair();
+    if (nativePair.first == nullptr || nativePair.second == nullptr) {
+        return AudioDevicePairOrNull::make_type_null();
+    }
+    return AudioDevicePairOrNull::make_type_audioDevicePair(ConvertNativeDevicePair(nativePair));
 }
 
 double AudioLoopbackImpl::GetVolume()

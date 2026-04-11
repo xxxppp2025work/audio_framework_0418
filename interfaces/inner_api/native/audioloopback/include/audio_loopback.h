@@ -21,11 +21,6 @@
 namespace OHOS {
 namespace AudioStandard {
 
-struct AudioDevicePair {
-    AudioDeviceDescriptor inputDevice = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
-    AudioDeviceDescriptor outputDevice = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
-};
-
 class AudioLoopbackCallback {
 public:
     virtual ~AudioLoopbackCallback() = default;
@@ -76,6 +71,10 @@ public:
     virtual bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) = 0;
 
     virtual AudioLoopbackEqualizerPreset GetEqualizerPreset() = 0;
+
+    virtual std::vector<AudioDevicePair> GetSupportedDevicePairs() = 0;
+ 
+ 	virtual AudioDevicePair GetPreferredDevicePair() = 0;
 
     virtual ~AudioLoopback();
 };
