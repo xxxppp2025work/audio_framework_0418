@@ -15,6 +15,9 @@
 
 #include "audio_manager/native_audio_debug_manager.h"
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include "audio_debug_manager.h"
 #include "OHAudioCapturer.h"
 #include "OHAudioRenderer.h"
@@ -25,6 +28,14 @@ using OHOS::AudioStandard::AudioLoopback;
 using OHOS::AudioStandard::AudioRenderer;
 using OHOS::AudioStandard::OHAudioCapturer;
 using OHOS::AudioStandard::OHAudioRenderer;
+
+static bool IsValidFd(int32_t fd)
+{
+    if (fd < 0) {
+        return false;
+    }
+    return fcntl(fd, F_GETFD) != -1 || errno != EBADF;
+}
 
 static AudioDebugManager *ConvertDebugManager(OH_AudioDebugManager *debugManager)
 {
@@ -56,20 +67,20 @@ OH_AudioCommon_Result OH_AudioManager_GetAudioDebugManager(OH_AudioDebugManager 
     return AUDIOCOMMON_RESULT_SUCCESS;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowAppInfo(OH_AudioDebugManager *debugManager, int32_t fd)
+OH_AudioCommon_Result OH_AudioDebugManager_PrintAppInfo(OH_AudioDebugManager *debugManager, int32_t fd)
 {
-    if (debugManager == nullptr) {
+    if (debugManager == nullptr || !IsValidFd(fd)) {
         return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
     }
 
-    return ConvertDebugManager(debugManager)->ShowAppAudioDebugInfo(fd)
+    return ConvertDebugManager(debugManager)->PrintAppAudioDebugInfo(fd)
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowRendererInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintRendererInfo(
     OH_AudioDebugManager *debugManager, OH_AudioRenderer *renderer, int32_t fd)
 {
-    if (debugManager == nullptr || renderer == nullptr) {
+    if (debugManager == nullptr || renderer == nullptr || !IsValidFd(fd)) {
         return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
     }
 
@@ -78,14 +89,14 @@ OH_AudioCommon_Result OH_AudioDebugManager_ShowRendererInfo(
         return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
     }
 
-    return ConvertDebugManager(debugManager)->ShowAudioRendererDebugInfo(ohRenderer->GetAudioRenderer(), fd)
+    return ConvertDebugManager(debugManager)->PrintAudioRendererDebugInfo(ohRenderer->GetAudioRenderer(), fd)
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowCapturerInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintCapturerInfo(
     OH_AudioDebugManager *debugManager, OH_AudioCapturer *capturer, int32_t fd)
 {
-    if (debugManager == nullptr || capturer == nullptr) {
+    if (debugManager == nullptr || capturer == nullptr || !IsValidFd(fd)) {
         return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
     }
 
@@ -94,22 +105,22 @@ OH_AudioCommon_Result OH_AudioDebugManager_ShowCapturerInfo(
         return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
     }
 
-    return ConvertDebugManager(debugManager)->ShowAudioCapturerDebugInfo(ohCapturer->GetAudioCapturer(), fd)
+    return ConvertDebugManager(debugManager)->PrintAudioCapturerDebugInfo(ohCapturer->GetAudioCapturer(), fd)
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowLoopbackInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintLoopbackInfo(
     OH_AudioDebugManager *debugManager, OH_AudioLoopback *loopback, int32_t fd)
 {
-    if (debugManager == nullptr || loopback == nullptr) {
+    if (debugManager == nullptr || loopback == nullptr || !IsValidFd(fd)) {
         return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
     }
 
-    return ConvertDebugManager(debugManager)->ShowAudioLoopbackDebugInfo(ConvertLoopback(loopback), fd)
+    return ConvertDebugManager(debugManager)->PrintAudioLoopbackDebugInfo(ConvertLoopback(loopback), fd)
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowSessionInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintSessionInfo(
     OH_AudioDebugManager *debugManager, OH_AudioSession *session, int32_t fd)
 {
     (void)fd;
@@ -119,7 +130,7 @@ OH_AudioCommon_Result OH_AudioDebugManager_ShowSessionInfo(
     return AUDIOCOMMON_RESULT_ERROR_UNSUPPORTED;
 }
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowSuiteInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintSuiteInfo(
     OH_AudioDebugManager *debugManager, OH_AudioSuiteEngine *audioSuiteEngine, int32_t fd)
 {
     (void)fd;
