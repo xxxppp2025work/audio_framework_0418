@@ -37,7 +37,7 @@ ohos_shared_library("audio") {
     "audiomanager",
     "audiomanager/callback",
     "asrcontroller",
-    "../../../interfaces/inner_api/native/audiodebugmanager/include",
+    "../../../interfaces/inner_api/native/audio_debug_manager/include",
   ]
 
   if (audio_framework_feature_new_napi) {
@@ -112,7 +112,7 @@ ohos_shared_library("audio") {
     "../../../services/audio_service:audio_stream_client",
     "../../native/audiocapturer:audio_capturer",
     "../../native/audiorenderer:audio_renderer",
-    "../../native/audiodebugmanager:audio_debug_manager",
+    "../../native/audio_debug_manager:audio_debug_manager",
     "../../native/audioloopback:audio_loopback",
     "../../native/audioutils:audio_utils",
   ]
