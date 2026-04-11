@@ -13,7 +13,9 @@
  * limitations under the License.
  */
 #include "audio_effect.h"
+#include "audio_setting_provider.h"
 #include "audio_capture_effect_service_test.h"
+#include "system_ability_definition.h"
 
 using namespace testing::ext;
 
@@ -21,6 +23,18 @@ namespace OHOS {
 namespace AudioStandard {
 
 namespace {
+constexpr char NOISE_REDUCTION_MODE_RECORD_KEY[] = "NoiseReductionModeRecord";
+constexpr char NOISE_REDUCTION_CAPABILITY_RECORD_KEY[] = "NoiseReductionCapabilityRecord";
+constexpr char NOISE_REDUCTION_TABLE_TYPE[] = "system";
+
+class AudioCaptureEffectServiceTestImpl : public AudioCaptureEffectService {
+public:
+    using AudioCaptureEffectService::EnsureNoiseReductionDataLoaded;
+    using AudioCaptureEffectService::noiseReductionCapabilityMap_;
+    using AudioCaptureEffectService::noiseReductionDataLoaded_;
+    using AudioCaptureEffectService::noiseReductionModeRecordMap_;
+};
+
 std::shared_ptr<AudioDeviceDescriptor> BuildMicInputDevice()
 {
     auto device = std::make_shared<AudioDeviceDescriptor>();
@@ -45,6 +59,27 @@ std::shared_ptr<AudioDeviceDescriptor> BuildRemoteUsbHeadsetInputDevice()
     device->macAddress_ = "33:44:55:66:77:88";
     device->networkId_ = "remote_device";
     return device;
+}
+
+std::string BuildPersistedNoiseReductionDeviceKey(const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    return std::to_string(static_cast<int32_t>(device->deviceType_)) + "." + device->macAddress_ + "." +
+        device->networkId_;
+}
+
+std::string BuildPersistedNoiseReductionRecordKey(int32_t uid, const std::shared_ptr<AudioDeviceDescriptor> &device)
+{
+    return std::to_string(uid) + "," + BuildPersistedNoiseReductionDeviceKey(device);
+}
+
+void ResetPersistedNoiseReductionSettings()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    settingProvider.SetDataShareReady(true);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_MODE_RECORD_KEY, "",
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_CAPABILITY_RECORD_KEY, "",
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
 }
 
 std::shared_ptr<AudioCapturerChangeInfo> BuildCapturerInfo(
@@ -323,6 +358,90 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_010, TestSize.L
         static_cast<NoiseReductionMode>(static_cast<int32_t>(NOISE_REDUCTION_MODE_MAX) + 1)
     };
     EXPECT_NE(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(capability), 0);
+}
+
+/**
+* @tc.name  : Test AudioCaptureEffectService.
+* @tc.number: LiveNoiseReductionPriority_011.
+* @tc.desc  : EnsureNoiseReductionDataLoaded should ignore invalid mode records when parsing persisted data.
+*/
+HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_011, TestSize.Level4)
+{
+    ResetPersistedNoiseReductionSettings();
+    auto micDevice = BuildMicInputDevice();
+    auto remoteUsb = BuildRemoteUsbHeadsetInputDevice();
+    ASSERT_NE(micDevice, nullptr);
+    ASSERT_NE(remoteUsb, nullptr);
+
+    const std::string micRecordKey = BuildPersistedNoiseReductionRecordKey(1801, micDevice);
+    const std::string remoteUsbRecordKey = BuildPersistedNoiseReductionRecordKey(1802, remoteUsb);
+    const std::string modesData = "invalid;"
+        "=0;"
+        "empty=;"
+        "blank= ;"
+        + micRecordKey + "=0;"
+        + remoteUsbRecordKey + "=1;"
+        "invalid_trailing=1a;"
+        "invalid_range=2147483648;"
+        "invalid_overflow=999999999999999999999999;"
+        "invalid_enum=2;"
+        "invalid_negative=-1;";
+
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    settingProvider.SetDataShareReady(true);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_MODE_RECORD_KEY, modesData,
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_CAPABILITY_RECORD_KEY, "",
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
+
+    AudioCaptureEffectServiceTestImpl service;
+    service.noiseReductionDataLoaded_ = false;
+    service.noiseReductionModeRecordMap_.clear();
+    service.noiseReductionCapabilityMap_.clear();
+    service.EnsureNoiseReductionDataLoaded();
+
+    ASSERT_EQ(service.noiseReductionModeRecordMap_.size(), 2);
+    EXPECT_EQ(service.noiseReductionModeRecordMap_[micRecordKey], NOISE_REDUCTION_MODE_FIDELITY);
+    EXPECT_EQ(service.noiseReductionModeRecordMap_[remoteUsbRecordKey], NOISE_REDUCTION_MODE_PURE_VOCALS);
+    ResetPersistedNoiseReductionSettings();
+}
+
+/**
+* @tc.name  : Test AudioCaptureEffectService.
+* @tc.number: LiveNoiseReductionPriority_012.
+* @tc.desc  : EnsureNoiseReductionDataLoaded should ignore invalid capability records when parsing persisted data.
+*/
+HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_012, TestSize.Level4)
+{
+    ResetPersistedNoiseReductionSettings();
+    auto remoteUsb = BuildRemoteUsbHeadsetInputDevice();
+    ASSERT_NE(remoteUsb, nullptr);
+
+    const std::string remoteUsbDeviceKey = BuildPersistedNoiseReductionDeviceKey(remoteUsb);
+    const std::string capabilityData = "invalid;"
+        "=0|1;"
+        "empty=;"
+        + remoteUsbDeviceKey + "=|1|0|1|1a|2147483648|999999999999999999999999|2|-1;"
+        "invalid_only=2|3|-1|abc;";
+
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    settingProvider.SetDataShareReady(true);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_MODE_RECORD_KEY, "",
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
+    EXPECT_EQ(settingProvider.PutStringValue(NOISE_REDUCTION_CAPABILITY_RECORD_KEY, capabilityData,
+        NOISE_REDUCTION_TABLE_TYPE, false), ERR_OK);
+
+    AudioCaptureEffectServiceTestImpl service;
+    service.noiseReductionDataLoaded_ = false;
+    service.noiseReductionModeRecordMap_.clear();
+    service.noiseReductionCapabilityMap_.clear();
+    service.EnsureNoiseReductionDataLoaded();
+
+    ASSERT_EQ(service.noiseReductionCapabilityMap_.size(), 1);
+    ASSERT_EQ(service.noiseReductionCapabilityMap_[remoteUsbDeviceKey].size(), 2);
+    EXPECT_EQ(service.noiseReductionCapabilityMap_[remoteUsbDeviceKey][0], NOISE_REDUCTION_MODE_FIDELITY);
+    EXPECT_EQ(service.noiseReductionCapabilityMap_[remoteUsbDeviceKey][1], NOISE_REDUCTION_MODE_PURE_VOCALS);
+    ResetPersistedNoiseReductionSettings();
 }
 } // namespace AudioStandard
 } // namespace OHOS
