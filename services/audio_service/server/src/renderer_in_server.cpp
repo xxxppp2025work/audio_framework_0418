@@ -1258,11 +1258,15 @@ void RendererInServer::UpdateStreamStatusByRendererState()
 int32_t RendererInServer::RefreshServerBufferForSpanSizeUpdate()
 {
     std::lock_guard<std::mutex> lock(writeLock_);
+    AUDIO_INFO_LOG("RefreshServerBufferForSpanSizeUpdate begin, sessionId:%{public}u oldSpan:%{public}zu",
+        streamIndex_, spanSizeInFrame_);
     audioServerBuffer_ = nullptr;
     isBufferConfiged_ = false;
     int32_t ret = ConfigServerBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ConfigServerBuffer failed:%{public}d", ret);
     UpdateStreamStatusByRendererState();
+    AUDIO_INFO_LOG("RefreshServerBufferForSpanSizeUpdate success, sessionId:%{public}u newSpan:%{public}zu "
+        "engineTotal:%{public}zu", streamIndex_, spanSizeInFrame_, engineTotalSizeInFrame_);
     return SUCCESS;
 }
 
