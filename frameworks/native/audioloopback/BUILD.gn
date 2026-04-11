@@ -18,7 +18,7 @@ config("audio_loopback_config") {
   include_dirs = [
     "./include",
     "../audiostream/include",
-    "../../../interfaces/inner_api/native/audiodebugmanager/include",
+    "../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../interfaces/inner_api/native/audiocommon/include",
     "../../../interfaces/inner_api/native/audiocapturer/include",
@@ -67,7 +67,7 @@ ohos_shared_library("audio_loopback") {
     "../audiorenderer:audio_renderer",
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
-    "../audiodebugmanager:audio_debug_manager",
+    "../audio_debug_manager:audio_debug_manager",
   ]
   external_deps = [
     "access_token:libaccesstoken_sdk",
