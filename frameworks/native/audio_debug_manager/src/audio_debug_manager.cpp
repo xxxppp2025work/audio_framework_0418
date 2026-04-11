@@ -145,17 +145,12 @@ AudioDebugManager &AudioDebugManager::GetInstance()
     return instance;
 }
 
-uintptr_t AudioDebugManagerPrivate::BuildObjectKey(const void *ptr)
-{
-    return reinterpret_cast<uintptr_t>(ptr);
-}
-
 void AudioDebugManagerPrivate::LogAudioDebugInfo(const std::string &debugInfo)
 {
     AUDIO_INFO_LOG("%{public}s", debugInfo.c_str());
 }
 
-bool AudioDebugManagerPrivate::WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo)
+int32_t AudioDebugManagerPrivate::WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo)
 {
     std::string output = debugInfo + "\n";
     const char *buffer = output.c_str();
@@ -164,49 +159,43 @@ bool AudioDebugManagerPrivate::WriteAudioDebugInfo(int32_t fd, const std::string
         ssize_t writeSize = write(fd, buffer, remainSize);
         if (writeSize <= 0) {
             AUDIO_ERR_LOG("Write debug info failed, fd:%{public}d, writeSize:%{public}zd", fd, writeSize);
-            return false;
+            return ERR_OPERATION_FAILED;
         }
         buffer += writeSize;
         remainSize -= static_cast<size_t>(writeSize);
     }
-    return true;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo)
+int32_t AudioDebugManagerPrivate::PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo)
 {
     if (fd < 0) {
         AUDIO_INFO_LOG("fd is invalid, fallback to log output");
         LogAudioDebugInfo(debugInfo);
-        return true;
+        return SUCCESS;
     }
     return WriteAudioDebugInfo(fd, debugInfo);
 }
 
-bool AudioDebugManagerPrivate::PrintAppAudioDebugInfo(int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAppAudioDebugInfo(int32_t fd) const
 {
-    AUDIO_INFO_LOG("Show app audio debug info start, fd:%{public}d", fd);
-    bool ret = true;
-    ret = PrintAllAudioRenderersDebugInfo(fd) && ret;
-    ret = PrintAllAudioCapturersDebugInfo(fd) && ret;
-    ret = PrintAllAudioLoopbacksDebugInfo(fd) && ret;
-    if (!ret) {
-        AUDIO_WARNING_LOG("Show app audio debug info finished with partial failure");
+    AUDIO_INFO_LOG("Print app audio debug info start, fd:%{public}d", fd);
+    int32_t ret = SUCCESS;
+    ret = PrintAllAudioRenderersDebugInfo(fd) != SUCCESS ? ERR_OPERATION_FAILED : ret;
+    ret = PrintAllAudioCapturersDebugInfo(fd) != SUCCESS ? ERR_OPERATION_FAILED : ret;
+    ret = PrintAllAudioLoopbacksDebugInfo(fd) != SUCCESS ? ERR_OPERATION_FAILED : ret;
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("Print app audio debug info finished with partial failure");
     }
     return ret;
 }
 
-int32_t AudioDebugManagerPrivate::GetAudioRendererDebugInfo(const AudioRenderer *audioRenderer,
+int32_t AudioDebugManagerPrivate::GetAudioRendererDebugInfo(uintptr_t rendererKey,
     AudioRendererDebugInfo &debugInfo) const
 {
-    if (audioRenderer == nullptr) {
-        AUDIO_ERR_LOG("Get renderer debug info failed: audioRenderer is nullptr");
-        return ERR_INVALID_PARAM;
-    }
-
     std::shared_ptr<AudioRendererDebugCallback> debugCallback = nullptr;
     {
         std::lock_guard<std::mutex> lock(rendererMutex_);
-        const uintptr_t rendererKey = BuildObjectKey(audioRenderer);
         auto callbackIter = audioRendererDebugCallbacks_.find(rendererKey);
         if (callbackIter == audioRendererDebugCallbacks_.end() || callbackIter->second == nullptr) {
             AUDIO_WARNING_LOG("Get renderer debug info failed: callback not found, key:%{public}" PRIuPTR, rendererKey);
@@ -270,51 +259,42 @@ std::string AudioDebugManagerPrivate::ParserAudioRendererDebugInfo(
     return ss.str();
 }
 
-bool AudioDebugManagerPrivate::RegisterAudioRenderer(const AudioRenderer *audioRenderer,
+int32_t AudioDebugManagerPrivate::RegisterAudioRenderer(uintptr_t rendererKey,
     const std::shared_ptr<AudioRendererDebugCallback> &debugCallback)
 {
-    if (audioRenderer == nullptr || debugCallback == nullptr) {
-        AUDIO_ERR_LOG("Register renderer failed: invalid input");
-        return false;
+    if (debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register renderer failed: debugCallback is nullptr");
+        return ERR_INVALID_PARAM;
     }
 
     std::lock_guard<std::mutex> lock(rendererMutex_);
-    audioRendererDebugCallbacks_[BuildObjectKey(audioRenderer)] = debugCallback;
-    return true;
+    audioRendererDebugCallbacks_[rendererKey] = debugCallback;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::UnregisterAudioRenderer(const AudioRenderer *audioRenderer)
+int32_t AudioDebugManagerPrivate::UnregisterAudioRenderer(uintptr_t rendererKey)
 {
-    if (audioRenderer == nullptr) {
-        AUDIO_ERR_LOG("Unregister renderer failed: audioRenderer is nullptr");
-        return false;
-    }
-
     std::lock_guard<std::mutex> lock(rendererMutex_);
-    audioRendererDebugCallbacks_.erase(BuildObjectKey(audioRenderer));
-    return true;
+    audioRendererDebugCallbacks_.erase(rendererKey);
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAudioRendererDebugInfo(uintptr_t rendererKey, int32_t fd) const
 {
-    if (audioRenderer == nullptr) {
-        AUDIO_ERR_LOG("Print renderer debug info failed: audioRenderer is nullptr");
-        return false;
-    }
     AudioRendererDebugInfo debugInfo;
-    if (GetAudioRendererDebugInfo(audioRenderer, debugInfo) != SUCCESS) {
-        AUDIO_WARNING_LOG("Print renderer debug info failed: get info failed");
-        return false;
+    if (GetAudioRendererDebugInfo(rendererKey, debugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print renderer debug info failed: get info failed, key:%{public}" PRIuPTR, rendererKey);
+        return ERR_ILLEGAL_STATE;
     }
     const std::string parsedDebugInfo = ParserAudioRendererDebugInfo(debugInfo);
-    if (!PrintfAudioDebugInfo(fd, parsedDebugInfo)) {
-        AUDIO_WARNING_LOG("Print renderer debug info failed: output failed");
-        return false;
+    if (PrintfAudioDebugInfo(fd, parsedDebugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print renderer debug info failed: output failed, key:%{public}" PRIuPTR, rendererKey);
+        return ERR_OPERATION_FAILED;
     }
-    return true;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAllAudioRenderersDebugInfo(int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAllAudioRenderersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> rendererKeys;
     {
@@ -323,30 +303,24 @@ bool AudioDebugManagerPrivate::PrintAllAudioRenderersDebugInfo(int32_t fd) const
             rendererKeys.insert(item.first);
         }
     }
-    AUDIO_INFO_LOG("Show all renderer debug info, count:%{public}zu, fd:%{public}d", rendererKeys.size(), fd);
+    AUDIO_INFO_LOG("Print all renderer debug info, count:%{public}zu, fd:%{public}d", rendererKeys.size(), fd);
 
-    bool ret = true;
+    int32_t ret = SUCCESS;
     for (const auto key : rendererKeys) {
-        if (!PrintAudioRendererDebugInfo(reinterpret_cast<const AudioRenderer *>(key), fd)) {
-            AUDIO_WARNING_LOG("Show renderer debug info failed in batch, key:%{public}" PRIuPTR, key);
-            ret = false;
+        if (PrintAudioRendererDebugInfo(key, fd) != SUCCESS) {
+            AUDIO_WARNING_LOG("Print renderer debug info failed in batch, key:%{public}" PRIuPTR, key);
+            ret = ERR_OPERATION_FAILED;
         }
     }
     return ret;
 }
 
-int32_t AudioDebugManagerPrivate::GetAudioCapturerDebugInfo(const AudioCapturer *audioCapturer,
+int32_t AudioDebugManagerPrivate::GetAudioCapturerDebugInfo(uintptr_t capturerKey,
     AudioCapturerDebugInfo &debugInfo) const
 {
-    if (audioCapturer == nullptr) {
-        AUDIO_ERR_LOG("Get capturer debug info failed: audioCapturer is nullptr");
-        return ERR_INVALID_PARAM;
-    }
-
     std::shared_ptr<AudioCapturerDebugCallback> debugCallback = nullptr;
     {
         std::lock_guard<std::mutex> lock(capturerMutex_);
-        const uintptr_t capturerKey = BuildObjectKey(audioCapturer);
         auto callbackIter = audioCapturerDebugCallbacks_.find(capturerKey);
         if (callbackIter == audioCapturerDebugCallbacks_.end() || callbackIter->second == nullptr) {
             AUDIO_WARNING_LOG("Get capturer debug info failed: callback not found, key:%{public}" PRIuPTR, capturerKey);
@@ -380,51 +354,42 @@ std::string AudioDebugManagerPrivate::ParserAudioCapturerDebugInfo(
     return ss.str();
 }
 
-bool AudioDebugManagerPrivate::RegisterAudioCapturer(const AudioCapturer *audioCapturer,
+int32_t AudioDebugManagerPrivate::RegisterAudioCapturer(uintptr_t capturerKey,
     const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback)
 {
-    if (audioCapturer == nullptr || debugCallback == nullptr) {
-        AUDIO_ERR_LOG("Register capturer failed: invalid input");
-        return false;
+    if (debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register capturer failed: debugCallback is nullptr");
+        return ERR_INVALID_PARAM;
     }
 
     std::lock_guard<std::mutex> lock(capturerMutex_);
-    audioCapturerDebugCallbacks_[BuildObjectKey(audioCapturer)] = debugCallback;
-    return true;
+    audioCapturerDebugCallbacks_[capturerKey] = debugCallback;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::UnregisterAudioCapturer(const AudioCapturer *audioCapturer)
+int32_t AudioDebugManagerPrivate::UnregisterAudioCapturer(uintptr_t capturerKey)
 {
-    if (audioCapturer == nullptr) {
-        AUDIO_ERR_LOG("Unregister capturer failed: audioCapturer is nullptr");
-        return false;
-    }
-
     std::lock_guard<std::mutex> lock(capturerMutex_);
-    audioCapturerDebugCallbacks_.erase(BuildObjectKey(audioCapturer));
-    return true;
+    audioCapturerDebugCallbacks_.erase(capturerKey);
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAudioCapturerDebugInfo(uintptr_t capturerKey, int32_t fd) const
 {
-    if (audioCapturer == nullptr) {
-        AUDIO_ERR_LOG("Print capturer debug info failed: audioCapturer is nullptr");
-        return false;
-    }
     AudioCapturerDebugInfo debugInfo;
-    if (GetAudioCapturerDebugInfo(audioCapturer, debugInfo) != SUCCESS) {
-        AUDIO_WARNING_LOG("Print capturer debug info failed: get info failed");
-        return false;
+    if (GetAudioCapturerDebugInfo(capturerKey, debugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print capturer debug info failed: get info failed, key:%{public}" PRIuPTR, capturerKey);
+        return ERR_ILLEGAL_STATE;
     }
     const std::string parsedDebugInfo = ParserAudioCapturerDebugInfo(debugInfo);
-    if (!PrintfAudioDebugInfo(fd, parsedDebugInfo)) {
-        AUDIO_WARNING_LOG("Print capturer debug info failed: output failed");
-        return false;
+    if (PrintfAudioDebugInfo(fd, parsedDebugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print capturer debug info failed: output failed, key:%{public}" PRIuPTR, capturerKey);
+        return ERR_OPERATION_FAILED;
     }
-    return true;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAllAudioCapturersDebugInfo(int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAllAudioCapturersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> capturerKeys;
     {
@@ -433,31 +398,24 @@ bool AudioDebugManagerPrivate::PrintAllAudioCapturersDebugInfo(int32_t fd) const
             capturerKeys.insert(item.first);
         }
     }
-    AUDIO_INFO_LOG("Show all capturer debug info, count:%{public}zu, fd:%{public}d", capturerKeys.size(), fd);
+    AUDIO_INFO_LOG("Print all capturer debug info, count:%{public}zu, fd:%{public}d", capturerKeys.size(), fd);
 
-    bool ret = true;
+    int32_t ret = SUCCESS;
     for (const auto key : capturerKeys) {
-        const auto *audioCapturer = reinterpret_cast<const AudioCapturer *>(key);
-        if (!PrintAudioCapturerDebugInfo(audioCapturer, fd)) {
-            AUDIO_WARNING_LOG("Show capturer debug info failed in batch, key:%{public}" PRIuPTR, key);
-            ret = false;
+        if (PrintAudioCapturerDebugInfo(key, fd) != SUCCESS) {
+            AUDIO_WARNING_LOG("Print capturer debug info failed in batch, key:%{public}" PRIuPTR, key);
+            ret = ERR_OPERATION_FAILED;
         }
     }
     return ret;
 }
 
-int32_t AudioDebugManagerPrivate::GetAudioLoopbackDebugInfo(AudioLoopback *audioLoopback,
+int32_t AudioDebugManagerPrivate::GetAudioLoopbackDebugInfo(uintptr_t loopbackKey,
     AudioLoopbackDebugInfo &debugInfo) const
 {
-    if (audioLoopback == nullptr) {
-        AUDIO_ERR_LOG("Get loopback debug info failed: audioLoopback is nullptr");
-        return ERR_INVALID_PARAM;
-    }
-
     std::shared_ptr<AudioLoopbackDebugCallback> debugCallback = nullptr;
     {
         std::lock_guard<std::mutex> lock(loopbackMutex_);
-        const uintptr_t loopbackKey = BuildObjectKey(audioLoopback);
         auto callbackIter = audioLoopbackDebugCallbacks_.find(loopbackKey);
         if (callbackIter == audioLoopbackDebugCallbacks_.end() || callbackIter->second == nullptr) {
             AUDIO_WARNING_LOG("Get loopback debug info failed: callback not found, key:%{public}" PRIuPTR, loopbackKey);
@@ -493,51 +451,42 @@ std::string AudioDebugManagerPrivate::ParserAudioLoopbackDebugInfo(
     return ss.str();
 }
 
-bool AudioDebugManagerPrivate::RegisterAudioLoopback(const AudioLoopback *audioLoopback,
+int32_t AudioDebugManagerPrivate::RegisterAudioLoopback(uintptr_t loopbackKey,
     const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback)
 {
-    if (audioLoopback == nullptr || debugCallback == nullptr) {
-        AUDIO_ERR_LOG("Register loopback failed: invalid input");
-        return false;
+    if (debugCallback == nullptr) {
+        AUDIO_ERR_LOG("Register loopback failed: debugCallback is nullptr");
+        return ERR_INVALID_PARAM;
     }
 
     std::lock_guard<std::mutex> lock(loopbackMutex_);
-    audioLoopbackDebugCallbacks_[BuildObjectKey(audioLoopback)] = debugCallback;
-    return true;
+    audioLoopbackDebugCallbacks_[loopbackKey] = debugCallback;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::UnregisterAudioLoopback(const AudioLoopback *audioLoopback)
+int32_t AudioDebugManagerPrivate::UnregisterAudioLoopback(uintptr_t loopbackKey)
 {
-    if (audioLoopback == nullptr) {
-        AUDIO_ERR_LOG("Unregister loopback failed: audioLoopback is nullptr");
-        return false;
-    }
-
     std::lock_guard<std::mutex> lock(loopbackMutex_);
-    audioLoopbackDebugCallbacks_.erase(BuildObjectKey(audioLoopback));
-    return true;
+    audioLoopbackDebugCallbacks_.erase(loopbackKey);
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAudioLoopbackDebugInfo(uintptr_t loopbackKey, int32_t fd) const
 {
-    if (audioLoopback == nullptr) {
-        AUDIO_ERR_LOG("Print loopback debug info failed: audioLoopback is nullptr");
-        return false;
-    }
     AudioLoopbackDebugInfo debugInfo;
-    if (GetAudioLoopbackDebugInfo(audioLoopback, debugInfo) != SUCCESS) {
-        AUDIO_WARNING_LOG("Print loopback debug info failed: get info failed");
-        return false;
+    if (GetAudioLoopbackDebugInfo(loopbackKey, debugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print loopback debug info failed: get info failed, key:%{public}" PRIuPTR, loopbackKey);
+        return ERR_ILLEGAL_STATE;
     }
     const std::string parsedDebugInfo = ParserAudioLoopbackDebugInfo(debugInfo);
-    if (!PrintfAudioDebugInfo(fd, parsedDebugInfo)) {
-        AUDIO_WARNING_LOG("Show loopback debug info failed: output failed, key:%{public}" PRIuPTR, loopbackKey);
-        return false;
+    if (PrintfAudioDebugInfo(fd, parsedDebugInfo) != SUCCESS) {
+        AUDIO_WARNING_LOG("Print loopback debug info failed: output failed, key:%{public}" PRIuPTR, loopbackKey);
+        return ERR_OPERATION_FAILED;
     }
-    return true;
+    return SUCCESS;
 }
 
-bool AudioDebugManagerPrivate::PrintAllAudioLoopbacksDebugInfo(int32_t fd) const
+int32_t AudioDebugManagerPrivate::PrintAllAudioLoopbacksDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> loopbackKeys;
     {
@@ -546,14 +495,13 @@ bool AudioDebugManagerPrivate::PrintAllAudioLoopbacksDebugInfo(int32_t fd) const
             loopbackKeys.insert(item.first);
         }
     }
-    AUDIO_INFO_LOG("Show all loopback debug info, count:%{public}zu, fd:%{public}d", loopbackKeys.size(), fd);
+    AUDIO_INFO_LOG("Print all loopback debug info, count:%{public}zu, fd:%{public}d", loopbackKeys.size(), fd);
 
-    bool ret = true;
+    int32_t ret = SUCCESS;
     for (const auto key : loopbackKeys) {
-        auto *audioLoopback = const_cast<AudioLoopback *>(reinterpret_cast<const AudioLoopback *>(key));
-        if (!PrintAudioLoopbackDebugInfo(audioLoopback, fd)) {
-            AUDIO_WARNING_LOG("Show loopback debug info failed in batch, key:%{public}" PRIuPTR, key);
-            ret = false;
+        if (PrintAudioLoopbackDebugInfo(key, fd) != SUCCESS) {
+            AUDIO_WARNING_LOG("Print loopback debug info failed in batch, key:%{public}" PRIuPTR, key);
+            ret = ERR_OPERATION_FAILED;
         }
     }
     return ret;

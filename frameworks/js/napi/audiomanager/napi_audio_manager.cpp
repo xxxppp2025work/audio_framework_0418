@@ -1748,7 +1748,7 @@ napi_value NapiAudioManager::ShowAppInfo(napi_env env, napi_callback_info info)
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    if (!AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(fd)) {
+    if (!AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "ShowAppInfo failed", NAPI_ERR_SYSTEM);
     }
     return NapiParamUtils::GetUndefinedValue(env);
@@ -1777,7 +1777,7 @@ napi_value NapiAudioManager::ShowRendererInfo(napi_env env, napi_callback_info i
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    if (!AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(napiRenderer->audioRenderer_.get(), fd)) {
+    if (!AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(reinterpret_cast<uintptr_t>(napiRenderer->audioRenderer_.get()), fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "ShowRendererInfo failed", NAPI_ERR_SYSTEM);
     }
     return NapiParamUtils::GetUndefinedValue(env);
@@ -1806,7 +1806,7 @@ napi_value NapiAudioManager::ShowCapturerInfo(napi_env env, napi_callback_info i
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    if (!AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(napiCapturer->audioCapturer_.get(), fd)) {
+    if (!AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(reinterpret_cast<uintptr_t>(napiCapturer->audioCapturer_.get()), fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "ShowCapturerInfo failed", NAPI_ERR_SYSTEM);
     }
     return NapiParamUtils::GetUndefinedValue(env);
@@ -1835,7 +1835,7 @@ napi_value NapiAudioManager::ShowLoopbackInfo(napi_env env, napi_callback_info i
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    if (!AudioDebugManager::GetInstance().PrintAudioLoopbackDebugInfo(napiLoopback->loopback_.get(), fd)) {
+    if (!AudioDebugManager::GetInstance().PrintAudioLoopbackDebugInfo(reinterpret_cast<uintptr_t>(napiLoopback->loopback_.get()), fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "ShowLoopbackInfo failed", NAPI_ERR_SYSTEM);
     }
     return NapiParamUtils::GetUndefinedValue(env);
