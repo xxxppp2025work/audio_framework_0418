@@ -38,8 +38,8 @@ public:
     void SetVolumeSync(double volume);
     double GetVolume();
     bool EnableSync(bool enable);
-    std::vector<AudioDevicePair> getSupportedDevicePairs();
-    AudioDevicePairOrNull getPreferredDevicePair();
+    array<AudioDevicePair> GetSupportedDevicePairs();
+    AudioDevicePairOrNull GetPreferredDevicePair();
     bool SetReverbPreset(AudioLoopbackReverbPreset preset);
     AudioLoopbackReverbPreset GetReverbPreset();
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset);

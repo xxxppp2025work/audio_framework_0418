@@ -122,11 +122,11 @@ void AudioLoopbackImpl::SetVolumeSync(double volume)
     }
 }
 
-std::vector<AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
+taihe::array<AudioDevicePair> AudioLoopbackImpl::GetSupportedDevicePairs()
 {
-    AUDIO_INFO_LOG("getSupportedDevicePairs called");
+    AUDIO_INFO_LOG("GetSupportedDevicePairs called");
     std::vector<AudioDevicePair> result;
-    CHECK_AND_RETURN_RET_LOG(loopback_ != nullptr, result, "loopback_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(loopback_ != nullptr, array<AudioDevicePair>(result), "loopback_ is nullptr");
 
     std::vector<OHOS::AudioStandard::AudioDevicePair> nativePairs = loopback_->GetSupportedDevicePairs();
     result.reserve(nativePairs.size());
@@ -137,12 +137,12 @@ std::vector<AudioDevicePair> AudioLoopbackImpl::getSupportedDevicePairs()
         }
         result.emplace_back(ConvertNativeDevicePair(nativePair));
     }
-    return result;
+    return array<AudioDevicePair>(result);
 }
 
-AudioDevicePairOrNull AudioLoopbackImpl::getPreferredDevicePair()
+AudioDevicePairOrNull AudioLoopbackImpl::GetPreferredDevicePair()
 {
-    AUDIO_INFO_LOG("getPreferredDevicePair called");
+    AUDIO_INFO_LOG("GetPreferredDevicePair called");
     OHOS::AudioStandard::AudioDevicePair nativePair;
     if (loopback_ == nullptr) {
         AUDIO_WARNING_LOG("loopback_ is nullptr");
