@@ -215,3 +215,108 @@ ohos_fuzztest("audio_debug_manager_fuzzer") {
     defines += [ "TEST_COVERAGE" ]
   }
 }
+
+ohos_fuzztest("audio_renderer_debug_fuzzer") {
+  module_out_path = module_output_path
+  fuzz_config_file = "fuzzer"
+
+  include_dirs = [
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../interfaces/inner_api/native/audiorenderer/include",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  sources = [ "fuzzer/audio_renderer_debug_fuzzer.cpp" ]
+
+  deps = [ "../:audio_debug_manager" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+ohos_fuzztest("audio_capturer_debug_fuzzer") {
+  module_out_path = module_output_path
+  fuzz_config_file = "fuzzer"
+
+  include_dirs = [
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../interfaces/inner_api/native/audiocapturer/include",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  sources = [ "fuzzer/audio_capturer_debug_fuzzer.cpp" ]
+
+  deps = [ "../:audio_debug_manager" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+ohos_fuzztest("audio_loopback_debug_fuzzer") {
+  module_out_path = module_output_path
+  fuzz_config_file = "fuzzer"
+
+  include_dirs = [
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../interfaces/inner_api/native/audioloopback/include",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  sources = [ "fuzzer/audio_loopback_debug_fuzzer.cpp" ]
+
+  deps = [ "../:audio_debug_manager" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
