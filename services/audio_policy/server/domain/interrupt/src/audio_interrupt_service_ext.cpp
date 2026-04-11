@@ -577,7 +577,7 @@ void AudioInterruptService::MirrorInterPhoneInterrupt(AudioInterrupt &audioInter
     }
 }
 
-void AudioInterruptService::IsVoipInerrupt(const AudioInterrupt &audioInterrupt)
+bool AudioInterruptService::IsVoipInterrupt(const AudioInterrupt &audioInterrupt)
 {
     return (audioInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION ||
         audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
@@ -592,11 +592,11 @@ void AudioInterruptService::UpdateInterPhoneStrategy(const AudioInterrupt &curre
     }
 
     if (currentInterrupt.isInterPhone && !incomingInterrupt.isInterPhone &&
-        IsVoipInerrupt(incomingInterrupt)) {
+        IsVoipInterrupt(incomingInterrupt)) {
         focusEntry.actionOn = CURRENT;
         focusEntry.hintType = INTERRUPT_HINT_PAUSE;
     } else if (incomingInterrupt.isInterPhone && !currentInterrupt.isInterPhone &&
-        IsVoipInerrupt(currentInterrupt)) {
+        IsVoipInterrupt(currentInterrupt)) {
         focusEntry.actionOn = INCOMING;
         focusEntry.hintType = INTERRUPT_HINT_PAUSE;
     }
