@@ -232,10 +232,11 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
     sinkInputNodeMap_[sessionId] = node;
     TriggerCallback(UPDATE_SPAN_SIZE, sessionId, static_cast<uint32_t>(nodeInfo.frameLen),
         HPAE_STREAM_CLASS_TYPE_PLAY);
-    
+
 #ifdef ENABLE_HIDUMP_DFX
     OnNotifyDfxNodeAdmin(true, nodeInfo);
 #endif
+    CreateFastNodes(node->GetNodeInfo());
     if (!isConnect || node->GetState() != HPAE_SESSION_RUNNING) {
         AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", sessionId);
         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId,
@@ -243,7 +244,6 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
         return;
     }
 
-    CreateFastNodes(node->GetNodeInfo());
     ConnectInputSession(sessionId);
     NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId,
         ConvertHpaeToRendererState(node->GetState()), node->GetAppUid());
@@ -320,7 +320,6 @@ void HpaeFastRendererManager::StopOutputNode()
         sinkOutputNode_->ResetAll();
         sinkOutputNode_ = nullptr;
     }
-    mixerNode_ = nullptr;
 }
 
 int32_t HpaeFastRendererManager::StartRenderSink()
