@@ -16,10 +16,12 @@
 #ifndef AUDIO_DEBUG_CALLBACK_H
 #define AUDIO_DEBUG_CALLBACK_H
 
-#include "audio_info.h"
-
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioRendererDebugInfo;
+struct AudioCapturerDebugInfo;
+struct AudioLoopbackDebugInfo;
 class AudioRendererDebugCallback {
 public:
     virtual ~AudioRendererDebugCallback() = default;

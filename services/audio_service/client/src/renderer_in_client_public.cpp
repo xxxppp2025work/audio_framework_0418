@@ -792,26 +792,24 @@ float RendererInClientInner::GetSpeed()
 
 int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
 {
-    debugInfo = AudioDebugInfo();
-
     uint32_t sessionId = UINT32_MAX;
     if (GetAudioSessionID(sessionId) != SUCCESS) {
         AUDIO_WARNING_LOG("GetAudioSessionID failed");
     }
 
     AudioStreamParams streamInfo;
-    (void)GetAudioStreamInfo(streamInfo);
+    GetAudioStreamInfo(streamInfo);
 
     AudioRendererInfo rendererInfo;
     GetRendererInfo(rendererInfo);
 
-    auto fillClientDebugInfo = [&debugInfo, &sessionId, &rendererInfo, &streamInfo, this]() {
+    auto FillClientDebugInfo = [&debugInfo, &sessionId, &rendererInfo, &streamInfo, this]() {
         debugInfo.sessionId = sessionId;
         debugInfo.rendererInfo = rendererInfo;
         debugInfo.streamParams = streamInfo;
         debugInfo.speed = GetSpeed();
         debugInfo.pitch = 1.0f; // Audio pitch debug is not implemented currently, keep default value.
-        debugInfo.effectMode = static_cast<AudioEffectMode>(rendererInfo.effectMode);
+        debugInfo.effectMode = GetAudioEffectMode();
     };
 
     int32_t ret = AudioPolicyManager::GetInstance().GetAudioDebugInfo(sessionId, debugInfo);

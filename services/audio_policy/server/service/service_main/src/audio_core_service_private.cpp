@@ -987,7 +987,7 @@ int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
     return SUCCESS;
 }
 
-void AudioCoreService::FillPipeBaseDebugInfo(const std::shared_ptr<AudioPipeInfo> &pipe, AudioDebugInfo &debugInfo)
+int32_t AudioCoreService::GetPipeBaseDebugInfo(const std::shared_ptr<AudioPipeInfo> &pipe, AudioDebugInfo &debugInfo)
 {
     debugInfo.pipeId = pipe->id_;
     debugInfo.paIndex = pipe->paIndex_;
@@ -1005,14 +1005,15 @@ void AudioCoreService::FillPipeBaseDebugInfo(const std::shared_ptr<AudioPipeInfo
     debugInfo.pipeStreamInfo = pipe->audioStreamInfo_;
     debugInfo.networkId = pipe->moduleInfo_.networkId;
     debugInfo.macAddress = pipe->moduleInfo_.macAddress;
+    return SUCCESS;
 }
 
-void AudioCoreService::FillStreamDebugInfo(uint32_t sessionId, const std::shared_ptr<AudioPipeInfo> &pipe,
+int32_t AudioCoreService::GetStreamDebugInfo(uint32_t sessionId, const std::shared_ptr<AudioPipeInfo> &pipe,
     AudioDebugInfo &debugInfo)
 {
     auto streamIter = pipe->streamDescMap_.find(sessionId);
     if (streamIter == pipe->streamDescMap_.end() || streamIter->second == nullptr) {
-        return;
+        return SUCCESS;
     }
     debugInfo.streamDesc = *streamIter->second;
     debugInfo.pipeStreamInfo = streamIter->second->streamInfo_;
@@ -1024,28 +1025,30 @@ void AudioCoreService::FillStreamDebugInfo(uint32_t sessionId, const std::shared
     debugInfo.rendererInfo = streamIter->second->rendererInfo_;
     debugInfo.capturerInfo = streamIter->second->capturerInfo_;
     debugInfo.mainDeviceType = streamIter->second->GetMainNewDeviceType();
+    return SUCCESS;
 }
 
-void AudioCoreService::FillVolumeDebugInfo(AudioDebugInfo &debugInfo)
+int32_t AudioCoreService::GetVolumeDebugInfo(AudioDebugInfo &debugInfo)
 {
     if (debugInfo.pipeRole != PIPE_ROLE_OUTPUT) {
-        return;
+        return SUCCESS;
     }
     if (debugInfo.volumeType == STREAM_DEFAULT) {
         debugInfo.volumeType = static_cast<AudioStreamType>(
             VolumeUtils::GetVolumeTypeFromStreamUsage(debugInfo.rendererInfo.streamUsage));
     }
     AudioVolume *audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_NULL_POINTER, "audioVolume is nullptr");
 
     VolumeValues volumeValues = {};
     debugInfo.volume = audioVolume->GetVolume(debugInfo.sessionId,
         static_cast<int32_t>(debugInfo.volumeType), debugInfo.pipeClassName, &volumeValues);
     debugInfo.streamVolume = volumeValues.volumeStream;
     debugInfo.systemVolume = volumeValues.volumeSystem;
+    return SUCCESS;
 }
 
-int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioDebugInfo &audioDebugInfo)
+int32_t AudioCoreService::GetAudioDebugInfoBySessionId(uint32_t sessionId, AudioDebugInfo &audioDebugInfo)
 {
     AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
     const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
@@ -1054,9 +1057,12 @@ int32_t AudioCoreService::GetPipeDebugInfoBySessionId(uint32_t sessionId, AudioD
         "cannot find pipe by sessionId:%{public}u", sessionId);
 
     audioDebugInfo.sessionId = sessionId;
-    FillPipeBaseDebugInfo(pipe, audioDebugInfo);
-    FillStreamDebugInfo(sessionId, pipe, audioDebugInfo);
-    FillVolumeDebugInfo(audioDebugInfo);
+    int32_t ret = GetPipeBaseDebugInfo(pipe, audioDebugInfo);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    ret = GetStreamDebugInfo(sessionId, pipe, audioDebugInfo);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    ret = GetVolumeDebugInfo(audioDebugInfo);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     return SUCCESS;
 }
 
