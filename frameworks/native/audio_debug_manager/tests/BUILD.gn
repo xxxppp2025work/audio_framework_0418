@@ -20,7 +20,7 @@ module_output_path = "audio_framework/audio_framework_route/audio_debug_manager"
 config("audio_debug_manager_unit_test_config") {
   visibility = [ ":*" ]
   include_dirs = [
-    "../../../../interfaces/inner_api/native/audiodebugmanager/include",
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../../interfaces/inner_api/native/audiocapturer/include",
     "../../../../interfaces/inner_api/native/audioloopback/include",
@@ -28,7 +28,7 @@ config("audio_debug_manager_unit_test_config") {
 }
 
 _audio_debug_monitor_include_dirs = [
-  "../../../../interfaces/inner_api/native/audiodebugmanager/include",
+  "../../../../interfaces/inner_api/native/audio_debug_manager/include",
   "audioDebugMonitor/inc",
   "../../../../interfaces/inner_api/native/audiocapturer/include",
   "../../../../interfaces/inner_api/native/audiorenderer/include",
@@ -50,7 +50,7 @@ _audio_debug_monitor_external_deps = [
   "ipc:ipc_single",
 ]
 
-ohos_unittest("audioDebugManagerUnitTest") {
+ohos_unittest("audio_debug_manager_unit_test") {
   testonly = true
   module_out_path = module_output_path
 
@@ -180,7 +180,7 @@ ohos_fuzztest("audio_debug_manager_fuzzer") {
   fuzz_config_file = "fuzzer"
 
   include_dirs = [
-    "../../../../interfaces/inner_api/native/audiodebugmanager/include",
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../interfaces/inner_api/native/audiocapturer/include",
     "../../../../interfaces/inner_api/native/audioloopback/include",
