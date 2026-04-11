@@ -179,7 +179,7 @@ public:
 
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
 
-    virtual void UpdateUnderrunInfo(UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal) override {}
+    void UpdateUnderrunInfo(UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal) override {}
 
     virtual int32_t ResetStaticPlayPosition() override { return SUCCESS; }
 
