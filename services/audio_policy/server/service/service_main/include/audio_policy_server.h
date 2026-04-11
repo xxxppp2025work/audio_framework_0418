@@ -888,7 +888,7 @@ private:
     void ArgInfoDump(std::string &dumpString, std::queue<std::u16string> &argQue);
     void InfoDumpHelp(std::string &dumpString);
 
-    bool IsDeviceSupportLoopback(std::shared_ptr<AudioDevicedescriptor> device);
+    bool IsDeviceSupportLoopback(std::shared_ptr<AudioDeviceDescriptor> device);
 
     int32_t SetRingerModeInner(AudioRingerMode ringMode);
     void AddSystemAbilityListeners();
