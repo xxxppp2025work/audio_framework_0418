@@ -895,12 +895,12 @@ bool HandleDebugCommand(const vector<string> &tokens)
     const string normalizedType = (type.empty() ? "app" : type);
 
     if (normalizedType == "app") {
-        const bool ret = AudioDebugManager::GetInstance().ShowAppAudioDebugInfo(STDOUT_FILENO);
+        const bool ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(STDOUT_FILENO);
         return ret ? PrintOk("show app debug info success") :
             PrintErr(CmdRetCode::CALL_FAILED, "show app debug info failed");
     }
     if (normalizedType == "loopback") {
-        const bool ret = AudioDebugManager::GetInstance().ShowAllAudioLoopbacksDebugInfo(STDOUT_FILENO);
+        const bool ret = AudioDebugManager::GetInstance().PrintAllAudioLoopbacksDebugInfo(STDOUT_FILENO);
         return ret ? PrintOk("show loopback debug info success") :
             PrintErr(CmdRetCode::CALL_FAILED, "show loopback debug info failed");
     }
@@ -910,7 +910,7 @@ bool HandleDebugCommand(const vector<string> &tokens)
 
     if (normalizedType == "renderer") {
         if (id.empty() || id == "all") {
-            const bool ret = AudioDebugManager::GetInstance().ShowAllAudioRenderersDebugInfo(STDOUT_FILENO);
+            const bool ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO);
             return ret ? PrintOk("show all renderer debug info success") :
                 PrintErr(CmdRetCode::CALL_FAILED, "show all renderer debug info failed");
         }
@@ -925,7 +925,7 @@ bool HandleDebugCommand(const vector<string> &tokens)
             return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
         }
 
-        const bool ret = AudioDebugManager::GetInstance().ShowAudioRendererDebugInfo(
+        const bool ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
             itRenderer->second.renderer.get(), STDOUT_FILENO);
         return ret ? PrintOk("show renderer debug info success, sessionId=" + std::to_string(sessionId)) :
             PrintErr(CmdRetCode::CALL_FAILED,
@@ -934,7 +934,7 @@ bool HandleDebugCommand(const vector<string> &tokens)
 
     if (normalizedType == "capturer") {
         if (id.empty() || id == "all") {
-            const bool ret = AudioDebugManager::GetInstance().ShowAllAudioCapturersDebugInfo(STDOUT_FILENO);
+            const bool ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO);
             return ret ? PrintOk("show all capturer debug info success") :
                 PrintErr(CmdRetCode::CALL_FAILED, "show all capturer debug info failed");
         }
@@ -949,7 +949,7 @@ bool HandleDebugCommand(const vector<string> &tokens)
             return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
         }
 
-        const bool ret = AudioDebugManager::GetInstance().ShowAudioCapturerDebugInfo(
+        const bool ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
             itCapturer->second.capturer.get(), STDOUT_FILENO);
         return ret ? PrintOk("show capturer debug info success, sessionId=" + std::to_string(sessionId)) :
             PrintErr(CmdRetCode::CALL_FAILED,

@@ -67,7 +67,7 @@ ohos_shared_library("audio_loopback") {
     "../audiorenderer:audio_renderer",
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
-    "../aduiodebugmanager:audio_debug_manager",
+    "../audiodebugmanager:audio_debug_manager",
   ]
   external_deps = [
     "access_token:libaccesstoken_sdk",

@@ -38,7 +38,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_001, TestSize.Le
 
     EXPECT_FALSE(manager.RegisterAudioRenderer(nullptr, nullptr));
     EXPECT_FALSE(manager.UnregisterAudioRenderer(nullptr));
-    EXPECT_FALSE(manager.ShowAudioRendererDebugInfo(nullptr, -1));
+    EXPECT_FALSE(manager.PrintAudioRendererDebugInfo(nullptr, -1));
 }
 
 /**
@@ -49,7 +49,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_001, TestSize.Le
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_002, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.ShowAllAudioRenderersDebugInfo(-1));
+    EXPECT_TRUE(manager.PrintAllAudioRenderersDebugInfo(-1));
 }
 
 /**
@@ -60,7 +60,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_002, TestSize.Le
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_003, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.ShowAllAudioRenderersDebugInfo(-2));
+    EXPECT_TRUE(manager.PrintAllAudioRenderersDebugInfo(-2));
 }
 } // namespace AudioStandard
 } // namespace OHOS
