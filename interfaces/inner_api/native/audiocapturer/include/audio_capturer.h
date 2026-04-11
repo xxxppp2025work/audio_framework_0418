@@ -882,6 +882,12 @@ public:
 
     virtual FastStatus GetFastStatus() { return FASTSTATUS_NORMAL; };
 
+    virtual int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
+    {
+        (void)debugInfo;
+        return 0;
+    }
+
     virtual int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) = 0;
 
     virtual int32_t SetInterruptStrategy(InterruptStrategy strategy) = 0;
