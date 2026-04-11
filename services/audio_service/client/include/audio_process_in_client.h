@@ -181,6 +181,8 @@ public:
 
     virtual int32_t ResetStaticPlayPosition() = 0; // Only can be used in static mode.
 
+    virtual int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) = 0;
+
     virtual void CheckInnerCapVoIP() = 0;
 };
 } // namespace AudioStandard

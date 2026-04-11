@@ -188,6 +188,8 @@ public:
 
     int32_t ResetStaticPlayPosition() override;
 
+    int32_t UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal) override;
+
     void CheckInnerCapVoIP() override;
 
     static const sptr<IStandardAudioService> GetAudioServerProxy();
@@ -2018,6 +2020,12 @@ int32_t AudioProcessInClientInner::ResetStaticPlayPosition()
 
     ExitStandByIfNeed();
     return processProxy_->ResetStaticPlayPosition();
+}
+
+int32_t AudioProcessInClientInner::UpdateUnderrunInfo(uint32_t underrunInfoKey, int32_t underrunInfoVal)
+{
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_OPERATION_FAILED, "processProxy_ is nullptr");
+    return processProxy_->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
 }
 } // namespace AudioStandard
 } // namespace OHOS

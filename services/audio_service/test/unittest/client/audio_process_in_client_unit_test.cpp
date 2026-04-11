@@ -70,7 +70,7 @@ public:
     MOCK_METHOD(int32_t, SetLoopTimes, (int64_t bufferLoopTimes), (override));
     MOCK_METHOD(int32_t, SetStaticRenderRate, (uint32_t renderRate), (override));
     MOCK_METHOD(int32_t, ResetStaticPlayPosition, (), (override));
-    MOCK_METHOD(int32_t, UpdateUnderrunInfo, (UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal), (override));
+    MOCK_METHOD(int32_t, UpdateUnderrunInfo, (uint32_t underrunInfoKey, int32_t underrunInfoVal), (override));
 };
 
 class AudioProcessInClientUnitTest : public testing::Test {
@@ -2722,7 +2722,7 @@ HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_001, TestSize.Level1)
     EXPECT_CALL(*mockProcessProxy, UpdateUnderrunInfo(testing::_, testing::_)).Times(1).WillOnce(Return(0));
 
     // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
-    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
     int32_t underrunInfoVal = 1; // true
     int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
     EXPECT_EQ(ret, SUCCESS);
@@ -2751,7 +2751,7 @@ HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_002, TestSize.Level1)
     EXPECT_CALL(*mockProcessProxy, UpdateUnderrunInfo(testing::_, testing::_)).Times(1).WillOnce(Return(0));
 
     // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISUSEARK
-    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISUSEARK;
     int32_t underrunInfoVal = 1; // true
     int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
     EXPECT_EQ(ret, SUCCESS);
@@ -2776,7 +2776,7 @@ HWTEST(AudioProcessInClientUnitTest, UpdateUnderrunInfo_003, TestSize.Level1)
     ptrAudioProcessInClientInner->processProxy_ = nullptr;
 
     // Call UpdateUnderrunInfo with UNDERRUN_TYPE_ISTIMEOUT
-    UnderrunInfoType underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
+    uint32_t underrunInfoKey = UNDERRUN_TYPE_ISTIMEOUT;
     int32_t underrunInfoVal = 1; // true
     int32_t ret = ptrAudioProcessInClientInner->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
