@@ -31,21 +31,21 @@ typedef struct OH_AudioSuiteEngineStruct OH_AudioSuiteEngine;
 
 OH_AudioCommon_Result OH_AudioManager_GetAudioDebugManager(OH_AudioDebugManager **debugManager);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowAppInfo(OH_AudioDebugManager *debugManager, int32_t fd);
+OH_AudioCommon_Result OH_AudioDebugManager_PrintAppInfo(OH_AudioDebugManager *debugManager, int32_t fd);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowRendererInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintRendererInfo(
     OH_AudioDebugManager *debugManager, OH_AudioRenderer *renderer, int32_t fd);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowCapturerInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintCapturerInfo(
     OH_AudioDebugManager *debugManager, OH_AudioCapturer *capturer, int32_t fd);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowLoopbackInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintLoopbackInfo(
     OH_AudioDebugManager *debugManager, OH_AudioLoopback *loopback, int32_t fd);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowSessionInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintSessionInfo(
     OH_AudioDebugManager *debugManager, OH_AudioSession *session, int32_t fd);
 
-OH_AudioCommon_Result OH_AudioDebugManager_ShowSuiteInfo(
+OH_AudioCommon_Result OH_AudioDebugManager_PrintSuiteInfo(
     OH_AudioDebugManager *debugManager, OH_AudioSuiteEngine *audioSuiteEngine, int32_t fd);
 
 #ifdef __cplusplus

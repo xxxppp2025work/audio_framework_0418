@@ -290,16 +290,6 @@
             },
             {
               "type": "none",
-              "name": "//foundation/multimedia/audio_framework/frameworks/native/aduiodebugmanager:audio_debug_manager",
-              "header": {
-                "header_files": [
-                  "audio_debug_manager.h"
-                ],
-                "header_base": "//foundation/multimedia/audio_framework/interfaces/inner_api/native/audiodebugmanager/include"
-              }
-            },
-            {
-              "type": "none",
               "name": "//foundation/multimedia/audio_framework/frameworks/native/toneplayer:audio_toneplayer",
               "header": {
                 "header_files": [

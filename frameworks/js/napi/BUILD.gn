@@ -112,7 +112,7 @@ ohos_shared_library("audio") {
     "../../../services/audio_service:audio_stream_client",
     "../../native/audiocapturer:audio_capturer",
     "../../native/audiorenderer:audio_renderer",
-    "../../native/aduiodebugmanager:audio_debug_manager",
+    "../../native/audiodebugmanager:audio_debug_manager",
     "../../native/audioloopback:audio_loopback",
     "../../native/audioutils:audio_utils",
   ]
