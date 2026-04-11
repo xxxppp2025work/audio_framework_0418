@@ -563,5 +563,46 @@ void AudioInterruptService::HandleMuteSessionBehavior(const AudioInterrupt &audi
         SetNonInterruptMute(audioInterrupt.streamId, muteFlag);
     }
 }
+
+void AudioInterruptService::MirrorInterPhoneInterrupt(AudioInterrupt &audioInterrupt)
+{
+    if (audioInterrupt.streamUsage == STREAM_USAGE_INTERPHONE) {
+        audioInterrupt.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+        audioInterrupt.isInterPhone = true;
+        AUDIO_INFO_LOG("Is Stream InterPhone Interrupt");
+    } else if (audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_INTERPHONE) {
+        audioInterrupt.audioFocusType.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+        audioInterrupt.isInterPhone = true;
+        AUDIO_INFO_LOG("Is Capturer InterPhone Interrupt");
+    }
+}
+
+void AudioInterruptService::IsVoipInerrupt(const AudioInterrupt &audioInterrupt)
+{
+    return (audioInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION ||
+        audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
+
+}
+
+void AudioInterruptService::UpdateInterPhoneStrategy(const AudioInterrupt &currentInterrupt,
+    const AudioInterrupt &incomingInterrupt, AudioFocusEntry &focusEntry)
+{
+    if (!currentInterrupt.isInterPhone && !incomingInterrupt.isInterPhone) {
+        return;
+    }
+
+    if (currentInterrupt.isInterPhone && !incomingInterrupt.isInterPhone &&
+        IsVoipInerrupt(incomingInterrupt)) {
+        focusEntry.actionOn = CURRENT;
+        focusEntry.hintType = INTERRUPT_HINT_PAUSE;
+    } else if (incomingInterrupt.isInterPhone && !currentInterrupt.isInterPhone &&
+        IsVoipInerrupt(currentInterrupt)) {
+        focusEntry.actionOn = INCOMING;
+        focusEntry.hintType = INTERRUPT_HINT_PAUSE;
+    }
+
+    AUDIO_INFO_LOG("currentStreamId:%{public}u, incomingStreamId:%{public}u, action:%{public}u",
+        currentInterrupt.streamId, incomingInterrupt.streamId, focusEntry.actionOn);
+}
 }
 } // namespace OHOS

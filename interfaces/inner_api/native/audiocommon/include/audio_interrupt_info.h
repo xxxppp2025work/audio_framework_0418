@@ -313,6 +313,7 @@ public:
     AudioSessionActiveBehaviors behaviorFlags_ {};
     AudioSessionStrategy independentStrategy = { AudioConcurrencyMode::INVALID };
     bool mixWithWakeUp = false;
+    bool isInterPhone = false;
 
     AudioInterrupt() = default;
     AudioInterrupt(StreamUsage streamUsage_, ContentType contentType_, AudioFocusType audioFocusType_,

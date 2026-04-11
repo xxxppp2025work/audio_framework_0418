@@ -399,6 +399,10 @@ private:
         bool &removeFocusInfo, InterruptEventInternal &interruptEvent);
     void ResetInterruptMuteState(const AudioInterrupt &audioInterrupt);
     bool IsActiveInjectFocusExist(const std::list<std::pair<AudioInterrupt, AudioFocuState>> &audioFocusInfoList);
+    void MirrorInterPhoneInterrupt(AudioInterrupt &audioInterrupt);
+    void IsVoipInerrupt(const AudioInterrupt &audioInterrupt);
+    void UpdateInterPhoneStrategy(const AudioInterrupt &currentInterrupt, const AudioInterrupt &incomingInterrupt,
+        AudioFocusEntry &focusEntry);
 
     // interrupt members
     sptr<AudioPolicyServer> policyServer_;
