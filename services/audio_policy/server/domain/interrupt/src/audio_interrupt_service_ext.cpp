@@ -581,7 +581,6 @@ bool AudioInterruptService::IsVoipInterrupt(const AudioInterrupt &audioInterrupt
 {
     return (audioInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION ||
         audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
-
 }
 
 void AudioInterruptService::UpdateInterPhoneStrategy(const AudioInterrupt &currentInterrupt,
