@@ -25,6 +25,8 @@
 
 #include <audio_info.h>
 #include <audio_stream_descriptor.h>
+#include <timestamp.h>
+#include <audio_device_descriptor.h>
 
 namespace OHOS {
 namespace AudioStandard {
@@ -74,8 +76,17 @@ struct AudioCapturerDebugInfo {
     AudioChannel channels = AudioChannel::CHANNEL_UNKNOW;
     AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
     AudioEncodingType encoding = AudioEncodingType::ENCODING_PCM;
+    AudioChannelLayout channelLayout = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
     SourceType sourceType = AudioCapturerInfo {}.sourceType;
     int32_t capturerFlag = AudioCapturerInfo {}.capturerFlags;
+    Timestamp captureTimestamp;
+    uint64_t bufferSize = 0;
+    uint32_t overflowCount = 0;
+    bool muteWhenInterrupted = false;
+    AudioDeviceDescriptor inputDeviceInfo = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
+    AudioPipeRole pipeRole = PIPE_ROLE_INPUT;
+    AudioStreamInfo pipeStreamInfo = AudioStreamInfo(SAMPLE_RATE_8000, AudioEncodingType::ENCODING_PCM,
+        AudioSampleFormat::INVALID_WIDTH, AudioChannel::CHANNEL_UNKNOW, AudioChannelLayout::CH_LAYOUT_UNKNOWN);
 };
 
 struct AudioLoopbackDebugInfo {
@@ -131,6 +142,11 @@ struct AudioDebugInfo {
 
     // debug info about capturer
     AudioCapturerInfo capturerInfo = AudioCapturerInfo {};
+    Timestamp captureTimestamp;
+    uint64_t captureBufferSize = 0;
+    uint32_t captureOverflowCount = 0;
+    bool muteWhenInterrupted = false;
+    AudioDeviceDescriptor inputDeviceInfo = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
 
     // debug info about loopback
     int32_t loopbackStatus = -1;
@@ -193,7 +209,14 @@ struct AudioDebugInfo {
             parcel.WriteInt32(loopbackStatus) &&
             parcel.WriteInt32(loopbackMode) &&
             parcel.WriteInt32(static_cast<int32_t>(loopbackOutputDeviceType)) &&
-            parcel.WriteInt32(static_cast<int32_t>(loopbackInputDeviceType));
+            parcel.WriteInt32(static_cast<int32_t>(loopbackInputDeviceType)) &&
+            parcel.WriteUint32(captureTimestamp.framePosition) &&
+            parcel.WriteInt64(static_cast<int64_t>(captureTimestamp.time.tv_sec)) &&
+            parcel.WriteInt64(static_cast<int64_t>(captureTimestamp.time.tv_nsec)) &&
+            parcel.WriteUint64(captureBufferSize) &&
+            parcel.WriteUint32(captureOverflowCount) &&
+            parcel.WriteBool(muteWhenInterrupted) &&
+            inputDeviceInfo.Marshalling(parcel);
     }
 
     static AudioDebugInfo *Unmarshalling(Parcel &parcel)
@@ -279,6 +302,13 @@ struct AudioDebugInfo {
         info->loopbackMode = parcel.ReadInt32();
         info->loopbackOutputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
         info->loopbackInputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        info->captureTimestamp.framePosition = parcel.ReadUint32();
+        info->captureTimestamp.time.tv_sec = static_cast<time_t>(parcel.ReadInt64());
+        info->captureTimestamp.time.tv_nsec = static_cast<long>(parcel.ReadInt64());
+        info->captureBufferSize = parcel.ReadUint64();
+        info->captureOverflowCount = parcel.ReadUint32();
+        info->muteWhenInterrupted = parcel.ReadBool();
+        info->inputDeviceInfo.UnmarshallingSelf(parcel);
         return info;
     }
 };

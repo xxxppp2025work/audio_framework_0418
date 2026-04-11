@@ -357,6 +357,9 @@ std::string AudioDebugManagerPrivate::ParserAudioCapturerDebugInfo(
     const AudioCapturerDebugInfo &debugInfo)
 {
     std::stringstream ss;
+    const auto &pipeStream = debugInfo.pipeStreamInfo;
+    const auto &timestamp = debugInfo.captureTimestamp;
+    const auto deviceType = debugInfo.inputDeviceInfo.getType();
     ss << "audioCapturer {\n"
        << "  streamInfo: {\n"
        << "    streamId: " << debugInfo.sessionId << ",\n"
@@ -364,8 +367,26 @@ std::string AudioDebugManagerPrivate::ParserAudioCapturerDebugInfo(
        << "    channels: " << AudioChannelToString(debugInfo.channels) << ",\n"
        << "    format: " << AudioSampleFormatToString(debugInfo.format) << ",\n"
        << "    encoding: " << AudioEncodingTypeToString(debugInfo.encoding) << ",\n"
+       << "    channelLayout: " << static_cast<uint64_t>(debugInfo.channelLayout) << ",\n"
        << "    sourceType: " << SourceTypeToString(debugInfo.sourceType) << ",\n"
        << "    capturerFlag: " << debugInfo.capturerFlag << "\n"
+       << "  },\n"
+       << "  captureInfo: {\n"
+       << "    timestamp(frame: " << timestamp.framePosition
+       << ", sec: " << timestamp.time.tv_sec
+       << ", nsec: " << timestamp.time.tv_nsec << "),\n"
+       << "    bufferSize: " << debugInfo.bufferSize << ",\n"
+       << "    overflowCount: " << debugInfo.overflowCount << ",\n"
+       << "    muteWhenInterrupted: " << (debugInfo.muteWhenInterrupted ? "true" : "false") << ",\n"
+       << "    inputDeviceType: " << static_cast<int32_t>(deviceType) << "\n"
+       << "  },\n"
+       << "  pipeInfo: {\n"
+       << "    pipeRole: " << static_cast<int32_t>(debugInfo.pipeRole) << ",\n"
+       << "    pipeStream.samplingRate: " << static_cast<int32_t>(pipeStream.samplingRate) << ",\n"
+       << "    pipeStream.channels: " << static_cast<int32_t>(pipeStream.channels) << ",\n"
+       << "    pipeStream.format: " << static_cast<int32_t>(pipeStream.format) << ",\n"
+       << "    pipeStream.encoding: " << static_cast<int32_t>(pipeStream.encoding) << ",\n"
+       << "    pipeStream.channelLayout: " << static_cast<uint64_t>(pipeStream.channelLayout) << "\n"
        << "  }\n"
        << "}";
     return ss.str();
