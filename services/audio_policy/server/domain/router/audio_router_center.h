@@ -108,7 +108,7 @@ private:
                     capturerConfig.first, capturerConfig.second.c_str());
             }
         }
-    }
+    } 
 
     ~AudioRouterCenter() {}
 
