@@ -28,6 +28,7 @@ ohos_unittest("audio_renderer_unit_test") {
     "../../../../common/include",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../../../services/audio_policy/client/include",
     "../../../../../audio_utils/include",
     "../../../../audioschedule/include",
@@ -81,6 +82,7 @@ ohos_unittest("audio_fast_renderer_unit_test") {
     "../../../../common/include",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../../../services/audio_policy/client/include",
     "../../../../audioschedule/include",
   ]
@@ -132,6 +134,7 @@ ohos_unittest("renderer_capture_interrupt_unit_test") {
     "../../../../common/include",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../../../services/audio_policy/client/include",
     "../../../../audioschedule/include",
   ]
@@ -181,6 +184,7 @@ ohos_unittest("capture_renderer_interrupt_unit_test") {
     "../../../../common/include",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../../../services/audio_policy/client/include",
     "../../../../audioschedule/include",
   ]
@@ -220,6 +224,7 @@ ohos_unittest("audio_renderer_proxy_obj_unit_test") {
     "../../../../audiorenderer/include",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../../../interfaces/inner_api/native/audiomanager/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../audiopolicy/include",
     "../../../../audioutils/include",
     "../../../../audiostream/include",
@@ -265,6 +270,7 @@ ohos_unittest("renderer_in_client_unit_test") {
     "../../../../common/include",
     "../../../../../../frameworks/native/audioutils/include/",
     "../../../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../../../interfaces/inner_api/native/audio_debug_manager/include",
     "../../../../../../services/audio_policy/client/include",
     "../../../../../../services/audio_service/common/include/",
     "../../../../../audio_utils/include",
