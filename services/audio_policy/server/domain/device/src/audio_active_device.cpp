@@ -46,6 +46,39 @@ namespace AudioStandard {
 
 static const int32_t MEDIA_SERVICE_UID = 1013;
 
+static std::shared_ptr<AudioDeviceDescriptor> FindSameDeviceInVector(
+    const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
+{
+    if (desc == nullptr) {
+        return nullptr;
+    }
+    for (const auto &it : descs) {
+        if (it != nullptr && it->IsSameDeviceDescPtr(desc)) {
+            return it;
+        }
+    }
+    return nullptr;
+}
+
+static void MarkSameDeviceRunningInDescs(const std::shared_ptr<AudioDeviceDescriptor> &runningDevice,
+    const std::vector<std::shared_ptr<AudioStreamDescriptor>> &descs)
+{
+    if (runningDevice == nullptr) {
+        return;
+    }
+    for (const auto &desc : descs) {
+        if (desc == nullptr) {
+            continue;
+        }
+        for (const auto &device : desc->newDeviceDescs_) {
+            if (device != nullptr && device->IsSameDeviceDescPtr(runningDevice)) {
+                device->hasStreamRunning_ = true;
+            }
+        }
+    }
+}
+
 bool AudioActiveDevice::GetActiveA2dpDeviceStreamInfo(DeviceType deviceType, AudioStreamInfo &streamInfo)
 {
     if (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
@@ -386,19 +419,28 @@ void AudioActiveDevice::UpdateVolumeTypeDeviceMap(std::shared_ptr<AudioStreamDes
     CHECK_AND_RETURN_LOG(desc->newDeviceDescs_.front() != nullptr, "Devicedesc is null");
 
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamUsage(desc->rendererInfo_.streamUsage);
-    CHECK_AND_RETURN(!IsDeviceInVector(desc->newDeviceDescs_.front(), volumeTypeDeviceMap_[volumeType]));
+    auto device = desc->newDeviceDescs_.front();
+    auto sameDevice = FindSameDeviceInVector(device, volumeTypeDeviceMap_[volumeType]);
+    if (sameDevice != nullptr) {
+        sameDevice->hasStreamRunning_ = sameDevice->hasStreamRunning_ || device->hasStreamRunning_;
+        return;
+    }
 
-    volumeTypeDeviceMap_[volumeType].push_back(desc->newDeviceDescs_.front());
+    volumeTypeDeviceMap_[volumeType].push_back(device);
 }
 
 void AudioActiveDevice::UpdateStreamUsageDeviceMap(std::shared_ptr<AudioStreamDescriptor> desc)
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "desc is null");
     CHECK_AND_RETURN_LOG(desc->newDeviceDescs_.front() != nullptr, "Devicedesc is null");
-    CHECK_AND_RETURN(!IsDeviceInVector(desc->newDeviceDescs_.front(),
-        streamUsageDeviceMap_[desc->rendererInfo_.streamUsage]));
+    auto device = desc->newDeviceDescs_.front();
+    auto sameDevice = FindSameDeviceInVector(device, streamUsageDeviceMap_[desc->rendererInfo_.streamUsage]);
+    if (sameDevice != nullptr) {
+        sameDevice->hasStreamRunning_ = sameDevice->hasStreamRunning_ || device->hasStreamRunning_;
+        return;
+    }
 
-    streamUsageDeviceMap_[desc->rendererInfo_.streamUsage].push_back(desc->newDeviceDescs_.front());
+    streamUsageDeviceMap_[desc->rendererInfo_.streamUsage].push_back(device);
 }
 
 void AudioActiveDevice::UpdateStreamDeviceMap(std::string source)
@@ -411,6 +453,19 @@ void AudioActiveDevice::UpdateStreamDeviceMap(std::string source)
     volumeTypeDeviceMap_.clear();
     streamUsageDeviceMap_.clear();
     std::string logStr = "";
+    for (const auto &desc : descs) {
+        CHECK_AND_CONTINUE(desc != nullptr);
+        for (const auto &device : desc->newDeviceDescs_) {
+            CHECK_AND_CONTINUE(device != nullptr);
+            device->hasStreamRunning_ = false;
+        }
+    }
+    for (const auto &desc : descs) {
+        CHECK_AND_CONTINUE(desc != nullptr && desc->IsRunning());
+        for (const auto &device : desc->newDeviceDescs_) {
+            MarkSameDeviceRunningInDescs(device, descs);
+        }
+    }
     for (auto &desc : descs) {
         CHECK_AND_CONTINUE(desc != nullptr);
         AUDIO_INFO_LOG("session: %{public}d, calleruid: %{public}d, appuid: %{public}d " \
@@ -421,7 +476,12 @@ void AudioActiveDevice::UpdateStreamDeviceMap(std::string source)
         UpdateStreamUsageDeviceMap(desc);
 
         for (const auto &device : desc->newDeviceDescs_) {
-            CHECK_AND_CONTINUE(!IsDeviceInVector(device, activeOutputDevices_));
+            auto sameDevice = FindSameDeviceInVector(device, activeOutputDevices_);
+            if (sameDevice != nullptr) {
+                sameDevice->hasStreamRunning_ = sameDevice->hasStreamRunning_ || device->hasStreamRunning_;
+                continue;
+            }
+            CHECK_AND_CONTINUE(device != nullptr);
             activeOutputDevices_.push_back(device);
         }
     }
@@ -463,6 +523,9 @@ void AudioActiveDevice::SortDevicesByPriority(std::vector<std::shared_ptr<AudioD
                                                   const std::shared_ptr<AudioDeviceDescriptor> &b) {
         if (!a || !b) {
             return a < b;
+        }
+        if (a->hasStreamRunning_ != b->hasStreamRunning_) {
+            return a->hasStreamRunning_;
         }
         return audioDeviceManager_.GetDevicePriority(a) < audioDeviceManager_.GetDevicePriority(b);
     });

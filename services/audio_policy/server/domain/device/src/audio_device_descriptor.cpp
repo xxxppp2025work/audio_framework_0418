@@ -290,6 +290,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     modemCallSupported_ = deviceDescriptor.modemCallSupported_;
     highQualityRecordingSupported_ = deviceDescriptor.highQualityRecordingSupported_;
     dmDeviceInfo_ = deviceDescriptor.dmDeviceInfo_;
+    hasStreamRunning_ = deviceDescriptor.hasStreamRunning_;
     volumeBehavior_ = deviceDescriptor.volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor.GetDeviceSupportMmap();
     glassesWearCount_ = deviceDescriptor.glassesWearCount_;
@@ -333,6 +334,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     modemCallSupported_ = deviceDescriptor->modemCallSupported_;
     highQualityRecordingSupported_ = deviceDescriptor->highQualityRecordingSupported_;
     dmDeviceInfo_ = deviceDescriptor->dmDeviceInfo_;
+    hasStreamRunning_ = deviceDescriptor->hasStreamRunning_;
     volumeBehavior_ = deviceDescriptor->volumeBehavior_;
     deviceSupportMmap_ = deviceDescriptor->GetDeviceSupportMmap();
     glassesWearCount_ = deviceDescriptor->glassesWearCount_;
