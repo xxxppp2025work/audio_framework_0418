@@ -21,6 +21,9 @@
 namespace OHOS {
 namespace AudioStandard {
 
+struct AudioLoopbackDebugInfo;
+class AudioLoopbackDebugCallback;
+
 
 class AudioLoopbackCallback {
 public:

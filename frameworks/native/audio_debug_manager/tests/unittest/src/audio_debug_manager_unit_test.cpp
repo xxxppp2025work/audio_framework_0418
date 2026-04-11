@@ -16,6 +16,7 @@
 #include "gtest/gtest.h"
 
 #include "audio_debug_manager.h"
+#include "audio_debug_info.h"
 
 using namespace testing::ext;
 
