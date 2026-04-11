@@ -62,19 +62,19 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
             (void)manager.PrintAllAudioLoopbacksDebugInfo(-1);
             break;
         case 4:
-            (void)manager.RegisterAudioRenderer(nullptr, nullptr);
-            (void)manager.UnregisterAudioRenderer(nullptr);
-            (void)manager.PrintAudioRendererDebugInfo(nullptr, -1);
+            (void)manager.RegisterAudioRenderer(0, nullptr);
+            (void)manager.UnregisterAudioRenderer(0);
+            (void)manager.PrintAudioRendererDebugInfo(0, -1);
             break;
         case 5:
-            (void)manager.RegisterAudioCapturer(nullptr, nullptr);
-            (void)manager.UnregisterAudioCapturer(nullptr);
-            (void)manager.PrintAudioCapturerDebugInfo(nullptr, -1);
+            (void)manager.RegisterAudioCapturer(0, nullptr);
+            (void)manager.UnregisterAudioCapturer(0);
+            (void)manager.PrintAudioCapturerDebugInfo(0, -1);
             break;
         case 6:
-            (void)manager.RegisterAudioLoopback(nullptr, nullptr);
-            (void)manager.UnregisterAudioLoopback(nullptr);
-            (void)manager.PrintAudioLoopbackDebugInfo(nullptr, -1);
+            (void)manager.RegisterAudioLoopback(0, nullptr);
+            (void)manager.UnregisterAudioLoopback(0);
+            (void)manager.PrintAudioLoopbackDebugInfo(0, -1);
             break;
         default:
             (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[0]));

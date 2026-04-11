@@ -98,7 +98,8 @@ static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapture
     if (debugCallback == nullptr) {
         return;
     }
-    (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(reinterpret_cast<uintptr_t>(audioCapturer.get()), debugCallback);
+    (void)AudioDebugManager::GetInstance().RegisterAudioCapturer(
+        reinterpret_cast<uintptr_t>(audioCapturer.get()), debugCallback);
 }
 
 AudioCapturer::~AudioCapturer() = default;

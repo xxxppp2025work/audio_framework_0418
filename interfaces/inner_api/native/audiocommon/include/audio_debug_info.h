@@ -80,8 +80,8 @@ struct AudioCapturerDebugInfo {
 
 struct AudioLoopbackDebugInfo {
     uint32_t sessionId = 0;
-    int32_t status = -1;
-    int32_t mode = -1;
+    AudioLoopbackStatus status = LOOPBACK_UNAVAILABLE_DEVICE;
+    AudioLoopbackMode mode = LOOPBACK_HARDWARE;
     DeviceType outputDeviceType = DEVICE_TYPE_NONE;
     DeviceType inputDeviceType = DEVICE_TYPE_NONE;
 };

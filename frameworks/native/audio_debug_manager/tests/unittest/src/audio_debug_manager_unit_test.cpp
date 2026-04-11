@@ -67,25 +67,25 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_001, TestSize.Leve
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_002, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.PrintAppAudioDebugInfo(-1));
+    EXPECT_EQ(manager.PrintAppAudioDebugInfo(-1), SUCCESS);
 }
 
 /**
  * @tc.name  : AudioDebugManagerUnitTest_003
  * @tc.number: AudioDebugManagerUnitTest_003
- * @tc.desc  : Verify null capturer/loopback are rejected.
+ * @tc.desc  : Verify invalid key (0) for capturer/loopback is rejected.
  */
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
 
-    EXPECT_FALSE(manager.RegisterAudioCapturer(nullptr, nullptr));
-    EXPECT_FALSE(manager.UnregisterAudioCapturer(nullptr));
-    EXPECT_FALSE(manager.PrintAudioCapturerDebugInfo(nullptr, -1));
+    EXPECT_NE(manager.RegisterAudioCapturer(0, nullptr), SUCCESS);
+    EXPECT_NE(manager.UnregisterAudioCapturer(0), SUCCESS);
+    EXPECT_NE(manager.PrintAudioCapturerDebugInfo(0, -1), SUCCESS);
 
-    EXPECT_FALSE(manager.RegisterAudioLoopback(nullptr, nullptr));
-    EXPECT_FALSE(manager.UnregisterAudioLoopback(nullptr));
-    EXPECT_FALSE(manager.PrintAudioLoopbackDebugInfo(nullptr, -1));
+    EXPECT_NE(manager.RegisterAudioLoopback(0, nullptr), SUCCESS);
+    EXPECT_NE(manager.UnregisterAudioLoopback(0), SUCCESS);
+    EXPECT_NE(manager.PrintAudioLoopbackDebugInfo(0, -1), SUCCESS);
 }
 
 /**
@@ -96,30 +96,30 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Leve
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_004, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.PrintAllAudioCapturersDebugInfo(-1));
-    EXPECT_TRUE(manager.PrintAllAudioLoopbacksDebugInfo(-1));
+    EXPECT_EQ(manager.PrintAllAudioCapturersDebugInfo(-1), SUCCESS);
+    EXPECT_EQ(manager.PrintAllAudioLoopbacksDebugInfo(-1), SUCCESS);
 }
 
 /**
  * @tc.name  : AudioDebugManagerUnitTest_005
  * @tc.number: AudioDebugManagerUnitTest_005
- * @tc.desc  : Verify non-null capturer/loopback register-unregister path is callable.
+ * @tc.desc  : Verify non-zero capturer/loopback register-unregister path is callable.
  */
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    auto *capturer = reinterpret_cast<const AudioCapturer *>(static_cast<uintptr_t>(0x1000));
-    auto *loopback = reinterpret_cast<const AudioLoopback *>(static_cast<uintptr_t>(0x2000));
+    uintptr_t capturerKey = 0x1000;
+    uintptr_t loopbackKey = 0x2000;
     auto capturerCallback = std::make_shared<AudioCapturerDebugCallbackMock>();
     auto loopbackCallback = std::make_shared<AudioLoopbackDebugCallbackMock>();
 
-    EXPECT_TRUE(manager.RegisterAudioCapturer(capturer, capturerCallback));
-    EXPECT_TRUE(manager.UnregisterAudioCapturer(capturer));
-    EXPECT_TRUE(manager.RegisterAudioLoopback(loopback, loopbackCallback));
-    EXPECT_TRUE(manager.UnregisterAudioLoopback(loopback));
+    EXPECT_EQ(manager.RegisterAudioCapturer(capturerKey, capturerCallback), SUCCESS);
+    EXPECT_EQ(manager.UnregisterAudioCapturer(capturerKey), SUCCESS);
+    EXPECT_EQ(manager.RegisterAudioLoopback(loopbackKey, loopbackCallback), SUCCESS);
+    EXPECT_EQ(manager.UnregisterAudioLoopback(loopbackKey), SUCCESS);
 
-    EXPECT_TRUE(manager.PrintAllAudioCapturersDebugInfo(-1));
-    EXPECT_TRUE(manager.PrintAllAudioLoopbacksDebugInfo(-1));
+    EXPECT_EQ(manager.PrintAllAudioCapturersDebugInfo(-1), SUCCESS);
+    EXPECT_EQ(manager.PrintAllAudioLoopbacksDebugInfo(-1), SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS
