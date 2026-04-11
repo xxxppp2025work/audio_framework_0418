@@ -30,15 +30,15 @@ public:
 /**
  * @tc.name  : AudioRendererDebugUnitTest_001
  * @tc.number: AudioRendererDebugUnitTest_001
- * @tc.desc  : Verify null renderer is rejected.
+ * @tc.desc  : Verify invalid key (0) for renderer is rejected.
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_001, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
 
-    EXPECT_FALSE(manager.RegisterAudioRenderer(nullptr, nullptr));
-    EXPECT_FALSE(manager.UnregisterAudioRenderer(nullptr));
-    EXPECT_FALSE(manager.PrintAudioRendererDebugInfo(nullptr, -1));
+    EXPECT_NE(manager.RegisterAudioRenderer(0, nullptr), SUCCESS);
+    EXPECT_NE(manager.UnregisterAudioRenderer(0), SUCCESS);
+    EXPECT_NE(manager.PrintAudioRendererDebugInfo(0, -1), SUCCESS);
 }
 
 /**
@@ -49,7 +49,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_001, TestSize.Le
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_002, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.PrintAllAudioRenderersDebugInfo(-1));
+    EXPECT_EQ(manager.PrintAllAudioRenderersDebugInfo(-1), SUCCESS);
 }
 
 /**
@@ -60,7 +60,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_002, TestSize.Le
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_003, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    EXPECT_TRUE(manager.PrintAllAudioRenderersDebugInfo(-2));
+    EXPECT_EQ(manager.PrintAllAudioRenderersDebugInfo(-2), SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS
