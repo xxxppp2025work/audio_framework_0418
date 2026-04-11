@@ -135,6 +135,23 @@ std::string AudioEffectModeToString(AudioEffectMode mode)
         default: return "OTHER(" + std::to_string(static_cast<int32_t>(mode)) + ")";
     }
 }
+
+std::string AudioLoopbackStatusToString(AudioLoopbackStatus status)
+{
+    switch (status) {
+        case LOOPBACK_UNAVAILABLE_DEVICE: return "UNAVAILABLE_DEVICE";
+        case LOOPBACK_AVAILABLE: return "AVAILABLE";
+        default: return "OTHER(" + std::to_string(static_cast<int32_t>(status)) + ")";
+    }
+}
+
+std::string AudioLoopbackModeToString(AudioLoopbackMode mode)
+{
+    switch (mode) {
+        case LOOPBACK_HARDWARE: return "HARDWARE";
+        default: return "OTHER(" + std::to_string(static_cast<int32_t>(mode)) + ")";
+    }
+}
 } // namespace
 
 namespace OHOS {
@@ -440,8 +457,8 @@ std::string AudioDebugManagerPrivate::ParserAudioLoopbackDebugInfo(
        << "    streamId: " << debugInfo.sessionId << "\n"
        << "  },\n"
        << "  statusInfo: {\n"
-       << "    status: " << debugInfo.status << ",\n"
-       << "    mode: " << debugInfo.mode << "\n"
+       << "    status: " << AudioLoopbackStatusToString(debugInfo.status) << ",\n"
+       << "    mode: " << AudioLoopbackModeToString(debugInfo.mode) << "\n"
        << "  },\n"
        << "  deviceInfo: {\n"
        << "    outputDeviceType: " << DeviceTypeToString(debugInfo.outputDeviceType) << ",\n"
