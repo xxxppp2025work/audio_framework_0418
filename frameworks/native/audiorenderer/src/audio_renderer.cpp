@@ -436,7 +436,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
     const AppInfo &appInfo)
 {
     Trace trace("KeyAction AudioRenderer::Create");
-    RecordBootAnimationStateTime(appInfo.appUid, BootAnimationState::CREATE_RENDERER_START);
+    RecordBootAnimationStateTime(appInfo.appUid, BootAnimationState::CREATE_RENDERER_BEGIN);
     std::lock_guard<std::mutex> lock(createRendererMutex_);
     CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr,
         nullptr, "sa not start");

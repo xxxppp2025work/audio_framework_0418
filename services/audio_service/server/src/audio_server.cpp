@@ -766,7 +766,7 @@ void AudioServer::OnStart()
     }
     AddSystemAbilityListener(AUDIO_POLICY_SERVICE_ID);
     AddSystemAbilityListener(RES_SCHED_SYS_ABILITY_ID);
-    AddSystemAbilityListener( );
+    AddSystemAbilityListener(MEMORY_MANAGER_SA_ID);
     InitAudioEngine();
     OnStartExpansion();
     DlopenUtils::DeInit();

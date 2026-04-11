@@ -37,10 +37,7 @@ class AudioServerHpaeDump : public IAudioServerHpaeDump, public AudioTimer,
 public:
     DISALLOW_COPY_AND_MOVE(AudioServerHpaeDump);
 
-    AudioServerHpaeDump()
-    {
-        serverBootInfo_ = std::vector<int64_t>(static_cast<size_t>(AudioServerBootState::MAX), 0);
-    }
+    AudioServerHpaeDump();
     ~AudioServerHpaeDump();
     int32_t Initialize() override;
     void AudioDataDump(std::string &dumpString, std::queue<std::u16string> &argQue) override;

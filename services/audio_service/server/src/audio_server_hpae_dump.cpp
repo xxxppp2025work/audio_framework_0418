@@ -36,6 +36,7 @@ static const int32_t OPERATION_TIMEOUT_IN_MS = 1000;  // 1000ms
 AudioServerHpaeDump::AudioServerHpaeDump()
 {
     AUDIO_DEBUG_LOG("AudioServerHpaeDump construct");
+    serverBootInfo_ = std::vector<int64_t>(static_cast<size_t>(AudioServerBootState::MAX), 0);
     InitDumpFuncMap();
 }
 
@@ -399,11 +400,11 @@ void AudioServerHpaeDump::RecordBootStateTime(AudioServerBootState state, int64_
 
 std::string AudioServerHpaeDump::BootStateTime(AudioServerBootState state)
 {
-    CHECK_AND_RETURN(state < AudioServerBootState::MAX, std::string("0"));
+    CHECK_AND_RETURN_RET(state < AudioServerBootState::MAX, "err");
     return std::to_string(serverBootInfo_[static_cast<size_t>(state)]);
 }
 
-void AudioServerHpaeDump::AudioServerBootDump(std::string &dumpString)
+void AudioServerHpaeDump::AudioServerBootDump(std::string &dumpString) 
 {
     AUDIO_INFO_LOG("AudioServerBootDump");
     AppendFormat(dumpString, "==== Audio Server Boot State Timestamp(ms) ====\n");
