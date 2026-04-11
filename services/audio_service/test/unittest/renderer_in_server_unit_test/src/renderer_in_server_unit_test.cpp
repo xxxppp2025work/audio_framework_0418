@@ -3970,7 +3970,7 @@ HWTEST_F(RendererInServerUnitTest, OnStatusUpdateSubs_002, TestSize.Level1)
  * @tc.name  : Test ShouldEnableStandBy - OFFLOAD_ACTIVE_FOREGROUND_RUNNING
  * @tc.type  : FUNC
  * @tc.number: ShouldEnableStandBy_001
- * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_ACTIVE_FOREGROUND_RUNNING and standByCounter reaches threshold. From PR #14579.
+ * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_ACTIVE_FOREGROUND_RUNNING and standByCounter reaches threshold.
  */
 HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_001, TestSize.Level1)
 {
@@ -3998,7 +3998,7 @@ HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_001, TestSize.Level1)
  * @tc.name  : Test ShouldEnableStandBy - OFFLOAD_INACTIVE_BACKGROUND_RUNNING
  * @tc.type  : FUNC
  * @tc.number: ShouldEnableStandBy_002
- * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_INACTIVE_BACKGROUND_RUNNING and timeCost exceeds threshold. From PR #14579.
+ * @tc.desc  : Test ShouldEnableStandBy with OFFLOAD_INACTIVE_BACKGROUND_RUNNING and timeCost exceeds threshold.
  */
 HWTEST_F(RendererInServerUnitTest, ShouldEnableStandBy_002, TestSize.Level1)
 {
