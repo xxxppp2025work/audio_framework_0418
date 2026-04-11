@@ -16,6 +16,7 @@
 #define LOG_TAG "AudioRouterCenter"
 #endif
 
+#include "boot_animation_state_info.h"
 #include "audio_router_center.h"
 #include "audio_policy_service.h"
 #include "audio_zone_service.h"
@@ -37,6 +38,56 @@ const string RECORD_CAPTURE_ROUTERS = "RecordCaptureRouters";
 const string CALL_CAPTURE_ROUTERS = "CallCaptureRouters";
 const string RING_RENDER_ROUTERS = "RingRenderRouters";
 const string TONE_RENDER_ROUTERS = "ToneRenderRouters";
+
+AudioRouterCenter::AudioRouterCenter() : audioPolicyDump_(AudioPolicyDump::GetInstance())
+{
+    unique_ptr<AudioStrategyRouterParser> audioStrategyRouterParser = make_unique<AudioStrategyRouterParser>();
+    if (audioStrategyRouterParser->LoadConfiguration()) {
+        AUDIO_INFO_LOG("audioStrategyRouterParser load configuration successfully.");
+        for (auto &mediaRounter : audioStrategyRouterParser->mediaRenderRouters_) {
+            AUDIO_INFO_LOG("mediaRenderRouters_, class %{public}s", mediaRounter->GetClassName().c_str());
+            mediaRenderRouters_.push_back(std::move(mediaRounter));
+        }
+        for (auto &callRenderRouter : audioStrategyRouterParser->callRenderRouters_) {
+            AUDIO_INFO_LOG("callRenderRouters_, class %{public}s", callRenderRouter->GetClassName().c_str());
+            callRenderRouters_.push_back(std::move(callRenderRouter));
+        }
+        for (auto &callCaptureRouter : audioStrategyRouterParser->callCaptureRouters_) {
+            AUDIO_INFO_LOG("callCaptureRouters_, class %{public}s", callCaptureRouter->GetClassName().c_str());
+            callCaptureRouters_.push_back(std::move(callCaptureRouter));
+        }
+        for (auto &ringRenderRouter : audioStrategyRouterParser->ringRenderRouters_) {
+            AUDIO_INFO_LOG("ringRenderRouters_, class %{public}s", ringRenderRouter->GetClassName().c_str());
+            ringRenderRouters_.push_back(std::move(ringRenderRouter));
+        }
+        for (auto &toneRenderRouter : audioStrategyRouterParser->toneRenderRouters_) {
+            AUDIO_INFO_LOG("toneRenderRouters_, class %{public}s", toneRenderRouter->GetClassName().c_str());
+            toneRenderRouters_.push_back(std::move(toneRenderRouter));
+        }
+        for (auto &recordCaptureRouter : audioStrategyRouterParser->recordCaptureRouters_) {
+            AUDIO_INFO_LOG("recordCaptureRouters_, class %{public}s", recordCaptureRouter->GetClassName().c_str());
+            recordCaptureRouters_.push_back(std::move(recordCaptureRouter));
+        }
+        for (auto &voiceMessageRouter : audioStrategyRouterParser->voiceMessageRouters_) {
+            AUDIO_INFO_LOG("voiceMessageRouters_, class %{public}s", voiceMessageRouter->GetClassName().c_str());
+            voiceMessageRouters_.push_back(std::move(voiceMessageRouter));
+        }
+    }
+    unique_ptr<AudioUsageStrategyParser> audioUsageStrategyParser = make_unique<AudioUsageStrategyParser>();
+    if (audioUsageStrategyParser->LoadConfiguration()) {
+        AUDIO_INFO_LOG("AudioUsageStrategyParser load configuration successfully.");
+        renderConfigMap_ = audioUsageStrategyParser->renderConfigMap_;
+        capturerConfigMap_ = audioUsageStrategyParser->capturerConfigMap_;
+        for (auto &renderConfig : renderConfigMap_) {
+            AUDIO_INFO_LOG("streamusage:%{public}d, routername:%{public}s",
+                renderConfig.first, renderConfig.second.c_str());
+        }
+        for (auto &capturerConfig : capturerConfigMap_) {
+            AUDIO_INFO_LOG("sourceType:%{public}d, sourceTypeName:%{public}s",
+                capturerConfig.first, capturerConfig.second.c_str());
+        }
+    }
+}
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchMediaRenderDevice(
     StreamUsage streamUsage, int32_t clientUID, RouterType &routerType, const std::set<RouterType> &bypassTypeSet)
@@ -269,7 +320,9 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
     };
     if (renderConfigMap_[streamUsage] == MEDIA_RENDER_ROUTERS ||
         renderConfigMap_[streamUsage] == TONE_RENDER_ROUTERS) {
-        bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+        bool hasSystemPermission = (clientUID == BOOT_ANIMATION_UID || PermissionUtil::VerifySystemPermission());
+        audioPolicyDump.RecordBootStateTime(BootAnimationState::VERIFY_PERMISSION_IN_START, clientUID, 
+            ClockTime::GetCurMilli());
         AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(hasSystemPermission);
         shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
         if (IsMediaFollowCallStrategy(audioScene)) {
@@ -303,6 +356,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
         audioDeviceRefinerCb_->OnAudioOutputDeviceRefined(descs, bak);
     }
     PostProcessOutPutDeviceLog(descs, bak, routerType, info);
+    audioPolicyDump.RecordBootStateTime(BootAnimationState::FETCH_OUTPUT_DEVICES, clientUID,
+        ClockTime::GetCurMilli());
     return descs;
 }
 
