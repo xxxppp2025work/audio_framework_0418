@@ -285,7 +285,9 @@ uint64_t RendererInClientInner::GetDefaultCallbackBufferDurationInUs() const
     if (sampleRate == 0) {
         return OLD_BUF_DURATION_IN_USEC;
     }
-    uint32_t frameCount = cacheSizeInFrame_.load() > 0 ? cacheSizeInFrame_.load() : spanSizeInFrame_;
+    // For low-latency callback mode, the callback quantum should follow one server span.
+    // cacheSizeInFrame_ comes from server engine size, which is typically span * 2.
+    uint32_t frameCount = spanSizeInFrame_ > 0 ? spanSizeInFrame_ : cacheSizeInFrame_.load();
     if (frameCount == 0) {
         return OLD_BUF_DURATION_IN_USEC;
     }
