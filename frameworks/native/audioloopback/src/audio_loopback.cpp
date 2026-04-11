@@ -22,6 +22,7 @@
 #include "audio_stream_info.h"
 #include "audio_policy_manager.h"
 #include "audio_debug_manager.h"
+#include "audio_debug_info.h"
 #include "securec.h"
 #include "access_token.h"
 #include "accesstoken_kit.h"

@@ -26,6 +26,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioCapturerDebugInfo;
+class AudioCapturerDebugCallback;
 /**
  * @brief Defines information about audio capturer parameters
  * @since 8

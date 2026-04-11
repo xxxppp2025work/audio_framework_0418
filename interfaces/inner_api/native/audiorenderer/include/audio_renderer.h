@@ -25,11 +25,13 @@
 #include <timestamp.h>
 #include <mutex>
 #include "audio_effect.h"
-#include "audio_debug_callback.h"
 #include "audio_stream_change_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioRendererDebugInfo;
+class AudioRendererDebugCallback;
 /**
  * @brief Defines information about audio renderer parameters.
  * @since 8

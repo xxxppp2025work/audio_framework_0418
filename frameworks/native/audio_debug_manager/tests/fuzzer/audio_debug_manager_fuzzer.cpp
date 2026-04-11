@@ -18,6 +18,7 @@
 #include <cinttypes>
 
 #include "audio_debug_manager.h"
+#include "audio_debug_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
