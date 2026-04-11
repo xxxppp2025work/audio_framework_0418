@@ -85,7 +85,7 @@ std::string BuildNoiseReductionRecordKey(int32_t uid, const AudioDeviceDescripto
 
 std::vector<NoiseReductionMode> GetDefaultNoiseReductionModes()
 {
-    return {NOISE_REDUCTION_MODE_FIDELITY};
+    return {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS};
 }
 
 bool ContainsNoiseReductionMode(const std::vector<NoiseReductionMode> &modes, NoiseReductionMode mode)
@@ -304,11 +304,6 @@ NoiseReductionMode AudioCaptureEffectService::GetNoiseReductionModeForClient(int
 {
     auto it = noiseReductionModeRecordMap_.find(BuildNoiseReductionRecordKey(clientUid, device));
     if (it == noiseReductionModeRecordMap_.end()) {
-        return NOISE_REDUCTION_MODE_FIDELITY;
-    }
-    std::vector<NoiseReductionMode> supportedModes =
-        GetSupportedNoiseReductionModesByDeviceKey(BuildNoiseReductionDeviceKey(device));
-    if (!ContainsNoiseReductionMode(supportedModes, it->second)) {
         return NOISE_REDUCTION_MODE_FIDELITY;
     }
     return it->second;

@@ -47,15 +47,6 @@ std::shared_ptr<AudioDeviceDescriptor> BuildRemoteUsbHeadsetInputDevice()
     return device;
 }
 
-NoiseReductionCapability BuildNoiseReductionCapability(
-    const std::shared_ptr<AudioDeviceDescriptor> &device, const std::vector<NoiseReductionMode> &supportedModes)
-{
-    NoiseReductionCapability capability;
-    capability.device = device;
-    capability.supportedModes = supportedModes;
-    return capability;
-}
-
 std::shared_ptr<AudioCapturerChangeInfo> BuildCapturerInfo(
     int32_t uid, int32_t sessionId, CapturerState state, SourceType sourceType,
     const std::shared_ptr<AudioDeviceDescriptor> &device = nullptr)
@@ -96,9 +87,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_001, TestSize.L
     auto audioCaptureEffectService = std::make_shared<AudioCaptureEffectService>();
     auto micDevice = BuildMicInputDevice();
     ASSERT_NE(micDevice, nullptr);
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1001, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1002, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
 
@@ -123,9 +111,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_002, TestSize.L
     auto audioCaptureEffectService = std::make_shared<AudioCaptureEffectService>();
     auto micDevice = BuildMicInputDevice();
     ASSERT_NE(micDevice, nullptr);
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1101, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1102, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
 
@@ -177,9 +162,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_004, TestSize.L
     auto audioCaptureEffectService = std::make_shared<AudioCaptureEffectService>();
     auto micDevice = BuildMicInputDevice();
     ASSERT_NE(micDevice, nullptr);
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1301, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1302, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
 
@@ -205,9 +187,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_005, TestSize.L
     auto audioCaptureEffectService = std::make_shared<AudioCaptureEffectService>();
     auto micDevice = BuildMicInputDevice();
     ASSERT_NE(micDevice, nullptr);
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1401, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1402, micDevice, NOISE_REDUCTION_MODE_FIDELITY), 0);
 
@@ -229,7 +208,7 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_005, TestSize.L
 /**
 * @tc.name  : Test AudioCaptureEffectService.
 * @tc.number: LiveNoiseReductionPriority_006.
-* @tc.desc  : Remote non-MIC input device should use fidelity mode by default and follow reported capability.
+* @tc.desc  : Noise reduction should support non-MIC input device.
 */
 HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_006, TestSize.Level4)
 {
@@ -237,29 +216,18 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_006, TestSize.L
     auto remoteUsb = BuildRemoteUsbHeadsetInputDevice();
     ASSERT_NE(remoteUsb, nullptr);
 
-    std::vector<NoiseReductionMode> modes;
-    EXPECT_EQ(audioCaptureEffectService->GetSupportedNoiseReductionModes(remoteUsb, modes), 0);
-    ASSERT_EQ(modes.size(), 1);
-    EXPECT_EQ(modes[0], NOISE_REDUCTION_MODE_FIDELITY);
-
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1501, remoteUsb, NOISE_REDUCTION_MODE_FIDELITY), 0);
-    EXPECT_NE(audioCaptureEffectService->SetNoiseReductionMode(1501, remoteUsb, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
+    EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1501, remoteUsb, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
 
-    NoiseReductionMode mode = NOISE_REDUCTION_MODE_PURE_VOCALS;
+    NoiseReductionMode mode = NOISE_REDUCTION_MODE_FIDELITY;
     EXPECT_EQ(audioCaptureEffectService->GetNoiseReductionMode(1501, remoteUsb, mode), 0);
-    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_FIDELITY);
+    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_PURE_VOCALS);
 
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(remoteUsb,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
+    std::vector<NoiseReductionMode> modes;
     EXPECT_EQ(audioCaptureEffectService->GetSupportedNoiseReductionModes(remoteUsb, modes), 0);
     ASSERT_EQ(modes.size(), 2);
     EXPECT_EQ(modes[0], NOISE_REDUCTION_MODE_FIDELITY);
     EXPECT_EQ(modes[1], NOISE_REDUCTION_MODE_PURE_VOCALS);
-
-    EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1501, remoteUsb, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
-    EXPECT_EQ(audioCaptureEffectService->GetNoiseReductionMode(1501, remoteUsb, mode), 0);
-    EXPECT_EQ(mode, NOISE_REDUCTION_MODE_PURE_VOCALS);
 }
 
 /**
@@ -274,9 +242,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_007, TestSize.L
     ASSERT_NE(micDevice, nullptr);
 
     NoiseReductionMode mode = NOISE_REDUCTION_MODE_FIDELITY;
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1601, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
     EXPECT_EQ(audioCaptureEffectService->GetNoiseReductionMode(1601, micDevice, mode), 0);
     EXPECT_EQ(mode, NOISE_REDUCTION_MODE_PURE_VOCALS);
@@ -321,9 +286,6 @@ HWTEST(AudioCaptureEffectServiceTest, LiveNoiseReductionPriority_009, TestSize.L
     auto micDevice = BuildMicInputDevice();
     ASSERT_NE(micDevice, nullptr);
 
-    EXPECT_EQ(audioCaptureEffectService->UpdateDeviceNoiseReductionCapability(
-        BuildNoiseReductionCapability(micDevice,
-            {NOISE_REDUCTION_MODE_FIDELITY, NOISE_REDUCTION_MODE_PURE_VOCALS})), 0);
     EXPECT_EQ(audioCaptureEffectService->SetNoiseReductionMode(1701, micDevice, NOISE_REDUCTION_MODE_PURE_VOCALS), 0);
 
     NoiseReductionCapability capability;
