@@ -21,9 +21,11 @@
 #include <stdint.h>
 #include <memory>
 #include <cstring>
+#include <string>
 #include <timestamp.h>
 #include <mutex>
 #include "audio_effect.h"
+#include "audio_debug_callback.h"
 #include "audio_stream_change_info.h"
 
 namespace OHOS {
@@ -1116,6 +1118,18 @@ public:
      * @since 11
      */
     virtual float GetSpeed() = 0;
+
+    /**
+     * @brief Get current renderer debug info.
+     *
+     * @param debugInfo Renderer debug info.
+     * @return Returns 0 if successful.
+     */
+    virtual int32_t GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const
+    {
+        (void)debugInfo;
+        return 0;
+    }
 
     /**
     * @brief Get offload status.
