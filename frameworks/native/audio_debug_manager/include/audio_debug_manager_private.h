@@ -32,40 +32,39 @@ public:
     AudioDebugManagerPrivate() = default;
     ~AudioDebugManagerPrivate() override = default;
 
-    bool PrintAppAudioDebugInfo(int32_t fd) const override;
+    int32_t PrintAppAudioDebugInfo(int32_t fd) const override;
 
-    bool PrintAllAudioRenderersDebugInfo(int32_t fd) const override;
-    bool PrintAllAudioCapturersDebugInfo(int32_t fd) const override;
-    bool PrintAllAudioLoopbacksDebugInfo(int32_t fd) const override;
+    int32_t PrintAllAudioRenderersDebugInfo(int32_t fd) const override;
+    int32_t PrintAllAudioCapturersDebugInfo(int32_t fd) const override;
+    int32_t PrintAllAudioLoopbacksDebugInfo(int32_t fd) const override;
 
-    bool RegisterAudioRenderer(const AudioRenderer *audioRenderer,
+    int32_t RegisterAudioRenderer(uintptr_t rendererKey,
         const std::shared_ptr<AudioRendererDebugCallback> &debugCallback) override;
-    bool UnregisterAudioRenderer(const AudioRenderer *audioRenderer) override;
-    bool PrintAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const override;
+    int32_t UnregisterAudioRenderer(uintptr_t rendererKey) override;
+    int32_t PrintAudioRendererDebugInfo(uintptr_t rendererKey, int32_t fd) const override;
 
-    bool RegisterAudioCapturer(const AudioCapturer *audioCapturer,
+    int32_t RegisterAudioCapturer(uintptr_t capturerKey,
         const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback) override;
-    bool UnregisterAudioCapturer(const AudioCapturer *audioCapturer) override;
-    bool PrintAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const override;
+    int32_t UnregisterAudioCapturer(uintptr_t capturerKey) override;
+    int32_t PrintAudioCapturerDebugInfo(uintptr_t capturerKey, int32_t fd) const override;
 
-    bool RegisterAudioLoopback(const AudioLoopback *audioLoopback,
+    int32_t RegisterAudioLoopback(uintptr_t loopbackKey,
         const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback) override;
-    bool UnregisterAudioLoopback(const AudioLoopback *audioLoopback) override;
-    bool PrintAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const override;
+    int32_t UnregisterAudioLoopback(uintptr_t loopbackKey) override;
+    int32_t PrintAudioLoopbackDebugInfo(uintptr_t loopbackKey, int32_t fd) const override;
 
 private:
-    static uintptr_t BuildObjectKey(const void *ptr);
     static void LogAudioDebugInfo(const std::string &debugInfo);
-    static bool WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo);
-    static bool PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo);
+    static int32_t WriteAudioDebugInfo(int32_t fd, const std::string &debugInfo);
+    static int32_t PrintfAudioDebugInfo(int32_t fd, const std::string &debugInfo);
 
-    int32_t GetAudioRendererDebugInfo(const AudioRenderer *audioRenderer, AudioRendererDebugInfo &debugInfo) const;
+    int32_t GetAudioRendererDebugInfo(uintptr_t rendererKey, AudioRendererDebugInfo &debugInfo) const;
     static std::string ParserAudioRendererDebugInfo(const AudioRendererDebugInfo &debugInfo);
 
-    int32_t GetAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, AudioCapturerDebugInfo &debugInfo) const;
+    int32_t GetAudioCapturerDebugInfo(uintptr_t capturerKey, AudioCapturerDebugInfo &debugInfo) const;
     static std::string ParserAudioCapturerDebugInfo(const AudioCapturerDebugInfo &debugInfo);
 
-    int32_t GetAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, AudioLoopbackDebugInfo &debugInfo) const;
+    int32_t GetAudioLoopbackDebugInfo(uintptr_t loopbackKey, AudioLoopbackDebugInfo &debugInfo) const;
     static std::string ParserAudioLoopbackDebugInfo(const AudioLoopbackDebugInfo &debugInfo);
 
 private:

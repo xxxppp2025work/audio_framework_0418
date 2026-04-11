@@ -22,9 +22,6 @@
 namespace OHOS {
 namespace AudioStandard {
 
-class AudioCapturer;
-class AudioLoopback;
-class AudioRenderer;
 class AudioRendererDebugCallback;
 class AudioCapturerDebugCallback;
 class AudioLoopbackDebugCallback;
@@ -33,26 +30,26 @@ class AudioDebugManager {
 public:
     static AudioDebugManager &GetInstance();
 
-    virtual bool PrintAppAudioDebugInfo(int32_t fd) const = 0;
+    virtual int32_t PrintAppAudioDebugInfo(int32_t fd) const = 0;
 
-    virtual bool PrintAllAudioRenderersDebugInfo(int32_t fd) const = 0;
-    virtual bool PrintAllAudioCapturersDebugInfo(int32_t fd) const = 0;
-    virtual bool PrintAllAudioLoopbacksDebugInfo(int32_t fd) const = 0;
+    virtual int32_t PrintAllAudioRenderersDebugInfo(int32_t fd) const = 0;
+    virtual int32_t PrintAllAudioCapturersDebugInfo(int32_t fd) const = 0;
+    virtual int32_t PrintAllAudioLoopbacksDebugInfo(int32_t fd) const = 0;
 
-    virtual bool RegisterAudioRenderer(const AudioRenderer *audioRenderer,
+    virtual int32_t RegisterAudioRenderer(uintptr_t rendererKey,
         const std::shared_ptr<AudioRendererDebugCallback> &debugCallback) = 0;
-    virtual bool UnregisterAudioRenderer(const AudioRenderer *audioRenderer) = 0;
-    virtual bool PrintAudioRendererDebugInfo(const AudioRenderer *audioRenderer, int32_t fd) const = 0;
+    virtual int32_t UnregisterAudioRenderer(uintptr_t rendererKey) = 0;
+    virtual int32_t PrintAudioRendererDebugInfo(uintptr_t rendererKey, int32_t fd) const = 0;
 
-    virtual bool RegisterAudioCapturer(const AudioCapturer *audioCapturer,
+    virtual int32_t RegisterAudioCapturer(uintptr_t capturerKey,
         const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback) = 0;
-    virtual bool UnregisterAudioCapturer(const AudioCapturer *audioCapturer) = 0;
-    virtual bool PrintAudioCapturerDebugInfo(const AudioCapturer *audioCapturer, int32_t fd) const = 0;
+    virtual int32_t UnregisterAudioCapturer(uintptr_t capturerKey) = 0;
+    virtual int32_t PrintAudioCapturerDebugInfo(uintptr_t capturerKey, int32_t fd) const = 0;
 
-    virtual bool RegisterAudioLoopback(const AudioLoopback *audioLoopback,
+    virtual int32_t RegisterAudioLoopback(uintptr_t loopbackKey,
         const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback) = 0;
-    virtual bool UnregisterAudioLoopback(const AudioLoopback *audioLoopback) = 0;
-    virtual bool PrintAudioLoopbackDebugInfo(AudioLoopback *audioLoopback, int32_t fd) const = 0;
+    virtual int32_t UnregisterAudioLoopback(uintptr_t loopbackKey) = 0;
+    virtual int32_t PrintAudioLoopbackDebugInfo(uintptr_t loopbackKey, int32_t fd) const = 0;
 
     virtual ~AudioDebugManager() = default;
 
