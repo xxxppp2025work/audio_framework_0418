@@ -451,5 +451,192 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_020, TestSize.Le
     }
     EXPECT_EQ(successCount.load(), threadCount);
 }
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_021
+ * @tc.number: AudioRendererDebugUnitTest_021
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with no registered components.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_021, TestSize.Level2)
+{
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_022
+ * @tc.number: AudioRendererDebugUnitTest_022
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with registered renderer.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_022, TestSize.Level2)
+{
+    uintptr_t key = 9000;
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    manager_->RegisterAudioRenderer(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_023
+ * @tc.number: AudioRendererDebugUnitTest_023
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with error callback returns partial failure.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_023, TestSize.Level2)
+{
+    uintptr_t key = 9001;
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioRenderer(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    // Should return ERR_OPERATION_FAILED because GetRendererDebugInfo fails
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_024
+ * @tc.number: AudioRendererDebugUnitTest_024
+ * @tc.desc  : Verify PrintAllAudioRenderersDebugInfo with mixed success/failure callbacks.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_024, TestSize.Level2)
+{
+    uintptr_t key1 = 9101;
+    uintptr_t key2 = 9102;
+    auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioRenderer(key1, callback1);
+    manager_->RegisterAudioRenderer(key2, callback2);
+
+    int32_t ret = manager_->PrintAllAudioRenderersDebugInfo(-1);
+    // Partial failure should return ERR_OPERATION_FAILED
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key1);
+    manager_->UnregisterAudioRenderer(key2);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_025
+ * @tc.number: AudioRendererDebugUnitTest_025
+ * @tc.desc  : Verify PrintAudioRendererDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_025, TestSize.Level2)
+{
+    uintptr_t key = 9200;
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    manager_->RegisterAudioRenderer(key, callback);
+
+    // fd=1 is stdout, should use WriteAudioDebugInfo path
+    int32_t ret = manager_->PrintAudioRendererDebugInfo(key, 1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_026
+ * @tc.number: AudioRendererDebugUnitTest_026
+ * @tc.desc  : Verify PrintAllAudioRenderersDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_026, TestSize.Level2)
+{
+    uintptr_t key = 9300;
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    manager_->RegisterAudioRenderer(key, callback);
+
+    int32_t ret = manager_->PrintAllAudioRenderersDebugInfo(1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_027
+ * @tc.number: AudioRendererDebugUnitTest_027
+ * @tc.desc  : Verify register renderer with key=0 and valid callback fails.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_027, TestSize.Level2)
+{
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    int32_t ret = manager_->RegisterAudioRenderer(0, callback);
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_028
+ * @tc.number: AudioRendererDebugUnitTest_028
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with multiple renderers registered.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_028, TestSize.Level2)
+{
+    uintptr_t key1 = 9401;
+    uintptr_t key2 = 9402;
+    uintptr_t key3 = 9403;
+    auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    auto callback3 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    manager_->RegisterAudioRenderer(key1, callback1);
+    manager_->RegisterAudioRenderer(key2, callback2);
+    manager_->RegisterAudioRenderer(key3, callback3);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key1);
+    manager_->UnregisterAudioRenderer(key2);
+    manager_->UnregisterAudioRenderer(key3);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_029
+ * @tc.number: AudioRendererDebugUnitTest_029
+ * @tc.desc  : Verify PrintAudioRendererDebugInfo with different fd values (fd=0).
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_029, TestSize.Level2)
+{
+    uintptr_t key = 9500;
+    auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+    manager_->RegisterAudioRenderer(key, callback);
+
+    // fd=0 is stdin, should use WriteAudioDebugInfo path
+    int32_t ret = manager_->PrintAudioRendererDebugInfo(key, 0);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioRenderer(key);
+}
+
+/**
+ * @tc.name  : AudioRendererDebugUnitTest_030
+ * @tc.number: AudioRendererDebugUnitTest_030
+ * @tc.desc  : Verify concurrent register/unregister with PrintAppAudioDebugInfo.
+ */
+HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_030, TestSize.Level2)
+{
+    const int threadCount = 3;
+    std::vector<std::thread> threads;
+    std::atomic<int32_t> successCount{0};
+
+    for (int t = 0; t < threadCount; t++) {
+        threads.emplace_back([this, t, &successCount]() {
+            uintptr_t key = 10000 + t;
+            auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
+            int32_t ret = manager_->RegisterAudioRenderer(key, callback);
+            if (ret == SUCCESS) {
+                successCount++;
+            }
+            manager_->PrintAppAudioDebugInfo(-1);
+            manager_->UnregisterAudioRenderer(key);
+        });
+    }
+
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(successCount.load(), threadCount);
+}
 } // namespace AudioStandard
 } // namespace OHOS

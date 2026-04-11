@@ -2966,6 +2966,7 @@ float AudioRendererPrivate::GetSpeed()
 
 int32_t AudioRendererPrivate::GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const
 {
+    AUDIO_DEBUG_LOG("GetRendererDebugInfo enter");
     std::shared_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::shared_lock<std::shared_mutex>(rendererMutex_);

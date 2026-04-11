@@ -792,6 +792,7 @@ float RendererInClientInner::GetSpeed()
 
 int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
 {
+    AUDIO_DEBUG_LOG("GetAudioDebugInfo enter");
     uint32_t sessionId = UINT32_MAX;
     if (GetAudioSessionID(sessionId) != SUCCESS) {
         AUDIO_WARNING_LOG("GetAudioSessionID failed");
@@ -817,6 +818,7 @@ int32_t RendererInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
     GetRendererInfo(debugInfo.rendererInfo);
 
     FillClientOnlyInfo();
+    AUDIO_DEBUG_LOG("GetAudioDebugInfo fallback with local info, sessionId:%{public}u", sessionId);
     return SUCCESS;
 }
 

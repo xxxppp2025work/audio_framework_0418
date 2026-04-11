@@ -898,6 +898,7 @@ FastStatus AudioCapturerPrivate::GetFastStatus()
 
 int32_t AudioCapturerPrivate::GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
 {
+    AUDIO_DEBUG_LOG("GetCapturerDebugInfo enter");
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERR_ILLEGAL_STATE, "audioStream_ is nullptr");
 

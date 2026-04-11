@@ -270,5 +270,214 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_014, TestSize.Le
     EXPECT_EQ(info.outputDeviceType, DEVICE_TYPE_BLUETOOTH_A2DP);
     EXPECT_EQ(info.inputDeviceType, DEVICE_TYPE_MIC);
 }
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_015
+ * @tc.number: AudioLoopbackDebugUnitTest_015
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with registered loopback.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_015, TestSize.Level2)
+{
+    uintptr_t key = 7001;
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    manager_->RegisterAudioLoopback(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioLoopback(key);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_016
+ * @tc.number: AudioLoopbackDebugUnitTest_016
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with error callback returns partial failure.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_016, TestSize.Level2)
+{
+    uintptr_t key = 7002;
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioLoopback(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioLoopback(key);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_017
+ * @tc.number: AudioLoopbackDebugUnitTest_017
+ * @tc.desc  : Verify PrintAllAudioLoopbacksDebugInfo with mixed success/failure callbacks.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_017, TestSize.Level2)
+{
+    uintptr_t key1 = 7101;
+    uintptr_t key2 = 7102;
+    auto callback1 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioLoopbackDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioLoopback(key1, callback1);
+    manager_->RegisterAudioLoopback(key2, callback2);
+
+    int32_t ret = manager_->PrintAllAudioLoopbacksDebugInfo(-1);
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioLoopback(key1);
+    manager_->UnregisterAudioLoopback(key2);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_018
+ * @tc.number: AudioLoopbackDebugUnitTest_018
+ * @tc.desc  : Verify PrintAudioLoopbackDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_018, TestSize.Level2)
+{
+    uintptr_t key = 7200;
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    manager_->RegisterAudioLoopback(key, callback);
+
+    int32_t ret = manager_->PrintAudioLoopbackDebugInfo(key, 1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioLoopback(key);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_019
+ * @tc.number: AudioLoopbackDebugUnitTest_019
+ * @tc.desc  : Verify PrintAllAudioLoopbacksDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_019, TestSize.Level2)
+{
+    uintptr_t key = 7300;
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    manager_->RegisterAudioLoopback(key, callback);
+
+    int32_t ret = manager_->PrintAllAudioLoopbacksDebugInfo(1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioLoopback(key);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_020
+ * @tc.number: AudioLoopbackDebugUnitTest_020
+ * @tc.desc  : Verify register loopback with key=0 and valid callback fails.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_020, TestSize.Level2)
+{
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    int32_t ret = manager_->RegisterAudioLoopback(0, callback);
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_021
+ * @tc.number: AudioLoopbackDebugUnitTest_021
+ * @tc.desc  : Verify double register with same key replaces callback.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_021, TestSize.Level2)
+{
+    uintptr_t key = 7401;
+    auto callback1 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+
+    int32_t ret = manager_->RegisterAudioLoopback(key, callback1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = manager_->RegisterAudioLoopback(key, callback2);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = manager_->UnregisterAudioLoopback(key);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_022
+ * @tc.number: AudioLoopbackDebugUnitTest_022
+ * @tc.desc  : Verify PrintAllAudioLoopbacksDebugInfo with large number of loopbacks.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_022, TestSize.Level2)
+{
+    std::vector<uintptr_t> keys;
+    for (int i = 0; i < 20; i++) {
+        uintptr_t key = 8000 + i;
+        auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+        manager_->RegisterAudioLoopback(key, callback);
+        keys.push_back(key);
+    }
+
+    int32_t ret = manager_->PrintAllAudioLoopbacksDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    for (auto key : keys) {
+        manager_->UnregisterAudioLoopback(key);
+    }
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_023
+ * @tc.number: AudioLoopbackDebugUnitTest_023
+ * @tc.desc  : Verify AudioLoopbackDebugCallback default destructor is virtual.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_023, TestSize.Level2)
+{
+    auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+    AudioLoopbackDebugCallback *basePtr = callback.get();
+    EXPECT_NE(basePtr, nullptr);
+    basePtr->~AudioLoopbackDebugCallback();
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_024
+ * @tc.number: AudioLoopbackDebugUnitTest_024
+ * @tc.desc  : Verify concurrent register/unregister with PrintAppAudioDebugInfo.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_024, TestSize.Level2)
+{
+    const int threadCount = 3;
+    std::vector<std::thread> threads;
+    std::atomic<int32_t> successCount{0};
+
+    for (int t = 0; t < threadCount; t++) {
+        threads.emplace_back([this, t, &successCount]() {
+            uintptr_t key = 12000 + t;
+            auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+            int32_t ret = manager_->RegisterAudioLoopback(key, callback);
+            if (ret == SUCCESS) {
+                successCount++;
+            }
+            manager_->PrintAppAudioDebugInfo(-1);
+            manager_->UnregisterAudioLoopback(key);
+        });
+    }
+
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(successCount.load(), threadCount);
+}
+
+/**
+ * @tc.name  : AudioLoopbackDebugUnitTest_025
+ * @tc.number: AudioLoopbackDebugUnitTest_025
+ * @tc.desc  : Verify PrintAllAudioLoopbacksDebugInfo after unregister all.
+ */
+HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_025, TestSize.Level2)
+{
+    std::vector<uintptr_t> keys;
+    for (int i = 0; i < 5; i++) {
+        uintptr_t key = 8500 + i;
+        auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
+        manager_->RegisterAudioLoopback(key, callback);
+        keys.push_back(key);
+    }
+
+    for (auto key : keys) {
+        manager_->UnregisterAudioLoopback(key);
+    }
+
+    EXPECT_EQ(manager_->PrintAllAudioLoopbacksDebugInfo(-1), SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS

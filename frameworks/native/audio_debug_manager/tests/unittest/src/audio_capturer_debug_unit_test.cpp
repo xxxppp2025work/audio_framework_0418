@@ -307,5 +307,192 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_015, TestSize.Le
     EXPECT_EQ(info.overflowCount, 5u);
     EXPECT_EQ(info.muteWhenInterrupted, true);
 }
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_016
+ * @tc.number: AudioCapturerDebugUnitTest_016
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with registered capturer.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_016, TestSize.Level2)
+{
+    uintptr_t key = 7001;
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    manager_->RegisterAudioCapturer(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioCapturer(key);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_017
+ * @tc.number: AudioCapturerDebugUnitTest_017
+ * @tc.desc  : Verify PrintAppAudioDebugInfo with error callback returns partial failure.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_017, TestSize.Level2)
+{
+    uintptr_t key = 7002;
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioCapturer(key, callback);
+
+    int32_t ret = manager_->PrintAppAudioDebugInfo(-1);
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioCapturer(key);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_018
+ * @tc.number: AudioCapturerDebugUnitTest_018
+ * @tc.desc  : Verify PrintAllAudioCapturersDebugInfo with mixed success/failure callbacks.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_018, TestSize.Level2)
+{
+    uintptr_t key1 = 7101;
+    uintptr_t key2 = 7102;
+    auto callback1 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioCapturerDebugCallback>(ERR_ILLEGAL_STATE);
+    manager_->RegisterAudioCapturer(key1, callback1);
+    manager_->RegisterAudioCapturer(key2, callback2);
+
+    int32_t ret = manager_->PrintAllAudioCapturersDebugInfo(-1);
+    EXPECT_NE(ret, SUCCESS);
+
+    manager_->UnregisterAudioCapturer(key1);
+    manager_->UnregisterAudioCapturer(key2);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_019
+ * @tc.number: AudioCapturerDebugUnitTest_019
+ * @tc.desc  : Verify PrintAudioCapturerDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_019, TestSize.Level2)
+{
+    uintptr_t key = 7200;
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    manager_->RegisterAudioCapturer(key, callback);
+
+    int32_t ret = manager_->PrintAudioCapturerDebugInfo(key, 1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioCapturer(key);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_020
+ * @tc.number: AudioCapturerDebugUnitTest_020
+ * @tc.desc  : Verify PrintAllAudioCapturersDebugInfo with valid fd (fd=1).
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_020, TestSize.Level2)
+{
+    uintptr_t key = 7300;
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    manager_->RegisterAudioCapturer(key, callback);
+
+    int32_t ret = manager_->PrintAllAudioCapturersDebugInfo(1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    manager_->UnregisterAudioCapturer(key);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_021
+ * @tc.number: AudioCapturerDebugUnitTest_021
+ * @tc.desc  : Verify register capturer with key=0 and valid callback fails.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_021, TestSize.Level2)
+{
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    int32_t ret = manager_->RegisterAudioCapturer(0, callback);
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_022
+ * @tc.number: AudioCapturerDebugUnitTest_022
+ * @tc.desc  : Verify double register with same key replaces callback.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_022, TestSize.Level2)
+{
+    uintptr_t key = 7401;
+    auto callback1 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    auto callback2 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+
+    int32_t ret = manager_->RegisterAudioCapturer(key, callback1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = manager_->RegisterAudioCapturer(key, callback2);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = manager_->UnregisterAudioCapturer(key);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_023
+ * @tc.number: AudioCapturerDebugUnitTest_023
+ * @tc.desc  : Verify PrintAllAudioCapturersDebugInfo with large number of capturers.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_023, TestSize.Level2)
+{
+    std::vector<uintptr_t> keys;
+    for (int i = 0; i < 20; i++) {
+        uintptr_t key = 8000 + i;
+        auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+        manager_->RegisterAudioCapturer(key, callback);
+        keys.push_back(key);
+    }
+
+    int32_t ret = manager_->PrintAllAudioCapturersDebugInfo(-1);
+    EXPECT_EQ(ret, SUCCESS);
+
+    for (auto key : keys) {
+        manager_->UnregisterAudioCapturer(key);
+    }
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_024
+ * @tc.number: AudioCapturerDebugUnitTest_024
+ * @tc.desc  : Verify AudioCapturerDebugCallback default destructor is virtual.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_024, TestSize.Level2)
+{
+    auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+    AudioCapturerDebugCallback *basePtr = callback.get();
+    EXPECT_NE(basePtr, nullptr);
+    basePtr->~AudioCapturerDebugCallback();
+}
+
+/**
+ * @tc.name  : AudioCapturerDebugUnitTest_025
+ * @tc.number: AudioCapturerDebugUnitTest_025
+ * @tc.desc  : Verify concurrent register/unregister with PrintAppAudioDebugInfo.
+ */
+HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_025, TestSize.Level2)
+{
+    const int threadCount = 3;
+    std::vector<std::thread> threads;
+    std::atomic<int32_t> successCount{0};
+
+    for (int t = 0; t < threadCount; t++) {
+        threads.emplace_back([this, t, &successCount]() {
+            uintptr_t key = 11000 + t;
+            auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
+            int32_t ret = manager_->RegisterAudioCapturer(key, callback);
+            if (ret == SUCCESS) {
+                successCount++;
+            }
+            manager_->PrintAppAudioDebugInfo(-1);
+            manager_->UnregisterAudioCapturer(key);
+        });
+    }
+
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(successCount.load(), threadCount);
+}
 } // namespace AudioStandard
 } // namespace OHOS

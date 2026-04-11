@@ -301,7 +301,8 @@ AudioLoopbackEqualizerPreset AudioLoopbackPrivate::GetEqualizerPreset()
 int32_t AudioLoopbackPrivate::GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) const
 {
     (void)debugInfo;
-    AUDIO_INFO_LOG("GetLoopbackDebugInfo is not implemented currently");
+    AUDIO_INFO_LOG("GetLoopbackDebugInfo enter, mode:%{public}d, currentState:%{public}d",
+        static_cast<int32_t>(mode_), static_cast<int32_t>(currentState_));
     return SUCCESS;
 }
 

@@ -836,6 +836,7 @@ void CapturerInClientInner::FillCapturerDeviceInfo(AudioDebugInfo &debugInfo, ui
 
 int32_t CapturerInClientInner::GetAudioDebugInfo(AudioDebugInfo &debugInfo)
 {
+    AUDIO_DEBUG_LOG("GetAudioDebugInfo enter");
     uint32_t sessionId = UINT32_MAX;
     if (GetAudioSessionID(sessionId) != SUCCESS) {
         AUDIO_WARNING_LOG("GetAudioSessionID failed");
