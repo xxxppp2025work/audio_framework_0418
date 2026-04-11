@@ -157,7 +157,7 @@ bool AudioVolumeManager::Init(std::shared_ptr<AudioPolicyServerHandler> audioPol
         }
     }
 #endif
-    supportVibrator_ = system::GetBoolParameter("const.vibrator.support_vibrator", true);
+    ringerModeManager_.Init();
     volumeStep_ = system::GetIntParameter("const.multimedia.audio.volumestep", 1);
     AUDIO_INFO_LOG("Get volumeStep parameter success %{public}d", volumeStep_);
     return true;
@@ -181,11 +181,11 @@ void AudioVolumeManager::DeInit(void)
         safeVolumeDialogThrd_ = nullptr;
     }
     audioPolicyServerHandler_ = nullptr;
+    ringerModeManager_.DeInit();
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     loudVolumeSupportMode_ = 0;
     loudVolumeManager_ = nullptr;
 #endif
-    supportVibrator_ = false;
 }
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
@@ -1621,21 +1621,14 @@ int32_t AudioVolumeManager::DealWithEventVolume(const int32_t notificationId)
     return ret;
 }
 
-int32_t AudioVolumeManager::ResetRingerModeMute()
-{
-    audioPolicyManager_.ClearDeviceNoMuteForRinger();
-    SetRingerModeMute(true);
-    return SUCCESS;
-}
-
 bool AudioVolumeManager::IsRingerModeMute()
 {
-    return ringerModeMute_.load();
+    return ringerModeManager_.IsRingerModeMute();
 }
 
-void AudioVolumeManager::SetRingerModeMute(bool flag)
+int32_t AudioVolumeManager::ResetRingerModeMute()
 {
-    ringerModeMute_.store(flag);
+    return ringerModeManager_.ResetRingerModeMute();
 }
 
 bool AudioVolumeManager::GetVolumeGroupInfosNotWait(std::vector<sptr<VolumeGroupInfo>> &infos)
@@ -1949,11 +1942,7 @@ int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool 
 void AudioVolumeManager::ProcUpdateRingerMode()
 {
     int32_t curRingVolumeLevel = GetSystemVolumeLevelNoMuteStateInterface(STREAM_RING);
-    AudioRingerMode ringerMode = (curRingVolumeLevel > 0) ? RINGER_MODE_NORMAL :
-        (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT);
-    if (!supportVibrator_) {
-        AUDIO_INFO_LOG("The device does not support vibration");
-    }
+    AudioRingerMode ringerMode = ringerModeManager_.GetRingerModeForVolumeLevel(curRingVolumeLevel);
     AUDIO_INFO_LOG("RingerMode should be set to %{public}d because of ring volume level", ringerMode);
     // Update ringer mode but no need to update volume again.
     SetRingerMode(ringerMode, true);
@@ -2196,11 +2185,7 @@ void AudioVolumeManager::TriggerAudioZoneVolumeSync(int32_t zoneId)
 void AudioVolumeManager::ProcUpdateRingerModeForMute(bool updateRingerMode, bool mute)
 {
     if (updateRingerMode) {
-        AudioRingerMode ringerMode = mute ?
-            (supportVibrator_ ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT) :	RINGER_MODE_NORMAL;
-        if (!supportVibrator_) {
-            AUDIO_INFO_LOG("The device does not support vibration");
-        }
+        AudioRingerMode ringerMode = ringerModeManager_.GetRingerModeForMute(mute);
         AUDIO_INFO_LOG("RingerMode should be set to %{public}d because of ring mute state", ringerMode);
         // Update ringer mode but no need to update mute state again.
         SetRingerMode(ringerMode, true);
