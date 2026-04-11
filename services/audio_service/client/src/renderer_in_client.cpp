@@ -270,6 +270,31 @@ int32_t RendererInClientInner::InitSharedBuffer()
     return SUCCESS;
 }
 
+bool RendererInClientInner::IsLowLatencyRenderer() const
+{
+    return rendererInfo_.rendererFlags == AUDIO_FLAG_MMAP || rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_FAST;
+}
+
+uint64_t RendererInClientInner::GetDefaultCallbackBufferDurationInUs() const
+{
+    if (!IsLowLatencyRenderer()) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    uint32_t sampleRate = curStreamParams_.customSampleRate == 0 ? curStreamParams_.samplingRate :
+        curStreamParams_.customSampleRate;
+    if (sampleRate == 0) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    uint32_t frameCount = cacheSizeInFrame_.load() > 0 ? cacheSizeInFrame_.load() : spanSizeInFrame_;
+    if (frameCount == 0) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    uint64_t durationInUs = static_cast<uint64_t>(frameCount) * AUDIO_US_PER_S / sampleRate;
+    AUDIO_INFO_LOG("GetDefaultCallbackBufferDurationInUs low latency, frameCount:%{public}u sampleRate:%{public}u "
+        "durationInUs:%{public}" PRIu64, frameCount, sampleRate, durationInUs);
+    return durationInUs;
+}
+
 int32_t RendererInClientInner::InitIpcStream()
 {
     Trace trace("RendererInClientInner::InitIpcStream");
@@ -350,7 +375,7 @@ void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
     if (bufferDurationInUs > MAX_BUF_DURATION_IN_USEC) {
         AUDIO_ERR_LOG("InitCallbackBuffer with invalid duration %{public}" PRIu64", use default instead.",
             bufferDurationInUs);
-        bufferDurationInUs = OLD_BUF_DURATION_IN_USEC;
+        bufferDurationInUs = GetDefaultCallbackBufferDurationInUs();
     }
     // Calculate buffer size based on duration.
 

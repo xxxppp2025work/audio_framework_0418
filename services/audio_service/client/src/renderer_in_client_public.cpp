@@ -124,8 +124,8 @@ int32_t RendererInClientInner::OnOperationHandled(Operation operation, int64_t r
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
             "InitSharedBuffer for UPDATE_SPANSIZE failed:%{public}d", ret);
         if (renderMode_ == RENDER_MODE_CALLBACK) {
-            uint64_t bufferDurationInUs = bufferSizeInMsec_ == 0 ?
-                OLD_BUF_DURATION_IN_USEC : static_cast<uint64_t>(bufferSizeInMsec_) * AUDIO_US_PER_MS;
+            uint64_t bufferDurationInUs = isBufferSizeInMsecSet_ ?
+                static_cast<uint64_t>(bufferSizeInMsec_) * AUDIO_US_PER_MS : GetDefaultCallbackBufferDurationInUs();
             InitCallbackBuffer(bufferDurationInUs);
         }
     }
@@ -848,7 +848,7 @@ int32_t RendererInClientInner::SetRenderMode(AudioRenderMode renderMode)
         AUDIO_WARNING_LOG("Init OS_AudioWriteCB thread time out");
     }
 
-    InitCallbackBuffer(OLD_BUF_DURATION_IN_USEC);
+    InitCallbackBuffer(GetDefaultCallbackBufferDurationInUs());
     return SUCCESS;
 }
 
@@ -1562,6 +1562,7 @@ int32_t RendererInClientInner::SetBufferSizeInMsec(int32_t bufferSizeInMsec)
 {
     // bufferSizeInMsec is checked between 5ms and 20ms.
     bufferSizeInMsec_ = static_cast<uint32_t>(bufferSizeInMsec);
+    isBufferSizeInMsecSet_ = true;
     AUDIO_INFO_LOG("to %{public}d", bufferSizeInMsec_);
     if (renderMode_ == RENDER_MODE_CALLBACK) {
         uint64_t bufferDurationInUs = bufferSizeInMsec_ * AUDIO_US_PER_MS;

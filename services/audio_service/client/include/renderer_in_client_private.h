@@ -271,6 +271,8 @@ private:
 
     void SetCacheSize(uint32_t cacheSizeInFrame);
     void InitCallbackBuffer(uint64_t bufferDurationInUs);
+    bool IsLowLatencyRenderer() const;
+    uint64_t GetDefaultCallbackBufferDurationInUs() const;
     void CallClientHandle();
     bool WriteCallbackFunc();
     // for callback mode. Check status if not running, wait for start or release.
@@ -385,6 +387,7 @@ private:
     size_t sizePerFrameInByte_ = 4; // 16bit 2ch as default
 
     uint32_t bufferSizeInMsec_ = 20; // 20ms
+    bool isBufferSizeInMsecSet_ = false;
     std::string dumpOutFile_ = "";
     FILE *dumpOutFd_ = nullptr;
     mutable int64_t volumeDataCount_ = 0;
