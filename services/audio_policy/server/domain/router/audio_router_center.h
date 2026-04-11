@@ -108,7 +108,7 @@ private:
                     capturerConfig.first, capturerConfig.second.c_str());
             }
         }
-    }
+    } 
 
     ~AudioRouterCenter() {}
 
@@ -163,6 +163,8 @@ private:
         StreamUsage ringStreamUsage, RouterType &routerType, const RouterType &bypassType);
     bool IsWirelessPrivacyDevice(shared_ptr<AudioDeviceDescriptor> desc);
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
+private:
+    AudioPolicyDump &audioPolicyDump_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
