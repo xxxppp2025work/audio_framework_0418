@@ -1,0 +1,107 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/config/features.gni")
+import("//build/test.gni")
+import("../../../config.gni")
+
+audio_debug_fuzzer_include_dirs = [
+  "../../../interfaces/inner_api/native/audio_debug_manager/include",
+  "../../../interfaces/inner_api/native/audiocommon/include",
+  "../../../interfaces/inner_api/native/audiorenderer/include",
+  "../../../interfaces/inner_api/native/audiocapturer/include",
+  "../../../interfaces/inner_api/native/audioloopback/include",
+  "../../../frameworks/native/common/include",
+]
+
+audio_debug_fuzzer_cflags = [
+  "-g",
+  "-O0",
+  "-Wno-unused-variable",
+  "-fno-omit-frame-pointer",
+]
+
+audio_debug_fuzzer_deps = [
+  "../../../frameworks/native/audio_debug_manager:audio_debug_manager",
+]
+
+audio_debug_fuzzer_external_deps = [
+  "c_utils:utils",
+  "hilog:libhilog",
+]
+
+ohos_fuzztest("AudioDebugManagerFuzzTest") {
+  module_out_path = "audio_framework/audio_framework_route"
+  fuzz_config_file = "."
+  include_dirs = audio_debug_fuzzer_include_dirs
+  cflags = audio_debug_fuzzer_cflags
+  sources = [ "audio_debug_manager_fuzzer.cpp" ]
+  deps = audio_debug_fuzzer_deps
+  external_deps = audio_debug_fuzzer_external_deps
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+ohos_fuzztest("AudioRendererDebugFuzzTest") {
+  module_out_path = "audio_framework/audio_framework_route"
+  fuzz_config_file = "."
+  include_dirs = audio_debug_fuzzer_include_dirs
+  cflags = audio_debug_fuzzer_cflags
+  sources = [ "audio_renderer_debug_fuzzer.cpp" ]
+  deps = audio_debug_fuzzer_deps
+  external_deps = audio_debug_fuzzer_external_deps
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+ohos_fuzztest("AudioCapturerDebugFuzzTest") {
+  module_out_path = "audio_framework/audio_framework_route"
+  fuzz_config_file = "."
+  include_dirs = audio_debug_fuzzer_include_dirs
+  cflags = audio_debug_fuzzer_cflags
+  sources = [ "audio_capturer_debug_fuzzer.cpp" ]
+  deps = audio_debug_fuzzer_deps
+  external_deps = audio_debug_fuzzer_external_deps
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+ohos_fuzztest("AudioLoopbackDebugFuzzTest") {
+  module_out_path = "audio_framework/audio_framework_route"
+  fuzz_config_file = "."
+  include_dirs = audio_debug_fuzzer_include_dirs
+  cflags = audio_debug_fuzzer_cflags
+  sources = [ "audio_loopback_debug_fuzzer.cpp" ]
+  deps = audio_debug_fuzzer_deps
+  external_deps = audio_debug_fuzzer_external_deps
+  defines = []
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+}
+
+group("fuzztest") {
+  testonly = true
+  deps = [
+    ":AudioDebugManagerFuzzTest",
+    ":AudioRendererDebugFuzzTest",
+    ":AudioCapturerDebugFuzzTest",
+    ":AudioLoopbackDebugFuzzTest",
+  ]
+}
