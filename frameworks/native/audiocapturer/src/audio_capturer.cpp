@@ -42,6 +42,8 @@ namespace OHOS {
 namespace AudioStandard {
 
 namespace {
+static constexpr int32_t AUDIO_SOURCE_TYPE_INVALID_5 = 5;
+
 bool ValidateCapturerSourceType(SourceType sourceType)
 {
     if (sourceType == SOURCE_TYPE_VIRTUAL_CAPTURE) {
@@ -64,7 +66,6 @@ bool ValidateCapturerSourceType(SourceType sourceType)
 } // namespace
 static constexpr uid_t UID_MSDP_SA = 6699;
 static constexpr int32_t WRITE_OVERFLOW_NUM = 100;
-static constexpr int32_t AUDIO_SOURCE_TYPE_INVALID_5 = 5;
 static constexpr uint32_t BLOCK_INTERRUPT_CALLBACK_IN_MS = 1000; // 1000ms
 static constexpr uint32_t BLOCK_INTERRUPT_OVERTIMES_IN_MS = 3000; // 3s
 static constexpr int32_t MINIMUM_BUFFER_SIZE_MSEC = 5;
