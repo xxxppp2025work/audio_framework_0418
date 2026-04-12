@@ -24,6 +24,7 @@
 - `services/audio_service/client/src/renderer_in_client.cpp`
   - `ConstructConfig` 允许 `AUDIO_FLAG_MMAP / AUDIO_FLAG_VOIP_FAST`
   - `InitIpcStream` 通过 `CreateAudioProcess` 进入服务端
+  - `GetDefaultCallbackBufferDurationInUs()` 已对低时延 renderer 单独计算
 
 ### 2.2 打开端口链路
 
@@ -52,6 +53,23 @@
 
 - `services/audio_service/server/src/hpae_renderer_stream_impl.cpp`
   - `InitParams` 调用 `IHpaeManager::GetHpaeManager().CreateStream`
+  - `OnStatusUpdate(OPERATION_UPDATE_SPANSIZE)` 已刷新本地 span
+
+### 2.4 HPAE fast output 与 span 同步
+
+- `services/audio_engine/node/src/hpae_fast_sink_output_node.cpp`
+  - `DoProcess()` 已在 `PrepareNextLoop()` 后调用 `AbsoluteSleep(wakeUpTime)`
+  - `PrepareNextLoop()` 已调用 `SetCurWriteFrame()` / `SetCurReadFrame()`
+  - `WriteToDeviceBuffer()` 已接入 DFX、PCM dump、静音检测、最大振幅统计
+
+- `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
+  - move-stream 后会调用 `sinkOutputNode_->RefreshSpanSize()`
+
+- `services/audio_service/server/src/renderer_in_server.cpp`
+  - `OPERATION_UPDATE_SPANSIZE` 已刷新 server buffer 并通知 client
+
+- `services/audio_service/client/src/renderer_in_client_public.cpp`
+  - `UPDATE_SPANSIZE` 后会重新 `InitSharedBuffer()`，callback 模式下重建 callback buffer
 
 ## 3. Review 结论
 
@@ -67,6 +85,7 @@
 2. 低时延普通流与 VOIP 低时延流在设备切换、重建流场景下的行为是否一致
 3. `OpenPaAudioPort -> ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort` 在线上环境中的回调和时序是否稳定
 4. `RendererInServer -> HpaeRendererStreamImpl -> HpaeManager::CreateStream` 在真实设备上的首包、停启、切路由行为是否符合预期
+5. `HpaeFastSinkOutputNode` 输出给 DSP 的最终 span 数据，与 `renderFrameData_` 的有效长度和尾部补零是否一致
 
 ## 4. 本轮未做内容
 

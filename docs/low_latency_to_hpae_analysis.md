@@ -9,6 +9,12 @@
 
 本次只聚焦客户端、音频服务端、音频策略侧、HPAE 适配层，不展开 HpaeManager 内部更深的图节点创建逻辑。
 
+随着后续迁移继续推进，当前分析范围还需要覆盖：
+
+1. `HpaeFastRendererManager` / `HpaeFastSinkOutputNode`
+2. move-stream 时的 spanSize 动态刷新
+3. 客户端 callback/shared buffer 对低时延 span 的适配
+
 ## 2. 智能探索范围
 
 ### 2.1 代码结构发现
@@ -74,6 +80,8 @@
 - `services/audio_service/server/src/hpae_renderer_stream_impl.cpp`
   - `InitParams`
   - 调用 `IHpaeManager::GetHpaeManager().CreateStream(...)`
+  - `InitRingBuffer`
+  - `OnStatusUpdate(OPERATION_UPDATE_SPANSIZE)`
 
 ### 3.3 策略层打开端口
 
@@ -95,6 +103,22 @@
   - `HpaeManager::OpenAudioPort`
   - `HpaeManager::CreateStream`
 
+### 3.4 HPAE fast 输出与 span 同步
+
+- `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
+  - fast sink class 对应的 renderer manager
+  - move-stream 后负责刷新 sink output span 并回调上层
+
+- `services/audio_engine/node/src/hpae_fast_sink_output_node.cpp`
+  - `DoProcess`
+  - `PrepareDeviceBuffer`
+  - `PrepareNextLoop`
+  - `WriteToDeviceBuffer`
+  - `RefreshSpanSize`
+
+- `services/audio_service/client/src/renderer_in_client_public.cpp`
+  - `UPDATE_SPANSIZE` 后重新 `InitSharedBuffer()` / `InitCallbackBuffer()`
+
 ## 4. 分析结论
 
 ### 4.1 打开端口链路
@@ -109,6 +133,12 @@
 -> `HpaeManager::OpenAudioPort`
 
 当前需要补的是：让低时延 route 在新路由开关打开时命中 `OpenPaAudioPort`，而不是继续走 `OpenNotPaAudioPort`。
+
+当前代码已进一步落地为：
+
+1. `IsLowLatencyRoute()` 已统一覆盖 `FAST / VOIP_FAST`
+2. 输出低时延命中 `OpenPaAudioPort()` 后，复用原 `CreateSinkPort` 的 `idInfo/idType` 逻辑
+3. 端口打开后继续进入 `ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort`
 
 ### 4.2 建流链路
 
@@ -129,8 +159,18 @@
 2. 低时延 flag 能透传到 `RendererInServer`
 3. 服务端在新路由开关打开时让对应流走 IPC 建流
 
+当前代码已继续补上后半段：
+
+1. sink class 为 `primary_mmap` / `primary_mmap_voip` / `a2dp_fast` 时，HPAE 选择 `HpaeFastRendererManager`
+2. 低时延输出在 HPAE 内由 `HpaeFastSinkOutputNode` 承接 MMAP buffer、时序、写 DSP、DFX、PCM dump
+3. move-stream 时，新的 spanSize 从 sink `GetMmapBufferInfo()` 回流到 `HpaeRendererStreamImpl`、
+   `RendererInServer` 和 `RendererInClientInner`
+4. 客户端 callback buffer 默认时长已跟随低时延 span 调整，不再完全沿用普通播放 buffer
+
 ### 4.3 发现的关键风险
 
 1. 普通 `FAST` 与 `VOIP_FAST` 的 flag 语义容易混用，必须区分 `AUDIO_FLAG_MMAP` 和 `AUDIO_FLAG_VOIP_FAST`
 2. `persist.multimedia.enable_new_route` 当前是统一开关，打开后影响面大于“只迁移低时延”
 3. HpaeManager 之后的更深层创建逻辑不在本次实现范围，需要在文档里明确边界
+4. 低时延 spanSize 的真值来源已从 policy xml 转向 sink `GetMmapBufferInfo()`；move-stream 后需要继续围绕这一点做联调确认
+5. `OpenPaAudioPort()` 输出低时延分支里仍残留 `AUDIO_OUTPUT_FLAG_VOIP` 与 `VOIP_FAST` 混用判断，后续联调时需要重点关注

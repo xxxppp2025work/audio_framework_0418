@@ -31,6 +31,8 @@
 - 策略层低时延 routeFlag 进入 `OpenPaAudioPort`
 - `OpenPaAudioPort` 在 `engineFlag == 1` 下继续进入 `ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort`
 - HPAE 在 sink class 为 `primary_mmap` / `primary_mmap_voip` / `a2dp_fast` 时，选择 `HpaeFastRendererManager`
+- move-stream 后通过 `OPERATION_UPDATE_SPANSIZE / UPDATE_SPANSIZE` 同步 server/client spanSize
+- 客户端 callback buffer 默认时长跟随低时延 span，而不是继续沿用普通播放时长
 
 ## 3. 客户端设计
 
@@ -81,6 +83,13 @@ flowchart LR
   - `AUDIO_FLAG_3DA_DIRECT`
 
 因此新路由打开后，低时延 `AUDIO_FLAG_MMAP / AUDIO_FLAG_VOIP_FAST` 可以继续进入 `CreateAudioProcess`。
+
+客户端 buffer 适配补充：
+
+- `RendererInClientInner::GetDefaultCallbackBufferDurationInUs()` 对低时延 renderer 单独计算默认时长
+- 默认 callback quantum 以一个 server span 为主，不再完全沿用普通播放默认 bufferDuration
+- 收到 `UPDATE_SPANSIZE` 后，`RendererInClientInner` 会重新 `InitSharedBuffer()`，callback 模式下继续
+  `InitCallbackBuffer()`
 
 ## 4. 服务端前半段设计
 
@@ -307,6 +316,8 @@ flowchart LR
 7. 读取上游 `HpaePcmBuffer`
 8. 转换后写入 MMAP buffer
 9. 根据超时和上游连接数判断是否 suspend
+10. move-stream 后刷新自身 spanSize
+11. 承接零音量停流/恢复、绑核、最终输出 PCM dump、最大振幅统计
 
 ### 7.2 初始化流程
 
@@ -322,6 +333,12 @@ flowchart LR
    - `InitTransBuffer()`
 
 这里 `InitTransBuffer()` 不仅初始化 `transBuffer_`，也会按目标输出侧 `dstSpanSizeInByte_` 重置 `renderFrameData_`。因此 `renderFrameData_` 的大小现在是“目标 MMAP/DSP span 大小”，而不是构造时输入节点 frame 的大小。
+
+这里还要注意：
+
+- `RenderSinkInit()` 后会同步做 sink volume 初始化
+- 当前输出设备类型会在 node 内缓存，并通过 sink callback 更新
+- 这样 `ZeroVolumeCheck()` 不需要每轮跨模块查询设备
 
 ### 7.3 DoProcess 流程
 
@@ -371,6 +388,8 @@ flowchart LR
   - `HpaeFastSinkOutputNode` 统计
   - `HpaeFastRendererManager` / `HpaeManager` 聚合
   - `AudioService::GetMaxAmplitude()` 已补 HPAE fast path fallback
+- 当前实现里，如果本轮输入数据小于目标 span，写设备前需要按最终 span 维度处理尾部数据，
+  避免 `renderFrameData_` 与最终 `writeBuf.buffer` 在听感上出现不一致
 - 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
 
 时序如下：

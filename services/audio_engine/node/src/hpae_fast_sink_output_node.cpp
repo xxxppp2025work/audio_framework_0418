@@ -18,6 +18,7 @@
 
 #include "hpae_fast_sink_output_node.h"
 #include "audio_errors.h"
+#include <algorithm>
 #include <cinttypes>
 #include <limits>
 #include <numeric>
@@ -691,8 +692,11 @@ bool HpaeFastSinkOutputNode::GetRenderFrameDataInner(HpaePcmBuffer *&pcmBuffer)
     size_t convertSize = std::min(renderFrameData_.size(), static_cast<size_t>(
         pcmBuffer->GetChannelCount() * pcmBuffer->GetFrameLen() * GetSizeFromFormat(GetBitWidth())));
     CHECK_AND_RETURN_RET(convertSize > 0, false);
-    ConvertFromFloat(GetBitWidth(), pcmBuffer->GetChannelCount() * pcmBuffer->GetFrameLen(),
-        pcmBuffer->GetPcmDataBuffer(), renderFrameData_.data());
+    std::fill(renderFrameData_.begin(), renderFrameData_.end(), 0);
+    validRenderDataLen_ = convertSize;
+    uint32_t convertSampleCount = static_cast<uint32_t>(convertSize / GetSizeFromFormat(GetBitWidth()));
+    CHECK_AND_RETURN_RET(convertSampleCount > 0, false);
+    ConvertFromFloat(GetBitWidth(), convertSampleCount, pcmBuffer->GetPcmDataBuffer(), renderFrameData_.data());
     return true;
 }
 
@@ -706,13 +710,19 @@ int32_t HpaeFastSinkOutputNode::WriteToDeviceBuffer(HpaePcmBuffer *pcmBuffer, ui
     int32_t ret = dstAudioBuffer_->GetWriteBuffer(curWritePos, writeBuf);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetWriteBuffer failed");
 
-    size_t writeSize = std::min(renderFrameData_.size(), writeBuf.bufLength);
+    size_t writeSize = std::min(validRenderDataLen_, writeBuf.bufLength);
     if (writeSize == 0) {
         return ERR_INVALID_PARAM;
     }
     ret = memcpy_s(writeBuf.buffer, writeBuf.bufLength, renderFrameData_.data(), writeSize);
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memcpy_s failed");
-    writeBuf.dataLength = writeSize;
+    if (writeSize < writeBuf.bufLength) {
+        ret = memset_s(writeBuf.buffer + writeSize, writeBuf.bufLength - writeSize, 0, writeBuf.bufLength - writeSize);
+        CHECK_AND_RETURN_RET_LOG(ret == EOK, ERROR, "memset_s failed");
+        AUDIO_WARNING_LOG("WriteToDeviceBuffer short frame, sessionId:%{public}u valid:%{public}zu span:%{public}zu",
+            GetSessionId(), writeSize, writeBuf.bufLength);
+    }
+    writeBuf.dataLength = writeBuf.bufLength;
     CheckPlaySignal(writeBuf.buffer, writeBuf.dataLength);
     VolumeTools::DfxOperation(writeBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
     ChannelVolumes channelVolumes = VolumeTools::CountVolumeLevel(writeBuf, GetDfxStreamInfo().format,

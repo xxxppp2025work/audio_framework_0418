@@ -167,6 +167,7 @@ private:
     FILE *dumpHdi_ = nullptr;
     std::string dumpHdiName_ = "";
     std::vector<char, AlignedAllocator<char, 16>> renderFrameData_;
+    size_t validRenderDataLen_ = 0;
 
     // Position update thread
     std::thread updatePosTimeThread_;
