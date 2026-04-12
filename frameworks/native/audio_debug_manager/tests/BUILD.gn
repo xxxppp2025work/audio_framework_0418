@@ -44,6 +44,7 @@ ohos_unittest("audio_debug_manager_unit_test") {
 
   sources = [
     "unittest/src/audio_debug_manager_unit_test.cpp",
+    "unittest/src/audio_renderer_debug_unit_test.cpp",
   ]
 
   deps = [ "../:audio_debug_manager" ]
