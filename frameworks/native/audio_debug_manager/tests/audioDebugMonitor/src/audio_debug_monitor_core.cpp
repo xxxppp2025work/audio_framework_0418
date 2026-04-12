@@ -301,10 +301,22 @@ int AudioDebugMonitor::RunOnce(const std::string &commandLine)
 
 // ----- Code quick commands -----
 
+namespace {
+constexpr int32_t CODE_CREATE_RENDERER = 1;
+constexpr int32_t CODE_CREATE_CAPTURER = 2;
+constexpr int32_t CODE_RELEASE_ALL = 3;
+constexpr int32_t CODE_RANDOM_RENDERER_DEBUG = 4;
+constexpr int32_t CODE_ALL_RENDERER_DEBUG = 5;
+constexpr int32_t CODE_RANDOM_CAPTURER_DEBUG = 6;
+constexpr int32_t CODE_ALL_CAPTURER_DEBUG = 7;
+constexpr int32_t CODE_APP_DEBUG = 8;
+}
+
 bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens)
 {
-    if (tokens.size() < 2) {
-        return PrintErr(CmdRetCode::INVALID_ARGS, "code requires a number (1-8), e.g. code 1");
+    if (tokens.size() < CODE_CREATE_RENDERER + 1) {
+        return PrintErr(CmdRetCode::INVALID_ARGS,
+            "code requires a number (1-8), e.g. code 1");
     }
 
     int32_t codeNum = 0;
@@ -313,22 +325,22 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
     }
 
     switch (codeNum) {
-        case 1: {
+        case CODE_CREATE_RENDERER: {
             // Create a renderer with default parameters
             std::map<std::string, std::string> emptyOpts;
             return CreateRenderer(emptyOpts);
         }
-        case 2: {
+        case CODE_CREATE_CAPTURER: {
             // Create a capturer with default parameters
             std::map<std::string, std::string> emptyOpts;
             return CreateCapturer(emptyOpts);
         }
-        case 3: {
+        case CODE_RELEASE_ALL: {
             // Release all renderers and capturers
             ReleaseAll();
             return PrintOk("all streams released");
         }
-        case 4: {
+        case CODE_RANDOM_RENDERER_DEBUG: {
             // Random renderer debug info
             if (renderers_.empty()) {
                 return PrintErr(CmdRetCode::NOT_FOUND, "no renderer exists");
@@ -398,7 +410,7 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
                     PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
             }
         }
-        case 8: {
+        case CODE_APP_DEBUG: {
             // App debug info
             const int32_t ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(STDOUT_FILENO);
             return ret == SUCCESS ? PrintOk("print app debug info success") :

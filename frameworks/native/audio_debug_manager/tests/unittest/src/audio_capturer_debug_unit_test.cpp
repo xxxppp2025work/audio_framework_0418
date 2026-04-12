@@ -23,7 +23,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
-
+namespace {
+constexpr int32_t TEST_SAMPLING_RATE = 48000;
+constexpr int32_t TEST_BUFFER_SIZE = 4096;
+}
 class MockAudioCapturerDebugCallback : public AudioCapturerDebugCallback {
 public:
     explicit MockAudioCapturerDebugCallback(int32_t retCode) : retCode_(retCode) {}
@@ -31,7 +34,7 @@ public:
     {
         if (retCode_ == SUCCESS) {
             debugInfo.sessionId = 1;
-            debugInfo.samplingRate = 48000;
+            debugInfo.samplingRate = TEST_SAMPLING_RATE;
             debugInfo.channels = AudioChannel::STEREO;
             debugInfo.format = AudioSampleFormat::SAMPLE_S16LE;
             debugInfo.encoding = AudioEncodingType::ENCODING_PCM;

@@ -24,6 +24,17 @@ namespace OHOS {
 namespace AudioStandard {
 namespace {
 
+constexpr int32_t FUZZ_FD_INVALID = -1;
+constexpr uint8_t FUZZ_MODE_PRINT_APP = 0;
+constexpr uint8_t FUZZ_MODE_PRINT_ALL_RENDERER = 1;
+constexpr uint8_t FUZZ_MODE_PRINT_ALL_CAPTURER = 2;
+constexpr uint8_t FUZZ_MODE_PRINT_ALL_LOOPBACK = 3;
+constexpr uint8_t FUZZ_MODE_REGISTER_RENDERER = 4;
+constexpr uint8_t FUZZ_MODE_REGISTER_CAPTURER = 5;
+constexpr uint8_t FUZZ_MODE_REGISTER_LOOPBACK = 6;
+constexpr uint8_t FUZZ_MODE_COUNT = 7;
+constexpr int32_t FUZZ_SIGNED_BYTE_OFFSET = 128;
+
 class AudioCapturerDebugCallbackMock : public AudioCapturerDebugCallback {
 public:
     int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) override
@@ -49,34 +60,34 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
     }
 
     auto &manager = AudioDebugManager::GetInstance();
-    const uint8_t mode = data[0] % 10;
+    const uint8_t mode = data[0] % FUZZ_MODE_COUNT;
     switch (mode) {
-        case 0:
-            (void)manager.PrintAppAudioDebugInfo(-1);
+        case FUZZ_MODE_PRINT_APP:
+            (void)manager.PrintAppAudioDebugInfo(FUZZ_FD_INVALID);
             break;
-        case 1:
-            (void)manager.PrintAllAudioRenderersDebugInfo(-1);
+        case FUZZ_MODE_PRINT_ALL_RENDERER:
+            (void)manager.PrintAllAudioRenderersDebugInfo(FUZZ_FD_INVALID);
             break;
-        case 2:
-            (void)manager.PrintAllAudioCapturersDebugInfo(-1);
+        case FUZZ_MODE_PRINT_ALL_CAPTURER:
+            (void)manager.PrintAllAudioCapturersDebugInfo(FUZZ_FD_INVALID);
             break;
-        case 3:
-            (void)manager.PrintAllAudioLoopbacksDebugInfo(-1);
+        case FUZZ_MODE_PRINT_ALL_LOOPBACK:
+            (void)manager.PrintAllAudioLoopbacksDebugInfo(FUZZ_FD_INVALID);
             break;
-        case 4:
+        case FUZZ_MODE_REGISTER_RENDERER:
             (void)manager.RegisterAudioRenderer(0, nullptr);
             (void)manager.UnregisterAudioRenderer(0);
-            (void)manager.PrintAudioRendererDebugInfo(0, -1);
+            (void)manager.PrintAudioRendererDebugInfo(0, FUZZ_FD_INVALID);
             break;
-        case 5:
+        case FUZZ_MODE_REGISTER_CAPTURER:
             (void)manager.RegisterAudioCapturer(0, nullptr);
             (void)manager.UnregisterAudioCapturer(0);
-            (void)manager.PrintAudioCapturerDebugInfo(0, -1);
+            (void)manager.PrintAudioCapturerDebugInfo(0, FUZZ_FD_INVALID);
             break;
-        case 6:
+        case FUZZ_MODE_REGISTER_LOOPBACK:
             (void)manager.RegisterAudioLoopback(0, nullptr);
             (void)manager.UnregisterAudioLoopback(0);
-            (void)manager.PrintAudioLoopbackDebugInfo(0, -1);
+            (void)manager.PrintAudioLoopbackDebugInfo(0, FUZZ_FD_INVALID);
             break;
         default:
             (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[0]));
@@ -84,7 +95,7 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
     }
 
     if (size > 1) {
-        (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[1]) - 128);
+        (void)manager.PrintAppAudioDebugInfo(static_cast<int32_t>(data[1]) - FUZZ_SIGNED_BYTE_OFFSET);
     }
 }
 
