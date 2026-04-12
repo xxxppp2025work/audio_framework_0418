@@ -1,13 +1,128 @@
-[OHOS ERROR] [NINJA] command failed: "/srv/workspace/hmos_dev_system_general_20260410_1002_huawei_be698b83e/code/prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C /srv/workspace/hmos_dev_system_general_20260410_1002_huawei_be698b83e/code/out/generic_generic_arm_64only/general_all_phone_standard audio_framework audio_framework_test -dkeeprsp -j60" , ret_code: 1
+ons=true ohos_components_checktype=4 chipsetsdk_rules_check=true root_perf_main="main" /srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/out/generic_generic_arm_64only/general_all_phone_standard" , ret_code: 1
 
-[OHOS ERROR] [NINJA] [1036/2639] LINK tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test
-[OHOS ERROR] [NINJA] FAILED: tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test exe.unstripped/tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test 
-[OHOS ERROR] [NINJA] /usr/bin/env "../../../build/toolchain/gcc_link_wrapper.py" --output="tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test" --strip="../../../prebuilts/clang/ohos/linux-x86_64/llvm/bin/llvm-strip" --unstripped-file="./exe.unstripped/tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test" --clang-base-dir="/srv/workspace/hmos_dev_system_general_20260410_1002_huawei_be698b83e/code/prebuilts/clang/ohos"  --mini-debug -- ../../../prebuilts/clang/ohos/linux-x86_64/llvm/bin/clang++ -Wl,--pack-dyn-relocs=android+relr -Wl,--fatal-warnings -Wl,--build-id=md5 -fPIC -Wl,-z,noexecstack -Wl,-z,now -Wl,-z,relro -Wl,-z,defs -Wl,--as-needed -fuse-ld=lld -Wl,-z,max-page-size=4096 -Wl,--icf=all -Wl,--color-diagnostics -flto=thin -Wl,--thinlto-jobs=16 -Wl,--thinlto-cache-dir=thinlto-cache -Wl,--thinlto-cache-policy=cache_size_bytes=100g -Wl,--lto-O2 -Wl,--no-undefined -Wl,--exclude-libs=libunwind_llvm.a -Wl,--exclude-libs=libc++_static.a -Wl,--exclude-libs=libvpx_assembly_arm.a --target=aarch64-linux-ohos -Wl,--hash-style=gnu -march=armv8-a -mlse-tuned -Werror -Wl,--warn-shared-textrel -Wl,-O2 -Wl,--gc-sections -Wl,--gdb-index --sysroot=obj/third_party/musl -nostdlib -Lobj/third_party/musl/usr/lib/aarch64-linux-ohos -L../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos -Wl,--warn-shared-textrel -Bdynamic -Wl,-z,nocopyreloc -pie -Wl,--script=../../../vendor/huawei/base/hiviewdfx/hilog/interfaces/native/innerkits/hilog.lds -o "./exe.unstripped/tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test" obj/third_party/musl/usr/lib/aarch64-linux-ohos/Scrt1.o obj/third_party/musl/usr/lib/aarch64-linux-ohos/crti.o -Wl,--start-group  @"tests/unittest/audio_framework/audio_framework_route/part2/audio_renderer/audio_renderer_unit_test.rsp"  -lunwind ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/libclang_rt.builtins.a -lc++ -lc ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/aarch64-linux-ohos/libc++abi.a ../../../prebuilts/clang/ohos/linux-x86_64/llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/libclang_rt.gwp_asan.a -ldl -lm -Wl,--end-group  obj/third_party/musl/usr/lib/aarch64-linux-ohos/crtn.o
-[OHOS ERROR] [NINJA] ld.lld: error: undefined symbol: OHOS::AudioStandard::AudioDebugManager::GetInstance()
-[OHOS ERROR] [NINJA] >>> referenced by audio_renderer.cpp:187 (../../../foundation/multimedia/audio_framework/frameworks/native/audiorenderer/src/audio_renderer.cpp:187)
-[OHOS ERROR] [NINJA] >>>               thinlto-cache/llvmcache-47C618D1483BAE70BAD8158E292902273C71C005:(OHOS::AudioStandard::AudioRendererPrivate::~AudioRendererPrivate())
-[OHOS ERROR] [NINJA] >>> referenced by audio_renderer.cpp:168 (../../../foundation/multimedia/audio_framework/frameworks/native/audiorenderer/src/audio_renderer.cpp:168)
-[OHOS ERROR] [NINJA] >>>               thinlto-cache/llvmcache-47C618D1483BAE70BAD8158E292902273C71C005:(OHOS::AudioStandard::RegisterAudioRendererDebugManager(std::__h::shared_ptr<OHOS::AudioStandard::AudioRenderer> const&))
-[OHOS ERROR] [NINJA] >>> referenced by audio_renderer.cpp:1589 (../../../foundation/multimedia/audio_framework/frameworks/native/audiorenderer/src/audio_renderer.cpp:1589)
-[OHOS ERROR] [NINJA] >>>               thinlto-cache/llvmcache-47C618D1483BAE70BAD8158E292902273C71C005:(OHOS::AudioStandard::AudioRendererPrivate::ReleaseImpl())
-[OHOS ERROR] [NINJA] clang-15: error: linker command failed with exit code 1 (use -v to see invocation)
+[OHOS ERROR] [GN] ERROR at //foundation/multimedia/audio_framework/frameworks/native/audio_debug_manager/BUILD.gn:1:1: Invalid token.
+
+[OHOS ERROR] [GN] # Copyright (c) 2026 Huawei Device Co., Ltd.
+
+[OHOS ERROR] [GN] ^
+
+[OHOS ERROR] [GN] I have no idea what this is.
+
+[OHOS ERROR] [GN] ["include", "operator_name/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/loop_manager/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/util/include", "//vendor/huawei/base/telephony/telephony_ext/services/adapter/ril_proxy/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/card_info/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/telephony_ext_command_codec/include", "//vendor/huawei/base/telephony/telephony_ext/services/adapter/netmanager_enhanced_adpt/include", "elevator_fast_return/include", "border_identification/include", "motion_mode/include", "high_speed_preset/include", "high_speed_rail_identification/include", "metro_map_recognize/include", "venue_map_recognize/include", "metro_preset_path/include", "high_speed_preset_v2/include", "airplane_enhanced/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/scene_awareness/include", "//vendor/huawei/base/telephony/telephony_ext/services/common/comm_client_proxy/time_client_proxy/include"]
+
+[OHOS ERROR] [GN] push_broker_proxy
+
+[OHOS ERROR] [GN] push_broker_stub
+
+[OHOS ERROR] [GN] nfc_broker
+
+[OHOS ERROR] [GN] hwid_broker_proxy
+
+[OHOS ERROR] [GN] hwid_broker_stub
+
+[OHOS ERROR] [GN] defines _ARM64_
+
+[OHOS ERROR] [GN] Set module_install_dir or relative_install_dir field in the //foundation/distributeddatamgr/data_share/test/unittest/native/resource/errorcode_ext_bundle:errorcode_ext(//build/toolchain/ohos:ohos_clang_arm64). Do not install the module to app.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/errorcode_ext_bundle:errorcode_ext(//build/toolchain/ohos:ohos_clang_arm64) not set install dir, empty install dir is invalid.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/errorcode_ext_bundle:errorcode_ext(//build/toolchain/ohos:ohos_clang_arm64) need to set publicity_file.
+
+[OHOS ERROR] [GN] Set module_install_dir or relative_install_dir field in the //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_ext_bundle:datashare_ext(//build/toolchain/ohos:ohos_clang_arm64). Do not install the module to app.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_ext_bundle:datashare_ext(//build/toolchain/ohos:ohos_clang_arm64) not set install dir, empty install dir is invalid.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_ext_bundle:datashare_ext(//build/toolchain/ohos:ohos_clang_arm64) need to set publicity_file.
+
+[OHOS ERROR] [GN] Set module_install_dir or relative_install_dir field in the //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_proxy_bundle:proxydatas_with_permission(//build/toolchain/ohos:ohos_clang_arm64). Do not install the module to app.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_proxy_bundle:proxydatas_with_permission(//build/toolchain/ohos:ohos_clang_arm64) not set install dir, empty install dir is invalid.
+
+[OHOS ERROR] [GN] //foundation/distributeddatamgr/data_share/test/unittest/native/resource/datashare_proxy_bundle:proxydatas_with_permission(//build/toolchain/ohos:ohos_clang_arm64) need to set publicity_file.
+
+[OHOS ERROR] [GN] imf_enable:  true
+
+[OHOS ERROR] [GN] nfc_service
+
+[OHOS ERROR] [GN] account_enable_bm = true
+
+[OHOS ERROR] [GN] overlay_install_bm = true
+
+[OHOS ERROR] [GN] quick_fix_bm = true
+
+[OHOS ERROR] [GN] distributed_bundle_framework_bm = true
+
+[OHOS ERROR] [GN] ++++++++++hdf_drivers_interface_thp++++++++++++++
+
+[OHOS ERROR] [GN] global_parts_info {
+
+[OHOS ERROR] [GN]   HealthService_health_system_service = true
+
+[OHOS ERROR] [GN]   HealthService_wear_link_service = true
+
+[OHOS ERROR] [GN]   InterConnection_CollaborationFwk = true
+
+[OHOS ERROR] [GN]   InterConnection_device_collaboration_service = true
+
+[OHOS ERROR] [GN]   InterConnection_fusion_awareness = true
+
+[OHOS ERROR] [GN]   InterConnection_iShare = true
+
+[OHOS ERROR] [GN]   UtilityApplication_FAST = true
+
+[OHOS ERROR] [GN]   ability_ability_base = true
+
+[OHOS ERROR] [GN]   ability_ability_cangjie_wrapper = true
+
+[OHOS ERROR] [GN]   ability_ability_runtime = true
+
+[OHOS ERROR] [GN]   ability_dmsfwk = true
+
+[OHOS ERROR] [GN]   ability_form_fwk = true
+
+[OHOS ERROR] [GN]   ability_idl_tool = true
+
+[OHOS ERROR] [GN]   ability_runtime_service_match = true
+
+[OHOS ERROR] [GN]   accesscontrol_accesscontrol_cangjie_wrapper = true
+
+[OHOS ERROR] [GN]   accesscontrol_el5_filekey_policy = true
+
+[OHOS ERROR] [GN]   accesscontrol_sandbox_manager = true
+
+[OHOS ERROR] [GN]   account_os_account = true
+
+[OHOS ERROR] [GN]   advertising_ads_service = true
+
+[OHOS ERROR] [GN]   advertising_advertising = true
+
+[OHOS ERROR] [GN]   advertising_oaid = true
+
+[OHOS ERROR] [GN]   ai_ai_app_controller_service = true
+
+[OHOS ERROR] [GN] Traceback (most recent call last):
+[OHOS ERROR] [GN]   File "/srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/build/hb/containers/status.py", line 47, in wrapper
+[OHOS ERROR] [GN]     return func(*args, **kwargs)
+[OHOS ERROR] [GN]            ^^^^^^^^^^^^^^^^^^^^^
+[OHOS ERROR] [GN]   File "/srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/build/hb/services/gn.py", line 128, in _execute_gn_gen_cmd
+[OHOS ERROR] [GN]     SystemUtil.exec_command(gn_gen_cmd, self.config.log_path)
+[OHOS ERROR] [GN]   File "/srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/build/hb/util/system_util.py", line 137, in exec_command
+[OHOS ERROR] [GN]     LogUtil.get_failed_log(log_path, cmd)
+[OHOS ERROR] [GN]   File "/srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/build/hb/util/log_util.py", line 219, in get_failed_log
+[OHOS ERROR] [GN]     LogUtil.get_gn_failed_log(log_path)
+[OHOS ERROR] [GN]   File "/srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/build/hb/util/log_util.py", line 153, in get_gn_failed_log
+[OHOS ERROR] [GN]     raise OHOSException(
+[OHOS ERROR] [GN] exceptions.ohos_exception.OHOSException: GN Failed! Please check error in /srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/out/generic_generic_arm_64only/general_all_phone_standard/error.log, and for more build information in /srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/out/generic_generic_arm_64only/general_all_phone_standard/build.log
+[OHOS ERROR] [GN] 
+
+[OHOS ERROR] [GN] Code:        3000
+[OHOS ERROR] [GN] 
+[OHOS ERROR] [GN] Reason:      GN Failed! Please check error in /srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/out/generic_generic_arm_64only/general_all_phone_standard/error.log, and for more build information in /srv/workspace/hmos_dev_system_general_20260411_2037_huawei_544259239/code/out/generic_generic_arm_64only/general_all_phone_standard/build.log
+[OHOS ERROR] [GN] 
+[OHOS ERROR] [GN] Error Type:  UNKNOWN
+[OHOS ERROR] [GN] 
+[OHOS ERROR] [GN] Description: An unknown error occurred while executing 'gn gen'.
+[OHOS ERROR] [GN] 
+[OHOS ERROR] [GN] Solution:    There is no solution available. You can check the 'gn_error.log' in the output directory for more information
+[OHOS ERROR] [GN] 
+=====do make core generic_generic_arm_64only/general_all_phone_standard error=====
