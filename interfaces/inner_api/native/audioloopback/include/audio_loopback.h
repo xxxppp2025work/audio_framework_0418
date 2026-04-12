@@ -78,7 +78,6 @@ public:
         (void)debugInfo;
         return 0;
     }
-
     virtual ~AudioLoopback();
 };
 } // namespace AudioStandard

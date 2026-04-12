@@ -53,26 +53,67 @@ std::string ToLower(std::string s)
 
 bool ParseUInt32(const std::string &value, uint32_t &result)
 {
-    try {
-        const uint64_t temp = std::stoull(value);
-        if (temp > std::numeric_limits<uint32_t>::max()) {
-            return false;
-        }
-        result = static_cast<uint32_t>(temp);
-        return true;
-    } catch (...) {
+    if (value.empty()) {
         return false;
     }
+    uint64_t temp = 0;
+    for (size_t i = 0; i < value.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(value[i]))) {
+            return false;
+        }
+        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / 10) {
+            return false; // overflow
+        }
+        temp = temp * 10 + static_cast<uint64_t>(value[i] - '0');
+    }
+    if (temp > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+    result = static_cast<uint32_t>(temp);
+    return true;
 }
 
 bool ParseInt32(const std::string &value, int32_t &result)
 {
-    try {
-        result = std::stoi(value);
-        return true;
-    } catch (...) {
+    if (value.empty()) {
         return false;
     }
+    size_t start = 0;
+    bool negative = false;
+    if (value[0] == '-') {
+        negative = true;
+        start = 1;
+        if (value.size() == 1) {
+            return false;
+        }
+    } else if (value[0] == '+') {
+        start = 1;
+        if (value.size() == 1) {
+            return false;
+        }
+    }
+    uint64_t temp = 0;
+    for (size_t i = start; i < value.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(value[i]))) {
+            return false;
+        }
+        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / 10) {
+            return false; // overflow
+        }
+        temp = temp * 10 + static_cast<uint64_t>(value[i] - '0');
+    }
+    if (negative) {
+        if (temp > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()) + 1) {
+            return false;
+        }
+        result = -static_cast<int32_t>(temp);
+    } else {
+        if (temp > static_cast<uint64_t>(std::numeric_limits<int32_t>::max())) {
+            return false;
+        }
+        result = static_cast<int32_t>(temp);
+    }
+    return true;
 }
 
 // ----- Delay parsing -----
@@ -94,16 +135,18 @@ bool ParseDelayMs(const std::string &value, uint32_t &delayMs)
     if (numPart.empty()) {
         return false;
     }
-    try {
-        const uint64_t temp = std::stoull(numPart);
-        if (temp > std::numeric_limits<uint32_t>::max()) {
-            return false;
+    uint64_t temp = 0;
+    for (size_t i = 0; i < numPart.size(); ++i) {
+        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(numPart[i] - '0')) / 10) {
+            return false; // overflow
         }
-        delayMs = static_cast<uint32_t>(temp);
-        return true;
-    } catch (...) {
+        temp = temp * 10 + static_cast<uint64_t>(numPart[i] - '0');
+    }
+    if (temp > std::numeric_limits<uint32_t>::max()) {
         return false;
     }
+    delayMs = static_cast<uint32_t>(temp);
+    return true;
 }
 
 // ----- Option parsing -----
@@ -351,7 +394,7 @@ const std::map<std::string, StreamUsage> STREAM_USAGE_MAP = {
     {"notification_ringtone", STREAM_USAGE_NOTIFICATION_RINGTONE}, {"6", STREAM_USAGE_NOTIFICATION_RINGTONE},
     {"ringtone", STREAM_USAGE_RINGTONE},
     {"notification", STREAM_USAGE_NOTIFICATION}, {"7", STREAM_USAGE_NOTIFICATION},
-    {"accessibility", STREAM_USAGE_ACCESSIBILITY}, {"8", STREAM_USAGE_ACCESSIBILITY},
+    {"assistive", STREAM_USAGE_ACCESSIBILITY}, {"8", STREAM_USAGE_ACCESSIBILITY},
     {"system", STREAM_USAGE_SYSTEM},         {"9", STREAM_USAGE_SYSTEM},
     {"movie", STREAM_USAGE_MOVIE},           {"10", STREAM_USAGE_MOVIE},
     {"game", STREAM_USAGE_GAME},             {"11", STREAM_USAGE_GAME},
@@ -382,7 +425,8 @@ const std::map<std::string, SourceType> SOURCE_TYPE_MAP = {
     {"mic_ref", SOURCE_TYPE_MIC_REF},         {"16", SOURCE_TYPE_MIC_REF},
     {"live", SOURCE_TYPE_LIVE},               {"17", SOURCE_TYPE_LIVE},
     {"offload_capture", SOURCE_TYPE_OFFLOAD_CAPTURE}, {"18", SOURCE_TYPE_OFFLOAD_CAPTURE},
-    {"unprocessed_voice_assistant", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT}, {"19", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
+    {"unprocessed_voice_assistant", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
+    {"19", SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT},
 };
 
 const std::map<std::string, AudioStreamType> AUDIO_STREAM_TYPE_MAP = {
@@ -399,7 +443,7 @@ const std::map<std::string, AudioStreamType> AUDIO_STREAM_TYPE_MAP = {
     {"enforced_audible", STREAM_ENFORCED_AUDIBLE}, {"10", STREAM_ENFORCED_AUDIBLE},
     {"dtmf", STREAM_DTMF},                     {"11", STREAM_DTMF},
     {"tts", STREAM_TTS},                       {"12", STREAM_TTS},
-    {"accessibility", STREAM_ACCESSIBILITY},   {"13", STREAM_ACCESSIBILITY},
+    {"assistive", STREAM_ACCESSIBILITY},          {"13", STREAM_ACCESSIBILITY},
     {"recording", STREAM_RECORDING},           {"14", STREAM_RECORDING},
     {"movie", STREAM_MOVIE},                   {"15", STREAM_MOVIE},
     {"game", STREAM_GAME},                     {"16", STREAM_GAME},

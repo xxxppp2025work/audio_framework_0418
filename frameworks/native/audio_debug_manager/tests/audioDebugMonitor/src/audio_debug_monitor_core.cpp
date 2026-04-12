@@ -120,28 +120,32 @@ void AudioDebugMonitor::PrintRendererHelp()
     std::cout << "  renderer -opt stop -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  renderer -opt release -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  renderer -opt list" << std::endl;
-    std::cout << "  defaults: rate=48000, format=s16le, channels=stereo, contentType=unknown," << std::endl;
-    std::cout << "            usage=media, streamType=default, encoding=pcm, flag=normal, privacyType=public" << std::endl;
+    std::cout << "  defaults: rate=48000, format=s16le, channels=stereo," << std::endl;
+    std::cout << "            contentType=unknown, usage=media, streamType=default," << std::endl;
+    std::cout << "            encoding=pcm, flag=normal, privacyType=public" << std::endl;
     std::cout << "  option aliases: -usage/-u, -streamType/-stream/-st, -contentType/-ct, -rate/-r," << std::endl;
     std::cout << "                  -format/-f, -channels/-chan, -flag/-fl, -encoding/-enc," << std::endl;
     std::cout << "                  -privacyType/-privacy/-pt" << std::endl;
     std::cout << "  enum by name or number:" << std::endl;
-    std::cout << "    -rate: 8000|11025|12000|16000|22050|24000|32000|44100|48000|64000|88200|96000|176400|192000|384000"
-              << std::endl;
+    std::cout << "    -rate: 8000|11025|12000|16000|22050|24000|32000|44100|"
+              << "48000|64000|88200|96000|176400|192000|384000" << std::endl;
     std::cout << "    -format: u8(0)|s16le(1)|s24le(2)|s32le(3)|f32le(4)" << std::endl;
     std::cout << "    -channels: mono(1)|stereo(2)|3|4|5|6|7|8" << std::endl;
-    std::cout << "    -encoding: pcm(0)|audiovivid(1)|eac3(2)|ac3(3)|truehd(4)|dtshd(5)|dtsx(6)|audiovivid_direct(7)|audiovivid_3da_direct(8)"
-              << std::endl;
-    std::cout << "    -contentType: unknown(0)|speech(1)|music(2)|movie(3)|sonification(4)|ringtone(5)|prompt(6)|game(7)|dtmf(8)|ultrasonic(9)"
-              << std::endl;
-    std::cout << "    -usage: media(1)|voice_communication(2)|voice_assistant(3)|alarm(4)|voice_message(5)|" << std::endl;
-    std::cout << "            ringtone(6)|notification(7)|accessibility(8)|system(9)|movie(10)|game(11)|" << std::endl;
-    std::cout << "            audiobook(12)|navigation(13)|dtmf(14)|enforced_tone(15)|ultrasonic(16)|video_communication(17)"
-              << std::endl;
-    std::cout << "    -streamType: default(0)|voice_call(1)|music(2)|ring(3)|media(4)|voice_assistant(5)|system(6)|" << std::endl;
-    std::cout << "                 alarm(7)|notification(8)|bluetooth_sco(9)|enforced_audible(10)|dtmf(11)|tts(12)|" << std::endl;
-    std::cout << "                 accessibility(13)|recording(14)|movie(15)|game(16)|speech(17)|system_enforced(18)|ultrasonic(19)"
-              << std::endl;
+    std::cout << "    -encoding: pcm(0)|audiovivid(1)|eac3(2)|ac3(3)|truehd(4)|dtshd(5)|"
+              << "dtsx(6)|audiovivid_direct(7)|audiovivid_3da_direct(8)" << std::endl;
+    std::cout << "    -contentType: unknown(0)|speech(1)|music(2)|movie(3)|"
+              << "sonification(4)|ringtone(5)|prompt(6)|game(7)|dtmf(8)|ultrasonic(9)" << std::endl;
+    std::cout << "    -usage: media(1)|voice_communication(2)|voice_assistant(3)|"
+              << "alarm(4)|voice_message(5)|" << std::endl;
+    std::cout << "            ringtone(6)|notification(7)|assistive(8)|system(9)|movie(10)|game(11)|" << std::endl;
+    std::cout << "            audiobook(12)|navigation(13)|dtmf(14)|enforced_tone(15)|"
+              << "ultrasonic(16)|video_communication(17)" << std::endl;
+    std::cout << "    -streamType: default(0)|voice_call(1)|music(2)|ring(3)|media(4)|"
+              << "voice_assistant(5)|system(6)|" << std::endl;
+    std::cout << "                 alarm(7)|notification(8)|bluetooth_sco(9)|"
+              << "enforced_audible(10)|dtmf(11)|tts(12)|" << std::endl;
+    std::cout << "                 assistive(13)|recording(14)|movie(15)|game(16)|speech(17)|"
+              << "system_enforced(18)|ultrasonic(19)" << std::endl;
     std::cout << "    -flag: normal(0)|fast(1)|mmap(3)|direct(4)" << std::endl;
     std::cout << "    -privacyType: public(0)|private(1)|shared(2)" << std::endl;
 }
@@ -155,22 +159,25 @@ void AudioDebugMonitor::PrintCapturerHelp()
     std::cout << "  capturer -opt stop -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  capturer -opt release -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  capturer -opt list" << std::endl;
-    std::cout << "  defaults: rate=48000, format=s16le, channels=stereo, sourceType=mic, encoding=pcm, flag=normal"
-              << std::endl;
+    std::cout << "  defaults: rate=48000, format=s16le, channels=stereo,"
+              << " sourceType=mic, encoding=pcm, flag=normal" << std::endl;
     std::cout << "  option aliases: -sourceType/-source/-s, -rate/-r, -format/-f, -channels/-chan," << std::endl;
     std::cout << "                  -flag/-fl, -encoding/-enc" << std::endl;
     std::cout << "  enum by name or number:" << std::endl;
-    std::cout << "    -rate: 8000|11025|12000|16000|22050|24000|32000|44100|48000|64000|88200|96000|176400|192000|384000"
-              << std::endl;
+    std::cout << "    -rate: 8000|11025|12000|16000|22050|24000|32000|44100|"
+              << "48000|64000|88200|96000|176400|192000|384000" << std::endl;
     std::cout << "    -format: u8(0)|s16le(1)|s24le(2)|s32le(3)|f32le(4)" << std::endl;
     std::cout << "    -channels: mono(1)|stereo(2)|3|4|5|6|7|8" << std::endl;
-    std::cout << "    -encoding: pcm(0)|audiovivid(1)|eac3(2)|ac3(3)|truehd(4)|dtshd(5)|dtsx(6)|audiovivid_direct(7)|audiovivid_3da_direct(8)"
-              << std::endl;
-    std::cout << "    -sourceType: mic(0)|voice_recognition(1)|playback_capture(2)|wakeup(3)|voice_call(4)|" << std::endl;
-    std::cout << "                 voice_communication(7)|ultrasonic(8)|virtual_capture(9)|voice_message(10)|" << std::endl;
-    std::cout << "                 remote_cast(11)|voice_transcription(12)|camcorder(13)|unprocessed(14)|" << std::endl;
-    std::cout << "                 ec(15)|mic_ref(16)|live(17)|offload_capture(18)|unprocessed_voice_assistant(19)"
-              << std::endl;
+    std::cout << "    -encoding: pcm(0)|audiovivid(1)|eac3(2)|ac3(3)|truehd(4)|dtshd(5)|"
+              << "dtsx(6)|audiovivid_direct(7)|audiovivid_3da_direct(8)" << std::endl;
+    std::cout << "    -sourceType: mic(0)|voice_recognition(1)|playback_capture(2)|"
+              << "wakeup(3)|voice_call(4)|" << std::endl;
+    std::cout << "                 voice_communication(7)|ultrasonic(8)|virtual_capture(9)|"
+              << "voice_message(10)|" << std::endl;
+    std::cout << "                 remote_cast(11)|voice_transcription(12)|camcorder(13)|"
+              << "unprocessed(14)|" << std::endl;
+    std::cout << "                 ec(15)|mic_ref(16)|live(17)|offload_capture(18)|"
+              << "unprocessed_voice_assistant(19)" << std::endl;
     std::cout << "    -flag: normal(0)|fast(1)|mmap(3)|direct(4)" << std::endl;
 }
 
@@ -200,15 +207,9 @@ void AudioDebugMonitor::PrintCodeHelp()
 
 // ----- Command dispatch -----
 
-bool AudioDebugMonitor::HandleCommand(const std::string &line, bool &exitRequested)
+bool AudioDebugMonitor::ExtractDelayFromTokens(std::vector<std::string> &tokens, uint32_t &delayMs)
 {
-    const auto tokens = SplitCommandLine(line);
-    if (tokens.empty()) {
-        return true;
-    }
-
-    // Extract -delay from tokens
-    uint32_t delayMs = 0;
+    delayMs = 0;
     std::vector<std::string> filteredTokens;
     for (size_t i = 0; i < tokens.size(); ++i) {
         if (ToLower(tokens[i]) == "-delay" && i + 1 < tokens.size()) {
@@ -220,8 +221,53 @@ bool AudioDebugMonitor::HandleCommand(const std::string &line, bool &exitRequest
             filteredTokens.push_back(tokens[i]);
         }
     }
+    tokens = std::move(filteredTokens);
+    return true;
+}
 
-    if (filteredTokens.empty()) {
+bool AudioDebugMonitor::DispatchCommand(const std::vector<std::string> &tokens, bool &exitRequested)
+{
+    const std::string cmd = ToLower(tokens[0]);
+    if (cmd == "exit" || cmd == "quit" || cmd == "\\q") {
+        exitRequested = true;
+        return true;
+    }
+    if (cmd == "help") {
+        PrintHelp(tokens.size() > 1 ? tokens[1] : "");
+        return true;
+    }
+    if (cmd == "list") {
+        PrintSessionIdList();
+        return true;
+    }
+    if (cmd == "renderer") {
+        return HandleRendererCommand(tokens);
+    }
+    if (cmd == "capturer") {
+        return HandleCapturerCommand(tokens);
+    }
+    if (cmd == "debug") {
+        return HandleDebugCommand(tokens);
+    }
+    if (cmd == "code") {
+        return HandleCodeCommand(tokens);
+    }
+    return PrintErr(CmdRetCode::UNSUPPORTED, "unknown command: " + cmd);
+}
+
+bool AudioDebugMonitor::HandleCommand(const std::string &line, bool &exitRequested)
+{
+    auto tokens = SplitCommandLine(line);
+    if (tokens.empty()) {
+        return true;
+    }
+
+    uint32_t delayMs = 0;
+    if (!ExtractDelayFromTokens(tokens, delayMs)) {
+        return false;
+    }
+
+    if (tokens.empty()) {
         return true;
     }
 
@@ -231,33 +277,7 @@ bool AudioDebugMonitor::HandleCommand(const std::string &line, bool &exitRequest
         std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
     }
 
-    const std::string cmd = ToLower(filteredTokens[0]);
-    if (cmd == "exit" || cmd == "quit" || cmd == "\\q") {
-        exitRequested = true;
-        return true;
-    }
-    if (cmd == "help") {
-        PrintHelp(filteredTokens.size() > 1 ? filteredTokens[1] : "");
-        return true;
-    }
-    if (cmd == "list") {
-        PrintSessionIdList();
-        return true;
-    }
-    if (cmd == "renderer") {
-        return HandleRendererCommand(filteredTokens);
-    }
-    if (cmd == "capturer") {
-        return HandleCapturerCommand(filteredTokens);
-    }
-    if (cmd == "debug") {
-        return HandleDebugCommand(filteredTokens);
-    }
-    if (cmd == "code") {
-        return HandleCodeCommand(filteredTokens);
-    }
-
-    return PrintErr(CmdRetCode::UNSUPPORTED, "unknown command: " + cmd);
+    return DispatchCommand(tokens, exitRequested);
 }
 
 void AudioDebugMonitor::RunInteractive()
@@ -354,7 +374,8 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
                 uint32_t sessionId = ids[dist(gen)];
                 auto it = renderers_.find(sessionId);
                 if (it == renderers_.end() || it->second.renderer == nullptr) {
-                    return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
+                    return PrintErr(CmdRetCode::NOT_FOUND,
+                        "renderer not found, sessionId=" + std::to_string(sessionId));
                 }
                 const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
                     reinterpret_cast<uintptr_t>(it->second.renderer.get()), STDOUT_FILENO);
@@ -389,7 +410,8 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
                 uint32_t sessionId = ids[dist(gen)];
                 auto it = capturers_.find(sessionId);
                 if (it == capturers_.end() || it->second.capturer == nullptr) {
-                    return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
+                    return PrintErr(CmdRetCode::NOT_FOUND,
+                        "capturer not found, sessionId=" + std::to_string(sessionId));
                 }
                 const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
                     reinterpret_cast<uintptr_t>(it->second.capturer.get()), STDOUT_FILENO);
@@ -423,23 +445,9 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
 
 // ----- Renderer operations -----
 
-bool AudioDebugMonitor::CreateRenderer(const std::map<std::string, std::string> &options)
+bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::string> &options,
+    AudioRendererOptions &rendererOptions)
 {
-    AudioRendererOptions rendererOptions = {
-        {
-            SAMPLE_RATE_48000,
-            ENCODING_PCM,
-            SAMPLE_S16LE,
-            STEREO,
-        },
-        {
-            CONTENT_TYPE_UNKNOWN,
-            STREAM_USAGE_MEDIA,
-            AUDIO_FLAG_NORMAL,
-        },
-        PRIVACY_TYPE_PUBLIC,
-    };
-
     auto itRate = options.find("-rate");
     if (itRate != options.end() && !itRate->second.empty()) {
         if (!ParseEnum(SAMPLING_RATE_MAP, itRate->second, rendererOptions.streamInfo.samplingRate)) {
@@ -504,6 +512,30 @@ bool AudioDebugMonitor::CreateRenderer(const std::map<std::string, std::string> 
         if (!ParseEnum(PRIVACY_TYPE_MAP, itPrivacy->second, rendererOptions.privacyType)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -privacyType: " + itPrivacy->second);
         }
+    }
+
+    return true;
+}
+
+bool AudioDebugMonitor::CreateRenderer(const std::map<std::string, std::string> &options)
+{
+    AudioRendererOptions rendererOptions = {
+        {
+            SAMPLE_RATE_48000,
+            ENCODING_PCM,
+            SAMPLE_S16LE,
+            STEREO,
+        },
+        {
+            CONTENT_TYPE_UNKNOWN,
+            STREAM_USAGE_MEDIA,
+            AUDIO_FLAG_NORMAL,
+        },
+        PRIVACY_TYPE_PUBLIC,
+    };
+
+    if (!ParseRendererOptions(options, rendererOptions)) {
+        return false;
     }
 
     auto renderer = AudioRenderer::Create(rendererOptions);
@@ -629,7 +661,6 @@ bool AudioDebugMonitor::HandleRendererCommand(const std::vector<std::string> &to
         RENDERER_OPTION_ALIASES)) {
         return false;
     }
-
     auto itOpt = options.find("-opt");
     const std::string opt = (itOpt == options.end() || itOpt->second.empty()) ? "list" : ToLower(itOpt->second);
 
@@ -675,21 +706,9 @@ bool AudioDebugMonitor::HandleRendererCommand(const std::vector<std::string> &to
 
 // ----- Capturer operations -----
 
-bool AudioDebugMonitor::CreateCapturer(const std::map<std::string, std::string> &options)
+bool AudioDebugMonitor::ParseCapturerOptions(const std::map<std::string, std::string> &options,
+    AudioCapturerOptions &capturerOptions)
 {
-    AudioCapturerOptions capturerOptions = {
-        {
-            SAMPLE_RATE_48000,
-            ENCODING_PCM,
-            SAMPLE_S16LE,
-            STEREO,
-        },
-        {
-            SOURCE_TYPE_MIC,
-            AUDIO_FLAG_NORMAL,
-        }
-    };
-
     auto itRate = options.find("-rate");
     if (itRate != options.end() && !itRate->second.empty()) {
         if (!ParseEnum(SAMPLING_RATE_MAP, itRate->second, capturerOptions.streamInfo.samplingRate)) {
@@ -732,6 +751,28 @@ bool AudioDebugMonitor::CreateCapturer(const std::map<std::string, std::string> 
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -flag: " + itFlag->second);
         }
         capturerOptions.capturerInfo.capturerFlags = flagValue;
+    }
+
+    return true;
+}
+
+bool AudioDebugMonitor::CreateCapturer(const std::map<std::string, std::string> &options)
+{
+    AudioCapturerOptions capturerOptions = {
+        {
+            SAMPLE_RATE_48000,
+            ENCODING_PCM,
+            SAMPLE_S16LE,
+            STEREO,
+        },
+        {
+            SOURCE_TYPE_MIC,
+            AUDIO_FLAG_NORMAL,
+        }
+    };
+
+    if (!ParseCapturerOptions(options, capturerOptions)) {
+        return false;
     }
 
     auto capturer = AudioCapturer::Create(capturerOptions);
@@ -856,7 +897,6 @@ bool AudioDebugMonitor::HandleCapturerCommand(const std::vector<std::string> &to
         CAPTURER_OPTION_ALIASES)) {
         return false;
     }
-
     auto itOpt = options.find("-opt");
     const std::string opt = (itOpt == options.end() || itOpt->second.empty()) ? "list" : ToLower(itOpt->second);
 
@@ -908,7 +948,6 @@ bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &token
     if (!NormalizeAndCompleteOptions(options, {"-type", "-id", "-delay"})) {
         return false;
     }
-
     const std::string type = ToLower(FindOption(options, "-type"));
     const std::string normalizedType = (type.empty() ? "app" : type);
 
