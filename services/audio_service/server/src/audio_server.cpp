@@ -243,7 +243,7 @@ static const std::vector<SourceType> AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES = 
     SOURCE_TYPE_VOICE_TRANSCRIPTION,
     SOURCE_TYPE_CAMCORDER,
     SOURCE_TYPE_UNPROCESSED,
-    SOURCE_TYPE_LIVE
+    SOURCE_TYPE_LIVE,
 };
 
 static bool IsVoiceModemCommunication(StreamUsage streamUsage, int32_t callingUid)
