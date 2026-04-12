@@ -446,7 +446,6 @@ const std::map<std::string, AudioStreamType> AUDIO_STREAM_TYPE_MAP = {
     {"enforced_audible", STREAM_ENFORCED_AUDIBLE}, {"10", STREAM_ENFORCED_AUDIBLE},
     {"dtmf", STREAM_DTMF},                     {"11", STREAM_DTMF},
     {"tts", STREAM_TTS},                       {"12", STREAM_TTS},
-    {"assistive", STREAM_ACCESSIBILITY},          {"13", STREAM_ACCESSIBILITY},
     {"recording", STREAM_RECORDING},           {"14", STREAM_RECORDING},
     {"movie", STREAM_MOVIE},                   {"15", STREAM_MOVIE},
     {"game", STREAM_GAME},                     {"16", STREAM_GAME},
