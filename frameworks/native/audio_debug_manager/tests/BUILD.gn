@@ -32,6 +32,16 @@ ohos_unittest("audio_debug_manager_unit_test") {
   testonly = true
   module_out_path = module_output_path
 
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+
   cflags = [
     "-Wall",
     "-Werror",
@@ -66,6 +76,16 @@ ohos_executable("audio_debug_monitor") {
   testonly = true
   output_name = "AudioDebugMonitor"
   install_enable = false
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
 
   include_dirs = [
     "../../../../interfaces/inner_api/native/audio_debug_manager/include",
