@@ -921,6 +921,9 @@ int32_t RendererInServer::WriteData()
         ringBufferDesc.SetBuffersValueWithSpecifyDataLen(0); // clear is needed for reuse.
         // Client may write the buffer immediately after SetCurReadFrame, so put memset_s before it!
         uint64_t nextReadFrame = currentReadFrame + (ringBufferDesc.dataLength / byteSizePerFrame_);
+        Trace::Count(traceTag_ + " CurrentReadFrame", static_cast<int64_t>(currentReadFrame));
+        Trace::Count(traceTag_ + " NextReadFrame", static_cast<int64_t>(nextReadFrame));
+        Trace::Count(traceTag_ + " CurrentWriteFrame", static_cast<int64_t>(currentWriteFrame));
         audioServerBuffer_->SetCurReadFrame(nextReadFrame);
     }
     standByCounter_ = 0;

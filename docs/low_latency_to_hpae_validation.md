@@ -25,6 +25,7 @@
   - `ConstructConfig` 允许 `AUDIO_FLAG_MMAP / AUDIO_FLAG_VOIP_FAST`
   - `InitIpcStream` 通过 `CreateAudioProcess` 进入服务端
   - `GetDefaultCallbackBufferDurationInUs()` 已对低时延 renderer 单独计算
+  - 低时延等待超时已从普通 `1500ms` 调整为 `40ms`，与 legacy fast client 对齐
 
 ### 2.2 打开端口链路
 
@@ -62,6 +63,9 @@
   - `PrepareNextLoop()` 已调用 `SetCurWriteFrame()` / `SetCurReadFrame()`
   - 提前唤醒时间已不再使用固定 `-1ms`，而是按 `spanDuration` 计算 `serverAheadReadTime_`
   - `WriteToDeviceBuffer()` 已接入 DFX、PCM dump、静音检测、最大振幅统计
+- `services/audio_service/server/src/renderer_in_server.cpp` /
+  `services/audio_service/common/src/futex_tool.cpp`
+  - 已补 client/server 共享 buffer `readFrame` 推进与 futex wake 链路的 trace，便于定位 wake 丢失或 timeout 边界竞争
 
 - `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
   - move-stream 后会调用 `sinkOutputNode_->RefreshSpanSize()`
@@ -88,6 +92,7 @@
 4. `RendererInServer -> HpaeRendererStreamImpl -> HpaeManager::CreateStream` 在真实设备上的首包、停启、切路由行为是否符合预期
 5. `HpaeFastSinkOutputNode` 输出给 DSP 的最终 span 数据，与 `renderFrameData_` 的有效长度和尾部补零是否一致
 6. DSP 读取共享内存后会清空 buffer 的场景下，`serverAheadReadTime_` 是否足以覆盖线程调度抖动
+7. `RendererInClientInner` 在低时延 callback 模式下，`WaitForBufferNeedOperate()` 的 timeout 是否恢复到 fast client 预期
 
 ## 4. 本轮未做内容
 

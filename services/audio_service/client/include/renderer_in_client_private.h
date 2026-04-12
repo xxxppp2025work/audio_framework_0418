@@ -275,6 +275,7 @@ private:
     void InitCallbackBuffer(uint64_t bufferDurationInUs);
     bool IsLowLatencyRenderer() const;
     uint64_t GetDefaultCallbackBufferDurationInUs() const;
+    int32_t GetBufferWaitTimeoutInMs() const;
     void CallClientHandle();
     bool WriteCallbackFunc();
     // for callback mode. Check status if not running, wait for start or release.

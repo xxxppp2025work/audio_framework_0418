@@ -70,6 +70,7 @@ static const size_t MAX_WRITE_SIZE = 20 * 1024 * 1024; // 20M
 static const int32_t OPERATION_TIMEOUT_IN_MS = 1000; // 1000ms
 static const int32_t OFFLOAD_OPERATION_TIMEOUT_IN_MS = 8000; // 8000ms for offload
 static const int32_t WRITE_CACHE_TIMEOUT_IN_MS = 1500; // 1500ms
+static const int32_t FAST_WRITE_CACHE_TIMEOUT_IN_MS = 40; // 40ms, align with legacy AudioProcessInClient
 static const int32_t WRITE_BUFFER_TIMEOUT_IN_MS = 20; // ms
 static const uint32_t WAIT_FOR_NEXT_CB = 10000; // 10ms
 static constexpr int32_t ONE_MINUTE = 60;
@@ -295,6 +296,14 @@ uint64_t RendererInClientInner::GetDefaultCallbackBufferDurationInUs() const
     AUDIO_INFO_LOG("GetDefaultCallbackBufferDurationInUs low latency, frameCount:%{public}u sampleRate:%{public}u "
         "durationInUs:%{public}" PRIu64, frameCount, sampleRate, durationInUs);
     return durationInUs;
+}
+
+int32_t RendererInClientInner::GetBufferWaitTimeoutInMs() const
+{
+    if (offloadEnable_) {
+        return OFFLOAD_OPERATION_TIMEOUT_IN_MS;
+    }
+    return IsLowLatencyRenderer() ? FAST_WRITE_CACHE_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
 }
 
 int32_t RendererInClientInner::InitIpcStream()
@@ -613,7 +622,7 @@ void RendererInClientInner::WaitForBufferNeedOperate()
 {
     Trace trace("WaitForBufferNeedOperate");
     CheckFrozenStateInStaticMode();
-    int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
+    int32_t timeout = GetBufferWaitTimeoutInMs();
     FutexCode futexRes = clientBuffer_->WaitFor(
         (rendererInfo_.isStatic ? STATIC_HEARTBEAT_INTERVAL_IN_MS : static_cast<int64_t>(timeout)) *
         AUDIO_US_PER_SECOND,
@@ -628,7 +637,26 @@ void RendererInClientInner::WaitForBufferNeedOperate()
 
             return CheckStaticAndOperate();
         });
-    if (futexRes != SUCCESS) {
+    if (futexRes == FUTEX_TIMEOUT && clientBuffer_ != nullptr) {
+        uint32_t totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
+        int32_t writableInFrame = clientBuffer_->GetWritableDataFrames();
+        int32_t readableFrames = clientBuffer_->GetReadableDataFrames();
+        size_t totalSizeInByte = static_cast<size_t>(totalSizeInFrame) * sizePerFrameInByte_;
+        size_t writableSizeInByte = writableInFrame > 0 ?
+            static_cast<size_t>(writableInFrame) * sizePerFrameInByte_ : 0;
+        bool condWritable = writableInFrame > 0;
+        bool condCbFit = cbBufferSize_ <= totalSizeInByte;
+        bool condWritableEnough = writableSizeInByte >= cbBufferSize_;
+        bool condReadableLow = readableFrames <= static_cast<int32_t>(cacheSizeInFrame_.load());
+        AUDIO_INFO_LOG("WaitForBufferNeedOperate timeout, sessionId:%{public}u state:%{public}d "
+            "timeoutMs:%{public}d lowLatency:%{public}d writable:%{public}d readable:%{public}d cache:%{public}u cbBytes:%{public}zu "
+            "totalFrames:%{public}u totalBytes:%{public}zu writableBytes:%{public}zu "
+            "condWritable:%{public}d condCbFit:%{public}d condWritableEnough:%{public}d condReadableLow:%{public}d",
+            sessionId_, state_.load(), timeout, IsLowLatencyRenderer(), writableInFrame, readableFrames,
+            cacheSizeInFrame_.load(), cbBufferSize_,
+            totalSizeInFrame, totalSizeInByte, writableSizeInByte, condWritable, condCbFit, condWritableEnough,
+            condReadableLow);
+    } else if (futexRes != SUCCESS) {
         AUDIO_ERR_LOG("futex err: %{public}d", futexRes);
     }
 }
@@ -804,7 +832,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
 
     while (remainSize >= sizePerFrameInByte_) {
         FutexCode futexRes = FUTEX_OPERATION_FAILED;
-        int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
+        int32_t timeout = GetBufferWaitTimeoutInMs();
         futexRes = clientBuffer_->WaitFor(static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
             [this] () { return (state_ != RUNNING) || CheckBufferNeedWrite(); });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());

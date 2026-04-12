@@ -90,6 +90,8 @@ flowchart LR
 - 默认 callback quantum 以一个 server span 为主，不再完全沿用普通播放默认 bufferDuration
 - 收到 `UPDATE_SPANSIZE` 后，`RendererInClientInner` 会重新 `InitSharedBuffer()`，callback 模式下继续
   `InitCallbackBuffer()`
+- `WaitForBufferNeedOperate()` / `WriteCacheData()` 的等待超时也需要同步沿用低时延客户端口径；
+  当前已从普通 `1500ms` 改为低时延专用 `40ms`，与 legacy `AudioProcessInClient` 对齐
 
 ## 4. 服务端前半段设计
 
