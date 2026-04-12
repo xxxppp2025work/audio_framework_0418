@@ -570,6 +570,7 @@ HWTEST(AudioServerUnitTest, NeedDelayCreateSink_001, TestSize.Level1)
 
     EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_MMAP), true);
     EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_USB), true);
+    EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_VOIP), true);
     EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_FAST, HDI_ID_INFO_USB), false);
     EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_FAST, HDI_ID_INFO_MMAP), false);
     EXPECT_EQ(audioServer->NeedDelayCreateSink(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB), false);
