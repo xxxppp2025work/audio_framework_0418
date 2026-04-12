@@ -701,6 +701,22 @@ bool AudioDeviceDescriptor::IsSameDeviceDescPtr(std::shared_ptr<AudioDeviceDescr
         (!IsUsb(deviceType_) || deviceDescriptor->deviceRole_ == deviceRole_);
 }
 
+bool AudioDeviceDescriptor::IsSameBtDeviceDesc(const AudioDeviceDescriptor &deviceDescriptor) const
+{
+    static std::set<DeviceType> btSet{
+        DEVICE_TYPE_BLUETOOTH_SCO, DEVICE_TYPE_BLUETOOTH_A2DP, DEVICE_TYPE_BLUETOOTH_A2DP_IN};
+    return btSet.count(deviceDescriptor.deviceType_) &&
+        btSet.count(deviceType_) &&
+        deviceDescriptor.macAddress_ == macAddress_ &&
+        deviceDescriptor.networkId_ == networkId_;
+}
+
+bool AudioDeviceDescriptor::IsSameBtDeviceDescPtr(std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor) const
+{
+    CHECK_AND_RETURN_RET_LOG(deviceDescriptor != nullptr, false, "input deviceDescriptor is null");
+    return IsSameBtDeviceDesc(*deviceDescriptor);
+}
+
 bool AudioDeviceDescriptor::IsSameDeviceInfo(const AudioDeviceDescriptor &deviceInfo) const
 {
     return deviceType_ == deviceInfo.deviceType_ &&
