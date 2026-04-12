@@ -195,7 +195,8 @@ bool NormalizeAndCompleteOptions(std::unordered_map<std::string, std::string> &r
     if (!aliases.empty()) {
         ExpandAliases(rawOptions, aliases);
     }
-    for (auto &[rawKey, rawValue] : rawOptions) {
+    std::unordered_map<std::string, std::string> resolved;
+    for (const auto &[rawKey, rawValue] : rawOptions) {
         std::string key = rawKey;
         std::string value = rawValue;
         if (key == "-" && !value.empty()) {
@@ -212,9 +213,9 @@ bool NormalizeAndCompleteOptions(std::unordered_map<std::string, std::string> &r
             PrintErr(CmdRetCode::INVALID_ARGS, "ambiguous option: " + key);
             return false;
         }
-        rawKey = resolvedKey;
-        rawValue = value;
+        resolved[resolvedKey] = value;
     }
+    rawOptions = std::move(resolved);
     return true;
 }
 
