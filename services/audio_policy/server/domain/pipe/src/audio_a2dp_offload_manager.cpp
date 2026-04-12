@@ -281,6 +281,17 @@ void AudioA2dpOffloadManager::UpdateA2dpOffloadFlagForA2dpDeviceOut()
 }
 
 #ifdef BLUETOOTH_ENABLE
+bool AudioA2dpOffloadManager::IsA2dpUsed()
+{
+    auto pipeManager = AudioPipeManager::GetPipeManager();
+    auto outputStreamDescs = pipeManager->GetAllOutputStreamDescs();
+    return std::any_of(outputStreamDescs.begin(), outputStreamDescs.end(), [](const auto &streamDesc) {
+        return streamDesc && streamDesc->streamStatus_ == STREAM_STATUS_STARTED &&
+            !streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() &&
+            streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP;
+    });
+}
+
 void AudioA2dpOffloadManager::UpdateA2dpOffloadFlagInternal(
     const std::vector<Bluetooth::A2dpStreamInfo> &allRunningA2dpInfos,
     std::vector<int32_t> &allRunningSessions, DeviceType deviceType)
@@ -293,8 +304,7 @@ void AudioA2dpOffloadManager::UpdateA2dpOffloadFlagInternal(
     if (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
         newA2dpOffloadFlag = static_cast<BluetoothOffloadState>(
                 Bluetooth::AudioA2dpManager::A2dpOffloadSessionRequest(allRunningA2dpInfos));
-    } else if (audioActiveDevice_.GetCurrentOutputDeviceType() == DEVICE_TYPE_BLUETOOTH_A2DP &&
-        audioActiveDevice_.GetCurrentOutputDeviceNetworkId() == LOCAL_NETWORK_ID && deviceType == DEVICE_TYPE_NONE) {
+    } else if (deviceType == DEVICE_TYPE_NONE && IsA2dpUsed()) {
         newA2dpOffloadFlag = static_cast<BluetoothOffloadState>(
                 Bluetooth::AudioA2dpManager::A2dpOffloadSessionRequest(allRunningA2dpInfos));
     }
