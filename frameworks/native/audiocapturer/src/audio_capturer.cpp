@@ -581,12 +581,8 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         capturer = nullptr;
     }
     InitializeCapturer(capturer, capturerOptions);
-    if (capturer != nullptr && AudioChannel::CHANNEL_3 == capturerOptions.streamInfo.channels) {
-        capturer->isChannelChange_ = true;
-    }
-    if (capturer != nullptr) {
-        RegisterAudioCapturerDebugManager(capturer);
-    }
+    CHECK_AND_RETURN_RET_LOG(capturer != nullptr, capturer, "capturer is nullptr");
+    RegisterAudioCapturerDebugManager(capturer);
     return capturer;
 }
 
