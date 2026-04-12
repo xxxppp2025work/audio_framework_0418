@@ -24,7 +24,6 @@ namespace AudioStandard {
 struct AudioLoopbackDebugInfo;
 class AudioLoopbackDebugCallback;
 
-
 class AudioLoopbackCallback {
 public:
     virtual ~AudioLoopbackCallback() = default;
@@ -81,7 +80,6 @@ public:
     }
 
     virtual ~AudioLoopback();
-
 };
 } // namespace AudioStandard
 } // namespace OHOS

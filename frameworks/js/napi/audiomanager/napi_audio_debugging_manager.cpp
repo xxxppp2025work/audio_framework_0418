@@ -27,6 +27,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+constexpr size_t ARG_COUNT_TWO = 2;
+}
 NapiAudioDebuggingManager::NapiAudioDebuggingManager()
     : env_(nullptr) {}
 
@@ -238,10 +241,10 @@ napi_value NapiAudioDebuggingManager::PrintLoopbackInfo(napi_env env, napi_callb
 
 napi_value NapiAudioDebuggingManager::PrintSessionInfo(napi_env env, napi_callback_info info)
 {
-    size_t argc = 2;
-    napi_value args[2] = { nullptr };
+    size_t argc = ARG_COUNT_TWO;
+    napi_value args[ARG_COUNT_TWO] = { nullptr };
     napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    if (status != napi_ok || argc != 2) {
+    if (status != napi_ok || argc != ARG_COUNT_TWO) {
         NapiAudioError::ThrowError(env, "PrintSessionInfo invalid arguments", NAPI_ERR_INVALID_PARAM);
         return NapiParamUtils::GetUndefinedValue(env);
     }

@@ -541,7 +541,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetTempoAndPitch(
     return TemplateSetter(audioNode, &OHAudioSuiteEngine::SetTempoAndPitch, "SetTempoAndPitch", speed, pitch);
 }
 
-OH_AudioSuite_Result OH_AudioSuite_ShowInfo(
+OH_AudioSuite_Result OH_AudioSuiteEngine_ShowInfo(
     OH_AudioSuiteEngine *audioSuiteEngine, OH_AudioSuitePipeline *audioSuitePipeline, int32_t fd)
 {
     (void)fd;

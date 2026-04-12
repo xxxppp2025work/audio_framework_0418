@@ -156,11 +156,9 @@ struct AudioDebugInfo : public Parcelable {
     DeviceType loopbackOutputDeviceType = DEVICE_TYPE_NONE;
     DeviceType loopbackInputDeviceType = DEVICE_TYPE_NONE;
 
-    bool Marshalling(Parcel &parcel) const override
+    bool MarshallingStreamParams(Parcel &parcel) const
     {
-        return parcel.WriteUint32(sessionId) &&
-            rendererInfo.Marshalling(parcel) &&
-            parcel.WriteUint32(streamParams.samplingRate) &&
+        return parcel.WriteUint32(streamParams.samplingRate) &&
             parcel.WriteUint8(streamParams.encoding) &&
             parcel.WriteUint8(streamParams.format) &&
             parcel.WriteUint8(streamParams.channels) &&
@@ -179,9 +177,12 @@ struct AudioDebugInfo : public Parcelable {
             parcel.WriteUint8(streamParams.micInFormat) &&
             parcel.WriteUint8(streamParams.micInChannels) &&
             parcel.WriteUint64(streamParams.micInChannelLayout) &&
-            parcel.WriteUint8(streamParams.ultraFastFlag) &&
-            streamDesc->Marshalling(parcel) &&
-            pipeStreamInfo->Marshalling(parcel) &&
+            parcel.WriteUint8(streamParams.ultraFastFlag);
+    }
+
+    bool MarshallingPipeInfo(Parcel &parcel) const
+    {
+        return pipeStreamInfo->Marshalling(parcel) &&
             parcel.WriteUint32(pipeId) &&
             parcel.WriteUint32(paIndex) &&
             parcel.WriteInt32(static_cast<int32_t>(pipeRole)) &&
@@ -194,18 +195,30 @@ struct AudioDebugInfo : public Parcelable {
             parcel.WriteString(pipeChannels) &&
             parcel.WriteString(pipeChannelLayout) &&
             parcel.WriteString(pipeDeviceType) &&
-            parcel.WriteString(pipeClassName) &&
-            parcel.WriteInt32(static_cast<int32_t>(mainDeviceType)) &&
+            parcel.WriteString(pipeClassName);
+    }
+
+    bool MarshallingDeviceInfo(Parcel &parcel) const
+    {
+        return parcel.WriteInt32(static_cast<int32_t>(mainDeviceType)) &&
             parcel.WriteString(networkId) &&
-            parcel.WriteString(macAddress) &&
-            parcel.WriteInt32(static_cast<int32_t>(volumeType)) &&
+            parcel.WriteString(macAddress);
+    }
+
+    bool MarshallingVolumeInfo(Parcel &parcel) const
+    {
+        return parcel.WriteInt32(static_cast<int32_t>(volumeType)) &&
             parcel.WriteFloat(streamVolume) &&
             parcel.WriteFloat(systemVolume) &&
             parcel.WriteFloat(volume) &&
             parcel.WriteFloat(speed) &&
             parcel.WriteFloat(pitch) &&
-            parcel.WriteInt32(static_cast<int32_t>(effectMode)) &&
-            parcel.WriteInt32(hintType) &&
+            parcel.WriteInt32(static_cast<int32_t>(effectMode));
+    }
+
+    bool MarshallingCapturerInfo(Parcel &parcel) const
+    {
+        return parcel.WriteInt32(hintType) &&
             parcel.WriteString(historyHintType) &&
             capturerInfo->Marshalling(parcel) &&
             parcel.WriteInt32(loopbackStatus) &&
@@ -221,6 +234,112 @@ struct AudioDebugInfo : public Parcelable {
             inputDeviceInfo.Marshalling(parcel);
     }
 
+    bool Marshalling(Parcel &parcel) const override
+    {
+        return parcel.WriteUint32(sessionId) &&
+            rendererInfo.Marshalling(parcel) &&
+            MarshallingStreamParams(parcel) &&
+            streamDesc->Marshalling(parcel) &&
+            MarshallingPipeInfo(parcel) &&
+            MarshallingDeviceInfo(parcel) &&
+            MarshallingVolumeInfo(parcel) &&
+            MarshallingCapturerInfo(parcel);
+    }
+
+    bool UnmarshallingStreamParams(Parcel &parcel)
+    {
+        streamParams.samplingRate = parcel.ReadUint32();
+        streamParams.encoding = parcel.ReadUint8();
+        streamParams.format = parcel.ReadUint8();
+        streamParams.channels = parcel.ReadUint8();
+        streamParams.channelLayout = parcel.ReadUint64();
+        streamParams.originalSessionId = parcel.ReadUint32();
+        streamParams.customSampleRate = parcel.ReadUint32();
+        streamParams.isRemoteSpatialChannel = parcel.ReadBool();
+        streamParams.remoteChannelLayout = parcel.ReadUint64();
+        streamParams.ecSamplingRate = parcel.ReadUint32();
+        streamParams.ecEncoding = parcel.ReadUint8();
+        streamParams.ecFormat = parcel.ReadUint8();
+        streamParams.ecChannels = parcel.ReadUint8();
+        streamParams.ecChannelLayout = parcel.ReadUint64();
+        streamParams.micInSamplingRate = parcel.ReadUint32();
+        streamParams.micInEncoding = parcel.ReadUint8();
+        streamParams.micInFormat = parcel.ReadUint8();
+        streamParams.micInChannels = parcel.ReadUint8();
+        streamParams.micInChannelLayout = parcel.ReadUint64();
+        streamParams.ultraFastFlag = parcel.ReadUint8();
+        return true;
+    }
+
+    bool UnmarshallingPipeInfo(Parcel &parcel)
+    {
+        std::unique_ptr<AudioStreamInfo> pipeStreamInfoPtr(AudioStreamInfo::Unmarshalling(parcel));
+        if (pipeStreamInfoPtr == nullptr) {
+            return false;
+        }
+        pipeStreamInfo = std::move(pipeStreamInfoPtr);
+
+        pipeId = parcel.ReadUint32();
+        paIndex = parcel.ReadUint32();
+        pipeRole = static_cast<AudioPipeRole>(parcel.ReadInt32());
+        pipeName = parcel.ReadString();
+        routeFlag = parcel.ReadUint32();
+        adapterName = parcel.ReadString();
+        moduleName = parcel.ReadString();
+        pipeFormat = parcel.ReadString();
+        pipeRate = parcel.ReadString();
+        pipeChannels = parcel.ReadString();
+        pipeChannelLayout = parcel.ReadString();
+        pipeDeviceType = parcel.ReadString();
+        pipeClassName = parcel.ReadString();
+        return true;
+    }
+
+    bool UnmarshallingDeviceInfo(Parcel &parcel)
+    {
+        mainDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        networkId = parcel.ReadString();
+        macAddress = parcel.ReadString();
+        return true;
+    }
+
+    bool UnmarshallingVolumeInfo(Parcel &parcel)
+    {
+        volumeType = static_cast<AudioStreamType>(parcel.ReadInt32());
+        streamVolume = parcel.ReadFloat();
+        systemVolume = parcel.ReadFloat();
+        volume = parcel.ReadFloat();
+        speed = parcel.ReadFloat();
+        pitch = parcel.ReadFloat();
+        effectMode = static_cast<AudioEffectMode>(parcel.ReadInt32());
+        return true;
+    }
+
+    bool UnmarshallingCapturerInfo(Parcel &parcel)
+    {
+        hintType = parcel.ReadInt32();
+        historyHintType = parcel.ReadString();
+
+        std::unique_ptr<AudioCapturerInfo> capturerInfoPtr(AudioCapturerInfo::Unmarshalling(parcel));
+        if (capturerInfoPtr == nullptr) {
+            return false;
+        }
+        capturerInfo = std::move(capturerInfoPtr);
+
+        loopbackStatus = parcel.ReadInt32();
+        loopbackMode = parcel.ReadInt32();
+        loopbackOutputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        loopbackInputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        captureTimestamp.framePosition = parcel.ReadUint32();
+        captureTimestamp.time.tv_sec = static_cast<time_t>(parcel.ReadInt64());
+        captureTimestamp.time.tv_nsec = static_cast<long>(parcel.ReadInt64());
+        captureBufferSize = parcel.ReadUint64();
+        captureOverflowCount = parcel.ReadUint32();
+        muteWhenInterrupted = parcel.ReadBool();
+        inputDeviceInfo.UnmarshallingSelf(parcel);
+        return true;
+    }
+
     static AudioDebugInfo *Unmarshalling(Parcel &parcel)
     {
         auto info = new(std::nothrow) AudioDebugInfo();
@@ -231,86 +350,30 @@ struct AudioDebugInfo : public Parcelable {
 
         std::unique_ptr<AudioRendererInfo> rendererInfoPtr(AudioRendererInfo::Unmarshalling(parcel));
         if (rendererInfoPtr == nullptr) {
+            delete info;
             return nullptr;
         }
         info->rendererInfo = *rendererInfoPtr;
 
-        info->streamParams.samplingRate = parcel.ReadUint32();
-        info->streamParams.encoding = parcel.ReadUint8();
-        info->streamParams.format = parcel.ReadUint8();
-        info->streamParams.channels = parcel.ReadUint8();
-        info->streamParams.channelLayout = parcel.ReadUint64();
-        info->streamParams.originalSessionId = parcel.ReadUint32();
-        info->streamParams.customSampleRate = parcel.ReadUint32();
-        info->streamParams.isRemoteSpatialChannel = parcel.ReadBool();
-        info->streamParams.remoteChannelLayout = parcel.ReadUint64();
-        info->streamParams.ecSamplingRate = parcel.ReadUint32();
-        info->streamParams.ecEncoding = parcel.ReadUint8();
-        info->streamParams.ecFormat = parcel.ReadUint8();
-        info->streamParams.ecChannels = parcel.ReadUint8();
-        info->streamParams.ecChannelLayout = parcel.ReadUint64();
-        info->streamParams.micInSamplingRate = parcel.ReadUint32();
-        info->streamParams.micInEncoding = parcel.ReadUint8();
-        info->streamParams.micInFormat = parcel.ReadUint8();
-        info->streamParams.micInChannels = parcel.ReadUint8();
-        info->streamParams.micInChannelLayout = parcel.ReadUint64();
-        info->streamParams.ultraFastFlag = parcel.ReadUint8();
+        if (!info->UnmarshallingStreamParams(parcel)) {
+            delete info;
+            return nullptr;
+        }
 
         std::unique_ptr<AudioStreamDescriptor> streamDescPtr(AudioStreamDescriptor::Unmarshalling(parcel));
         if (streamDescPtr == nullptr) {
+            delete info;
             return nullptr;
         }
         info->streamDesc = std::move(streamDescPtr);
 
-        std::unique_ptr<AudioStreamInfo> pipeStreamInfoPtr(AudioStreamInfo::Unmarshalling(parcel));
-        if (pipeStreamInfoPtr == nullptr) {
+        if (!info->UnmarshallingPipeInfo(parcel) ||
+            !info->UnmarshallingDeviceInfo(parcel) ||
+            !info->UnmarshallingVolumeInfo(parcel) ||
+            !info->UnmarshallingCapturerInfo(parcel)) {
+            delete info;
             return nullptr;
         }
-        info->pipeStreamInfo = std::move(pipeStreamInfoPtr);
-
-        info->pipeId = parcel.ReadUint32();
-        info->paIndex = parcel.ReadUint32();
-        info->pipeRole = static_cast<AudioPipeRole>(parcel.ReadInt32());
-        info->pipeName = parcel.ReadString();
-        info->routeFlag = parcel.ReadUint32();
-        info->adapterName = parcel.ReadString();
-        info->moduleName = parcel.ReadString();
-        info->pipeFormat = parcel.ReadString();
-        info->pipeRate = parcel.ReadString();
-        info->pipeChannels = parcel.ReadString();
-        info->pipeChannelLayout = parcel.ReadString();
-        info->pipeDeviceType = parcel.ReadString();
-        info->pipeClassName = parcel.ReadString();
-        info->mainDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
-        info->networkId = parcel.ReadString();
-        info->macAddress = parcel.ReadString();
-        info->volumeType = static_cast<AudioStreamType>(parcel.ReadInt32());
-        info->streamVolume = parcel.ReadFloat();
-        info->systemVolume = parcel.ReadFloat();
-        info->volume = parcel.ReadFloat();
-        info->speed = parcel.ReadFloat();
-        info->pitch = parcel.ReadFloat();
-        info->effectMode = static_cast<AudioEffectMode>(parcel.ReadInt32());
-        info->hintType = parcel.ReadInt32();
-        info->historyHintType = parcel.ReadString();
-
-        std::unique_ptr<AudioCapturerInfo> capturerInfoPtr(AudioCapturerInfo::Unmarshalling(parcel));
-        if (capturerInfoPtr == nullptr) {
-            return nullptr;
-        }
-        info->capturerInfo = std::move(capturerInfoPtr);
-
-        info->loopbackStatus = parcel.ReadInt32();
-        info->loopbackMode = parcel.ReadInt32();
-        info->loopbackOutputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
-        info->loopbackInputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
-        info->captureTimestamp.framePosition = parcel.ReadUint32();
-        info->captureTimestamp.time.tv_sec = static_cast<time_t>(parcel.ReadInt64());
-        info->captureTimestamp.time.tv_nsec = static_cast<long>(parcel.ReadInt64());
-        info->captureBufferSize = parcel.ReadUint64();
-        info->captureOverflowCount = parcel.ReadUint32();
-        info->muteWhenInterrupted = parcel.ReadBool();
-        info->inputDeviceInfo.UnmarshallingSelf(parcel);
         return info;
     }
 };
