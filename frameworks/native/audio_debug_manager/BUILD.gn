@@ -72,3 +72,8 @@ group("audio_debug_manager_tests") {
     "tests:audio_debug_manager_fuzzer",
   ]
 }
+
+group("audio_debug_monitor_test_packages") {
+  testonly = true
+  deps = [ "tests:audio_debug_monitor" ]
+}

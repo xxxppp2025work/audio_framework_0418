@@ -380,7 +380,8 @@
             "//foundation/multimedia/audio_framework/frameworks/native/opensles:audio_opensles_test_packages",
             "//foundation/multimedia/audio_framework/frameworks/native/toneplayer:audio_toneplayer_test",
             "//foundation/multimedia/audio_framework/services/audio_service:audio_service_test_packages",
-            "//foundation/multimedia/audio_framework/services/audio_policy:audio_policy_test_packages"
+            "//foundation/multimedia/audio_framework/services/audio_policy:audio_policy_test_packages",
+            "//foundation/multimedia/audio_framework/frameworks/native/audio_debug_manager:audio_debug_monitor_test_packages"
           ]
         }
     }
