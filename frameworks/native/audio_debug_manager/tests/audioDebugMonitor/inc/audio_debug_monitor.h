@@ -60,8 +60,14 @@ private:
     bool HandleDebugCommand(const std::vector<std::string> &tokens);
     bool HandleCodeCommand(const std::vector<std::string> &tokens);
 
+    // Command dispatch helpers
+    bool ExtractDelayFromTokens(std::vector<std::string> &tokens, uint32_t &delayMs);
+    bool DispatchCommand(const std::vector<std::string> &tokens, bool &exitRequested);
+
     // Renderer operations
     bool CreateRenderer(const std::map<std::string, std::string> &options);
+    bool ParseRendererOptions(const std::map<std::string, std::string> &options,
+        AudioRendererOptions &rendererOptions);
     bool StartRenderer(uint32_t sessionId);
     bool StopRenderer(uint32_t sessionId);
     bool ReleaseRenderer(uint32_t sessionId);
@@ -70,11 +76,21 @@ private:
 
     // Capturer operations
     bool CreateCapturer(const std::map<std::string, std::string> &options);
+    bool ParseCapturerOptions(const std::map<std::string, std::string> &options,
+        AudioCapturerOptions &capturerOptions);
     bool StartCapturer(uint32_t sessionId);
     bool StopCapturer(uint32_t sessionId);
     bool ReleaseCapturer(uint32_t sessionId);
     void ListCapturers();
     void CollectSortedCapturerIds(std::vector<uint32_t> &ids);
+
+    // Code command helpers
+    bool HandleCodeRandomRendererDebug();
+    bool HandleCodeRandomCapturerDebug();
+
+    // Debug command helpers
+    bool HandleDebugRenderer(const std::string &id);
+    bool HandleDebugCapturer(const std::string &id);
 
     // Print helpers
     void PrintRendererHelp();
