@@ -57,6 +57,42 @@ public:
     }
 };
 
+void FuzzRendererRegisterNull(AudioDebugManager &manager, uintptr_t key)
+{
+    (void)manager.RegisterAudioRenderer(key, nullptr);
+}
+
+void FuzzRendererRegisterValid(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzRendererDebugCallback>();
+    (void)manager.RegisterAudioRenderer(key, callback);
+}
+
+void FuzzRendererRegisterPrint(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzRendererDebugCallback>();
+    (void)manager.RegisterAudioRenderer(key, callback);
+    (void)manager.PrintAudioRendererDebugInfo(key, FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioRenderer(key);
+}
+
+void FuzzRendererRegisterPrintAll(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzRendererDebugCallback>();
+    (void)manager.RegisterAudioRenderer(key, callback);
+    (void)manager.PrintAllAudioRenderersDebugInfo(FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioRenderer(key);
+}
+
+void FuzzRendererRegisterPrintSpecific(AudioDebugManager &manager, uintptr_t key, int32_t fuzzFd)
+{
+    auto callback = std::make_shared<FuzzRendererDebugCallback>();
+    (void)manager.RegisterAudioRenderer(key, callback);
+    (void)manager.PrintAudioRendererDebugInfo(key, fuzzFd);
+    (void)manager.PrintAudioRendererDebugInfo(key + 1, FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioRenderer(key);
+}
+
 void FuzzAudioRendererDebugManager(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size < FUZZ_MIN_DATA_SIZE) {
@@ -66,50 +102,35 @@ void FuzzAudioRendererDebugManager(const uint8_t *data, size_t size)
     auto &manager = AudioDebugManager::GetInstance();
     uint32_t fuzzKey = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
                        (static_cast<uint32_t>(data[2]) << 16) |
-                       (static_cast<uint32_t>(data[3 % size]) << 24);
+                       (static_cast<uint32_t>(data[3]) << 24);
     uintptr_t key = static_cast<uintptr_t>(fuzzKey);
 
     const uint8_t mode = (size > 1) ? data[1] % FUZZ_MODE_COUNT : 0;
     switch (mode) {
         case FUZZ_MODE_REGISTER_NULL:
-            (void)manager.RegisterAudioRenderer(key, nullptr);
+            FuzzRendererRegisterNull(manager, key);
             break;
-        case FUZZ_MODE_REGISTER_VALID: {
-            auto callback = std::make_shared<FuzzRendererDebugCallback>();
-            (void)manager.RegisterAudioRenderer(key, callback);
+        case FUZZ_MODE_REGISTER_VALID:
+            FuzzRendererRegisterValid(manager, key);
             break;
-        }
         case FUZZ_MODE_UNREGISTER:
             (void)manager.UnregisterAudioRenderer(key);
             break;
-        case FUZZ_MODE_REGISTER_PRINT: {
-            auto callback = std::make_shared<FuzzRendererDebugCallback>();
-            (void)manager.RegisterAudioRenderer(key, callback);
-            (void)manager.PrintAudioRendererDebugInfo(key, FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioRenderer(key);
+        case FUZZ_MODE_REGISTER_PRINT:
+            FuzzRendererRegisterPrint(manager, key);
             break;
-        }
         case FUZZ_MODE_PRINT_ALL_INVALID_FD:
             (void)manager.PrintAllAudioRenderersDebugInfo(FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_PRINT_ALL_FUZZ_FD:
             (void)manager.PrintAllAudioRenderersDebugInfo(static_cast<int32_t>(fuzzKey));
             break;
-        case FUZZ_MODE_REGISTER_PRINT_ALL: {
-            auto callback = std::make_shared<FuzzRendererDebugCallback>();
-            (void)manager.RegisterAudioRenderer(key, callback);
-            (void)manager.PrintAllAudioRenderersDebugInfo(FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioRenderer(key);
+        case FUZZ_MODE_REGISTER_PRINT_ALL:
+            FuzzRendererRegisterPrintAll(manager, key);
             break;
-        }
-        case FUZZ_MODE_REGISTER_PRINT_SPECIFIC: {
-            auto callback = std::make_shared<FuzzRendererDebugCallback>();
-            (void)manager.RegisterAudioRenderer(key, callback);
-            (void)manager.PrintAudioRendererDebugInfo(key, static_cast<int32_t>(fuzzKey));
-            (void)manager.PrintAudioRendererDebugInfo(key + 1, FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioRenderer(key);
+        case FUZZ_MODE_REGISTER_PRINT_SPECIFIC:
+            FuzzRendererRegisterPrintSpecific(manager, key, static_cast<int32_t>(fuzzKey));
             break;
-        }
         default:
             break;
     }
