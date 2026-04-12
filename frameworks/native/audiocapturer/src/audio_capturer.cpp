@@ -40,6 +40,28 @@
 #define LOG_DOMAIN 0xD002B82
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+bool ValidateCapturerSourceType(SourceType sourceType)
+{
+    if (sourceType == SOURCE_TYPE_VIRTUAL_CAPTURE) {
+        AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
+        return false;
+    }
+    if (sourceType < SOURCE_TYPE_MIC || sourceType > SOURCE_TYPE_MAX ||
+        sourceType == AUDIO_SOURCE_TYPE_INVALID_5) {
+        AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
+        AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
+        return false;
+    }
+    if (sourceType == SOURCE_TYPE_ULTRASONIC && getuid() != UID_MSDP_SA) {
+        AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
+        AUDIO_ERR_LOG("Create failed: SOURCE_TYPE_ULTRASONIC can only be used by MSDP");
+        return false;
+    }
+    return true;
+}
+} // namespace
 static constexpr uid_t UID_MSDP_SA = 6699;
 static constexpr int32_t WRITE_OVERFLOW_NUM = 100;
 static constexpr int32_t AUDIO_SOURCE_TYPE_INVALID_5 = 5;
@@ -534,22 +556,9 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
     Trace trace("KeyAction AudioCapturer::Create");
     auto sourceType = capturerOptions.capturerInfo.sourceType;
     ReportWakeupEvent(sourceType, STAGE_FWK_CREATE_ENTER, WAKEUP_RESULT_DEFAULT, WAKEUP_TRACK_FWK_NO_ERROR);
-    if (sourceType == SOURCE_TYPE_VIRTUAL_CAPTURE) {
-        AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
+    if (!ValidateCapturerSourceType(sourceType)) {
         return nullptr;
     }
-    if (sourceType < SOURCE_TYPE_MIC || sourceType > SOURCE_TYPE_MAX ||
-        sourceType == AUDIO_SOURCE_TYPE_INVALID_5) {
-        AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
-        AUDIO_ERR_LOG("Invalid sourceType %{public}d!", sourceType);
-        return nullptr;
-    }
-    if (sourceType == SOURCE_TYPE_ULTRASONIC && getuid() != UID_MSDP_SA) {
-        AudioCapturer::SendCapturerCreateError(sourceType, ERR_INVALID_PARAM);
-        AUDIO_ERR_LOG("Create failed: SOURCE_TYPE_ULTRASONIC can only be used by MSDP");
-        return nullptr;
-    }
-
     if (!CheckMicInEcParam(sourceType, capturerOptions)) {
         return nullptr;
     }

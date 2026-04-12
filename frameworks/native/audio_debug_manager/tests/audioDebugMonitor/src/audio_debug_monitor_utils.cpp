@@ -63,10 +63,10 @@ bool ParseUInt32(const std::string &value, uint32_t &result)
         if (!std::isdigit(static_cast<unsigned char>(value[i]))) {
             return false;
         }
-        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / 10) {
+        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / DECIMAL_BASE) {
             return false; // overflow
         }
-        temp = temp * 10 + static_cast<uint64_t>(value[i] - '0');
+        temp = temp * DECIMAL_BASE + static_cast<uint64_t>(value[i] - '0');
     }
     if (temp > std::numeric_limits<uint32_t>::max()) {
         return false;
@@ -99,10 +99,10 @@ bool ParseInt32(const std::string &value, int32_t &result)
         if (!std::isdigit(static_cast<unsigned char>(value[i]))) {
             return false;
         }
-        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / 10) {
+        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(value[i] - '0')) / DECIMAL_BASE) {
             return false; // overflow
         }
-        temp = temp * 10 + static_cast<uint64_t>(value[i] - '0');
+        temp = temp * DECIMAL_BASE + static_cast<uint64_t>(value[i] - '0');
     }
     if (negative) {
         if (temp > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()) + 1) {
