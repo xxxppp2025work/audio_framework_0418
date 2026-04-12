@@ -60,6 +60,7 @@
 - `services/audio_engine/node/src/hpae_fast_sink_output_node.cpp`
   - `DoProcess()` 已在 `PrepareNextLoop()` 后调用 `AbsoluteSleep(wakeUpTime)`
   - `PrepareNextLoop()` 已调用 `SetCurWriteFrame()` / `SetCurReadFrame()`
+  - 提前唤醒时间已不再使用固定 `-1ms`，而是按 `spanDuration` 计算 `serverAheadReadTime_`
   - `WriteToDeviceBuffer()` 已接入 DFX、PCM dump、静音检测、最大振幅统计
 
 - `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
@@ -86,6 +87,7 @@
 3. `OpenPaAudioPort -> ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort` 在线上环境中的回调和时序是否稳定
 4. `RendererInServer -> HpaeRendererStreamImpl -> HpaeManager::CreateStream` 在真实设备上的首包、停启、切路由行为是否符合预期
 5. `HpaeFastSinkOutputNode` 输出给 DSP 的最终 span 数据，与 `renderFrameData_` 的有效长度和尾部补零是否一致
+6. DSP 读取共享内存后会清空 buffer 的场景下，`serverAheadReadTime_` 是否足以覆盖线程调度抖动
 
 ## 4. 本轮未做内容
 

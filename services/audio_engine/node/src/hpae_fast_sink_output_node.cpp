@@ -448,6 +448,19 @@ int32_t HpaeFastSinkOutputNode::PrepareDeviceBuffer()
     GetNodeInfo().frameLen = dstSpanSizeInframe_;
     readTimeModel_.SetSpanCount(dstSpanSizeInframe_);
     writeTimeModel_.SetSpanCount(dstSpanSizeInframe_);
+    uint32_t sampleRate = sinkOutAttr_.sampleRate == 0 ? GetNodeInfo().samplingRate : sinkOutAttr_.sampleRate;
+    CHECK_AND_RETURN_RET_LOG(sampleRate > 0, ERR_INVALID_PARAM, "sampleRate is invalid");
+    spanDuration_ = static_cast<int64_t>(dstSpanSizeInframe_) * AUDIO_NS_PER_SECOND / static_cast<int64_t>(sampleRate);
+    int64_t temp = spanDuration_ / 5 * 3; // 3/5 spanDuration
+    int64_t setTime = -1;
+    int64_t maxSetTime = static_cast<int64_t>(dstTotalSizeInframe_ - dstSpanSizeInframe_) *
+        AUDIO_NS_PER_SECOND / static_cast<int64_t>(sampleRate);
+    GetSysPara("persist.multimedia.serveraheadreadtime", setTime);
+    temp = setTime > 0 && setTime < maxSetTime ? setTime : temp;
+    serverAheadReadTime_ = temp < ONE_MILLISECOND_DURATION_NS ? ONE_MILLISECOND_DURATION_NS : temp;
+    AUDIO_INFO_LOG("PrepareDeviceBuffer spanDuration:%{public}" PRId64 " aheadReadTime:%{public}" PRId64
+        " totalFrame:%{public}u spanFrame:%{public}u sampleRate:%{public}u",
+        spanDuration_, serverAheadReadTime_, dstTotalSizeInframe_, dstSpanSizeInframe_, sampleRate);
     // Step B: Create OHAudioBuffer from the remote mmap buffer
     AudioBufferHolder holder = syncInfoSize_ != 0 ?
         AUDIO_SERVER_ONLY_WITH_SYNC : AUDIO_SERVER_ONLY;
@@ -608,7 +621,8 @@ bool HpaeFastSinkOutputNode::CheckAllBufferReady(int64_t checkTime, uint64_t cur
     if (dstAudioBuffer_ == nullptr) {
         return false;
     }
-    int64_t predictWakeupTime = GetPredictNextReadTime(curWritePos) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    int64_t nextHdiReadTime = GetPredictNextReadTime(curWritePos);
+    int64_t predictWakeupTime = nextHdiReadTime - serverAheadReadTime_;
     return predictWakeupTime <= checkTime;
 }
 
@@ -627,7 +641,8 @@ bool HpaeFastSinkOutputNode::PrepareNextLoop(uint64_t curWritePos, int64_t &wake
     CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, false, "dstAudioBuffer_ is nullptr");
     CheckSyncInfo(curWritePos);
     uint64_t nextHandlePos = curWritePos + dstSpanSizeInframe_;
-    wakeUpTime = GetPredictNextReadTime(nextHandlePos) + WRITE_TO_HDI_AHEAD_TIME_NS;
+    int64_t nextHdiReadTime = GetPredictNextReadTime(nextHandlePos);
+    wakeUpTime = nextHdiReadTime - serverAheadReadTime_;
     int32_t ret1 = dstAudioBuffer_->SetCurWriteFrame(nextHandlePos, false);
     int32_t ret2 = dstAudioBuffer_->SetCurReadFrame(nextHandlePos, false);
     CHECK_AND_RETURN_RET_LOG(ret1 == SUCCESS && ret2 == SUCCESS, false,

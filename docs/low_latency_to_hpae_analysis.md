@@ -166,6 +166,8 @@
 3. move-stream 时，新的 spanSize 从 sink `GetMmapBufferInfo()` 回流到 `HpaeRendererStreamImpl`、
    `RendererInServer` 和 `RendererInClientInner`
 4. 客户端 callback buffer 默认时长已跟随低时延 span 调整，不再完全沿用普通播放 buffer
+5. DSP 与框架共用的写 buffer 会在 DSP 读走后被清空，因此提前唤醒时间不能再固定写死为 `-1ms`，
+   需要按 `spanDuration` 计算 ahead 时间以覆盖调度抖动
 
 ### 4.3 发现的关键风险
 

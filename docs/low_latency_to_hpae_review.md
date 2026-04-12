@@ -24,6 +24,7 @@
   - 已补齐 `PrepareNextLoop()` 后按 `wakeUpTime` 休眠
   - 已更新 `CurWriteFrame/CurReadFrame`
   - 已接入 DFX、PCM dump、静音检测、最大振幅统计
+  - 提前唤醒时间已从固定 `-1ms` 改为按 `spanDuration` 计算 `serverAheadReadTime_`
 - `services/audio_service/server/src/hpae_renderer_stream_impl.cpp`
   - 已通过 `OPERATION_UPDATE_SPANSIZE` 承接 move-stream 后的 spanSize 刷新
 - `services/audio_service/client/src/renderer_in_client_public.cpp`
@@ -44,3 +45,4 @@
 2. `VOIP_FAST` 路由是否真的能命中 `IsPaRoute()` 和 `OpenPaAudioPort()` 的低时延分支。
 3. 输出低时延进入 `OpenPaAudioPort()` 后，`idInfo/idType/audioStreamFlag` 是否与期望一致。
 4. `renderFrameData_` 与最终 `writeBuf.buffer` 的一致性，需要继续关注有效长度、尾部补零和 span 对齐问题。
+5. DSP 共享内存存在“读走后清空”的行为，仍需继续关注 `serverAheadReadTime_` 在不同 sink/span 下是否足够覆盖调度抖动。

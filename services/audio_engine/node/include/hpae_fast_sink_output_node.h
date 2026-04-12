@@ -85,7 +85,6 @@ private:
     static constexpr int64_t THREE_MILLISECOND_DURATION_NS = 3000000;
     static constexpr int64_t RELATIVE_SLEEP_TIME_NS = 5000000;
     static constexpr int64_t MAX_WAKEUP_TIME_NS = 2000000000;
-    static constexpr int64_t WRITE_TO_HDI_AHEAD_TIME_NS = -1000000;
     static constexpr int64_t DELAY_STOP_HDI_TIME_FOR_ZERO_VOLUME_NS = 4000000000;
     static constexpr uint32_t FRAME_LEN_MS_DEFAULT = 20;
     static constexpr uint32_t TIME_OUT_STOP_THD_DEFAULT_FRAME = 150;
@@ -141,6 +140,8 @@ private:
     StreamManagerState state_ = STREAM_MANAGER_NEW;
     LinearPosTimeModel readTimeModel_;
     LinearPosTimeModel writeTimeModel_;
+    int64_t spanDuration_ = 0;
+    int64_t serverAheadReadTime_ = 0;
 
     // mmap shared memory buffer (migrated from AudioEndpointInner)
     std::shared_ptr<OHAudioBuffer> dstAudioBuffer_ = nullptr;

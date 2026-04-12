@@ -328,6 +328,7 @@ flowchart LR
 3. `PrepareDeviceBuffer()` 内部继续：
    - `GetAdapterBufferInfo()`
    - 设置 `frameLen` / `spanCount`
+   - 按 `AudioEndpointInner::PrepareDeviceBuffer()` 的方式计算 `spanDuration` 和 `serverAheadReadTime`
    - `OHAudioBuffer::CreateFromRemote(...)`
    - `InitAudiobuffer(true)`
    - `InitTransBuffer()`
@@ -339,6 +340,8 @@ flowchart LR
 - `RenderSinkInit()` 后会同步做 sink volume 初始化
 - 当前输出设备类型会在 node 内缓存，并通过 sink callback 更新
 - 这样 `ZeroVolumeCheck()` 不需要每轮跨模块查询设备
+- 固定 `-1ms` 提前量在共享内存会被 DSP 读空并清零的场景下不够安全，当前已改成和
+  `AudioEndpoint` 一致的动态 ahead 时间计算
 
 ### 7.3 DoProcess 流程
 
@@ -353,6 +356,7 @@ flowchart LR
 7. `CheckJank(curWritePos)`
 8. `PrepareNextLoop(curWritePos, wakeUpTime)`
    - 更新 `dstAudioBuffer_` 的 `CurWriteFrame/CurReadFrame`
+   - `wakeUpTime = nextHdiReadTime - serverAheadReadTime_`
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
@@ -390,6 +394,9 @@ flowchart LR
   - `AudioService::GetMaxAmplitude()` 已补 HPAE fast path fallback
 - 当前实现里，如果本轮输入数据小于目标 span，写设备前需要按最终 span 维度处理尾部数据，
   避免 `renderFrameData_` 与最终 `writeBuf.buffer` 在听感上出现不一致
+- 另一个已经踩到的坑是：`writeBuf.buffer` 对应 DSP 共享内存，DSP 读走数据后会清空共享内存；
+  如果写线程只按固定 `-1ms` 提前量唤醒，发生调度抖动时会与 DSP 形成并发读写，导致 dump 听感卡顿。
+  当前已改成按 `spanDuration` 动态计算 `serverAheadReadTime_`
 - 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
 
 时序如下：
