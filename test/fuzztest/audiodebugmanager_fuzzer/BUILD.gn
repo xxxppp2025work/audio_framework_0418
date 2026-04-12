@@ -101,5 +101,7 @@ group("fuzztest") {
   deps = [
     ":AudioDebugManagerFuzzTest",
     ":AudioRendererDebugFuzzTest",
+    ":AudioCapturerDebugFuzzTest",
+    ":AudioLoopbackDebugFuzzTest",
   ]
 }
