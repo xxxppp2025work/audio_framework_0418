@@ -1,0 +1,132 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+module_output_path = "audio_framework/audio_framework_route/audio_debug_manager"
+
+# ==================== Unit Test ====================
+
+config("audio_debug_manager_unit_test_config") {
+  visibility = [ ":*" ]
+  include_dirs = [
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiorenderer/include",
+    "../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../interfaces/inner_api/native/audioloopback/include",
+  ]
+}
+
+ohos_unittest("audio_debug_manager_unit_test") {
+  testonly = true
+  module_out_path = module_output_path
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-fno-access-control",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  configs = [ ":audio_debug_manager_unit_test_config" ]
+
+  sources = [
+    "unittest/src/audio_debug_manager_unit_test.cpp",
+    "unittest/src/audio_renderer_debug_unit_test.cpp",
+    "unittest/src/audio_capturer_debug_unit_test.cpp",
+    "unittest/src/audio_loopback_debug_unit_test.cpp",
+  ]
+
+  deps = [ "../:audio_debug_manager" ]
+
+  external_deps = [
+    "googletest:gtest",
+    "googletest:gmock",
+  ]
+}
+
+# ==================== AudioDebugMonitor CLI Tool ====================
+# Interactive/one-shot command-line tool for AudioDebugManager.
+# Creates real AudioRenderer/AudioCapturer instances to exercise
+# debug info collection paths. Not shipped in production images.
+
+ohos_executable("audio_debug_monitor") {
+  testonly = true
+  output_name = "AudioDebugMonitor"
+  install_enable = false
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+
+  include_dirs = [
+    "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../interfaces/inner_api/native/audiorenderer/include",
+    "../../../../interfaces/inner_api/native/audiocapturer/include",
+    "../../../../interfaces/inner_api/native/audioloopback/include",
+    "../../../../frameworks/native/common/include",
+    "audioDebugMonitor/inc",
+  ]
+
+  sources = [
+    "audioDebugMonitor/src/audio_debug_monitor.cpp",
+    "audioDebugMonitor/src/audio_debug_monitor_core.cpp",
+    "audioDebugMonitor/src/audio_debug_monitor_utils.cpp",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+  ]
+
+  cflags_cc = [ "-std=c++20" ]
+
+  deps = [
+    "../:audio_debug_manager",
+    "../../audiocapturer:audio_capturer",
+    "../../audiorenderer:audio_renderer",
+    "../../audioloopback:audio_loopback",
+    "../../audiodefinitions:audio_definitions",
+    "../../audioutils:audio_utils",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "eventhandler:libeventhandler",
+    "samgr:samgr_proxy",
+  ]
+
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
