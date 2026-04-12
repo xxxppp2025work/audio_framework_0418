@@ -41,6 +41,8 @@ bool PrintOk(const std::string &message)
     return true;
 }
 
+constexpr uint64_t DECIMAL_BASE = 10;
+
 // ----- String / number utilities -----
 
 std::string ToLower(std::string s)
@@ -137,10 +139,11 @@ bool ParseDelayMs(const std::string &value, uint32_t &delayMs)
     }
     uint64_t temp = 0;
     for (size_t i = 0; i < numPart.size(); ++i) {
-        if (temp > (std::numeric_limits<uint64_t>::max() - static_cast<uint64_t>(numPart[i] - '0')) / 10) {
+        if (temp > (std::numeric_limits<uint64_t>::max() -
+            static_cast<uint64_t>(numPart[i] - '0')) / DECIMAL_BASE) {
             return false; // overflow
         }
-        temp = temp * 10 + static_cast<uint64_t>(numPart[i] - '0');
+        temp = temp * DECIMAL_BASE + static_cast<uint64_t>(numPart[i] - '0');
     }
     if (temp > std::numeric_limits<uint32_t>::max()) {
         return false;

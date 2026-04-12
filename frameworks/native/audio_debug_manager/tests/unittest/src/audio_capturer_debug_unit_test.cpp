@@ -41,7 +41,7 @@ public:
             debugInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
             debugInfo.sourceType = SOURCE_TYPE_MIC;
             debugInfo.capturerFlag = 0;
-            debugInfo.bufferSize = 4096;
+            debugInfo.bufferSize = static_cast<uint64_t>(TEST_BUFFER_SIZE);
             debugInfo.overflowCount = 0;
             debugInfo.muteWhenInterrupted = false;
             debugInfo.pipeRole = PIPE_ROLE_INPUT;

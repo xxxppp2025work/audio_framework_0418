@@ -115,7 +115,8 @@ void AudioDebugMonitor::PrintRendererHelp()
     std::cout << "renderer commands:" << std::endl;
     std::cout << "  renderer -opt create [-rate 48000] [-format s16le] [-channels stereo]" << std::endl;
     std::cout << "                       [-contentType unknown] [-usage media] [-streamType default]" << std::endl;
-    std::cout << "                       [-encoding pcm] [-flag normal] [-privacyType public] [-delay <ms>]" << std::endl;
+    std::cout << "                       [-encoding pcm] [-flag normal] "
+              << "[-privacyType public] [-delay <ms>]" << std::endl;
     std::cout << "  renderer -opt start -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  renderer -opt stop -id <sessionId|all> [-delay <ms>]" << std::endl;
     std::cout << "  renderer -opt release -id <sessionId|all> [-delay <ms>]" << std::endl;
@@ -332,6 +333,54 @@ constexpr int32_t CODE_ALL_CAPTURER_DEBUG = 7;
 constexpr int32_t CODE_APP_DEBUG = 8;
 }
 
+bool AudioDebugMonitor::HandleCodeRandomRendererDebug()
+{
+    if (renderers_.empty()) {
+        return PrintErr(CmdRetCode::NOT_FOUND, "no renderer exists");
+    }
+    std::vector<uint32_t> ids;
+    CollectSortedRendererIds(ids);
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<size_t> dist(0, ids.size() - 1);
+    uint32_t sessionId = ids[dist(gen)];
+    auto it = renderers_.find(sessionId);
+    if (it == renderers_.end() || it->second.renderer == nullptr) {
+        return PrintErr(CmdRetCode::NOT_FOUND,
+            "renderer not found, sessionId=" + std::to_string(sessionId));
+    }
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
+        reinterpret_cast<uintptr_t>(it->second.renderer.get()), STDOUT_FILENO);
+    return ret == SUCCESS ?
+        PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
+        PrintErr(CmdRetCode::CALL_FAILED,
+            "print renderer debug info failed, sessionId=" + std::to_string(sessionId));
+}
+
+bool AudioDebugMonitor::HandleCodeRandomCapturerDebug()
+{
+    if (capturers_.empty()) {
+        return PrintErr(CmdRetCode::NOT_FOUND, "no capturer exists");
+    }
+    std::vector<uint32_t> ids;
+    CollectSortedCapturerIds(ids);
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<size_t> dist(0, ids.size() - 1);
+    uint32_t sessionId = ids[dist(gen)];
+    auto it = capturers_.find(sessionId);
+    if (it == capturers_.end() || it->second.capturer == nullptr) {
+        return PrintErr(CmdRetCode::NOT_FOUND,
+            "capturer not found, sessionId=" + std::to_string(sessionId));
+    }
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
+        reinterpret_cast<uintptr_t>(it->second.capturer.get()), STDOUT_FILENO);
+    return ret == SUCCESS ?
+        PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
+        PrintErr(CmdRetCode::CALL_FAILED,
+            "print capturer debug info failed, sessionId=" + std::to_string(sessionId));
+}
+
 bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens)
 {
     if (tokens.size() < CODE_CREATE_RENDERER + 1) {
@@ -346,106 +395,49 @@ bool AudioDebugMonitor::HandleCodeCommand(const std::vector<std::string> &tokens
 
     switch (codeNum) {
         case CODE_CREATE_RENDERER: {
-            // Create a renderer with default parameters
             std::map<std::string, std::string> emptyOpts;
             return CreateRenderer(emptyOpts);
         }
         case CODE_CREATE_CAPTURER: {
-            // Create a capturer with default parameters
             std::map<std::string, std::string> emptyOpts;
             return CreateCapturer(emptyOpts);
         }
-        case CODE_RELEASE_ALL: {
-            // Release all renderers and capturers
+        case CODE_RELEASE_ALL:
             ReleaseAll();
             return PrintOk("all streams released");
-        }
-        case CODE_RANDOM_RENDERER_DEBUG: {
-            // Random renderer debug info
+        case CODE_RANDOM_RENDERER_DEBUG:
+            return HandleCodeRandomRendererDebug();
+        case CODE_ALL_RENDERER_DEBUG:
             if (renderers_.empty()) {
                 return PrintErr(CmdRetCode::NOT_FOUND, "no renderer exists");
             }
-            {
-                std::vector<uint32_t> ids;
-                CollectSortedRendererIds(ids);
-                std::random_device rd;
-                std::mt19937 gen(rd());
-                std::uniform_int_distribution<size_t> dist(0, ids.size() - 1);
-                uint32_t sessionId = ids[dist(gen)];
-                auto it = renderers_.find(sessionId);
-                if (it == renderers_.end() || it->second.renderer == nullptr) {
-                    return PrintErr(CmdRetCode::NOT_FOUND,
-                        "renderer not found, sessionId=" + std::to_string(sessionId));
-                }
-                const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-                    reinterpret_cast<uintptr_t>(it->second.renderer.get()), STDOUT_FILENO);
-                return ret == SUCCESS ?
-                    PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
-                    PrintErr(CmdRetCode::CALL_FAILED,
-                        "print renderer debug info failed, sessionId=" + std::to_string(sessionId));
-            }
-        }
-        case 5: {
-            // All renderer debug info
-            if (renderers_.empty()) {
-                return PrintErr(CmdRetCode::NOT_FOUND, "no renderer exists");
-            }
-            {
-                const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO);
-                return ret == SUCCESS ? PrintOk("print all renderer debug info success") :
-                    PrintErr(CmdRetCode::CALL_FAILED, "print all renderer debug info failed");
-            }
-        }
-        case 6: {
-            // Random capturer debug info
+            return AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO) == SUCCESS ?
+                PrintOk("print all renderer debug info success") :
+                PrintErr(CmdRetCode::CALL_FAILED, "print all renderer debug info failed");
+        case CODE_RANDOM_CAPTURER_DEBUG:
+            return HandleCodeRandomCapturerDebug();
+        case CODE_ALL_CAPTURER_DEBUG:
             if (capturers_.empty()) {
                 return PrintErr(CmdRetCode::NOT_FOUND, "no capturer exists");
             }
-            {
-                std::vector<uint32_t> ids;
-                CollectSortedCapturerIds(ids);
-                std::random_device rd;
-                std::mt19937 gen(rd());
-                std::uniform_int_distribution<size_t> dist(0, ids.size() - 1);
-                uint32_t sessionId = ids[dist(gen)];
-                auto it = capturers_.find(sessionId);
-                if (it == capturers_.end() || it->second.capturer == nullptr) {
-                    return PrintErr(CmdRetCode::NOT_FOUND,
-                        "capturer not found, sessionId=" + std::to_string(sessionId));
-                }
-                const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-                    reinterpret_cast<uintptr_t>(it->second.capturer.get()), STDOUT_FILENO);
-                return ret == SUCCESS ?
-                    PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
-                    PrintErr(CmdRetCode::CALL_FAILED,
-                        "print capturer debug info failed, sessionId=" + std::to_string(sessionId));
-            }
-        }
-        case 7: {
-            // All capturer debug info
-            if (capturers_.empty()) {
-                return PrintErr(CmdRetCode::NOT_FOUND, "no capturer exists");
-            }
-            {
-                const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO);
-                return ret == SUCCESS ? PrintOk("print all capturer debug info success") :
-                    PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
-            }
-        }
+            return AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO) == SUCCESS ?
+                PrintOk("print all capturer debug info success") :
+                PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
         case CODE_APP_DEBUG: {
-            // App debug info
             const int32_t ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(STDOUT_FILENO);
             return ret == SUCCESS ? PrintOk("print app debug info success") :
                 PrintErr(CmdRetCode::CALL_FAILED, "print app debug info failed");
         }
         default:
-            return PrintErr(CmdRetCode::UNSUPPORTED, "unsupported code: " + std::to_string(codeNum) + " (1-8)");
+            return PrintErr(CmdRetCode::UNSUPPORTED,
+                "unsupported code: " + std::to_string(codeNum) + " (1-8)");
     }
 }
 
 // ----- Renderer operations -----
 
-bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::string> &options,
+namespace {
+bool ParseStreamInfoOptions(const std::map<std::string, std::string> &options,
     AudioRendererOptions &rendererOptions)
 {
     auto itRate = options.find("-rate");
@@ -454,42 +446,42 @@ bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::st
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -rate: " + itRate->second);
         }
     }
-
     auto itFormat = options.find("-format");
     if (itFormat != options.end() && !itFormat->second.empty()) {
         if (!ParseEnum(SAMPLE_FORMAT_MAP, itFormat->second, rendererOptions.streamInfo.format)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -format: " + itFormat->second);
         }
     }
-
     auto itChannels = options.find("-channels");
     if (itChannels != options.end() && !itChannels->second.empty()) {
         if (!ParseEnum(CHANNEL_MAP, itChannels->second, rendererOptions.streamInfo.channels)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -channels: " + itChannels->second);
         }
     }
-
     auto itEncoding = options.find("-encoding");
     if (itEncoding != options.end() && !itEncoding->second.empty()) {
         if (!ParseEnum(ENCODING_TYPE_MAP, itEncoding->second, rendererOptions.streamInfo.encoding)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -encoding: " + itEncoding->second);
         }
     }
+    return true;
+}
 
+bool ParseRendererInfoOptions(const std::map<std::string, std::string> &options,
+    AudioRendererOptions &rendererOptions)
+{
     auto itContentType = options.find("-contenttype");
     if (itContentType != options.end() && !itContentType->second.empty()) {
         if (!ParseEnum(CONTENT_TYPE_MAP, itContentType->second, rendererOptions.rendererInfo.contentType)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -contentType: " + itContentType->second);
         }
     }
-
     auto itUsage = options.find("-usage");
     if (itUsage != options.end() && !itUsage->second.empty()) {
         if (!ParseEnum(STREAM_USAGE_MAP, itUsage->second, rendererOptions.rendererInfo.streamUsage)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -usage: " + itUsage->second);
         }
     }
-
     auto itStreamType = options.find("-streamtype");
     if (itStreamType != options.end() && !itStreamType->second.empty()) {
         AudioStreamType dummy = STREAM_DEFAULT;
@@ -497,7 +489,6 @@ bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::st
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -streamType: " + itStreamType->second);
         }
     }
-
     auto itFlag = options.find("-flag");
     if (itFlag != options.end() && !itFlag->second.empty()) {
         int32_t flagValue = AUDIO_FLAG_NORMAL;
@@ -506,14 +497,25 @@ bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::st
         }
         rendererOptions.rendererInfo.rendererFlags = flagValue;
     }
-
     auto itPrivacy = options.find("-privacytype");
     if (itPrivacy != options.end() && !itPrivacy->second.empty()) {
         if (!ParseEnum(PRIVACY_TYPE_MAP, itPrivacy->second, rendererOptions.privacyType)) {
             return PrintErr(CmdRetCode::INVALID_ARGS, "invalid -privacyType: " + itPrivacy->second);
         }
     }
+    return true;
+}
+} // namespace
 
+bool AudioDebugMonitor::ParseRendererOptions(const std::map<std::string, std::string> &options,
+    AudioRendererOptions &rendererOptions)
+{
+    if (!ParseStreamInfoOptions(options, rendererOptions)) {
+        return false;
+    }
+    if (!ParseRendererInfoOptions(options, rendererOptions)) {
+        return false;
+    }
     return true;
 }
 
@@ -663,12 +665,10 @@ bool AudioDebugMonitor::HandleRendererCommand(const std::vector<std::string> &to
     }
     auto itOpt = options.find("-opt");
     const std::string opt = (itOpt == options.end() || itOpt->second.empty()) ? "list" : ToLower(itOpt->second);
-
     if (opt == "create") {
         std::map<std::string, std::string> orderedOptions(options.begin(), options.end());
         return CreateRenderer(orderedOptions);
     }
-
     if (opt == "list") {
         ListRenderers();
         return true;
@@ -899,12 +899,10 @@ bool AudioDebugMonitor::HandleCapturerCommand(const std::vector<std::string> &to
     }
     auto itOpt = options.find("-opt");
     const std::string opt = (itOpt == options.end() || itOpt->second.empty()) ? "list" : ToLower(itOpt->second);
-
     if (opt == "create") {
         std::map<std::string, std::string> orderedOptions(options.begin(), options.end());
         return CreateCapturer(orderedOptions);
     }
-
     if (opt == "list") {
         ListCapturers();
         return true;
@@ -942,6 +940,52 @@ bool AudioDebugMonitor::HandleCapturerCommand(const std::vector<std::string> &to
 
 // ----- Debug operations -----
 
+bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id)
+{
+    if (id.empty() || id == "all") {
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO);
+        return ret == SUCCESS ? PrintOk("print all renderer debug info success") :
+            PrintErr(CmdRetCode::CALL_FAILED, "print all renderer debug info failed");
+    }
+    uint32_t sessionId = 0;
+    if (!ParseUInt32(id, sessionId)) {
+        return PrintErr(CmdRetCode::INVALID_ARGS, "invalid renderer id: " + id);
+    }
+    auto itRenderer = renderers_.find(sessionId);
+    if (itRenderer == renderers_.end() || itRenderer->second.renderer == nullptr) {
+        return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
+    }
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
+        reinterpret_cast<uintptr_t>(itRenderer->second.renderer.get()), STDOUT_FILENO);
+    return ret == SUCCESS ?
+        PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
+        PrintErr(CmdRetCode::CALL_FAILED,
+            "print renderer debug info failed, sessionId=" + std::to_string(sessionId));
+}
+
+bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id)
+{
+    if (id.empty() || id == "all") {
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO);
+        return ret == SUCCESS ? PrintOk("print all capturer debug info success") :
+            PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
+    }
+    uint32_t sessionId = 0;
+    if (!ParseUInt32(id, sessionId)) {
+        return PrintErr(CmdRetCode::INVALID_ARGS, "invalid capturer id: " + id);
+    }
+    auto itCapturer = capturers_.find(sessionId);
+    if (itCapturer == capturers_.end() || itCapturer->second.capturer == nullptr) {
+        return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
+    }
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
+        reinterpret_cast<uintptr_t>(itCapturer->second.capturer.get()), STDOUT_FILENO);
+    return ret == SUCCESS ?
+        PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
+        PrintErr(CmdRetCode::CALL_FAILED,
+            "print capturer debug info failed, sessionId=" + std::to_string(sessionId));
+}
+
 bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &tokens)
 {
     auto options = ParseOptions(tokens, 1);
@@ -950,7 +994,6 @@ bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &token
     }
     const std::string type = ToLower(FindOption(options, "-type"));
     const std::string normalizedType = (type.empty() ? "app" : type);
-
     if (normalizedType == "app") {
         const int32_t ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(STDOUT_FILENO);
         return ret == SUCCESS ? PrintOk("print app debug info success") :
@@ -964,57 +1007,12 @@ bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &token
 
     auto itId = options.find("-id");
     const std::string id = (itId == options.end() ? "all" : ToLower(itId->second));
-
     if (normalizedType == "renderer") {
-        if (id.empty() || id == "all") {
-            const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO);
-            return ret == SUCCESS ? PrintOk("print all renderer debug info success") :
-                PrintErr(CmdRetCode::CALL_FAILED, "print all renderer debug info failed");
-        }
-
-        uint32_t sessionId = 0;
-        if (!ParseUInt32(id, sessionId)) {
-            return PrintErr(CmdRetCode::INVALID_ARGS, "invalid renderer id: " + id);
-        }
-
-        auto itRenderer = renderers_.find(sessionId);
-        if (itRenderer == renderers_.end() || itRenderer->second.renderer == nullptr) {
-            return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
-        }
-
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-            reinterpret_cast<uintptr_t>(itRenderer->second.renderer.get()), STDOUT_FILENO);
-        return ret == SUCCESS ?
-            PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
-            PrintErr(CmdRetCode::CALL_FAILED,
-                "print renderer debug info failed, sessionId=" + std::to_string(sessionId));
+        return HandleDebugRenderer(id);
     }
-
     if (normalizedType == "capturer") {
-        if (id.empty() || id == "all") {
-            const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO);
-            return ret == SUCCESS ? PrintOk("print all capturer debug info success") :
-                PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
-        }
-
-        uint32_t sessionId = 0;
-        if (!ParseUInt32(id, sessionId)) {
-            return PrintErr(CmdRetCode::INVALID_ARGS, "invalid capturer id: " + id);
-        }
-
-        auto itCapturer = capturers_.find(sessionId);
-        if (itCapturer == capturers_.end() || itCapturer->second.capturer == nullptr) {
-            return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
-        }
-
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-            reinterpret_cast<uintptr_t>(itCapturer->second.capturer.get()), STDOUT_FILENO);
-        return ret == SUCCESS ?
-            PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
-            PrintErr(CmdRetCode::CALL_FAILED,
-                "print capturer debug info failed, sessionId=" + std::to_string(sessionId));
+        return HandleDebugCapturer(id);
     }
-
     return PrintErr(CmdRetCode::UNSUPPORTED, "unsupported debug -type: " + normalizedType);
 }
 

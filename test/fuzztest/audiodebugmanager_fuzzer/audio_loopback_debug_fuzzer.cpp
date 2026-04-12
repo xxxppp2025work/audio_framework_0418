@@ -50,6 +50,42 @@ public:
     }
 };
 
+void FuzzLoopbackRegisterNull(AudioDebugManager &manager, uintptr_t key)
+{
+    (void)manager.RegisterAudioLoopback(key, nullptr);
+}
+
+void FuzzLoopbackRegisterValid(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
+    (void)manager.RegisterAudioLoopback(key, callback);
+}
+
+void FuzzLoopbackRegisterPrint(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
+    (void)manager.RegisterAudioLoopback(key, callback);
+    (void)manager.PrintAudioLoopbackDebugInfo(key, FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioLoopback(key);
+}
+
+void FuzzLoopbackRegisterPrintAll(AudioDebugManager &manager, uintptr_t key)
+{
+    auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
+    (void)manager.RegisterAudioLoopback(key, callback);
+    (void)manager.PrintAllAudioLoopbacksDebugInfo(FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioLoopback(key);
+}
+
+void FuzzLoopbackRegisterPrintSpecific(AudioDebugManager &manager, uintptr_t key, int32_t fuzzFd)
+{
+    auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
+    (void)manager.RegisterAudioLoopback(key, callback);
+    (void)manager.PrintAudioLoopbackDebugInfo(key, fuzzFd);
+    (void)manager.PrintAudioLoopbackDebugInfo(key + 1, FUZZ_FD_INVALID);
+    (void)manager.UnregisterAudioLoopback(key);
+}
+
 void FuzzAudioLoopbackDebugManager(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size < FUZZ_MIN_DATA_SIZE) {
@@ -59,50 +95,35 @@ void FuzzAudioLoopbackDebugManager(const uint8_t *data, size_t size)
     auto &manager = AudioDebugManager::GetInstance();
     uint32_t fuzzKey = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
                        (static_cast<uint32_t>(data[2]) << 16) |
-                       (static_cast<uint32_t>(data[3 % size]) << 24);
+                       (static_cast<uint32_t>(data[3]) << 24);
     uintptr_t key = static_cast<uintptr_t>(fuzzKey);
 
     const uint8_t mode = (size > 1) ? data[1] % FUZZ_MODE_COUNT : 0;
     switch (mode) {
         case FUZZ_MODE_REGISTER_NULL:
-            (void)manager.RegisterAudioLoopback(key, nullptr);
+            FuzzLoopbackRegisterNull(manager, key);
             break;
-        case FUZZ_MODE_REGISTER_VALID: {
-            auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
-            (void)manager.RegisterAudioLoopback(key, callback);
+        case FUZZ_MODE_REGISTER_VALID:
+            FuzzLoopbackRegisterValid(manager, key);
             break;
-        }
         case FUZZ_MODE_UNREGISTER:
             (void)manager.UnregisterAudioLoopback(key);
             break;
-        case FUZZ_MODE_REGISTER_PRINT: {
-            auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
-            (void)manager.RegisterAudioLoopback(key, callback);
-            (void)manager.PrintAudioLoopbackDebugInfo(key, FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioLoopback(key);
+        case FUZZ_MODE_REGISTER_PRINT:
+            FuzzLoopbackRegisterPrint(manager, key);
             break;
-        }
         case FUZZ_MODE_PRINT_ALL_INVALID_FD:
             (void)manager.PrintAllAudioLoopbacksDebugInfo(FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_PRINT_ALL_FUZZ_FD:
             (void)manager.PrintAllAudioLoopbacksDebugInfo(static_cast<int32_t>(fuzzKey));
             break;
-        case FUZZ_MODE_REGISTER_PRINT_ALL: {
-            auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
-            (void)manager.RegisterAudioLoopback(key, callback);
-            (void)manager.PrintAllAudioLoopbacksDebugInfo(FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioLoopback(key);
+        case FUZZ_MODE_REGISTER_PRINT_ALL:
+            FuzzLoopbackRegisterPrintAll(manager, key);
             break;
-        }
-        case FUZZ_MODE_REGISTER_PRINT_SPECIFIC: {
-            auto callback = std::make_shared<FuzzLoopbackDebugCallback>();
-            (void)manager.RegisterAudioLoopback(key, callback);
-            (void)manager.PrintAudioLoopbackDebugInfo(key, static_cast<int32_t>(fuzzKey));
-            (void)manager.PrintAudioLoopbackDebugInfo(key + 1, FUZZ_FD_INVALID);
-            (void)manager.UnregisterAudioLoopback(key);
+        case FUZZ_MODE_REGISTER_PRINT_SPECIFIC:
+            FuzzLoopbackRegisterPrintSpecific(manager, key, static_cast<int32_t>(fuzzKey));
             break;
-        }
         default:
             break;
     }
