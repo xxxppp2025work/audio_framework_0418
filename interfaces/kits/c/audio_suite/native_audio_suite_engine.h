@@ -816,9 +816,6 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetGeneralVoiceChangeType(
 OH_AudioSuite_Result OH_AudioSuiteEngine_GetGeneralVoiceChangeType(
     OH_AudioNode* audioNode, OH_AudioSuite_GeneralVoiceChangeType* type);
 
-OH_AudioSuite_Result OH_AudioSuiteEngine_ShowInfo(
-    OH_AudioSuiteEngine *audioSuiteEngine, OH_AudioSuitePipeline *audioSuitePipeline, int32_t fd);
-
 #ifdef __cplusplus
 }
 #endif
