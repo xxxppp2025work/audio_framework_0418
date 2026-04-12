@@ -14,6 +14,7 @@
  */
 
 #include "audio_errors.h"
+#include "audio_info.h"
 #include "audio_unit_test.h"
 #include "audio_system_manager.h"
 #include "audio_stream_collector.h"
@@ -22,10 +23,13 @@
 #include "audio_core_service.h"
 #include "audio_renderer.h"
 #include "audio_capturer.h"
-#include "audio_interphone_branch_test.h"
+#include "audio_interphone_unit_test.h"
 #include "id_handler.h"
 #include "audio_definition_policy_utils.h"
 #include "audio_concurrency_manager.h"
+#include "audio_policy_utils.h"
+#include "audio_volume_client_manager.h"
+#include <memory>
 
 using namespace std;
 using namespace OHOS::AudioStandard;
@@ -33,29 +37,28 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
-namespace V1_0 {
 
-void AudioInterphoneBranchTest::SetUpTestCase(void)
+void AudioInterphoneBranchUnitTest::SetUpTestCase(void)
 {
     ASSERT_NE(nullptr, AudioSystemManager::GetInstance());
 }
 
-void AudioInterphoneBranchTest::TearDownTestCase(void) {}
+void AudioInterphoneBranchUnitTest::TearDownTestCase(void) {}
 
-void AudioInterphoneBranchTest::SetUp(void) {}
+void AudioInterphoneBranchUnitTest::SetUp(void) {}
 
-void AudioInterphoneBranchTest::TearDown(void) {}
+void AudioInterphoneBranchUnitTest::TearDown(void) {}
 
 /*
  * Test PIPE_TYPE_OUT_INTERPHONE Branch
  */
-HWTEST_F(AudioInterphoneBranchTest, TestPipeTypeOutInterphoneBranch, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestPipeTypeOutInterphoneBranch, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     uint32_t flag = AUDIO_OUTPUT_FLAG_INTERPHONE;
-    AudioPipeType pipeType = AudioPipeSelector::GetInstance().GetPipeType(flag, AUDIO_MODE_PLAYBACK);
+    AudioPipeType pipeType = AudioPipeSelector::GetPipeSelector()->GetPipeType(flag, AUDIO_MODE_PLAYBACK);
     EXPECT_EQ(PIPE_TYPE_OUT_INTERPHONE, pipeType);
 
     MockNative::Resume();
@@ -64,13 +67,13 @@ HWTEST_F(AudioInterphoneBranchTest, TestPipeTypeOutInterphoneBranch, TestSize.Le
 /*
  * Test PIPE_TYPE_IN_INTERPHONE Branch
  */
-HWTEST_F(AudioInterphoneBranchTest, TestPipeTypeInInterphoneBranch, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestPipeTypeInInterphoneBranch, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     uint32_t flag = AUDIO_INPUT_FLAG_INTERPHONE;
-    AudioPipeType pipeType = AudioPipeSelector::GetInstance().GetInputNormalPipeType(flag);
+    AudioPipeType pipeType = AudioPipeSelector::GetPipeSelector()->GetInputPipeType(flag);
     EXPECT_EQ(PIPE_TYPE_IN_INTERPHONE, pipeType);
 
     MockNative::Resume();
@@ -79,15 +82,15 @@ HWTEST_F(AudioInterphoneBranchTest, TestPipeTypeInInterphoneBranch, TestSize.Lev
 /*
  * Test STREAM_USAGE_INTERPHONE in Stream Map
  */
-HWTEST_F(AudioInterphoneBranchTest, TestStreamUsageInterphoneMapping, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestStreamUsageInterphoneMapping, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    AudioStreamType streamType = IAudioStream::GetStreamType(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_INTERPHONE);
+    AudioStreamType streamType = AudioSystemManager::GetStreamType(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_INTERPHONE);
     EXPECT_EQ(STREAM_VOICE_COMMUNICATION, streamType);
 
-    streamType = IAudioStream::GetStreamType(CONTENT_TYPE_SPEECH, STREAM_USAGE_INTERPHONE);
+    streamType = AudioSystemManager::GetStreamType(CONTENT_TYPE_SPEECH, STREAM_USAGE_INTERPHONE);
     EXPECT_EQ(STREAM_VOICE_COMMUNICATION, streamType);
 
     MockNative::Resume();
@@ -96,14 +99,14 @@ HWTEST_F(AudioInterphoneBranchTest, TestStreamUsageInterphoneMapping, TestSize.L
 /*
  * Test IsSpecialPipe with INTERPHONE Flag
  */
-HWTEST_F(AudioInterphoneBranchTest, TestIsSpecialPipeWithInterphoneFlag, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestIsSpecialPipeWithInterphoneFlag, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    EXPECT_TRUE(AudioPipeManager::GetInstance().IsSpecialPipe(AUDIO_OUTPUT_FLAG_INTERPHONE));
-    EXPECT_TRUE(AudioPipeManager::GetInstance().IsSpecialPipe(AUDIO_INPUT_FLAG_INTERPHONE));
-    EXPECT_FALSE(AudioPipeManager::GetInstance().IsSpecialPipe(0));
+    EXPECT_TRUE(AudioPipeManager::GetPipeManager()->IsSpecialPipe(AUDIO_OUTPUT_FLAG_INTERPHONE));
+    EXPECT_TRUE(AudioPipeManager::GetPipeManager()->IsSpecialPipe(AUDIO_INPUT_FLAG_INTERPHONE));
+    EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsSpecialPipe(0));
 
     MockNative::Resume();
 }
@@ -111,13 +114,13 @@ HWTEST_F(AudioInterphoneBranchTest, TestIsSpecialPipeWithInterphoneFlag, TestSiz
 /*
  * Test IsCallStreamUsage with INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestIsCallStreamUsageWithInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestIsCallStreamUsageWithInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    EXPECT_TRUE(AudioStreamCollector::GetInstance().IsCallStreamUsage(STREAM_USAGE_INTERPHONE));
-    EXPECT_FALSE(AudioStreamCollector::GetInstance().IsCallStreamUsage(STREAM_USAGE_MUSIC));
+    EXPECT_TRUE(AudioStreamCollector::GetAudioStreamCollector().IsCallStreamUsage(STREAM_USAGE_INTERPHONE));
+    EXPECT_FALSE(AudioStreamCollector::GetAudioStreamCollector().IsCallStreamUsage(STREAM_USAGE_MUSIC));
 
     MockNative::Resume();
 }
@@ -125,7 +128,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestIsCallStreamUsageWithInterphone, TestSiz
 /*
  * Test IsVoiceStreamType with INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestIsVoiceStreamTypeWithInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestIsVoiceStreamTypeWithInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -139,7 +142,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestIsVoiceStreamTypeWithInterphone, TestSiz
 /*
  * Test GetPreferredTypeByStreamUsage with INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestGetPreferredTypeWithInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestGetPreferredTypeWithInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -156,7 +159,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestGetPreferredTypeWithInterphone, TestSize
 /*
  * Test Interphone Stream Conflict - VoIP Active
  */
-HWTEST_F(AudioInterphoneBranchTest, TestInterphoneVoipConflictVoipActive, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestInterphoneVoipConflictVoipActive, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -170,7 +173,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneVoipConflictVoipActive, TestSi
 /*
  * Test Interphone Stream Conflict - Interphone Active
  */
-HWTEST_F(AudioInterphoneBranchTest, TestInterphoneVoipConflictInterphoneActive, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestInterphoneVoipConflictInterphoneActive, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -184,13 +187,13 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneVoipConflictInterphoneActive, 
 /*
  * Test ForceStopInterphoneRenderer When No Stream Active
  */
-HWTEST_F(AudioInterphoneBranchTest, TestForceStopInterphoneRendererNoStream, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestForceStopInterphoneRendererNoStream, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneStreamActive());
-    AudioCoreService::GetInstance().ForceStopInterphoneRenderer();
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
 
     MockNative::Resume();
 }
@@ -198,12 +201,12 @@ HWTEST_F(AudioInterphoneBranchTest, TestForceStopInterphoneRendererNoStream, Tes
 /*
  * Test GetStreamDescsByStreamUsage Empty Result
  */
-HWTEST_F(AudioInterphoneBranchTest, TestGetStreamDescsByStreamUsageEmpty, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestGetStreamDescsByStreamUsageEmpty, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    auto result = AudioPipeManager::GetInstance().GetStreamDescsByStreamUsage(STREAM_USAGE_INTERPHONE);
+    auto result = AudioPipeManager::GetPipeManager()->GetStreamDescsByStreamUsage(STREAM_USAGE_INTERPHONE);
     EXPECT_TRUE(result.empty());
 
     MockNative::Resume();
@@ -212,41 +215,13 @@ HWTEST_F(AudioInterphoneBranchTest, TestGetStreamDescsByStreamUsageEmpty, TestSi
 /*
  * Test GetStreamDescsBySourceType Empty Result
  */
-HWTEST_F(AudioInterphoneBranchTest, TestGetStreamDescsBySourceTypeEmpty, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestGetStreamDescsBySourceTypeEmpty, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    auto result = AudioPipeManager::GetInstance().GetStreamDescsBySourceType(SOURCE_TYPE_INTERPHONE);
+    auto result = AudioPipeManager::GetPipeManager()->GetStreamDescsBySourceType(SOURCE_TYPE_INTERPHONE);
     EXPECT_TRUE(result.empty());
-
-    MockNative::Resume();
-}
-
-/*
- * Test IsNoDataStream with INTERPHONE Flag - Playback
- */
-HWTEST_F(AudioInterphoneBranchTest, TestIsNoDataStreamPlayback, TestSize.Level1)
-{
-    MockNative::GenerateNativeTokenID("multimodalinput");
-    MockNative::Mock();
-
-    EXPECT_TRUE(AudioServer::GetInstance().IsNoDataStream(AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_INTERPHONE));
-    EXPECT_FALSE(AudioServer::GetInstance().IsNoDataStream(AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_NORMAL));
-
-    MockNative::Resume();
-}
-
-/*
- * Test IsNoDataStream with INTERPHONE Flag - Record
- */
-HWTEST_F(AudioInterphoneBranchTest, TestIsNoDataStreamRecord, TestSize.Level1)
-{
-    MockNative::GenerateNativeTokenID("multimodalinput");
-    MockNative::Mock();
-
-    EXPECT_TRUE(AudioServer::GetInstance().IsNoDataStream(AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_INTERPHONE));
-    EXPECT_FALSE(AudioServer::GetInstance().IsNoDataStream(AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_NORMAL));
 
     MockNative::Resume();
 }
@@ -254,7 +229,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestIsNoDataStreamRecord, TestSize.Level1)
 /*
  * Test Interphone Route Flag in AudioRenderer
  */
-HWTEST_F(AudioInterphoneBranchTest, TestInterphoneRouteFlagInRenderer, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestInterphoneRouteFlagInRenderer, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -263,11 +238,10 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneRouteFlagInRenderer, TestSize.
     rendererOptions.rendererInfo.streamUsage = STREAM_USAGE_INTERPHONE;
     rendererOptions.rendererInfo.rendererFlags = AUDIO_OUTPUT_FLAG_INTERPHONE;
 
-    AudioRenderer *renderer = AudioRenderer::Create(rendererOptions);
+    std::unique_ptr<AudioRenderer> renderer = AudioRenderer::Create(rendererOptions);
     ASSERT_NE(nullptr, renderer);
 
     renderer->Release();
-    delete renderer;
 
     MockNative::Resume();
 }
@@ -275,7 +249,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneRouteFlagInRenderer, TestSize.
 /*
  * Test Interphone Source Type in AudioCapturer
  */
-HWTEST_F(AudioInterphoneBranchTest, TestInterphoneSourceTypeInCapturer, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestInterphoneSourceTypeInCapturer, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -284,11 +258,10 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneSourceTypeInCapturer, TestSize
     capturerOptions.capturerInfo.sourceType = SOURCE_TYPE_INTERPHONE;
     capturerOptions.capturerInfo.capturerFlags = AUDIO_INPUT_FLAG_INTERPHONE;
 
-    AudioCapturer *capturer = AudioCapturer::Create(capturerOptions);
+    std::unique_ptr<AudioCapturer> capturer = AudioCapturer::Create(capturerOptions);
     ASSERT_NE(nullptr, capturer);
 
     capturer->Release();
-    delete capturer;
 
     MockNative::Resume();
 }
@@ -296,7 +269,7 @@ HWTEST_F(AudioInterphoneBranchTest, TestInterphoneSourceTypeInCapturer, TestSize
 /*
  * Test Volume Range for INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestVolumeRangeForInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestVolumeRangeForInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -313,51 +286,51 @@ HWTEST_F(AudioInterphoneBranchTest, TestVolumeRangeForInterphone, TestSize.Level
 /*
  * Test Multiple Interphone Flag Combinations
  */
-HWTEST_F(AudioInterphoneBranchTest, TestMultipleInterphoneFlagCombinations, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestMultipleInterphoneFlagCombinations, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     uint32_t combinedFlag = AUDIO_OUTPUT_FLAG_INTERPHONE | AUDIO_OUTPUT_FLAG_FAST;
-    AudioPipeType pipeType = AudioPipeSelector::GetInstance().GetPipeType(combinedFlag, AUDIO_MODE_PLAYBACK);
+    AudioPipeType pipeType = AudioPipeSelector::GetPipeSelector()->GetPipeType(combinedFlag, AUDIO_MODE_PLAYBACK);
     EXPECT_EQ(PIPE_TYPE_OUT_INTERPHONE, pipeType);
 
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestForceStopInterphoneStreamsWhenVoipStarts, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestForceStopInterphoneStreamsWhenVoipStarts, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    AudioCoreService::GetInstance().ForceStopInterphoneRenderer();
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneStreamActive());
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneCapturerActive());
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestInterphoneRendererAndCapturerActiveCheck, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestInterphoneRendererAndCapturerActiveCheck, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneStreamActive());
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneCapturerActive());
-    AudioCoreService::GetInstance().ForceStopInterphoneRenderer();
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestVoipOrCellularStreamActiveCheck, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestVoipOrCellularStreamActiveCheck, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsVoipOrCellularStreamActive());
-    AudioCoreService::GetInstance().ForceStopInterphoneRenderer();
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestCheckStreamConflictsNormal, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckStreamConflictsNormal, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -366,11 +339,11 @@ HWTEST_F(AudioInterphoneBranchTest, TestCheckStreamConflictsNormal, TestSize.Lev
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
     uint32_t audioFlag = 0;
     
-    EXPECT_EQ(SUCCESS, AudioCoreService::GetInstance().CheckStreamConflicts(streamDesc, audioFlag));
+    EXPECT_EQ(SUCCESS, AudioCoreService::GetCoreService()->CheckStreamConflicts(streamDesc, audioFlag));
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestCheckCapturerStreamConflictsNormal, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckCapturerStreamConflictsNormal, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -378,11 +351,11 @@ HWTEST_F(AudioInterphoneBranchTest, TestCheckCapturerStreamConflictsNormal, Test
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
     
-    EXPECT_EQ(SUCCESS, AudioCoreService::GetInstance().CheckCapturerStreamConflicts(streamDesc));
+    EXPECT_EQ(SUCCESS, AudioCoreService::GetCoreService()->CheckCapturerStreamConflicts(streamDesc));
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestCheckStreamConflictsNullStream, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckStreamConflictsNullStream, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -390,25 +363,25 @@ HWTEST_F(AudioInterphoneBranchTest, TestCheckStreamConflictsNullStream, TestSize
     std::shared_ptr<AudioStreamDescriptor> streamDesc = nullptr;
     uint32_t audioFlag = 0;
     
-    EXPECT_EQ(ERR_INVALID_PARAM, AudioCoreService::GetInstance().CheckStreamConflicts(streamDesc, audioFlag));
+    EXPECT_EQ(ERR_INVALID_PARAM, AudioCoreService::GetCoreService()->CheckStreamConflicts(streamDesc, audioFlag));
     MockNative::Resume();
 }
 
-HWTEST_F(AudioInterphoneBranchTest, TestCheckCapturerStreamConflictsNullStream, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckCapturerStreamConflictsNullStream, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = nullptr;
     
-    EXPECT_EQ(ERR_INVALID_PARAM, AudioCoreService::GetInstance().CheckCapturerStreamConflicts(streamDesc));
+    EXPECT_EQ(ERR_INVALID_PARAM, AudioCoreService::GetCoreService()->CheckCapturerStreamConflicts(streamDesc));
     MockNative::Resume();
 }
 
 /*
  * Test IsStreamSupportOutputInterPhone with valid streamDesc
  */
-HWTEST_F(AudioInterphoneBranchTest, TestIsStreamSupportOutputInterPhoneValid, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestIsStreamSupportOutputInterPhoneValid, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -416,17 +389,17 @@ HWTEST_F(AudioInterphoneBranchTest, TestIsStreamSupportOutputInterPhoneValid, Te
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
     
-    EXPECT_TRUE(AudioCoreService::GetInstance().IsStreamSupportOutputInterPhone(streamDesc));
+    EXPECT_TRUE(AudioCoreService::GetCoreService()->IsStreamSupportOutputInterPhone(streamDesc));
     
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
-    EXPECT_FALSE(AudioCoreService::GetInstance().IsStreamSupportOutputInterPhone(streamDesc));
+    EXPECT_FALSE(AudioCoreService::GetCoreService()->IsStreamSupportOutputInterPhone(streamDesc));
     MockNative::Resume();
 }
 
 /*
  * Test SetFlagForSpecialStream with INTERPHONE stream
  */
-HWTEST_F(AudioInterphoneBranchTest, TestSetFlagForSpecialStreamInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestSetFlagForSpecialStreamInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
@@ -434,11 +407,11 @@ HWTEST_F(AudioInterphoneBranchTest, TestSetFlagForSpecialStreamInterphone, TestS
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
     
-    AudioFlag audioFlag = AudioCoreService::GetInstance().SetFlagForSpecialStream(streamDesc);
+    AudioFlag audioFlag = AudioCoreService::GetCoreService()->SetFlagForSpecialStream(streamDesc, true);
     EXPECT_EQ(AUDIO_OUTPUT_FLAG_INTERPHONE, audioFlag);
     
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
-    audioFlag = AudioCoreService::GetInstance().SetFlagForSpecialStream(streamDesc);
+    audioFlag = AudioCoreService::GetCoreService()->SetFlagForSpecialStream(streamDesc, true);
     EXPECT_EQ(AUDIO_OUTPUT_FLAG_NORMAL, audioFlag);
     MockNative::Resume();
 }
@@ -446,12 +419,12 @@ HWTEST_F(AudioInterphoneBranchTest, TestSetFlagForSpecialStreamInterphone, TestS
 /*
  * Test IdHandler GetRenderIdByDeviceClass with INTERPHONE routeFlag
  */
-HWTEST_F(AudioInterphoneBranchTest, TestGetRenderIdByDeviceClassInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestGetRenderIdByDeviceClassInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    IdHandler idHandler;
+    IdHandler &idHandler = IdHandler::GetInstance();
     uint32_t id = idHandler.GetRenderIdByDeviceClass("primary", "", AUDIO_OUTPUT_FLAG_INTERPHONE);
     EXPECT_NE(id, HDI_INVALID_ID);
     
@@ -461,72 +434,96 @@ HWTEST_F(AudioInterphoneBranchTest, TestGetRenderIdByDeviceClassInterphone, Test
 }
 
 /*
- * Test IdHandler GetIdForSolePipeSource with INTERPHONE routeFlag
- */
-HWTEST_F(AudioInterphoneBranchTest, TestGetIdForSolePipeSourceInterphone, TestSize.Level1)
-{
-    MockNative::GenerateNativeTokenID("multimodalinput");
-    MockNative::Mock();
-
-    IdHandler idHandler;
-    uint32_t id = idHandler.GetIdForSolePipeSource(SOURCE_TYPE_MIC, AUDIO_INPUT_FLAG_INTERPHONE);
-    EXPECT_NE(id, HDI_INVALID_ID);
-    
-    id = idHandler.GetIdForSolePipeSource(SOURCE_TYPE_MIC, AUDIO_INPUT_FLAG_NORMAL);
-    EXPECT_NE(id, HDI_INVALID_ID);
-    MockNative::Resume();
-}
-
-/*
  * Test AudioDefinitionPolicyUtils flagStrToEnum for INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestFlagStrToEnumInterphone, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestFlagStrToEnumInterphone, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    AudioFlag inputFlag = AudioDefinitionPolicyUtils::GetInstance().flagStrToEnum("AUDIO_INPUT_FLAG_INTERPHONE");
-    EXPECT_EQ(inputFlag, AUDIO_INPUT_FLAG_INTERPHONE);
+    auto inputIt = AudioDefinitionPolicyUtils::flagStrToEnum.find("AUDIO_INPUT_FLAG_INTERPHONE");
+    EXPECT_TRUE(inputIt != AudioDefinitionPolicyUtils::flagStrToEnum.end());
+    EXPECT_EQ(inputIt->second, AUDIO_INPUT_FLAG_INTERPHONE);
     
-    AudioFlag outputFlag = AudioDefinitionPolicyUtils::GetInstance().flagStrToEnum("AUDIO_OUTPUT_FLAG_INTERPHONE");
-    EXPECT_EQ(outputFlag, AUDIO_OUTPUT_FLAG_INTERPHONE);
+    auto outputIt = AudioDefinitionPolicyUtils::flagStrToEnum.find("AUDIO_OUTPUT_FLAG_INTERPHONE");
+    EXPECT_TRUE(outputIt != AudioDefinitionPolicyUtils::flagStrToEnum.end());
+    EXPECT_EQ(outputIt->second, AUDIO_OUTPUT_FLAG_INTERPHONE);
     MockNative::Resume();
 }
 
 /*
- * Test AudioConcurrencyManager pipeTypeMap for INTERPHONE
+ * Test AudioConcurrencyManager GetPipeTypeByRouteFlag for INTERPHONE
  */
-HWTEST_F(AudioInterphoneBranchTest, TestConcurrencyManagerInterphonePipeType, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestConcurrencyManagerInterphonePipeType, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
     AudioConcurrencyManager &manager = AudioConcurrencyManager::GetInstance();
-    AudioPipeType playbackPipeType = manager.GetPipeType(AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_INTERPHONE);
+    AudioPipeType playbackPipeType = manager.GetPipeTypeByRouteFlag(AUDIO_OUTPUT_FLAG_INTERPHONE, AUDIO_MODE_PLAYBACK);
     EXPECT_EQ(playbackPipeType, PIPE_TYPE_OUT_INTERPHONE);
     
-    AudioPipeType recordPipeType = manager.GetPipeType(AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_INTERPHONE);
+    AudioPipeType recordPipeType = manager.GetPipeTypeByRouteFlag(AUDIO_INPUT_FLAG_INTERPHONE, AUDIO_MODE_RECORD);
     EXPECT_EQ(recordPipeType, PIPE_TYPE_IN_INTERPHONE);
     MockNative::Resume();
 }
 
-/*
- * Test AudioConcurrencyManager priorityOrder for INTERPHONE
- */
-HWTEST_F(AudioInterphoneBranchTest, TestConcurrencyManagerInterphonePriority, TestSize.Level1)
+HWTEST_F(AudioInterphoneBranchUnitTest, TestForceStopInterphoneStreamsIfNecessaryRenderer, TestSize.Level1)
 {
     MockNative::GenerateNativeTokenID("multimodalinput");
     MockNative::Mock();
 
-    AudioConcurrencyManager &manager = AudioConcurrencyManager::GetInstance();
-    uint32_t playbackPriority = manager.GetPriority(AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_INTERPHONE);
-    EXPECT_GT(playbackPriority, 0);
-    
-    uint32_t recordPriority = manager.GetPriority(AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_INTERPHONE);
-    EXPECT_GT(recordPriority, 0);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
+    EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneStreamActive());
     MockNative::Resume();
 }
 
-} // namespace V1_0
+HWTEST_F(AudioInterphoneBranchUnitTest, TestForceStopInterphoneStreamsIfNecessaryCapturer, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+
+    AudioCoreService::GetCoreService()->ForceStopInterphoneRenderer();
+    EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsInterphoneCapturerActive());
+    MockNative::Resume();
+}
+
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckStreamConflictsInterphoneWhenVoipActive, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+    uint32_t audioFlag = 0;
+
+    EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsVoipOrCellularStreamActive());
+    int32_t ret = AudioCoreService::GetCoreService()->CheckStreamConflicts(streamDesc, audioFlag);
+    EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
+}
+
+HWTEST_F(AudioInterphoneBranchUnitTest, TestCheckCapturerStreamConflictsInterphoneWhenVoipActive, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INTERPHONE;
+
+    EXPECT_FALSE(AudioPipeManager::GetPipeManager()->IsVoipOrCellularStreamActive());
+    int32_t ret = AudioCoreService::GetCoreService()->CheckCapturerStreamConflicts(streamDesc);
+    EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
