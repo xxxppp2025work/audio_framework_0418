@@ -36,6 +36,7 @@
 #include "audio_stream_types.h"
 #include "audio_performance_monitor.h"
 #include "audio_device_info.h"
+#include "stream_dfx_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -343,6 +344,9 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
         rendererOptions.rendererInfo.streamUsage);
     if (audioStreamType == STREAM_ULTRASONIC && getuid() != UID_MSDP_SA) {
         AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_INVALID_PARAM);
+        StreamDfxManager::GetInstance().SendAudioServerErrorEvent(getpid(),
+            BuildErrorCode(ProblemCategory::NO_SOUND, OperationType::PLAY,BusinessScenario::CREATE , ERR_INVALID_PARAM),
+            "ULTRASONIC can only create by MSDP");
         AUDIO_ERR_LOG("ULTRASONIC can only create by MSDP");
         return nullptr;
     }
@@ -489,6 +493,10 @@ bool AudioRenderer::CheckStreamTypeAndPermission(AudioStreamType audioStreamType
         if (!PermissionUtil::VerifySystemPermission()) {
             AudioRenderer::SendRendererCreateError(streamUsage, ERR_PERMISSION_DENIED);
             AUDIO_ERR_LOG("ANNOUNCEMENT or EMERGENCY can only create by system app");
+            StreamDfxManager::GetInstance().SendAudioServerErrorEvent(getpid(),
+                BuildErrorCode(ProblemCategory::NO_SOUND, OperationType::PLAY,
+                    BusinessScenario::CREATE , ERR_PERMISSION_DENIED),
+                    "ULTRASONIC can only create by MSDP");
             return false;
         }
     }
