@@ -2275,5 +2275,26 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_103, TestSize.Level1
     int32_t ret = collector.CapturerMutedFlagChange(1, true);
     EXPECT_EQ(ret, SUCCESS);
 }
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_104
+* @tc.desc  : Test HandleBackgroundAppStateChange.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_104, TestSize.Level1)
+{
+    AppStateListener appStateListener;
+    int32_t state = static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND);
+    appStateListener.HandleBackgroundAppStateChange(111111, 222222, state);
+    EXPECT_EQ(state, static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+ 
+    state = static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND);
+    appStateListener.HandleBackgroundAppStateChange(111111, 222222, state);
+    EXPECT_EQ(state, static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
+ 
+    state = static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_TERMINATED);
+    appStateListener.HandleBackgroundAppStateChange(111111, 222222, state);
+    EXPECT_EQ(state, static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_TERMINATED));
+}
 } // namespace AudioStandard
 } // namespace OHOS
