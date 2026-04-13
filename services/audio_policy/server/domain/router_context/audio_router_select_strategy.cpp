@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -406,6 +405,12 @@ bool AudioRouterSelectStrategy::IsPreferredDevice(const AudioDeviceDescriptor &d
     auto simpleDesc = ConvertDeviceToSimple(std::make_shared<AudioDeviceDescriptor>(desc));
     auto &routerInfra = AudioRouterInfra::GetInstance();
     return routerInfra.IsPreferredDevice(simpleDesc);
+}
+
+bool AudioRouterSelectStrategy::HasValidSelectDevice(AudioSelectDeviceInfo selectInfo)
+{
+    auto &routerInfra = AudioRouterInfra::GetInstance();
+    return routerInfra.HasValidSelectDevice(selectInfo);
 }
 }
 }
