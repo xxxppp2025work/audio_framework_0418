@@ -1580,6 +1580,9 @@ enum AudioFlag AudioCaptureSource::ConvertToAudioInputRouteFlag(int32_t sourceTy
         case SOURCE_TYPE_OFFLOAD_CAPTURE:
             audioInputRouteFlag = AUDIO_INPUT_FLAG_OFFLOAD;
             break;
+        case SOURCE_TYPE_INTERPHONE:
+            audioInputRouteFlag = AUDIO_INPUT_FLAG_INTERPHONE;
+            break;
         default:
             audioInputRouteFlag = AUDIO_FLAG_NONE;
             break;
