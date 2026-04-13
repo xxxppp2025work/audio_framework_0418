@@ -99,6 +99,7 @@ ohos_executable("audio_debug_monitor") {
     "../../../../interfaces/inner_api/native/audiocapturer/include",
     "../../../../interfaces/inner_api/native/audioloopback/include",
     "../../../../frameworks/native/common/include",
+    "../../../../frameworks/native/audiodefinitions/include",
     "audioDebugMonitor/inc",
   ]
 

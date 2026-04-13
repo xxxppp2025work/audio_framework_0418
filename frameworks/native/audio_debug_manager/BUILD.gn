@@ -18,6 +18,7 @@ config("audio_debug_manager_config") {
   include_dirs = [
     "../../../interfaces/inner_api/native/audiocommon/include",
     "../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../audiodefinitions/include",
     "./include",
   ]
   cflags = [

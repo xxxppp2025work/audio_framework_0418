@@ -25,6 +25,7 @@ config("audio_loopback_config") {
     "../../../interfaces/inner_api/native/audiomanager/include",
     "../../../frameworks/native/audiostream/include",
     "../../../services/audio_service/client/include",
+    "../audiodefinitions/include",
   ]
   cflags = [
     "-Wall",
