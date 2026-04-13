@@ -349,8 +349,8 @@ bool AudioDebugMonitor::HandleCodeRandomRendererDebug()
         return PrintErr(CmdRetCode::NOT_FOUND,
             "renderer not found, sessionId=" + std::to_string(sessionId));
     }
-    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-        reinterpret_cast<uintptr_t>(it->second.renderer.get()), STDOUT_FILENO);
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfoBySessionId(
+        sessionId, STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -373,8 +373,8 @@ bool AudioDebugMonitor::HandleCodeRandomCapturerDebug()
         return PrintErr(CmdRetCode::NOT_FOUND,
             "capturer not found, sessionId=" + std::to_string(sessionId));
     }
-    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-        reinterpret_cast<uintptr_t>(it->second.capturer.get()), STDOUT_FILENO);
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfoBySessionId(
+        sessionId, STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -955,8 +955,8 @@ bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id)
     if (itRenderer == renderers_.end() || itRenderer->second.renderer == nullptr) {
         return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
     }
-    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-        reinterpret_cast<uintptr_t>(itRenderer->second.renderer.get()), STDOUT_FILENO);
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfoBySessionId(
+        sessionId, STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -978,8 +978,8 @@ bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id)
     if (itCapturer == capturers_.end() || itCapturer->second.capturer == nullptr) {
         return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
     }
-    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-        reinterpret_cast<uintptr_t>(itCapturer->second.capturer.get()), STDOUT_FILENO);
+    const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfoBySessionId(
+        sessionId, STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,

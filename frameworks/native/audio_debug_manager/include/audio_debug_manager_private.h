@@ -42,11 +42,13 @@ public:
         const std::shared_ptr<AudioRendererDebugCallback> &debugCallback) override;
     int32_t UnregisterAudioRenderer(uintptr_t rendererKey) override;
     int32_t PrintAudioRendererDebugInfo(uintptr_t rendererKey, int32_t fd) const override;
+    int32_t PrintAudioRendererDebugInfoBySessionId(uint32_t sessionId, int32_t fd) const override;
 
     int32_t RegisterAudioCapturer(uintptr_t capturerKey,
         const std::shared_ptr<AudioCapturerDebugCallback> &debugCallback) override;
     int32_t UnregisterAudioCapturer(uintptr_t capturerKey) override;
     int32_t PrintAudioCapturerDebugInfo(uintptr_t capturerKey, int32_t fd) const override;
+    int32_t PrintAudioCapturerDebugInfoBySessionId(uint32_t sessionId, int32_t fd) const override;
 
     int32_t RegisterAudioLoopback(uintptr_t loopbackKey,
         const std::shared_ptr<AudioLoopbackDebugCallback> &debugCallback) override;

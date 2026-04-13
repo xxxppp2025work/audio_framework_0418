@@ -400,6 +400,35 @@ int32_t AudioDebugManagerPrivate::PrintAudioRendererDebugInfo(uintptr_t renderer
     return SUCCESS;
 }
 
+int32_t AudioDebugManagerPrivate::PrintAudioRendererDebugInfoBySessionId(uint32_t sessionId, int32_t fd) const
+{
+    std::set<uintptr_t> rendererKeys;
+    {
+        std::lock_guard<std::mutex> lock(rendererMutex_);
+        for (const auto &item : audioRendererDebugCallbacks_) {
+            rendererKeys.insert(item.first);
+        }
+    }
+
+    for (const auto key : rendererKeys) {
+        AudioRendererDebugInfo debugInfo;
+        if (GetAudioRendererDebugInfo(key, debugInfo) != SUCCESS) {
+            continue;
+        }
+        if (debugInfo.sessionId == sessionId) {
+            const std::string parsedDebugInfo = ParserAudioRendererDebugInfo(debugInfo);
+            if (PrintfAudioDebugInfo(fd, parsedDebugInfo) != SUCCESS) {
+                AUDIO_WARNING_LOG("Print renderer debug info by sessionId failed: output failed, sessionId:%{public}u",
+                    sessionId);
+                return ERR_OPERATION_FAILED;
+            }
+            return SUCCESS;
+        }
+    }
+    AUDIO_WARNING_LOG("Print renderer debug info by sessionId failed: not found, sessionId:%{public}u", sessionId);
+    return ERR_ILLEGAL_STATE;
+}
+
 int32_t AudioDebugManagerPrivate::PrintAllAudioRenderersDebugInfo(int32_t fd) const
 {
     std::set<uintptr_t> rendererKeys;
@@ -514,6 +543,35 @@ int32_t AudioDebugManagerPrivate::PrintAudioCapturerDebugInfo(uintptr_t capturer
         return ERR_OPERATION_FAILED;
     }
     return SUCCESS;
+}
+
+int32_t AudioDebugManagerPrivate::PrintAudioCapturerDebugInfoBySessionId(uint32_t sessionId, int32_t fd) const
+{
+    std::set<uintptr_t> capturerKeys;
+    {
+        std::lock_guard<std::mutex> lock(capturerMutex_);
+        for (const auto &item : audioCapturerDebugCallbacks_) {
+            capturerKeys.insert(item.first);
+        }
+    }
+
+    for (const auto key : capturerKeys) {
+        AudioCapturerDebugInfo debugInfo;
+        if (GetAudioCapturerDebugInfo(key, debugInfo) != SUCCESS) {
+            continue;
+        }
+        if (debugInfo.sessionId == sessionId) {
+            const std::string parsedDebugInfo = ParserAudioCapturerDebugInfo(debugInfo);
+            if (PrintfAudioDebugInfo(fd, parsedDebugInfo) != SUCCESS) {
+                AUDIO_WARNING_LOG("Print capturer debug info by sessionId failed: output failed, sessionId:%{public}u",
+                    sessionId);
+                return ERR_OPERATION_FAILED;
+            }
+            return SUCCESS;
+        }
+    }
+    AUDIO_WARNING_LOG("Print capturer debug info by sessionId failed: not found, sessionId:%{public}u", sessionId);
+    return ERR_ILLEGAL_STATE;
 }
 
 int32_t AudioDebugManagerPrivate::PrintAllAudioCapturersDebugInfo(int32_t fd) const
