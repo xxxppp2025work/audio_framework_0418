@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -76,6 +75,7 @@ public:
     void SetScoExcluded(bool scoExcluded);
     bool GetScoExcluded();
     bool IsPreferredDevice(const AudioDeviceDescriptor &desc);
+    bool HasValidSelectDevice(AudioSelectDeviceInfo selectInfo);
 
 protected:
     std::shared_ptr<AudioDeviceDescriptor> ConvertSimpleToDevice(
