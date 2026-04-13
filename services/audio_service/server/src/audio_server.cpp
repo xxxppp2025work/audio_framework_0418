@@ -28,6 +28,8 @@
 #include <vector>
 #include <format>
 #include <optional>
+#include <sys/ioctl.h>
+#include <fcntl.h>
 
 #include "bundle_mgr_interface.h"
 #include "bundle_mgr_proxy.h"
@@ -81,6 +83,7 @@ extern "C" {
 #endif // SUPPORT_OLD_ENGINE
 using namespace std;
 
+#define IOCTL_AUDIO_WAKEUP_TRACK_REPORT_CMD          _IO('A', 0x02)
 namespace OHOS {
 namespace AudioStandard {
 constexpr int32_t UID_MSDP_SA = 6699;
@@ -98,12 +101,15 @@ const std::string PCM_DUMP_KEY = "PCM_DUMP";
 const std::string EFFECT_LIVE_KEY = "hpae_effect";
 const std::string HOME_MUSIC_KEY = "HomeMusic";
 const std::string ZONE_ID_CHANGE = "zone_id_change";
+const std::string MAIN_KEY_DFX = "dfx";
+const std::string SUB_KEY_UPDATE_WAKEUP_TRACE_RESULT = "update_wakeup_trace_result";
 constexpr int32_t UID_CALL_MANAGER_SA = 1001;
 const unsigned int TIME_OUT_SECONDS = 10;
 const char* DUMP_AUDIO_PERMISSION = "ohos.permission.DUMP_AUDIO";
 const char* MANAGE_INTELLIGENT_VOICE_PERMISSION = "ohos.permission.MANAGE_INTELLIGENT_VOICE";
 const char* CAST_AUDIO_OUTPUT_PERMISSION = "ohos.permission.CAST_AUDIO_OUTPUT";
 const char* CAPTURE_PLAYBACK_PERMISSION = "ohos.permission.CAPTURE_PLAYBACK";
+static constexpr char WAKEUP_TRACK_FILE_PATCH[] = "/dev/audio_wakeup_track";
 static const std::vector<StreamUsage> STREAMS_NEED_VERIFY_SYSTEM_PERMISSION = {
     STREAM_USAGE_SYSTEM,
     STREAM_USAGE_DTMF,
@@ -482,7 +488,8 @@ void *AudioServer::paDaemonThread(void *arg)
 
 AudioServer::AudioServer(int32_t systemAbilityId, bool runOnCreate)
     : SystemAbility(systemAbilityId, runOnCreate),
-    audioEffectServer_(std::make_unique<AudioEffectServer>())
+    audioEffectServer_(std::make_unique<AudioEffectServer>()),
+    hpaeDumpObj_(std::make_shared<AudioServerHpaeDump>())
 {
     AudioStreamMonitor::GetInstance().SetAudioServerPtr(this);
 }
@@ -516,9 +523,6 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
 #ifdef SUPPORT_OLD_ENGINE
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        if (hpaeDumpObj_ == nullptr) {
-            hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
-        }
         res = hpaeDumpObj_->Initialize();
         CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS, AUDIO_DUMP_INIT_ERR,
             "Audio Service Hpae Dump Not Initialed");
@@ -531,9 +535,6 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
         dumpObj.AudioDataDump(dumpString, argQue);
     }
 #else
-    if (hpaeDumpObj_ == nullptr) {
-        hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
-    }
     res = hpaeDumpObj_->Initialize();
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERROR,
         "Audio Service Hpae Dump Not Initialed");
@@ -711,36 +712,19 @@ void AudioServer::InitMaxRendererStreamCntPerUid()
 
 void AudioServer::OnStartExpansion()
 {
-    AudioSystemloadListener audioSystemloadListener;
-
     RegisterAudioCapturerSourceCallback();
     RegisterAudioRendererSinkCallback();
     ParseAudioParameter();
-    NotifyProcessStatus();
-    audioSystemloadListener.RegisterResSchedSys();
 }
 
-void AudioServer::OnStart()
+void AudioServer::RecordBootStateTime(AudioServerBootState state, int64_t curTime)
 {
-    AUDIO_INFO_LOG("OnStart uid:%{public}d", getuid());
-    DlopenUtils::Init();
-    InitMaxRendererStreamCntPerUid();
-    AudioInnerCall::GetInstance()->RegisterAudioServer(this);
-    asyncHandler_ = std::make_shared<AsyncActionHandler>("OS_ASAsyncHandler");
+    CHECK_AND_RETURN(hpaeDumpObj_, "hpaeDumpObj_ is nullptr");
+    hpaeDumpObj_->RecordBootStateTime(state, curTime);
+}
 
-    // After publish, other process can call audioserver functions through ipc
-    bool res = Publish(this);
-    if (!res) {
-        AUDIO_ERR_LOG("start err");
-        WriteServiceStartupError();
-    }
-    int32_t audioCacheState = 0;
-    GetSysPara("persist.multimedia.audio.audioCacheState", audioCacheState);
-    if (audioCacheState != 0) {
-        AudioCacheMgr::GetInstance().Init();
-    }
-    AddSystemAbilityListener(AUDIO_POLICY_SERVICE_ID);
-    AddSystemAbilityListener(RES_SCHED_SYS_ABILITY_ID);
+void AudioServer::InitAudioEngine()
+{
 #ifdef SUPPORT_OLD_ENGINE
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
@@ -761,9 +745,39 @@ void AudioServer::OnStart()
     HPAE::IHpaeManager::GetHpaeManager().Init();
     AUDIO_INFO_LOG("IHpaeManager Init\n");
 #endif // SUPPORT_OLD_ENGINE
+    RecordBootStateTime(AudioServerBootState::INIT_PREEAUDIO, ClockTime::GetCurMilli());
+}
+
+void AudioServer::OnStart()
+{
+    RecordBootStateTime(AudioServerBootState::BEGIN, ClockTime::GetCurMilli());
+    AUDIO_INFO_LOG("OnStart uid:%{public}d", getuid());
+    RecordBootStateTime(AudioServerBootState::LOAD_LIBXML2, ClockTime::GetCurMilli());
+    DlopenUtils::Init();
+    InitMaxRendererStreamCntPerUid();
+    AudioInnerCall::GetInstance()->RegisterAudioServer(this);
+    asyncHandler_ = std::make_shared<AsyncActionHandler>("OS_ASAsyncHandler");
+
+    // After publish, other process can call audioserver functions through ipc
+    bool res = Publish(this);
+    RecordBootStateTime(AudioServerBootState::PUBLISH_AVAILABLE, ClockTime::GetCurMilli());
+    if (!res) {
+        AUDIO_ERR_LOG("start err");
+        WriteServiceStartupError();
+    }
+    int32_t audioCacheState = 0;
+    GetSysPara("persist.multimedia.audio.audioCacheState", audioCacheState);
+    if (audioCacheState != 0) {
+        AudioCacheMgr::GetInstance().Init();
+    }
+    AddSystemAbilityListener(AUDIO_POLICY_SERVICE_ID);
+    AddSystemAbilityListener(RES_SCHED_SYS_ABILITY_ID);
+    AddSystemAbilityListener(MEMORY_MANAGER_SA_ID);
+    InitAudioEngine();
     OnStartExpansion();
     DlopenUtils::DeInit();
     RegisterDataTransferStateChangeCallback();
+    RecordBootStateTime(AudioServerBootState::END, ClockTime::GetCurMilli());
 }
 // LCOV_EXCL_STOP
 
@@ -778,6 +792,7 @@ void AudioServer::ParseAudioParameter()
         AUDIO_INFO_LOG("Audio extra parameters load configuration successfully.");
     }
     isAudioParameterParsed_.store(true);
+    RecordBootStateTime(AudioServerBootState::LOAD_AUDIO_PARAM_CONFIG_XML, ClockTime::GetCurMilli());
 
     {
         std::unique_lock<std::mutex> lock(audioParameterCacheMutex_);
@@ -815,11 +830,22 @@ void AudioServer::OnAddSystemAbility(int32_t systemAbilityId, const std::string&
         case RES_SCHED_SYS_ABILITY_ID:
             AUDIO_INFO_LOG("ressched service start");
             OnAddResSchedService(getpid());
+            RegisterResSchedSys();
+            break;
+        case MEMORY_MANAGER_SA_ID:
+            AUDIO_INFO_LOG("memory manager service start");
+            NotifyProcessStatus();
             break;
         default:
             AUDIO_ERR_LOG("unhandled sysabilityId:%{public}d", systemAbilityId);
             break;
     }
+}
+
+void AudioServer::RegisterResSchedSys()
+{
+    AudioSystemloadListener listener;
+    listener.RegisterResSchedSys();
 }
 
 void AudioServer::OnStop()
@@ -847,6 +873,33 @@ bool AudioServer::SetEffectLiveParameter(const std::vector<std::pair<std::string
     return false;
 }
 // LCOV_EXCL_STOP
+
+void AudioServer::HapReportWakeupEvent(const std::string &key,
+    const std::vector<std::pair<std::string, std::string>> &kvpairs)
+{
+    CHECK_AND_RETURN(key == MAIN_KEY_DFX);
+    for (const auto &kvPair : kvpairs) {
+        CHECK_AND_CONTINUE(kvPair.first == SUB_KEY_UPDATE_WAKEUP_TRACE_RESULT);
+        nlohmann::json json;
+        CHECK_AND_BREAK_LOG(nlohmann::json::accept(kvPair.second) == true,
+            "Failed to parse dfx: invalid JSON format");
+        json = nlohmann::json::parse(kvPair.second);
+        CHECK_AND_BREAK_LOG((json.contains("stage") && json.contains("result") && json.contains("errCode")),
+            "Failed to parse update_wakeup_trace_result: contains check error");
+        std::string stageStr = json["stage"].get<std::string>();
+        std::string resultStr = json["result"].get<std::string>();
+        std::string errCodeStr = json["errCode"].get<std::string>();
+
+        AudioWakeupTrackInfo audioWakeupTrackInfo;
+        audioWakeupTrackInfo.stage = static_cast<AudioWakeupStageCode>(std::stoi(stageStr, nullptr, 0));
+        audioWakeupTrackInfo.result = static_cast<AudioWakeupResult>(std::stoi(resultStr, nullptr, 0));
+        audioWakeupTrackInfo.errCode = static_cast<AudioWakeupErrorCode>(std::stoi(errCodeStr, nullptr, 0));
+        AUDIO_INFO_LOG("stage=%{public}d, result=%{public}d, errCode=%{public}d",
+            audioWakeupTrackInfo.stage, audioWakeupTrackInfo.result, audioWakeupTrackInfo.errCode);
+        ReportWakeupEvent(audioWakeupTrackInfo);
+        break;
+    }
+}
 
 int32_t AudioServer::SetExtraParameters(const std::string &key,
     const std::vector<StringPair> &kvpairs)
@@ -882,7 +935,7 @@ int32_t AudioServer::SetExtraParameters(const std::string &key,
         CHECK_AND_RETURN_RET_LOG(ret, ERROR, "set audiodump parameters failed");
         return SUCCESS;
     }
-
+    HapReportWakeupEvent(key, newPair);
     CHECK_AND_RETURN_RET_LOG(!CacheExtraParameters(key, newPair), ERROR, "cached");
 
     if (audioParameterKeys.empty()) {
@@ -2149,6 +2202,7 @@ void AudioServer::NotifyProcessStatus()
     AUDIO_INFO_LOG("notify to memmgr when audio_server is started");
     int pid = getpid();
     notifyProcessStatus(pid, 1, RSS_THRESHOLD, 0);
+    RecordBootStateTime(AudioServerBootState::STAY_RESIDENT, ClockTime::GetCurMilli());
 #ifndef TEST_COVERAGE
     dlclose(libMemMgrClientHandle);
 #endif
@@ -3585,6 +3639,21 @@ int32_t AudioServer::CheckInnerCapVoIP(uint32_t sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
     AudioService::GetInstance()->CheckInnerCapVoIP(sessionId);
+    return SUCCESS;
+}
+
+int32_t AudioServer::ReportWakeupEvent(const AudioWakeupTrackInfo &audioWakeupTrackInfo)
+{
+    int32_t fd = open(WAKEUP_TRACK_FILE_PATCH, O_RDWR | O_NONBLOCK, 0);
+    CHECK_AND_RETURN_RET_LOG(fd >= 0, ERR_OPERATION_FAILED,
+        "Open audio_wakeup_track err, errno: %{public}d (%{public}s)", errno, strerror(errno));
+    WakeupTrackInfo wakeupTrackInfo;
+    wakeupTrackInfo.stage = static_cast<WakeupStageCode>(audioWakeupTrackInfo.stage);
+    wakeupTrackInfo.result = static_cast<WakeupResult>(audioWakeupTrackInfo.result);
+    wakeupTrackInfo.errCode = static_cast<WakeupErrorCode>(audioWakeupTrackInfo.errCode);
+    int32_t ret = ioctl(fd,  IOCTL_AUDIO_WAKEUP_TRACK_REPORT_CMD, &wakeupTrackInfo);
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret >= 0, ERR_OPERATION_FAILED, (void)close(fd));
+    (void)close(fd);
     return SUCCESS;
 }
 // LCOV_EXCL_STOP
