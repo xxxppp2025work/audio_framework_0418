@@ -86,7 +86,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_002, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_003, TestSize.Level1)
 {
-    uintptr_t key = 1001;
+    uint32_t key = 1001;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     ASSERT_NE(callback, nullptr);
 
@@ -104,7 +104,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_003, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_004, TestSize.Level1)
 {
-    uintptr_t key = 1002;
+    uint32_t key = 1002;
     int32_t ret = manager_->RegisterAudioLoopback(key, nullptr);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -116,7 +116,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_004, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_005, TestSize.Level1)
 {
-    uintptr_t key = 9999;
+    uint32_t key = 9999;
     int32_t ret = manager_->UnregisterAudioLoopback(key);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -128,7 +128,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_005, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_006, TestSize.Level1)
 {
-    uintptr_t key = 1003;
+    uint32_t key = 1003;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -145,7 +145,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_006, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_007, TestSize.Level1)
 {
-    uintptr_t key = 1004;
+    uint32_t key = 1004;
     int32_t ret = manager_->PrintAudioLoopbackDebugInfo(key, -1);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -157,8 +157,8 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_007, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_008, TestSize.Level1)
 {
-    uintptr_t key1 = 2001;
-    uintptr_t key2 = 2002;
+    uint32_t key1 = manager_->GenerateDebugKey();
+    uint32_t key2 = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
 
@@ -179,7 +179,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_008, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_009, TestSize.Level1)
 {
-    uintptr_t key = 1005;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -209,7 +209,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_010, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_011, TestSize.Level2)
 {
-    uintptr_t key = 3000;
+    uint32_t key = 3000;
     for (int i = 0; i < 10; i++) {
         auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
         int32_t ret = manager_->RegisterAudioLoopback(key, callback);
@@ -230,7 +230,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_011, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_012, TestSize.Level2)
 {
-    uintptr_t key = 4000;
+    uint32_t key = 4000;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
     manager_->UnregisterAudioLoopback(key);
@@ -246,7 +246,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_012, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_013, TestSize.Level2)
 {
-    uintptr_t key = 5000;
+    uint32_t key = 5000;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
     manager_->UnregisterAudioLoopback(key);
@@ -281,7 +281,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_014, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_015, TestSize.Level2)
 {
-    uintptr_t key = 7001;
+    uint32_t key = 7001;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -298,7 +298,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_015, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_016, TestSize.Level2)
 {
-    uintptr_t key = 7002;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -315,8 +315,8 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_016, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_017, TestSize.Level2)
 {
-    uintptr_t key1 = 7101;
-    uintptr_t key2 = 7102;
+    uint32_t key1 = 7101;
+    uint32_t key2 = 7102;
     auto callback1 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioLoopbackDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioLoopback(key1, callback1);
@@ -336,7 +336,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_017, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_018, TestSize.Level2)
 {
-    uintptr_t key = 7200;
+    uint32_t key = 7200;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -353,7 +353,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_018, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_019, TestSize.Level2)
 {
-    uintptr_t key = 7300;
+    uint32_t key = 7300;
     auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     manager_->RegisterAudioLoopback(key, callback);
 
@@ -382,7 +382,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_020, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_021, TestSize.Level2)
 {
-    uintptr_t key = 7401;
+    uint32_t key = 7401;
     auto callback1 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
 
@@ -403,9 +403,9 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_021, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_022, TestSize.Level2)
 {
-    std::vector<uintptr_t> keys;
+    std::vector<uint32_t> keys;
     for (int i = 0; i < 20; i++) {
-        uintptr_t key = 8000 + i;
+        uint32_t key = 8000 + i;
         auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
         manager_->RegisterAudioLoopback(key, callback);
         keys.push_back(key);
@@ -445,7 +445,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_024, TestSize.Le
 
     for (int t = 0; t < threadCount; t++) {
         threads.emplace_back([this, t, &successCount]() {
-            uintptr_t key = 12000 + t;
+            uint32_t key = manager_->GenerateDebugKey();
             auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
             int32_t ret = manager_->RegisterAudioLoopback(key, callback);
             if (ret == SUCCESS) {
@@ -469,9 +469,9 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_024, TestSize.Le
  */
 HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_025, TestSize.Level2)
 {
-    std::vector<uintptr_t> keys;
+    std::vector<uint32_t> keys;
     for (int i = 0; i < 5; i++) {
-        uintptr_t key = 8500 + i;
+        uint32_t key = manager_->GenerateDebugKey();
         auto callback = std::make_shared<MockAudioLoopbackDebugCallback>(SUCCESS);
         manager_->RegisterAudioLoopback(key, callback);
         keys.push_back(key);

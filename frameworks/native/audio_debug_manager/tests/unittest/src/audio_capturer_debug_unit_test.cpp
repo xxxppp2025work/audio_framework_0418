@@ -96,7 +96,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_002, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_003, TestSize.Level1)
 {
-    uintptr_t key = 1001;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     ASSERT_NE(callback, nullptr);
 
@@ -114,7 +114,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_003, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_004, TestSize.Level1)
 {
-    uintptr_t key = 1002;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->RegisterAudioCapturer(key, nullptr);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -126,7 +126,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_004, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_005, TestSize.Level1)
 {
-    uintptr_t key = 9999;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->UnregisterAudioCapturer(key);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -138,7 +138,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_005, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_006, TestSize.Level1)
 {
-    uintptr_t key = 1003;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -155,7 +155,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_006, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_007, TestSize.Level1)
 {
-    uintptr_t key = 1004;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->PrintAudioCapturerDebugInfo(key, -1);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -167,8 +167,8 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_007, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_008, TestSize.Level1)
 {
-    uintptr_t key1 = 2001;
-    uintptr_t key2 = 2002;
+    uint32_t key1 = manager_->GenerateDebugKey();
+    uint32_t key2 = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
 
@@ -189,7 +189,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_008, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_009, TestSize.Level1)
 {
-    uintptr_t key = 1005;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -223,7 +223,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_010, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_011, TestSize.Level2)
 {
-    uintptr_t key = 3000;
+    uint32_t key = manager_->GenerateDebugKey();
     for (int i = 0; i < 10; i++) {
         auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
         int32_t ret = manager_->RegisterAudioCapturer(key, callback);
@@ -244,7 +244,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_011, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_012, TestSize.Level2)
 {
-    uintptr_t key = 4000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
     manager_->UnregisterAudioCapturer(key);
@@ -260,7 +260,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_012, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_013, TestSize.Level2)
 {
-    uintptr_t key = 5000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
     manager_->UnregisterAudioCapturer(key);
@@ -275,7 +275,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_013, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_014, TestSize.Level2)
 {
-    uintptr_t key = 6000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -321,7 +321,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_015, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_016, TestSize.Level2)
 {
-    uintptr_t key = 7001;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -338,7 +338,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_016, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_017, TestSize.Level2)
 {
-    uintptr_t key = 7002;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -355,8 +355,8 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_017, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_018, TestSize.Level2)
 {
-    uintptr_t key1 = 7101;
-    uintptr_t key2 = 7102;
+    uint32_t key1 = 7101;
+    uint32_t key2 = 7102;
     auto callback1 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioCapturerDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioCapturer(key1, callback1);
@@ -376,7 +376,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_018, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_019, TestSize.Level2)
 {
-    uintptr_t key = 7200;
+    uint32_t key = 7200;
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -393,7 +393,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_019, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_020, TestSize.Level2)
 {
-    uintptr_t key = 7300;
+    uint32_t key = 7300;
     auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     manager_->RegisterAudioCapturer(key, callback);
 
@@ -422,7 +422,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_021, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_022, TestSize.Level2)
 {
-    uintptr_t key = 7401;
+    uint32_t key = 7401;
     auto callback1 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
 
@@ -443,9 +443,9 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_022, TestSize.Le
  */
 HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_023, TestSize.Level2)
 {
-    std::vector<uintptr_t> keys;
+    std::vector<uint32_t> keys;
     for (int i = 0; i < 20; i++) {
-        uintptr_t key = 8000 + i;
+        uint32_t key = manager_->GenerateDebugKey();
         auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
         manager_->RegisterAudioCapturer(key, callback);
         keys.push_back(key);
@@ -485,7 +485,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_025, TestSize.Le
 
     for (int t = 0; t < threadCount; t++) {
         threads.emplace_back([this, t, &successCount]() {
-            uintptr_t key = 11000 + t;
+            uint32_t key = manager_->GenerateDebugKey();
             auto callback = std::make_shared<MockAudioCapturerDebugCallback>(SUCCESS);
             int32_t ret = manager_->RegisterAudioCapturer(key, callback);
             if (ret == SUCCESS) {

@@ -55,18 +55,18 @@ public:
     }
 };
 
-void FuzzCapturerRegisterNull(AudioDebugManager &manager, uintptr_t key)
+void FuzzCapturerRegisterNull(AudioDebugManager &manager, uint32_t key)
 {
     (void)manager.RegisterAudioCapturer(key, nullptr);
 }
 
-void FuzzCapturerRegisterValid(AudioDebugManager &manager, uintptr_t key)
+void FuzzCapturerRegisterValid(AudioDebugManager &manager, uint32_t key)
 {
     auto callback = std::make_shared<FuzzCapturerDebugCallback>();
     (void)manager.RegisterAudioCapturer(key, callback);
 }
 
-void FuzzCapturerRegisterPrint(AudioDebugManager &manager, uintptr_t key)
+void FuzzCapturerRegisterPrint(AudioDebugManager &manager, uint32_t key)
 {
     auto callback = std::make_shared<FuzzCapturerDebugCallback>();
     (void)manager.RegisterAudioCapturer(key, callback);
@@ -74,7 +74,7 @@ void FuzzCapturerRegisterPrint(AudioDebugManager &manager, uintptr_t key)
     (void)manager.UnregisterAudioCapturer(key);
 }
 
-void FuzzCapturerRegisterPrintAll(AudioDebugManager &manager, uintptr_t key)
+void FuzzCapturerRegisterPrintAll(AudioDebugManager &manager, uint32_t key)
 {
     auto callback = std::make_shared<FuzzCapturerDebugCallback>();
     (void)manager.RegisterAudioCapturer(key, callback);
@@ -82,7 +82,7 @@ void FuzzCapturerRegisterPrintAll(AudioDebugManager &manager, uintptr_t key)
     (void)manager.UnregisterAudioCapturer(key);
 }
 
-void FuzzCapturerRegisterPrintSpecific(AudioDebugManager &manager, uintptr_t key, int32_t fuzzFd)
+void FuzzCapturerRegisterPrintSpecific(AudioDebugManager &manager, uint32_t key, int32_t fuzzFd)
 {
     auto callback = std::make_shared<FuzzCapturerDebugCallback>();
     (void)manager.RegisterAudioCapturer(key, callback);
@@ -98,10 +98,11 @@ void FuzzAudioCapturerDebugManager(const uint8_t *data, size_t size)
     }
 
     auto &manager = AudioDebugManager::GetInstance();
-    uint32_t fuzzKey = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
-                       (static_cast<uint32_t>(data[2]) << 16) |
-                       (static_cast<uint32_t>(data[3]) << 24);
-    uintptr_t key = static_cast<uintptr_t>(fuzzKey);
+    uint32_t key = manager.GenerateDebugKey();
+
+    uint32_t fuzzFd = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
+                      (static_cast<uint32_t>(data[2]) << 16) |
+                      (static_cast<uint32_t>(data[3]) << 24);
 
     const uint8_t mode = (size > 1) ? data[1] % FUZZ_MODE_COUNT : 0;
     switch (mode) {
@@ -121,13 +122,13 @@ void FuzzAudioCapturerDebugManager(const uint8_t *data, size_t size)
             (void)manager.PrintAllAudioCapturersDebugInfo(FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_PRINT_ALL_FUZZ_FD:
-            (void)manager.PrintAllAudioCapturersDebugInfo(static_cast<int32_t>(fuzzKey));
+            (void)manager.PrintAllAudioCapturersDebugInfo(static_cast<int32_t>(fuzzFd));
             break;
         case FUZZ_MODE_REGISTER_PRINT_ALL:
             FuzzCapturerRegisterPrintAll(manager, key);
             break;
         case FUZZ_MODE_REGISTER_PRINT_SPECIFIC:
-            FuzzCapturerRegisterPrintSpecific(manager, key, static_cast<int32_t>(fuzzKey));
+            FuzzCapturerRegisterPrintSpecific(manager, key, static_cast<int32_t>(fuzzFd));
             break;
         default:
             break;

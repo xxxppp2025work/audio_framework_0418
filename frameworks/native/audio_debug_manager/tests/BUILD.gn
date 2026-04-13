@@ -74,7 +74,7 @@ ohos_unittest("audio_debug_manager_unit_test") {
   ]
 }
 
-# ==================== AudioDebugMonitor CLI Tool ====================
+# ==================== AudioDebugManager CLI Tool ====================
 # Interactive/one-shot command-line tool for AudioDebugManager.
 # Creates real AudioRenderer/AudioCapturer instances to exercise
 # debug info collection paths. Not shipped in production images.
@@ -102,13 +102,13 @@ ohos_executable("audio_debug_monitor") {
     "../../../../interfaces/inner_api/native/audioloopback/include",
     "../../../../frameworks/native/common/include",
     "../../../../frameworks/native/audiodefinitions/include",
-    "audioDebugMonitor/inc",
+    "audio_debug_manager/inc",
   ]
 
   sources = [
-    "audioDebugMonitor/src/audio_debug_monitor.cpp",
-    "audioDebugMonitor/src/audio_debug_monitor_core.cpp",
-    "audioDebugMonitor/src/audio_debug_monitor_utils.cpp",
+    "audio_debug_manager/src/audio_debug_monitor.cpp",
+    "audio_debug_manager/src/audio_debug_monitor_core.cpp",
+    "audio_debug_manager/src/audio_debug_monitor_utils.cpp",
   ]
 
   cflags = [

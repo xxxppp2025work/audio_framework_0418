@@ -77,7 +77,7 @@ OH_AudioCommon_Result OH_AudioDebugManager_PrintRendererInfo(
         return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
     }
 
-    uintptr_t rendererKey = ohRenderer->GetAudioRenderer()->GetDebugKey();
+    uint32_t rendererKey = ohRenderer->GetAudioRenderer()->GetDebugKey();
     return ConvertDebugManager(debugManager)->PrintAudioRendererDebugInfo(rendererKey, fd) == 0
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
@@ -94,7 +94,7 @@ OH_AudioCommon_Result OH_AudioDebugManager_PrintCapturerInfo(
         return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
     }
 
-    uintptr_t capturerKey = ohCapturer->GetAudioCapturer()->GetDebugKey();
+    uint32_t capturerKey = ohCapturer->GetAudioCapturer()->GetDebugKey();
     return ConvertDebugManager(debugManager)->PrintAudioCapturerDebugInfo(capturerKey, fd) == 0
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }
@@ -106,7 +106,7 @@ OH_AudioCommon_Result OH_AudioDebugManager_PrintLoopbackInfo(
         return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
     }
 
-    uintptr_t loopbackKey = ConvertLoopback(loopback)->GetDebugKey();
+    uint32_t loopbackKey = ConvertLoopback(loopback)->GetDebugKey();
     return ConvertDebugManager(debugManager)->PrintAudioLoopbackDebugInfo(loopbackKey, fd) == 0
         ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
 }

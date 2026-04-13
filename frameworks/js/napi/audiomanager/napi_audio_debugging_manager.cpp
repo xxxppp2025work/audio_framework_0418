@@ -172,7 +172,7 @@ napi_value NapiAudioDebuggingManager::PrintRendererInfo(napi_env env, napi_callb
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    uintptr_t rendererKey = napiRenderer->audioRenderer_->GetDebugKey();
+    uint32_t rendererKey = napiRenderer->audioRenderer_->GetDebugKey();
     if (AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(rendererKey, fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "PrintRendererInfo failed", NAPI_ERR_SYSTEM);
     }
@@ -202,7 +202,7 @@ napi_value NapiAudioDebuggingManager::PrintCapturerInfo(napi_env env, napi_callb
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    uintptr_t capturerKey = napiCapturer->audioCapturer_->GetDebugKey();
+    uint32_t capturerKey = napiCapturer->audioCapturer_->GetDebugKey();
     if (AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(capturerKey, fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "PrintCapturerInfo failed", NAPI_ERR_SYSTEM);
     }
@@ -232,7 +232,7 @@ napi_value NapiAudioDebuggingManager::PrintLoopbackInfo(napi_env env, napi_callb
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    uintptr_t loopbackKey = napiLoopback->loopback_->GetDebugKey();
+    uint32_t loopbackKey = napiLoopback->loopback_->GetDebugKey();
     if (AudioDebugManager::GetInstance().PrintAudioLoopbackDebugInfo(loopbackKey, fd) != SUCCESS) {
         NapiAudioError::ThrowError(env, "PrintLoopbackInfo failed", NAPI_ERR_SYSTEM);
     }

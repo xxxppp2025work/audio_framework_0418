@@ -1321,10 +1321,10 @@ private:
     static std::mutex createRendererMutex_;
 
 protected:
-    uintptr_t debugKey_ = 0;
+    uint32_t debugKey_ = 0;
 
 public:
-    uintptr_t GetDebugKey() const { return debugKey_; }
+    uint32_t GetDebugKey() const { return debugKey_; }
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

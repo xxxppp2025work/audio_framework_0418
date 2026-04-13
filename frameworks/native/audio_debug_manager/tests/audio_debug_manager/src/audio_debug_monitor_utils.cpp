@@ -13,6 +13,10 @@
  * limitations under the License.
  */
 
+#ifndef LOG_TAG
+#define LOG_TAG "AudioDebugMonitor"
+#endif
+
 #include "audio_debug_monitor_utils.h"
 
 #include <algorithm>
@@ -22,6 +26,8 @@
 #include <limits>
 #include <sstream>
 #include <thread>
+
+#include "audio_renderer_log.h"
 
 namespace OHOS {
 namespace AudioStandard {

@@ -83,11 +83,11 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_003, TestSize.Leve
     auto &manager = AudioDebugManager::GetInstance();
 
     EXPECT_NE(manager.RegisterAudioCapturer(0, nullptr), SUCCESS);
-    EXPECT_NE(manager.UnregisterAudioCapturer(0), SUCCESS);
+    EXPECT_EQ(manager.UnregisterAudioCapturer(0), SUCCESS);
     EXPECT_NE(manager.PrintAudioCapturerDebugInfo(0, -1), SUCCESS);
 
     EXPECT_NE(manager.RegisterAudioLoopback(0, nullptr), SUCCESS);
-    EXPECT_NE(manager.UnregisterAudioLoopback(0), SUCCESS);
+    EXPECT_EQ(manager.UnregisterAudioLoopback(0), SUCCESS);
     EXPECT_NE(manager.PrintAudioLoopbackDebugInfo(0, -1), SUCCESS);
 }
 
@@ -111,8 +111,8 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_004, TestSize.Leve
 HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Level1)
 {
     auto &manager = AudioDebugManager::GetInstance();
-    uintptr_t capturerKey = 0x1000;
-    uintptr_t loopbackKey = 0x2000;
+    uint32_t capturerKey = manager.GenerateDebugKey();
+    uint32_t loopbackKey = manager.GenerateDebugKey();
     auto capturerCallback = std::make_shared<AudioCapturerDebugCallbackMock>();
     auto loopbackCallback = std::make_shared<AudioLoopbackDebugCallbackMock>();
 
@@ -123,6 +123,26 @@ HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_005, TestSize.Leve
 
     EXPECT_EQ(manager.PrintAllAudioCapturersDebugInfo(-1), SUCCESS);
     EXPECT_EQ(manager.PrintAllAudioLoopbacksDebugInfo(-1), SUCCESS);
+}
+
+/**
+ * @tc.name  : AudioDebugManagerUnitTest_006
+ * @tc.number: AudioDebugManagerUnitTest_006
+ * @tc.desc  : Verify GenerateDebugKey returns unique non-zero values.
+ */
+HWTEST_F(AudioDebugManagerUnitTest, AudioDebugManagerUnitTest_006, TestSize.Level1)
+{
+    auto &manager = AudioDebugManager::GetInstance();
+    uint32_t key1 = manager.GenerateDebugKey();
+    uint32_t key2 = manager.GenerateDebugKey();
+    uint32_t key3 = manager.GenerateDebugKey();
+
+    EXPECT_GE(key1, 1000u);
+    EXPECT_GE(key2, 1000u);
+    EXPECT_GE(key3, 1000u);
+    EXPECT_NE(key1, key2);
+    EXPECT_NE(key2, key3);
+    EXPECT_NE(key1, key3);
 }
 } // namespace AudioStandard
 } // namespace OHOS

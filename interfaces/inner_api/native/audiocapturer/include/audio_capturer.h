@@ -920,7 +920,7 @@ public:
 
 protected:
     static AudioStreamType FindStreamTypeBySourceType(SourceType sourceType);
-    uintptr_t debugKey_ = 0;
+    uint32_t debugKey_ = 0;
 
 private:
     virtual int32_t StartImpl() { return 0; }
@@ -930,7 +930,7 @@ private:
         const int32_t &errorCode);
 
 public:
-    uintptr_t GetDebugKey() const { return debugKey_; }
+    uint32_t GetDebugKey() const { return debugKey_; }
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

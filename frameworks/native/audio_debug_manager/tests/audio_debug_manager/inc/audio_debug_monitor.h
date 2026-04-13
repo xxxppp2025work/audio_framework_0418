@@ -59,10 +59,18 @@ private:
     bool HandleCapturerCommand(const std::vector<std::string> &tokens);
     bool HandleDebugCommand(const std::vector<std::string> &tokens);
     bool HandleCodeCommand(const std::vector<std::string> &tokens);
+    bool HandleShowCommand(const std::vector<std::string> &tokens);
 
     // Command dispatch helpers
     bool ExtractDelayFromTokens(std::vector<std::string> &tokens, uint32_t &delayMs);
     bool DispatchCommand(const std::vector<std::string> &tokens, bool &exitRequested);
+
+    // Fd parsing helpers
+    int32_t ResolveFd(const std::string &fdValue, std::string &outFilePath);
+    void PrintFileResult(const std::string &filePath, int32_t fd);
+
+    // Line editing for interactive mode
+    std::string ReadLineWithEdit(const std::string &prompt);
 
     // Renderer operations
     bool CreateRenderer(const std::map<std::string, std::string> &options);
@@ -89,14 +97,15 @@ private:
     bool HandleCodeRandomCapturerDebug();
 
     // Debug command helpers
-    bool HandleDebugRenderer(const std::string &id);
-    bool HandleDebugCapturer(const std::string &id);
+    bool HandleDebugRenderer(const std::string &id, int32_t fd);
+    bool HandleDebugCapturer(const std::string &id, int32_t fd);
 
     // Print helpers
     void PrintRendererHelp();
     void PrintCapturerHelp();
     void PrintDebugHelp();
     void PrintCodeHelp();
+    void PrintShowHelp();
     void PrintSessionIdList();
 
     // Cleanup

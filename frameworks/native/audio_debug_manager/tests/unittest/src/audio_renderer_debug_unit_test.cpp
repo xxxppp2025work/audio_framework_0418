@@ -111,7 +111,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_003, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_004, TestSize.Level1)
 {
-    uintptr_t key = 1001;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     ASSERT_NE(callback, nullptr);
 
@@ -129,7 +129,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_004, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_005, TestSize.Level1)
 {
-    uintptr_t key = 1002;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->RegisterAudioRenderer(key, nullptr);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -141,7 +141,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_005, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_006, TestSize.Level1)
 {
-    uintptr_t key = 9999;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->UnregisterAudioRenderer(key);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -153,7 +153,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_006, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_007, TestSize.Level1)
 {
-    uintptr_t key = 1003;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
 
@@ -174,7 +174,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_007, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_008, TestSize.Level1)
 {
-    uintptr_t key = 1004;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     ASSERT_NE(callback, nullptr);
 
@@ -195,7 +195,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_008, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_009, TestSize.Level1)
 {
-    uintptr_t key = 1005;
+    uint32_t key = manager_->GenerateDebugKey();
     int32_t ret = manager_->PrintAudioRendererDebugInfo(key, -1);
     EXPECT_NE(ret, SUCCESS);
 }
@@ -207,8 +207,8 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_009, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_010, TestSize.Level1)
 {
-    uintptr_t key1 = 2001;
-    uintptr_t key2 = 2002;
+    uint32_t key1 = manager_->GenerateDebugKey();
+    uint32_t key2 = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
 
@@ -229,7 +229,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_010, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_011, TestSize.Level1)
 {
-    uintptr_t key = 1006;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(ERR_ILLEGAL_STATE);
     ASSERT_NE(callback, nullptr);
 
@@ -252,8 +252,8 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_011, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_012, TestSize.Level1)
 {
-    uintptr_t key = 3000;
     for (int i = 0; i < 10; i++) {
+        uint32_t key = manager_->GenerateDebugKey();
         auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
         int32_t ret = manager_->RegisterAudioRenderer(key, callback);
         EXPECT_EQ(ret, SUCCESS);
@@ -299,9 +299,9 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_013, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_014, TestSize.Level2)
 {
-    std::vector<uintptr_t> keys;
+    std::vector<uint32_t> keys;
     for (int i = 0; i < 20; i++) {
-        uintptr_t key = 5000 + i;
+        uint32_t key = manager_->GenerateDebugKey();
         auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
         manager_->RegisterAudioRenderer(key, callback);
         keys.push_back(key);
@@ -322,7 +322,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_014, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_015, TestSize.Level2)
 {
-    uintptr_t key = 6000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -340,7 +340,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_015, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_016, TestSize.Level2)
 {
-    uintptr_t key = 6001;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
     manager_->UnregisterAudioRenderer(key);
@@ -357,7 +357,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_016, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_017, TestSize.Level2)
 {
-    uintptr_t key = 7000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
     manager_->UnregisterAudioRenderer(key);
@@ -441,7 +441,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_020, TestSize.Le
 
     for (int t = 0; t < threadCount; t++) {
         threads.emplace_back([this, t, &successCount]() {
-            uintptr_t key = 8000 + t;
+            uint32_t key = manager_->GenerateDebugKey();
             auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
             int32_t ret = manager_->RegisterAudioRenderer(key, callback);
             if (ret == SUCCESS) {
@@ -475,7 +475,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_021, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_022, TestSize.Level2)
 {
-    uintptr_t key = 9000;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -492,7 +492,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_022, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_023, TestSize.Level2)
 {
-    uintptr_t key = 9001;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -510,8 +510,8 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_023, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_024, TestSize.Level2)
 {
-    uintptr_t key1 = 9101;
-    uintptr_t key2 = 9102;
+    uint32_t key1 = manager_->GenerateDebugKey();
+    uint32_t key2 = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(ERR_ILLEGAL_STATE);
     manager_->RegisterAudioRenderer(key1, callback1);
@@ -532,7 +532,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_024, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_025, TestSize.Level2)
 {
-    uintptr_t key = 9200;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -550,7 +550,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_025, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_026, TestSize.Level2)
 {
-    uintptr_t key = 9300;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -579,9 +579,9 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_027, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_028, TestSize.Level2)
 {
-    uintptr_t key1 = 9401;
-    uintptr_t key2 = 9402;
-    uintptr_t key3 = 9403;
+    uint32_t key1 = manager_->GenerateDebugKey();
+    uint32_t key2 = manager_->GenerateDebugKey();
+    uint32_t key3 = manager_->GenerateDebugKey();
     auto callback1 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     auto callback2 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     auto callback3 = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
@@ -604,7 +604,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_028, TestSize.Le
  */
 HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_029, TestSize.Level2)
 {
-    uintptr_t key = 9500;
+    uint32_t key = manager_->GenerateDebugKey();
     auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
     manager_->RegisterAudioRenderer(key, callback);
 
@@ -628,7 +628,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_030, TestSize.Le
 
     for (int t = 0; t < threadCount; t++) {
         threads.emplace_back([this, t, &successCount]() {
-            uintptr_t key = 10000 + t;
+            uint32_t key = manager_->GenerateDebugKey();
             auto callback = std::make_shared<MockAudioRendererDebugCallback>(SUCCESS);
             int32_t ret = manager_->RegisterAudioRenderer(key, callback);
             if (ret == SUCCESS) {

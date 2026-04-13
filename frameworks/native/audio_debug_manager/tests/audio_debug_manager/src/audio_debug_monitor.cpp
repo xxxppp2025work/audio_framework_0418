@@ -13,10 +13,15 @@
  * limitations under the License.
  */
 
+#ifndef LOG_TAG
+#define LOG_TAG "AudioDebugMonitor"
+#endif
+
 #include <sstream>
 #include <string>
 
 #include "audio_debug_monitor.h"
+#include "audio_renderer_log.h"
 
 int main(int argc, char *argv[])
 {

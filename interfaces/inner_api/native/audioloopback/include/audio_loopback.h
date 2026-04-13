@@ -80,10 +80,10 @@ public:
     }
     virtual ~AudioLoopback();
 
-    uintptr_t GetDebugKey() const { return debugKey_; }
+    uint32_t GetDebugKey() const { return debugKey_; }
 
 protected:
-    uintptr_t debugKey_ = 0;
+    uint32_t debugKey_ = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

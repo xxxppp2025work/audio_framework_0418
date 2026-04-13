@@ -21,6 +21,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <fcntl.h>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <random>
@@ -28,6 +31,24 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "audio_renderer_log.h"
+
+#ifdef __unix__
+#include <termios.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#elif _WIN32
+#include <conio.h>
+#include <io.h>
+#include <windows.h>
+#define O_WRONLY _O_WRONLY
+#define O_CREAT _O_CREAT
+#define O_TRUNC _O_TRUNC
+#define STDOUT_FILENO 1
+#define open _open
+#define close _close
+#endif
 
 #include "audio_debug_manager.h"
 #include "audio_debug_monitor_utils.h"
@@ -57,6 +78,223 @@ std::vector<std::string> AudioDebugMonitor::SplitCommandLine(const std::string &
     return tokens;
 }
 
+// ----- Line editing -----
+
+std::string AudioDebugMonitor::ReadLineWithEdit(const std::string &prompt)
+{
+    std::cout << prompt << std::flush;
+    std::string line;
+
+#ifdef __unix__
+    // On Unix: use raw terminal mode for line editing
+    struct termios origTermios;
+    struct termios rawTermios;
+    if (tcgetattr(STDIN_FILENO, &origTermios) != 0) {
+        // Fallback to normal getline
+        std::getline(std::cin, line);
+        return line;
+    }
+    rawTermios = origTermios;
+    rawTermios.c_lflag &= ~(ICANON | ECHO);
+    rawTermios.c_cc[VMIN] = 1;
+    rawTermios.c_cc[VTIME] = 0;
+    (void)tcsetattr(STDIN_FILENO, TCSANOW, &rawTermios);
+
+    size_t cursorPos = 0;
+    int ch = 0;
+    while (true) {
+        ch = getchar();
+        if (ch == '\n' || ch == '\r') {
+            line.push_back('\n');
+            std::cout << '\n' << std::flush;
+            break;
+        } else if (ch == 127 || ch == 8) { // Backspace / DEL
+            if (cursorPos > 0) {
+                line.erase(cursorPos - 1, 1);
+                cursorPos--;
+                // Redraw: move back, write line, clear rest, reposition
+                std::cout << "\033[" << cursorPos + 1 << "G" << line << " \033[K";
+                if (cursorPos < line.size()) {
+                    std::cout << "\033[" << (cursorPos + 1) << "G";
+                }
+                std::cout << std::flush;
+            }
+        } else if (ch == 4) { // Ctrl+D
+            if (line.empty()) {
+                (void)tcsetattr(STDIN_FILENO, TCSANOW, &origTermios);
+                return "";
+            }
+        } else if (ch == 1) { // Ctrl+A: move to start
+            cursorPos = 0;
+            std::cout << "\033[1G" << std::flush;
+        } else if (ch == 5) { // Ctrl+E: move to end
+            cursorPos = line.size();
+            std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+        } else if (ch == 11) { // Ctrl+K: kill to end
+            line.erase(cursorPos);
+            std::cout << "\033[K" << std::flush;
+        } else if (ch == 21) { // Ctrl+U: kill to start
+            std::cout << "\033[1G\033[K" << line << std::flush;
+            line.erase(0, cursorPos);
+            cursorPos = 0;
+            std::cout << "\033[1G" << line << "\033[" << (cursorPos + 1) << "G" << std::flush;
+        } else if (ch == 27) { // ESC sequence
+            int seq1 = getchar();
+            int seq2 = getchar();
+            if (seq1 == 91) { // CSI
+                if (seq2 == 68 && cursorPos > 0) { // Left
+                    cursorPos--;
+                    std::cout << "\033[D" << std::flush;
+                } else if (seq2 == 67 && cursorPos < line.size()) { // Right
+                    cursorPos++;
+                    std::cout << "\033[C" << std::flush;
+                } else if (seq2 == 72) { // Home
+                    cursorPos = 0;
+                    std::cout << "\033[1G" << std::flush;
+                } else if (seq2 == 70) { // End
+                    cursorPos = line.size();
+                    std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+                } else if (seq2 == 51) { // Delete
+                    int seq3 = getchar();
+                    if (seq3 == 126 && cursorPos < line.size()) {
+                        line.erase(cursorPos, 1);
+                        std::cout << line << " \033[K";
+                        std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+                    }
+                }
+            }
+        } else if (ch >= 32 && ch < 127) { // Printable
+            line.insert(cursorPos, 1, static_cast<char>(ch));
+            cursorPos++;
+            std::cout << line.substr(cursorPos - 1) << "\033[" << (line.size() - cursorPos + 1) << "D" << std::flush;
+        }
+    }
+    (void)tcsetattr(STDIN_FILENO, TCSANOW, &origTermios);
+    // Remove trailing newline
+    if (!line.empty() && line.back() == '\n') {
+        line.pop_back();
+    }
+#elif _WIN32
+    // Windows: use _getch for line editing
+    size_t cursorPos = 0;
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+    while (true) {
+        int ch = _getch();
+        if (ch == '\r') {
+            std::cout << '\n' << std::flush;
+            break;
+        } else if (ch == 8) { // Backspace
+            if (cursorPos > 0) {
+                line.erase(cursorPos - 1, 1);
+                cursorPos--;
+                CONSOLE_SCREEN_BUFFER_INFO csbi;
+                GetConsoleScreenBufferInfo(hConsole, &csbi);
+                COORD coord = {static_cast<SHORT>(csbi.dwCursorPosition.X - 1), csbi.dwCursorPosition.Y};
+                SetConsoleCursorPosition(hConsole, coord);
+                std::cout << line << " " << std::flush;
+                SHORT newX = static_cast<SHORT>(csbi.dwCursorPosition.X - 1 + static_cast<SHORT>(cursorPos));
+                SetConsoleCursorPosition(hConsole, {newX, csbi.dwCursorPosition.Y});
+            }
+        } else if (ch == 224 || ch == 0) { // Special key
+            int ch2 = _getch();
+            if (ch2 == 75 && cursorPos > 0) { // Left
+                cursorPos--;
+                std::cout << "\033[D" << std::flush;
+            } else if (ch2 == 77 && cursorPos < line.size()) { // Right
+                cursorPos++;
+                std::cout << "\033[C" << std::flush;
+            } else if (ch2 == 71) { // Home
+                cursorPos = 0;
+                std::cout << "\033[1G" << std::flush;
+            } else if (ch2 == 79) { // End
+                cursorPos = line.size();
+                std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+            } else if (ch2 == 83 && cursorPos < line.size()) { // Delete
+                line.erase(cursorPos, 1);
+                std::cout << line << " \033[K";
+                std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+            }
+        } else if (ch == 1) { // Ctrl+A
+            cursorPos = 0;
+            std::cout << "\033[1G" << std::flush;
+        } else if (ch == 5) { // Ctrl+E
+            cursorPos = line.size();
+            std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+        } else if (ch == 11) { // Ctrl+K
+            line.erase(cursorPos);
+            std::cout << "\033[K" << std::flush;
+        } else if (ch == 21) { // Ctrl+U
+            line.erase(0, cursorPos);
+            cursorPos = 0;
+            std::cout << "\r" << prompt << line << "\033[K\033[1G" << prompt << line;
+            std::cout << "\033[" << (cursorPos + prompt.size() + 1) << "G" << std::flush;
+        } else if (ch >= 32) { // Printable
+            line.insert(cursorPos, 1, static_cast<char>(ch));
+            cursorPos++;
+            std::cout << line.substr(cursorPos - 1) << "\033[" << (line.size() - cursorPos + 1) << "D" << std::flush;
+        }
+    }
+#else
+    std::getline(std::cin, line);
+#endif
+    return line;
+}
+
+// ----- Fd helpers -----
+
+int32_t AudioDebugMonitor::ResolveFd(const std::string &fdValue, std::string &outFilePath)
+{
+    outFilePath.clear();
+    if (fdValue.empty()) {
+        return STDOUT_FILENO;
+    }
+    if (ToLower(fdValue) == "log") {
+        return -1; // fd < 0 means log to hilog
+    }
+    if (fdValue.find("file:") == 0 || fdValue.find("FILE:") == 0) {
+        std::string filePath = fdValue.substr(5); // skip "file:"
+        if (filePath.empty()) {
+            return STDOUT_FILENO;
+        }
+        int32_t fd = static_cast<int32_t>(open(filePath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644));
+        if (fd < 0) {
+            PrintErr(CmdRetCode::CALL_FAILED, "cannot open file: " + filePath);
+            return STDOUT_FILENO;
+        }
+        outFilePath = filePath;
+        return fd;
+    }
+    // Try as numeric fd
+    int32_t numFd = 0;
+    if (ParseInt32(fdValue, numFd)) {
+        return numFd;
+    }
+    return STDOUT_FILENO;
+}
+
+void AudioDebugMonitor::PrintFileResult(const std::string &filePath, int32_t fd)
+{
+    if (filePath.empty() || fd < 0) {
+        return;
+    }
+    // Close the file fd we opened
+    (void)close(fd);
+    // Read and print file content
+    std::ifstream ifs(filePath);
+    if (!ifs.is_open()) {
+        std::cout << "[file] " << filePath << " (cannot re-read)" << std::endl;
+        return;
+    }
+    std::cout << "[file] path: " << filePath << std::endl;
+    std::cout << "[file] content:" << std::endl;
+    std::cout << "--------" << std::endl;
+    std::string fileLine;
+    while (std::getline(ifs, fileLine)) {
+        std::cout << fileLine << std::endl;
+    }
+    std::cout << "--------" << std::endl;
+}
+
 // ----- Help -----
 
 void AudioDebugMonitor::PrintHelp(const std::string &topic)
@@ -74,18 +312,23 @@ void AudioDebugMonitor::PrintHelp(const std::string &topic)
         PrintDebugHelp();
         return;
     }
+    if (loweredTopic == "show") {
+        PrintShowHelp();
+        return;
+    }
     if (loweredTopic == "code") {
         PrintCodeHelp();
         return;
     }
 
     std::cout << "AudioDebug Monitor - interactive debug terminal" << std::endl;
-    std::cout << "Commands: renderer | capturer | debug | code | list | help | exit" << std::endl;
+    std::cout << "Commands: renderer | capturer | debug | show | code | list | help | exit" << std::endl;
     std::cout << "Output format: [OK] or [ERR][code]" << std::endl;
     std::cout << "Option prefix auto-complete: -chan => -channels" << std::endl;
     std::cout << "Enum values accept name or number: -format s16le | -format 1" << std::endl;
     std::cout << "Multi-command: separate with ',' or ';'  e.g. code 1; code 2" << std::endl;
     std::cout << "Delay: -delay <ms>  e.g. renderer -opt start -id 1 -delay 500" << std::endl;
+    std::cout << "Line editing: Left/Right/Home/End, Ctrl+A/E, Ctrl+K kill-to-end, Ctrl+U kill-to-start" << std::endl;
     std::cout << "Examples:" << std::endl;
     std::cout << "  code 1           # quick create renderer with defaults" << std::endl;
     std::cout << "  code 2           # quick create capturer with defaults" << std::endl;
@@ -106,8 +349,12 @@ void AudioDebugMonitor::PrintHelp(const std::string &topic)
     std::cout << "  capturer -opt stop -id all" << std::endl;
     std::cout << "  debug -type renderer -id 1234" << std::endl;
     std::cout << "  debug -type app" << std::endl;
+    std::cout << "  show renderer -id 1234" << std::endl;
+    std::cout << "  show app" << std::endl;
+    std::cout << "  show capturer -fd log" << std::endl;
+    std::cout << "  show loopback -fd file:/tmp/debug.txt" << std::endl;
     std::cout << "  list" << std::endl;
-    std::cout << "  help renderer | help capturer | help debug | help code" << std::endl;
+    std::cout << "  help renderer | help capturer | help debug | help show | help code" << std::endl;
 }
 
 void AudioDebugMonitor::PrintRendererHelp()
@@ -185,11 +432,26 @@ void AudioDebugMonitor::PrintCapturerHelp()
 void AudioDebugMonitor::PrintDebugHelp()
 {
     std::cout << "debug commands:" << std::endl;
-    std::cout << "  debug -type app [-delay <ms>]" << std::endl;
-    std::cout << "  debug -type renderer [-id <sessionId>|all] [-delay <ms>]" << std::endl;
-    std::cout << "  debug -type capturer [-id <sessionId>|all] [-delay <ms>]" << std::endl;
-    std::cout << "  debug -type loopback [-delay <ms>]" << std::endl;
+    std::cout << "  debug -type app [-fd <fdValue>] [-delay <ms>]" << std::endl;
+    std::cout << "  debug -type renderer [-id <sessionId>|all] [-fd <fdValue>] [-delay <ms>]" << std::endl;
+    std::cout << "  debug -type capturer [-id <sessionId>|all] [-fd <fdValue>] [-delay <ms>]" << std::endl;
+    std::cout << "  debug -type loopback [-fd <fdValue>] [-delay <ms>]" << std::endl;
     std::cout << "  note: -id omitted means all" << std::endl;
+    std::cout << "  -fd values:" << std::endl;
+    std::cout << "    <number>    Use specified fd (e.g. -fd 3)" << std::endl;
+    std::cout << "    file:<path> Write to file, print path & content after (e.g. -fd file:/tmp/debug.txt)" << std::endl;
+    std::cout << "    log         Print to hilog (fd=-1)" << std::endl;
+    std::cout << "    (omitted)   Default: output to stdout" << std::endl;
+}
+
+void AudioDebugMonitor::PrintShowHelp()
+{
+    std::cout << "show commands (shortcut for debug -type):" << std::endl;
+    std::cout << "  show app                          Same as: debug -type app" << std::endl;
+    std::cout << "  show renderer [-id <sessionId>]   Same as: debug -type renderer -id ..." << std::endl;
+    std::cout << "  show capturer [-id <sessionId>]   Same as: debug -type capturer -id ..." << std::endl;
+    std::cout << "  show loopback                     Same as: debug -type loopback" << std::endl;
+    std::cout << "  All show commands also support -fd and -delay options" << std::endl;
 }
 
 void AudioDebugMonitor::PrintCodeHelp()
@@ -250,6 +512,9 @@ bool AudioDebugMonitor::DispatchCommand(const std::vector<std::string> &tokens, 
     if (cmd == "debug") {
         return HandleDebugCommand(tokens);
     }
+    if (cmd == "show") {
+        return HandleShowCommand(tokens);
+    }
     if (cmd == "code") {
         return HandleCodeCommand(tokens);
     }
@@ -286,11 +551,7 @@ void AudioDebugMonitor::RunInteractive()
     PrintHelp();
     bool exitRequested = false;
     while (!exitRequested) {
-        std::cout << "AudioDebugMonitor> ";
-        std::string line;
-        if (!std::getline(std::cin, line)) {
-            break;
-        }
+        std::string line = ReadLineWithEdit("AudioDebugMonitor> ");
         // Split multi-commands by comma or semicolon
         auto commands = SplitMultiCommands(line);
         for (const auto &cmd : commands) {
@@ -940,10 +1201,10 @@ bool AudioDebugMonitor::HandleCapturerCommand(const std::vector<std::string> &to
 
 // ----- Debug operations -----
 
-bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id)
+bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id, int32_t fd)
 {
     if (id.empty() || id == "all") {
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(STDOUT_FILENO);
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioRenderersDebugInfo(fd);
         return ret == SUCCESS ? PrintOk("print all renderer debug info success") :
             PrintErr(CmdRetCode::CALL_FAILED, "print all renderer debug info failed");
     }
@@ -956,17 +1217,17 @@ bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id)
         return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-        itRenderer->second.renderer->GetDebugKey(), STDOUT_FILENO);
+        itRenderer->second.renderer->GetDebugKey(), fd);
     return ret == SUCCESS ?
         PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
             "print renderer debug info failed, sessionId=" + std::to_string(sessionId));
 }
 
-bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id)
+bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id, int32_t fd)
 {
     if (id.empty() || id == "all") {
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(STDOUT_FILENO);
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioCapturersDebugInfo(fd);
         return ret == SUCCESS ? PrintOk("print all capturer debug info success") :
             PrintErr(CmdRetCode::CALL_FAILED, "print all capturer debug info failed");
     }
@@ -979,7 +1240,7 @@ bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id)
         return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-        itCapturer->second.capturer->GetDebugKey(), STDOUT_FILENO);
+        itCapturer->second.capturer->GetDebugKey(), fd);
     return ret == SUCCESS ?
         PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -989,31 +1250,73 @@ bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id)
 bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &tokens)
 {
     auto options = ParseOptions(tokens, 1);
-    if (!NormalizeAndCompleteOptions(options, {"-type", "-id", "-delay"})) {
+    if (!NormalizeAndCompleteOptions(options, {"-type", "-id", "-fd", "-delay"})) {
         return false;
     }
+
+    // Resolve fd
+    std::string fdValue = FindOption(options, "-fd");
+    std::string outFilePath;
+    int32_t fd = ResolveFd(fdValue, outFilePath);
+    bool isFileFd = !outFilePath.empty();
+
     const std::string type = ToLower(FindOption(options, "-type"));
     const std::string normalizedType = (type.empty() ? "app" : type);
+    bool result = false;
+
     if (normalizedType == "app") {
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(STDOUT_FILENO);
-        return ret == SUCCESS ? PrintOk("print app debug info success") :
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAppAudioDebugInfo(fd);
+        result = (ret == SUCCESS);
+        if (result) {
+            PrintOk("print app debug info success");
+        } else {
             PrintErr(CmdRetCode::CALL_FAILED, "print app debug info failed");
-    }
-    if (normalizedType == "loopback") {
-        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioLoopbacksDebugInfo(STDOUT_FILENO);
-        return ret == SUCCESS ? PrintOk("print loopback debug info success") :
+        }
+    } else if (normalizedType == "loopback") {
+        const int32_t ret = AudioDebugManager::GetInstance().PrintAllAudioLoopbacksDebugInfo(fd);
+        result = (ret == SUCCESS);
+        if (result) {
+            PrintOk("print loopback debug info success");
+        } else {
             PrintErr(CmdRetCode::CALL_FAILED, "print loopback debug info failed");
+        }
+    } else {
+        auto itId = options.find("-id");
+        const std::string id = (itId == options.end() ? "all" : ToLower(itId->second));
+        if (normalizedType == "renderer") {
+            result = HandleDebugRenderer(id, fd);
+        } else if (normalizedType == "capturer") {
+            result = HandleDebugCapturer(id, fd);
+        } else {
+            return PrintErr(CmdRetCode::UNSUPPORTED, "unsupported debug -type: " + normalizedType);
+        }
     }
 
-    auto itId = options.find("-id");
-    const std::string id = (itId == options.end() ? "all" : ToLower(itId->second));
-    if (normalizedType == "renderer") {
-        return HandleDebugRenderer(id);
+    if (isFileFd) {
+        PrintFileResult(outFilePath, fd);
     }
-    if (normalizedType == "capturer") {
-        return HandleDebugCapturer(id);
+    return result;
+}
+
+bool AudioDebugMonitor::HandleShowCommand(const std::vector<std::string> &tokens)
+{
+    // show <type> [options] => debug -type <type> [options]
+    if (tokens.size() < 2) {
+        return PrintErr(CmdRetCode::INVALID_ARGS,
+            "show requires a type: show app|renderer|capturer|loopback");
     }
-    return PrintErr(CmdRetCode::UNSUPPORTED, "unsupported debug -type: " + normalizedType);
+
+    // Build equivalent debug command tokens
+    std::vector<std::string> debugTokens;
+    debugTokens.push_back("debug");
+    debugTokens.push_back("-type");
+    debugTokens.push_back(tokens[1]); // type
+    // Pass remaining options
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        debugTokens.push_back(tokens[i]);
+    }
+
+    return HandleDebugCommand(debugTokens);
 }
 
 // ----- Print & Utility -----

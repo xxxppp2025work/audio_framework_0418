@@ -163,7 +163,7 @@ static void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendere
     if (debugCallback == nullptr) {
         return;
     }
-    audioRenderer->debugKey_ = AudioDebugManager::GetInstance().GenerateDebugId();
+    audioRenderer->debugKey_ = AudioDebugManager::GetInstance().GenerateDebugKey();
     (void)AudioDebugManager::GetInstance().RegisterAudioRenderer(audioRenderer->debugKey_, debugCallback);
 }
 
@@ -183,8 +183,7 @@ AudioRendererPrivate::~AudioRendererPrivate()
         AudioPolicyManager::GetInstance().UnregisterDeviceChangeWithInfoCallback(id);
     }
     (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(debugKey_);
-
-    RendererState state = GetStatus();
+    AUDIO_INFO_LOG("Unregister renderer debug manager in destructor, debugKey:%{public}u", debugKey_);
     if (state != RENDERER_RELEASED && state != RENDERER_NEW) {
         Release();
     }

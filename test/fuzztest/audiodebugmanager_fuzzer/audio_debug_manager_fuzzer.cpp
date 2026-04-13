@@ -77,17 +77,17 @@ void FuzzAudioDebugManager(const uint8_t *data, size_t size)
             (void)manager.PrintAllAudioLoopbacksDebugInfo(FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_REGISTER_RENDERER:
-            (void)manager.RegisterAudioRenderer(0, nullptr);
+            (void)manager.RegisterAudioRenderer(manager.GenerateDebugKey(), nullptr);
             (void)manager.UnregisterAudioRenderer(0);
             (void)manager.PrintAudioRendererDebugInfo(0, FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_REGISTER_CAPTURER:
-            (void)manager.RegisterAudioCapturer(0, nullptr);
+            (void)manager.RegisterAudioCapturer(manager.GenerateDebugKey(), nullptr);
             (void)manager.UnregisterAudioCapturer(0);
             (void)manager.PrintAudioCapturerDebugInfo(0, FUZZ_FD_INVALID);
             break;
         case FUZZ_MODE_REGISTER_LOOPBACK:
-            (void)manager.RegisterAudioLoopback(0, nullptr);
+            (void)manager.RegisterAudioLoopback(manager.GenerateDebugKey(), nullptr);
             (void)manager.UnregisterAudioLoopback(0);
             (void)manager.PrintAudioLoopbackDebugInfo(0, FUZZ_FD_INVALID);
             break;
