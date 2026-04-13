@@ -5655,6 +5655,26 @@ int32_t AudioPolicyServer::SetKaraokeParameters(int32_t deviceType, const std::s
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::SetLoopbackVolume(float volume, bool &ret)
+{
+    if (volume < 0.0f || volume > 1.0f) {
+        ret = false;
+        AUDIO_ERR_LOG("SetLoopbackVolume invalid volume %{public}f", volume);
+        return SUCCESS;
+    }
+
+    loopbackVolume_.store(volume, std::memory_order_relaxed);
+    ret = true;
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::GetLoopbackVolume(float &volume, bool &ret)
+{
+    volume = loopbackVolume_.load(std::memory_order_relaxed);
+    ret = true;
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::IsAudioLoopbackSupported(int32_t modeIn, int32_t deviceType, bool &ret)
 {
     AudioLoopbackMode mode = static_cast<AudioLoopbackMode>(modeIn);

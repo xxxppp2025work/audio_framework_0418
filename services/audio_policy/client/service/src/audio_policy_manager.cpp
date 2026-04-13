@@ -3194,6 +3194,26 @@ bool AudioPolicyManager::SetKaraokeParameters(const DeviceType deviceType, const
     return ret;
 }
 
+bool AudioPolicyManager::SetLoopbackVolume(float volume)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->SetLoopbackVolume(volume, ret);
+    return ret;
+}
+
+float AudioPolicyManager::GetLoopbackVolume()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, 0.0f, "audio policy manager proxy is NULL.");
+    float volume = 0.0f;
+    bool ret = false;
+    gsp->GetLoopbackVolume(volume, ret);
+    CHECK_AND_RETURN_RET_LOG(ret, 0.0f, "GetLoopbackVolume failed");
+    return volume;
+}
+
 bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType)
 {
     Trace trace("AudioPolicyManager::IsAudioLoopbackSupported");

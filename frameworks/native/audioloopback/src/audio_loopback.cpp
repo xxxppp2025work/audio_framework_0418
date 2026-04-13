@@ -213,12 +213,13 @@ int32_t AudioLoopbackPrivate::SetVolume(float volume)
         return ERR_INVALID_PARAM;
     }
     std::lock_guard<std::mutex> lock(loopbackMutex_);
-    AUDIO_INFO_LOG("AudioLoopbackPrivate::SetVolume");
     karaokeParams_["Karaoke_volume"] = std::to_string(static_cast<int>(volume * VALUE_HUNDRED));
     if (currentState_ == LOOPBACK_STATE_RUNNING) {
         std::string parameters = "Karaoke_volume=" + karaokeParams_["Karaoke_volume"];
         CHECK_AND_RETURN_RET_LOG(SetKaraokeParameters(parameters), ERROR, "SetVolume failed");
     }
+    CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().SetLoopbackVolume(volume), ERROR,
+        "SetLoopbackVolume failed");
     return SUCCESS;
 }
 
