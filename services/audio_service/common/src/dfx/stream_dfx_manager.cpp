@@ -85,5 +85,37 @@ void StreamDfxManager::ReportStreamOccupancyTimeout(uint32_t sessionId, int64_t 
     bean->Add("UPLOAD_TIME", static_cast<uint64_t>(currentTime));
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
+
+int32_t StreamDfxManager::BuildAudioErrorCode(uint32_t errorCode, uint32_t interfaceCode)
+{
+    // 从 errorCode 提取问题类别（24-31bit）
+    uint32_t problemCategory = (errorCode >> 24) & 0xFF;
+    
+    // 从 errorCode 提取具体问题编码（0-7bit）
+    uint32_t specificError = errorCode & 0xFF;
+    
+    // 从 interfaceCode 提取问题领域（16-23bit）
+    uint32_t problemDomain = (interfaceCode >> 16) & 0xFF;
+    
+    // 从 interfaceCode 提取业务场景（8-15bit）
+    uint32_t businessScenario = (interfaceCode >> 8) & 0xFF;
+    
+    // 组合成：问题类别|问题领域|业务场景|具体问题编码
+    uint32_t unifiedCode = (problemCategory << 24) | (problemDomain << 16) | (businessScenario << 8) | specificError;
+    
+    return static_cast<int32_t>(unifiedCode);
+}
+
+void StreamDfxManager::SendAudioErrorEvent(uint32_t errorCode, uint32_t interfaceCode, const std::string &erroDesc)
+{
+    int32_t unifiedFaultCode = BuildAudioErrorCode(errorCode, interfaceCode);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, 
+        Media::MediaMonitor::EventId::UNIFIED_FAULT_CODE,
+        Media::MediaMonitor::EventType::FAULT_EVENT);
+    bean->Add("ERROR_CODE", unifiedFaultCode);
+    bean->Add("ERROR_REASON", erroDesc);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
 } // namespace AudioStandard
 } // namespace OHOS
