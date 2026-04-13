@@ -481,6 +481,7 @@ HWTEST_F(AudioDeviceStatusExtendedTest, AudioDeviceStatus_028, TestSize.Level4)
     desc.deviceType_ = DEVICE_TYPE_NEARLINK;
     DeviceInfoUpdateCommand updateCommand = CATEGORY_UPDATE;
     AudioStreamDeviceChangeReasonExt reason;
+    
     audioDeviceStatus_->OnPreferredStateUpdated(desc, updateCommand, reason);
     EXPECT_EQ(reason, AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
 
