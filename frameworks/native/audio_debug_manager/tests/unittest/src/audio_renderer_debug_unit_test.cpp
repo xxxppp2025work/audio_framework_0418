@@ -14,6 +14,9 @@
  */
 
 #include "gtest/gtest.h"
+#include <thread>
+#include <atomic>
+#include <vector>
 
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"

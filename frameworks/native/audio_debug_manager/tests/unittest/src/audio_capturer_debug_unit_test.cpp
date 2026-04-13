@@ -14,6 +14,9 @@
  */
 
 #include "gtest/gtest.h"
+#include <thread>
+#include <atomic>
+#include <vector>
 
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"
@@ -296,7 +299,7 @@ HWTEST_F(AudioCapturerDebugUnitTest, AudioCapturerDebugUnitTest_015, TestSize.Le
     info.channels = AudioChannel::CHANNEL_8;
     info.format = AudioSampleFormat::SAMPLE_S32LE;
     info.encoding = AudioEncodingType::ENCODING_PCM;
-    info.channelLayout = AudioChannelLayout::CH_LAYOUT_8;
+    info.channelLayout = AudioChannelLayout::CH_LAYOUT_7POINT1;
     info.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     info.capturerFlag = 1;
     info.bufferSize = 8192;

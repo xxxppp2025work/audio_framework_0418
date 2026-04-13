@@ -14,6 +14,9 @@
  */
 
 #include "gtest/gtest.h"
+#include <thread>
+#include <atomic>
+#include <vector>
 
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"
@@ -261,13 +264,13 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_014, TestSize.Le
     AudioLoopbackDebugInfo info;
     info.sessionId = 42;
     info.status = LOOPBACK_AVAILABLE_RUNNING;
-    info.mode = LOOPBACK_SOFTWARE;
+    info.mode = LOOPBACK_HARDWARE;
     info.outputDeviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
     info.inputDeviceType = DEVICE_TYPE_MIC;
 
     EXPECT_EQ(info.sessionId, 42u);
     EXPECT_EQ(info.status, LOOPBACK_AVAILABLE_RUNNING);
-    EXPECT_EQ(info.mode, LOOPBACK_SOFTWARE);
+    EXPECT_EQ(info.mode, LOOPBACK_HARDWARE);
     EXPECT_EQ(info.outputDeviceType, DEVICE_TYPE_BLUETOOTH_A2DP);
     EXPECT_EQ(info.inputDeviceType, DEVICE_TYPE_MIC);
 }
