@@ -235,6 +235,7 @@ public:
     VolumeBehavior volumeBehavior_;
     bool modemCallSupported_ = true;
     bool highQualityRecordingSupported_ = false;
+    bool hasstreamrunning_ = false;
     std::string dmDeviceInfo_ = "";
 
     uint32_t glassesWearCount_ = 0;

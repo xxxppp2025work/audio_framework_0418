@@ -229,6 +229,14 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, SortDevicesByPriority, TestSize.Level4)
 
     audioActiveDevice->SortDevicesByPriority(descs);
     EXPECT_EQ(descs.size(), 2);
+
+    descs.clear();
+    descs.push_back(std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE));
+    descs.push_back(std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE));
+    descs[0]->hasstreamrunning_ = false;
+    descs[1]->hasstreamrunning_ = true;
+    audioActiveDevice->SortDevicesByPriority(descs);
+    EXPECT_TRUE(descs.front()->hasstreamrunning_);
 }
 
 /**
