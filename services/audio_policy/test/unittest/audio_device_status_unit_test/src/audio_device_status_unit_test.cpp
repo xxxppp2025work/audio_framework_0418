@@ -1017,6 +1017,33 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_074, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test AudioDeviceStatus.
+* @tc.number: AudioDeviceStatus_075
+* @tc.desc  : Test OnDeviceInfoUpdated interface.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_075, TestSize.Level1)
+{
+    auto devDesc = make_shared<AudioDeviceDescriptor>();
+    devDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    devDesc->macAddress_ = "macAddress";
+    devDesc->networkId_ = "networkId";
+    devDesc->deviceRole_ = OUTPUT_DEVICE;
+    devDesc->exceptionFlag_ = false;
+    AudioDeviceManager::GetAudioDeviceManager().AddNewDevice(devDesc);
+ 
+    AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
+    AudioDeviceDescriptor desc;
+    desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    desc.macAddress_ = "macAddress";
+    desc.networkId_ = "networkId";
+    desc.deviceRole_ = OUTPUT_DEVICE;
+    desc.exceptionFlag_ = true;
+    DeviceInfoUpdateCommand command = EXCEPTION_FLAG_UPDATE;
+    audioDeviceStatus.OnDeviceInfoUpdated(desc, command);
+    EXPECT_EQ(desc.exceptionFlag_, true);
+}
+
+/**
 * @tc.name : Test AudioDeviceStatus.
 * @tc.number: AudioDeviceStatus_037
 * @tc.desc : Test HandleArmUsbDevice interface.
