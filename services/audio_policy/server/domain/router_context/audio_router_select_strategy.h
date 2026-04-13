@@ -74,7 +74,6 @@ public:
         AudioDeviceUsage usage);
     void SetScoExcluded(bool scoExcluded);
     bool GetScoExcluded();
-    bool IsPreferredDevice(const AudioDeviceDescriptor &desc);
     bool HasValidSelectDevice(AudioSelectDeviceInfo selectInfo);
 
 protected:
