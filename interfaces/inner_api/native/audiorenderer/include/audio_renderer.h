@@ -1319,6 +1319,12 @@ private:
         const int32_t &errorCode);
     static bool CheckStreamTypeAndPermission(AudioStreamType audioStreamType, StreamUsage streamUsage);
     static std::mutex createRendererMutex_;
+
+protected:
+    uintptr_t debugKey_ = 0;
+
+public:
+    uintptr_t GetDebugKey() const { return debugKey_; }
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

@@ -920,6 +920,7 @@ public:
 
 protected:
     static AudioStreamType FindStreamTypeBySourceType(SourceType sourceType);
+    uintptr_t debugKey_ = 0;
 
 private:
     virtual int32_t StartImpl() { return 0; }
@@ -927,6 +928,9 @@ private:
     virtual int32_t ReleaseImpl() { return 0; }
     static void SendCapturerCreateError(const SourceType &sourceType,
         const int32_t &errorCode);
+
+public:
+    uintptr_t GetDebugKey() const { return debugKey_; }
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

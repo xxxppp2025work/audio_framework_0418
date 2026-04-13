@@ -76,8 +76,8 @@ static void RegisterAudioLoopbackDebugManager(const std::shared_ptr<AudioLoopbac
     if (debugCallback == nullptr) {
         return;
     }
-    (void)AudioDebugManager::GetInstance().RegisterAudioLoopback(
-        reinterpret_cast<uintptr_t>(audioLoopback.get()), debugCallback);
+    audioLoopback->debugKey_ = AudioDebugManager::GetInstance().GenerateDebugId();
+    (void)AudioDebugManager::GetInstance().RegisterAudioLoopback(audioLoopback->debugKey_, debugCallback);
 }
 
 std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackMode mode, const AppInfo &appInfo)
@@ -139,7 +139,7 @@ AudioLoopbackPrivate::~AudioLoopbackPrivate()
         stateLock.unlock();
         DestroyAudioLoopbackInner();
     }
-    (void)AudioDebugManager::GetInstance().UnregisterAudioLoopback(reinterpret_cast<uintptr_t>(this));
+    (void)AudioDebugManager::GetInstance().UnregisterAudioLoopback(debugKey_);
 }
 
 void AudioLoopbackPrivate::GetValidDevice()

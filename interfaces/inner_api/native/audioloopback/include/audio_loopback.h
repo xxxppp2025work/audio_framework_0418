@@ -79,6 +79,11 @@ public:
         return 0;
     }
     virtual ~AudioLoopback();
+
+    uintptr_t GetDebugKey() const { return debugKey_; }
+
+protected:
+    uintptr_t debugKey_ = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

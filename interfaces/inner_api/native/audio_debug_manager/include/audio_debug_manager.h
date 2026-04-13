@@ -30,6 +30,8 @@ class AudioDebugManager {
 public:
     static AudioDebugManager &GetInstance();
 
+    virtual uintptr_t GenerateDebugId() = 0;
+
     virtual int32_t PrintAppAudioDebugInfo(int32_t fd) const = 0;
 
     virtual int32_t PrintAllAudioRenderersDebugInfo(int32_t fd) const = 0;

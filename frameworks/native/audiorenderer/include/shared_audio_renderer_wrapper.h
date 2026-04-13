@@ -554,6 +554,7 @@ public:
 
     explicit SharedAudioRendererWrapper(std::shared_ptr<AudioRenderer> renderer) : sharedAudioRenderer_(renderer)
     {
+        debugKey_ = sharedAudioRenderer_->GetDebugKey();
     }
 
     ~SharedAudioRendererWrapper() override = default;

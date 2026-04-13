@@ -16,6 +16,7 @@
 #ifndef AUDIO_DEBUG_MANAGER_PRIVATE_H
 #define AUDIO_DEBUG_MANAGER_PRIVATE_H
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -31,6 +32,8 @@ class AudioDebugManagerPrivate final : public AudioDebugManager {
 public:
     AudioDebugManagerPrivate() = default;
     ~AudioDebugManagerPrivate() override = default;
+
+    uintptr_t GenerateDebugId() override;
 
     int32_t PrintAppAudioDebugInfo(int32_t fd) const override;
 
@@ -71,6 +74,7 @@ private:
     mutable std::mutex rendererMutex_;
     mutable std::mutex capturerMutex_;
     mutable std::mutex loopbackMutex_;
+    static std::atomic<uintptr_t> debugIdCounter_;
     std::map<uintptr_t, std::shared_ptr<AudioRendererDebugCallback>> audioRendererDebugCallbacks_;
     std::map<uintptr_t, std::shared_ptr<AudioCapturerDebugCallback>> audioCapturerDebugCallbacks_;
     std::map<uintptr_t, std::shared_ptr<AudioLoopbackDebugCallback>> audioLoopbackDebugCallbacks_;

@@ -251,6 +251,13 @@ AudioDebugManager &AudioDebugManager::GetInstance()
     return instance;
 }
 
+std::atomic<uintptr_t> AudioDebugManagerPrivate::debugIdCounter_{0};
+
+uintptr_t AudioDebugManagerPrivate::GenerateDebugId()
+{
+    return ++debugIdCounter_;
+}
+
 void AudioDebugManagerPrivate::LogAudioDebugInfo(const std::string &debugInfo)
 {
     AUDIO_INFO_LOG("%{public}s", debugInfo.c_str());
