@@ -407,7 +407,7 @@ HWTEST_F(AudioRendererDebugUnitTest, AudioRendererDebugUnitTest_019, TestSize.Le
     info.pipeFormat = "S32LE";
     info.pipeRate = "96000";
     info.pipeChannels = "8";
-    info.pipeChannelLayout = "CH_LAYOUT_8";
+    info.pipeChannelLayout = "CH_LAYOUT_7POINT1";
     info.pipeDeviceType = "SPEAKER";
     info.mainDeviceType = DEVICE_TYPE_SPEAKER;
     info.networkId = "local";
