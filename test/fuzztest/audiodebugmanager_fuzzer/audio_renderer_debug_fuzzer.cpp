@@ -20,6 +20,7 @@
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"
 #include "audio_debug_callback.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {

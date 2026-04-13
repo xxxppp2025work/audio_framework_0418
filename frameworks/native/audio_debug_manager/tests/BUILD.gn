@@ -67,6 +67,8 @@ ohos_unittest("audio_debug_manager_unit_test") {
   ]
 
   external_deps = [
+    "c_utils:utils",
+    "ipc:ipc_single",
     "googletest:gtest",
     "googletest:gmock",
   ]
