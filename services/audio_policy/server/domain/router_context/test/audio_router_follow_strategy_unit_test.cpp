@@ -735,36 +735,37 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_Ca
 HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_017, TestSize.Level1)
 {
     auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
- 
+
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
     auto earpiece = AddDeviceDescriptor(DEVICE_TYPE_EARPIECE, OUTPUT_DEVICE,
         "00:00:00:00:00:02");
- 
+
     AudioRouterFollowStrategy strategy;
- 
+
     strategy.SetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID, earpiece);
     auto systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID);
     ASSERT_NE(systemResult, nullptr);
     EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_EARPIECE);
- 
-    strategy.SetMediaOutputDevice(456, INVALID_STREAM_ID, speaker);
+
+    strategy.SetMediaOutputDevice(TEST_APP_UID_10001, INVALID_STREAM_ID, speaker);
     AudioRouterInfra::GetInstance().UpdateOutputStreamState(
-        456, 100000, STREAM_USAGE_MEDIA, StreamState::STARTED);
-    AudioRouterInfra::GetInstance().UpdateAppForegroundState(456, true);
+        TEST_APP_UID_10001, 100000, STREAM_USAGE_MEDIA, StreamState::STARTED);
+    AudioRouterInfra::GetInstance().UpdateAppForegroundState(TEST_APP_UID_10001, true);
     auto appResult = strategy.GetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID);
     ASSERT_NE(appResult, nullptr);
- 
+
     strategy.SetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID, speaker);
     systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID);
     ASSERT_NE(systemResult, nullptr);
     EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_SPEAKER);
- 
+
     strategy.SetMediaOutputDevice(
         SYSTEM_UID, INVALID_STREAM_ID, std::make_shared<AudioDeviceDescriptor>());
     systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID);
     EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_SPEAKER);
-    strategy.SetMediaOutputDevice(456, INVALID_STREAM_ID, std::make_shared<AudioDeviceDescriptor>());
+    strategy.SetMediaOutputDevice(
+        TEST_APP_UID_10001, INVALID_STREAM_ID, std::make_shared<AudioDeviceDescriptor>());
 }
 }
 }
