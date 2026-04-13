@@ -28,6 +28,8 @@
 namespace OHOS {
 namespace AudioStandard {
 
+const int64_t LONG_PLAYBACK_TIME_NS = 3LL * 60 * 1000 * 1000 * 1000;
+
 AudioInterruptDfx::AudioInterruptDfx()
     : sessionService_(OHOS::Singleton<AudioSessionService>::GetInstance())
 {}
