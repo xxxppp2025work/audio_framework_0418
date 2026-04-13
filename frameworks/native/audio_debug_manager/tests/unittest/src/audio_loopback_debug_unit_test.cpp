@@ -32,7 +32,7 @@ public:
     {
         if (retCode_ == SUCCESS) {
             debugInfo.sessionId = 1;
-            debugInfo.status = LOOPBACK_STATE_RUNNING;
+            debugInfo.status = LOOPBACK_AVAILABLE_RUNNING;
             debugInfo.mode = LOOPBACK_HARDWARE;
             debugInfo.outputDeviceType = DEVICE_TYPE_SPEAKER;
             debugInfo.inputDeviceType = DEVICE_TYPE_MIC;
@@ -260,7 +260,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_014, TestSize.Le
 {
     AudioLoopbackDebugInfo info;
     info.sessionId = 42;
-    info.status = LOOPBACK_STATE_RUNNING;
+    info.status = LOOPBACK_AVAILABLE_RUNNING;
     info.mode = LOOPBACK_SOFTWARE;
     info.outputDeviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
     info.inputDeviceType = DEVICE_TYPE_MIC;
