@@ -32,6 +32,8 @@
 namespace OHOS {
 namespace AudioStandard {
 #define PIPE_INVALID_ID 0xFFFFFFFF
+constexpr size_t MAX_MAC_ADDR_LEN = 17;
+constexpr size_t MAX_STRING_LEN = 1024;
 
 struct AudioRendererDebugInfo {
     uint32_t sessionId = 0;
@@ -158,7 +160,7 @@ struct AudioDebugInfo : public Parcelable {
 
     bool MarshallingStreamParams(Parcel &parcel) const
     {
-        return parcel.WriteUint32(streamParams.samplingRate) &&
+        bool ret = parcel.WriteUint32(streamParams.samplingRate) &&
             parcel.WriteUint8(streamParams.encoding) &&
             parcel.WriteUint8(streamParams.format) &&
             parcel.WriteUint8(streamParams.channels) &&
@@ -167,8 +169,11 @@ struct AudioDebugInfo : public Parcelable {
             parcel.WriteUint32(streamParams.customSampleRate) &&
             parcel.WriteBool(streamParams.isRemoteSpatialChannel) &&
             parcel.WriteUint64(streamParams.remoteChannelLayout) &&
-            parcel.WriteUint32(streamParams.ecSamplingRate) &&
-            parcel.WriteUint8(streamParams.ecEncoding) &&
+            parcel.WriteUint32(streamParams.ecSamplingRate);
+        if (!ret) {
+            return false;
+        }
+        return parcel.WriteUint8(streamParams.ecEncoding) &&
             parcel.WriteUint8(streamParams.ecFormat) &&
             parcel.WriteUint8(streamParams.ecChannels) &&
             parcel.WriteUint64(streamParams.ecChannelLayout) &&
@@ -258,6 +263,11 @@ struct AudioDebugInfo : public Parcelable {
         streamParams.isRemoteSpatialChannel = parcel.ReadBool();
         streamParams.remoteChannelLayout = parcel.ReadUint64();
         streamParams.ecSamplingRate = parcel.ReadUint32();
+        return UnmarshallingStreamParamsExt(parcel);
+    }
+
+    bool UnmarshallingStreamParamsExt(Parcel &parcel)
+    {
         streamParams.ecEncoding = parcel.ReadUint8();
         streamParams.ecFormat = parcel.ReadUint8();
         streamParams.ecChannels = parcel.ReadUint8();
@@ -273,7 +283,8 @@ struct AudioDebugInfo : public Parcelable {
 
     bool UnmarshallingPipeInfo(Parcel &parcel)
     {
-        std::unique_ptr<AudioStreamInfo> pipeStreamInfoPtr(AudioStreamInfo::Unmarshalling(parcel));
+        std::unique_ptr<AudioStreamInfo> pipeStreamInfoPtr(
+            AudioStreamInfo::Unmarshalling(parcel));
         if (pipeStreamInfoPtr == nullptr) {
             return false;
         }
@@ -285,6 +296,11 @@ struct AudioDebugInfo : public Parcelable {
         pipeName = parcel.ReadString();
         routeFlag = parcel.ReadUint32();
         adapterName = parcel.ReadString();
+        return UnmarshallingPipeInfoExt(parcel);
+    }
+
+    bool UnmarshallingPipeInfoExt(Parcel &parcel)
+    {
         moduleName = parcel.ReadString();
         pipeFormat = parcel.ReadString();
         pipeRate = parcel.ReadString();
@@ -292,6 +308,11 @@ struct AudioDebugInfo : public Parcelable {
         pipeChannelLayout = parcel.ReadString();
         pipeDeviceType = parcel.ReadString();
         pipeClassName = parcel.ReadString();
+        if (pipeName.length() > MAX_STRING_LEN ||
+            adapterName.length() > MAX_STRING_LEN ||
+            moduleName.length() > MAX_STRING_LEN) {
+            return false;
+        }
         return true;
     }
 
@@ -300,6 +321,9 @@ struct AudioDebugInfo : public Parcelable {
         mainDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
         networkId = parcel.ReadString();
         macAddress = parcel.ReadString();
+        if (macAddress.length() > MAX_MAC_ADDR_LEN) {
+            macAddress = "";
+        }
         return true;
     }
 
@@ -319,13 +343,22 @@ struct AudioDebugInfo : public Parcelable {
     {
         hintType = parcel.ReadInt32();
         historyHintType = parcel.ReadString();
+        if (historyHintType.length() > MAX_STRING_LEN) {
+            return false;
+        }
 
-        std::unique_ptr<AudioCapturerInfo> capturerInfoPtr(AudioCapturerInfo::Unmarshalling(parcel));
+        std::unique_ptr<AudioCapturerInfo> capturerInfoPtr(
+            AudioCapturerInfo::Unmarshalling(parcel));
         if (capturerInfoPtr == nullptr) {
             return false;
         }
         capturerInfo = std::move(capturerInfoPtr);
 
+        return UnmarshallingCapturerInfoExt(parcel);
+    }
+
+    bool UnmarshallingCapturerInfoExt(Parcel &parcel)
+    {
         loopbackStatus = parcel.ReadInt32();
         loopbackMode = parcel.ReadInt32();
         loopbackOutputDeviceType = static_cast<DeviceType>(parcel.ReadInt32());
@@ -348,7 +381,8 @@ struct AudioDebugInfo : public Parcelable {
         }
         info->sessionId = parcel.ReadUint32();
 
-        std::unique_ptr<AudioRendererInfo> rendererInfoPtr(AudioRendererInfo::Unmarshalling(parcel));
+        std::unique_ptr<AudioRendererInfo> rendererInfoPtr(
+            AudioRendererInfo::Unmarshalling(parcel));
         if (rendererInfoPtr == nullptr) {
             delete info;
             return nullptr;
@@ -359,14 +393,10 @@ struct AudioDebugInfo : public Parcelable {
             delete info;
             return nullptr;
         }
-
-        std::unique_ptr<AudioStreamDescriptor> streamDescPtr(AudioStreamDescriptor::Unmarshalling(parcel));
-        if (streamDescPtr == nullptr) {
+        if (!info->UnmarshallingStreamDesc(parcel)) {
             delete info;
             return nullptr;
         }
-        info->streamDesc = std::move(streamDescPtr);
-
         if (!info->UnmarshallingPipeInfo(parcel) ||
             !info->UnmarshallingDeviceInfo(parcel) ||
             !info->UnmarshallingVolumeInfo(parcel) ||
@@ -375,6 +405,17 @@ struct AudioDebugInfo : public Parcelable {
             return nullptr;
         }
         return info;
+    }
+
+    bool UnmarshallingStreamDesc(Parcel &parcel)
+    {
+        std::unique_ptr<AudioStreamDescriptor> streamDescPtr(
+            AudioStreamDescriptor::Unmarshalling(parcel));
+        if (streamDescPtr == nullptr) {
+            return false;
+        }
+        streamDesc = std::move(streamDescPtr);
+        return true;
     }
 };
 } // namespace AudioStandard

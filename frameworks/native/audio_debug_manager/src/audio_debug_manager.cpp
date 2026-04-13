@@ -32,6 +32,9 @@ namespace OHOS {
 namespace AudioStandard {
 namespace {
 
+constexpr size_t MAC_ADDR_MIN_LEN = 8;
+constexpr size_t MAC_ADDR_PREFIX_LEN = 9;
+
 const std::map<DeviceType, std::string> DEVICE_TYPE_MAP = {
     {DEVICE_TYPE_NONE, "DEVICE_TYPE_NONE"},
     {DEVICE_TYPE_INVALID, "DEVICE_TYPE_INVALID"},
@@ -189,6 +192,18 @@ std::string EnumToString(const std::map<T, std::string> &enumMap, T key)
     return "UNKNOWN(" + std::to_string(static_cast<int32_t>(key)) + ")";
 }
 
+std::string MaskSensitiveInfo(const std::string &info)
+{
+    if (info.empty()) {
+        return "";
+    }
+    if (info.length() <= MAC_ADDR_MIN_LEN) {
+        return "**:**:**";
+    }
+    return info.substr(0, MAC_ADDR_PREFIX_LEN) + "**:**:**";
+}
+
+
 std::string DeviceTypeToString(DeviceType type)
 {
     return EnumToString(DEVICE_TYPE_MAP, type);
@@ -344,7 +359,9 @@ std::string AudioDebugManagerPrivate::ParserAudioRendererDebugInfo(
        << "    pipeDeviceType: " << debugInfo.pipeDeviceType << "\n"
        << "  },\n"
        << "  deviceInfo: {\n"
-       << "    mainDeviceType: " << DeviceTypeToString(debugInfo.mainDeviceType) << "\n"
+       << "    mainDeviceType: " << DeviceTypeToString(debugInfo.mainDeviceType) << ",\n"
+       << "    networkId: " << MaskSensitiveInfo(debugInfo.networkId) << ",\n"
+       << "    macAddress: " << MaskSensitiveInfo(debugInfo.macAddress) << "\n"
        << "  },\n"
        << "  volumeInfo: {\n"
        << "    volumeType: " << AudioStreamTypeToString(debugInfo.volumeType) << ",\n"
