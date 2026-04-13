@@ -460,10 +460,10 @@ const std::map<std::string, AudioPrivacyType> PRIVACY_TYPE_MAP = {
 };
 
 const std::map<std::string, int32_t> STREAM_FLAG_MAP = {
-    {"normal", AUDIO_FLAG_NORMAL}, {"0", AUDIO_FLAG_NORMAL},
-    {"fast", AUDIO_FLAG_FAST},     {"1", AUDIO_FLAG_FAST},
-    {"mmap", AUDIO_FLAG_MMAP},     {"3", AUDIO_FLAG_MMAP},
-    {"direct", AUDIO_FLAG_DIRECT}, {"4", AUDIO_FLAG_DIRECT},
+    {"normal", AUDIO_FLAG_NORMAL},     {"0", AUDIO_FLAG_NORMAL},
+    {"fast", AUDIO_FLAG_VOIP_FAST},    {"2", AUDIO_FLAG_VOIP_FAST},
+    {"mmap", AUDIO_FLAG_MMAP},         {"1", AUDIO_FLAG_MMAP},
+    {"direct", AUDIO_FLAG_DIRECT},     {"3", AUDIO_FLAG_DIRECT},
 };
 
 // ----- ID parsing -----
