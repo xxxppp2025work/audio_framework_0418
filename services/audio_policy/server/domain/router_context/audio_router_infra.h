@@ -122,7 +122,6 @@ private:
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     void AdjustInputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
     void AdjustOutputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
-    bool HasAppSelectOutputDevice(int32_t uid);
     int64_t GetCurrentTimeMs() const;
 
     void WriteExcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
