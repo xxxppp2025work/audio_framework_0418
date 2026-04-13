@@ -167,14 +167,14 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_AdjustOutputPriori
     TestSize.Level1)
 {
     auto &routerInfra = AudioRouterInfra::GetInstance();
-    int32_t uid = 123;
+    int32_t uid = TEST_APP_UID_10001;
     routerInfra.AdjustOutputPriority(uid, false, true, true);
     routerInfra.AdjustOutputPriority(uid, true, true, true);
     routerInfra.AdjustOutputPriority(uid, true, false, true);
     routerInfra.AdjustOutputPriority(uid, false, true, false);
     routerInfra.AdjustOutputPriority(uid, true, true, false);
     routerInfra.AdjustOutputPriority(uid, true, false, false);
-    EXPECT_EQ(uid, 123);
+    EXPECT_EQ(uid, TEST_APP_UID_10001);
 }
 }
 }
