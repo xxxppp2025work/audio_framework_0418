@@ -22,9 +22,11 @@ config("audio_debug_manager_unit_test_config") {
   visibility = [ ":*" ]
   include_dirs = [
     "../../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
     "../../../../interfaces/inner_api/native/audiorenderer/include",
     "../../../../interfaces/inner_api/native/audiocapturer/include",
     "../../../../interfaces/inner_api/native/audioloopback/include",
+    "../../audiodefinitions/include",
   ]
 }
 
@@ -59,7 +61,10 @@ ohos_unittest("audio_debug_manager_unit_test") {
     "unittest/src/audio_loopback_debug_unit_test.cpp",
   ]
 
-  deps = [ "../:audio_debug_manager" ]
+  deps = [
+    "../:audio_debug_manager",
+    "../../audiodefinitions:audio_definitions",
+  ]
 
   external_deps = [
     "googletest:gtest",

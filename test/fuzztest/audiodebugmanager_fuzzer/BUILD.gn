@@ -22,6 +22,7 @@ audio_debug_fuzzer_include_dirs = [
   "../../../interfaces/inner_api/native/audiocapturer/include",
   "../../../interfaces/inner_api/native/audioloopback/include",
   "../../../frameworks/native/common/include",
+  "../../../frameworks/native/audiodefinitions/include",
 ]
 
 audio_debug_fuzzer_cflags = [
@@ -33,6 +34,7 @@ audio_debug_fuzzer_cflags = [
 
 audio_debug_fuzzer_deps = [
   "../../../frameworks/native/audio_debug_manager:audio_debug_manager",
+  "../../../frameworks/native/audiodefinitions:audio_definitions",
 ]
 
 audio_debug_fuzzer_external_deps = [
