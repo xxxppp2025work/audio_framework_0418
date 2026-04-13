@@ -129,6 +129,7 @@ void AudioRouterFollowStrategy::SetMediaInputDevice(int32_t uid, uint32_t stream
 std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetMediaOutputDevice(int32_t uid,
     uint32_t streamId)
 {
+    AudioRouterInfra::GetInstance().Lock();
     auto &routerInfra = AudioRouterInfra::GetInstance();
     int32_t appUid = routerInfra.GetHighestOutputPriorityApp();
     AUDIO_DEBUG_LOG("highestOutputPriorityAppUid: %{public}d", appUid);

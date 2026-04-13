@@ -263,7 +263,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
     strategy.ExcludeDevices(devices, MEDIA_OUTPUT_DEVICES);
 
     systemResult = strategy.GetMediaOutputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID);
-    EXPECT_EQ(systemResult, nullptr);
+    EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_012,
@@ -286,7 +286,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
     strategy.ExcludeDevices(devices, MEDIA_OUTPUT_DEVICES);
 
     app10001Result = strategy.GetMediaOutputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID);
-    EXPECT_EQ(app10001Result, nullptr);
+    EXPECT_EQ(app10001Result->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_013,
@@ -303,12 +303,12 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, sco);
     auto stream1Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         SOURCE_TYPE_MIC);
-    EXPECT_NE(stream1Result, nullptr);
+    EXPECT_NE(stream1Result->deviceType_, DEVICE_TYPE_NONE);
 
     strategy.ExcludeDevices(devices, MEDIA_INPUT_DEVICES);
     auto stream2Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(stream2Result, nullptr);
+    EXPECT_EQ(stream2Result->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_014,

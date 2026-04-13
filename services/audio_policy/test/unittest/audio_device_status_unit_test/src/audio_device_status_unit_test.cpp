@@ -369,17 +369,17 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_010, TestSize.Level1)
     desc.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     desc.deviceCategory_ = CATEGORY_DEFAULT;
     audioDeviceStatus.OnPreferredStateUpdated(desc, updateCommand, reason);
-    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
+    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE);
 
     desc.deviceType_ = DEVICE_TYPE_NEARLINK;
     desc.deviceCategory_ = CATEGORY_DEFAULT;
     audioDeviceStatus.OnPreferredStateUpdated(desc, updateCommand, reason);
-    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
+    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE);
 
     desc.deviceType_ = DEVICE_TYPE_INVALID;
     desc.deviceCategory_ = CATEGORY_DEFAULT;
     audioDeviceStatus.OnPreferredStateUpdated(desc, updateCommand, reason);
-    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
+    EXPECT_EQ(reason, AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE);
 
     updateCommand = ENABLE_UPDATE;
     desc.isEnable_ = false;

@@ -17,6 +17,7 @@
 #include "audio_system_manager.h"
 #include "standard_client_tracker_proxy.h"
 #include "audio_spatialization_service.h"
+#include "app_state_listener.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
 #include "audio_zone_service.h"

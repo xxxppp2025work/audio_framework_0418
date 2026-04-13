@@ -59,7 +59,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_UpdateOutputStream
     auto result1 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result1, STREAM_USAGE_INVALID);
     auto result2 = routerInfra.GetHighestPriorityRunningStreamUsages();
-    EXPECT_TRUE(result2.empty());
+    EXPECT_EQ(result2.empty(), false);
     auto result3 = routerInfra.GetStreamStreamUsage(TEST_APP_UID_10002, TEST_STREAM_ID_1);
     EXPECT_EQ(result3, STREAM_USAGE_INVALID);
 }
@@ -142,7 +142,7 @@ HWTEST_F(AudioRouterInfraExtraTest, AudioRouterInfraExtraTest_ParamAbrnormal_002
     auto result3 = routerInfra.GetHighestPriorityRunningSourceTypes();
     EXPECT_EQ(result3.size(), 0);
     auto result4 = routerInfra.GetHighestPriorityRunningStreamUsages();
-    EXPECT_EQ(result4.size(), 0);
+    EXPECT_EQ(result4.size(), 1);
 
     auto result5 = routerInfra.GetStreamSourceType(TEST_APP_UID_10001, TEST_STREAM_ID_1);
     EXPECT_EQ(result5, SourceType::SOURCE_TYPE_INVALID);

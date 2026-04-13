@@ -271,7 +271,7 @@ int32_t AudioSelectInterfaceService::SelectOutputDeviceForFastInner(sptr<AudioRe
         CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
     coreService->FetchOutputDeviceAndRoute("SelectOutputDeviceForFastInner",
         AudioStreamDeviceChangeReason::OVERRODE);
-    return true;
+    return SUCCESS;
 }
 
 int32_t AudioSelectInterfaceService::SetRenderDeviceForUsage(StreamUsage streamUsage,

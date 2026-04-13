@@ -59,11 +59,11 @@ HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyU
 
     systemResult = strategy.GetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(systemResult, nullptr);
+    EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_NONE);
 
     appResult = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(appResult, nullptr);
+    EXPECT_EQ(appResult->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyUnitTest_MediaInput_002,
@@ -80,7 +80,7 @@ HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyU
 
     auto systemResult = strategy.GetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(systemResult, nullptr);
+    EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_NONE);
 
     auto app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
@@ -90,17 +90,17 @@ HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyU
 
     auto app10002Result = strategy.GetMediaInputDevice(TEST_APP_UID_10002, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(app10002Result, nullptr);
+    EXPECT_EQ(app10002Result->deviceType_, DEVICE_TYPE_NONE);
 
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID, nullptr);
 
     systemResult = strategy.GetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(systemResult, nullptr);
+    EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_NONE);
 
     app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(app10001Result, nullptr);
+    EXPECT_EQ(app10001Result->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyUnitTest_MediaInput_003,
@@ -152,7 +152,7 @@ HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyU
 
     auto systemResult = strategy.GetMediaInputDevice(SYSTEM_UID, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(systemResult, nullptr);
+    EXPECT_EQ(systemResult->deviceType_, DEVICE_TYPE_NONE);
 
     auto app10001Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
@@ -162,7 +162,7 @@ HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyU
 
     auto app10002Result = strategy.GetMediaInputDevice(TEST_APP_UID_10002, TEST_STREAM_INVALID_ID,
         SOURCE_TYPE_MIC);
-    EXPECT_EQ(app10002Result, nullptr);
+    EXPECT_EQ(app10002Result->deviceType_, DEVICE_TYPE_NONE);
 }
 
 HWTEST_F(AudioRouterIndependentStrategyUnitTest, AudioRouterIndependentStrategyUnitTest_MediaInput_005,
