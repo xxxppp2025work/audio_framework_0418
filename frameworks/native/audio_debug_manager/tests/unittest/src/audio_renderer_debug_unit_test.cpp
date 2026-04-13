@@ -18,6 +18,7 @@
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"
 #include "audio_debug_callback.h"
+#include "audio_errors.h"
 
 using namespace testing::ext;
 

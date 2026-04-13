@@ -43,7 +43,7 @@ public:
     int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) override
     {
         debugInfo.sessionId = 1;
-        debugInfo.status = LOOPBACK_STATE_RUNNING;
+        debugInfo.status = LOOPBACK_AVAILABLE_RUNNING;
         debugInfo.mode = LOOPBACK_HARDWARE;
         debugInfo.outputDeviceType = DEVICE_TYPE_SPEAKER;
         debugInfo.inputDeviceType = DEVICE_TYPE_MIC;

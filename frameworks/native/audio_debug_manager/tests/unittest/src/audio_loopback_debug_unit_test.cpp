@@ -18,6 +18,7 @@
 #include "audio_debug_manager.h"
 #include "audio_debug_info.h"
 #include "audio_debug_callback.h"
+#include "audio_errors.h"
 
 using namespace testing::ext;
 
@@ -265,7 +266,7 @@ HWTEST_F(AudioLoopbackDebugUnitTest, AudioLoopbackDebugUnitTest_014, TestSize.Le
     info.inputDeviceType = DEVICE_TYPE_MIC;
 
     EXPECT_EQ(info.sessionId, 42u);
-    EXPECT_EQ(info.status, LOOPBACK_STATE_RUNNING);
+    EXPECT_EQ(info.status, LOOPBACK_AVAILABLE_RUNNING);
     EXPECT_EQ(info.mode, LOOPBACK_SOFTWARE);
     EXPECT_EQ(info.outputDeviceType, DEVICE_TYPE_BLUETOOTH_A2DP);
     EXPECT_EQ(info.inputDeviceType, DEVICE_TYPE_MIC);

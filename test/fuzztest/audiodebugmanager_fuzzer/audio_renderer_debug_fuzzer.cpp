@@ -27,7 +27,6 @@ namespace AudioStandard {
 namespace {
 
 constexpr int32_t FUZZ_DEFAULT_SAMPLING_RATE = 48000;
-constexpr int32_t FUZZ_DEFAULT_BUFFER_SIZE = 4096;
 constexpr int32_t FUZZ_FD_INVALID = -1;
 constexpr uint8_t FUZZ_MODE_REGISTER_NULL = 0;
 constexpr uint8_t FUZZ_MODE_REGISTER_VALID = 1;
