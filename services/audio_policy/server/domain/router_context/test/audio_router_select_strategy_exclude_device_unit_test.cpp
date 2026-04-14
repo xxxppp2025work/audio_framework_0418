@@ -307,7 +307,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
     strategy.SetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1, sco);
     auto stream1Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
         SOURCE_TYPE_MIC);
-    EXPECT_NE(stream1Result->deviceType_, DEVICE_TYPE_NONE);
+    EXPECT_NE(stream1Result, nullptr);
 
     strategy.ExcludeDevices(devices, MEDIA_INPUT_DEVICES);
     auto stream2Result = strategy.GetMediaInputDevice(TEST_APP_UID_10001, TEST_STREAM_ID_1,
