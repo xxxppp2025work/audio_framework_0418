@@ -527,10 +527,11 @@ bool AudioPolicyServerHandler::SendCapturerInfoEvent(
 }
 
 bool AudioPolicyServerHandler::SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
-    const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason)
+    const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason,
+    const AudioDeviceDescriptor &preOutputDeviceInfo)
 {
     std::shared_ptr<RendererDeviceChangeEvent> eventContextObj = std::make_shared<RendererDeviceChangeEvent>(
-        clientPid, sessionId, outputDeviceInfo, reason);
+        clientPid, sessionId, outputDeviceInfo, reason, preOutputDeviceInfo);
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
 
     lock_guard<mutex> runnerlock(runnerMutex_);
@@ -951,13 +952,18 @@ bool AudioPolicyServerHandler::IsForceGetZoneDevice(int32_t uid)
 void AudioPolicyServerHandler::ValidatePreferredOutputDeviceCallback(int32_t clientPid,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
 {
-    if (IsForceGetZoneDevice(pidUidMap_[clientPid])) {
-        int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
-        if (zoneId > 0) {
-            deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
-                STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
-        }
+    int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
+    if (IsForceGetZoneDevice(pidUidMap_[clientPid]) && zoneId > 0) {
+        deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
+            STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
+        return;
     }
+    zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(pidUidMap_[clientPid]);
+    CHECK_AND_RETURN(zoneId != 0);
+    auto tmpDeviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
+        STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
+    CHECK_AND_RETURN(!tmpDeviceDescs.empty());
+    deviceDescs = tmpDeviceDescs;
 }
 
 bool AudioPolicyServerHandler::IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent)
@@ -1590,7 +1596,7 @@ void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk:
     CHECK_AND_RETURN_LOG(event != nullptr, "event get nullptr");
     std::shared_ptr<RendererDeviceChangeEvent> eventContextObj = event->GetSharedObject<RendererDeviceChangeEvent>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
-    const auto &[pid, sessionId, outputDeviceInfo, reason] = *eventContextObj;
+    const auto &[pid, sessionId, outputDeviceInfo, reason, preOutputDeviceInfo] = *eventContextObj;
     bool cbFlag = false;
     Trace trace("AudioPolicyServerHandler::HandleRendererDeviceChangeEvent pid:" + std::to_string(pid));
     std::lock_guard<std::mutex> lock(handleMapMutex_);
@@ -1607,7 +1613,7 @@ void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk:
         clientCallbacksMap_[pid].count(CALLBACK_DEVICE_CHANGE_WITH_INFO) > 0 &&
         clientCallbacksMap_[pid][CALLBACK_DEVICE_CHANGE_WITH_INFO]) {
         cbFlag = true;
-        capturerStateChangeCb->OnRendererDeviceChange(sessionId, outputDeviceInfo, reason);
+        capturerStateChangeCb->OnRendererDeviceChange(sessionId, outputDeviceInfo, reason, preOutputDeviceInfo);
     }
     AUDIO_INFO_LOG("deviceType:%{public}d pid:%{public}d cbFlag:%{public}d", outputDeviceInfo.deviceType_, pid, cbFlag);
 }

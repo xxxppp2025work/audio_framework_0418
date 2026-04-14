@@ -28,6 +28,7 @@
 #include "audio_policy_proxy.h"
 #include "audio_server_death_recipient.h"
 #include "audio_spatialization_state_change_listener.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -1768,6 +1769,19 @@ vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAvailableMicrophones()
     vector<sptr<MicrophoneDescriptor>> retMicList;
     gsp->GetAvailableMicrophones(retMicList);
     return retMicList;
+}
+
+int32_t AudioPolicyManager::GetAudioDebugInfo(uint32_t sessionId, AudioDebugInfo &audioDebugInfo)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    std::shared_ptr<AudioDebugInfo> audioDebugInfoPtr = nullptr;
+    int32_t ret = gsp->GetAudioDebugInfo(sessionId, audioDebugInfoPtr);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioDebugInfo failed, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(audioDebugInfoPtr != nullptr, ERR_OPERATION_FAILED,
+        "GetAudioDebugInfo failed: audioDebugInfo is nullptr");
+    audioDebugInfo = *audioDebugInfoPtr;
+    return SUCCESS;
 }
 
 int32_t AudioPolicyManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
@@ -3594,6 +3608,14 @@ int32_t AudioPolicyManager::UpdateSafeVolumeByStrMode()
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
 
     return gsp->UpdateSafeVolumeByStrMode();
+}
+
+int32_t AudioPolicyManager::RecordBootAnimationClientStateTime(const BootAnimationInfo &info)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    return gsp->RecordBootAnimationClientStateTime(info);
 }
 
 int32_t AudioPolicyManager::RegisterCollaborationEnabledForCurrentDeviceEventListener(

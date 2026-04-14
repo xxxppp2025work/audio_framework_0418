@@ -58,6 +58,7 @@
 #include "audio_usb_manager.h"
 #endif
 #include "audio_pipe_selector.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -436,6 +437,8 @@ public:
 
     int32_t GetAvailableMicrophones(std::vector<sptr<MicrophoneDescriptor>> &retMicList) override;
 
+    int32_t GetAudioDebugInfo(uint32_t sessionId, std::shared_ptr<AudioDebugInfo> &audioDebugInfo) override;
+
     int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
         const int32_t volume = 0) override;
 
@@ -743,6 +746,12 @@ public:
     void AudioSessionInfoDump(std::string &dumpString);
     void AudioPipeManagerDump(std::string &dumpString);
     void SelectDeviceDump(std::string &dumpString);
+    void AudioPolicyBootDump(std::string &dumpString);
+    void RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime);
+    void RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime);
+    int32_t RecordBootAnimationClientStateTime(const BootAnimationInfo &info) override;
+    void RegisterPermStateChangeCallback();
+    void GetScreenStates();
 
     // for hibernate callback
     void CheckHibernateState(bool hibernate);
@@ -837,6 +846,7 @@ private:
     int32_t SetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t volumePercentage);
     int32_t GetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t &volumePercentage);
     int32_t SetSystemAppVolumeMutedForUidInternal(int32_t appUid, bool muted);
+    bool IsEnhancedRoutingAvailableForSelectMode(int32_t audioDeviceSelectMode);
 
     // Permission and privacy
     bool VerifyPermission(const std::string &permissionName, uint32_t tokenId = 0, bool isRecording = false);
@@ -898,9 +908,6 @@ private:
     void AddSystemAbilityListenerAfterAudioServerStart();
     void HandleAudioServerRelatedSystemAbility(int32_t systemAbilityId, const std::string &deviceId);
 
-    // for updating default device selection state when game audio stream is muted
-    void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
-    void UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID);
     void ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFocus);
     AudioStreamType GetCurrentStreamInFocus(int32_t zoneId = 0);
     int32_t GetSystemVolumeDegreeInternal(AudioStreamType streamType, int32_t zoneId = 0);
@@ -908,12 +915,12 @@ private:
         bool isUpdatedAudioStrategy);
     int32_t UpdateAudioSceneAfterDeactivateInterrupt(int32_t zoneId, const AudioInterrupt &audioInterrupt);
     int32_t UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
-        const AudioSessionStrategy &strategy, const bool isStandalone);
+        const AudioSessionStrategy &strategy, const bool isStandalone, int32_t callerUid);
     bool IsScreenOnAdjustVolume();
     bool ShouldNotifyForLegacyVolume(int32_t volumeLevel);
+    int32_t VerifyUidAndPid(const int32_t uid, const int32_t pid);
 
     AudioEffectService &audioEffectService_;
-    AudioAffinityManager &audioAffinityManager_;
     AudioStateManager &audioStateManager_;
     AudioToneManager &audioToneManager_;
     AudioMicrophoneDescriptor &audioMicrophoneDescriptor_;

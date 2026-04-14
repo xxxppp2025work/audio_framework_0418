@@ -73,6 +73,7 @@ public:
     AudioLoopbackReverbPreset GetReverbPreset() override;
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) override;
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
+    int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) const override;
 
     std::vector<AudioDevicePair> GetSupportedDevicePairs() override;
                                 
@@ -80,7 +81,6 @@ public:
 
     static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:
-
     class RendererCallbackImpl : public AudioRendererCallback,
                                  public AudioRendererOutputDeviceChangeCallback,
                                  public AudioRendererFastStatusChangeCallback {

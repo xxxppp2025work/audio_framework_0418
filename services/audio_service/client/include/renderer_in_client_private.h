@@ -98,6 +98,7 @@ public:
     int32_t SetSpeed(float speed) override;
     int32_t SetPitch(float pitch) override;
     float GetSpeed() override;
+    int32_t GetAudioDebugInfo(AudioDebugInfo &debugInfo) override;
 
     // callback mode api
     int32_t SetRenderMode(AudioRenderMode renderMode) override;
@@ -340,6 +341,8 @@ private:
 
     int32_t CallStartWhenInStandby();
 
+    int32_t Standby();
+
     void NotifyStopWaiting();
 
     void UpdateStopState();
@@ -431,7 +434,7 @@ private:
     bool silentModeAndMixWithOthers_ = false;
 
     float loudnessGain_ = 0.0f;
-    
+
     bool flushAfterStop_ = false;
 
     uint64_t clientWrittenBytes_ = 0;
