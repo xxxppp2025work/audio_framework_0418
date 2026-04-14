@@ -25,6 +25,7 @@
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
 #include "hpae_pcm_dumper.h"
+#include "linear_pos_time_model.h"
 #include "manager/hdi_adapter_manager.h"
 #include "oh_audio_buffer.h"
 #include "source/i_audio_capture_source.h"
@@ -66,12 +67,22 @@ public:
         uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid = INVALID_UID, bool mute = false);
 
 private:
+    static constexpr int64_t ONE_MILLISECOND_DURATION_NS = 1000000;
+    static constexpr int64_t RELATIVE_SLEEP_TIME_NS = 5000000;
+    static constexpr int64_t MAX_WAKEUP_TIME_NS = 2000000000;
+    static constexpr int64_t RECORD_DELAY_TIME_NS = 4000000;
+    static constexpr int64_t RECORD_VOIP_DELAY_TIME_NS = 20000000;
+
     int32_t GetCapturerSourceAdapter(
         const std::string &deviceClass, const SourceType &sourceType, const std::string &info);
     int32_t PrepareDeviceBuffer();
     int32_t GetAdapterBufferInfo();
     void ResetReadPosition();
     bool GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime);
+    bool PrepareNextLoop(int64_t &wakeUpTime);
+    int64_t GetPredictNextWriteTime(uint64_t posInFrame);
+    void CheckWakeUpTime(int64_t &wakeUpTime);
+    bool IsVoipFast() const;
     bool TryReadOneSpan(uint64_t handlePos);
     AudioStreamInfo GetDfxStreamInfo() const;
     void InitDumpFile();
@@ -93,6 +104,8 @@ private:
     uint32_t srcSpanSizeInframe_ = 0;
     uint32_t srcByteSizePerFrame_ = 0;
     uint32_t syncInfoSize_ = 0;
+    LinearPosTimeModel writeTimeModel_;
+    int64_t spanDuration_ = 0;
     uint64_t curReadPos_ = 0;
     bool needReSyncPosition_ = true;
 
