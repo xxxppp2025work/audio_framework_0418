@@ -165,7 +165,15 @@ void *BluetoothDeviceManager::CreateRender(const std::string &adapterName, void 
     bluetoothDeviceDesc->portId = GetPortId(adapterName, PORT_OUT);
 
     struct AudioRender *render = nullptr;
-    int32_t ret = wrapper->adapter_->CreateRender(wrapper->adapter_, bluetoothDeviceDesc, bluetoothParam, &render);
+    int32_t ret = SUCCESS;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
+        ret = wrapper->adapter_->CreateRender(wrapper->adapter_, bluetoothDeviceDesc, bluetoothParam, &render);
+        if (ret == SUCCESS && render != nullptr) {
+            hdiRenderId = GetHdiRenderId(adapterName);
+            wrapper->renders_[hdiRenderId] = render;
+        }
+    }
     if (ret != SUCCESS || render == nullptr) {
         AUDIO_ERR_LOG("create render fail");
         HdiMonitor::ReportHdiException(HdiType::A2DP, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
@@ -174,10 +182,6 @@ void *BluetoothDeviceManager::CreateRender(const std::string &adapterName, void 
         return nullptr;
     }
     AUDIO_INFO_LOG("create render success, desc: %{public}s", bluetoothDeviceDesc->desc);
-
-    std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
-    hdiRenderId = GetHdiRenderId(adapterName);
-    wrapper->renders_[hdiRenderId] = render;
     return render;
 }
 
@@ -188,8 +192,8 @@ void BluetoothDeviceManager::DestroyRender(const std::string &adapterName, uint3
     std::shared_ptr<BluetoothAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         adapterName.c_str());
-    CHECK_AND_RETURN_LOG(wrapper->renders_.count(hdiRenderId) != 0, "render not exist");
     std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
+    CHECK_AND_RETURN_LOG(wrapper->renders_.count(hdiRenderId) != 0, "render not exist");
     wrapper->adapter_->DestroyRender(wrapper->adapter_, wrapper->renders_[hdiRenderId]);
     wrapper->renders_.erase(hdiRenderId);
     wrapper->freeHdiRenderIdSet_.insert(hdiRenderId);
@@ -209,7 +213,15 @@ void *BluetoothDeviceManager::CreateCapture(const std::string &adapterName, void
     bluetoothDeviceDesc->portId = GetPortId(adapterName, PORT_IN);
 
     struct AudioCapture *capture = nullptr;
-    int32_t ret = wrapper->adapter_->CreateCapture(wrapper->adapter_, bluetoothDeviceDesc, bluetoothParam, &capture);
+    int32_t ret = SUCCESS;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
+        ret = wrapper->adapter_->CreateCapture(wrapper->adapter_, bluetoothDeviceDesc, bluetoothParam, &capture);
+        if (ret == SUCCESS && capture != nullptr) {
+            hdiCaptureId = GetHdiCaptureId(adapterName);
+            wrapper->captures_[hdiCaptureId] = capture;
+        }
+    }
     if (ret != SUCCESS || capture == nullptr) {
         AUDIO_ERR_LOG("create capture fail");
         HdiMonitor::ReportHdiException(HdiType::A2DP, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
@@ -218,10 +230,6 @@ void *BluetoothDeviceManager::CreateCapture(const std::string &adapterName, void
         return nullptr;
     }
     AUDIO_INFO_LOG("create capture success, desc: %{public}s", bluetoothDeviceDesc->desc);
-
-    std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
-    hdiCaptureId = GetHdiCaptureId(adapterName);
-    wrapper->captures_[hdiCaptureId] = capture;
     return capture;
 }
 
@@ -232,8 +240,8 @@ void BluetoothDeviceManager::DestroyCapture(const std::string &adapterName, uint
     std::shared_ptr<BluetoothAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         adapterName.c_str());
-    CHECK_AND_RETURN_LOG(wrapper->captures_.count(hdiCaptureId) != 0, "capture not exist");
     std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
+    CHECK_AND_RETURN_LOG(wrapper->captures_.count(hdiCaptureId) != 0, "capture not exist");
     wrapper->adapter_->DestroyCapture(wrapper->adapter_, wrapper->captures_[hdiCaptureId]);
     wrapper->captures_.erase(hdiCaptureId);
     wrapper->freeHdiCaptureIdSet_.insert(hdiCaptureId);

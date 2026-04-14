@@ -343,7 +343,14 @@ void *RemoteDeviceManager::CreateRender(const std::string &adapterName, void *pa
     remoteDeviceDesc.portId = GetPortId(PORT_OUT);
 
     sptr<IAudioRender> render = nullptr;
-    int32_t ret = wrapper->adapter_->CreateRender(remoteDeviceDesc, remoteParam, render, hdiRenderId);
+    int32_t ret = SUCCESS;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
+        ret = wrapper->adapter_->CreateRender(remoteDeviceDesc, remoteParam, render, hdiRenderId);
+        if (ret == SUCCESS && render != nullptr) {
+            wrapper->hdiRenderIds_.insert(hdiRenderId);
+        }
+    }
     if (ret != SUCCESS || render == nullptr) {
         AUDIO_ERR_LOG("create render fail");
         wrapper->isValid_ = false;
@@ -355,9 +362,6 @@ void *RemoteDeviceManager::CreateRender(const std::string &adapterName, void *pa
     render.ForceSetRefPtr(nullptr);
     AUDIO_INFO_LOG("create render success, hdiRenderId: %{public}u, desc: %{public}s", hdiRenderId,
         remoteDeviceDesc.desc.c_str());
-
-    std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
-    wrapper->hdiRenderIds_.insert(hdiRenderId);
     return rawRender;
 }
 
@@ -368,18 +372,24 @@ void RemoteDeviceManager::DestroyRender(const std::string &adapterName, uint32_t
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         GetEncryptStr(adapterName).c_str());
-    if (wrapper->hdiRenderIds_.count(hdiRenderId) == 0) {
-        AUDIO_ERR_LOG("render not exist");
-        if (!wrapper->isValid_) {
-            UnloadAdapter(adapterName);
+    bool needUnload = false;
+    bool hasDestroyed = false;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
+        if (wrapper->hdiRenderIds_.count(hdiRenderId) == 0) {
+            AUDIO_ERR_LOG("render not exist");
+            needUnload = !wrapper->isValid_;
+        } else {
+            wrapper->adapter_->DestroyRender(hdiRenderId);
+            wrapper->hdiRenderIds_.erase(hdiRenderId);
+            hasDestroyed = true;
         }
+    }
+    if (needUnload) {
+        UnloadAdapter(adapterName);
         return;
     }
-    wrapper->adapter_->DestroyRender(hdiRenderId);
-
-    std::unique_lock<std::mutex> lock(wrapper->renderMtx_);
-    wrapper->hdiRenderIds_.erase(hdiRenderId);
-    lock.unlock();
+    CHECK_AND_RETURN_LOG(hasDestroyed, "render not exist");
     UnloadAdapter(adapterName);
 }
 
@@ -397,7 +407,16 @@ void *RemoteDeviceManager::CreateCapture(const std::string &adapterName, void *p
     remoteDeviceDesc.portId = GetPortId(PORT_IN);
 
     sptr<IAudioCapture> capture = nullptr;
-    int32_t ret = wrapper->adapter_->CreateCapture(remoteDeviceDesc, remoteParam, capture, hdiCaptureId);
+    int32_t ret = SUCCESS;
+    {
+        std::scoped_lock lock(wrapper->adapterMtx_, wrapper->captureMtx_);
+        CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, nullptr, "adapter %{public}s is nullptr",
+            GetEncryptStr(adapterName).c_str());
+        ret = wrapper->adapter_->CreateCapture(remoteDeviceDesc, remoteParam, capture, hdiCaptureId);
+        if (ret == SUCCESS && capture != nullptr) {
+            wrapper->hdiCaptureIds_.insert(hdiCaptureId);
+        }
+    }
     if (ret != SUCCESS || capture == nullptr) {
         AUDIO_ERR_LOG("create capture fail");
         wrapper->isValid_ = false;
@@ -409,9 +428,6 @@ void *RemoteDeviceManager::CreateCapture(const std::string &adapterName, void *p
     capture.ForceSetRefPtr(nullptr);
     AUDIO_INFO_LOG("create capture success, hdiCaptureId: %{public}u, desc: %{public}s", hdiCaptureId,
         remoteDeviceDesc.desc.c_str());
-
-    std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
-    wrapper->hdiCaptureIds_.insert(hdiCaptureId);
     return rawCapture;
 }
 
@@ -422,18 +438,26 @@ void RemoteDeviceManager::DestroyCapture(const std::string &adapterName, uint32_
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         GetEncryptStr(adapterName).c_str());
-    if (wrapper->hdiCaptureIds_.count(hdiCaptureId) == 0) {
-        AUDIO_ERR_LOG("capture not exist");
-        if (!wrapper->isValid_) {
-            UnloadAdapter(adapterName);
+    bool needUnload = false;
+    bool hasDestroyed = false;
+    {
+        std::scoped_lock lock(wrapper->adapterMtx_, wrapper->captureMtx_);
+        CHECK_AND_RETURN_LOG(wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
+            GetEncryptStr(adapterName).c_str());
+        if (wrapper->hdiCaptureIds_.count(hdiCaptureId) == 0) {
+            AUDIO_ERR_LOG("capture not exist");
+            needUnload = !wrapper->isValid_;
+        } else {
+            wrapper->adapter_->DestroyCapture(hdiCaptureId);
+            wrapper->hdiCaptureIds_.erase(hdiCaptureId);
+            hasDestroyed = true;
         }
+    }
+    if (needUnload) {
+        UnloadAdapter(adapterName);
         return;
     }
-    wrapper->adapter_->DestroyCapture(hdiCaptureId);
-
-    std::unique_lock<std::mutex> lock(wrapper->captureMtx_);
-    wrapper->hdiCaptureIds_.erase(hdiCaptureId);
-    lock.unlock();
+    CHECK_AND_RETURN_LOG(hasDestroyed, "capture not exist");
     UnloadAdapter(adapterName);
 }
 
