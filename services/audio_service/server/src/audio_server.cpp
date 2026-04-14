@@ -891,17 +891,21 @@ void AudioServer::HapReportWakeupEvent(const std::string &key,
         std::string resultStr = json["result"].get<std::string>();
         std::string errCodeStr = json["errCode"].get<std::string>();
 
-        int32_t stage = 0;
-        int32_t result = 0;
-        int32_t errCode = 0;
-        CHECK_AND_BREAK_LOG(sscanf_s(stageStr.c_str(), "%i", &stage) == 1, "parse stage failed");
-        CHECK_AND_BREAK_LOG(sscanf_s(resultStr.c_str(), "%i", &result) == 1, "parse result failed");
-        CHECK_AND_BREAK_LOG(sscanf_s(errCodeStr.c_str(), "%i", &errCode) == 1, "parse errCode failed");
+        int64_t stageVal = 0;
+        int64_t resultVal = 0;
+        int64_t errCodeVal = 0;
+        CHECK_AND_BREAK_LOG(sscanf_s(stageStr.c_str(), "%lli", &stageVal) == 1, "parse stage failed");
+        CHECK_AND_BREAK_LOG(sscanf_s(resultStr.c_str(), "%lli", &resultVal) == 1, "parse result failed");
+        CHECK_AND_BREAK_LOG(sscanf_s(errCodeStr.c_str(), "%lli", &errCodeVal) == 1, "parse errCode failed");
+
+        CHECK_AND_BREAK_LOG(stageVal >= INT32_MIN && stageVal <= INT32_MAX, "stage overflow");
+        CHECK_AND_BREAK_LOG(resultVal >= INT32_MIN && resultVal <= INT32_MAX, "result overflow");
+        CHECK_AND_BREAK_LOG(errCodeVal >= INT32_MIN && errCodeVal <= INT32_MAX, "errCode overflow");
 
         AudioWakeupTrackInfo audioWakeupTrackInfo;
-        audioWakeupTrackInfo.stage = static_cast<AudioWakeupStageCode>(stage);
-        audioWakeupTrackInfo.result = static_cast<AudioWakeupResult>(result);
-        audioWakeupTrackInfo.errCode = static_cast<AudioWakeupErrorCode>(errCode);
+        audioWakeupTrackInfo.stage = static_cast<AudioWakeupStageCode>(static_cast<int32_t>(stageVal));
+        audioWakeupTrackInfo.result = static_cast<AudioWakeupResult>(static_cast<int32_t>(resultVal));
+        audioWakeupTrackInfo.errCode = static_cast<AudioWakeupErrorCode>(static_cast<int32_t>(errCodeVal));
         AUDIO_INFO_LOG("stage=%{public}d, result=%{public}d, errCode=%{public}d",
             audioWakeupTrackInfo.stage, audioWakeupTrackInfo.result, audioWakeupTrackInfo.errCode);
         ReportWakeupEvent(audioWakeupTrackInfo);
