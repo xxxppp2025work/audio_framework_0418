@@ -894,9 +894,9 @@ void AudioServer::HapReportWakeupEvent(const std::string &key,
         int32_t stage = 0;
         int32_t result = 0;
         int32_t errCode = 0;
-        CHECK_AND_BREAK_LOG(sscanf(stageStr.c_str(), "%i", &stage) == 1, "parse stage failed");
-        CHECK_AND_BREAK_LOG(sscanf(resultStr.c_str(), "%i", &result) == 1, "parse result failed");
-        CHECK_AND_BREAK_LOG(sscanf(errCodeStr.c_str(), "%i", &errCode) == 1, "parse errCode failed");
+        CHECK_AND_BREAK_LOG(sscanf_s(stageStr.c_str(), "%i", &stage) == 1, "parse stage failed");
+        CHECK_AND_BREAK_LOG(sscanf_s(resultStr.c_str(), "%i", &result) == 1, "parse result failed");
+        CHECK_AND_BREAK_LOG(sscanf_s(errCodeStr.c_str(), "%i", &errCode) == 1, "parse errCode failed");
 
         AudioWakeupTrackInfo audioWakeupTrackInfo;
         audioWakeupTrackInfo.stage = static_cast<AudioWakeupStageCode>(stage);
