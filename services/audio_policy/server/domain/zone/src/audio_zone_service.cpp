@@ -28,6 +28,7 @@
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
 #include "audio_volume_manager.h"
+#include "audio_utils.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -56,6 +57,7 @@ void AudioZoneService::DeInit()
     std::lock_guard<std::mutex> lock(zoneMutex_);
     zoneMaps_.clear();
     zoneReportClientList_.clear();
+    mainZoneContext_ = {};
     AudioZoneInterruptReporter::DisableAllInterruptReport();
     zoneClientManager_ = nullptr;
     interruptService_ = nullptr;
@@ -85,6 +87,28 @@ int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZo
     tmp->CreateAudioInterruptZone(zoneId, context);
     AUDIO_INFO_LOG("create zone id %{public}d, name %{public}s", zoneId, name.c_str());
     return zoneId;
+}
+
+int32_t AudioZoneService::GetAudioZoneForApp(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds)
+{
+    retUserIds.clear();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsSystemApp(), ERR_PERMISSION_DENIED,
+        "system service is not allowed to query audio zone");
+    retUserIds.reserve(userIds.size());
+
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    for (const auto &userId : userIds) {
+        bool isFound = false;
+        for (const auto &it : zoneMaps_) {
+            CHECK_AND_CONTINUE(it.second != nullptr && it.second->GetUserId() == userId);
+            retUserIds.emplace_back(userId);
+            isFound = true;
+            break;
+        }
+        CHECK_AND_CONTINUE(!isFound);
+        retUserIds.emplace_back(mainZoneContext_.userId_);
+    }
+    return SUCCESS;
 }
 
 void AudioZoneService::ReleaseAudioZone(int32_t zoneId)
@@ -931,9 +955,18 @@ void AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZone
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
+        if (zoneId == DEFAULT_ZONEID) {
+            mainZoneContext_ = context;
+        } else {
+            auto zone = FindZone(zoneId);
+            if (zone != nullptr) {
+                zone->UpdateContext(context);
+            }
+        }
         tmp = interruptService_;
     }
-    CHECK_AND_RETURN_LOG(tmp != nullptr, "interruptService_ tmp is nullptr");
+    CHECK_AND_RETURN_LOG(tmp == nullptr, "interruptService_ tmp is nullptr");
+    CHECK_AND_RETURN(zoneId != DEFAULT_ZONEID);
     tmp->UpdateContextForAudioZone(zoneId, context);
 }
 

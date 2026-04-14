@@ -418,5 +418,57 @@ HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_EnableSystemVolumeProxy_001,
     svc.UnRegisterAudioZoneClient(zonePid);
     svc.ReleaseAudioZone(zoneId);
 }
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: AudioZoneService_GetAudioZoneForApp_001
+ * @tc.desc  : Test GetAudioZoneForApp permission check.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_GetAudioZoneForApp_001, TestSize.Level1)
+{
+    ClearZone();
+    AudioZoneContext mainContext;
+    mainContext.userId_ = 100;
+    AudioZoneService::GetInstance().UpdateContextForAudioZone(DEFAULT_ZONEID, mainContext);
+
+    AudioZoneContext zoneContext;
+    zoneContext.userId_ = 101;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("QueryZone", zoneContext, 0);
+    ASSERT_GT(zoneId, 0);
+
+    std::vector<int32_t> userIds = {101, 102, 101};
+    std::vector<int32_t> retUserIds;
+    // Permission check is now mandatory, this call will fail without proper permission
+    int32_t ret = AudioZoneService::GetInstance().GetAudioZoneForApp(userIds, retUserIds);
+    EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
+
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+}
+
+/**
+ * @tc.name  : Test AudioZoneServiceUnitTest.
+ * @tc.number: AudioZoneService_GetAudioZoneForApp_002
+ * @tc.desc  : Test same userId is allowed in different zones.
+ */
+HWTEST_F(AudioZoneServiceUnitTest, AudioZoneService_GetAudioZoneForApp_002, TestSize.Level1)
+{
+    ClearZone();
+    AudioZoneContext context1;
+    context1.userId_ = 201;
+    int32_t zoneId = AudioZoneService::GetInstance().CreateAudioZone("ZoneOne", context1, 0);
+    ASSERT_GT(zoneId, 0);
+
+    AudioZoneContext context2;
+    context2.userId_ = 201;
+    int32_t zoneId2 = AudioZoneService::GetInstance().CreateAudioZone("ZoneTwo", context2, 0);
+    ASSERT_GT(zoneId2, 0);
+
+    AudioZoneContext mainContext;
+    mainContext.userId_ = 201;
+    AudioZoneService::GetInstance().UpdateContextForAudioZone(DEFAULT_ZONEID, mainContext);
+
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
+    AudioZoneService::GetInstance().ReleaseAudioZone(zoneId2);
+}
 } // namespace AudioStandard
 } // namespace OHOS
