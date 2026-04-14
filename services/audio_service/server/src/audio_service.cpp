@@ -112,11 +112,15 @@ AudioService *AudioService::GetInstance()
 
 AudioService::AudioService()
 {
+    RegisterServerFaultRecordCallback([this](const ServerFaultRecord &record) {
+        SaveServerFaultRecord(record);
+    });
     AUDIO_INFO_LOG("AudioService()");
 }
 
 AudioService::~AudioService()
 {
+    RegisterServerFaultRecordCallback(nullptr);
     AUDIO_INFO_LOG("~AudioService()");
 }
 
@@ -1661,6 +1665,21 @@ void AudioService::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, 
     uint32_t code)
 {
     AudioVolume::GetInstance()->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
+}
+
+void AudioService::SaveServerFaultRecord(const ServerFaultRecord &record)
+{
+    std::lock_guard<std::mutex> lock(serverFaultRecordMutex_);
+    if (serverFaultRecords_.size() >= MAX_SERVER_FAULT_RECORD_COUNT) {
+        serverFaultRecords_.pop_front();
+    }
+    serverFaultRecords_.push_back(record);
+}
+
+std::vector<ServerFaultRecord> AudioService::GetRecentServerFaultRecords()
+{
+    std::lock_guard<std::mutex> lock(serverFaultRecordMutex_);
+    return std::vector<ServerFaultRecord>(serverFaultRecords_.begin(), serverFaultRecords_.end());
 }
 
 void AudioService::RegisterMuteStateChangeCallback(uint32_t sessionId, const MuteStateChangeCallbck &callback)

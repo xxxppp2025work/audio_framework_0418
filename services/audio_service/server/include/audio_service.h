@@ -17,6 +17,7 @@
 #define AUDIO_SERVICE_H
 
 #include <condition_variable>
+#include <deque>
 #include <sstream>
 #include <set>
 #include <map>
@@ -34,6 +35,7 @@
 #include "audio_device_descriptor.h"
 #include "ipc_stream_in_server.h"
 #include "playback_capturer_filter_listener.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -136,6 +138,8 @@ public:
     RestoreStatus RestoreSession(uint32_t sessionId, RestoreInfo restoreInfo);
     int32_t ForceStopAudioStream(StopAudioType audioType);
     void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime, uint32_t code);
+    void SaveServerFaultRecord(const ServerFaultRecord &record);
+    std::vector<ServerFaultRecord> GetRecentServerFaultRecords();
     void RegisterMuteStateChangeCallback(uint32_t sessionId, const MuteStateChangeCallbck &callback);
     void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -249,6 +253,8 @@ private:
     float audioWorkGroupSystemVolume_ = 0.0f;
 
     std::mutex dualStreamMutex_;
+    std::mutex serverFaultRecordMutex_;
+    std::deque<ServerFaultRecord> serverFaultRecords_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

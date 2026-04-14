@@ -21,6 +21,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_system_manager.h"
+#include "server_fault_reporter.h"
 
 #include "audio_process_proxy.h"
 #include "audio_process_in_client.h"
@@ -240,6 +241,30 @@ HWTEST(AudioServiceUnitTest, FetchDeviceForSplitStream_001, TestSize.Level1)
         AUDIO_MODE_PLAYBACK, config.appInfo.appUid);
     fastAudioStream->FetchDeviceForSplitStream();
     EXPECT_NE(fastAudioStream, nullptr);
+}
+
+/**
+ * @tc.name  : Test recent server fault records are stored in memory.
+ * @tc.type  : FUNC
+ * @tc.number: ServerFaultRecord_001
+ * @tc.desc  : Test AudioService keeps only the latest 10 server fault records.
+ */
+HWTEST(AudioServiceUnitTest, ServerFaultRecord_001, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    ASSERT_NE(audioService, nullptr);
+
+    for (size_t index = 0; index < MAX_SERVER_FAULT_RECORD_COUNT + 2; ++index) {
+        ReportServerFault(AudioFaultCode::ERR_GENERAL, static_cast<int32_t>(index), __FUNCTION__,
+            "record_" + std::to_string(index), "AudioServiceUnitTest");
+    }
+
+    std::vector<ServerFaultRecord> records = audioService->GetRecentServerFaultRecords();
+    ASSERT_EQ(records.size(), MAX_SERVER_FAULT_RECORD_COUNT);
+    EXPECT_EQ(records.front().extraInfo, "record_2");
+    EXPECT_EQ(records.back().extraInfo, "record_11");
+    EXPECT_EQ(records.back().serverScope, "AudioServiceUnitTest");
+    EXPECT_NE(records.back().logInfo.find("record_11"), std::string::npos);
 }
 /**
  * @tc.name  : Test SetCallbacksWhenRestore API
