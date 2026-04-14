@@ -315,10 +315,5 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterFollowStrategy::GetCallDefault
     AudioRouterInfra::GetInstance().Unlock();
     return ConvertSimpleToDevice(simpleDesc);
 }
-
-bool AudioRouterFollowStrategy::HasVaildSelectDevice(AudioSelectDeviceInfo selectInfo)
-{
-    return selectInfo.device_ != nullptr && selectInfo.device_->deviceType_ != DEVICE_TYPE_NONE;
-}
 }
 }
