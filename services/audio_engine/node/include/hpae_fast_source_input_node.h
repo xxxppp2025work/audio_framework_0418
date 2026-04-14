@@ -104,6 +104,7 @@ private:
     bool latencyMeasEnabled_ = false;
     bool signalDetected_ = false;
     std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
+    bool hasLoggedFirstRead_ = false;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

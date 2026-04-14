@@ -171,6 +171,10 @@ int32_t HpaeFastSourceInputNode::CapturerSourceInit(IAudioSourceAttr &attr)
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "PrepareDeviceBuffer failed");
     InitDumpFile();
     InitLatencyMeasurement();
+    AUDIO_INFO_LOG("Fast source DFX init, tag:%{public}s captureId:%{public}u deviceClass:%{public}s "
+        "sampleRate:%{public}u channels:%{public}u format:%{public}u spanFrame:%{public}u spanBytes:%{public}u",
+        logUtilsTag_.c_str(), captureId_, GetDeviceClass().c_str(), audioSourceAttr_.sampleRate, audioSourceAttr_.channel,
+        audioSourceAttr_.format, srcSpanSizeInframe_, srcByteSizePerFrame_ * srcSpanSizeInframe_);
     SetSourceState(STREAM_MANAGER_IDLE);
     return SUCCESS;
 }
@@ -372,10 +376,17 @@ bool HpaeFastSourceInputNode::TryReadOneSpan(uint64_t handlePos)
     BufferDesc readBuf = {};
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_->GetReadbuffer(curReadPos_, readBuf) == SUCCESS, false,
         "GetReadbuffer failed, curReadPos:%{public}" PRIu64, curReadPos_);
+    readBuf.dataLength = readBuf.bufLength;
     CheckRecordSignal(readBuf.buffer, readBuf.bufLength);
     VolumeTools::DfxOperation(readBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
     if (dumpHdi_ != nullptr) {
         dumpHdi_->Dump(reinterpret_cast<int8_t *>(readBuf.buffer), static_cast<int32_t>(readBuf.bufLength));
+    }
+    if (!hasLoggedFirstRead_) {
+        AUDIO_INFO_LOG("Fast source first mmap read, tag:%{public}s captureId:%{public}u readBytes:%{public}zu "
+            "curReadPos:%{public}" PRIu64 " handlePos:%{public}" PRIu64,
+            logUtilsTag_.c_str(), captureId_, readBuf.bufLength, curReadPos_, handlePos);
+        hasLoggedFirstRead_ = true;
     }
     historyData_.insert(historyData_.end(), readBuf.buffer, readBuf.buffer + readBuf.bufLength);
     curReadPos_ += srcSpanSizeInframe_;
