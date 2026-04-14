@@ -41,7 +41,7 @@ public:
     }
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevices(StreamUsage streamUsage,
         int32_t clientUID, std::string caller, const RouterType &bypassType = RouterType::ROUTER_TYPE_NONE,
-        AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC);
+        AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC, const uint32_t streamId = INVALID_STREAM_ID);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchDupDevices(const FetchDeviceInfo &fetchDeviceInfo);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUID,
         const uint32_t sessionID = 0);
@@ -113,11 +113,14 @@ private:
     ~AudioRouterCenter() {}
 
     shared_ptr<AudioDeviceDescriptor> FetchMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-        RouterType &routerType, const std::set<RouterType> &bypassTypeSet);
+        RouterType &routerType, const std::set<RouterType> &bypassTypeSet,
+        const uint32_t streamId = INVALID_STREAM_ID);
     shared_ptr<AudioDeviceDescriptor> FetchMediaRenderDevice(FetchDeviceInfo &info,
-        RouterType &routerType, const RouterType &bypassType = RouterType::ROUTER_TYPE_NONE);
+        RouterType &routerType, const RouterType &bypassType = RouterType::ROUTER_TYPE_NONE,
+        const uint32_t streamId = INVALID_STREAM_ID);
     shared_ptr<AudioDeviceDescriptor> FetchMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
-        std::vector<std::unique_ptr<RouterBase>> &routers, const RouterType routerType);
+        std::vector<std::unique_ptr<RouterBase>> &routers, const RouterType routerType,
+        const uint32_t streamId = INVALID_STREAM_ID);
     shared_ptr<AudioDeviceDescriptor> FetchCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
         RouterType &routerType, const RouterType &bypassType = RouterType::ROUTER_TYPE_NONE,
         const RouterType &bypassWithSco = RouterType::ROUTER_TYPE_NONE);
@@ -141,7 +144,8 @@ private:
         int32_t clientUID, RouterType &routerType, const uint32_t sessionID);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevicesInner(FetchDeviceInfo info,
         RouterType &routerType, const RouterType &bypassType,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+        const uint32_t streamId = INVALID_STREAM_ID);
 
     std::vector<std::unique_ptr<RouterBase>> mediaRenderRouters_;
     std::vector<std::unique_ptr<RouterBase>> callRenderRouters_;
@@ -160,7 +164,8 @@ private:
     void PostProcessOutPutDeviceLog(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
         FetchDeviceInfo &bak, RouterType &routerType, const FetchDeviceInfo &info);
     std::shared_ptr<AudioDeviceDescriptor> MediaFollowRingStrategy(FetchDeviceInfo &info,
-        StreamUsage ringStreamUsage, RouterType &routerType, const RouterType &bypassType);
+        StreamUsage ringStreamUsage, RouterType &routerType, const RouterType &bypassType,
+        const uint32_t streamId = INVALID_STREAM_ID);
     bool IsWirelessPrivacyDevice(shared_ptr<AudioDeviceDescriptor> desc);
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
 };

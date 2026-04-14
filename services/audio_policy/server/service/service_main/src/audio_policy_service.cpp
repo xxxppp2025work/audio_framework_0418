@@ -266,40 +266,23 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPrefe
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPreferredInputDeviceDescInner(
-    AudioCapturerInfo &captureInfo, std::string networkId)
+    AudioCapturerInfo &captureInfo, std::string networkId, const int32_t uid)
 {
-    return audioDeviceCommon_.GetPreferredInputDeviceDescInner(captureInfo, networkId);
+    return audioDeviceCommon_.GetPreferredInputDeviceDescInner(captureInfo, networkId, uid);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetOutputDevice(
     sptr<AudioRendererFilter> audioRendererFilter)
 {
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    if (audioRendererFilter->uid != -1) {
-        shared_ptr<AudioDeviceDescriptor> preferredDesc =
-            audioAffinityManager_.GetRendererDevice(audioRendererFilter->uid);
-        std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*preferredDesc);
-        CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, deviceList, "devDesc is nullptr.");
-        if (devDesc->deviceId_ != 0) {
-            deviceList.push_back(devDesc);
-            return deviceList;
-        }
-    }
     return audioDeviceCommon_.GetPreferredOutputDeviceDescInner(audioRendererFilter->rendererInfo,
-        LOCAL_NETWORK_ID, audioRendererFilter->uid);
+        LOCAL_NETWORK_ID, audioRendererFilter->uid, audioRendererFilter->streamId);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetInputDevice(
     sptr<AudioCapturerFilter> audioCapturerFilter)
 {
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    if (audioCapturerFilter->uid != -1) {
-        shared_ptr<AudioDeviceDescriptor> preferredDesc =
-            audioAffinityManager_.GetCapturerDevice(audioCapturerFilter->uid);
-        std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*preferredDesc);
-        deviceList.push_back(devDesc);
-    }
-    return deviceList;
+    return audioDeviceCommon_.GetPreferredInputDeviceDescInner(audioCapturerFilter->capturerInfo,
+        LOCAL_NETWORK_ID, audioCapturerFilter->uid, audioCapturerFilter->streamId);
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioPolicyService::GetActiveOutputDeviceDescriptor()

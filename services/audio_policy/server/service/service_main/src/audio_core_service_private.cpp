@@ -2766,7 +2766,7 @@ void AudioCoreService::UpdateStreamDevicesForStart(
         };
     } else {
         devices = audioRouterCenter_.FetchOutputDevices(streamUsage, GetRealUid(streamDesc),
-            caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType());
+            caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType(), streamDesc->GetSessionId());
     }
 
     pipeManager_->UpdateNewDeviceDescWithCheck(streamDesc, devices);
@@ -2786,8 +2786,8 @@ void AudioCoreService::UpdateStreamDevicesForCreate(
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "Invalid stream desc");
     AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", streamDesc->GetSessionId());
     streamDesc->UpdateOldDevice(streamDesc->newDeviceDescs_);
-    auto devices = audioRouterCenter_.FetchOutputDevices(streamDesc->GetRenderUsage(),
-        GetRealUid(streamDesc), caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType());
+    auto devices = audioRouterCenter_.FetchOutputDevices(streamDesc->GetRenderUsage(), GetRealUid(streamDesc),
+        caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType(), streamDesc->GetSessionId());
 
     pipeManager_->UpdateNewDeviceDesc(streamDesc, devices);
     HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
@@ -3077,7 +3077,7 @@ void AudioCoreService::FetchOutputDevicesForDescs(const std::shared_ptr<AudioStr
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
         auto newDescs = audioRouterCenter_.FetchOutputDevices(desc->rendererInfo_.streamUsage,
             GetRealUid(desc), "StartClient", RouterType::ROUTER_TYPE_NONE,
-            streamDesc->rendererInfo_.privacyType);
+            streamDesc->rendererInfo_.privacyType, streamDesc->GetSessionId());
         pipeManager_->UpdateNewDeviceDesc(desc, newDescs);
     }
     audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDevicesForDescs");

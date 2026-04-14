@@ -1937,6 +1937,11 @@ static inline DeviceGroup GetVolumeGroupForDevice(DeviceType deviceType)
     return it == DEVICE_GROUP_FOR_VOLUME.end() ? DEVICE_GROUP_INVALID : it->second;
 }
 
+static inline bool ValidStreamId(uint32_t streamId)
+{
+    return streamId != 0 && streamId != INVALID_STREAM_ID;
+}
+
 enum RouterType {
     /**
      * None router.
