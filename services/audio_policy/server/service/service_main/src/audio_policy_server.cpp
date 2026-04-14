@@ -4541,10 +4541,17 @@ int32_t AudioPolicyServer::ReleaseAudioZone(int32_t zoneId)
 
 int32_t AudioPolicyServer::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
     AudioZoneService::GetInstance().UpdateContextForAudioZone(zoneId, context);
     return SUCCESS;
+}
+
+int32_t AudioPolicyServer::GetAudioZoneForApp(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsSystemApp(), ERR_PERMISSION_DENIED,
+        "system service is not allowed to query audio zone");
+    return AudioZoneService::GetInstance().GetAudioZoneForApp(userIds, retUserIds);
 }
 
 int32_t AudioPolicyServer::GetAllAudioZone(std::vector<std::shared_ptr<AudioZoneDescriptor>> &descs)
