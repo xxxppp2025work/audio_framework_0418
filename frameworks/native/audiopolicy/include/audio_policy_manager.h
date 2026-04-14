@@ -544,6 +544,8 @@ public:
 
     void UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context);
 
+    std::vector<int32_t> GetAudioZoneForApp(const std::vector<int32_t> &userIds);
+
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> GetAllAudioZone();
 
     const std::shared_ptr<AudioZoneDescriptor> GetAudioZone(int32_t zoneId);

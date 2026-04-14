@@ -60,6 +60,16 @@ void AudioPolicyManager::UpdateContextForAudioZone(int32_t zoneId, const AudioZo
     gsp->UpdateContextForAudioZone(zoneId, context);
 }
 
+std::vector<int32_t> AudioPolicyManager::GetAudioZoneForApp(const std::vector<int32_t> &userIds)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+
+    std::vector<int32_t> retUserIds;
+    gsp->GetAudioZoneForApp(userIds, retUserIds);
+    return retUserIds;
+}
+
 const std::vector<std::shared_ptr<AudioZoneDescriptor>> AudioPolicyManager::GetAllAudioZone()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
