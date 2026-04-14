@@ -73,6 +73,8 @@ public:
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) override;
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
     int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) const override;
+    uint32_t GetLoopbackDebugKey() const override { return debugKey_; }
+    uint32_t debugKey_ = 0;
 
     static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:

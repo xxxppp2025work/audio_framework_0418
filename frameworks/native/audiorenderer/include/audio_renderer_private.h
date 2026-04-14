@@ -146,6 +146,8 @@ public:
     int32_t SetSpeed(float speed) override;
     float GetSpeed() override;
     int32_t GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const override;
+    uint32_t GetRendererDebugKey() const override { return debugKey_; }
+    uint32_t debugKey_ = 0;
     bool IsFastRenderer() override;
 
     void SetSilentModeAndMixWithOthers(bool on) override;

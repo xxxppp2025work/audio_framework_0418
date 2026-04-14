@@ -78,6 +78,9 @@ public:
         (void)debugInfo;
         return 0;
     }
+
+    virtual uint32_t GetLoopbackDebugKey() const { return 0; }
+
     virtual ~AudioLoopback();
 };
 } // namespace AudioStandard
