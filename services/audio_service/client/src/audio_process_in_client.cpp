@@ -467,7 +467,7 @@ int32_t AudioProcessInClientInner::GetSessionID(uint32_t &sessionID)
     return SUCCESS;
 }
 
-bool AudioProcessInClientInner::GetAudioTime(uint32_t &framePos, int64_t &sec, int64_t &nanoSec)
+bool AudioProcessInClientInner::GetAudioTime(int64_t &framePos, int64_t &sec, int64_t &nanoSec)
 {
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, false, "buffer is null, maybe not inited.");
 
@@ -476,10 +476,11 @@ bool AudioProcessInClientInner::GetAudioTime(uint32_t &framePos, int64_t &sec, i
     bool ret = audioBuffer_->GetHandleInfo(serverHandlePos, serverHandleTime);
     CHECK_AND_RETURN_RET_LOG(ret, false, "GetHandleInfo failed");
 
-    if (serverHandlePos > UINT32_MAX) {
-        framePos = serverHandlePos % UINT32_MAX;
+    if (serverHandlePos > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("Frame position exceeds INT64_MAX, clamping to INT64_MAX");
+        framePos = INT64_MAX;
     } else {
-        framePos = static_cast<uint32_t>(serverHandlePos);
+        framePos = static_cast<int64_t>(serverHandlePos);
     }
 
     auto lastHandleInfo = lastHandleInfo_.load();

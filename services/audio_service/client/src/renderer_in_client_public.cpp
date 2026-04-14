@@ -351,7 +351,12 @@ bool RendererInClientInner::GetAudioTime(Timestamp &timestamp, Timestamp::Timest
         AUDIO_WARNING_LOG("GetHandleInfo may failed");
     }
 
-    timestamp.framePosition = readPos;
+    if (readPos > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("readPos exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(readPos);
+    }
     int64_t audioTimeResult = handleTime;
 
     if (offloadEnable_) {
@@ -411,7 +416,12 @@ bool RendererInClientInner::GetHWDecodingTime(Timestamp &timestamp, Timestamp::T
     int32_t ret = ipcStream_->GetAudioPosition(readIdx, timestampVal, latency, base);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "failed to get time:%{public}d", ret);
 
-    timestamp.framePosition = readIdx;
+    if (readIdx > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("readIdx exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(readIdx);
+    }
     timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
     Trace trace("GetHWDecodingTime::ReadIndex:" + std::to_string(readIdx) + ",time:" + std::to_string(timestampVal));
@@ -459,7 +469,12 @@ bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Ti
             framePosition, lastSpeedFlushReadIndex_, timestampVal, latency, lastSwitchPosition_[base]);
     }
 
-    timestamp.framePosition = framePosition;
+    if (framePosition > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("framePosition exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(framePosition);
+    }
     timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
     return ret == SUCCESS;
@@ -2088,7 +2103,12 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
         ", timestamp %{public}" PRIu64 ", totlatency %{public}" PRIu64,
         framePosition, lastFlushReadIndex_, timestampVal, frameLatency);
 
-    timestamp.framePosition = framePosition;
+    if (framePosition > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("framePosition exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(framePosition);
+    }
     timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
     return ret;

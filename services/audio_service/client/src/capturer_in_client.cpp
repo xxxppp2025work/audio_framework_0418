@@ -619,7 +619,12 @@ bool CapturerInClientInner::GetAudioTimeInner(
     CHECK_AND_RETURN_RET_LOG(paramsIsSet_ == true, false, "Params is not set");
     CHECK_AND_RETURN_RET_LOG(state_ != STOPPED, false, "Invalid status:%{public}d", state_.load());
     uint64_t currentReadPos = totalBytesRead_ / sizePerFrameInByte_;
-    timestamp.framePosition = currentReadPos;
+    if (currentReadPos > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("currentReadPos exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(currentReadPos);
+    }
 
     uint64_t writePos = 0;
     int64_t handleTime = 0;
@@ -662,7 +667,12 @@ bool CapturerInClientInner::GetTimeStampInfo(Timestamp &timestamp, Timestamp::Ti
     CHECK_AND_RETURN_RET_LOG(writeTimeStamp != 0, false, "writeTimeStamp is zero");
     AUDIO_DEBUG_LOG("pos:%{public}" PRIu64 " ts:%{public}" PRIu64, writePos, writeTimeStamp);
 
-    timestamp.framePosition = writePos;
+    if (writePos > static_cast<uint64_t>(INT64_MAX)) {
+        AUDIO_WARNING_LOG("writePos exceeds INT64_MAX, clamping to INT64_MAX");
+        timestamp.framePosition = INT64_MAX;
+    } else {
+        timestamp.framePosition = static_cast<int64_t>(writePos);
+    }
     timestamp.time.tv_sec = static_cast<time_t>(writeTimeStamp / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(writeTimeStamp % AUDIO_NS_PER_SECOND);
 
