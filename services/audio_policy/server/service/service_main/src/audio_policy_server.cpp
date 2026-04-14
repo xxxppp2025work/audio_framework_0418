@@ -5662,10 +5662,10 @@ bool AudioPolicyServer::IsDeviceSupportLoopback(std::shared_ptr<AudioDeviceDescr
 }
 
 int32_t AudioPolicyServer::GetLoopbackSupportedDevicePairs(
- 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> &inputDevices,
- 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices, int32_t &ret)
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &inputDevices,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices, int32_t &ret)
 {
- 	ret = ERROR;
+    ret = ERROR;
     auto allInputs = audioConnectedDevice_.GetDevicesInner(INPUT_DEVICES_FLAG);
     auto allOutputs = audioConnectedDevice_.GetDevicesInner(OUTPUT_DEVICES_FLAG);
  
@@ -5693,13 +5693,13 @@ int32_t AudioPolicyServer::GetLoopbackSupportedDevicePairs(
     AUDIO_INFO_LOG("Find %{public}zu Supported device pair", inputDevices.size());
     ret = SUCCESS;
 
- 	return SUCCESS;
+    return SUCCESS;
 }
  	 
 int32_t AudioPolicyServer::GetLoopbackPreferredDevicePair(std::shared_ptr<AudioDeviceDescriptor> &inputDevice,
  	std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret)
 {
- 	ret = ERR_DEVICE_NOT_SUPPORTED;
+    ret = ERR_DEVICE_NOT_SUPPORTED;
 
     AudioRendererInfo rendererInfo;
     rendererInfo.contentType = ContentType::CONTENT_TYPE_MUSIC;
@@ -5726,7 +5726,7 @@ int32_t AudioPolicyServer::GetLoopbackPreferredDevicePair(std::shared_ptr<AudioD
         g_maySupportedDevicePairSet.count({inputDevice->getType(), outputDevice->getType()}), SUCCESS);
  
     ret = SUCCESS;
- 	return SUCCESS;
+    return SUCCESS;
 }
 
 int32_t AudioPolicyServer::UpdateDeviceInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t command)

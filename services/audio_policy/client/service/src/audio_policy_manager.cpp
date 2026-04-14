@@ -3225,12 +3225,12 @@ bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode, Device
 
 std::vector<AudioDevicePair> AudioPolicyManager::GetLoopbackSupportedDevicePairs()
 {
- 	Trace trace("AudioPolicyManager::GetLoopbackSupportedDevicePairs");
- 	const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
- 	CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+    Trace trace("AudioPolicyManager::GetLoopbackSupportedDevicePairs");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
 
- 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices;
- 	std::vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
  	int32_t ret = 0;
  	gsp->GetLoopbackSupportedDevicePairs(inputDevices, outputDevices, ret);
 
@@ -3241,27 +3241,27 @@ std::vector<AudioDevicePair> AudioPolicyManager::GetLoopbackSupportedDevicePairs
         devicePairs, "inputDevices size %{public}zu not match outputDevices size %{public}zu",
         inputDevices.size(), outputDevices.size());
 
- 	for (size_t i = 0; i < inputDevices.size(); i++) {
- 	    devicePairs.push_back(std::make_pair(inputDevices[i], outputDevices[i]));
- 	}
+    for (size_t i = 0; i < inputDevices.size(); i++) {
+        devicePairs.push_back(std::make_pair(inputDevices[i], outputDevices[i]));
+    }
 
- 	return devicePairs;
+    return devicePairs;
 }
 
 AudioDevicePair AudioPolicyManager::GetLoopbackPreferredDevicePair()
 {
- 	Trace trace("AudioPolicyManager::GetLoopbackPreferredDevicePair");
- 	const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
- 	CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+    Trace trace("AudioPolicyManager::GetLoopbackPreferredDevicePair");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
 
- 	std::shared_ptr<AudioDeviceDescriptor> inputDevice;
- 	std::shared_ptr<AudioDeviceDescriptor> outputDevice;
- 	int32_t ret = 0;
- 	gsp->GetLoopbackPreferredDevicePair(inputDevice, outputDevice, ret);
+    std::shared_ptr<AudioDeviceDescriptor> inputDevice;
+    std::shared_ptr<AudioDeviceDescriptor> outputDevice;
+    int32_t ret = 0;
+    gsp->GetLoopbackPreferredDevicePair(inputDevice, outputDevice, ret);
 
     CHECK_AND_RETURN_RET(ret == SUCCESS && inputDevice != nullptr && outputDevice != nullptr, {});
 
- 	return std::make_pair(inputDevice, outputDevice);
+    return std::make_pair(inputDevice, outputDevice);
 }
 
 bool AudioPolicyManager::IsSupportInnerCaptureOffload()

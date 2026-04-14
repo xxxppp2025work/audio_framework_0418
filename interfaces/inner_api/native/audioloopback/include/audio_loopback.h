@@ -74,7 +74,7 @@ public:
 
     virtual std::vector<AudioDevicePair> GetSupportedDevicePairs() = 0;
  
- 	virtual AudioDevicePair GetPreferredDevicePair() = 0;
+    virtual AudioDevicePair GetPreferredDevicePair() = 0;
 
     virtual ~AudioLoopback();
 };
