@@ -13,20 +13,34 @@
  * limitations under the License.
  */
 #include "audio_concurrency_parser.h"
+#include "audio_fault_code.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnConcurrencyParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioConcurrencyParser");
+}
+} // namespace
 
 int32_t AudioConcurrencyParser::LoadConfig(std::map<std::pair<AudioPipeType, AudioPipeType>,
     ConcurrencyAction> &concurrencyMap)
 {
     AUDIO_INFO_LOG("start.");
-    CHECK_AND_RETURN_RET_LOG(curNode_->Config(AUDIO_CONCURRENCY_CONFIG_FILE, nullptr, 0) == SUCCESS, ERROR,
-        "AudioConcurrencyParser loadXmlFile Failed!");
+    if (curNode_->Config(AUDIO_CONCURRENCY_CONFIG_FILE, nullptr, 0) != SUCCESS) {
+        return ReturnConcurrencyParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "failed to load audio concurrency config");
+    }
     if (!curNode_->CompareName("audioConcurrencyPolicy")) {
         AUDIO_ERR_LOG("Missing tag - audioConcurrencyPolicy");
         curNode_->FreeDoc();
-        return ERR_OPERATION_FAILED;
+        return ReturnConcurrencyParserFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_OPERATION_FAILED,
+            __FUNCTION__, "missing tag audioConcurrencyPolicy");
     }
     ParseInternal(concurrencyMap, curNode_);
     return SUCCESS;

@@ -20,18 +20,40 @@
 
 #include "media_monitor_manager.h"
 
+#include "audio_fault_code.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnPolicyGlobalFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioPolicyGlobalParser");
+}
+
+inline bool ReturnPolicyGlobalBoolFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioPolicyGlobalParser");
+}
+} // namespace
 
 constexpr int32_t CHANGE_NUMBER_SYSTEM = 10;
 
 bool AudioPolicyGlobalParser::LoadConfiguration()
 {
     mDoc_ = xmlReadFile(POLICY_GLOBAL_CONFIG_FILE, nullptr, 0);
-    CHECK_AND_RETURN_RET_LOG(mDoc_ != nullptr, false, "AudioPolicyGlobalParser xmlReadFile failed");
+    if (mDoc_ == nullptr) {
+        return ReturnPolicyGlobalBoolFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "xmlReadFile failed");
+    }
 
     return true;
 }
@@ -39,14 +61,18 @@ bool AudioPolicyGlobalParser::LoadConfiguration()
 bool AudioPolicyGlobalParser::Parse()
 {
     xmlNode *root = xmlDocGetRootElement(mDoc_);
-    CHECK_AND_RETURN_RET_LOG(root != nullptr, false, "xmlDocGetRootElement Failed");
+    if (root == nullptr) {
+        return ReturnPolicyGlobalBoolFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "xmlDocGetRootElement failed");
+    }
 
     xmlNode *currNode = nullptr;
     if (root->xmlChildrenNode) {
         currNode = root->xmlChildrenNode;
     } else {
         AUDIO_ERR_LOG("AudioPolicyGlobalParser Missing node");
-        return false;
+        return ReturnPolicyGlobalBoolFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "missing child node in policy global config");
     }
     if (!ParseInternal(currNode)) {
         return false;
@@ -104,7 +130,8 @@ int32_t AudioPolicyGlobalParser::GetConfigByKeyName(std::string keyName, uint32_
 {
     if (!globalConfigs_.count(keyName)) {
         AUDIO_ERR_LOG("GetConfigByKeyName key error keyName=%{public}s", keyName.c_str());
-        return ERR_CONFIG_NAME_ERROR;
+        return ReturnPolicyGlobalFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_CONFIG_NAME_ERROR,
+            __FUNCTION__, "unknown config key: " + keyName);
     }
     value = globalConfigs_[keyName];
     return SUCCESS;

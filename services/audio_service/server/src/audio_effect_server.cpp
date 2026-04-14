@@ -22,13 +22,24 @@
 #include "memory"
 #include <dlfcn.h>
 #include "unistd.h"
+#include "audio_fault_code.h"
 #include "audio_service_log.h"
 #include "audio_effect_server.h"
 #include "media_monitor_manager.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnEffectServerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioEffectServer");
+}
+} // namespace
 
 #if (defined(__aarch64__) || defined(__x86_64__))
     constexpr const char *LD_EFFECT_LIBRARY_PATH[] = {"/sys_prod/lib64/", "/system/lib64/"};
@@ -46,7 +57,8 @@ bool ResolveLibrary(const std::string &path, std::string &resovledPath)
         }
     }
 
-    return false;
+    return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+        "failed to resolve library: " + path);
 }
 
 static bool LoadLibrary(const std::string &relativePath, std::shared_ptr<AudioEffectLibEntry> &libEntry) noexcept
@@ -56,13 +68,15 @@ static bool LoadLibrary(const std::string &relativePath, std::shared_ptr<AudioEf
     if (!ResolveLibrary(relativePath, absolutePath)) {
         AUDIO_ERR_LOG("<log error> find library falied in effect directories: %{public}s",
             relativePath.c_str());
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "find library failed: " + relativePath);
     }
 
     void* handle = dlopen(absolutePath.c_str(), 1);
     if (!handle) {
         AUDIO_ERR_LOG("<log error> dlopen lib %{public}s Fail", relativePath.c_str());
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "dlopen failed: " + relativePath);
     } else {
         AUDIO_INFO_LOG("<log info> dlopen lib %{public}s successful", relativePath.c_str());
     }
@@ -75,7 +89,8 @@ static bool LoadLibrary(const std::string &relativePath, std::shared_ptr<AudioEf
 #ifndef TEST_COVERAGE
         dlclose(handle);
 #endif
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "dlsym failed: " + relativePath);
     }
     AUDIO_INFO_LOG("<log info> dlsym lib %{public}s successful", relativePath.c_str());
 
@@ -131,7 +146,8 @@ static bool LoadEffect(const Effect &effect, const std::vector<std::shared_ptr<A
     if (currentLibEntry == nullptr) {
         AUDIO_ERR_LOG("<log error> could not find library %{public}s to load effect %{public}s",
                       effect.libraryName.c_str(), effect.name.c_str());
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+            "could not find library " + effect.libraryName + " to load effect " + effect.name);
     }
     // check effect
     AudioEffectDescriptor descriptor;
@@ -144,7 +160,8 @@ static bool LoadEffect(const Effect &effect, const std::vector<std::shared_ptr<A
     } else {
         AUDIO_ERR_LOG("<log error> the effect %{public}s in lib %{public}s, open check file!",
             effect.name.c_str(), effect.libraryName.c_str());
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__,
+            "effect check failed: " + effect.name);
     }
 
     return true;
@@ -184,7 +201,8 @@ bool AudioEffectServer::LoadAudioEffects(const std::vector<Library> &libraries, 
     if (successEffectList.size() > 0) {
         return true;
     } else {
-        return false;
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__,
+            "no audio effects loaded successfully");
     }
 }
 

@@ -18,17 +18,31 @@
 #endif
 
 #include "audio_endpoint_sink_adapter.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_service_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnEndpointSinkAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioEndpointSinkAdapter");
+}
+} // namespace
 
 bool AudioEndpointSinkAdapter::IsOtherEndpointRunning(const uint32_t fastRenderId, const EndpointName &key)
 {
     std::lock_guard<std::mutex> lock(checkerOperationMapMutex_);
     auto fastRenderIt = operationMap.find(fastRenderId);
-    CHECK_AND_RETURN_RET_LOG(fastRenderIt != operationMap.end(), false, "Invalid operation iterator");
+    if (fastRenderIt == operationMap.end()) {
+        return ReturnEndpointSinkAdapterFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM,
+            __FUNCTION__, "Invalid operation iterator");
+    }
     const auto &operationList = fastRenderIt->second;
     for (const auto &pair : operationList) {
         CHECK_AND_RETURN_RET_LOG(!(pair.first != key && pair.second == AudioEndpoint::EndpointStatus::RUNNING), true,

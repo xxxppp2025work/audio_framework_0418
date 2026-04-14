@@ -17,9 +17,11 @@
 #endif
 
 #include "audio_core_service_utils.h"
+#include "audio_fault_code.h"
 #include "audio_policy_manager_factory.h"
 #include "audio_scene_manager.h"
 #include "audio_volume.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -27,6 +29,15 @@ namespace {
 static const int32_t FIRST_STREAM_PRIORITY = 0;
 static const int32_t SECOND_STREAM_PRIORITY = 1;
 static const int32_t THIRD_STREAM_PRIORITY = 2;
+
+inline bool ReturnCoreServiceUtilsFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    ReportServerFault(faultCode, errCode, funcName, extraInfo, "AudioCoreServiceUtils");
+    return static_cast<bool>(errCode);
+}
 }
 
 bool AudioCoreServiceUtils::IsDualStreamWhenRingDual(AudioStreamType streamType)
@@ -100,7 +111,10 @@ bool AudioCoreServiceUtils::NeedDualHalToneInStatus(AudioRingerMode mode, Stream
 bool AudioCoreServiceUtils::IsDualOnActive()
 {
     auto pipeManager = AudioPipeManager::GetPipeManager();
-    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
+    if (pipeManager == nullptr) {
+        return ReturnCoreServiceUtilsFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER,
+            __FUNCTION__, "pipeManager is nullptr");
+    }
     return pipeManager->IsStreamUsageActive(STREAM_USAGE_ALARM) ||
         pipeManager->IsStreamUsageActive(STREAM_USAGE_VOICE_RINGTONE) ||
         pipeManager->IsStreamUsageActive(STREAM_USAGE_RINGTONE);

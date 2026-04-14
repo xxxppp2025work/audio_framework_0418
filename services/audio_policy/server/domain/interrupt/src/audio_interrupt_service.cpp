@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_interrupt_service.h"
+#include "audio_fault_code.h"
 #include "audio_policy_server.h"
 #include "audio_focus_parser.h"
 #include "audio_utils_c.h"
@@ -39,6 +40,7 @@
 #endif
 #include "audio_injector_policy.h"
 #include "audio_interrupt_utils.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -53,6 +55,24 @@ const std::string DEFAULT_VOLUME_KEY = "default_volume_key_control";
 constexpr int32_t RETRY_TIME_S = 5;
 constexpr int64_t SLEEP_TIME_S = 1;
 constexpr int32_t STREAM_DEFAULT_PRIORITY = 100;
+
+inline int32_t ReturnInterruptFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInterruptService");
+}
+
+template<typename T>
+inline T ReturnInterruptFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioInterruptService");
+}
 
 static const map<InterruptHint, AudioFocuState> HINT_STATE_MAP = {
     {INTERRUPT_HINT_PAUSE, PAUSE},
@@ -178,15 +198,25 @@ const sptr<IStandardAudioService> AudioInterruptService::GetAudioServerProxy()
 
     if (g_adProxy == nullptr) {
         auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr, "Get samgr failed.");
+        if (samgr == nullptr) {
+            return ReturnInterruptFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__, nullptr,
+                "Get samgr failed");
+        }
 
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
-        CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr,
-            "audio service remote object is NULL.");
+        if (object == nullptr) {
+            return ReturnInterruptFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
+                "audio service remote object is NULL");
+        }
 
         g_adProxy = iface_cast<IStandardAudioService>(object);
-        CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
-            "init g_adProxy is NULL.");
+        if (g_adProxy == nullptr) {
+            return ReturnInterruptFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
+                "init g_adProxy is NULL");
+        }
     }
     const sptr<IStandardAudioService> gsp = g_adProxy;
     return gsp;
@@ -445,7 +475,8 @@ int32_t AudioInterruptService::DeactivateStreamsInAudioSession(
     if (sessionService_.IsAudioSessionActivated(callerPid)) {
         HILOG_COMM_ERROR("[DeactivateStreamsInAudioSession]Session is reactivated, no need to deactivate "
             "interrupt, pid %{public}d", callerPid);
-        return ERROR;
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "audio session is already reactivated");
     }
 
     // If the application deactivates a session, the streams managed by session needs to be stoped.
@@ -456,8 +487,10 @@ int32_t AudioInterruptService::DeactivateStreamsInAudioSession(
         InterruptEventInternal unmuteInterruptEvent {INTERRUPT_TYPE_END, INTERRUPT_FORCE, INTERRUPT_HINT_UNMUTE, 1.0f};
         bool sessionIsMuted = false;
         auto itZone = zonesMap_.find(zoneId);
-        CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr),
-            ERROR, "can not find zone");
+        if ((itZone == zonesMap_.end()) || (itZone->second == nullptr)) {
+            return ReturnInterruptFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "can not find zone");
+        }
         std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
         auto isPresent = [callerPid] (const std::pair<AudioInterrupt, AudioFocuState> &pair) {
             return pair.first.pid == callerPid && pair.first.isAudioSessionInterrupt;
@@ -892,16 +925,22 @@ void AudioInterruptService::SetCallbackHandler(std::shared_ptr<AudioPolicyServer
 
 int32_t AudioInterruptService::SetAudioManagerInterruptCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
-        "object is nullptr");
+    if (object == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "object is nullptr");
+    }
 
     sptr<IStandardAudioPolicyManagerListener> listener = iface_cast<IStandardAudioPolicyManagerListener>(object);
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM,
-        "obj cast failed");
+    if (listener == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "obj cast failed");
+    }
 
     std::shared_ptr<AudioInterruptCallback> callback = std::make_shared<AudioPolicyManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "create cb failed");
+    if (callback == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "create cb failed");
+    }
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
 
@@ -962,13 +1001,22 @@ int32_t AudioInterruptService::SetAudioInterruptCallback(const int32_t zoneId, c
 
     // maybe add check session id validation here
 
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "object is nullptr");
+    if (object == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "object is nullptr");
+    }
 
     sptr<IStandardAudioPolicyManagerListener> listener = iface_cast<IStandardAudioPolicyManagerListener>(object);
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "obj cast failed");
+    if (listener == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "obj cast failed");
+    }
 
     std::shared_ptr<AudioInterruptCallback> callback = std::make_shared<AudioPolicyManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "create cb failed");
+    if (callback == nullptr) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "create cb failed");
+    }
 
     if (interruptClients_.find(streamId) == interruptClients_.end()) {
         // Register client death recipient first
@@ -978,7 +1026,10 @@ int32_t AudioInterruptService::SetAudioInterruptCallback(const int32_t zoneId, c
 
         std::shared_ptr<AudioInterruptClient> client =
             std::make_shared<AudioInterruptClient>(callback, object, deathRecipient);
-        CHECK_AND_RETURN_RET_LOG(client != nullptr, ERR_INVALID_PARAM, "create client failed");
+        if (client == nullptr) {
+            return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "create client failed");
+        }
         uint32_t callingUid = static_cast<uint32_t>(IPCSkeleton::GetCallingUid());
         if (callingUid == MEDIA_SA_UID) {
             callingUid = uid;
@@ -995,7 +1046,8 @@ int32_t AudioInterruptService::SetAudioInterruptCallback(const int32_t zoneId, c
         }
     } else {
         HILOG_COMM_ERROR("[SetAudioInterruptCallback]%{public}u callback already exist", streamId);
-        return ERR_INVALID_PARAM;
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_ALREADY_REGISTERED, ERR_INVALID_PARAM, __FUNCTION__,
+            "callback already exist");
     }
 
     return SUCCESS;
@@ -1010,17 +1062,20 @@ int32_t AudioInterruptService::UnsetAudioInterruptCallback(const int32_t zoneId,
         auto it = interruptClients_.find(streamId);
         if (it == interruptClients_.end()) {
             AUDIO_ERR_LOG("session %{public}u not present", streamId);
-            return ERR_INVALID_PARAM;
+            return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERR_INVALID_PARAM, __FUNCTION__,
+                "session not present");
         }
         if (callingUid != it->second->GetCallingUid()) {
             AUDIO_ERR_LOG("The callingUid is not equal to clientUid");
-            return ERR_INVALID_PARAM;
+            return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_INVALID_PARAM,
+                __FUNCTION__, "The callingUid is not equal to clientUid");
         }
     }
 
     if (interruptClients_.erase(streamId) == 0) {
         AUDIO_ERR_LOG("streamId %{public}u not present", streamId);
-        return ERR_INVALID_PARAM;
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERR_INVALID_PARAM, __FUNCTION__,
+            "streamId not present");
     }
 
     auto it = zonesMap_.find(zoneId);
@@ -1117,7 +1172,8 @@ int32_t AudioInterruptService::ActivateAudioInterruptCoreProcedure(
     if (isPreemptMode_) {
         InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
         SendInterruptEventToIncomingStream(interruptEvent, audioInterrupt);
-        return ERR_FOCUS_DENIED;
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERR_FOCUS_DENIED, __FUNCTION__,
+            "preempt mode denies focus");
     }
 
     if (audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
@@ -1308,7 +1364,10 @@ int32_t AudioInterruptService::ClearAudioFocusInfoList()
                 AUDIO_INFO_LOG("usage is voice modem communication or voice ring, skip");
                 ++it;
             } else {
-                CHECK_AND_RETURN_RET_LOG(handler_ != nullptr, ERROR, "handler is nullptr");
+                if (handler_ == nullptr) {
+                    return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                        "handler is nullptr");
+                }
                 SendInterruptEventCallback(interruptEvent, (*it).first.streamId, (*it).first);
                 it = audioInterruptZone->audioFocusInfoList.erase(it);
             }
@@ -1437,7 +1496,10 @@ int32_t AudioInterruptService::InjectInterruptToAudioZone(const int32_t zoneId,
 {
     std::unique_lock<std::mutex> lock(mutex_);
     int32_t ret = zoneManager_.InjectInterruptToAudioZone(zoneId, interrupts);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "InjectInterruptToAudioZone failed");
+    if (ret != SUCCESS) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "InjectInterruptToAudioZone failed");
+    }
     CHECK_AND_RETURN_RET_LOG(zoneId != ZONEID_DEFAULT, SUCCESS, "zone id is default");
 
     AudioScene targetAudioScene = GetHighestPriorityAudioScene(ZONEID_DEFAULT);
@@ -1451,7 +1513,10 @@ int32_t AudioInterruptService::InjectInterruptToAudioZone(const int32_t zoneId,
 {
     std::unique_lock<std::mutex> lock(mutex_);
     int32_t ret = zoneManager_.InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "InjectInterruptToAudioZone failed");
+    if (ret != SUCCESS) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "InjectInterruptToAudioZone failed");
+    }
     CHECK_AND_RETURN_RET_LOG(zoneId != ZONEID_DEFAULT, SUCCESS, "zone id is default");
 
     AudioScene targetAudioScene = GetHighestPriorityAudioScene(ZONEID_DEFAULT);
@@ -1823,8 +1888,11 @@ std::vector<int32_t> AudioInterruptService::GetAudioSessionUidList(int32_t zoneI
     std::lock_guard<std::mutex> lock(mutex_);
     AUDIO_INFO_LOG("start to find audio session uid in zone %{public}d", zoneId);
     auto itZone = zonesMap_.find(zoneId);
-    CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr),
-        uidList, "cannot find zoneid in zonesMap");
+    if ((itZone == zonesMap_.end()) || (itZone->second == nullptr)) {
+        return ReturnInterruptFaultDefault<std::vector<int32_t>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__, uidList,
+            "cannot find zoneid in zonesMap");
+    }
 
     auto audioFocusInfoList = itZone->second->audioFocusInfoList;
     for (const auto &iter : audioFocusInfoList) {
@@ -2078,7 +2146,8 @@ int32_t AudioInterruptService::SetQueryBundleNameListCallback(const sptr<IRemote
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
     if (queryBundleNameListCallback_ == nullptr) {
         AUDIO_ERR_LOG("query bundle name list callback is null");
-        return ERR_CALLBACK_NOT_REGISTERED;
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED,
+            __FUNCTION__, "query bundle name list callback is null");
     }
     return SUCCESS;
 }
@@ -2287,7 +2356,10 @@ int32_t AudioInterruptService::ProcessFocusEntryForAudioSession(
     const int32_t zoneId, const int32_t callerPid, bool &updateScene)
 {
     auto itZone = zonesMap_.find(zoneId);
-    CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr), ERROR, "can not find zone");
+    if ((itZone == zonesMap_.end()) || (itZone->second == nullptr)) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "can not find zone");
+    }
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
 
     auto isAudioSessionFocusPresent = [callerPid] (const std::pair<AudioInterrupt, AudioFocuState> &pair) {
@@ -2330,7 +2402,10 @@ int32_t AudioInterruptService::HandleExistStreamsForSession(
     HandleOtherZoneExistStreams(zoneId, callerPid, updateScene);
 
     auto itZone = zonesMap_.find(zoneId);
-    CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr), ERROR, "can not find zone");
+    if ((itZone == zonesMap_.end()) || (itZone->second == nullptr)) {
+        return ReturnInterruptFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "can not find zone");
+    }
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
 
     /* The focus of a single stream should be managed by audio session focus.
@@ -2736,7 +2811,10 @@ bool AudioInterruptService::UpdateAudioSceneFromInterrupt(const AudioScene audio
     AudioInterruptChangeType changeType, int32_t zoneId, bool notFromInterrupt)
 {
     Trace trace("AudioInterruptService::UpdateAudioSceneFromInterrupt");
-    CHECK_AND_RETURN_RET_LOG(policyServer_ != nullptr, false, "policyServer nullptr");
+    if (policyServer_ == nullptr) {
+        return ReturnInterruptFaultDefault<bool>(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER,
+            __FUNCTION__, false, "policyServer nullptr");
+    }
     CHECK_AND_RETURN_RET_LOG(zoneId == ZONEID_DEFAULT, false, "zoneId %{public}d is not default", zoneId);
     int32_t scene = AUDIO_SCENE_INVALID;
     policyServer_->GetAudioScene(scene);

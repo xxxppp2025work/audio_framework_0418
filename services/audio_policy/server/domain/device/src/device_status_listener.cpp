@@ -35,8 +35,10 @@ namespace {
 #endif
 
 #include "audio_errors.h"
+#include "audio_fault_code.h"
 #include "audio_policy_log.h"
 #include "audio_core_service.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -51,6 +53,26 @@ const uint8_t D_EVENT_PARAMS = 5;
 const std::string DEVICE_STREAM_INFO_PREFIX = "CAPS=";
 const std::string DEVICE_EXTRA_INFO_PREFIX = "INFO=";
 const uint32_t HEX_BASE = 16;
+
+namespace {
+inline int32_t ReturnDeviceStatusListenerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "DeviceStatusListener");
+}
+
+template<typename T>
+inline T ReturnDeviceStatusListenerFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "DeviceStatusListener");
+}
+}
 
 static DeviceType GetInternalDeviceType(PnpDeviceType pnpDeviceType)
 {
@@ -100,7 +122,10 @@ static std::list<DeviceStreamInfo> ParseDeviceStreamInfo(const std::string &info
 {
     std::string deviceStreamInfoStr;
     auto pos = info.find(DEVICE_STREAM_INFO_PREFIX);
-    CHECK_AND_RETURN_RET_LOG(pos != std::string::npos, {}, "invalid info");
+    if (pos == std::string::npos) {
+        return ReturnDeviceStatusListenerFaultDefault<std::list<DeviceStreamInfo>>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM,
+            ERR_INVALID_PARAM, __FUNCTION__, {}, "invalid info");
+    }
     pos += DEVICE_STREAM_INFO_PREFIX.length();
     auto endPos = info.find(";", pos);
     deviceStreamInfoStr = endPos == std::string::npos ? info.substr(pos) : info.substr(pos, endPos - pos);
@@ -288,18 +313,24 @@ int32_t DeviceStatusListener::RegisterDeviceStatusListener()
 {
     AUDIO_INFO_LOG("Enter");
     hdiServiceManager_ = HDIServiceManagerGet();
-    CHECK_AND_RETURN_RET_LOG(hdiServiceManager_ != nullptr, ERR_OPERATION_FAILED,
-        "[DeviceStatusListener]: Get HDI service manager failed");
+    if (hdiServiceManager_ == nullptr) {
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE,
+            ERR_OPERATION_FAILED, __FUNCTION__, "Get HDI service manager failed");
+    }
 
     listener_ = HdiServiceStatusListenerNewInstance();
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, ERR_ILLEGAL_STATE,
-        "[DeviceStatusListener]: status listener failed");
+    if (listener_ == nullptr) {
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_ILLEGAL_STATE,
+            __FUNCTION__, "status listener failed");
+    }
     listener_->callback = OnServiceStatusReceived;
     listener_->priv = (void *)this;
     int32_t status = hdiServiceManager_->RegisterServiceStatusListener(hdiServiceManager_, listener_,
         DeviceClass::DEVICE_CLASS_AUDIO);
-    CHECK_AND_RETURN_RET_LOG(status == HDF_SUCCESS, ERR_OPERATION_FAILED,
-        "[DeviceStatusListener]: Register service status listener failed");
+    if (status != HDF_SUCCESS) {
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "Register service status listener failed");
+    }
     AUDIO_INFO_LOG("Register service status listener finished");
 
 #ifdef AUDIO_WIRED_DETECT
@@ -307,8 +338,10 @@ int32_t DeviceStatusListener::RegisterDeviceStatusListener()
     pnpDeviceCB_ = std::make_shared<AudioPnpStatusCallback>();
     pnpDeviceCB_->SetDeviceStatusListener(this);
     int32_t cbstatus = audioPnpServer_->RegisterPnpStatusListener(pnpDeviceCB_);
-    CHECK_AND_RETURN_RET_LOG(cbstatus == SUCCESS, ERR_OPERATION_FAILED,
-        "[DeviceStatusListener]: Register Pnp Status Listener failed");
+    if (cbstatus != SUCCESS) {
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "Register Pnp Status Listener failed");
+    }
 #endif
     AUDIO_INFO_LOG("Done");
     return SUCCESS;
@@ -317,11 +350,14 @@ int32_t DeviceStatusListener::RegisterDeviceStatusListener()
 int32_t DeviceStatusListener::UnRegisterDeviceStatusListener()
 {
     if ((hdiServiceManager_ == nullptr) || (listener_ == nullptr)) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_STATE_ILLEGAL, ERR_ILLEGAL_STATE,
+            __FUNCTION__, "hdiServiceManager_ or listener_ is nullptr");
     }
     int32_t status = hdiServiceManager_->UnregisterServiceStatusListener(hdiServiceManager_, listener_);
-    CHECK_AND_RETURN_RET_LOG(status == HDF_SUCCESS, ERR_OPERATION_FAILED,
-        "[DeviceStatusListener]: UnRegister service status listener failed");
+    if (status != HDF_SUCCESS) {
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "UnRegister service status listener failed");
+    }
 
     hdiServiceManager_ = nullptr;
     listener_ = nullptr;
@@ -330,7 +366,8 @@ int32_t DeviceStatusListener::UnRegisterDeviceStatusListener()
     int32_t cbstatus = audioPnpServer_->UnRegisterPnpStatusListener();
     if (cbstatus != SUCCESS) {
         AUDIO_ERR_LOG("[DeviceStatusListener]: UnRegister Pnp Status Listener failed");
-        return ERR_OPERATION_FAILED;
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "UnRegister Pnp Status Listener failed");
     }
     audioPnpServer_ = nullptr;
     pnpDeviceCB_ = nullptr;
@@ -475,7 +512,8 @@ int32_t DeviceStatusListener::SetAudioDeviceAnahsCallback(const sptr<IRemoteObje
         audioDeviceAnahsCb_ = listener;
         return SUCCESS;
     } else {
-        return ERROR;
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Audio device anahs callback cast failed");
     }
 }
 

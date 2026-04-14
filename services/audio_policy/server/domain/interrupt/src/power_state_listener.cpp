@@ -18,9 +18,11 @@
 
 #include "power_state_listener.h"
 
+#include "audio_fault_code.h"
 #include "suspend/sync_sleep_callback_ipc_interface_code.h"
 #include "hibernate/sync_hibernate_callback_ipc_interface_code.h"
 #include "audio_policy_server.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -28,6 +30,16 @@ namespace OHOS {
 namespace AudioStandard {
 using namespace std::chrono_literals;
 const int32_t AUDIO_INTERRUPT_SESSION_ID = 10000;
+
+namespace {
+inline int32_t ReturnPowerStateFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "PowerStateListener");
+}
+}
 
 void PowerListerMethods::InitAudioInterruptInfo(AudioInterrupt& audioInterrupt)
 {
@@ -46,7 +58,10 @@ int32_t PowerStateListenerStub::OnRemoteRequest(uint32_t code, MessageParcel &da
     AUDIO_DEBUG_LOG("code = %{public}d, flag = %{public}d", code, option.GetFlags());
     std::u16string descriptor = PowerStateListenerStub::GetDescriptor();
     std::u16string remoteDescriptor = data.ReadInterfaceToken();
-    CHECK_AND_RETURN_RET_LOG(descriptor == remoteDescriptor, -1, "Descriptor not match");
+    if (descriptor != remoteDescriptor) {
+        return ReturnPowerStateFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, -1, __FUNCTION__,
+            "Descriptor not match");
+    }
 
     int32_t ret = ERR_OK;
     switch (code) {
@@ -140,7 +155,10 @@ int32_t SyncHibernateListenerStub::OnRemoteRequest(uint32_t code, MessageParcel 
     AUDIO_DEBUG_LOG("code = %{public}d, flag = %{public}d", code, option.GetFlags());
     std::u16string descriptor = SyncHibernateListenerStub::GetDescriptor();
     std::u16string remoteDescriptor = data.ReadInterfaceToken();
-    CHECK_AND_RETURN_RET_LOG(descriptor == remoteDescriptor, -1, "Descriptor not match");
+    if (descriptor != remoteDescriptor) {
+        return ReturnPowerStateFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, -1, __FUNCTION__,
+            "Descriptor not match");
+    }
  
     int32_t ret = ERR_OK;
     switch (code) {

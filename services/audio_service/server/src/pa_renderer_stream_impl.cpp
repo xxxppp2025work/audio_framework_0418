@@ -26,6 +26,7 @@
 
 #include "safe_map.h"
 #include "pa_adapter_tools.h"
+#include "audio_fault_code.h"
 #include "audio_effect_chain_manager.h"
 #include "audio_errors.h"
 #include "audio_service_log.h"
@@ -36,6 +37,7 @@
 #include "audio_volume.h"
 #include "audio_limiter_manager.h"
 #include "core_service_handler.h"
+#include "server_fault_reporter.h"
 #include "volume_tools.h"
 
 namespace OHOS {
@@ -52,6 +54,16 @@ const uint64_t AUDIO_CYCLE_TIME_US = 20000;
 const uint64_t BUF_LENGTH_IN_MS = 20;
 const uint64_t CAST_BUF_LENGTH_IN_MS = 10;
 const float AUDIO_VOLUME_EPSILON = 0.0001;
+
+namespace {
+inline int32_t ReturnPaRendererFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "PaRendererStreamImpl");
+}
+}
 
 static int32_t CheckReturnIfStreamInvalid(pa_stream *paStream, const int32_t retVal)
 {
@@ -97,7 +109,10 @@ int32_t PaRendererStreamImpl::InitParams()
 {
     PaLockGuard lock(mainloop_);
     rendererStreamInstanceMap_.Insert(this, weak_from_this());
-    if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) { return ERR_ILLEGAL_STATE; }
+    if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
+    }
 
     sinkInputIndex_ = pa_stream_get_index(paStream_);
     pa_stream_set_moved_callback(paStream_, PAStreamMovedCb,
@@ -109,7 +124,10 @@ int32_t PaRendererStreamImpl::InitParams()
 
     // Get byte size per frame
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
-    CHECK_AND_RETURN_RET_LOG(sampleSpec != nullptr, ERR_OPERATION_FAILED, "pa_sample_spec sampleSpec is nullptr");
+    CHECK_AND_RETURN_RET_LOG(sampleSpec != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_sample_spec sampleSpec is nullptr"),
+        "pa_sample_spec sampleSpec is nullptr");
     AUDIO_INFO_LOG("sampleSpec: channels: %{public}u, formats: %{public}d, rate: %{public}d", sampleSpec->channels,
         sampleSpec->format, sampleSpec->rate);
 
@@ -133,13 +151,15 @@ int32_t PaRendererStreamImpl::InitParams()
             AudioXCollie audioXCollie("AudioServer::Kill", 1, nullptr, nullptr, AUDIO_XCOLLIE_FLAG_RECOVERY);
             sleep(2); // sleep 2 seconds to dump stacktrace
         }
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_buffer_attr returned nullptr");
     }
     bufferNullCount_ = 0;
     minBufferSize_ = (size_t)bufferAttr->minreq;
     if (byteSizePerFrame_ == 0) {
         AUDIO_ERR_LOG("byteSizePerFrame_ should not be zero.");
-        return ERR_INVALID_PARAM;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "byteSizePerFrame_ is 0");
     }
     spanSizeInFrame_ = minBufferSize_ / byteSizePerFrame_;
 
@@ -160,13 +180,15 @@ int32_t PaRendererStreamImpl::Start()
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     pa_operation *operation = nullptr;
 
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "paStream state is not ready");
     }
 
     streamCmdStatus_ = 0;
@@ -176,7 +198,10 @@ int32_t PaRendererStreamImpl::Start()
         AUDIO_INFO_LOG("SinkInput[%{public}u] fadeflag:%{public}u set to NO_FADE", sinkInputIndex_, oldFadeFlag);
     }
     operation = pa_stream_cork(paStream_, 0, PAStreamStartSuccessCb, reinterpret_cast<void *>(this));
-    CHECK_AND_RETURN_RET_LOG(operation != nullptr, ERR_OPERATION_FAILED, "pa_stream_cork operation is null");
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
 
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
@@ -191,17 +216,21 @@ int32_t PaRendererStreamImpl::Start()
 int32_t PaRendererStreamImpl::Pause(bool isStandby)
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
-    CHECK_AND_RETURN_RET_LOG(isReleased_ == false, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(isReleased_ == false,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream has been released"),
         "paStream[%{public}u] has been released", streamIndex_);
     PaLockGuard palock(mainloop_, true);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     pa_operation *operation = nullptr;
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream Stop failed!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "paStream state is not ready");
     }
 
     if (!offloadEnable_ && !isStandby) {
@@ -215,13 +244,21 @@ int32_t PaRendererStreamImpl::Pause(bool isStandby)
         palock.Relock();
     }
 
-    CHECK_AND_RETURN_RET_LOG(isReleased_ == false, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(isReleased_ == false,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream has been released"),
         "paStream[%{public}u] has been released", streamIndex_);
-    CHECK_AND_RETURN_RET_LOG(paStream_ != nullptr, ERR_ILLEGAL_STATE, "paStream[%{public}u] is null", streamIndex_);
+    CHECK_AND_RETURN_RET_LOG(paStream_ != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is null"),
+        "paStream[%{public}u] is null", streamIndex_);
     isStandbyPause_ = isStandby;
     operation = pa_stream_cork(paStream_, 1, PAStreamPauseSuccessCb, reinterpret_cast<void *>(this));
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
-    CHECK_AND_RETURN_RET_LOG(operation != nullptr, ERR_OPERATION_FAILED, "pa_stream_cork operation is null");
     palock.Unlock();
 
     if (effectMode_ == EFFECT_DEFAULT) {
@@ -248,21 +285,24 @@ int32_t PaRendererStreamImpl::Flush()
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_FLUSH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_operation *operation = nullptr;
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream Flush failed!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "paStream state is not ready");
     }
 
     streamFlushStatus_ = 0;
     operation = pa_stream_flush(paStream_, PAStreamFlushSuccessCb, reinterpret_cast<void *>(this));
     if (operation == nullptr) {
         AUDIO_ERR_LOG("Stream Flush Operation failed!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_flush operation is null");
     }
     Trace trace("PaRendererStreamImpl::InitAudioEffectChainDynamic");
 
@@ -286,7 +326,8 @@ int32_t PaRendererStreamImpl::Drain(bool stopFlag)
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     isDrain_ = true;
 
@@ -294,7 +335,8 @@ int32_t PaRendererStreamImpl::Drain(bool stopFlag)
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream drain failed, state is not ready");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "paStream state is not ready");
     }
     streamDrainStatus_ = 0;
     if (stopFlag && !offloadEnable_) {
@@ -302,6 +344,10 @@ int32_t PaRendererStreamImpl::Drain(bool stopFlag)
         isDoFadeOut = true;
     }
     operation = pa_stream_drain(paStream_, PAStreamDrainSuccessCb, reinterpret_cast<void *>(this));
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_drain operation is null"),
+        "pa_stream_drain operation is null");
     pa_operation_unref(operation);
     return SUCCESS;
 }
@@ -309,13 +355,16 @@ int32_t PaRendererStreamImpl::Drain(bool stopFlag)
 int32_t PaRendererStreamImpl::Stop()
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
-    CHECK_AND_RETURN_RET_LOG(isReleased_ == false, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(isReleased_ == false,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream has been released"),
         "paStream[%{public}u] has been released", streamIndex_);
     state_ = STOPPING;
     PaLockGuard palock(mainloop_);
 
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     if (!isDoFadeOut && !offloadEnable_) {
@@ -329,13 +378,21 @@ int32_t PaRendererStreamImpl::Stop()
         palock.Relock();
     }
     isDoFadeOut = false;
-    CHECK_AND_RETURN_RET_LOG(isReleased_ == false, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(isReleased_ == false,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream has been released"),
         "paStream[%{public}u] has been released", streamIndex_);
-    CHECK_AND_RETURN_RET_LOG(paStream_ != nullptr, ERR_ILLEGAL_STATE, "paStream[%{public}u] is null", streamIndex_);
+    CHECK_AND_RETURN_RET_LOG(paStream_ != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is null"),
+        "paStream[%{public}u] is null", streamIndex_);
 
     pa_operation *operation = pa_stream_cork(paStream_, 1, PaRendererStreamImpl::PAStreamAsyncStopSuccessCb,
         reinterpret_cast<void *>(this));
-    CHECK_AND_RETURN_RET_LOG(operation != nullptr, ERR_OPERATION_FAILED, "pa_stream_cork operation is null");
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
 
     if (effectMode_ == EFFECT_DEFAULT) {
@@ -365,10 +422,14 @@ int32_t PaRendererStreamImpl::Release()
     if (state_ == RUNNING) {
         PaLockGuard lock(mainloop_);
         if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-            return ERR_ILLEGAL_STATE;
+            return ReturnPaRendererFault(AudioFaultCode::PLAY_RELEASE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "paStream is invalid");
         }
         pa_operation *operation = pa_stream_cork(paStream_, 1, nullptr, nullptr);
-        CHECK_AND_RETURN_RET_LOG(operation != nullptr, ERR_OPERATION_FAILED, "pa_stream_cork operation is null");
+        CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+            ReturnPaRendererFault(AudioFaultCode::PLAY_RELEASE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "pa_stream_cork operation is null"),
+            "pa_stream_cork operation is null");
         pa_operation_unref(operation);
     }
 
@@ -417,7 +478,10 @@ int32_t PaRendererStreamImpl::Release()
 
 int32_t PaRendererStreamImpl::GetStreamFramesWritten(uint64_t &framesWritten)
 {
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0, ERR_ILLEGAL_STATE, "Error frame size");
+    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "byteSizePerFrame_ is 0"),
+        "Error frame size");
     framesWritten = totalBytesWritten_ / byteSizePerFrame_;
     return SUCCESS;
 }
@@ -426,7 +490,8 @@ int32_t PaRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
 {
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     if (state_ == RELEASED) {
         AUDIO_WARNING_LOG("stream is released, remain current timestamp unchanged");
@@ -442,7 +507,8 @@ int32_t PaRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_ERR_LOG("pa_stream_get_timing_info failed");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "pa_stream_get_timing_info failed");
     }
 
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
@@ -456,7 +522,8 @@ int32_t PaRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint64
     Trace trace("PaRendererStreamImpl::GetCurrentPosition");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     if (state_ == RELEASED) {
         AUDIO_WARNING_LOG("stream is released, remain current position unchanged");
@@ -474,7 +541,10 @@ int32_t PaRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint64
     }
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
-    CHECK_AND_RETURN_RET_LOG(info != nullptr, ERR_OPERATION_FAILED, "pa_stream_get_timing_info failed");
+    CHECK_AND_RETURN_RET_LOG(info != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_timing_info failed"),
+        "pa_stream_get_timing_info failed");
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
     uint64_t readIndex = pa_bytes_to_usec(info->read_index, sampleSpec);
     framePosition = readIndex * sampleSpec->rate / AUDIO_US_PER_S;
@@ -527,7 +597,8 @@ int32_t PaRendererStreamImpl::GetLatency(uint64_t &latency)
     }
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     if (state_ == RELEASED) {
         AUDIO_WARNING_LOG("stream is released, latency is 0");
@@ -538,7 +609,10 @@ int32_t PaRendererStreamImpl::GetLatency(uint64_t &latency)
 
     UpdatePaTimingInfo();
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
-    CHECK_AND_RETURN_RET_LOG(info != nullptr, ERR_OPERATION_FAILED, "pa_stream_get_timing_info failed");
+    CHECK_AND_RETURN_RET_LOG(info != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_timing_info failed"),
+        "pa_stream_get_timing_info failed");
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
     uint64_t readIndex = pa_bytes_to_usec(info->read_index < 0 ? 0 : info->read_index, sampleSpec);
     uint64_t writeIndex = pa_bytes_to_usec(info->write_index < 0 ? 0 : info->write_index, sampleSpec);
@@ -588,6 +662,8 @@ uint32_t PaRendererStreamImpl::GetA2dpOffloadLatency()
         a2dpOffloadLatency, a2dpOffloadSendDataSize, a2dpOffloadTimestamp);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("A2dpOffloadGetRenderPosition failed");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "A2dpOffloadGetRenderPosition failed", "PaRendererStreamImpl");
     }
     return a2dpOffloadLatency;
 }
@@ -598,7 +674,12 @@ uint32_t PaRendererStreamImpl::GetNearlinkLatency()
     uint32_t nearlinkLatency = 0;
     auto &handler = PolicyHandler::GetInstance();
     int32_t ret = handler.NearlinkGetRenderPosition(nearlinkLatency);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, 0, "NearlinkGetRenderPosition failed");
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("NearlinkGetRenderPosition failed");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "NearlinkGetRenderPosition failed", "PaRendererStreamImpl");
+        return 0;
+    }
 
     return nearlinkLatency;
 }
@@ -619,7 +700,8 @@ int32_t PaRendererStreamImpl::SetRate(int32_t rate)
     AUDIO_INFO_LOG("SetRate in");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     uint32_t currentRate = processConfig_.streamInfo.samplingRate;
     switch (rate) {
@@ -632,7 +714,8 @@ int32_t PaRendererStreamImpl::SetRate(int32_t rate)
             currentRate /= DOUBLE_VALUE;
             break;
         default:
-            return ERR_INVALID_PARAM;
+            return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "invalid render rate");
     }
     renderRate_ = rate;
 
@@ -641,6 +724,8 @@ int32_t PaRendererStreamImpl::SetRate(int32_t rate)
         pa_operation_unref(operation);
     } else {
         AUDIO_ERR_LOG("SetRate: operation is nullptr!");
+        ReportServerFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_update_sample_rate operation is null", "PaRendererStreamImpl");
     }
     return SUCCESS;
 }
@@ -650,7 +735,8 @@ int32_t PaRendererStreamImpl::SetAudioEffectMode(int32_t effectMode)
     AUDIO_INFO_LOG("SetAudioEffectMode: %{public}d", effectMode);
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     effectMode_ = effectMode;
@@ -659,14 +745,18 @@ int32_t PaRendererStreamImpl::SetAudioEffectMode(int32_t effectMode)
     pa_proplist *propList = pa_proplist_new();
     if (propList == nullptr) {
         AUDIO_ERR_LOG("pa_proplist_new failed");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_proplist_new failed");
     }
 
     pa_proplist_sets(propList, "scene.mode", effectModeName.c_str());
     pa_operation *updatePropOperation = pa_stream_proplist_update(paStream_, PA_UPDATE_REPLACE, propList,
         nullptr, nullptr);
     pa_proplist_free(propList);
-    CHECK_AND_RETURN_RET_LOG(updatePropOperation != nullptr, ERR_OPERATION_FAILED, "updatePropOperation is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(updatePropOperation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "updatePropOperation is nullptr"),
+        "updatePropOperation is nullptr!");
     pa_operation_unref(updatePropOperation);
 
     return SUCCESS;
@@ -709,7 +799,8 @@ int32_t PaRendererStreamImpl::GetPrivacyType(int32_t &privacyType)
 int32_t PaRendererStreamImpl::SetSpeed(float speed)
 {
     AUDIO_WARNING_LOG("not support");
-    return ERR_NOT_SUPPORTED;
+    return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "speed change is not supported");
 }
 
 void PaRendererStreamImpl::RegisterStatusCallback(const std::weak_ptr<IStatusCallback> &callback)
@@ -748,13 +839,16 @@ int32_t PaRendererStreamImpl::EnqueueBuffer(const BufferDesc &bufferDesc)
 
     if (paStream_ == nullptr) {
         AUDIO_ERR_LOG("paStream is nullptr!");
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is nullptr");
     }
 
     error = pa_stream_write(paStream_, static_cast<void*>(bufferDesc.buffer), bufferDesc.bufLength, nullptr,
         0LL, PA_SEEK_RELATIVE);
     if (error < 0) {
         AUDIO_ERR_LOG("Write stream failed");
+        ReportServerFault(AudioFaultCode::PLAY_SEND_NO_SOUND, error, __FUNCTION__,
+            "pa_stream_write failed", "PaRendererStreamImpl");
         pa_stream_cancel_write(paStream_);
     }
     totalBytesWritten_ += bufferDesc.bufLength;
@@ -1022,7 +1116,8 @@ size_t PaRendererStreamImpl::GetWritableSize()
 int32_t PaRendererStreamImpl::OffloadSetVolume()
 {
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_USAGE_UNSUPPORTED, ERR_OPERATION_FAILED,
+            __FUNCTION__, "offload is disabled");
     }
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, processConfig_.streamType, "offload", &volumes);
@@ -1033,33 +1128,54 @@ int32_t PaRendererStreamImpl::OffloadSetVolume()
     }
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "Renderer is null.");
-    return sink->SetVolume(volume, volume);
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+            "offload render sink is null"),
+        "Renderer is null.");
+    int32_t ret = sink->SetVolume(volume, volume);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "offload sink set volume failed"),
+        "offload sink set volume failed");
+    return ret;
 }
 
 int32_t PaRendererStreamImpl::SetOffloadDataCallbackState(int32_t state)
 {
     AUDIO_INFO_LOG("SetOffloadDataCallbackState state: %{public}d", state);
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "offload is disabled");
     }
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "Renderer is null.");
-    return sink->SetOffloadRenderCallbackType(static_cast<RenderCallbackType>(state));
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "offload render sink is null"),
+        "Renderer is null.");
+    int32_t ret = sink->SetOffloadRenderCallbackType(static_cast<RenderCallbackType>(state));
+    uint32_t faultCode = ret == ERR_INVALID_PARAM ? AudioFaultCode::PLAY_CONFIG_INVALID_PARAM :
+        AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPaRendererFault(faultCode, ret, __FUNCTION__,
+            "SetOffloadRenderCallbackType failed"),
+        "SetOffloadRenderCallbackType failed");
+    return ret;
 }
 
 int32_t PaRendererStreamImpl::UpdateSpatializationState(bool spatializationEnabled, bool headTrackingEnabled)
 {
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_proplist *propList = pa_proplist_new();
     if (propList == nullptr) {
         AUDIO_ERR_LOG("pa_proplist_new failed");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_proplist_new failed");
     }
 
     pa_proplist_sets(propList, "spatialization.enabled", std::to_string(spatializationEnabled).c_str());
@@ -1067,7 +1183,10 @@ int32_t PaRendererStreamImpl::UpdateSpatializationState(bool spatializationEnabl
     pa_operation *updatePropOperation = pa_stream_proplist_update(paStream_, PA_UPDATE_REPLACE, propList,
         nullptr, nullptr);
     pa_proplist_free(propList);
-    CHECK_AND_RETURN_RET_LOG(updatePropOperation != nullptr, ERR_OPERATION_FAILED, "updatePropOperation is nullptr");
+    CHECK_AND_RETURN_RET_LOG(updatePropOperation != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "updatePropOperation is nullptr"),
+        "updatePropOperation is nullptr");
     pa_operation_unref(updatePropOperation);
 
     return SUCCESS;
@@ -1077,27 +1196,46 @@ int32_t PaRendererStreamImpl::OffloadGetPresentationPosition(uint64_t& frames, i
 {
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "Renderer is null.");
-    return sink->GetPresentationPosition(frames, timeSec, timeNanoSec);
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "offload render sink is null"),
+        "Renderer is null.");
+    int32_t ret = sink->GetPresentationPosition(frames, timeSec, timeNanoSec);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ret, __FUNCTION__,
+            "GetPresentationPosition failed"),
+        "GetPresentationPosition failed");
+    return ret;
 }
 
 int32_t PaRendererStreamImpl::OffloadSetBufferSize(uint32_t sizeMs)
 {
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "Renderer is null.");
-    return sink->SetBufferSize(sizeMs);
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "offload render sink is null"),
+        "Renderer is null.");
+    int32_t ret = sink->SetBufferSize(sizeMs);
+    uint32_t faultCode = ret == ERR_INVALID_PARAM ? AudioFaultCode::PLAY_CONFIG_INVALID_PARAM :
+        AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPaRendererFault(faultCode, ret, __FUNCTION__, "SetBufferSize failed"),
+        "SetBufferSize failed");
+    return ret;
 }
 
 int32_t PaRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &timestamp, uint64_t &paWriteIndex,
     uint64_t &cacheTimeDsp, uint64_t &cacheTimePa)
 {
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "offload is disabled");
     }
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_operation *operation = pa_stream_update_timing_info(paStream_, NULL, NULL);
@@ -1105,11 +1243,15 @@ int32_t PaRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &timesta
         pa_operation_unref(operation);
     } else {
         AUDIO_ERR_LOG("pa_stream_update_timing_info failed");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_update_timing_info failed", "PaRendererStreamImpl");
     }
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_WARNING_LOG("pa_stream_get_timing_info failed");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_timing_info failed", "PaRendererStreamImpl");
         return SUCCESS;
     }
 
@@ -1187,10 +1329,14 @@ int32_t PaRendererStreamImpl::OffloadUpdatePolicy(AudioOffloadType statePolicy, 
         PaLockGuard lock(mainloop_, true);
         if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
             AUDIO_ERR_LOG("Set offload mode: invalid stream state, quit SetStreamOffloadMode due err");
-            return ERR_ILLEGAL_STATE;
+            return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "paStream is invalid");
         }
         pa_proplist *propList = pa_proplist_new();
-        CHECK_AND_RETURN_RET_LOG(propList != nullptr, ERR_OPERATION_FAILED, "pa_proplist_new failed");
+        CHECK_AND_RETURN_RET_LOG(propList != nullptr,
+            ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "pa_proplist_new failed"),
+            "pa_proplist_new failed");
         AudioVolume::GetInstance()->SetOffloadType(sinkInputIndex_, offloadEnable_);
         AudioVolume::GetInstance()->SetOffloadType(sinkInputIndex_, statePolicy);
 
@@ -1199,7 +1345,8 @@ int32_t PaRendererStreamImpl::OffloadUpdatePolicy(AudioOffloadType statePolicy, 
         if (updatePropOperation == nullptr) {
             AUDIO_ERR_LOG("pa_stream_proplist_update failed!");
             pa_proplist_free(propList);
-            return ERR_OPERATION_FAILED;
+            return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED,
+                __FUNCTION__, "pa_stream_proplist_update failed");
         }
         pa_proplist_free(propList);
         pa_operation_unref(updatePropOperation);
@@ -1243,7 +1390,8 @@ int32_t PaRendererStreamImpl::SetOffloadMode(int32_t state, bool isAppBack)
 
     if (statePolicy == OFFLOAD_DEFAULT) {
         AUDIO_ERR_LOG("impossible INPUT branch error");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "statePolicy is OFFLOAD_DEFAULT");
     }
 
     AUDIO_INFO_LOG("calling set stream offloadMode PowerState: %{public}d, isAppBack: %{public}d", state, isAppBack);
@@ -1255,7 +1403,8 @@ int32_t PaRendererStreamImpl::SetOffloadMode(int32_t state, bool isAppBack)
     offloadEnable_ = true;
     SyncOffloadMode();
     if (OffloadUpdatePolicy(statePolicy, false) != SUCCESS) {
-        return ERR_OPERATION_FAILED;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "OffloadUpdatePolicy failed");
     }
 #else
     AUDIO_INFO_LOG("SetStreamOffloadMode not available, FEATURE_POWER_MANAGER no define");
@@ -1345,7 +1494,8 @@ int32_t PaRendererStreamImpl::SetClientVolume(float clientVolume)
 {
     if (clientVolume < MIN_FLOAT_VOLUME || clientVolume > MAX_FLOAT_VOLUME) {
         AUDIO_ERR_LOG("SetClientVolume with invalid clientVolume %{public}f", clientVolume);
-        return ERR_INVALID_PARAM;
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "clientVolume is out of range");
     }
 
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
@@ -1381,7 +1531,8 @@ void PaRendererStreamImpl::UpdatePaTimingInfo()
 int32_t PaRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
 {
     AUDIO_WARNING_LOG("not support");
-    return ERR_NOT_SUPPORTED;
+    return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "GetLatencyWithFlag is not supported");
 }
 } // namespace AudioStandard
 } // namespace OHOS

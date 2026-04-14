@@ -21,8 +21,10 @@
 #include "audio_active_device.h"
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
+#include "audio_fault_code.h"
 #include "audio_policy_utils.h"
 #include "sle_audio_device_manager.h"
+#include "server_fault_reporter.h"
 
 
 namespace OHOS {
@@ -31,16 +33,33 @@ namespace {
 static const int32_t REFETCH_DEVICE = 4;
 constexpr int32_t REMOTE_USER_TERMINATED = 200;
 constexpr int32_t DUAL_CONNECTION_FAILURE = 201;
+
+inline int32_t ReturnSleDeviceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioSleDeviceBehavior");
+}
 } // namespace
 int32_t AudioSleDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "Stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnSleDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Stream desc is nullptr");
+    }
     auto realUid = streamDesc->GetRealUid();
 
-    CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM, "newDeviceDescs_ is empty");
+    if (streamDesc->newDeviceDescs_.empty()) {
+        return ReturnSleDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "newDeviceDescs_ is empty");
+    }
     auto deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_INVALID_PARAM, "Device desc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnSleDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device desc is nullptr");
+    }
 
     std::variant<StreamUsage, SourceType> audioStreamConfig;
     bool isRunning = streamDesc->streamStatus_ == STREAM_STATUS_STARTED && !streamDesc->isStandby_;
@@ -63,8 +82,15 @@ int32_t AudioSleDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStream
 
     auto runDeviceActivationFlow = [&deviceDesc, &isRunning, &realUid](auto &&config) -> int32_t {
         int32_t ret = SleAudioDeviceManager::GetInstance().SetActiveDevice(*deviceDesc, config);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Activating Nearlink device fails");
-        CHECK_AND_RETURN_RET_LOG(isRunning, ret, "Stream is not running, no needs start playing");
+        if (ret != SUCCESS) {
+            return ReturnSleDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ret, __FUNCTION__,
+                "Activating Nearlink device fails");
+        }
+        if (!isRunning) {
+            ReportServerFault(AudioFaultCode::CTRL_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "Stream is not running, no needs start playing", "AudioSleDeviceBehavior");
+            return ret;
+        }
         return SleAudioDeviceManager::GetInstance().StartPlaying(*deviceDesc, config, realUid);
     };
 
@@ -73,7 +99,8 @@ int32_t AudioSleDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStream
         AUDIO_ERR_LOG("Nearlink device activation failed, macAddress: %{public}s, result: %{public}d",
             AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceDesc->macAddress_).c_str(), result);
         HandleNearlinkErrResult(result, deviceDesc, isVoiceType);
-        return REFETCH_DEVICE;
+        return ReturnSleDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, REFETCH_DEVICE, __FUNCTION__,
+            "Nearlink device activation failed:" + std::to_string(result));
     }
     SleAudioDeviceManager::GetInstance().UpdateSleStreamTypeCount(streamDesc);
     return SUCCESS;

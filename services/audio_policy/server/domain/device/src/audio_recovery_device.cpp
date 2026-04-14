@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_recovery_device.h"
+#include "audio_fault_code.h"
 #include "parameter.h"
 #include "parameters.h"
 #include "audio_policy_log.h"
@@ -27,6 +28,7 @@
 #include "audio_core_service.h"
 #include "audio_select_interface_service.h"
 #include "audio_router_select_strategy.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -36,6 +38,14 @@ constexpr int32_t RECOVERY_ATTEMPT_LIMIT = 5;
 constexpr uint32_t INITIAL_STREAM_RESTORATION_WAIT_US = 1000000;
 constexpr uint32_t RETRY_INTERVAL_US = 300000;
 constexpr int32_t BLUETOOTH_UID = 1002;
+
+inline int32_t ReturnRecoveryDeviceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioRecoveryDevice");
+}
 } // namespace
 
 static std::string GetEncryptAddr(const std::string &addr)
@@ -188,12 +198,17 @@ int32_t AudioRecoveryDevice::HandleExcludedOutputDevicesRecovery(AudioDeviceUsag
     if (!excludedOutputDevices.empty()) {
         return AudioSelectInterfaceService::GetInstance().ExcludeOutputDevices(audioDevUsage, excludedOutputDevices);
     }
-    return ERROR;
+    return ReturnRecoveryDeviceFault(AudioFaultCode::PLAY_DEVICE_NOT_FOUND, ERROR, __FUNCTION__,
+        "no online excluded output devices, usage: " + std::to_string(audioDevUsage) +
+        ", deviceCount: " + std::to_string(excludedDevices.size()));
 }
 
 int32_t AudioRecoveryDevice::ConnectVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &selectedDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(selectedDesc != nullptr, ERROR_INVALID_PARAM, "selectedDesc is nullptr");
+    if (selectedDesc == nullptr) {
+        return ReturnRecoveryDeviceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR_INVALID_PARAM,
+            __FUNCTION__, "selectedDesc is nullptr");
+    }
     CHECK_AND_RETURN_RET_LOG(selectedDesc->networkId_ == LOCAL_NETWORK_ID, SUCCESS,
         "Virtual remote device, not process");
 
@@ -204,7 +219,10 @@ int32_t AudioRecoveryDevice::ConnectVirtualDevice(std::shared_ptr<AudioDeviceDes
         Bluetooth::AudioHfpManager::Connect(selectedDesc->macAddress_);
     } else {
         int32_t result = SleAudioDeviceManager::GetInstance().ConnectAllowedProfiles(selectedDesc->macAddress_);
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "Nearlink connect failed");
+        if (result != SUCCESS) {
+            return ReturnRecoveryDeviceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, result, __FUNCTION__,
+                "Nearlink connect failed");
+        }
     }
     return SUCCESS;
 }
@@ -212,14 +230,19 @@ int32_t AudioRecoveryDevice::ConnectVirtualDevice(std::shared_ptr<AudioDeviceDes
 int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
-        ERROR, "ptr exception");
+    if (audioCapturerFilter == nullptr || selectedDesc.empty() || selectedDesc[0] == nullptr) {
+        return ReturnRecoveryDeviceFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERROR, __FUNCTION__,
+            "audioCapturerFilter or selectedDesc is invalid");
+    }
     AUDIO_WARNING_LOG("uid[%{public}d] type[%{public}d] mac[%{public}s] pid[%{public}d]",
         audioCapturerFilter->uid, selectedDesc[0]->deviceType_,
         GetEncryptAddr(selectedDesc[0]->macAddress_).c_str(), IPCSkeleton::GetCallingPid());
     // check size == 1 && input device
     int32_t res = audioDeviceCommon_.DeviceParamsCheck(DeviceRole::INPUT_DEVICE, selectedDesc);
-    CHECK_AND_RETURN_RET(res == SUCCESS, res);
+    if (res != SUCCESS) {
+        return ReturnRecoveryDeviceFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, res, __FUNCTION__,
+            "DeviceParamsCheck failed");
+    }
     if (audioCapturerFilter->uid != -1 && !IsBtRecognition(audioCapturerFilter)) {
         audioAffinityManager_.AddSelectCapturerDevice(audioCapturerFilter->uid, selectedDesc[0]);
         vector<shared_ptr<AudioCapturerChangeInfo>> capturerChangeInfos;
@@ -252,7 +275,10 @@ int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCa
         return SUCCESS;
     }
     auto ret = RefreshVirtualDevice(selectedDesc[0]);
-    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    if (ret != SUCCESS) {
+        return ReturnRecoveryDeviceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "RefreshVirtualDevice failed");
+    }
     AudioScene scene = audioSceneManager_.GetAudioScene(true);
     SetPreferredDevice(scene, srcType, audioCapturerFilter, selectedDesc[0]);
     audioActiveDevice_.NotifyUserSelectionEventForInput(selectedDesc[0], srcType);
@@ -267,7 +293,10 @@ int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCa
 
 int32_t AudioRecoveryDevice::RefreshVirtualDevice(shared_ptr<AudioDeviceDescriptor> &desc)
 {
-    CHECK_AND_RETURN_RET_LOG(desc, ERR_NULL_POINTER, "desc is nullptr");
+    if (!desc) {
+        return ReturnRecoveryDeviceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "desc is nullptr");
+    }
     bool isVirtualDevice = audioDeviceManager_.IsVirtualConnectedDevice(desc);
     if (isVirtualDevice == true) {
         desc->connectState_ = VIRTUAL_CONNECTED;
@@ -279,8 +308,10 @@ int32_t AudioRecoveryDevice::RefreshVirtualDevice(shared_ptr<AudioDeviceDescript
     // If the selected device is virtual device, connect it.
     if (isVirtualDevice) {
         int32_t ret = ConnectVirtualDevice(desc);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Connect device [%{public}s] failed",
-            GetEncryptStr(desc->macAddress_).c_str());
+        if (ret != SUCCESS) {
+            return ReturnRecoveryDeviceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+                "Connect device failed, mac: " + GetEncryptStr(desc->macAddress_));
+        }
     }
     return SUCCESS;
 }

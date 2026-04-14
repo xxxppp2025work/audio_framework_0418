@@ -18,6 +18,7 @@
 #include "audio_zone_service.h"
 #include "audio_log.h"
 #include "audio_info.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_zone.h"
 #include "audio_zone_client_manager.h"
@@ -28,11 +29,21 @@
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
 #include "audio_volume_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnZoneFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioZoneService");
+}
+}
 
 AudioZoneService& AudioZoneService::GetInstance()
 {
@@ -64,17 +75,23 @@ void AudioZoneService::DeInit()
 int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZoneContext &context, pid_t clientPid)
 {
     std::shared_ptr<AudioZone> zone = std::make_shared<AudioZone>(zoneClientManager_, name, context, clientPid);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone is nullptr");
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__, "zone is nullptr"),
+        "zone is nullptr");
     int32_t zoneId = zone->GetId();
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         CHECK_AND_RETURN_RET_LOG(zoneMaps_.find(zoneId) == zoneMaps_.end(),
-            ERROR, "zone id %{public}d is duplicate", zoneId);
+            ReturnZoneFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__, "zone id is duplicate"),
+            "zone id %{public}d is duplicate", zoneId);
 
         zoneMaps_[zoneId] = zone;
 
-        CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "zoneClientManager_ is nullptr");
+        CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "zoneClientManager_ is nullptr"),
+            "zoneClientManager_ is nullptr");
         for (auto &pid : zoneReportClientList_) {
             zoneClientManager_->SendZoneAddEvent(pid, zone->GetDescriptor());
         }
@@ -158,7 +175,8 @@ int32_t AudioZoneService::GetAudioZoneByName(std::string name)
         AUDIO_INFO_LOG("find zone %{public}d by name: %{public}s", it.first, name.c_str());
         return it.first;
     }
-    return ERROR;
+    return ReturnZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+        "zone name not found");
 }
 
 std::string AudioZoneService::GetZoneNameById(int32_t zoneId)
@@ -178,7 +196,9 @@ int32_t AudioZoneService::BindDeviceToAudioZone(int32_t zoneId,
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         auto zone = FindZone(zoneId);
-        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+            "zone id %{public}d is not found", zoneId);
 
         int ret = zone->AddDeviceDescriptor(devices);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "bind device to zone failed");
@@ -207,7 +227,9 @@ int32_t AudioZoneService::UnBindDeviceToAudioZone(int32_t zoneId,
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         auto zone = FindZone(zoneId);
-        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+            "zone id %{public}d is not found", zoneId);
 
         for (auto it : devices) {
             CHECK_AND_CONTINUE_LOG(it != nullptr, "device is nullptr");
@@ -247,7 +269,9 @@ void AudioZoneService::MoveDeviceToGlobalFromZones(std::shared_ptr<AudioDeviceDe
 int32_t AudioZoneService::RegisterAudioZoneClient(pid_t clientPid, sptr<IStandardAudioZoneClient> client)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(client != nullptr && zoneClientManager_ != nullptr, ERROR,
+    CHECK_AND_RETURN_RET_LOG(client != nullptr && zoneClientManager_ != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "client or zoneClientManager is nullptr"),
         "client or zoneClientManager is nullptr");
     zoneClientManager_->RegisterAudioZoneClient(clientPid, client);
     return SUCCESS;
@@ -268,7 +292,10 @@ void AudioZoneService::UnRegisterAudioZoneClient(pid_t clientPid)
 int32_t AudioZoneService::EnableAudioZoneReport(pid_t clientPid, bool enable)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "zoneClientManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "zoneClientManager is nullptr"),
+        "zoneClientManager is nullptr");
     if (enable) {
         zoneReportClientList_.insert(clientPid);
     } else {
@@ -284,7 +311,9 @@ int32_t AudioZoneService::EnableAudioZoneChangeReport(pid_t clientPid,
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+        "zone id %{public}d is not found", zoneId);
 
     return zone->EnableChangeReport(clientPid, enable);
 }
@@ -313,7 +342,9 @@ int32_t AudioZoneService::RemoveStreamsFromAudioZone(int32_t zoneId, std::vector
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         auto zone = FindZone(zoneId);
-        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+            "zone id %{public}d is not found", zoneId);
         for (auto stream : streams) {
             zone->RemoveKey(AudioZoneBindKey(INVALID_UID, "", "", stream.streamUsage));
         }
@@ -343,7 +374,10 @@ int32_t AudioZoneService::AddUidToAudioZone(int32_t zoneId, int32_t uid)
 
 int32_t AudioZoneService::GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERROR, "interruptService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     return interruptService_->GetActiveAudioInterruptZone(zoneId, streamType);
 }
 
@@ -370,7 +404,9 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
         std::lock_guard<std::mutex> lock(zoneMutex_);
         srcZoneId = FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
         auto zone = FindZone(zoneId);
-        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+            "zone id %{public}d is not found", zoneId);
 
         for (const auto &it : zoneMaps_) {
             CHECK_AND_CONTINUE_LOG(it.first != zoneId && it.second != nullptr,
@@ -468,7 +504,9 @@ int32_t AudioZoneService::RemoveKeysFromAudioZone(int32_t zoneId, const std::vec
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         auto zone = FindZone(zoneId);
-        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+            "zone id %{public}d is not found", zoneId);
         for (const auto &bindKey : bindKeys) {
             AUDIO_DEBUG_LOG("remove key '%{public}s' from zone %{public}d", bindKey.GetString().c_str(), zoneId);
             zone->RemoveKey(bindKey);
@@ -496,8 +534,13 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
 {
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "zoneClientManager is nullptr");
-        CHECK_AND_RETURN_RET_LOG(zoneClientManager_->IsRegisterAudioZoneClient(clientPid), ERROR,
+        CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "zoneClientManager is nullptr"),
+            "zoneClientManager is nullptr");
+        CHECK_AND_RETURN_RET_LOG(zoneClientManager_->IsRegisterAudioZoneClient(clientPid),
+            ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "audio zone client is not registered"),
             "client %{public}d for zone id %{public}d is not found", clientPid, zoneId);
 
         if (zoneId == DEFAULT_ZONEID) {
@@ -513,7 +556,9 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
                     mainZoneVolumeProxyDeviceTypes_.insert(deviceType);
                 } else {
                     size_t count = mainZoneVolumeProxyDeviceTypes_.erase(deviceType);
-                    CHECK_AND_RETURN_RET_LOG(count > 0, ERROR,
+                    CHECK_AND_RETURN_RET_LOG(count > 0,
+                        ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                            "main zone volume proxy device type is not enabled"),
                         "main zone volume proxy device type %{public}d is not enabled", deviceType);
                 }
             }
@@ -521,7 +566,9 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
                 deviceType, enable ? "enable" : "disable", clientPid);
         } else {
             auto zone = FindZone(zoneId);
-            CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+            CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+                ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+                "zone id %{public}d is not found", zoneId);
             zone->EnableSystemVolumeProxy(clientPid, deviceType, enable);
         }
     }
@@ -562,9 +609,14 @@ int32_t AudioZoneService::SetSystemVolumeLevel(int32_t zoneId, DeviceType device
         std::shared_ptr<AudioZoneClientManager> mgr;
         {
             std::lock_guard<std::mutex> lock(zoneMutex_);
-            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "clientManager is nullptr");
+            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+                ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                    "clientManager is nullptr"),
+                "clientManager is nullptr");
             CHECK_AND_RETURN_RET_LOG(mainZoneVolumeProxyDeviceTypes_.count(deviceType),
-                ERROR, "volume proxy is not enable");
+                ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+                    "volume proxy is not enabled"),
+                "volume proxy is not enable");
 
             mgr = zoneClientManager_;
         }
@@ -573,8 +625,12 @@ int32_t AudioZoneService::SetSystemVolumeLevel(int32_t zoneId, DeviceType device
     }
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType), ERROR,
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+        "zone id %{public}d is not found", zoneId);
+    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType),
+        ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "volume proxy is not enabled"),
         "zone id %{public}d IsVolumeProxyEnable is false", zoneId);
     return zone->SetSystemVolumeLevel(deviceType, volumeType, volume, volumeFlag);
 }
@@ -585,9 +641,14 @@ int32_t AudioZoneService::GetSystemVolumeLevel(int32_t zoneId, DeviceType device
         std::shared_ptr<AudioZoneClientManager> mgr;
         {
             std::lock_guard<std::mutex> lock(zoneMutex_);
-            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "clientManager is nullptr");
+            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+                ReturnZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                    "clientManager is nullptr"),
+                "clientManager is nullptr");
             CHECK_AND_RETURN_RET_LOG(mainZoneVolumeProxyDeviceTypes_.count(deviceType),
-                ERROR, "volume proxy is not enable");
+                ReturnZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+                    "volume proxy is not enabled"),
+                "volume proxy is not enable");
 
             mgr = zoneClientManager_;
         }
@@ -595,8 +656,12 @@ int32_t AudioZoneService::GetSystemVolumeLevel(int32_t zoneId, DeviceType device
     }
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType), ERROR,
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+        "zone id %{public}d is not found", zoneId);
+    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType),
+        ReturnZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "volume proxy is not enabled"),
         "zone id %{public}d IsVolumeProxyEnable is false", zoneId);
     return zone->GetSystemVolumeLevel(deviceType, volumeType);
 }
@@ -607,9 +672,14 @@ int32_t AudioZoneService::GetSystemVolumeDegree(int32_t zoneId, DeviceType devic
         std::shared_ptr<AudioZoneClientManager> mgr;
         {
             std::lock_guard<std::mutex> lock(zoneMutex_);
-            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "clientManager is nullptr");
+            CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+                ReturnZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                    "clientManager is nullptr"),
+                "clientManager is nullptr");
             CHECK_AND_RETURN_RET_LOG(mainZoneVolumeProxyDeviceTypes_.count(deviceType),
-                ERROR, "volume proxy is not enable");
+                ReturnZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+                    "volume proxy is not enabled"),
+                "volume proxy is not enable");
 
             mgr = zoneClientManager_;
         }
@@ -617,8 +687,12 @@ int32_t AudioZoneService::GetSystemVolumeDegree(int32_t zoneId, DeviceType devic
     }
     std::lock_guard<std::mutex> lock(zoneMutex_);
     auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType), ERROR,
+    CHECK_AND_RETURN_RET_LOG(zone != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__, "zone is not found"),
+        "zone id %{public}d is not found", zoneId);
+    CHECK_AND_RETURN_RET_LOG(zone->IsVolumeProxyEnable(deviceType),
+        ReturnZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "volume proxy is not enabled"),
         "zone id %{public}d IsVolumeProxyEnable is false", zoneId);
     return zone->GetSystemVolumeDegree(deviceType, volumeType);
 }
@@ -676,9 +750,13 @@ int32_t AudioZoneService::EnableAudioZoneInterruptReport(pid_t clientPid, int32_
     const std::string &deviceTag, bool enable)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR,
+    CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "zoneClientManager is nullptr"),
         "zoneClientManager is nullptr");
-    CHECK_AND_RETURN_RET_LOG(zoneClientManager_->IsRegisterAudioZoneClient(clientPid), ERROR,
+    CHECK_AND_RETURN_RET_LOG(zoneClientManager_->IsRegisterAudioZoneClient(clientPid),
+        ReturnZoneFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, ERROR, __FUNCTION__,
+            "client is not registered"),
         "no register client %{public}d", clientPid);
 
     return AudioZoneInterruptReporter::EnableInterruptReport(clientPid, zoneId, deviceTag, enable);
@@ -833,7 +911,9 @@ const std::string AudioZoneService::GetZoneStringDescriptor(int32_t zoneId)
 int32_t AudioZoneService::UpdateDeviceFromGlobalForAllZone(std::shared_ptr<AudioDeviceDescriptor> device)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "device is nullptr"),
+        "device is nullptr!");
     for (const auto &it : zoneMaps_) {
         CHECK_AND_CONTINUE_LOG(it.second != nullptr, "zone id %{public}d is nullptr", it.first);
         int32_t res = it.second->UpdateDeviceDescriptor(device);
@@ -842,12 +922,16 @@ int32_t AudioZoneService::UpdateDeviceFromGlobalForAllZone(std::shared_ptr<Audio
             return res;
         }
     }
-    return ERROR;
+    return ReturnZoneFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+        "failed to update device in all zones");
 }
 
 int32_t AudioZoneService::ClearAudioFocusBySessionID(const int32_t &sessionID)
 {
-    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERROR, "interruptService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnZoneFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     return interruptService_->ClearAudioFocusBySessionID(sessionID);
 }
 
@@ -922,7 +1006,10 @@ AudioScene AudioZoneService::GetAudioSceneFromAllZones()
         std::lock_guard<std::mutex> lock(zoneMutex_);
         tmp = interruptService_;
     }
-    CHECK_AND_RETURN_RET_LOG(tmp != nullptr, AUDIO_SCENE_DEFAULT, "interruptService_ tmp is nullptr");
+    CHECK_AND_RETURN_RET_LOG(tmp != nullptr,
+        ReportServerFaultAndReturnDefault<AudioScene>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+            ERROR, __FUNCTION__, AUDIO_SCENE_DEFAULT, "interruptService_ tmp is nullptr", "AudioZoneService"),
+        "interruptService_ tmp is nullptr");
     return tmp->GetHighestPriorityAudioSceneFromAllZones();
 }
 

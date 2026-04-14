@@ -17,14 +17,26 @@
 #endif
 #include <cstring>
 #include "audio_collaborative_service.h"
+#include "audio_fault_code.h"
 #include "media_monitor_manager.h"
 #include "audio_core_service.h"
 #include "manager/hdi_adapter_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnCollaborativeFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioCollaborativeService");
+}
+} // namespace
+
 static const std::string AUDIO_COLLABORATIVE_SERVICE_LABEL = "COLLABORATIVE";
 static const std::string BLUETOOTH_EFFECT_CHAIN_NAME = "EFFECTCHAIN_COLLABORATIVE";
 const int ADDRESS_STR_LEN = 17;
@@ -122,6 +134,10 @@ int32_t AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled)
 {
     AUDIO_INFO_LOG("SetCollaborativePlaybackEnabledForDevice Entered!");
+    if (selectedAudioDevice == nullptr) {
+        return ReturnCollaborativeFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "selectedAudioDevice is nullptr");
+    }
     int32_t ret;
     {
         std::lock_guard<std::mutex> lock(collaborativeServiceMutex_);
@@ -132,14 +148,19 @@ int32_t AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice(
         ret = UpdateCollaborativeStateReal();
     }
     
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "UpdateCollaborativeStateReal failed!");
+    if (ret != SUCCESS) {
+        return ReturnCollaborativeFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "UpdateCollaborativeStateReal failed");
+    }
     AudioXCollie AudioXCollie("AudioCollaborativeService::SetCollaborativePlaybackEnabledForDevice",
         SET_COLLABORATIVE_PLAYBACK_ENABLED_FOR_DEVICE_TIMEOUT,
         [](void *) {
             AUDIO_ERR_LOG("SetCollaborativePlaybackEnabledForDevice timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    CHECK_AND_RETURN_RET_LOG(AudioCoreService::GetCoreService() != nullptr &&
-        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr,  ERR_OPERATION_FAILED, "nullptr");
+    if (AudioCoreService::GetCoreService() == nullptr || AudioCoreService::GetCoreService()->GetEventEntry() == nullptr) {
+        return ReturnCollaborativeFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED,
+            __FUNCTION__, "audio core service or event entry is nullptr");
+    }
     AudioCoreService::GetCoreService()->GetEventEntry()->
         FetchOutputDeviceAndRoute("SetCollaborativePlaybackEnabledForDevice");
     return SUCCESS;
@@ -165,7 +186,8 @@ int32_t AudioCollaborativeService::UpdateCollaborativeStateReal()
 {
     if (!isCollaborativePlaybackSupported_) {
         AUDIO_INFO_LOG("Local device does not support collaborative service!");
-        return ERROR;
+        return ReturnCollaborativeFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR, __FUNCTION__,
+            "local device does not support collaborative playback");
     }
     if (addressToCollaborativeEnabledMap_.find(curDeviceAddress_) == addressToCollaborativeEnabledMap_.end()) {
         if (isCollaborativeStateEnabled_) {

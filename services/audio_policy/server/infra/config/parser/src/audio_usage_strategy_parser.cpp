@@ -18,11 +18,23 @@
 
 #include "audio_usage_strategy_parser.h"
 #include "media_monitor_manager.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnUsageStrategyFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioUsageStrategyParser");
+}
+} // namespace
+
 bool AudioUsageStrategyParser::LoadConfiguration()
 {
     curNode_ = AudioXmlNode::Create();
@@ -35,10 +47,12 @@ bool AudioUsageStrategyParser::LoadConfiguration()
             Media::MediaMonitor::FAULT_EVENT);
         bean->Add("CATEGORY", Media::MediaMonitor::AUDIO_USAGE_STRATEGY);
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
-        return false;
+        return ReturnUsageStrategyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "load usage strategy config failed");
     }
     if (!ParseInternal(curNode_->GetCopyNode())) {
-        return false;
+        return ReturnUsageStrategyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "ParseInternal failed");
     }
     return true;
 }

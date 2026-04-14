@@ -19,14 +19,27 @@
 #include "safe_map.h"
 #include "pa_capturer_stream_impl.h"
 #include "pa_adapter_tools.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_capturer_log.h"
 #include "audio_utils.h"
 #include "policy_handler.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
 static SafeMap<void *, std::weak_ptr<PaCapturerStreamImpl>> paCapturerMap_;
+
+namespace {
+inline int32_t ReturnPaCapturerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "PaCapturerStreamImpl");
+}
+}
+
 static int32_t CheckReturnIfStreamInvalid(pa_stream *paStream, const int32_t retVal)
 {
     do {
@@ -77,12 +90,15 @@ int32_t PaCapturerStreamImpl::InitParams()
     pa_stream_set_started_callback(paStream_, PAStreamSetStartedCb, reinterpret_cast<void *>(this));
 
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     // Get byte size per frame
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
-    CHECK_AND_RETURN_RET_LOG(sampleSpec != nullptr, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(sampleSpec != nullptr,
+        ReturnPaCapturerFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_sample_spec sampleSpec is nullptr"),
         "pa_sample_spec sampleSpec is nullptr!");
     if (sampleSpec->channels != processConfig_.streamInfo.channels) {
         AUDIO_WARNING_LOG("Unequal channels, in server: %{public}d, in client: %{public}d", sampleSpec->channels,
@@ -98,12 +114,14 @@ int32_t PaCapturerStreamImpl::InitParams()
     const pa_buffer_attr *bufferAttr = pa_stream_get_buffer_attr(paStream_);
     if (bufferAttr == nullptr) {
         AUDIO_ERR_LOG("pa_stream_get_buffer_attr returned nullptr!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_buffer_attr returned nullptr");
     }
     minBufferSize_ = (size_t)bufferAttr->fragsize;
     if (byteSizePerFrame_ == 0) {
         AUDIO_ERR_LOG("byteSizePerFrame_ should not be zero!");
-        return ERR_INVALID_PARAM;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "byteSizePerFrame_ is 0");
     }
     spanSizeInFrame_ = minBufferSize_ / byteSizePerFrame_;
     AUDIO_INFO_LOG("byteSizePerFrame_ %{public}zu, spanSizeInFrame_ %{public}zu, minBufferSize_ %{public}zu",
@@ -116,16 +134,22 @@ int32_t PaCapturerStreamImpl::Start()
     AUDIO_INFO_LOG("Start");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     pa_operation *operation = nullptr;
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream state is not ready");
     }
 
     streamCmdStatus_ = 0;
     operation = pa_stream_cork(paStream_, 0, PAStreamStartSuccessCb, reinterpret_cast<void *>(this));
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaCapturerFault(AudioFaultCode::CAP_START_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
     return SUCCESS;
 }
@@ -135,15 +159,21 @@ int32_t PaCapturerStreamImpl::Pause(bool isStandby)
     AUDIO_INFO_LOG("Pause");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream Stop failed!");
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream state is not ready");
     }
     pa_operation *operation = pa_stream_cork(paStream_, 1, PAStreamPauseSuccessCb, reinterpret_cast<void *>(this));
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaCapturerFault(AudioFaultCode::CAP_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
     return SUCCESS;
 }
@@ -152,7 +182,8 @@ int32_t PaCapturerStreamImpl::GetStreamFramesRead(uint64_t &framesRead)
 {
     if (byteSizePerFrame_ == 0) {
         AUDIO_ERR_LOG("Error frame size!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_BUFFER_SIZE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "byteSizePerFrame_ is 0");
     }
     framesRead = totalBytesRead_ / byteSizePerFrame_;
     return SUCCESS;
@@ -162,7 +193,8 @@ int32_t PaCapturerStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
 {
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_operation *operation = pa_stream_update_timing_info(paStream_, NULL, NULL);
@@ -173,17 +205,21 @@ int32_t PaCapturerStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
         pa_operation_unref(operation);
     } else {
         AUDIO_ERR_LOG("pa_stream_update_timing_info failed!");
+        ReportServerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_update_timing_info failed", "PaCapturerStreamImpl");
     }
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_ERR_LOG("pa_stream_get_timing_info failed!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "pa_stream_get_timing_info failed");
     }
 
     if (pa_stream_get_time(paStream_, &timestamp)) {
         AUDIO_ERR_LOG("GetCurrentTimeStamp failed for AUDIO_SERVICE_CLIENT_RECORD");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_get_time failed");
     }
     int32_t uid = static_cast<int32_t>(getuid());
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
@@ -200,7 +236,8 @@ int32_t PaCapturerStreamImpl::GetLatency(uint64_t &latency)
 {
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
     pa_usec_t paLatency {0};
     pa_usec_t cacheLatency {0};
@@ -213,11 +250,14 @@ int32_t PaCapturerStreamImpl::GetLatency(uint64_t &latency)
             pa_operation_unref(operation);
         } else {
             AUDIO_ERR_LOG("pa_stream_update_timing_info failed!");
+            ReportServerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "pa_stream_update_timing_info failed", "PaCapturerStreamImpl");
         }
         if (pa_stream_get_latency(paStream_, &paLatency, &negative) >= 0) {
             if (negative) {
                 latency = 0;
-                return ERR_OPERATION_FAILED;
+                return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED,
+                    __FUNCTION__, "pa_stream_get_latency returned negative latency");
             }
             break;
         }
@@ -241,20 +281,23 @@ int32_t PaCapturerStreamImpl::Flush()
     AUDIO_INFO_LOG("Flush");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_FLUSH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_operation *operation = nullptr;
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream Flush failed!");
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_FLUSH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream state is not ready");
     }
     streamFlushStatus_ = 0;
     operation = pa_stream_flush(paStream_, PAStreamFlushSuccessCb, reinterpret_cast<void *>(this));
     if (operation == nullptr) {
         AUDIO_ERR_LOG("Stream Flush Operation failed!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_FLUSH_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_flush operation is null");
     }
     pa_operation_unref(operation);
     return SUCCESS;
@@ -265,15 +308,21 @@ int32_t PaCapturerStreamImpl::Stop()
     AUDIO_INFO_LOG("Stop");
     PaLockGuard lock(mainloop_);
     if (CheckReturnIfStreamInvalid(paStream_, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream is invalid");
     }
 
     pa_stream_state_t state = pa_stream_get_state(paStream_);
     if (state != PA_STREAM_READY) {
         AUDIO_ERR_LOG("Stream Stop failed!");
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "paStream state is not ready");
     }
     pa_operation *operation = pa_stream_cork(paStream_, 1, PAStreamStopSuccessCb, reinterpret_cast<void *>(this));
+    CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+        ReturnPaCapturerFault(AudioFaultCode::CAP_STOP_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_cork operation is null"),
+        "pa_stream_cork operation is null");
     pa_operation_unref(operation);
     return SUCCESS;
 }
@@ -285,10 +334,14 @@ int32_t PaCapturerStreamImpl::Release()
     if (state_ == RUNNING) {
         PaLockGuard lock(mainloop_);
         if (CheckReturnIfStreamInvalid(paStream_, ERR_ILLEGAL_STATE) < 0) {
-            return ERR_ILLEGAL_STATE;
+            return ReturnPaCapturerFault(AudioFaultCode::CAP_RELEASE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "paStream is invalid");
         }
         pa_operation *operation = pa_stream_cork(paStream_, 1, nullptr, nullptr);
-        CHECK_AND_RETURN_RET_LOG(operation != nullptr, ERR_OPERATION_FAILED, "pa_stream_cork operation is null");
+        CHECK_AND_RETURN_RET_LOG(operation != nullptr,
+            ReturnPaCapturerFault(AudioFaultCode::CAP_RELEASE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "pa_stream_cork operation is null"),
+            "pa_stream_cork operation is null");
         pa_operation_unref(operation);
     }
 

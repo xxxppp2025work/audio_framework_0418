@@ -19,13 +19,36 @@
 #include "audio_setting_provider.h"
 
 #include "iservice_registry.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "system_ability_definition.h"
 #include "audio_utils.h"
 #include "audio_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline ErrCode ReturnSettingProviderFault(uint32_t faultCode, ErrCode errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return static_cast<ErrCode>(ReportServerFaultAndReturnLegacy(
+        faultCode, errCode, funcName, extraInfo, "AudioSettingProvider"));
+}
+
+template<typename T>
+inline T ReturnSettingProviderFaultDefault(uint32_t faultCode, ErrCode errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioSettingProvider");
+}
+}
+
 AudioSettingProvider* AudioSettingProvider::instance_;
 std::mutex AudioSettingProvider::mutex_;
 std::atomic<bool> AudioSettingProvider::isDataShareReady_ = false;
@@ -114,7 +137,9 @@ ErrCode AudioSettingProvider::GetFloatValue(const std::string &key, float &value
     if (ret != ERR_OK) {
         return ret;
     }
-    CHECK_AND_RETURN_RET_LOG(StringConverterFloat(valueStr, value), ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(StringConverterFloat(valueStr, value),
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "StringConverterFloat failed"),
         "GetFloatValue error! invalid valueStr = %{public}s", valueStr.c_str());
     return ERR_OK;
 }
@@ -282,12 +307,14 @@ ErrCode AudioSettingProvider::RegisterObserver(const sptr<AudioSettingObserver> 
     if (!isDataShareReady_) {
         AUDIO_WARNING_LOG("DataShareHelper is not ready");
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_NO_INIT;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NO_INIT,
+            __FUNCTION__, "DataShareHelper is not ready when registering observer");
     }
     auto helper = CreateDataShareHelper(tableType);
     if (helper == nullptr) {
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_NO_INIT;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NO_INIT,
+            __FUNCTION__, "CreateDataShareHelper returned nullptr when registering observer");
     }
     helper->RegisterObserver(uri, observer);
     helper->NotifyChange(uri);
@@ -307,7 +334,8 @@ ErrCode AudioSettingProvider::UnregisterObserver(const sptr<AudioSettingObserver
     auto helper = CreateDataShareHelper(tableType);
     if (helper == nullptr) {
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_NO_INIT;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NO_INIT,
+            __FUNCTION__, "CreateDataShareHelper returned nullptr when unregistering observer");
     }
     helper->UnregisterObserver(uri, observer);
     ReleaseDataShareHelper(helper);
@@ -338,7 +366,8 @@ ErrCode AudioSettingProvider::GetStringValue(const std::string &key,
     auto helper = CreateDataShareHelper(tableType, userId);
     if (helper == nullptr) {
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_NO_INIT;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "CreateDataShareHelper returned nullptr when reading string value");
     }
     std::vector<std::string> columns = {SETTING_COLUMN_VALUE};
     DataShare::DataSharePredicates predicates;
@@ -349,7 +378,8 @@ ErrCode AudioSettingProvider::GetStringValue(const std::string &key,
     if (resultSet == nullptr) {
         AUDIO_ERR_LOG("helper->Query return nullptr");
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_INVALID_OPERATION;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_INVALID_OPERATION,
+            __FUNCTION__, "helper->Query returned nullptr");
     }
     int32_t count;
     resultSet->GetRowCount(count);
@@ -358,7 +388,8 @@ ErrCode AudioSettingProvider::GetStringValue(const std::string &key,
             uri.ToString().c_str(), count);
         IPCSkeleton::SetCallingIdentity(callingIdentity);
         resultSet->Close();
-        return ERR_NAME_NOT_FOUND;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_NAME_NOT_FOUND,
+            __FUNCTION__, "setting value not found");
     }
     const int32_t INDEX = 0;
     resultSet->GoToRow(INDEX);
@@ -367,7 +398,8 @@ ErrCode AudioSettingProvider::GetStringValue(const std::string &key,
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         IPCSkeleton::SetCallingIdentity(callingIdentity);
         resultSet->Close();
-        return ERR_INVALID_VALUE;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+            __FUNCTION__, "resultSet->GetString failed");
     } else {
         AUDIO_INFO_LOG("Read audio_info_database with key: %{public}s value: %{public}s in uri=%{public}s ",
             key.c_str(), value.c_str(), uri.ToString().c_str());
@@ -385,7 +417,8 @@ ErrCode AudioSettingProvider::PutStringValue(const std::string &key, const std::
     auto helper = CreateDataShareHelper(tableType, userId);
     if (helper == nullptr) {
         IPCSkeleton::SetCallingIdentity(callingIdentity);
-        return ERR_NO_INIT;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "CreateDataShareHelper returned nullptr when writing string value");
     }
     DataShare::DataShareValueObject keyObj(key);
     DataShare::DataShareValueObject valueObj(value);
@@ -449,8 +482,11 @@ void AudioSettingProvider::SetDataShareReady(std::atomic<bool> isDataShareReady)
 std::shared_ptr<DataShare::DataShareHelper> AudioSettingProvider::CreateDataShareHelper(
     std::string tableType, int32_t userId)
 {
-    CHECK_AND_RETURN_RET_LOG(isDataShareReady_.load(), nullptr,
-        "DATA_SHARE_READY not received, create DataShareHelper failed");
+    if (!isDataShareReady_.load()) {
+        return ReturnSettingProviderFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__, nullptr,
+            "DATA_SHARE_READY not received, create DataShareHelper failed");
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (remoteObj_ == nullptr) {
@@ -485,8 +521,9 @@ std::shared_ptr<DataShare::DataShareHelper> AudioSettingProvider::CreateDataShar
         guard.CheckCurrTimeout();
     }
     if (helper == nullptr) {
-        AUDIO_WARNING_LOG("helper is nullptr, uri=%{public}s", SettingSystemUrlProxy.c_str());
-        return nullptr;
+        return ReturnSettingProviderFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__, nullptr,
+            "helper is nullptr");
     }
     return helper;
 }
@@ -544,14 +581,16 @@ void AudioSettingProvider::TrimLeft(std::string &str)
 int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &result)
 {
     if (str.empty()) {
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "input string is empty");
     }
     int32_t oldValue = result;
 
     std::string s = str;
     TrimLeft(s);
     if (s.empty()) {
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "input string becomes empty after trim");
     }
 
     const auto *first = s.data();
@@ -561,21 +600,24 @@ int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &res
         return SUCCESS;
     } else {
         result = oldValue;
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "from_chars failed to parse int32");
     }
 }
 
 int64_t AudioSettingProvider::StringToInt64(const std::string &str, int64_t &result)
 {
     if (str.empty()) {
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "input string is empty");
     }
     int64_t oldValue = result;
 
     std::string s = str;
     TrimLeft(s);
     if (s.empty()) {
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "input string becomes empty after trim");
     }
 
     const auto *first = s.data();
@@ -585,7 +627,8 @@ int64_t AudioSettingProvider::StringToInt64(const std::string &str, int64_t &res
         return SUCCESS;
     } else {
         result = oldValue;
-        return ERROR;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "from_chars failed to parse int64");
     }
 }
 
@@ -615,13 +658,19 @@ void AudioSettingProvider::GetIntValuesInner(std::vector<IntValueInfo> &infos, s
 ErrCode AudioSettingProvider::GetIntValueInner(std::shared_ptr<DataShare::DataShareHelper> helper,
     std::string key, std::string tableType, int32_t &res)
 {
-    CHECK_AND_RETURN_RET_LOG(helper != nullptr, ERR_NO_INIT, "helper is null");
+    CHECK_AND_RETURN_RET_LOG(helper != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "helper is null"),
+        "helper is null");
     std::vector<std::string> columns = {SETTING_COLUMN_VALUE};
     DataShare::DataSharePredicates predicates;
     predicates.EqualTo(SETTING_COLUMN_KEYWORD, key);
     Uri uri(AssembleUri(key, tableType));
     auto resultSet = helper->Query(uri, predicates, columns);
-    CHECK_AND_RETURN_RET_LOG(resultSet != nullptr, ERR_INVALID_OPERATION, "helper->Query return nullptr");
+    CHECK_AND_RETURN_RET_LOG(resultSet != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "helper->Query returned nullptr"),
+        "helper->Query return nullptr");
 
     int32_t count;
     resultSet->GetRowCount(count);
@@ -629,7 +678,8 @@ ErrCode AudioSettingProvider::GetIntValueInner(std::shared_ptr<DataShare::DataSh
         AUDIO_WARNING_LOG("not found value, key=%{public}s, uri=%{public}s, count=%{public}d",
             key.c_str(), uri.ToString().c_str(), count);
         resultSet->Close();
-        return ERR_NAME_NOT_FOUND;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_NAME_NOT_FOUND,
+            __FUNCTION__, "setting value not found");
     }
     const int32_t INDEX = 0;
     resultSet->GoToRow(INDEX);
@@ -639,7 +689,8 @@ ErrCode AudioSettingProvider::GetIntValueInner(std::shared_ptr<DataShare::DataSh
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         resultSet->Close();
-        return ERR_INVALID_VALUE;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+            __FUNCTION__, "resultSet->GetString failed");
     }
 
     AUDIO_INFO_LOG("Read audio_info_database with key: %{public}s value: %{public}s in uri=%{public}s ",
@@ -660,7 +711,10 @@ ErrCode AudioSettingProvider::PutIntValues(std::vector<IntValueInfo> &infos, std
 ErrCode AudioSettingProvider::PutIntValuesInner(std::vector<IntValueInfo> &infos, std::string tableType)
 {
     auto helper =  CreateDataShareHelper(tableType);
-    CHECK_AND_RETURN_RET_LOG(helper != nullptr, ERR_NO_INIT, "helper is null");
+    CHECK_AND_RETURN_RET_LOG(helper != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "helper is null"),
+        "helper is null");
     for (auto &info : infos) {
         PutIntValueInner(helper, info.key, std::to_string(info.value), tableType);
     }
@@ -671,7 +725,10 @@ ErrCode AudioSettingProvider::PutIntValuesInner(std::vector<IntValueInfo> &infos
 ErrCode AudioSettingProvider::PutIntValueInner(std::shared_ptr<DataShare::DataShareHelper> helper,
     std::string key, std::string value, std::string tableType)
 {
-    CHECK_AND_RETURN_RET_LOG(helper != nullptr, ERR_NO_INIT, "helper is null");
+    CHECK_AND_RETURN_RET_LOG(helper != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "helper is null"),
+        "helper is null");
     AUDIO_INFO_LOG("Write audio_info_database with key: %{public}s value: %{public}s", key.c_str(), value.c_str());
     DataShare::DataShareValueObject keyObj(key);
     DataShare::DataShareValueObject valueObj(value);
@@ -716,13 +773,19 @@ void AudioSettingProvider::GetBoolValuesInner(std::vector<BoolValueInfo> &infos,
 ErrCode AudioSettingProvider::GetBoolValueInner(std::shared_ptr<DataShare::DataShareHelper> helper,
     std::string key, std::string tableType, bool &res)
 {
-    CHECK_AND_RETURN_RET_LOG(helper != nullptr, ERR_NO_INIT, "helper is null");
+    CHECK_AND_RETURN_RET_LOG(helper != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NO_INIT, __FUNCTION__,
+            "helper is null"),
+        "helper is null");
     std::vector<std::string> columns = {SETTING_COLUMN_VALUE};
     DataShare::DataSharePredicates predicates;
     predicates.EqualTo(SETTING_COLUMN_KEYWORD, key);
     Uri uri(AssembleUri(key, tableType));
     auto resultSet = helper->Query(uri, predicates, columns);
-    CHECK_AND_RETURN_RET_LOG(resultSet != nullptr, ERR_INVALID_OPERATION, "helper->Query return nullptr");
+    CHECK_AND_RETURN_RET_LOG(resultSet != nullptr,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "helper->Query returned nullptr"),
+        "helper->Query return nullptr");
 
     int32_t count;
     resultSet->GetRowCount(count);
@@ -730,7 +793,8 @@ ErrCode AudioSettingProvider::GetBoolValueInner(std::shared_ptr<DataShare::DataS
         AUDIO_WARNING_LOG("not found value, key=%{public}s, uri=%{public}s, count=%{public}d",
             key.c_str(), uri.ToString().c_str(), count);
         resultSet->Close();
-        return ERR_NAME_NOT_FOUND;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_NAME_NOT_FOUND,
+            __FUNCTION__, "setting value not found");
     }
     const int32_t INDEX = 0;
     resultSet->GoToRow(INDEX);
@@ -740,7 +804,8 @@ ErrCode AudioSettingProvider::GetBoolValueInner(std::shared_ptr<DataShare::DataS
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         resultSet->Close();
-        return ERR_INVALID_VALUE;
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+            __FUNCTION__, "resultSet->GetString failed");
     }
 
     AUDIO_INFO_LOG("Read audio_info_database with key: %{public}s value: %{public}s in uri=%{public}s ",

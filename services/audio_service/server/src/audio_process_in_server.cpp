@@ -23,6 +23,7 @@
 #include "securec.h"
 #include "xperf_adapter.h"
 #include "iprocess_cb.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_capturer_log.h"
 #include "audio_service.h"
@@ -38,6 +39,7 @@
 #include "format_converter.h"
 #include "volume_tools.h"
 #include "app_bundle_manager.h"
+#include "server_fault_reporter.h"
 #ifdef RESSCHE_ENABLE
 #include "res_type.h"
 #include "res_sched_client.h"
@@ -59,6 +61,20 @@ static const int32_t TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID = 4005;
 enum CallbackHandlerEvent : uint32_t {
     NOTIFY_VOIP_START = 0,
 };
+
+inline uint32_t GetProcessFaultCode(AudioMode audioMode, uint32_t playbackFaultCode, uint32_t captureFaultCode)
+{
+    return audioMode == AUDIO_MODE_PLAYBACK ? playbackFaultCode : captureFaultCode;
+}
+
+inline int32_t ReturnProcessFault(AudioMode audioMode, uint32_t playbackFaultCode, uint32_t captureFaultCode,
+    int32_t errCode, const char *funcName, const std::string &extraInfo = "")
+{
+    uint32_t faultCode = GetProcessFaultCode(audioMode, playbackFaultCode, captureFaultCode);
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioProcessInServer");
+}
 }
 
 sptr<AudioProcessInServer> AudioProcessInServer::Create(const AudioProcessConfig &processConfig,
@@ -272,8 +288,9 @@ uint32_t AudioProcessInServer::GetSessionId()
 int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime)
 {
     if (processBuffer_ == nullptr || processBuffer_->GetStreamStatus() == nullptr) {
-        AUDIO_ERR_LOG("GetStandbyStatus failed, buffer is nullptr.");
-        return ERR_OPERATION_FAILED;
+        return ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+            AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "processBuffer or stream status is nullptr");
     }
     isStandby = processBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY;
     if (isStandby) {
@@ -299,7 +316,10 @@ int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_
     uint32_t &spanSizeInFrame)
 {
     AUDIO_INFO_LOG("ResolveBuffer start");
-    CHECK_AND_RETURN_RET_LOG(isBufferConfiged_, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(isBufferConfiged_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+            AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Buffer is not configured"),
         "ResolveBuffer failed, buffer is not configed.");
 
     if (processBuffer_ == nullptr) {
@@ -307,15 +327,25 @@ int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_
     }
     buffer = processBuffer_;
     spanSizeInFrame = spanSizeInframe_;
-    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERR_ILLEGAL_STATE, "ResolveBuffer failed, processBuffer_ is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(buffer != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+            AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "processBuffer_ is nullptr"),
+        "ResolveBuffer failed, processBuffer_ is nullptr.");
 
     return SUCCESS;
 }
 
 int32_t AudioProcessInServer::RequestHandleInfo()
 {
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_ILLEGAL_STATE, "buffer not inited!");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+            AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__, "Process is not initialized"),
+        "not inited!");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+            AudioFaultCode::CAP_QUERY_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__, "processBuffer_ is nullptr"),
+        "buffer not inited!");
 
     // Check update handle info usage later
     return SUCCESS;
@@ -436,7 +466,10 @@ int32_t AudioProcessInServer::Start()
 
 int32_t AudioProcessInServer::StartInner()
 {
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_START_STATE_ILLEGAL,
+            AudioFaultCode::CAP_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__, "Process is not initialized"),
+        "not inited!");
 
     std::lock_guard<std::mutex> lock(statusLock_);
     CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_STARTING || streamStatus_->load() == STREAM_STAND_BY,
@@ -519,7 +552,11 @@ void AudioProcessInServer::RebuildCaptureInjector()
 
 int32_t AudioProcessInServer::Pause(bool isFlush)
 {
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL,
+            AudioFaultCode::CAP_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Process is not initialized"),
+        "not inited!");
 
     (void)isFlush;
 
@@ -562,7 +599,11 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
 
 int32_t AudioProcessInServer::Resume()
 {
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_START_STATE_ILLEGAL,
+            AudioFaultCode::CAP_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Process is not initialized"),
+        "not inited!");
     std::lock_guard<std::mutex> lock(statusLock_);
     CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_STARTING,
         ERR_ILLEGAL_STATE,
@@ -612,7 +653,11 @@ void AudioProcessInServer::ReportExceptionForFast()
 
 int32_t AudioProcessInServer::Stop(int32_t stageIn)
 {
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_STOP_STATE_ILLEGAL,
+            AudioFaultCode::CAP_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Process is not initialized"),
+        "not inited!");
     AudioProcessStage stage = static_cast<AudioProcessStage>(stageIn);
     {
         std::lock_guard lock(scheduleGuardsMutex_);
@@ -665,7 +710,11 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
 {
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
     ReleaseCallbackHandler();
-    CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited or already released");
+    CHECK_AND_RETURN_RET_LOG(isInited_,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_RELEASE_STATE_ILLEGAL,
+            AudioFaultCode::CAP_RELEASE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Process is not initialized or already released"),
+        "not inited or already released");
     {
         std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_WRITE_OR_READ] = nullptr;
@@ -673,7 +722,11 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     }
     isInited_ = false;
     std::lock_guard<std::mutex> lock(statusLock_);
-    CHECK_AND_RETURN_RET_LOG(releaseCallback_ != nullptr, ERR_OPERATION_FAILED, "Failed: no service to notify.");
+    CHECK_AND_RETURN_RET_LOG(releaseCallback_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_RELEASE_STREAM_FAIL,
+            AudioFaultCode::CAP_RELEASE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "releaseCallback_ is nullptr"),
+        "Failed: no service to notify.");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_RELEASED);
@@ -722,13 +775,25 @@ void ProcessDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &remote)
 int32_t AudioProcessInServer::RegisterProcessCb(const sptr<IRemoteObject>& object)
 {
     std::lock_guard<std::mutex> lock(registerProcessCbLock_);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "RegisterProcessCb obj is null");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL,
+            AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "RegisterProcessCb object is null"),
+        "RegisterProcessCb obj is null");
     CHECK_AND_RETURN_RET_LOG(object_ == nullptr, SUCCESS, "Has registerProcessCb obj");
     sptr<IProcessCb> processCb = iface_cast<IProcessCb>(object);
-    CHECK_AND_RETURN_RET_LOG(processCb != nullptr, ERR_INVALID_PARAM, "RegisterProcessCb obj cast failed");
+    CHECK_AND_RETURN_RET_LOG(processCb != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL,
+            AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "RegisterProcessCb object cast failed"),
+        "RegisterProcessCb obj cast failed");
     deathRecipient_ = new ProcessDeathRecipient(this, releaseCallback_);
     bool result = object->AddDeathRecipient(deathRecipient_);
-    CHECK_AND_RETURN_RET_LOG(result, ERR_OPERATION_FAILED, "AddDeathRecipient failed.");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL,
+            AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "AddDeathRecipient failed"),
+        "AddDeathRecipient failed.");
     object_= object;
     return SUCCESS;
 }
@@ -826,7 +891,9 @@ AudioProcessConfig AudioProcessInServer::GetAudioProcessConfig()
 
 int32_t AudioProcessInServer::InitBufferStatus()
 {
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_BUFFER_FAIL,
+            AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__, "processBuffer_ is null"),
         "InitBufferStatus failed, null buffer.");
 
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
@@ -971,7 +1038,10 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     
     serverStreamInfo_ = serverStreamInfo;
 
-    CHECK_AND_RETURN_RET_LOG(serverStreamInfo.samplingRate != 0, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(serverStreamInfo.samplingRate != 0,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_INVALID_PARAM,
+            AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid sampling rate"),
         "invalid sampling rate!");
     float spanTime = static_cast<float>(spanSizeInframe) * static_cast<float>(AUDIO_MS_PER_SECOND) /
         static_cast<float>(serverStreamInfo.samplingRate);
@@ -997,7 +1067,11 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
         InitCapturerStream(spanSizeInByte, processConfig_.streamInfo, serverStreamInfo);
     }
 
-    CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS, ERR_OPERATION_FAILED, "CreateServerBuffer fail!");
+    CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_BUFFER_FAIL,
+            AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "CreateServerBuffer failed"),
+        "CreateServerBuffer fail!");
 
     streamStatus_ = processBuffer_->GetStreamStatus();
     CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_ != nullptr, ERR_OPERATION_FAILED,
@@ -1038,7 +1112,11 @@ int32_t AudioProcessInServer::RegisterThreadPriority(int32_t tid, const std::str
     uint32_t threadPriority)
 {
     pid_t pid = IPCSkeleton::GetCallingPid();
-    CHECK_AND_RETURN_RET_LOG(method < METHOD_MAX, ERR_INVALID_PARAM, "err param %{public}u", method);
+    CHECK_AND_RETURN_RET_LOG(method < METHOD_MAX,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::CTRL_CONFIG_INVALID_PARAM,
+            AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid scheduling method"),
+        "err param %{public}u", method);
     auto sharedGuard = SharedAudioScheduleGuard::Create(pid, static_cast<pid_t>(tid), threadPriority, bundleName);
     std::lock_guard lock(scheduleGuardsMutex_);
     scheduleGuards_[method].swap(sharedGuard);
@@ -1092,7 +1170,10 @@ void AudioProcessInServer::WriteDumpFile(void *buffer, size_t bufferSize)
 
 int32_t AudioProcessInServer::SetDefaultOutputDevice(int32_t defaultOutputDevice, bool skipForce)
 {
-    CHECK_AND_RETURN_RET_LOG(streamStatus_ != nullptr, ERROR, "streamStatus_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(streamStatus_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SWITCH_STREAM_NULL,
+            AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__, "streamStatus_ is nullptr"),
+        "streamStatus_ is nullptr");
     return CoreServiceHandler::GetInstance().SetDefaultOutputDevice(static_cast<DeviceType>(defaultOutputDevice),
         sessionId_, processConfig_.rendererInfo.streamUsage, streamStatus_->load() == STREAM_RUNNING, skipForce);
 }
@@ -1212,7 +1293,10 @@ int32_t AudioProcessInServer::SaveAdjustStreamVolumeInfo(float volume, uint32_t 
 
 int32_t AudioProcessInServer::StopSession()
 {
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_PARAM, "processBuffer_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_STOP_INSTANCE_NULL,
+            AudioFaultCode::CAP_STOP_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__, "processBuffer_ is nullptr"),
+        "processBuffer_ is nullptr");
     processBuffer_->SetStopFlag(true);
     return SUCCESS;
 }
@@ -1242,7 +1326,11 @@ StreamStatus AudioProcessInServer::GetStreamInServerStatus()
 
 int32_t AudioProcessInServer::WriteToRingBuffer(RingBufferWrapper &writeBuf, const BufferDesc &buffer)
 {
-    CHECK_AND_RETURN_RET_LOG(buffer.buffer != nullptr && buffer.bufLength > 0, ERR_WRITE_FAILED, "failed");
+    CHECK_AND_RETURN_RET_LOG(buffer.buffer != nullptr && buffer.bufLength > 0,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_BUFFER_INVALID,
+            AudioFaultCode::CAP_SEND_INVALID_PARAM, ERR_WRITE_FAILED, __FUNCTION__,
+            "buffer is null or bufLength is invalid"),
+        "failed");
     return writeBuf.CopyInputBufferValueToCurBuffer(RingBufferWrapper{
         .basicBufferDescs = {{
             {.buffer = buffer.buffer, .bufLength = buffer.bufLength},
@@ -1327,21 +1415,35 @@ int32_t AudioProcessInServer::CapturerDataFormatAndChnConv(RingBufferWrapper &wr
     if (it != formatHanlders.end()) {
         bool isDoConvert = false;
         int32_t ret = it->second(resampleOutBuf, convertedBuffer_, isDoConvert);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "Convert format failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+                AudioFaultCode::CAP_SEND_COPY_FAIL, ERR_WRITE_FAILED, __FUNCTION__,
+                "Convert format failed"),
+            "Convert format failed");
 
         if (isDoConvert) {
             ret = WriteToRingBuffer(writeBuf, convertedBuffer_);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "write to client buffer failed");
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+                ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+                    AudioFaultCode::CAP_SEND_COPY_FAIL, ERR_WRITE_FAILED, __FUNCTION__,
+                    "write to client buffer failed"),
+                "write to client buffer failed");
             ret = memset_s(static_cast<void *>(convertedBuffer_.buffer), convertedBuffer_.bufLength, 0,
                            convertedBuffer_.bufLength);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "memset converted buffer to 0 failed");
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+                ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+                    AudioFaultCode::CAP_SEND_COPY_FAIL, ERR_WRITE_FAILED, __FUNCTION__,
+                    "memset converted buffer to 0 failed"),
+                "memset converted buffer to 0 failed");
             return SUCCESS;
         } else {
             return WriteToRingBuffer(writeBuf, resampleOutBuf);
         }
     }
 
-    return ERR_NOT_SUPPORTED;
+    return ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_UNSUPPORTED,
+        AudioFaultCode::CAP_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "No format handler for capture data convert");
 }
 
 int32_t AudioProcessInServer::HandleCapturerDataParams(RingBufferWrapper &writeBuf,
@@ -1353,10 +1455,17 @@ int32_t AudioProcessInServer::HandleCapturerDataParams(RingBufferWrapper &writeB
     size_t bufLen = procParams.readBuf_.bufLength * 2; // unit of byte, 2 is int16_t to float
     BufferDesc resampleOutBuf = procParams.readBuf_;
     int32_t ret = CaptureDataResampleProcess(bufLen, resampleOutBuf, srcInfo, procParams);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "capture data resample failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+            AudioFaultCode::CAP_SEND_COPY_FAIL, ERR_WRITE_FAILED, __FUNCTION__,
+            "capture data resample failed"),
+        "capture data resample failed");
 
     ret = CapturerDataFormatAndChnConv(writeBuf, resampleOutBuf, srcInfo, processConfig_.streamInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "capture data convert failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+            AudioFaultCode::CAP_SEND_COPY_FAIL, ret, __FUNCTION__, "capture data convert failed"),
+        "capture data convert failed");
 
     return SUCCESS;
 }
@@ -1375,7 +1484,10 @@ int32_t AudioProcessInServer::GetServerKeepRunning(bool &keepRunning)
 
 int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &procParams)
 {
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_STREAM_NULL,
+            AudioFaultCode::CAP_SEND_STREAM_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "processBuffer_ is null"),
+        "process buffer is null.");
     uint64_t curWritePos = processBuffer_->GetCurWriteFrame();
     Trace trace("WriteProcessData-<" + std::to_string(curWritePos));
 
@@ -1384,17 +1496,26 @@ int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &
     if (writeAbleSize <= 0 || static_cast<uint32_t>(writeAbleSize) <= dstSpanSizeInframe) {
         AUDIO_WARNING_LOG("client read too slow: curWritePos:%{public}" PRIu64" writeAbleSize:%{public}d",
             curWritePos, writeAbleSize);
-        return ERR_OPERATION_FAILED;
+        return ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_BUFFER_INVALID,
+            AudioFaultCode::CAP_SEND_READABLE_SIZE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Writable size is not enough");
     }
 
     RingBufferWrapper ringBuffer;
     int32_t ret = processBuffer_->GetAllWritableBufferFromPosFrame(curWritePos, ringBuffer);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "get write buffer fail, ret %{public}d.", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL,
+            AudioFaultCode::CAP_SEND_READ_FAIL, ret, __FUNCTION__, "get write buffer fail"),
+        "get write buffer fail, ret %{public}d.", ret);
 
     uint32_t totalSizeInFrame;
     uint32_t byteSizePerFrame;
     processBuffer_->GetSizeParameter(totalSizeInFrame, byteSizePerFrame);
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame > 0, ERR_OPERATION_FAILED, "byteSizePerFrame is 0");
+    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame > 0,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_INVALID_FRAME_SIZE,
+            AudioFaultCode::CAP_STATE_FRAME_SIZE_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+            "byteSizePerFrame is 0"),
+        "byteSizePerFrame is 0");
     uint32_t writeableSizeInFrame = ringBuffer.dataLength / byteSizePerFrame;
     if (writeableSizeInFrame > dstSpanSizeInframe) {
         ringBuffer.dataLength = dstSpanSizeInframe * byteSizePerFrame;
@@ -1405,7 +1526,11 @@ int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &
     } else {
         ret = HandleCapturerDataParams(ringBuffer, procParams);
     }
-    CHECK_AND_RETURN_RET_LOG(ret == EOK, ERR_WRITE_FAILED, "memcpy data to process buffer fail, "
+    CHECK_AND_RETURN_RET_LOG(ret == EOK,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_COPY_FAIL,
+            AudioFaultCode::CAP_SEND_COPY_FAIL, ERR_WRITE_FAILED, __FUNCTION__,
+            "memcpy data to process buffer failed"),
+        "memcpy data to process buffer fail, "
         "curWritePos %{public}" PRIu64", ret %{public}d.", curWritePos, ret);
 
     BufferDesc bufferDesc;
@@ -1417,7 +1542,9 @@ int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &
     ret = processBuffer_->SetCurWriteFrame(curWritePos + dstSpanSizeInframe);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("set processBuffer_ next write frame fail, ret %{public}d.", ret);
-        return ERR_OPERATION_FAILED;
+        return ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_SEND_WRITE_TIMEOUT,
+            AudioFaultCode::CAP_SEND_WAIT_TIMEOUT, ERR_OPERATION_FAILED, __FUNCTION__,
+            "SetCurWriteFrame failed");
     }
     return SUCCESS;
 }
@@ -1431,18 +1558,33 @@ void AudioProcessInServer::DfxOperationAndCalcMuteFrame(BufferDesc &bufferDesc)
 
 int32_t AudioProcessInServer::SetLoopTimes(int64_t bufferLoopTimes)
 {
-    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "bufferProvider_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+            AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "staticBufferProvider_ is nullptr"),
+        "bufferProvider_ is nullptr!");
     staticBufferProvider_->SetLoopTimes(bufferLoopTimes);
     return SUCCESS;
 }
 
 int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
 {
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
-    CHECK_AND_RETURN_RET_LOG(processBuffer_->GetStaticMode(), ERR_INCORRECT_MODE, "not in static Mode");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+            AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "process buffer is null"),
+        "process buffer is null.");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_->GetStaticMode(),
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_UNSUPPORTED,
+            AudioFaultCode::CAP_CONFIG_UNSUPPORTED, ERR_INCORRECT_MODE, __FUNCTION__,
+            "not in static mode"),
+        "not in static Mode");
     CHECK_AND_RETURN_RET(audioRenderRate_ != static_cast<AudioRendererRate>(renderRate), SUCCESS);
     audioRenderRate_ = static_cast<AudioRendererRate>(renderRate);
-    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL,
+            AudioFaultCode::CAP_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ProcessAndSetStaticBuffer fail"),
         "ProcessAndSetStaticBuffer fail!");
     return SUCCESS;
 }
@@ -1450,13 +1592,24 @@ int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
 int32_t AudioProcessInServer::ProcessAndSetStaticBuffer()
 {
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr && staticBufferProcessor_ != nullptr,
-        ERR_OPERATION_FAILED, "staticBuffer not inited");
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+            AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "staticBuffer not inited"),
+        "staticBuffer not inited");
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "ProcessStaticBuffer fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL,
+            AudioFaultCode::CAP_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ProcessStaticBuffer fail"),
+        "ProcessStaticBuffer fail!");
     uint8_t *bufferBase = nullptr;
     size_t bufferSize = 0;
     ret = staticBufferProcessor_->GetProcessedBuffer(&bufferBase, bufferSize);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetProcessedBuffer fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL,
+            AudioFaultCode::CAP_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetProcessedBuffer fail"),
+        "GetProcessedBuffer fail!");
     staticBufferProvider_->SetProcessedBuffer(&bufferBase, bufferSize);
     staticBufferProcessor_->SaveProcessBuffer();
     return SUCCESS;
@@ -1466,23 +1619,37 @@ int32_t AudioProcessInServer::CreateServerBuffer()
 {
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(processConfig_.staticBufferInfo.sharedMemory_ != nullptr,
-            ERR_OPERATION_FAILED, "sharedMemory is nullptr");
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_SHARED_MEMORY_NULL,
+                AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+                "sharedMemory is nullptr"),
+            "sharedMemory is nullptr");
         uint32_t byteSizePerFrame = processConfig_.streamInfo.channels *
             PcmFormatToBits(processConfig_.streamInfo.format);
         uint32_t totalSizeInFrame = processConfig_.staticBufferInfo.sharedMemory_->GetSize() / byteSizePerFrame;
 
         processBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame,
             AudioBufferHolder::AUDIO_APP_SHARED, processConfig_.staticBufferInfo.sharedMemory_->GetFd());
-        CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_OPERATION_FAILED, "SetStaticClientBuffer failed!");
+        CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr,
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_BUFFER_FAIL,
+                AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "SetStaticClientBuffer failed"),
+            "SetStaticClientBuffer failed!");
         AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
 
         staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(processConfig_.streamInfo, processBuffer_);
-        CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
+        CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+                AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "bufferProvider_ is nullptr"),
+            "bufferProvider_ is nullptr!");
         staticBufferProvider_->SetStaticBufferInfo(processConfig_.staticBufferInfo);
 
         staticBufferProcessor_ = AudioStaticBufferProcessor::CreateInstance(processConfig_.streamInfo, processBuffer_);
         CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr,
-            ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+                AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "BufferProcessor_ is nullptr"),
+            "BufferProcessor_ is nullptr!");
         ProcessAndSetStaticBuffer();
     } else {
         // create OHAudioBuffer in server.
@@ -1491,14 +1658,21 @@ int32_t AudioProcessInServer::CreateServerBuffer()
             HILOG_COMM_ERROR("[CreateServerBuffer]Create process buffer failed."));
 
         CHECK_AND_RETURN_RET_LOG(processBuffer_->GetBufferHolder() == AudioBufferHolder::AUDIO_SERVER_SHARED,
-            ERR_ILLEGAL_STATE, "CreateFromLocal in server failed.");
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_BUFFER_FAIL,
+                AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "CreateFromLocal in server failed"),
+            "CreateFromLocal in server failed.");
         AUDIO_INFO_LOG("Config: totalSizeInframe:%{public}d spanSizeInframe:%{public}d byteSizePerFrame:%{public}d",
             totalSizeInframe_, spanSizeInframe_, byteSizePerFrame_);
 
         // we need to clear data buffer to avoid dirty data.
         int32_t ret = memset_s(processBuffer_->GetDataBase(),
             processBuffer_->GetDataSize(), 0, processBuffer_->GetDataSize());
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "memset process buffer to 0 failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CREATE_BUFFER_FAIL,
+                AudioFaultCode::CAP_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "memset process buffer to 0 failed"),
+            "memset process buffer to 0 failed");
         ret = InitBufferStatus();
         AUDIO_DEBUG_LOG("clear data buffer, ret:%{public}d", ret);
     }
@@ -1584,8 +1758,14 @@ void AudioProcessInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
 
 int32_t AudioProcessInServer::ResetStaticPlayPosition()
 {
-    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, ERR_ILLEGAL_STATE);
-    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr");
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, ReturnProcessFault(processConfig_.audioMode,
+        AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, AudioFaultCode::CAP_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE,
+        __FUNCTION__, "Process is not in static mode"));
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+        ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL,
+            AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "staticBufferProvider_ is nullptr"),
+        "BufferProvider_ is nullptr");
 
     staticBufferProvider_->NeedProcessFadeOut();
     staticBufferProvider_->ResetStaticPlayPosition();
@@ -1596,8 +1776,9 @@ int32_t AudioProcessInServer::ResetStaticPlayPosition()
 int32_t AudioProcessInServer::SetMuteHint(bool mute)
 {
     if (processConfig_.audioMode != AUDIO_MODE_RECORD) {
-        AUDIO_WARNING_LOG("SetMuteHint only supported in record mode");
-        return ERR_NOT_SUPPORTED;
+        return ReturnProcessFault(processConfig_.audioMode, AudioFaultCode::PLAY_CONFIG_UNSUPPORTED,
+            AudioFaultCode::CAP_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "SetMuteHint is only supported in record mode");
     }
     return CoreServiceHandler::GetInstance().SetCapturerMuteHint(sessionId_, mute);
 }

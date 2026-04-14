@@ -21,6 +21,7 @@
 #include "audio_collaborative_service.h"
 #include "audio_core_service.h"
 #include "audio_device_info.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_iohandle_map.h"
 #include "audio_log.h"
@@ -29,6 +30,7 @@
 #include "audio_policy_utils.h"
 #include "audio_pipe_manager.h"
 #include "audio_server_proxy.h"
+#include "server_fault_reporter.h"
 
 #include "audio_a2dp_device_behavior.h"
 
@@ -38,20 +40,38 @@ namespace {
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
 static const std::string EMPTY_ADDRESS = "00:00:00:00:00:00";
 static const std::string NULL_ADDRESS = "";
+
+inline int32_t ReturnA2dpDeviceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioA2dpDeviceBehavior");
+}
 } // namespace
 int32_t AudioA2dpDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "streamDesc is nullptr");
-    CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM, "newDeviceDescs_ is empty");
+    if (streamDesc == nullptr) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "streamDesc is nullptr");
+    }
+    if (streamDesc->newDeviceDescs_.empty()) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "newDeviceDescs_ is empty");
+    }
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr");
+    }
 
     int32_t ret = ActivateA2dpDeviceWhenDescEnabled(deviceDesc, reason);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Activate a2dp [%{public}s] failed",
             AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceDesc->macAddress_).c_str());
-        return BLUETOOTH_FETCH_RESULT_ERROR;
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, BLUETOOTH_FETCH_RESULT_ERROR,
+            __FUNCTION__, "ActivateA2dpDeviceWhenDescEnabled failed");
     }
     return SUCCESS;
 }
@@ -59,7 +79,10 @@ int32_t AudioA2dpDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStrea
 int32_t AudioA2dpDeviceBehavior::ActivateA2dpDeviceWhenDescEnabled(std::shared_ptr<AudioDeviceDescriptor> deviceDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr");
+    }
     if (deviceDesc->isEnable_) {
         return ActivateA2dpDevice(deviceDesc, reason);
     }
@@ -76,9 +99,10 @@ int32_t AudioA2dpDeviceBehavior::ActivateA2dpDevice(std::shared_ptr<AudioDeviceD
 
 int32_t AudioA2dpDeviceBehavior::SwitchActiveA2dpDevice(std::shared_ptr<AudioDeviceDescriptor> deviceDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr &&
-        AudioA2dpDevice::GetInstance().CheckA2dpDeviceExist(deviceDesc->macAddress_),
-        ERR_INVALID_PARAM, "Target A2DP device doesn't exist.");
+    if (deviceDesc == nullptr || !AudioA2dpDevice::GetInstance().CheckA2dpDeviceExist(deviceDesc->macAddress_)) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Target A2DP device doesn't exist");
+    }
 
     int32_t result = ERROR;
 #ifdef BLUETOOTH_ENABLE
@@ -108,7 +132,8 @@ int32_t AudioA2dpDeviceBehavior::SwitchActiveA2dpDevice(std::shared_ptr<AudioDev
             AudioPolicyUtils::GetInstance().GetEncryptAddr(
                 AudioActiveDevice::GetInstance().GetActiveBtDeviceMac()).c_str(),
             AudioPolicyUtils::GetInstance().GetEncryptAddr(lastActiveA2dpDevice).c_str());
-        return result;
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, result, __FUNCTION__,
+            "SetActiveA2dpDevice failed");
     }
 
     AudioStreamInfo audioStreamInfo = {};
@@ -118,9 +143,15 @@ int32_t AudioA2dpDeviceBehavior::SwitchActiveA2dpDevice(std::shared_ptr<AudioDev
         AudioActiveDevice::GetInstance().GetCurrentOutputDeviceType());
 
     result = LoadA2dpModule(DEVICE_TYPE_BLUETOOTH_A2DP, audioStreamInfo, networkId, sinkName, SOURCE_TYPE_INVALID);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED, "LoadA2dpModule failed %{public}d", result);
+    if (result != SUCCESS) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "LoadA2dpModule failed:" + std::to_string(result));
+    }
     auto coreService = AudioCoreService::GetCoreService();
-    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is nullptr");
+    if (coreService == nullptr) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is nullptr");
+    }
     coreService->HandleA2dpSuspendWhenLoad();
 #endif
     return result;
@@ -131,7 +162,10 @@ int32_t AudioA2dpDeviceBehavior::LoadA2dpModule(DeviceType deviceType, const Aud
 {
     std::list<AudioModuleInfo> moduleInfoList;
     bool ret = AudioCoreConfigManager::GetInstance().GetModuleListByType(ClassType::TYPE_A2DP, moduleInfoList);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED, "A2dp module is not exist in the configuration file");
+    if (!ret) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED,
+            __FUNCTION__, "A2dp module is not exist in the configuration file");
+    }
 
     // not load bt_a2dp_fast and bt_hdap, maybe need fix
     int32_t loadRet = AudioServerProxy::GetInstance().LoadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_BLUETOOTH, "bt_a2dp");
@@ -173,7 +207,10 @@ int32_t AudioA2dpDeviceBehavior::LoadA2dpModule(DeviceType deviceType, const Aud
             pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
             pipeInfo->InitAudioStreamInfo();
             auto pipeManager = AudioPipeManager::GetPipeManager();
-            CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
+            if (pipeManager == nullptr) {
+                return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER,
+                    __FUNCTION__, "pipeManager is nullptr");
+            }
             pipeManager->AddAudioPipeInfo(pipeInfo);
             AUDIO_INFO_LOG("Add PipeInfo %{public}u in load a2dp.", pipeInfo->id_);
         } else {
@@ -181,7 +218,10 @@ int32_t AudioA2dpDeviceBehavior::LoadA2dpModule(DeviceType deviceType, const Aud
             // Need to reload a2dp module when switching to a2dp device.
             A2dpReloadContext context = {deviceType, audioStreamInfo, networkId, sinkName, sourceType};
             int32_t result = ReloadA2dpAudioPort(moduleInfo, context);
-            CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "ReloadA2dpAudioPort failed %{public}d", result);
+            if (result != SUCCESS) {
+                return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, result, __FUNCTION__,
+                    "ReloadA2dpAudioPort failed:" + std::to_string(result));
+            }
         }
     }
     return SUCCESS;
@@ -200,7 +240,10 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
     AudioIOHandleMap::GetInstance().GetModuleIdByKey(portName, activateDeviceIOHandle);
 
     auto pipeManager = AudioPipeManager::GetPipeManager();
-    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
+    if (pipeManager == nullptr) {
+        return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "pipeManager is nullptr");
+    }
     uint32_t curPaIndex = pipeManager->GetPaIndexByIoHandle(activateDeviceIOHandle);
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs =
         pipeManager->GetStreamDescsByIoHandle(activateDeviceIOHandle);
@@ -211,7 +254,10 @@ int32_t AudioA2dpDeviceBehavior::ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo
     if (engineFlag != 1) {
         int32_t result = AudioPolicyManagerFactory::GetAudioPolicyManager().CloseAudioPort(
             activateDeviceIOHandle, curPaIndex);
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "CloseAudioPort failed %{public}d", result);
+        if (result != SUCCESS) {
+            return ReturnA2dpDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, result, __FUNCTION__,
+                "CloseAudioPort failed:" + std::to_string(result));
+        }
     }
     pipeManager->RemoveAudioPipeInfo(activateDeviceIOHandle);
 

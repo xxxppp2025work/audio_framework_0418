@@ -17,12 +17,14 @@
 #endif
 
 #include "audio_errors.h"
+#include "audio_fault_code.h"
 #include "audio_log.h"
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
 #include "audio_pipe_manager.h"
 #include "audio_policy_utils.h"
 #include "audio_scene_manager.h"
+#include "server_fault_reporter.h"
 
 #include "audio_sco_device_behavior.h"
 
@@ -32,14 +34,39 @@ namespace {
 static const int32_t REFETCH_DEVICE = 4;
 static const std::string EMPTY_ADDRESS = "00:00:00:00:00:00";
 static const std::string NULL_ADDRESS = "";
+
+inline int32_t ReturnScoDeviceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioScoDeviceBehavior");
+}
+
+inline bool ReturnScoDeviceFaultBool(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioScoDeviceBehavior");
+}
 } // namespace
 int32_t AudioScoDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "streamDesc is nullptr");
-    CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM, "newDeviceDescs_ is empty");
+    if (streamDesc == nullptr) {
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "streamDesc is nullptr");
+    }
+    if (streamDesc->newDeviceDescs_.empty()) {
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "newDeviceDescs_ is empty");
+    }
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr");
+    }
 
     int32_t ret = SUCCESS;
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
@@ -50,7 +77,8 @@ int32_t AudioScoDeviceBehavior::ActivateDevice(const std::shared_ptr<AudioStream
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("sco [%{public}s] is not connected yet",
             AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceDesc->macAddress_).c_str());
-        return REFETCH_DEVICE;
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, REFETCH_DEVICE, __FUNCTION__,
+            "HandleScoOutputDeviceFetched or BluetoothScoInputFetch failed");
     }
     return ret;
 }
@@ -62,18 +90,25 @@ int32_t AudioScoDeviceBehavior::HandleScoOutputDeviceFetched(const std::shared_p
     Trace trace("AudioScoDeviceBehavior::HandleScoOutputDeviceFetched");
 #ifdef BLUETOOTH_ENABLE
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr");
+    }
     int32_t ret = Bluetooth::AudioHfpManager::SetActiveHfpDevice(deviceDesc->macAddress_);
     if (ret != SUCCESS) {
         auto pipeManager = AudioPipeManager::GetPipeManager();
-        CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
+        if (pipeManager == nullptr) {
+            return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER,
+                __FUNCTION__, "pipeManager is nullptr");
+        }
         RecoverFetchedDescs(pipeManager->GetAllOutputStreamDescs());
         AUDIO_ERR_LOG("Active hfp device failed, retrigger fetch output device.");
         deviceDesc->exceptionFlag_ = true;
         AudioStreamDeviceChangeReasonExt inreason = AudioStreamDeviceChangeReason::UNKNOWN;
         AudioDeviceManager::GetAudioDeviceManager().UpdateDevicesListInfo(
             std::make_shared<AudioDeviceDescriptor>(*deviceDesc), EXCEPTION_FLAG_UPDATE, inreason);
-        return ERROR;
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SetActiveHfpDevice failed for output");
     }
     if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
         Bluetooth::AudioHfpManager::UpdateAudioScene(AudioSceneManager::GetInstance().GetAudioScene(true));
@@ -94,14 +129,18 @@ int32_t AudioScoDeviceBehavior::BluetoothScoInputFetch(const std::shared_ptr<Aud
         AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
         AudioDeviceManager::GetAudioDeviceManager().UpdateDevicesListInfo(
             std::make_shared<AudioDeviceDescriptor>(*desc), EXCEPTION_FLAG_UPDATE, reason);
-        return ERROR;
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SetActiveHfpDevice failed for input");
     }
 
     if (streamDesc->streamStatus_ != STREAM_STATUS_STARTED) {
         return SUCCESS;
     }
     auto pipeManager = AudioPipeManager::GetPipeManager();
-    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, ERR_NULL_POINTER, "pipeManager is nullptr");
+    if (pipeManager == nullptr) {
+        return ReturnScoDeviceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "pipeManager is nullptr");
+    }
     bool hasRunningRecognitionCapturerStream = pipeManager->HasRunningRecognitionCapturerStream();
     if (desc->isVrSupported_ &&
         (Util::IsScoSupportSource(streamDesc->capturerInfo_.sourceType) || hasRunningRecognitionCapturerStream)) {
@@ -131,7 +170,10 @@ int32_t AudioScoDeviceBehavior::ScoInputDeviceFetchedForRecongnition(bool handle
 bool AudioScoDeviceBehavior::RecoverFetchedDescs(const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
     auto pipeManager = AudioPipeManager::GetPipeManager();
-    CHECK_AND_RETURN_RET_LOG(pipeManager != nullptr, false, "pipeManager is nullptr");
+    if (pipeManager == nullptr) {
+        return ReturnScoDeviceFaultBool(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER,
+            __FUNCTION__, "pipeManager is nullptr");
+    }
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_CONTINUE_LOG(streamDesc != nullptr, "Stream desc is nullptr");
         pipeManager->UpdateNewDeviceDesc(streamDesc, streamDesc->oldDeviceDescs_);

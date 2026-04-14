@@ -18,6 +18,7 @@
 
 #include "audio_device_manager.h"
 
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "audio_device_parser.h"
@@ -28,12 +29,33 @@
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
 #include "audio_active_device.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
+namespace {
+inline int32_t ReturnDeviceManagerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioDeviceManager");
+}
+
+template<typename T>
+inline T ReturnDeviceManagerDefaultFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioDeviceManager");
+}
+} // namespace
+
 constexpr int32_t MS_PER_S = 1000;
 constexpr int32_t NS_PER_MS = 1000000;
 const int32_t ADDRESS_STR_LEN = 17;
@@ -1529,7 +1551,10 @@ bool AudioDeviceManager::IsVirtualConnectedDevice(const std::shared_ptr<AudioDev
 
 int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceDescriptor != nullptr, ERROR, "Invalid device descriptor");
+    if (deviceDescriptor == nullptr) {
+        return ReturnDeviceManagerFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "deviceDescriptor is nullptr");
+    }
     auto isPresent = [&deviceDescriptor](const shared_ptr<AudioDeviceDescriptor> &desc) {
         return desc->deviceRole_ == deviceDescriptor->deviceRole_
             && desc->deviceType_ == deviceDescriptor->deviceType_
@@ -1538,7 +1563,10 @@ int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDevice
     };
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     auto itr = std::find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
-    CHECK_AND_RETURN_RET_LOG(itr != connectedDevices_.end(), ERROR, "Device not found");
+    if (itr == connectedDevices_.end()) {
+        return ReturnDeviceManagerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "device not found when updating deviceId");
+    }
     deviceDescriptor->deviceId_ = (*itr)->deviceId_;
     return SUCCESS;
 }
@@ -1589,7 +1617,8 @@ int32_t AudioDeviceManager::SetDefaultOutputDevice(const DeviceType deviceType, 
         }
     } else {
         AUDIO_ERR_LOG("Invalid stream usage %{public}d", streamUsage);
-        return ERROR;
+        return ReturnDeviceManagerFault(AudioFaultCode::PLAY_SWITCH_USAGE_UNSUPPORTED, ERROR, __FUNCTION__,
+            "unsupported stream usage: " + std::to_string(streamUsage));
     }
     return SUCCESS;
 }
@@ -1751,9 +1780,14 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCaptureDevice(c
 int32_t AudioDeviceManager::SetPreferredInputDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const uint32_t sessionID, const SourceType sourceType)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_PERMISSION_DENIED, "set preferred input device denied: no system permission");
-    CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter");
+    if (!PermissionUtil::VerifySystemPermission()) {
+        return ReturnDeviceManagerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "set preferred input device denied: no system permission");
+    }
+    if (devDesc == nullptr) {
+        return ReturnDeviceManagerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid preferred input device");
+    }
     std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
     preferredInputDeviceInfo_[sessionID] = std::make_pair(devDesc, sourceType);
     AUDIO_INFO_LOG("set preferred input device successful, sessionID = %{public}d, "
@@ -1784,8 +1818,15 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetOnlinePreferredInputDev
             }
         }
     }
-    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice != nullptr, nullptr, "cannot find online preferredInputDevice");
-    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice->deviceRole_ == INPUT_DEVICE, nullptr, "wrong deviceRole");
+    if (onlinePreferredInputDevice == nullptr) {
+        return ReturnDeviceManagerDefaultFault<shared_ptr<AudioDeviceDescriptor>>(AudioFaultCode::CAP_DEVICE_NOT_FOUND,
+            ERR_INVALID_PARAM, __FUNCTION__, nullptr, "cannot find online preferred input device");
+    }
+    if (onlinePreferredInputDevice->deviceRole_ != INPUT_DEVICE) {
+        return ReturnDeviceManagerDefaultFault<shared_ptr<AudioDeviceDescriptor>>(
+            AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+            "preferred input device role is not INPUT_DEVICE");
+    }
     AUDIO_INFO_LOG("find online preferredInputDevice deviceType: %{public}d", onlinePreferredInputDevice->deviceType_);
     return onlinePreferredInputDevice;
 }

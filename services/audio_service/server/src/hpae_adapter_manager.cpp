@@ -19,6 +19,7 @@
 #include "hpae_adapter_manager.h"
 #include <sstream>
 #include <atomic>
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "hpae_renderer_stream_impl.h"
 #include "hpae_capturer_stream_impl.h"
@@ -27,9 +28,20 @@
 #include "core_service_handler.h"
 #include "policy_handler.h"
 #include "audio_engine_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnHpaeAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "HpaeAdapterManager");
+}
+}
 
 const char* PRO_INNER_CAPTURER_SOURCE = "Speaker";
 const char* PRO_DUAL_PLAYBACK_SINK = "Speaker";
@@ -67,7 +79,10 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     deviceName = originDeviceName.has_value() ? std::string(originDeviceName.value()) : deviceName;
     // HpaeAdapterManager is solely responsible for creating paStream objects
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig, deviceName);
-    CHECK_AND_RETURN_RET_LOG(rendererStream != nullptr, ERR_DEVICE_INIT, "Failed to init pa stream");
+    if (rendererStream == nullptr) {
+        return ReturnHpaeAdapterFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+            "Failed to init renderer stream");
+    }
     SetHighResolution(processConfig, sessionId);
     rendererStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
@@ -106,7 +121,8 @@ int32_t HpaeAdapterManager::ReleaseRender(uint32_t streamIndex)
 
     if (currentRender->Release() < 0) {
         AUDIO_WARNING_LOG("Release stream %{public}d failed", streamIndex);
-        return ERR_OPERATION_FAILED;
+        return ReturnHpaeAdapterFault(AudioFaultCode::PLAY_GENERAL_SYSTEM_ERROR, ERR_OPERATION_FAILED,
+            __FUNCTION__, "Release stream failed:" + std::to_string(streamIndex));
     }
 
     if (isHighResolutionExist_ && highResolutionIndex_ == streamIndex) {
@@ -188,7 +204,8 @@ int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processCo
             int32_t ret = CoreServiceHandler::GetInstance().SetWakeUpAudioCapturerFromAudioServer(processConfig);
             if (ret < 0) {
                 AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-                return ERROR;
+                return ReturnHpaeAdapterFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                    "SetWakeUpAudioCapturerFromAudioServer failed:" + std::to_string(ret));
             }
             deviceName = PRIMARY_WAKEUP;
         }
@@ -210,7 +227,10 @@ int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processCo
 int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std::shared_ptr<ICapturerStream> &stream)
 {
     AUDIO_DEBUG_LOG("Create capturer start");
-    CHECK_AND_RETURN_RET_LOG(managerType_ == RECORDER, ERROR, "Invalid managerType:%{public}d", managerType_);
+    if (managerType_ != RECORDER) {
+        return ReturnHpaeAdapterFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERROR, __FUNCTION__,
+            "Invalid managerType:" + std::to_string(managerType_));
+    }
     uint32_t sessionId = processConfig.originalSessionId;
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
         sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
@@ -235,8 +255,11 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     }
     // HpaeAdapterManager is solely responsible for creating paStream objects
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
-    CHECK_AND_CALL_FUNC_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
-        HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream"));
+    if (capturerStream == nullptr) {
+        HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream");
+        return ReturnHpaeAdapterFault(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+            "Failed to init capturer stream");
+    }
     capturerStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     capturerStreamMap_[sessionId] = capturerStream;
@@ -259,8 +282,10 @@ int32_t HpaeAdapterManager::ReleaseCapturer(uint32_t streamIndex)
     auto currentCapture = SafeGetMap(capturerStreamMap_, static_cast<int32_t>(streamIndex));
     CHECK_AND_RETURN_RET_LOG(currentCapture != nullptr, SUCCESS, "No matching stream");
 
-    CHECK_AND_RETURN_RET_LOG(currentCapture->Release() == SUCCESS, ERR_OPERATION_FAILED,
-        "Release stream %{public}d failed", streamIndex);
+    if (currentCapture->Release() != SUCCESS) {
+        return ReturnHpaeAdapterFault(AudioFaultCode::CAP_GENERAL_SYSTEM_ERROR, ERR_OPERATION_FAILED,
+            __FUNCTION__, "Release capturer stream failed:" + std::to_string(streamIndex));
+    }
 
     capturerStreamMap_[streamIndex] = nullptr;
     capturerStreamMap_.erase(streamIndex);

@@ -17,9 +17,11 @@
 #endif
 
 #include "audio_router_center.h"
+#include "audio_fault_code.h"
 #include "audio_policy_service.h"
 #include "audio_zone_service.h"
 #include "audio_scene_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -27,6 +29,15 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnRouterCenterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioRouterCenter");
+}
+} // namespace
 
 const string MEDIA_RENDER_ROUTERS = "MediaRenderRouters";
 const string CALL_RENDER_ROUTERS = "CallRenderRouters";
@@ -459,7 +470,8 @@ int32_t AudioRouterCenter::SetAudioDeviceRefinerCallback(const sptr<IRemoteObjec
         }
         return SUCCESS;
     } else {
-        return ERROR;
+        return ReturnRouterCenterFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            "audio device refiner callback is null");
     }
 }
 
@@ -478,7 +490,8 @@ int32_t AudioRouterCenter::GetSplitInfo(std::string &splitInfo)
 {
     if (audioDeviceRefinerCb_ == nullptr) {
         AUDIO_INFO_LOG("nullptr");
-        return ERROR;
+        return ReturnRouterCenterFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "audioDeviceRefinerCb_ is nullptr");
     }
 
     return audioDeviceRefinerCb_->GetSplitInfoRefined(splitInfo);

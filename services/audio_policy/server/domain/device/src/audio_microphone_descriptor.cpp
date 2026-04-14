@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_microphone_descriptor.h"
+#include "audio_fault_code.h"
 #include <ability_manager_client.h>
 #include "iservice_registry.h"
 #include "parameter.h"
@@ -28,10 +29,21 @@
 #include "audio_stream_collector.h"
 
 #include "audio_server_proxy.h"
+#include "server_fault_reporter.h"
 
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnMicrophoneDescriptorFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo,
+        "AudioMicrophoneDescriptor");
+}
+} // namespace
 
 static int32_t startMicrophoneId = 1;
 
@@ -39,6 +51,10 @@ int32_t AudioMicrophoneDescriptor::SetMicrophoneMute(bool isMute)
 {
     AUDIO_DEBUG_LOG("SetMicrophoneMute state[%{public}d]", isMute);
     int32_t ret = AudioServerProxy::GetInstance().SetMicrophoneMuteProxy(isMute | isMicrophoneMutePersistent_);
+    if (ret != SUCCESS) {
+        return ReturnMicrophoneDescriptorFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "SetMicrophoneMuteProxy failed");
+    }
     if (ret == SUCCESS) {
         isMicrophoneMuteTemporary_ = isMute;
         AudioStreamCollector::GetAudioStreamCollector().UpdateCapturerInfoMuteStatus(0,
@@ -61,7 +77,8 @@ int32_t AudioMicrophoneDescriptor::SetMicrophoneMutePersistent(const bool isMute
     ret = AudioPolicyManagerFactory::GetAudioPolicyManager().SetPersistMicMuteState(isMicrophoneMutePersistent_);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Failed to save the persistent microphone mute status in setting database.");
-        return ERROR;
+        return ReturnMicrophoneDescriptorFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SetPersistMicMuteState failed");
     }
     return ret;
 }
@@ -76,7 +93,8 @@ int32_t AudioMicrophoneDescriptor::InitPersistentMicrophoneMuteState(bool &isMut
     int32_t ret = AudioPolicyManagerFactory::GetAudioPolicyManager().GetPersistMicMuteState(isMute);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("GetPersistMicMuteState failed.");
-        return ret;
+        return ReturnMicrophoneDescriptorFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ret, __FUNCTION__,
+            "GetPersistMicMuteState failed");
     }
     // Ensure persistent mic mute state takes effect when first startup
     if (isMicrophoneMutePersistent_) {
@@ -84,12 +102,17 @@ int32_t AudioMicrophoneDescriptor::InitPersistentMicrophoneMuteState(bool &isMut
         ret = AudioPolicyManagerFactory::GetAudioPolicyManager().SetPersistMicMuteState(isMicrophoneMutePersistent_);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("Failed to save the persistent microphone mute status in setting database.");
-            return ERROR;
+            return ReturnMicrophoneDescriptorFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                "SetPersistMicMuteState failed when applying persistent mute");
         }
         return SUCCESS;
     }
     isMicrophoneMutePersistent_ = isMute;
     ret = AudioServerProxy::GetInstance().SetMicrophoneMuteProxy(isMicrophoneMutePersistent_);
+    if (ret != SUCCESS) {
+        return ReturnMicrophoneDescriptorFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "SetMicrophoneMuteProxy failed when restoring persistent mute");
+    }
     if (ret == SUCCESS) {
         AUDIO_INFO_LOG("UpdateCapturerInfoMuteStatus when audio service restart.");
         AudioStreamCollector::GetAudioStreamCollector().UpdateCapturerInfoMuteStatus(0, isMicrophoneMutePersistent_);

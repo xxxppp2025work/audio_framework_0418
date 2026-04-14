@@ -17,14 +17,26 @@
 #endif
 
 #include "audio_router_map.h"
+#include "audio_fault_code.h"
 #include "parameter.h"
 #include "parameters.h"
 #include "audio_utils.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnRouteMapFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioRouteMap");
+}
+} // namespace
+
 static const size_t FAST_ROUTE_LIMIT = 1024;
 
 std::string AudioRouteMap::GetDeviceInfoByUidAndPid(int32_t uid, int32_t pid)
@@ -64,7 +76,8 @@ int32_t AudioRouteMap::AddFastRouteMapInfo(int32_t uid, std::string device, Devi
 {
     std::lock_guard<std::mutex> lock(fastRouterMapMutex_);
     if (fastRouterMap_.size() > FAST_ROUTE_LIMIT) {
-        return ERROR;
+        return ReturnRouteMapFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "fastRouterMap exceeds limit: " + std::to_string(FAST_ROUTE_LIMIT));
     }
     fastRouterMap_[uid] = std::make_pair(device, role);
     return SUCCESS;

@@ -18,10 +18,30 @@
 
 #include "audio_server.h"
 
+#include "audio_fault_code.h"
+#include "server_fault_reporter.h"
 #include "manager/hdi_adapter_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnServerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioServerCallback");
+}
+
+inline int32_t ReturnServerStatusOrFault(int32_t status, uint32_t faultCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    if (status == 0) {
+        return status;
+    }
+    return ReturnServerFault(faultCode, status, funcName, extraInfo);
+}
+} // namespace
 
 AudioServer::CallbackHandle::CallbackHandle(AudioServer *owner,
     const sptr<IAudioEngineCallbackHandle> &cbHandle, pid_t pid, uid_t uid)
@@ -74,17 +94,28 @@ void AudioServer::InputChangeCallbackAction::Exec()
 
 int32_t AudioServer::RegisterCallbackHandle(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "remote object invalid");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Remote object is nullptr"),
+        "remote object invalid");
     sptr<IAudioEngineCallbackHandle> handle = iface_cast<IAudioEngineCallbackHandle>(object);
-    CHECK_AND_RETURN_RET_LOG(handle != nullptr, ERR_INVALID_PARAM, "remote object invalid when cast interface");
+    CHECK_AND_RETURN_RET_LOG(handle != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Remote object cast failed"),
+        "remote object invalid when cast interface");
     pid_t pid = IPCSkeleton::GetCallingPid();
     uid_t uid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
     {
         std::lock_guard<std::mutex> lock(cbLock_);
         CHECK_AND_RETURN_RET_LOG(cbHandles_.find(pid) == cbHandles_.end(),
-            ERR_INVALID_OPERATION, "do not allow register twice");
+            ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_ALREADY_REGISTERED, ERR_INVALID_OPERATION, __FUNCTION__,
+                "Callback already registered"),
+            "do not allow register twice");
         sptr<CallbackHandle> cbHandle = new CallbackHandle(this, handle, pid, uid);
-        CHECK_AND_RETURN_RET_LOG(cbHandle != nullptr, ERR_NO_MEMORY, "create handle failed");
+        CHECK_AND_RETURN_RET_LOG(cbHandle != nullptr,
+            ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+                "Create callback handle failed"),
+            "create handle failed");
         cbHandles_[pid] = cbHandle;
         object->AddDeathRecipient(cbHandle);
     }
@@ -101,11 +132,17 @@ void AudioServer::RemoveCallbackHandle(pid_t pid)
 
 int32_t AudioServer::SetCallbackHandleEnable(uint32_t callbackId, bool enable)
 {
-    CHECK_AND_RETURN_RET_LOG(callbackId < CALLBACK_ID_MAX, ERR_INVALID_PARAM, "callback id invalid");
+    CHECK_AND_RETURN_RET_LOG(callbackId < CALLBACK_ID_MAX,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Callback id invalid"),
+        "callback id invalid");
 
     std::lock_guard<std::mutex> lock(cbLock_);
     pid_t pid = IPCSkeleton::GetCallingPid();
-    CHECK_AND_RETURN_RET_LOG(cbHandles_.find(pid) != cbHandles_.end(), ERR_ILLEGAL_STATE, "not register client yet");
+    CHECK_AND_RETURN_RET_LOG(cbHandles_.find(pid) != cbHandles_.end(),
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Callback handle not registered"),
+        "not register client yet");
     cbHandles_[pid]->SetCallbackHandleEnable(callbackId, enable);
     return SUCCESS;
 }
@@ -155,7 +192,8 @@ int32_t AudioServer::GetCurrentOutputPipeChangeInfos(
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     int32_t status = manager.GetCurrentOutputPipeChangeInfos(pipeChangeInfos);
-    return status;
+    return ReturnServerStatusOrFault(status, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Failed to get current output pipe change infos");
 }
 
 int32_t AudioServer::GetCurrentInputPipeChangeInfos(
@@ -163,7 +201,8 @@ int32_t AudioServer::GetCurrentInputPipeChangeInfos(
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     int32_t status = manager.GetCurrentInputPipeChangeInfos(pipeChangeInfos);
-    return status;
+    return ReturnServerStatusOrFault(status, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Failed to get current input pipe change infos");
 }
 
 } // namespace AudioStandard

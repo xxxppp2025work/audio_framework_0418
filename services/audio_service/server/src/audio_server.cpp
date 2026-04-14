@@ -38,6 +38,8 @@
 #include "media_monitor_manager.h"
 #include "app_bundle_manager.h"
 
+#include "audio_fault_code.h"
+#include "server_fault_reporter.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_info.h"
@@ -83,6 +85,47 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnServerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioServer");
+}
+
+inline int32_t ReturnServerStatusOrFault(int32_t status, uint32_t faultCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    if (status == 0) {
+        return status;
+    }
+    return ReturnServerFault(faultCode, status, funcName, extraInfo);
+}
+
+inline bool ReturnServerBoolFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioServer");
+}
+
+template<typename T>
+inline T ReturnServerDefaultFault(uint32_t faultCode, int32_t errCode, const char *funcName, const T &defaultValue,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault(faultCode, errCode, funcName, defaultValue, extraInfo, "AudioServer");
+}
+
+inline uint32_t SelectServerFaultCode(AudioMode audioMode, uint32_t playbackFaultCode, uint32_t captureFaultCode)
+{
+    return audioMode == AUDIO_MODE_PLAYBACK ? playbackFaultCode : captureFaultCode;
+}
+} // namespace
+
 constexpr int32_t UID_MSDP_SA = 6699;
 constexpr int32_t INTELL_VOICE_SERVICR_UID = 1042;
 constexpr uint32_t DEFAULT_SINK_LATENCY_MS = 40;
@@ -517,13 +560,17 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
             hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
         }
         res = hpaeDumpObj_->Initialize();
-        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS, AUDIO_DUMP_INIT_ERR,
+        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, AUDIO_DUMP_INIT_ERR, __FUNCTION__,
+                "Audio Service Hpae Dump Not Initialed"),
             "Audio Service Hpae Dump Not Initialed");
         hpaeDumpObj_->AudioDataDump(dumpString, argQue);
     } else {
         AudioServerDump dumpObj;
         res = dumpObj.Initialize();
-        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS, AUDIO_DUMP_INIT_ERR,
+        CHECK_AND_RETURN_RET_LOG(res == AUDIO_DUMP_SUCCESS,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, AUDIO_DUMP_INIT_ERR, __FUNCTION__,
+                "Audio Service Dump Not initialised"),
             "Audio Service Dump Not initialised\n");
         dumpObj.AudioDataDump(dumpString, argQue);
     }
@@ -532,7 +579,9 @@ int32_t AudioServer::Dump(int32_t fd, const std::vector<std::u16string> &args)
         hpaeDumpObj_ = std::make_shared<AudioServerHpaeDump>();
     }
     res = hpaeDumpObj_->Initialize();
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERROR,
+    CHECK_AND_RETURN_RET_LOG(res == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "Audio Service Hpae Dump Not Initialed"),
         "Audio Service Hpae Dump Not Initialed");
     hpaeDumpObj_->AudioDataDump(dumpString, argQue);
 #endif // SUPPORT_OLD_ENGINE
@@ -550,18 +599,30 @@ void AudioServer::RemoveRendererDataTransferCallback(const int32_t &pid)
 int32_t AudioServer::RegisterDataTransferCallback(const sptr<IRemoteObject> &object)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "AudioServer:set listener object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
+        "AudioServer:set listener object is nullptr");
 
     std::lock_guard<std::mutex> lock(audioDataTransferMutex_);
 
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "AudioServer: listener obj cast failed");
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
+        "AudioServer: listener obj cast failed");
 
     std::shared_ptr<DataTransferStateChangeCallbackInner> callback =
     std::make_shared<AudioManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "AudioPolicyServer: failed to  create cb obj");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "Failed to create callback object"),
+        "AudioPolicyServer: failed to  create cb obj");
 
     int32_t pid = IPCSkeleton::GetCallingPid();
     sptr<ProxyDeathRecipient> recipient = new ProxyDeathRecipient(pid, this);
@@ -575,7 +636,10 @@ int32_t AudioServer::RegisterDataTransferMonitorParam(int32_t callbackId,
     const DataTransferMonitorParam &param)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED,
+            __FUNCTION__, "No system permission"),
+        "No system permission");
     int32_t pid = IPCSkeleton::GetCallingPid();
     AudioStreamMonitor::GetInstance().RegisterAudioRendererDataTransferStateListener(
         param, pid, callbackId);
@@ -587,7 +651,10 @@ int32_t AudioServer::RegisterDataTransferMonitorParam(int32_t callbackId,
 int32_t AudioServer::UnregisterDataTransferMonitorParam(int32_t callbackId)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED,
+            __FUNCTION__, "No system permission"),
+        "No system permission");
     int32_t pid = IPCSkeleton::GetCallingPid();
     AudioStreamMonitor::GetInstance().UnregisterAudioRendererDataTransferStateListener(
         pid, callbackId);
@@ -827,21 +894,41 @@ void AudioServer::OnStop()
 bool AudioServer::SetPcmDumpParameter(const std::vector<std::pair<std::string, std::string>> &params)
 {
     bool ret = VerifyClientPermission(DUMP_AUDIO_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(ret, false, "set audiodump parameters failed: no permission.");
-    CHECK_AND_RETURN_RET_LOG(params.size() > 0, false, "params is empty!");
-    return AudioCacheMgr::GetInstance().SetDumpParameter(params);
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Set audio dump parameters permission denied"),
+        "set audiodump parameters failed: no permission.");
+    CHECK_AND_RETURN_RET_LOG(params.size() > 0,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio dump parameters are empty"),
+        "params is empty!");
+    ret = AudioCacheMgr::GetInstance().SetDumpParameter(params);
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Set audio dump parameters failed"),
+        "set audiodump parameters failed");
+    return true;
 }
 
 // LCOV_EXCL_START
 bool AudioServer::SetEffectLiveParameter(const std::vector<std::pair<std::string, std::string>> &params)
 {
-    CHECK_AND_RETURN_RET_LOG(params.size() > 0, false, "params is empty!");
+    CHECK_AND_RETURN_RET_LOG(params.size() > 0,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Effect live parameters are empty"),
+        "params is empty!");
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        return HPAE::IHpaeManager::GetHpaeManager().SetEffectLiveParameter(params);
+        bool ret = HPAE::IHpaeManager::GetHpaeManager().SetEffectLiveParameter(params);
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Set effect live parameters failed"),
+            "set effect live parameters failed");
+        return true;
     }
     AUDIO_INFO_LOG("SetEffectLiveParameter not support");
-    return false;
+    return ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Set effect live is unsupported for current engine");
 }
 // LCOV_EXCL_STOP
 
@@ -850,55 +937,86 @@ int32_t AudioServer::SetExtraParameters(const std::string &key,
 {
     Trace trace("AudioServer::SetExtraParameters" + key);
     CHECK_AND_RETURN_RET_LOG(kvpairs.size() >= 0 && kvpairs.size() <= AUDIO_EXTRA_PARAMETERS_COUNT_UPPER_LIMIT,
-        AUDIO_ERR, "Set extra audio parameters failed");
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter count exceeds limit"),
+        "Set extra audio parameters failed");
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "set extra parameters failed: not system app.");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "Set extra parameters failed: not system app"),
+        "set extra parameters failed: not system app.");
     ret = VerifyClientPermission(MODIFY_AUDIO_SETTINGS_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "set extra parameters failed: no permission.");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Set extra parameters failed: no permission"),
+        "set extra parameters failed: no permission.");
     std::vector<std::pair<std::string, std::string>> newPair = ConvertStringPair(kvpairs);
 
     if (key == HOME_MUSIC_KEY) {
-        CHECK_AND_RETURN_RET_LOG(kvpairs.size() == KVPAIRS_LEN, AUDIO_ERR, "set extra audio parameters failed: size");
+        CHECK_AND_RETURN_RET_LOG(kvpairs.size() == KVPAIRS_LEN,
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Home music parameter count is invalid"),
+            "set extra audio parameters failed: size");
         std::string homeMusicNetworkId = newPair[0].second;
         std::string homeMusicZoneValue = newPair[1].second;
         HdiAdapterManager &managerRemote = HdiAdapterManager::GetInstance();
         std::shared_ptr<IDeviceManager> deviceManager = managerRemote.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-        CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "remote device manager is nullptr");
+        CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "Remote device manager is nullptr"),
+            "remote device manager is nullptr");
         deviceManager->SetAudioParameter(homeMusicNetworkId, AudioParamKey::NONE, ZONE_ID_CHANGE, homeMusicZoneValue);
         return SUCCESS;
     }
 
     if (key == EFFECT_LIVE_KEY) {
         ret = SetEffectLiveParameter(newPair);
-        CHECK_AND_RETURN_RET_LOG(ret, ERROR, "set effect live parameters failed.");
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Set effect live parameters failed"),
+            "set effect live parameters failed.");
         return SUCCESS;
     }
 
     if (key == PCM_DUMP_KEY) {
         ret = SetPcmDumpParameter(newPair);
-        CHECK_AND_RETURN_RET_LOG(ret, ERROR, "set audiodump parameters failed");
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Set audio dump parameters failed"),
+            "set audiodump parameters failed");
         return SUCCESS;
     }
 
-    CHECK_AND_RETURN_RET_LOG(!CacheExtraParameters(key, newPair), ERROR, "cached");
+    CHECK_AND_RETURN_RET_LOG(!CacheExtraParameters(key, newPair),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Audio extra parameters are cached because parser is not ready"),
+        "cached");
 
     if (audioParameterKeys.empty()) {
         AUDIO_ERR_LOG("audio extra parameters mainKey and subKey is empty");
-        return ERROR;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Audio extra parameter keys are empty");
     }
 
     auto mainKeyIt = audioParameterKeys.find(key);
     if (mainKeyIt == audioParameterKeys.end()) {
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter main key is invalid");
     }
 
     std::string value;
     bool isParamValid = ProcessKeyValuePairs(key, newPair, mainKeyIt->second, value);
-    CHECK_AND_RETURN_RET_LOG(isParamValid, ERR_INVALID_PARAM, "invalid subkey or value");
+    CHECK_AND_RETURN_RET_LOG(isParamValid,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter subkey or value is invalid"),
+        "invalid subkey or value");
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", value);
     return SUCCESS;
 }
@@ -981,14 +1099,22 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     AudioXCollie audioXCollie("AudioServer::SetAudioParameter", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    CHECK_AND_RETURN_RET_LOG(AudioParameterValueCheck(key, value), ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(AudioParameterValueCheck(key, value),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio parameter value check failed"),
         "AudioParameterValueCheck fail! key: %{public}s, value: %{public}s", key.c_str(), value.c_str());
 
     if (key != "AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG") {
         bool ret = VerifyClientPermission(MODIFY_AUDIO_SETTINGS_PERMISSION);
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "MODIFY_AUDIO_SETTINGS permission denied");
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "MODIFY_AUDIO_SETTINGS permission denied"),
+            "MODIFY_AUDIO_SETTINGS permission denied");
     } else {
-        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "modify permission denied");
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+            ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "Modify permission denied"),
+            "modify permission denied");
     }
 
     if (key == "VOICE_PHONE_STATUS") {
@@ -1007,7 +1133,10 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
     std::string halName = "primary";
     CHECK_AND_RETURN_RET(UpdateAudioParameterInfo(key, value, parmKey, valueNew, halName), SUCCESS);
 
-    CHECK_AND_RETURN_RET_LOG(audioParameters.size() < PARAMETER_SET_LIMIT, ERR_INVALID_PARAM, "too large!");
+    CHECK_AND_RETURN_RET_LOG(audioParameters.size() < PARAMETER_SET_LIMIT,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio parameter cache exceeds limit"),
+        "too large!");
     AudioServer::audioParameters[key] = value;
 
     std::shared_ptr<IAudioCaptureSource> source = GetSourceByProp(HDI_ID_TYPE_VA, HDI_ID_INFO_VA, true);
@@ -1017,7 +1146,10 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, SUCCESS, "deviceManager is null");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "deviceManager is null");
     deviceManager->SetAudioParameter(halName, parmKey, "", valueNew);
 
     return SUCCESS;
@@ -1049,11 +1181,15 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
         errno_t ret = memcpy_s(param, sizeof(param), value.c_str(), value.length());
         if (ret != 0) {
             AUDIO_ERR_LOG("LOUD_VOLUMN_MODE key and value is error");
-            return false;
+            return ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "LOUD_VOLUMN_MODE memcpy failed");
         }
         char *subkey = std::strtok(param, "=");
         char *strvalue = std::strtok(NULL, "=");
-        CHECK_AND_RETURN_RET_LOG(!(subkey == nullptr || strvalue == nullptr), false, "subkey and strvalue is nullptr");
+        CHECK_AND_RETURN_RET_LOG(!(subkey == nullptr || strvalue == nullptr),
+            ReturnServerBoolFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "LOUD_VOLUMN_MODE key/value parse failed"),
+            "subkey and strvalue is nullptr");
         RecognizeAudioEffectType(key, (std::string)subkey, (std::string)strvalue);
         AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s",
             key.c_str(), subkey, strvalue);
@@ -1079,37 +1215,49 @@ int32_t AudioServer::SetAuxiliarySinkEnable(bool isEnabled)
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     // root user case for auto test
     if (callingUid == ROOT_UID) {
-        return HPAE::IHpaeManager::GetHpaeManager().SetAuxiliarySinkEnable(isEnabled);
+        return ReturnServerStatusOrFault(HPAE::IHpaeManager::GetHpaeManager().SetAuxiliarySinkEnable(isEnabled),
+            AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set auxiliary sink enable failed");
     }
 #endif
     // auxiliarySinkEnable only can be change by MSDP
-    CHECK_AND_RETURN_RET_LOG(callingUid == UID_MSDP_SA, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callingUid == UID_MSDP_SA,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Calling uid is not MSDP"),
         "set fail! caller:[%{public}d] is not MSDP", callingUid);
-    return HPAE::IHpaeManager::GetHpaeManager().SetAuxiliarySinkEnable(isEnabled);
+    return ReturnServerStatusOrFault(HPAE::IHpaeManager::GetHpaeManager().SetAuxiliarySinkEnable(isEnabled),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set auxiliary sink enable failed");
 }
 
 int32_t AudioServer::SuspendRenderSink(const std::string &sinkName)
 {
-    if (!PermissionUtil::VerifyIsAudio()) {
-        AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
     uint32_t id = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(sinkName.c_str());
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "get sink fail, sinkName: %{public}s", sinkName.c_str());
-    return sink->SuspendRenderSink();
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Render sink is unavailable"),
+        "get sink fail, sinkName: %{public}s", sinkName.c_str());
+    return ReturnServerStatusOrFault(sink->SuspendRenderSink(), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Suspend render sink failed");
 }
 
 int32_t AudioServer::RestoreRenderSink(const std::string &sinkName)
 {
-    if (!PermissionUtil::VerifyIsAudio()) {
-        AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
     uint32_t id = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(sinkName.c_str());
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "get sink fail, sinkName: %{public}s", sinkName.c_str());
-    return sink->RestoreRenderSink();
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Render sink is unavailable"),
+        "get sink fail, sinkName: %{public}s", sinkName.c_str());
+    return ReturnServerStatusOrFault(sink->RestoreRenderSink(), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Restore render sink failed");
 }
 
 int32_t AudioServer::SetAudioParameter(const std::string& networkId, int32_t key, const std::string& condition,
@@ -1117,12 +1265,17 @@ int32_t AudioServer::SetAudioParameter(const std::string& networkId, int32_t key
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     bool ret = VerifyClientPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio() || ret, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio() || ret,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Permission denied"),
         "refused for %{public}d", callingUid);
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Remote device manager is nullptr"),
+        "device manager is nullptr");
     deviceManager->SetAudioParameter(networkId.c_str(), static_cast<AudioParamKey>(key), condition, value);
     return SUCCESS;
 }
@@ -1131,9 +1284,20 @@ bool AudioServer::GetPcmDumpParameter(const std::vector<std::string> &subKeys,
     std::vector<std::pair<std::string, std::string>> &result)
 {
     bool ret = VerifyClientPermission(DUMP_AUDIO_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(ret, false, "get audiodump parameters no permission");
-    CHECK_AND_RETURN_RET_LOG(subKeys.size() > 0, false, "subKeys is empty!");
-    return AudioCacheMgr::GetInstance().GetDumpParameter(subKeys, result);
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Get audio dump parameters permission denied"),
+        "get audiodump parameters no permission");
+    CHECK_AND_RETURN_RET_LOG(subKeys.size() > 0,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio dump query subkeys are empty"),
+        "subKeys is empty!");
+    ret = AudioCacheMgr::GetInstance().GetDumpParameter(subKeys, result);
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Get audio dump parameters failed"),
+        "get audiodump parameters failed");
+    return true;
 }
 
 int32_t AudioServer::GetTaskIdParameter(const std::vector<std::string> &subKeys,
@@ -1151,17 +1315,25 @@ bool AudioServer::GetEffectLiveParameter(const std::vector<std::string> &subKeys
 {
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        return HPAE::IHpaeManager::GetHpaeManager().GetEffectLiveParameter(subKeys, result);
+        bool ret = HPAE::IHpaeManager::GetHpaeManager().GetEffectLiveParameter(subKeys, result);
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerBoolFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Get effect live parameters failed"),
+            "get effect live parameters failed");
+        return true;
     }
     AUDIO_INFO_LOG("GetEffectLiveParameter not support");
-    return false;
+    return ReturnServerBoolFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Get effect live is unsupported for current engine");
 }
 
 int32_t AudioServer::GetExtraParameters(const std::string &mainKey,
     const std::vector<std::string> &subKeys, std::vector<StringPair> &parameters)
 {
     CHECK_AND_RETURN_RET_LOG(subKeys.size() >= 0 && subKeys.size() <= AUDIO_EXTRA_PARAMETERS_COUNT_UPPER_LIMIT,
-        AUDIO_ERR, "Get extra audio parameters failed");
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter query count exceeds limit"),
+        "Get extra audio parameters failed");
     std::vector<std::pair<std::string, std::string>> result;
     int32_t res = GetExtraParametersInner(mainKey, subKeys, result);
     if (res == SUCCESS) {
@@ -1175,31 +1347,45 @@ int32_t AudioServer::GetExtraParametersInner(const std::string &mainKey,
 {
     if (mainKey == EFFECT_LIVE_KEY) {
         bool ret = GetEffectLiveParameter(subKeys, result);
-        CHECK_AND_RETURN_RET_LOG(ret, ERROR, "get effect live parameters failed.");
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Get effect live parameters failed"),
+            "get effect live parameters failed.");
         return SUCCESS;
     } else if (mainKey == PCM_DUMP_KEY) {
         bool ret = GetPcmDumpParameter(subKeys, result);
-        CHECK_AND_RETURN_RET_LOG(ret, ERROR, "get audiodump parameters failed");
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Get audio dump parameters failed"),
+            "get audiodump parameters failed");
         return SUCCESS;
     } else if (mainKey == HOME_MUSIC_KEY) {
         return GetTaskIdParameter(subKeys, result);
     }
 
-    CHECK_AND_RETURN_RET_LOG(isAudioParameterParsed_.load(), ERROR, "audioParameterKeys is not ready");
+    CHECK_AND_RETURN_RET_LOG(isAudioParameterParsed_.load(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Audio extra parameter keys are not ready"),
+        "audioParameterKeys is not ready");
 
     if (audioParameterKeys.empty()) {
         AUDIO_ERR_LOG("audio extra parameters mainKey and subKey is empty");
-        return ERROR;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Audio extra parameter keys are empty");
     }
 
     auto mainKeyIt = audioParameterKeys.find(mainKey);
     if (mainKeyIt == audioParameterKeys.end()) {
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter main key is invalid");
     }
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "device manager is nullptr");
     std::unordered_map<std::string, std::set<std::string>> subKeyMap = mainKeyIt->second;
     if (subKeys.empty()) {
         for (auto it = subKeyMap.begin(); it != subKeyMap.end(); it++) {
@@ -1222,7 +1408,8 @@ int32_t AudioServer::GetExtraParametersInner(const std::string &mainKey,
     }
     if (!match) {
         result.clear();
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Extra parameter subkey is invalid");
     }
     return SUCCESS;
 }
@@ -1373,7 +1560,9 @@ int32_t AudioServer::GetAudioParameter(const std::string& networkId, int32_t key
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio() ||
-        VerifyClientPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION), ERR_PERMISSION_DENIED,
+        VerifyClientPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Permission denied"),
         "refused for %{public}d", callingUid);
     value = GetAudioParameterInner(networkId, static_cast<AudioParamKey>(key), condition);
     return SUCCESS;
@@ -1403,8 +1592,10 @@ const std::string AudioServer::GetAudioParameterInner(const std::string& network
 int32_t AudioServer::SetMicrophoneMute(bool isMute)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "refused for %{public}d",
-        callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     auto limitFunc = [](uint32_t captureId) -> bool {
         std::string info = IdHandler::GetInstance().ParseInfo(captureId);
 #ifdef DAUDIO_ENABLE
@@ -1444,31 +1635,37 @@ int32_t AudioServer::SetMicrophoneMute(bool isMute)
 int32_t AudioServer::SetVoiceVolume(float volume)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
-        callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
 
-    if (deviceManager == nullptr) {
-        AUDIO_WARNING_LOG("device manager is null.");
-    } else {
-        return deviceManager->SetVoiceVolume("primary", volume);
-    }
-    return ERROR;
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "device manager is null.");
+    return ReturnServerStatusOrFault(deviceManager->SetVoiceVolume("primary", volume),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set voice volume failed");
 }
 
 int32_t AudioServer::OffloadSetVolume(float volume, const std::string &deviceClass, const std::string &networkId)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     std::string info = networkId == LOCAL_NETWORK_ID ? HDI_ID_INFO_DEFAULT : networkId;
     uint32_t id = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, info);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    if (sink == nullptr) {
-        AUDIO_ERR_LOG("Renderer is null.");
-        return ERROR;
-    }
-    return sink->SetVolume(volume, volume);
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Renderer sink is nullptr"),
+        "Renderer is null.");
+    return ReturnServerStatusOrFault(sink->SetVolume(volume, volume), AudioFaultCode::CTRL_VOLUME_SET_FAIL,
+        __FUNCTION__, "Offload set volume failed");
 }
 
 int32_t AudioServer::SetAudioScene(int32_t audioScene, int32_t a2dpOffloadFlag, bool scoExcludeFlag)
@@ -1477,11 +1674,18 @@ int32_t AudioServer::SetAudioScene(int32_t audioScene, int32_t a2dpOffloadFlag, 
         audioScene, a2dpOffloadFlag, scoExcludeFlag);
     AudioScene audioSceneIn = static_cast<AudioScene>(audioScene);
     CHECK_AND_RETURN_RET_LOG(audioSceneIn > AUDIO_SCENE_INVALID && audioSceneIn < AUDIO_SCENE_MAX,
-        ERR_INVALID_PARAM, "param is invalid");
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio scene is invalid"),
+        "param is invalid");
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
-    return SetAudioSceneInner(audioSceneIn, static_cast<BluetoothOffloadState>(a2dpOffloadFlag), scoExcludeFlag);
+    return ReturnServerStatusOrFault(
+        SetAudioSceneInner(audioSceneIn, static_cast<BluetoothOffloadState>(a2dpOffloadFlag), scoExcludeFlag),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio scene failed");
 }
 
 int32_t AudioServer::SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadState a2dpOffloadFlag,
@@ -1503,7 +1707,9 @@ int32_t AudioServer::SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> 
     BluetoothOffloadState a2dpOffloadFlag, const std::string &deviceName, const std::string &networkId)
 {
     CHECK_AND_RETURN_RET_LOG(!activeDevices.empty() && activeDevices.size() <= AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT,
-        ERR_INVALID_PARAM, "Invalid audio devices.");
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid active devices"),
+        "Invalid audio devices.");
     DeviceType type = activeDevices.front().first;
     DeviceFlag flag = activeDevices.front().second;
 
@@ -1535,7 +1741,9 @@ int32_t AudioServer::SetIORoutes(DeviceType type, DeviceFlag flag, std::vector<D
         }
     }
     CHECK_AND_RETURN_RET_LOG(sink != nullptr || source != nullptr,
-        ERR_INVALID_PARAM, "SetIORoutes failed for null instance!");
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Sink and source are both unavailable"),
+        "SetIORoutes failed for null instance!");
 
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
     isEarpiece_ = (type == DEVICE_TYPE_EARPIECE);
@@ -1553,7 +1761,8 @@ int32_t AudioServer::SetIORoutes(DeviceType type, DeviceFlag flag, std::vector<D
         UpdateDeviceForOtherSinks(deviceTypes);
     } else {
         AUDIO_ERR_LOG("SetIORoutes invalid device flag");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device flag is invalid");
     }
     return SUCCESS;
 }
@@ -1564,9 +1773,14 @@ int32_t AudioServer::SetIORoutesForRemote(DeviceType type, DeviceFlag flag, std:
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
     isEarpiece_ = (type == DEVICE_TYPE_EARPIECE);
     SetAudioBalanceStatus();
-    CHECK_AND_RETURN_RET(flag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET(flag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device flag is invalid"));
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId, true);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_PARAM, "sink is nullptr");
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Remote sink is nullptr"),
+        "sink is nullptr");
     sink->UpdateActiveDevice(deviceTypes);
     return SUCCESS;
 }
@@ -1574,7 +1788,10 @@ int32_t AudioServer::SetIORoutesForRemote(DeviceType type, DeviceFlag flag, std:
 int32_t AudioServer::UpdateActiveDeviceRoute(int32_t type, int32_t flag, int32_t a2dpOffloadFlag)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
     std::vector<IntPair> activeDevices;
     activeDevices.push_back({type, flag});
@@ -1585,9 +1802,14 @@ int32_t AudioServer::UpdateActiveDevicesRoute(const std::vector<IntPair> &active
     int32_t a2dpOffloadFlag, const std::string &deviceName, const std::string &networkId)
 {
     CHECK_AND_RETURN_RET_LOG(!activeDevices.empty() && activeDevices.size() <= AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT,
-        ERR_INVALID_PARAM, "Invalid audio devices.");
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid active devices"),
+        "Invalid audio devices.");
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     std::vector<std::pair<DeviceType, DeviceFlag>> activeOutputDevices;
     for (auto activeDevice : activeDevices) {
         DeviceType type = static_cast<DeviceType>(activeDevice.firstParam);
@@ -1601,11 +1823,19 @@ int32_t AudioServer::UpdateActiveDevicesRoute(const std::vector<IntPair> &active
 int32_t AudioServer::ReleaseActiveDeviceRoute(int32_t deviceType, int32_t deviceFlag, const std::string &networkId)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
-    CHECK_AND_RETURN_RET(deviceFlag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET(deviceFlag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device flag is invalid"));
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId, true);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_PARAM, "sink is nullptr");
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Remote sink is nullptr"),
+        "sink is nullptr");
     sink->ReleaseActiveDevice(static_cast<DeviceType>(deviceType));
     return SUCCESS;
 }
@@ -1614,7 +1844,9 @@ int32_t AudioServer::ReleaseActiveDeviceRoute(int32_t deviceType, int32_t device
 int32_t AudioServer::SetDmDeviceType(uint16_t dmDeviceType, int32_t deviceType)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     std::shared_ptr<IAudioCaptureSource> source;
@@ -1623,7 +1855,10 @@ int32_t AudioServer::SetDmDeviceType(uint16_t dmDeviceType, int32_t deviceType)
     } else {
         source = GetSourceByProp(HDI_ID_TYPE_ACCESSORY, HDI_ID_INFO_ACCESSORY, true);
     }
-    CHECK_AND_RETURN_RET_LOG(source != nullptr, ERROR, "has no valid source");
+    CHECK_AND_RETURN_RET_LOG(source != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "No valid source"),
+        "has no valid source");
 
     source->SetDmDeviceType(dmDeviceType, static_cast<DeviceType>(deviceType));
     return SUCCESS;
@@ -1633,7 +1868,9 @@ int32_t AudioServer::SetAudioMonoState(bool audioMono)
 {
     AUDIO_INFO_LOG("AudioMonoState = [%{public}s]", audioMono ? "true": "false");
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     auto limitFunc = [](uint32_t renderId) -> bool {
@@ -1674,9 +1911,13 @@ int32_t AudioServer::SetAudioBalanceValue(float audioBalance)
 {
     AUDIO_INFO_LOG("AudioBalanceValue = [%{public}f]", audioBalance);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
-    CHECK_AND_RETURN_RET_LOG(audioBalance >= -1.0f && audioBalance <= 1.0f, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(audioBalance >= -1.0f && audioBalance <= 1.0f,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio balance value is out of range"),
         "audioBalance value %{public}f is out of range [-1.0, 1.0]", audioBalance);
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
     bool inPhoneScene = (audioScene_ == AUDIO_SCENE_PHONE_CALL || audioScene_ == AUDIO_SCENE_PHONE_CHAT);
@@ -1718,7 +1959,9 @@ int32_t AudioServer::SetAudioBalanceValueInner(bool isAudioBalanceEnable, float 
 int32_t AudioServer::NotifyDeviceInfo(const std::string &networkId, bool connected)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
     AUDIO_INFO_LOG("notify device info: networkId(%{public}s), connected(%{public}d)",
         GetEncryptStr(networkId).c_str(), connected);
@@ -1732,7 +1975,10 @@ int32_t AudioServer::NotifyDeviceInfo(const std::string &networkId, bool connect
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId.c_str());
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERR_INVALID_HANDLE, "deviceManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_HANDLE, __FUNCTION__,
+            "Remote device manager is nullptr"),
+        "deviceManager is nullptr");
     if (sink != nullptr && connected) {
         sink->RegistCallback(HDI_CB_RENDER_PARAM, this);
         deviceManager->RegistCallback(HDI_CB_RENDER_PARAM, this);
@@ -1748,7 +1994,9 @@ int32_t AudioServer::NotifyDeviceInfo(const std::string &networkId, bool connect
 int32_t AudioServer::NotifyTaskIdProxy(const std::string &taskId, bool connected)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
     if (taskId.find("taskId") != std::string::npos) {
         size_t colon_pos = taskId.find(":");
@@ -1773,24 +2021,40 @@ inline bool IsParamEnabled(std::string key, bool &isEnabled)
 int32_t AudioServer::RegiestPolicyProvider(const sptr<IRemoteObject> &object)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     sptr<IPolicyProviderIpc> policyProvider = iface_cast<IPolicyProviderIpc>(object);
-    CHECK_AND_RETURN_RET_LOG(policyProvider != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(policyProvider != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Policy provider object cast failed"),
         "policyProvider obj cast failed");
     bool ret = PolicyHandler::GetInstance().ConfigPolicyProvider(policyProvider);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED, "ConfigPolicyProvider failed!");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Config policy provider failed"),
+        "ConfigPolicyProvider failed!");
     return SUCCESS;
 }
 
 int32_t AudioServer::RegistCoreServiceProvider(const sptr<IRemoteObject> &object)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     sptr<ICoreServiceProviderIpc> coreServiceProvider = iface_cast<ICoreServiceProviderIpc>(object);
-    CHECK_AND_RETURN_RET_LOG(coreServiceProvider != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(coreServiceProvider != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Core service provider object cast failed"),
         "coreServiceProvider obj cast failed");
     int32_t ret = CoreServiceHandler::GetInstance().ConfigCoreServiceProvider(coreServiceProvider);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ConfigCoreServiceProvider failed!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Config core service provider failed"),
+        "ConfigCoreServiceProvider failed!");
     return SUCCESS;
 }
 
@@ -1892,34 +2156,48 @@ bool AudioServer::CheckStreamInfoFormat(const AudioProcessConfig &config)
 {
     if (NotContain(AUDIO_SUPPORTED_SAMPLING_RATES, config.streamInfo.samplingRate)) {
         AUDIO_ERR_LOG("Check format failed invalid samplingRate:%{public}d", config.streamInfo.samplingRate);
-        return false;
+        return ReturnServerBoolFault(
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_SAMPLE_RATE_INVALID,
+                AudioFaultCode::CAP_CREATE_SAMPLE_RATE_INVALID),
+            ERR_INVALID_PARAM, __FUNCTION__, "Invalid sampling rate");
     }
 
     if (NotContain(AUDIO_SUPPORTED_FORMATS, config.streamInfo.format)) {
         AUDIO_ERR_LOG("Check format failed invalid format:%{public}d", config.streamInfo.format);
-        return false;
+        return ReturnServerBoolFault(
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_FORMAT_INVALID,
+                AudioFaultCode::CAP_CREATE_FORMAT_INVALID),
+            ERR_INVALID_PARAM, __FUNCTION__, "Invalid audio format");
     }
 
     if (NotContain(AUDIO_SUPPORTED_ENCODING_TYPES, config.streamInfo.encoding)) {
         AUDIO_ERR_LOG("Check format failed invalid encoding:%{public}d", config.streamInfo.encoding);
-        return false;
+        return ReturnServerBoolFault(
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_ENCODING_INVALID,
+                AudioFaultCode::CAP_CREATE_ENCODING_INVALID),
+            ERR_INVALID_PARAM, __FUNCTION__, "Invalid encoding type");
     }
 
     // both renderer and capturer check RENDERER_SUPPORTED_CHANNELLAYOUTS, should we rename it?
     if (NotContain(RENDERER_SUPPORTED_CHANNELLAYOUTS, config.streamInfo.channelLayout)) {
         AUDIO_ERR_LOG("Check format failed invalid channelLayout:%{public}" PRId64".", config.streamInfo.channelLayout);
-        return false;
+        return ReturnServerBoolFault(
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID,
+                AudioFaultCode::CAP_CREATE_CHANNEL_INFO_INVALID),
+            ERR_INVALID_PARAM, __FUNCTION__, "Invalid channel layout");
     }
 
     if (config.audioMode == AUDIO_MODE_PLAYBACK && (config.rendererInfo.rendererFlags != AUDIO_FLAG_3DA_DIRECT) &&
         NotContain(RENDERER_SUPPORTED_CHANNELS, config.streamInfo.channels)) {
         AUDIO_ERR_LOG("Check format failed invalid renderer channels:%{public}d", config.streamInfo.channels);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID, ERR_INVALID_PARAM,
+            __FUNCTION__, "Invalid renderer channel count");
     }
 
     if (config.audioMode == AUDIO_MODE_RECORD && NotContain(CAPTURER_SUPPORTED_CHANNELS, config.streamInfo.channels)) {
         AUDIO_ERR_LOG("Check format failed invalid capturer channels:%{public}d", config.streamInfo.channels);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CAP_CREATE_CHANNEL_INFO_INVALID, ERR_INVALID_PARAM,
+            __FUNCTION__, "Invalid capturer channel count");
     }
 
     return true;
@@ -1930,7 +2208,8 @@ bool AudioServer::CheckRendererFormat(const AudioProcessConfig &config)
     if (NotContain(AUDIO_SUPPORTED_STREAM_USAGES, config.rendererInfo.streamUsage)) {
         AUDIO_ERR_LOG("Check format failed invalid streamUsage:%{public}d", config.rendererInfo.streamUsage);
         SendCreateErrorInfo(config, ERR_INVALID_PARAM);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid renderer stream usage");
     }
     return true;
 }
@@ -1940,13 +2219,15 @@ bool AudioServer::CheckRecorderFormat(const AudioProcessConfig &config)
     if (NotContain(AUDIO_SUPPORTED_SOURCE_TYPES, config.capturerInfo.sourceType)) {
         AUDIO_ERR_LOG("Check format failed invalid sourceType:%{public}d", config.capturerInfo.sourceType);
         SendCreateErrorInfo(config, ERR_INVALID_PARAM);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid capturer source type");
     }
     if (config.capturerInfo.capturerFlags != AUDIO_FLAG_NORMAL && NotContain(AUDIO_FAST_STREAM_SUPPORTED_SOURCE_TYPES,
         config.capturerInfo.sourceType)) {
         AUDIO_ERR_LOG("Check format failed invalid fast sourceType:%{public}d", config.capturerInfo.sourceType);
         SendCreateErrorInfo(config, ERR_INVALID_PARAM);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid fast capturer source type");
     }
     return true;
 }
@@ -1967,7 +2248,8 @@ bool AudioServer::CheckConfigFormat(const AudioProcessConfig &config)
 
     SendCreateErrorInfo(config, ERR_INVALID_PARAM);
     AUDIO_ERR_LOG("Check format failed invalid mode.");
-    return false;
+    return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+        "Invalid audio mode in create config");
 }
 
 bool AudioServer::IsFastBlocked(int32_t uid, PlayerType playerType)
@@ -2014,7 +2296,8 @@ int32_t AudioServer::CheckMaxRendererInstances()
         bean->Add("TIMES", mostAppNum);
         bean->Add("EXCEEDED_SCENE", "System");
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
-        return ERR_EXCEED_MAX_STREAM_CNT;
+        return ReturnServerFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_EXCEED_MAX_STREAM_CNT,
+            __FUNCTION__, "renderer stream count exceeded");
     }
     return SUCCESS;
 }
@@ -2024,7 +2307,8 @@ int32_t AudioServer::CheckMaxLoopbackInstances(AudioMode audioMode)
     if (AudioService::GetInstance()->GetCurrentLoopbackStreamCnt(audioMode) >= DEFAULT_MAX_LOOPBACK_INSTANCES) {
         HILOG_COMM_ERROR("[CheckMaxLoopbackInstances]Current Loopback stream num is greater than "
             "the maximum num of configured instances");
-        return ERR_EXCEED_MAX_STREAM_CNT;
+        return ReturnServerFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_EXCEED_MAX_STREAM_CNT,
+            __FUNCTION__, "loopback stream count exceeded");
     }
     return SUCCESS;
 }
@@ -2032,7 +2316,10 @@ int32_t AudioServer::CheckMaxLoopbackInstances(AudioMode audioMode)
 sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &config, int32_t callingUid,
     std::shared_ptr<PipeInfoGuard> &pipeInfoGuard)
 {
-    CHECK_AND_RETURN_RET_LOG(pipeInfoGuard != nullptr, nullptr, "PipeInfoGuard is nullptr");
+    CHECK_AND_RETURN_RET_LOG(pipeInfoGuard != nullptr,
+        ReturnServerDefaultFault<sptr<IRemoteObject>>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, nullptr, "PipeInfoGuard is nullptr"),
+        "PipeInfoGuard is nullptr");
     AudioXCollie audioXCollie(
         "AudioServer::CreateAudioStream", CREATE_TIMEOUT_IN_SECOND, nullptr, nullptr,
         AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
@@ -2049,7 +2336,10 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
                 AudioService::GetInstance()->CleanAppUseNumMap(appUid);
             }
             HILOG_COMM_ERROR("[CreateAudioStream]GetIpcStream failed.");
-            return nullptr;
+            return ReturnServerDefaultFault<sptr<IRemoteObject>>(
+                SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_IPC_STREAM_NULL,
+                    AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL),
+                ret == SUCCESS ? ERR_OPERATION_FAILED : ret, __FUNCTION__, nullptr, "GetIpcStream failed");
         }
         AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
         sptr<IRemoteObject> remoteObject= ipcStream->AsObject();
@@ -2064,7 +2354,10 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
             AudioService::GetInstance()->CleanAppUseNumMap(appUid);
         }
         HILOG_COMM_ERROR("[CreateAudioStream]GetAudioProcess failed.");
-        return nullptr;
+        return ReturnServerDefaultFault<sptr<IRemoteObject>>(
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_INSTANCE_NULL,
+                AudioFaultCode::CAP_CREATE_INSTANCE_NULL),
+            ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "GetAudioProcess failed");
     }
     AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
     if (config.capturerInfo.isLoopback || config.rendererInfo.isLoopback) {
@@ -2075,7 +2368,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
     return remoteObject;
 #else
     HILOG_COMM_ERROR("[CreateAudioStream]GetAudioProcess failed.");
-    return nullptr;
+    return ReturnServerDefaultFault<sptr<IRemoteObject>>(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED,
+        __FUNCTION__, nullptr, "Low latency audio process is unsupported");
 #endif
 }
 
@@ -2085,7 +2379,8 @@ int32_t AudioServer::CheckAndWaitAudioPolicyReady()
         std::unique_lock lock(isAudioPolicyReadyMutex_);
         if (waitCreateStreamInServerCount_ > MAX_WAIT_IN_SERVER_COUNT) {
             AUDIO_WARNING_LOG("let client retry");
-            return ERR_RETRY_IN_CLIENT;
+            return ReturnServerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_RETRY_IN_CLIENT,
+                __FUNCTION__, "audio policy not ready, let client retry");
         }
         waitCreateStreamInServerCount_++;
         isAudioPolicyReadyCv_.wait_for(lock, std::chrono::seconds(WAIT_AUDIO_POLICY_READY_TIMEOUT_SECONDS), [this] () {
@@ -2169,7 +2464,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
             errorCode = ERR_EXCEED_MAX_STREAM_CNT_PER_UID;
             HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds "
                 "maxRendererStreamCntPerUid");
-            return nullptr;
+            return ReturnServerDefaultFault<sptr<IRemoteObject>>(AudioFaultCode::CTRL_CREATE_RESULT_INVALID,
+                errorCode, __FUNCTION__, nullptr, "Renderer stream count per uid exceeded");
         }
     }
     if (resetConfig.rendererInfo.isLoopback || resetConfig.capturerInfo.isLoopback) {
@@ -2204,11 +2500,13 @@ bool AudioServer::HandleCheckCaptureLimit(AudioProcessConfig &resetConfig,
 {
     if (resetConfig.capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         int32_t innerCapId = 0;
-        if (InnerCheckCaptureLimit(filterConfig, innerCapId) == SUCCESS) {
+        int32_t ret = InnerCheckCaptureLimit(filterConfig, innerCapId);
+        if (ret == SUCCESS) {
             resetConfig.innerCapId = innerCapId;
         } else {
             AUDIO_ERR_LOG("CheckCaptureLimit fail!");
-            return false;
+            return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ret, __FUNCTION__,
+                "CheckCaptureLimit failed");
         }
     }
     return true;
@@ -2250,7 +2548,10 @@ int32_t AudioServer::CheckRemoteDeviceState(const std::string &networkId, int32_
         GetEncryptStr(networkId).c_str(), static_cast<int32_t>(deviceRole), (isStartDevice ? "true" : "false"));
 
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_START_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     CHECK_AND_RETURN_RET(isStartDevice, SUCCESS);
 
     int32_t ret = SUCCESS;
@@ -2260,7 +2561,8 @@ int32_t AudioServer::CheckRemoteDeviceState(const std::string &networkId, int32_
                 std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId.c_str());
                 if (sink == nullptr || !sink->IsInited()) {
                     AUDIO_ERR_LOG("Remote renderer[%{public}s] is uninit.", networkId.c_str());
-                    return ERR_ILLEGAL_STATE;
+                    return ReturnServerFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_ILLEGAL_STATE,
+                        __FUNCTION__, "Remote render sink is unavailable");
                 }
                 ret = sink->Start();
                 break;
@@ -2270,19 +2572,19 @@ int32_t AudioServer::CheckRemoteDeviceState(const std::string &networkId, int32_
                 std::shared_ptr<IAudioCaptureSource> source = GetSourceByProp(HDI_ID_TYPE_REMOTE, networkId.c_str());
                 if (source == nullptr || !source->IsInited()) {
                     AUDIO_ERR_LOG("Remote capturer[%{public}s] is uninit.", networkId.c_str());
-                    return ERR_ILLEGAL_STATE;
+                    return ReturnServerFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_ILLEGAL_STATE,
+                        __FUNCTION__, "Remote capture source is unavailable");
                 }
                 ret = source->Start();
                 break;
             }
         default:
             AUDIO_ERR_LOG("Remote device role %{public}d is not supported.", deviceRole);
-            return ERR_NOT_SUPPORTED;
+            return ReturnServerFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Remote device role is invalid");
     }
-    if (ret != SUCCESS) {
-        AUDIO_ERR_LOG("Check remote device[%{public}s] fail, ret %{public}d.", networkId.c_str(), ret);
-    }
-    return ret;
+    return ReturnServerStatusOrFault(ret, AudioFaultCode::CTRL_START_EXECUTE_FAIL, __FUNCTION__,
+        "Check remote device state failed");
 }
 // LCOV_EXCL_STOP
 
@@ -2366,16 +2668,28 @@ void AudioServer::OnCapturerState(bool isActive, size_t preNum, size_t curNum)
 int32_t AudioServer::SetParameterCallback(const sptr<IRemoteObject>& object)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
     std::lock_guard<std::mutex> lock(audioParamCbMtx_);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "AudioServer:set listener object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
+        "AudioServer:set listener object is nullptr");
 
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "AudioServer: listener obj cast failed");
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
+        "AudioServer: listener obj cast failed");
 
     std::shared_ptr<AudioParameterCallback> callback = std::make_shared<AudioManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "AudioPolicyServer: failed to  create cb obj");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "Failed to create callback object"),
+        "AudioPolicyServer: failed to  create cb obj");
 
     audioParamCb_ = callback;
     AUDIO_INFO_LOG("AudioServer:: SetParameterCallback  done");
@@ -2386,20 +2700,28 @@ int32_t AudioServer::SetParameterCallback(const sptr<IRemoteObject>& object)
 int32_t AudioServer::SetWakeupSourceCallback(const sptr<IRemoteObject>& object)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(callingUid == INTELL_VOICE_SERVICR_UID, false,
+    CHECK_AND_RETURN_RET_LOG(callingUid == INTELL_VOICE_SERVICR_UID,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Calling uid is not allowed"),
         "SetWakeupSourceCallback refused for %{public}d", callingUid);
 
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
         "SetWakeupCloseCallback set listener object is nullptr");
 
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
         "SetWakeupCloseCallback listener obj cast failed");
 
     std::shared_ptr<AudioManagerListenerCallback> wakeupCallback
         = std::make_shared<AudioManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(wakeupCallback != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(wakeupCallback != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "Failed to create callback object"),
         "SetWakeupCloseCallback failed to create cb obj");
 
     {
@@ -2451,7 +2773,8 @@ bool AudioServer::PermissionChecker(const AudioProcessConfig &config)
     }
 
     AUDIO_ERR_LOG("Check failed invalid mode.");
-    return false;
+    return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+        "Invalid audio mode for permission check");
 }
 
 bool AudioServer::CheckPlaybackPermission(const AudioProcessConfig &config)
@@ -2476,10 +2799,13 @@ bool AudioServer::CheckPlaybackPermission(const AudioProcessConfig &config)
 
     if (streamUsage == STREAM_USAGE_ULTRASONIC && config.callerUid != UID_MSDP_SA) {
         AUDIO_ERR_LOG("not msdp using ultrasonic uid:%{public}d", config.callerUid);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::PLAY_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "Ultrasonic playback requires MSDP uid");
     }
 
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), false,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerBoolFault(AudioFaultCode::PLAY_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Playback create requires system permission"),
         "Check playback permission failed, no system permission");
     return true;
 }
@@ -2517,7 +2843,10 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
 {
     Security::AccessToken::AccessTokenID tokenId = config.appInfo.appTokenId;
     SourceType sourceType = config.capturerInfo.sourceType;
-    CHECK_AND_RETURN_RET_LOG(VALID_SOURCE_TYPE.count(sourceType), false, "invalid source type:%{public}d", sourceType);
+    CHECK_AND_RETURN_RET_LOG(VALID_SOURCE_TYPE.count(sourceType),
+        ReturnServerBoolFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid record source type"),
+        "invalid source type:%{public}d", sourceType);
 
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     int32_t appUid = config.appInfo.appUid;
@@ -2527,13 +2856,19 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     AUDIO_INFO_LOG("check for uid:%{public}d source type:%{public}d", config.callerUid, sourceType);
     if (sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-        CHECK_AND_CALL_FUNC_RETURN_RET(hasSystemPermission, false,
-            HILOG_COMM_ERROR("[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission."));
+        if (!hasSystemPermission) {
+            HILOG_COMM_ERROR("[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission.");
+            return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+                __FUNCTION__, "Voice transcription requires system permission");
+        }
     }
 
     if (sourceType == SOURCE_TYPE_VOICE_CALL) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-        CHECK_AND_RETURN_RET_LOG(hasSystemPermission, false, "VOICE_CALL failed: no system permission.");
+        CHECK_AND_RETURN_RET_LOG(hasSystemPermission,
+            ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "Voice call recorder requires system permission"),
+            "VOICE_CALL failed: no system permission.");
 
         bool res = CheckVoiceCallRecorderPermission(tokenId);
         return res;
@@ -2544,24 +2879,29 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     if (permission == PERMISSION_GRANTED) {
         return true;
     } else if (permission == PERMISSION_DENIED) {
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "Inner recorder permission denied");
     }
 
     // All record streams should be checked for MICROPHONE_PERMISSION
     bool res = VerifyClientPermission(MICROPHONE_PERMISSION, tokenId);
     if (!res) {
         HILOG_COMM_INFO("[CheckRecorderPermission]Check record permission failed: No permission.");
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "Microphone permission denied");
     }
 
     if (sourceType == SOURCE_TYPE_ULTRASONIC && config.callerUid != UID_MSDP_SA) {
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "Ultrasonic capture requires MSDP uid");
     }
 
     if (sourceType == SOURCE_TYPE_WAKEUP || sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
         bool hasIntelVoicePermission = VerifyClientPermission(MANAGE_INTELLIGENT_VOICE_PERMISSION, tokenId);
-        CHECK_AND_RETURN_RET_LOG(hasSystemPermission && hasIntelVoicePermission, false,
+        CHECK_AND_RETURN_RET_LOG(hasSystemPermission && hasIntelVoicePermission,
+            ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "Wakeup capture permission denied"),
             "Create wakeup record stream failed: no permission.");
         return true;
     }
@@ -2569,7 +2909,8 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     if (!HandleCheckRecorderBackgroundCapture(config)) {
         HILOG_COMM_INFO("[CheckRecorderPermission]VerifyBackgroundCapture failed for callerUid:%{public}d",
             config.callerUid);
-        return false;
+        return ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+            __FUNCTION__, "Background capture verification failed");
     }
     return true;
 }
@@ -2618,7 +2959,10 @@ bool AudioServer::HandleCheckRecorderBackgroundCapture(const AudioProcessConfig 
 
 int32_t AudioServer::SetForegroundList(const std::vector<std::string> &list)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d",
         IPCSkeleton::GetCallingUid());
     AudioService::GetInstance()->SaveForegroundList(list);
     return SUCCESS;
@@ -2626,7 +2970,10 @@ int32_t AudioServer::SetForegroundList(const std::vector<std::string> &list)
 
 int32_t AudioServer::SetRenderWhitelist(const std::vector<std::string> &list)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d",
         IPCSkeleton::GetCallingUid());
     AudioService::GetInstance()->SaveRenderWhitelist(list);
     return SUCCESS;
@@ -2635,14 +2982,21 @@ int32_t AudioServer::SetRenderWhitelist(const std::vector<std::string> &list)
 int32_t AudioServer::GetVolumeBySessionId(uint32_t sessionId, float &volume)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return AudioStreamMonitor::GetInstance().GetVolumeBySessionId(sessionId, volume);
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    return ReturnServerStatusOrFault(AudioStreamMonitor::GetInstance().GetVolumeBySessionId(sessionId, volume),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Failed to get volume by session id");
 }
 
 bool AudioServer::CheckVoiceCallRecorderPermission(Security::AccessToken::AccessTokenID tokenId)
 {
     bool hasRecordVoiceCallPermission = VerifyClientPermission(RECORD_VOICE_CALL_PERMISSION, tokenId);
-    CHECK_AND_RETURN_RET_LOG(hasRecordVoiceCallPermission, false, "No permission");
+    CHECK_AND_RETURN_RET_LOG(hasRecordVoiceCallPermission,
+        ReturnServerBoolFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Record voice call permission denied"),
+        "No permission");
     return true;
 }
 
@@ -2674,11 +3028,10 @@ void AudioServer::RegisterPolicyServerDeathRecipient()
 int32_t AudioServer::CreatePlaybackCapturerManager(bool &isSuccess)
 {
 #ifdef HAS_FEATURE_INNERCAPTURER
-    if (!PermissionUtil::VerifyIsAudio()) {
-        AUDIO_ERR_LOG("not audio calling!");
-        isSuccess = false;
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
     std::vector<int32_t> usage;
     PlaybackCapturerManager *playbackCapturerMgr = PlaybackCapturerManager::GetInstance();
     playbackCapturerMgr->SetSupportStreamUsage(usage);
@@ -2686,7 +3039,8 @@ int32_t AudioServer::CreatePlaybackCapturerManager(bool &isSuccess)
     return SUCCESS;
 #else
     isSuccess = false;
-    return ERR_NOT_SUPPORTED;
+    return ReturnServerFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Inner capturer feature is not supported");
 #endif
 }
 // LCOV_EXCL_STOP
@@ -2752,33 +3106,34 @@ void AudioServer::RegisterAudioRendererSinkCallback()
 int32_t AudioServer::NotifyStreamVolumeChanged(int32_t streamType, float volume)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    if (!PermissionUtil::VerifyIsAudio()) {
-        AUDIO_ERR_LOG("NotifyStreamVolumeChanged refused for %{public}d", callingUid);
-        return ERR_NOT_SUPPORTED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "NotifyStreamVolumeChanged refused for %{public}d", callingUid);
     AudioStreamType streamTypeTmp = static_cast<AudioStreamType>(streamType);
 
     int32_t ret = AudioService::GetInstance()->NotifyStreamVolumeChanged(streamTypeTmp, volume);
-    if (ret != SUCCESS) {
-        AUDIO_WARNING_LOG("NotifyStreamVolumeChanged failed");
-    }
-    ret = SetVolumeInfoForEnhanceChain(streamTypeTmp);
-    if (ret != SUCCESS) {
-        AUDIO_WARNING_LOG("SetVolumeInfoForEnhanceChain failed");
-    }
-    return SUCCESS;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Notify stream volume changed failed"),
+        "NotifyStreamVolumeChanged failed");
+    return ReturnServerStatusOrFault(SetVolumeInfoForEnhanceChain(streamTypeTmp), AudioFaultCode::CTRL_VOLUME_SET_FAIL,
+        __FUNCTION__, "Set volume info for enhance chain failed");
 }
 
 int32_t AudioServer::ResetRouteForDisconnect(int32_t type)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_PRIMARY);
-    if (sink == nullptr) {
-        AUDIO_ERR_LOG("audioRendererSinkInstance is null!");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Primary sink is nullptr"),
+        "audioRendererSinkInstance is null!");
     sink->ResetActiveDeviceForDisconnect(static_cast<DeviceType>(type));
 
     // todo reset capturer
@@ -2792,7 +3147,9 @@ int32_t AudioServer::GetMaxAmplitude(bool isOutputDevice, const std::string &dev
     maxAmplitude = 0;
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     AUDIO_DEBUG_LOG("GetMaxAmplitude in audio server deviceClass %{public}s", deviceClass.c_str());
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "GetMaxAmplitude refused for %{public}d", callingUid);
 
     float fastMaxAmplitude = AudioService::GetInstance()->GetMaxAmplitude(isOutputDevice);
@@ -2815,17 +3172,21 @@ int32_t AudioServer::GetMaxAmplitude(bool isOutputDevice, const std::string &dev
 
 int32_t AudioServer::GetVolumeDataCount(const std::string &sinkName, int64_t &volumeData)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "refused for %{public}d",
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d",
         IPCSkeleton::GetCallingUid());
     uint32_t renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(sinkName);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
 
-    if (sink == nullptr) {
-        AUDIO_WARNING_LOG("can not find: %{public}s", sinkName.c_str());
-        return ERR_OPERATION_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Render sink is unavailable"),
+        "can not find: %{public}s", sinkName.c_str());
 
-    return sink->GetVolumeDataCount(volumeData);
+    return ReturnServerStatusOrFault(sink->GetVolumeDataCount(volumeData), AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+        __FUNCTION__, "Get volume data count failed");
 }
 
 int32_t AudioServer::UpdateLatencyTimestamp(const std::string &timestamp, bool isRenderer)
@@ -2847,12 +3208,19 @@ int32_t AudioServer::UpdateLatencyTimestamp(const std::string &timestamp, bool i
 int32_t AudioServer::UpdateDualToneState(bool enable, int32_t sessionId, const std::string &dupSinkName)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
     if (enable) {
-        return AudioService::GetInstance()->EnableDualStream(static_cast<uint32_t>(sessionId), dupSinkName);
+        return ReturnServerStatusOrFault(
+            AudioService::GetInstance()->EnableDualStream(static_cast<uint32_t>(sessionId), dupSinkName),
+            AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Failed to enable dual stream");
     } else {
-        return AudioService::GetInstance()->DisableDualStream(static_cast<uint32_t>(sessionId));
+        return ReturnServerStatusOrFault(AudioService::GetInstance()->DisableDualStream(
+            static_cast<uint32_t>(sessionId)), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+            "Failed to disable dual stream");
     }
 }
 // LCOV_EXCL_STOP
@@ -2863,17 +3231,23 @@ int32_t AudioServer::SetSinkRenderEmpty(const std::string &devceClass, int32_t d
         return SUCCESS;
     }
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_PRIMARY);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "has no valid sink");
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "No valid sink"),
+        "has no valid sink");
 
-    return sink->SetRenderEmpty(durationUs);
+    return ReturnServerStatusOrFault(sink->SetRenderEmpty(durationUs), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Failed to set sink render empty");
 }
 
 // LCOV_EXCL_START
 int32_t AudioServer::SetSinkMuteForSwitchDevice(const std::string &devceClass, int32_t durationUs, bool mute)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "refused for %{public}d",
-        callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
     if (durationUs <= 0) {
         return SUCCESS;
@@ -2884,23 +3258,29 @@ int32_t AudioServer::SetSinkMuteForSwitchDevice(const std::string &devceClass, i
 
     uint32_t id = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(devceClass);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERROR, "has no valid sink");
-    return sink->SetSinkMuteForSwitchDevice(mute);
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "No valid sink"),
+        "has no valid sink");
+    return ReturnServerStatusOrFault(sink->SetSinkMuteForSwitchDevice(mute), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Failed to set sink mute for switch device");
 }
 
 int32_t AudioServer::UpdateSessionConnectionState(int32_t sessionId, int32_t state)
 {
     AUDIO_INFO_LOG("Server get sessionID: %{public}d, state: %{public}d", sessionId, state);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "Update session connection state refused for %{public}d", callingUid);
     std::shared_ptr<RendererInServer> renderer =
         AudioService::GetInstance()->GetRendererBySessionID(static_cast<uint32_t>(sessionId));
 
-    if (renderer == nullptr) {
-        AUDIO_ERR_LOG("No render in server has sessionID");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(renderer != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Renderer is unavailable"),
+        "No render in server has sessionID");
     renderer->OnDataLinkConnectionUpdate(static_cast<IOperation>(state));
     return SUCCESS;
 }
@@ -2909,7 +3289,9 @@ int32_t AudioServer::SetLatestMuteState(uint32_t sessionId, bool muteFlag)
 {
     AUDIO_INFO_LOG("sessionId_: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "Refused for %{public}d", callingUid);
     AudioService::GetInstance()->SetLatestMuteState(sessionId, muteFlag);
     return SUCCESS;
@@ -2919,7 +3301,9 @@ int32_t AudioServer::SetNonInterruptMute(uint32_t sessionId, bool muteFlag)
 {
     AUDIO_INFO_LOG("sessionId_: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "Refused for %{public}d", callingUid);
     AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
     return SUCCESS;
@@ -2932,7 +3316,9 @@ int32_t AudioServer::RestoreSession(uint32_t sessionID, const RestoreInfoIpc &re
         "target flag %{public}d", sessionID, restoreInfo.restoreReason, restoreInfo.deviceChangeReason,
         restoreInfo.targetStreamFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "Update session connection state refused for %{public}d", callingUid);
     int32_t tryCount = RESTORE_SESSION_TRY_COUNT;
     RestoreStatus restoreStatus;
@@ -2957,17 +3343,23 @@ int32_t AudioServer::RestoreSession(uint32_t sessionID, const RestoreInfoIpc &re
 int32_t AudioServer::SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
-        callingUid);
-    return AudioService::GetInstance()->SetOffloadMode(sessionId, state, isAppBack);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->SetOffloadMode(sessionId, state, isAppBack),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Failed to set offload mode");
 }
 
 int32_t AudioServer::UnsetOffloadMode(uint32_t sessionId)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
-        callingUid);
-    return AudioService::GetInstance()->UnsetOffloadMode(sessionId);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->UnsetOffloadMode(sessionId),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Failed to unset offload mode");
 }
 // LCOV_EXCL_STOP
 
@@ -2980,7 +3372,9 @@ void AudioServer::OnRenderSinkStateChange(uint32_t sinkId, bool started)
 int32_t AudioServer::CheckHibernateState(bool hibernate)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
     AudioService::GetInstance()->CheckHibernateState(hibernate);
     return SUCCESS;
@@ -2990,10 +3384,15 @@ int32_t AudioServer::CreateIpcOfflineStream(int32_t &errorCode, sptr<IRemoteObje
 {
     client = nullptr;
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "refused for %{public}d", callingUid);
     sptr<OfflineStreamInServer> stream = OfflineStreamInServer::GetOfflineStream(errorCode);
-    CHECK_AND_RETURN_RET_LOG(stream, ERROR, "Create IIpcOfflineStream failed.");
+    CHECK_AND_RETURN_RET_LOG(stream,
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Create IIpcOfflineStream failed"),
+        "Create IIpcOfflineStream failed.");
     client = stream->AsObject();
     return SUCCESS;
 }
@@ -3001,12 +3400,16 @@ int32_t AudioServer::CreateIpcOfflineStream(int32_t &errorCode, sptr<IRemoteObje
 int32_t AudioServer::GetOfflineAudioEffectChains(std::vector<std::string> &effectChains)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "refused for %{public}d", callingUid);
 #ifdef FEATURE_OFFLINE_EFFECT
-    return OfflineStreamInServer::GetOfflineAudioEffectChains(effectChains);
+    return ReturnServerStatusOrFault(OfflineStreamInServer::GetOfflineAudioEffectChains(effectChains),
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "Failed to get offline audio effect chains");
 #endif
-    return ERR_NOT_SUPPORTED;
+    return ReturnServerFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Offline audio effect not supported");
 }
 
 int32_t AudioServer::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
@@ -3019,15 +3422,23 @@ int32_t AudioServer::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     isAllowed = isAllowed || type == Security::AccessToken::TOKEN_SHELL; // for DT
 #endif
-    CHECK_AND_RETURN_RET_LOG(isAllowed, ERR_INVALID_OPERATION, "not allowed");
+    CHECK_AND_RETURN_RET_LOG(isAllowed,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_OPERATION, __FUNCTION__,
+            "Not allowed"),
+        "not allowed");
 
-    return AudioService::GetInstance()->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->GetStandbyStatus(
+        sessionId, isStandby, enterStandbyTime), AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Failed to get standby status");
 }
 
 int32_t AudioServer::GenerateSessionId(uint32_t &sessionId)
 {
     int32_t uid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(GENERATE_SESSIONID_UID_SET.count(uid) == 1, ERROR, "uid is %{public}d, not mcu uid", uid);
+    CHECK_AND_RETURN_RET_LOG(GENERATE_SESSIONID_UID_SET.count(uid) == 1,
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Calling uid is not allowed"),
+        "uid is %{public}d, not mcu uid", uid);
     sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
     return SUCCESS;
 }
@@ -3035,7 +3446,9 @@ int32_t AudioServer::GenerateSessionId(uint32_t &sessionId)
 int32_t AudioServer::GetAllSinkInputs(std::vector<SinkInput> &sinkInputs)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "Refused for %{public}d", callingUid);
     AudioService::GetInstance()->GetAllSinkInputs(sinkInputs);
     return SUCCESS;
@@ -3044,7 +3457,9 @@ int32_t AudioServer::GetAllSinkInputs(std::vector<SinkInput> &sinkInputs)
 int32_t AudioServer::NotifyAudioPolicyReady()
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     std::lock_guard lock(isAudioPolicyReadyMutex_);
@@ -3064,23 +3479,24 @@ int32_t AudioServer::CheckCaptureLimit(const AudioPlaybackCaptureConfig &config,
         return InnerCheckCaptureLimit(config, innerCapId);
     }
 #endif
-    return ERR_NOT_SUPPORTED;
+    return ReturnServerFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Inner capture feature is not supported");
 }
 
 int32_t AudioServer::SetInnerCapLimit(uint32_t innerCapLimit)
 {
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
     PlaybackCapturerManager *playbackCapturerMgr = PlaybackCapturerManager::GetInstance();
-    int32_t ret = playbackCapturerMgr->SetInnerCapLimit(innerCapLimit);
-    if (ret != SUCCESS) {
-        AUDIO_ERR_LOG("SetInnerCapLimit error");
-    }
-    return ret;
+    return ReturnServerStatusOrFault(playbackCapturerMgr->SetInnerCapLimit(innerCapLimit),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set inner capture limit failed");
 #endif
-    return ERR_NOT_SUPPORTED;
+    return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Inner capture feature is not supported");
 }
 // LCOV_EXCL_STOP
 
@@ -3096,21 +3512,29 @@ int32_t AudioServer::ReleaseCaptureLimit(int32_t innerCapId)
         return SUCCESS;
     }
 #endif
-    return ERR_NOT_SUPPORTED;
+    return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "Inner capture feature is not supported");
 }
 
 int32_t AudioServer::LoadHdiAdapter(uint32_t devMgrType, const std::string &adapterName)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Not audio calling"),
+        "refused for %{public}d", callingUid);
 
-    return HdiAdapterManager::GetInstance().LoadAdapter(static_cast<HdiDeviceManagerType>(devMgrType), adapterName);
+    return ReturnServerStatusOrFault(
+        HdiAdapterManager::GetInstance().LoadAdapter(static_cast<HdiDeviceManagerType>(devMgrType), adapterName),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Load HDI adapter failed");
 }
 
 int32_t AudioServer::UnloadHdiAdapter(uint32_t devMgrType, const std::string &adapterName, bool force)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     HdiAdapterManager::GetInstance().UnloadAdapter(static_cast<HdiDeviceManagerType>(devMgrType), adapterName, force);
@@ -3254,7 +3678,9 @@ int32_t AudioServer::CreateHdiSourcePort(const std::string &deviceClass, const s
 int32_t AudioServer::DestroyHdiPort(uint32_t id)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(id);
@@ -3279,10 +3705,14 @@ void AudioServer::RegisterSinkLatencyFetcher(uint32_t renderId)
         latency = DEFAULT_SINK_LATENCY_MS; // preset default latency in ms from hdi provider
         std::shared_ptr<IAudioRenderSink> audioRendererSink =
             HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
+        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+                "audioRendererSink is null"),
             "audioRendererSink is null, renderId %{public}u", renderId);
         int32_t ret = audioRendererSink->GetLatency(latency);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_LATENCY_DEFAULT_VALUE,
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_LATENCY_DEFAULT_VALUE, __FUNCTION__,
+                "GetLatency failed"),
             "GetLatency failed, renderId %{public}u ret %{public}d, use default", renderId, ret);
         return SUCCESS;
     });
@@ -3297,11 +3727,16 @@ void AudioServer::RegisterSinkLatencyFetcher(uint32_t renderId)
 int32_t AudioServer::SetDeviceConnectedFlag(bool flag)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
 
     std::shared_ptr<IAudioRenderSink> primarySink = GetSinkByProp(HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT, true);
-    CHECK_AND_RETURN_RET_LOG(primarySink, ERROR, "primarySink is nullptr");
+    CHECK_AND_RETURN_RET_LOG(primarySink,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Primary sink is nullptr"),
+        "primarySink is nullptr");
     primarySink->SetDeviceConnectedFlag(flag);
     return SUCCESS;
 }
@@ -3309,45 +3744,79 @@ int32_t AudioServer::SetDeviceConnectedFlag(bool flag)
 int32_t AudioServer::CreateAudioWorkgroup(const sptr<IRemoteObject> &object, int32_t &workgroupId)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr, ERROR, "AudioResourceService is nullptr");
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
     workgroupId = AudioResourceService::GetInstance()->CreateAudioWorkgroup(pid, object);
+    CHECK_AND_RETURN_RET_LOG(workgroupId >= 0,
+        ReturnServerFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, workgroupId, __FUNCTION__,
+            "Create audio workgroup failed"),
+        "CreateAudioWorkgroup failed");
     return SUCCESS;
 }
 
 int32_t AudioServer::ReleaseAudioWorkgroup(int32_t workgroupId)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->ReleaseAudioWorkgroup(pid, workgroupId);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->ReleaseAudioWorkgroup(pid, workgroupId),
+        AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, __FUNCTION__, "Release audio workgroup failed");
 }
 
 int32_t AudioServer::AddThreadToGroup(int32_t workgroupId, int32_t tokenId)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->AddThreadToGroup(pid, workgroupId, tokenId);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->AddThreadToGroup(pid, workgroupId, tokenId),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Add thread to group failed");
 }
 
 int32_t AudioServer::RemoveThreadFromGroup(int32_t workgroupId, int32_t tokenId)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->RemoveThreadFromGroup(pid, workgroupId, tokenId);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->RemoveThreadFromGroup(pid, workgroupId,
+        tokenId), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Remove thread from group failed");
 }
 
 int32_t AudioServer::StartGroup(int32_t workgroupId, uint64_t startTime, uint64_t deadlineTime)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->StartGroup(pid, workgroupId, startTime, deadlineTime);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->StartGroup(pid, workgroupId, startTime,
+        deadlineTime), AudioFaultCode::CTRL_START_EXECUTE_FAIL, __FUNCTION__, "Start group failed");
 }
 
 int32_t AudioServer::StopGroup(int32_t workgroupId)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->StopGroup(pid, workgroupId);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->StopGroup(pid, workgroupId),
+        AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, __FUNCTION__, "Stop group failed");
 }
 
 int32_t AudioServer::SetBtHdiInvalidState()
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
         "refused for %{public}d", callingUid);
     auto limitFunc = [](uint32_t id) -> bool {
         std::string info = IdHandler::GetInstance().ParseInfo(id);
@@ -3378,13 +3847,15 @@ int32_t AudioServer::SetBtHdiInvalidState()
 
 int32_t AudioServer::SetActiveOutputDevice(int32_t deviceType)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceType >= DEVICE_TYPE_NONE && deviceType <= DEVICE_TYPE_MAX, AUDIO_ERR,
+    CHECK_AND_RETURN_RET_LOG(deviceType >= DEVICE_TYPE_NONE && deviceType <= DEVICE_TYPE_MAX,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device type is invalid"),
         "Set active output device failed, please check log");
     Trace trace("AudioServer::SetActiveOutputDevice:" + std::to_string(deviceType));
-    if (!PermissionUtil::VerifyIsAudio()) {
-        AUDIO_ERR_LOG("not audio calling!");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
 
     PolicyHandler::GetInstance().SetActiveOutputDevice(static_cast<DeviceType>(deviceType));
     return SUCCESS;
@@ -3393,30 +3864,60 @@ int32_t AudioServer::SetActiveOutputDevice(int32_t deviceType)
 int32_t AudioServer::ForceStopAudioStream(int32_t audioType)
 {
     CHECK_AND_RETURN_RET_LOG(audioType >= STOP_ALL && audioType <= STOP_RECORD,
-        ERR_INVALID_PARAM, "Invalid audioType");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
-    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
-    return AudioService::GetInstance()->ForceStopAudioStream(static_cast<StopAudioType>(audioType));
+        ReturnServerFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid audioType"),
+        "Invalid audioType");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_STOP_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
+    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERR_INVALID_OPERATION, __FUNCTION__,
+            "AudioService is nullptr"),
+        "AudioService is nullptr");
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->ForceStopAudioStream(
+        static_cast<StopAudioType>(audioType)), AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, __FUNCTION__,
+        "Force stop audio stream failed");
 }
 
 int32_t AudioServer::ImproveAudioWorkgroupPrio(const std::unordered_map<int32_t, bool> &threads)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->ImproveAudioWorkgroupPrio(pid, threads);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->ImproveAudioWorkgroupPrio(pid, threads),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Improve audio workgroup priority failed");
 }
 
 int32_t AudioServer::RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    return AudioResourceService::GetInstance()->RestoreAudioWorkgroupPrio(pid, threads);
+    CHECK_AND_RETURN_RET_LOG(AudioResourceService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioResourceService is nullptr"),
+        "AudioResourceService is nullptr");
+    return ReturnServerStatusOrFault(AudioResourceService::GetInstance()->RestoreAudioWorkgroupPrio(pid, threads),
+        AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, __FUNCTION__, "Restore audio workgroup priority failed");
 }
 
 int32_t AudioServer::GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
+    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "AudioService is nullptr"),
+        "AudioService is nullptr");
     AudioPrivacyType type = PRIVACY_TYPE_PUBLIC;
     ret = AudioService::GetInstance()->GetPrivacyType(sessionId, type);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, SUCCESS, "%{public}u err", sessionId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Get privacy type failed"),
+        "%{public}u err", sessionId);
     privacyType = static_cast<int32_t>(type);
     return SUCCESS;
 }
@@ -3424,13 +3925,22 @@ int32_t AudioServer::GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &priv
 int32_t AudioServer::AddCaptureInjector(uint32_t sinkPortidx, std::string &rate, std::string &format,
     std::string &channels, std::string &bufferSize)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
     int32_t ret = ERROR; //if is not low latency, should return error
 #ifdef SUPPORT_LOW_LATENCY
     auto ptr = AudioService::GetInstance()->GetEndPointByType(AudioEndpoint::EndpointType::TYPE_VOIP_MMAP);
-    CHECK_AND_RETURN_RET_LOG(ptr != nullptr, ERROR, "endpoint not exist!");
+    CHECK_AND_RETURN_RET_LOG(ptr != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "VoIP endpoint does not exist"),
+        "endpoint not exist!");
     ret = ptr->AddCaptureInjector(sinkPortidx, SOURCE_TYPE_VOICE_COMMUNICATION);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "add injector fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Add capture injector failed"),
+        "add injector fail!");
     AudioModuleInfo info = AudioInjectorService::GetInstance().GetModuleInfo();
     rate = info.rate;
     format = info.format;
@@ -3442,13 +3952,22 @@ int32_t AudioServer::AddCaptureInjector(uint32_t sinkPortidx, std::string &rate,
 
 int32_t AudioServer::RemoveCaptureInjector(uint32_t sinkPortidx)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio calling"),
+        "not audio calling!");
     int32_t ret = ERROR; //if is not low latency, should return error
 #ifdef SUPPORT_LOW_LATENCY
     auto ptr = AudioService::GetInstance()->GetEndPointByType(AudioEndpoint::EndpointType::TYPE_VOIP_MMAP);
-    CHECK_AND_RETURN_RET_LOG(ptr != nullptr, ERROR, "endpoint not exist!");
+    CHECK_AND_RETURN_RET_LOG(ptr != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "VoIP endpoint does not exist"),
+        "endpoint not exist!");
     ret = ptr->RemoveCaptureInjector(sinkPortidx, SOURCE_TYPE_VOICE_COMMUNICATION);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "remove injector fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Remove capture injector failed"),
+        "remove injector fail!");
 #endif
     return ret;
 }
@@ -3456,16 +3975,28 @@ int32_t AudioServer::RemoveCaptureInjector(uint32_t sinkPortidx)
 int32_t AudioServer::RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& networkId)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
 
     std::lock_guard<std::mutex> lock(audioAdapterCbMutex_);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "listener object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
+        "listener object is nullptr");
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "AudioServer: listener obj cast failed");
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
+        "AudioServer: listener obj cast failed");
 
     std::shared_ptr<AudioParameterCallback> callback =
         std::make_shared<AudioManagerListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "AudioPolicyServer: failed to  create cb obj");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Failed to create callback object"),
+        "AudioPolicyServer: failed to  create cb obj");
 
     audioAdapterCb_ = callback;
     audioAdapterNetworkIdSet_.insert(networkId);
@@ -3473,7 +4004,10 @@ int32_t AudioServer::RegistAdapterManagerCallback(const sptr<IRemoteObject>& obj
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Device manager is nullptr"),
+        "device manager is nullptr");
     deviceManager->RegistAdapterManagerCallback(networkId.c_str(), this);
     return SUCCESS;
 }
@@ -3481,7 +4015,10 @@ int32_t AudioServer::RegistAdapterManagerCallback(const sptr<IRemoteObject>& obj
 int32_t AudioServer::UnRegistAdapterManagerCallback(const std::string& networkId)
 {
     bool result = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(result,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
 
     std::lock_guard<std::mutex> lock(audioAdapterCbMutex_);
     audioAdapterNetworkIdSet_.erase(networkId);
@@ -3489,7 +4026,10 @@ int32_t AudioServer::UnRegistAdapterManagerCallback(const std::string& networkId
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Device manager is nullptr"),
+        "device manager is nullptr");
     deviceManager->UnRegistAdapterManagerCallback(networkId.c_str());
     return SUCCESS;
 }
@@ -3511,12 +4051,17 @@ int32_t AudioServer::GetRemoteAudioParameter(const std::string& networkId, int32
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     bool ret = VerifyClientPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio() || ret, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio() || ret,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Permission denied"),
         "refused for %{public}d", callingUid);
 
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Device manager is nullptr"),
+        "device manager is nullptr");
     value = deviceManager->GetAudioParameter(networkId.c_str(), static_cast<AudioParamKey>(key), condition);
     AUDIO_INFO_LOG("Get valume %{public}s by key:%{public}d, condition:%{public}s",
         value.c_str(), key, condition.c_str());
@@ -3525,8 +4070,12 @@ int32_t AudioServer::GetRemoteAudioParameter(const std::string& networkId, int32
 
 int32_t AudioServer::RequestUserPrivacyAuthority(uint32_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
-    return AudioService::GetInstance()->RequestUserPrivacyAuthority(sessionId);
+    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_OPERATION, __FUNCTION__,
+            "AudioService is nullptr"),
+        "AudioService is nullptr");
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->RequestUserPrivacyAuthority(sessionId),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Request user privacy authority failed");
 }
 
 bool AudioServer::AudioParameterValueCheck(const std::string &key, const std::string &value)
@@ -3544,8 +4093,12 @@ bool AudioServer::AudioParameterValueCheck(const std::string &key, const std::st
 
 int32_t AudioServer::ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice)
 {
-    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
-    return AudioService::GetInstance()->ReportPlaybackCaptureUserChoice(sessionId, choice);
+    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_OPERATION, __FUNCTION__,
+            "AudioService is nullptr"),
+        "AudioService is nullptr");
+    return ReturnServerStatusOrFault(AudioService::GetInstance()->ReportPlaybackCaptureUserChoice(sessionId, choice),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Report playback capture user choice failed");
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

@@ -20,11 +20,13 @@
 
 #include "concurrent_task_client.h"
 #include "rtg_interface.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "iaudio_workgroup_callback.h"
 #include "audio_workgroup_callback.h"
 #include "audio_schedule.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -32,6 +34,14 @@ namespace {
     static constexpr int32_t AUDIO_MAX_PROCESS = 2;
     static constexpr int32_t AUDIO_MAX_GRP_PER_PROCESS = 2;
     static constexpr int32_t AUDIO_MAX_RT_THREADS = 4;
+
+    inline int32_t ReturnResourceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+        const std::string &extraInfo = "")
+    {
+        AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+            GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+        return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioResourceService");
+    }
 }
 
 AudioResourceService *AudioResourceService::GetInstance()
@@ -54,7 +64,8 @@ int32_t AudioResourceService::AudioWorkgroupCheck(int32_t pid)
     if (inGroup) {
         if (audioWorkgroupMap_[pid].groups.size() >= AUDIO_MAX_GRP_PER_PROCESS) {
             AUDIO_INFO_LOG("[WorkgroupInServer] pid=%{public}d more than 2 groups is not allowed\n", pid);
-            return ERR_NOT_SUPPORTED;
+            return ReturnResourceFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "more than 2 groups per process is not allowed");
         }
     } else {
         uint32_t normalPidCount = 0;
@@ -70,16 +81,23 @@ int32_t AudioResourceService::AudioWorkgroupCheck(int32_t pid)
 
 int32_t AudioResourceService::CreateAudioWorkgroup(int32_t pid, const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(pid > 0, ERR_INVALID_PARAM, "[WorkgroupInServer]"
+    CHECK_AND_RETURN_RET_LOG(pid > 0,
+        ReturnResourceFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid pid"),
+        "[WorkgroupInServer]"
         "CreateAudioWorkgroup failed, err pid:%{public}d", pid);
     if (!object) {
         AUDIO_ERR_LOG("[AudioResourceService] object is nullptr");
-        return ERR_OPERATION_FAILED;
+        return ReturnResourceFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "object is nullptr");
     }
 
     std::lock_guard<std::mutex> lock(workgroupLock_);
     int ret = AudioWorkgroupCheck(pid);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_SUPPORTED, "[WorkgroupInServer]:"
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnResourceFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "AudioWorkgroupCheck failed"),
+        "[WorkgroupInServer]:"
         "1, Maximum 2 processes can create deadline workgroup."
         "2, Maximum 2 workgroups can be created per process.");
 
@@ -111,7 +129,10 @@ int32_t AudioResourceService::ReleaseAudioWorkgroup(int32_t pid, int32_t workgro
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
     auto group = GetAudioWorkgroup(pid, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(group != nullptr, ERR_INVALID_PARAM, "AudioWorkgroup operated is not exist");
+    CHECK_AND_RETURN_RET_LOG(group != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "AudioWorkgroup operated does not exist"),
+        "AudioWorkgroup operated is not exist");
 
     Trace trace("[WorkgroupInServer] WorkgroupInServer pid:" + std::to_string(pid) +
         " workgroupId:" + std::to_string(workgroupId));
@@ -121,13 +142,15 @@ int32_t AudioResourceService::ReleaseAudioWorkgroup(int32_t pid, int32_t workgro
         ConcurrentTask::AUDIO_DDL_DESTROY_GRP, -1, workgroupId, reply);
     if (reply.paramA != 0) {
         AUDIO_ERR_LOG("[WorkgroupInServer] ReleaseAudioWorkgroup failed, workgroupId:%{public}d", workgroupId);
-        return ERR_OPERATION_FAILED;
+        return ReturnResourceFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "SetAudioDeadline destroy group failed");
     }
 
     auto pidIt = audioWorkgroupMap_.find(pid);
     if (pidIt == audioWorkgroupMap_.end()) {
         AUDIO_ERR_LOG("[WorkgroupInServer] ReleaseAudioWorkgroup pid:%{public}d already removed", pid);
-        return ERR_INVALID_PARAM;
+        return ReturnResourceFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "pid already removed");
     }
  
     auto &groups = pidIt->second.groups;
@@ -135,7 +158,8 @@ int32_t AudioResourceService::ReleaseAudioWorkgroup(int32_t pid, int32_t workgro
     if (grpIt == groups.end() || !grpIt->second) {
         AUDIO_ERR_LOG("[WorkgroupInServer] ReleaseAudioWorkgroup pid:%{public}d grpId:%{public}d not exist",
             pid, workgroupId);
-        return ERR_INVALID_PARAM;
+        return ReturnResourceFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "group does not exist");
     }
  
     auto deathIt = deathRecipientMap_.find(grpIt->second);
@@ -160,14 +184,19 @@ int32_t AudioResourceService::AddThreadToGroup(int32_t pid, int32_t workgroupId,
     std::lock_guard<std::mutex> lock(workgroupLock_);
     if (pid == tokenId) {
         AUDIO_ERR_LOG("[WorkgroupInServer] main thread pid=%{public}d is not allowed to be added", pid);
-        return ERR_OPERATION_FAILED;
+        return ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+            "main thread is not allowed to be added");
     }
     auto group = GetAudioWorkgroup(pid, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(group != nullptr, ERR_INVALID_PARAM, "AudioWorkgroup operated is not exist");
+    CHECK_AND_RETURN_RET_LOG(group != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "AudioWorkgroup operated does not exist"),
+        "AudioWorkgroup operated is not exist");
 
     if (GetThreadsNumPerProcess(pid) >= AUDIO_MAX_RT_THREADS) {
         AUDIO_ERR_LOG("error: Maximum 4 threads can be added per process");
-        return ERR_NOT_SUPPORTED;
+        return ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Maximum 4 threads can be added per process");
     }
 
     int32_t ret = group->AddThread(tokenId);
@@ -178,7 +207,10 @@ int32_t AudioResourceService::RemoveThreadFromGroup(int32_t pid, int32_t workgro
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
     auto group = GetAudioWorkgroup(pid, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(group != nullptr, ERR_INVALID_PARAM, "AudioWorkgroup operated is not exist");
+    CHECK_AND_RETURN_RET_LOG(group != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "AudioWorkgroup operated does not exist"),
+        "AudioWorkgroup operated is not exist");
     int32_t ret = group->RemoveThread(tokenId);
     return ret;
 }
@@ -187,7 +219,10 @@ int32_t AudioResourceService::StartGroup(int32_t pid, int32_t workgroupId, uint6
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
     auto group = GetAudioWorkgroup(pid, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(group != nullptr, ERR_INVALID_PARAM, "AudioWorkgroup operated is not exist");
+    CHECK_AND_RETURN_RET_LOG(group != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "AudioWorkgroup operated does not exist"),
+        "AudioWorkgroup operated is not exist");
     int32_t ret = group->Start(startTime, deadlineTime);
     return ret;
 }
@@ -196,7 +231,10 @@ int32_t AudioResourceService::StopGroup(int32_t pid, int32_t workgroupId)
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
     auto group = GetAudioWorkgroup(pid, workgroupId);
-    CHECK_AND_RETURN_RET_LOG(group != nullptr, ERR_INVALID_PARAM, "AudioWorkgroup operated is not exist");
+    CHECK_AND_RETURN_RET_LOG(group != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "AudioWorkgroup operated does not exist"),
+        "AudioWorkgroup operated is not exist");
     int32_t ret = group->Stop();
     return ret;
 }
@@ -317,10 +355,16 @@ int32_t AudioResourceService::RegisterAudioWorkgroupMonitor(int32_t pid, int32_t
 
     sptr<IAudioWorkgroupCallback > listener = iface_cast<IAudioWorkgroupCallback >(object);
 
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "AudioServer: listener obj cast failed");
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "listener obj cast failed"),
+        "AudioServer: listener obj cast failed");
 
     std::shared_ptr<AudioWorkgroupCallbackForMonitor> callback = std::make_shared<AudioWorkgroupCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "failed to  create callback obj");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnResourceFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "failed to create callback obj"),
+        "failed to  create callback obj");
 
     for (auto &[id, group]: audioWorkgroupMap_[pid].groups) {
         if (id == groupId) {
@@ -400,7 +444,10 @@ int32_t AudioResourceService::ImproveAudioWorkgroupPrio(int32_t pid,
     const std::unordered_map<int32_t, bool> &threads)
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
-    CHECK_AND_RETURN_RET_LOG(!threads.empty(), ERR_INVALID_PARAM, "[WorkgroupInServer] No thread to improve prio");
+    CHECK_AND_RETURN_RET_LOG(!threads.empty(),
+        ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "No thread to improve prio"),
+        "[WorkgroupInServer] No thread to improve prio");
     for (const auto &tid : threads) {
         AUDIO_INFO_LOG("[WorkgroupInServer]set pid:%{public}d tid:%{public}d to qos_level7", pid, tid.first);
         ScheduleReportData(pid, tid.first, "audio_server");
@@ -412,7 +459,10 @@ int32_t AudioResourceService::RestoreAudioWorkgroupPrio(int32_t pid,
     const std::unordered_map<int32_t, int32_t> &threads)
 {
     std::lock_guard<std::mutex> lock(workgroupLock_);
-    CHECK_AND_RETURN_RET_LOG(!threads.empty(), ERR_INVALID_PARAM, "[WorkgroupInServer] No thread to restore prio");
+    CHECK_AND_RETURN_RET_LOG(!threads.empty(),
+        ReturnResourceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "No thread to restore prio"),
+        "[WorkgroupInServer] No thread to restore prio");
     for (const auto &tid : threads) {
         AUDIO_INFO_LOG("[WorkgroupInServer]set pid:%{public}d tid:%{public}d to qos%{public}d",
             pid, tid.first, tid.second);

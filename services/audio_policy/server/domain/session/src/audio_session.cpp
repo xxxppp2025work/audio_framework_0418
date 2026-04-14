@@ -16,6 +16,7 @@
 #define LOG_TAG "AudioSession"
 
 #include "audio_session.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
@@ -26,9 +27,19 @@
 #include "app_mgr_client.h"
 #include "audio_device_manager.h"
 #include "audio_pipe_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnAudioSessionFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioSession");
+}
+} // namespace
 
 static constexpr time_t AUDIO_SESSION_TIME_OUT_DURATION_S = 60; // Audio session timeout duration : 60 seconds
 static constexpr time_t AUDIO_SESSION_SCENE_TIME_OUT_DURATION_S = 10; // Audio sessionV2 timeout duration : 10 seconds
@@ -61,7 +72,8 @@ int32_t AudioSession::SetAudioSessionScene(AudioSessionScene scene)
         scene != AudioSessionScene::GAME &&
         scene != AudioSessionScene::VOICE_COMMUNICATION) {
         AUDIO_ERR_LOG("AudioSessionScene = %{public}d out of range.", static_cast<int32_t>(scene));
-        return ERR_INVALID_PARAM;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "audio session scene out of range");
     }
 
     audioSessionScene_ = scene;

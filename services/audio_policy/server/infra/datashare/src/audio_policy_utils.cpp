@@ -18,6 +18,7 @@
 
 #include "audio_policy_utils.h"
 #include <ability_manager_client.h>
+#include "audio_fault_code.h"
 #include "iservice_registry.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -33,9 +34,30 @@
 #include "audio_router_select_strategy.h"
 #include "audio_select_interface_service.h"
 #include "audio_server_proxy.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnPolicyUtilsFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioPolicyUtils");
+}
+
+template<typename T>
+inline T ReturnPolicyUtilsFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioPolicyUtils");
+}
+}
 
 static constexpr int32_t NS_PER_MS = 1000000;
 static constexpr int32_t MS_PER_S = 1000;
@@ -155,7 +177,10 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyUtils::GetAvailab
 int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid, const std::string caller)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is null");
+    if (desc == nullptr) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "desc is null");
+    }
     int32_t ret = SUCCESS;
     bool mediaControllerFlag = IsSelectedByMediaController();
     auto &strategy = AudioRouterSelectStrategy::GetInstance();
@@ -199,8 +224,10 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     if (desc->deviceType_ == DEVICE_TYPE_NONE) {
         ErasePreferredDeviceByType(preferredType);
     }
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
-        "[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
+    if (ret != SUCCESS) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Set preferred device failed");
+    }
     AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
     return ret;
 }
@@ -255,7 +282,8 @@ int32_t AudioPolicyUtils::ErasePreferredDeviceByType(const PreferredType preferr
     int32_t ret = Media::MediaMonitor::MediaMonitorManager::GetInstance().ErasePreferredDeviceByType(type);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Erase preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
-        return ERROR;
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "ErasePreferredDeviceByType failed, preferredType: " + std::to_string(preferredType));
     }
     return SUCCESS;
 }
@@ -547,10 +575,17 @@ std::string AudioPolicyUtils::GetInputDeviceClassBySourcePortName(std::string so
 std::shared_ptr<DataShare::DataShareHelper> AudioPolicyUtils::CreateDataShareHelperInstance()
 {
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr, "[Policy Service] Get samgr failed.");
+    if (samgr == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__, nullptr, "Get samgr failed");
+    }
 
     sptr<IRemoteObject> remoteObject = samgr->GetSystemAbility(AUDIO_POLICY_SERVICE_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, nullptr, "[Policy Service] audio service remote object is NULL.");
+    if (remoteObject == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__, nullptr,
+            "audio service remote object is NULL");
+    }
 
     int64_t startTime = ClockTime::GetCurNano();
     sptr<IRemoteObject> dataSharedServer = samgr->CheckSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID);
@@ -559,7 +594,11 @@ std::shared_ptr<DataShare::DataShareHelper> AudioPolicyUtils::CreateDataShareHel
         AUDIO_WARNING_LOG("Call get DataShare server cost too long: %{public}" PRId64"ms.", cost / AUDIO_US_PER_SECOND);
     }
 
-    CHECK_AND_RETURN_RET_LOG(dataSharedServer != nullptr, nullptr, "DataShare server is not started!");
+    if (dataSharedServer == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__, nullptr,
+            "DataShare server is not started");
+    }
 
     WatchTimeout guard("DataShare::DataShareHelper::Create", CALL_IPC_COST_TIME_MS);
     std::pair<int, std::shared_ptr<DataShare::DataShareHelper>> res = DataShare::DataShareHelper::Create(remoteObject,
@@ -570,15 +609,21 @@ std::shared_ptr<DataShare::DataShareHelper> AudioPolicyUtils::CreateDataShareHel
         return nullptr;
     }
     std::shared_ptr<DataShare::DataShareHelper> dataShareHelper = res.second;
-    CHECK_AND_RETURN_RET_LOG(res.first == DataShare::E_OK && dataShareHelper != nullptr, nullptr, "fail:%{public}d",
-        res.first);
+    if (res.first != DataShare::E_OK || dataShareHelper == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<std::shared_ptr<DataShare::DataShareHelper>>(
+            AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__, nullptr,
+            "DataShareHelper::Create failed");
+    }
     return dataShareHelper;
 }
 
 int32_t AudioPolicyUtils::GetDeviceNameFromDataShareHelper(std::string &deviceName)
 {
     std::shared_ptr<DataShare::DataShareHelper> dataShareHelper = CreateDataShareHelperInstance();
-    CHECK_AND_RETURN_RET_LOG(dataShareHelper != nullptr, ERROR, "GetDeviceNameFromDataShareHelper NULL");
+    if (dataShareHelper == nullptr) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "GetDeviceNameFromDataShareHelper NULL");
+    }
 
     std::shared_ptr<Uri> uri = std::make_shared<Uri>(SETTINGS_DATA_BASE_URI);
     std::vector<std::string> columns;
@@ -591,7 +636,8 @@ int32_t AudioPolicyUtils::GetDeviceNameFromDataShareHelper(std::string &deviceNa
     if (resultSet == nullptr) {
         AUDIO_ERR_LOG("Failed to query device name from dataShareHelper!");
         dataShareHelper->Release();
-        return ERROR;
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "Failed to query device name from dataShareHelper");
     }
     guard.CheckCurrTimeout();
 
@@ -601,7 +647,8 @@ int32_t AudioPolicyUtils::GetDeviceNameFromDataShareHelper(std::string &deviceNa
         AUDIO_ERR_LOG("The result of querying is zero row!");
         resultSet->Close();
         dataShareHelper->Release();
-        return ERROR;
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "The result of querying is zero row");
     }
 
     int columnIndex;
@@ -654,11 +701,17 @@ int32_t AudioPolicyUtils::GetRemoteDeviceName(const std::string &deviceId, std::
 #ifdef FEATURE_DEVICE_MANAGER
     std::shared_ptr<DistributedHardware::DmInitCallback> callback = std::make_shared<DeviceInitCallBack>();
     int32_t ret = DistributedHardware::DeviceManager::GetInstance().InitDeviceManager(AUDIO_SERVICE_PKG, callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "init device failed");
+    if (ret != SUCCESS) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "init device failed");
+    }
     DistributedHardware::DmDeviceInfo deviceInfo;
     ret = DistributedHardware::DeviceManager::GetInstance().
         GetDeviceInfo(AUDIO_SERVICE_PKG, deviceId, deviceInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "get device info failed");
+    if (ret != SUCCESS) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "get device info failed");
+    }
     deviceName = deviceInfo.deviceName;
 #endif
     return SUCCESS;
@@ -872,9 +925,15 @@ PreferredType AudioPolicyUtils::GetPreferredTypeByStreamUsage(StreamUsage stream
 bool AudioPolicyUtils::IsDataShareReady()
 {
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_RET_LOG(samgr != nullptr, false, "[Policy Service] Get samgr failed.");
+    if (samgr == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "Get samgr failed");
+    }
     sptr<IRemoteObject> remoteObject = samgr->GetSystemAbility(AUDIO_POLICY_SERVICE_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, false, "[Policy Service] audio service remote object is NULL.");
+    if (remoteObject == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "audio service remote object is NULL");
+    }
     WatchTimeout guard("DataShare::DataShareHelper::Create:IsDataShareReady", CALL_IPC_COST_TIME_MS);
     std::pair<int, std::shared_ptr<DataShare::DataShareHelper>> res = DataShare::DataShareHelper::Create(remoteObject,
         SETTINGS_DATA_BASE_URI, SETTINGS_DATA_EXT_URI);
@@ -894,10 +953,15 @@ bool AudioPolicyUtils::IsDataShareReady()
 
 int32_t AudioPolicyUtils::SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "object is nullptr");
+    if (object == nullptr) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "object is nullptr");
+    }
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
-    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, ERR_CALLBACK_NOT_REGISTERED,
-        "queryBundleNameListCallback_ is nullptr");
+    if (queryBundleNameListCallback_ == nullptr) {
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED,
+            __FUNCTION__, "queryBundleNameListCallback_ is nullptr");
+    }
     return SUCCESS;
 }
 
@@ -907,7 +971,10 @@ bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, DeviceT
     auto it = SUPPORTED_LIST.find(deviceType);
     CHECK_AND_RETURN_RET(it != SUPPORTED_LIST.end(), false);
     std::string listType = it->second;
-    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, false, "queryBundleNameListCallback_ is nullptr");
+    if (queryBundleNameListCallback_ == nullptr) {
+        return ReturnPolicyUtilsFaultDefault<bool>(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            false, "queryBundleNameListCallback_ is nullptr");
+    }
     queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, listType, isBundleNameExist);
     return isBundleNameExist;
 }
@@ -969,7 +1036,10 @@ string AudioPolicyUtils::EncUsbAddr(const string &src)
 {
     const string head("card=");
     auto pos = src.find(';', head.length());
-    CHECK_AND_RETURN_RET_LOG(pos != string::npos, "", "Illegal usb address");
+    if (pos == string::npos) {
+        return ReturnPolicyUtilsFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR,
+            __FUNCTION__, "", "Illegal usb address");
+    }
     auto num = src.substr(head.length(), pos - head.length());
     return string("c**") + num + "**";
 }

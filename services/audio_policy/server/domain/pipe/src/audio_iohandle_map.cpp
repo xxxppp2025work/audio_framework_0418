@@ -19,13 +19,25 @@
 #include "audio_iohandle_map.h"
 #include "parameter.h"
 #include "parameters.h"
+#include "audio_fault_code.h"
 #include "audio_policy_manager_factory.h"
 
 #include "audio_server_proxy.h"
 #include "audio_pipe_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnIoHandleMapFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioIOHandleMap");
+}
+}
 
 class WaitActiveDeviceAction : public AsyncActionHandler::AsyncAction {
 public:
@@ -189,10 +201,14 @@ int32_t AudioIOHandleMap::OpenPortAndInsertIOHandle(const std::string &moduleNam
 {
     uint32_t paIndex = 0;
     AudioIOHandle ioHandle = AudioPolicyManagerFactory::GetAudioPolicyManager().OpenAudioPort(moduleInfo, paIndex);
-    CHECK_AND_RETURN_RET_LOG(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-        "OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
-    CHECK_AND_RETURN_RET_LOG(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-        "OpenAudioPort failed paId[%{public}u]", paIndex);
+    if (ioHandle == HDI_INVALID_ID) {
+        return ReturnIoHandleMapFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "OpenAudioPort failed ioHandle:" + std::to_string(ioHandle));
+    }
+    if (paIndex == OPEN_PORT_FAILURE) {
+        return ReturnIoHandleMapFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "OpenAudioPort failed paId:" + std::to_string(paIndex));
+    }
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->id_ = ioHandle;
@@ -227,15 +243,20 @@ int32_t AudioIOHandleMap::ClosePortAndEraseIOHandle(const std::string &moduleNam
         pipeManager->UpdateAudioPipeInfo(pipeInfoInput);
     }
     AudioIOHandle ioHandle;
-    CHECK_AND_RETURN_RET_LOG(GetModuleIdByKey(moduleName, ioHandle), ERROR,
-        "can not find %{public}s in io map", moduleName.c_str());
+    if (!GetModuleIdByKey(moduleName, ioHandle)) {
+        return ReturnIoHandleMapFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "can not find module in io map:" + moduleName);
+    }
     DelIOHandleInfo(moduleName);
 
     uint32_t paIndex = pipeManager->GetPaIndexByIoHandle(ioHandle);
     pipeManager->RemoveAudioPipeInfo(ioHandle);
 
     int32_t result = AudioPolicyManagerFactory::GetAudioPolicyManager().CloseAudioPort(ioHandle, paIndex);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "CloseAudioPort failed %{public}d", result);
+    if (result != SUCCESS) {
+        return ReturnIoHandleMapFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, result, __FUNCTION__,
+            "CloseAudioPort failed:" + std::to_string(result));
+    }
     return SUCCESS;
 }
 
@@ -324,8 +345,10 @@ int32_t AudioIOHandleMap::ReloadPortAndUpdateIOHandle(std::shared_ptr<AudioPipeI
 {
     std::string oldModuleName = pipeInfo->moduleInfo_.name;
     AudioIOHandle ioHandle;
-    CHECK_AND_RETURN_RET_LOG(GetModuleIdByKey(oldModuleName, ioHandle), ERROR,
-        "can not find %{public}s in io map", oldModuleName.c_str());
+    if (!GetModuleIdByKey(oldModuleName, ioHandle)) {
+        return ReturnIoHandleMapFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "can not find module in io map:" + oldModuleName);
+    }
     DelIOHandleInfo(oldModuleName);
 
     uint32_t paIndex = 0;

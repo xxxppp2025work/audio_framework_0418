@@ -25,6 +25,7 @@
 #include <unistd.h>
 #include <string>
 #include "osal_time.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "securec.h"
@@ -32,6 +33,7 @@
 #include "audio_policy_log.h"
 #include "audio_pnp_server.h"
 #include "audio_policy_server_handler.h"
+#include "server_fault_reporter.h"
 #ifdef USB_ENABLE
 #include "audio_usb_manager.h"
 #endif
@@ -39,6 +41,20 @@
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
+namespace {
+constexpr int32_t PNP_EVENT_NOT_MATCH = ERROR;
+constexpr int32_t PNP_DEVICE_NOT_DETECTED = ERROR;
+constexpr int32_t DP_DEVICE_NOT_CONNECTED = ERROR;
+
+inline int32_t ReturnSocketThreadFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioSocketThread");
+}
+} // namespace
+
 std::mutex AudioSocketThread::eventMutex_;
 struct SwitchDeviceConfig {
     const char* switchName;
@@ -96,7 +112,8 @@ int AudioSocketThread::AudioPnpUeventOpen(int *fd)
 
     if (memset_s(&addr, sizeof(addr), 0, sizeof(addr)) != EOK) {
         AUDIO_ERR_LOG("addr memset_s failed!");
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "memset_s failed for sockaddr_nl");
     }
     addr.nl_family = AF_NETLINK;
     addr.nl_pid = ((uint32_t)gettid() << MOVE_NUM) | (uint32_t)getpid();
@@ -105,25 +122,29 @@ int AudioSocketThread::AudioPnpUeventOpen(int *fd)
     socketFd = socket(AF_NETLINK, SOCK_DGRAM, NETLINK_KOBJECT_UEVENT);
     if (socketFd < 0) {
         AUDIO_ERR_LOG("socket failed, %{public}d", errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "netlink socket failed, errno: " + std::to_string(errno));
     }
 
     if (setsockopt(socketFd, SOL_SOCKET, SO_RCVBUF, &buffSize, sizeof(buffSize)) != 0) {
         AUDIO_ERR_LOG("setsockopt SO_RCVBUF failed, %{public}d", errno);
         CloseFd(socketFd);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "setsockopt SO_RCVBUF failed, errno: " + std::to_string(errno));
     }
 
     if (setsockopt(socketFd, SOL_SOCKET, SO_PASSCRED, &on, sizeof(on)) != 0) {
         AUDIO_ERR_LOG("setsockopt SO_PASSCRED failed, %{public}d", errno);
         CloseFd(socketFd);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "setsockopt SO_PASSCRED failed, errno: " + std::to_string(errno));
     }
 
     if (::bind(socketFd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         AUDIO_ERR_LOG("bind socket failed, %{public}d", errno);
         CloseFd(socketFd);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "bind netlink socket failed, errno: " + std::to_string(errno));
     }
 
     *fd = socketFd;
@@ -151,13 +172,15 @@ ssize_t AudioSocketThread::AudioPnpReadUeventMsg(int sockFd, char *buffer, size_
 
     ssize_t len = recvmsg(sockFd, &msghdr, 0);
     if (len <= 0) {
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "recvmsg failed");
     }
     cmsghdr *hdr = CMSG_FIRSTHDR(&msghdr);
     if (hdr == NULL || hdr->cmsg_type != SCM_CREDENTIALS) {
         AUDIO_ERR_LOG("Unexpected control message, ignored");
         *buffer = '\0';
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "unexpected control message");
     }
     return len;
 }
@@ -174,10 +197,12 @@ int32_t AudioSocketThread::SetAudioAnahsEventValue(AudioEvent *audioEvent, const
             audioEvent->anahsName = UEVENT_REMOVE;
             return SUCCESS;
         } else {
-            return ERROR;
+            return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "invalid anahs event name");
         }
     }
-    return ERROR;
+    return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+        "invalid anahs subsystem");
 }
 
 void AudioSocketThread::SetAudioPnpUevent(AudioEvent *audioEvent, char switchState)
@@ -231,7 +256,8 @@ int32_t AudioSocketThread::ProcessSwitchDeviceConfig(AudioEvent *audioEvent, con
                 AUDIO_INFO_LOG("%{public}s", cfg.logRemove);
             } else {
                 AUDIO_ERR_LOG("Invalid switchState for %{public}s: %{public}c", switchName, switchState);
-                return ERROR;
+                return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                    "invalid switch state");
             }
 
             audioEvent->name = switchName;
@@ -241,7 +267,8 @@ int32_t AudioSocketThread::ProcessSwitchDeviceConfig(AudioEvent *audioEvent, con
     }
 
     AUDIO_ERR_LOG("Unknown switchName: %{public}s", switchName);
-    return ERROR;
+    return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+        "unknown switch name");
 }
 
 int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent,
@@ -249,7 +276,8 @@ int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent,
 {
     if (audioEvent == nullptr || audioPnpUevent == nullptr) {
         AUDIO_ERR_LOG("audioEvent or audioPnpUevent is null!");
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "audioEvent or audioPnpUevent is null");
     }
 
     AUDIO_INFO_LOG("SetAudioPnpServerEventValue: "
@@ -265,18 +293,21 @@ int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent,
         if (audioPnpUevent->subSystem == nullptr ||
             strncmp(audioPnpUevent->subSystem, UEVENT_SUBSYSTEM_SWITCH, strlen(UEVENT_SUBSYSTEM_SWITCH)) != 0) {
             AUDIO_DEBUG_LOG("Not a switch subsustem event, skip");
-            return ERROR;
+            return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "not a switch subsystem event");
         }
 
         const char *switchName = audioPnpUevent->switchName;
         if (switchName == nullptr) {
             AUDIO_ERR_LOG("switchName is null");
-            return ERROR;
+            return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "switchName is null");
         }
 
         if (audioPnpUevent->switchState == nullptr || audioPnpUevent->switchState[0] == '\0') {
             AUDIO_ERR_LOG("switchState is invalid");
-            return ERROR;
+            return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "switchState is invalid");
         }
 
         char switchState = audioPnpUevent->switchState[0];
@@ -299,7 +330,8 @@ int32_t AudioSocketThread::AudioAnahsDetectDevice(const struct AudioPnpUevent *a
         return HDF_ERR_INVALID_PARAM;
     }
     if (SetAudioAnahsEventValue(&audioEvent, audioPnpUevent) != SUCCESS) {
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "SetAudioAnahsEventValue failed");
     }
 
     if (audioEvent.anahsName == audioSocketEvent_.anahsName) {
@@ -320,7 +352,7 @@ int32_t AudioSocketThread::AudioAnalogHeadsetDetectDevice(const struct AudioPnpU
 
     if (strcmp(audioPnpUevent->switchName, UEVENT_SWITCH_NAME_H2W) != 0) {
         AUDIO_DEBUG_LOG("AudioAnalogHeadsetDetectDevice: not h2w, skip");
-        return ERROR;
+        return PNP_EVENT_NOT_MATCH;
     }
     AUDIO_INFO_LOG("AudioAnalogHeadsetDetectDevice: h2w event handled by parsed");
     return SUCCESS;
@@ -335,7 +367,7 @@ int32_t AudioSocketThread::AudioMicInDetectDevice(const struct AudioPnpUevent *a
 
     if (strcmp(audioPnpUevent->switchName, UEVENT_NAME_H2W_MICIN) != 0) {
         AUDIO_DEBUG_LOG("AudioMicInDetectDevice: not h2w_micin, skip");
-        return ERROR;
+        return PNP_EVENT_NOT_MATCH;
     }
     AUDIO_INFO_LOG("AudioMicInDetectDevice: h2w_micin event parsed");
     return SUCCESS;
@@ -350,7 +382,7 @@ int32_t AudioSocketThread::AudioLineInDetectDevice(const struct AudioPnpUevent *
 
     if (strcmp(audioPnpUevent->switchName, UEVENT_NAME_H2W_LINEIN) != 0) {
         AUDIO_DEBUG_LOG("AudioLineInDetectDevice: not h2w_linein, skip");
-        return ERROR;
+        return PNP_EVENT_NOT_MATCH;
     }
     AUDIO_INFO_LOG("AudioLineInDetectDevice: h2w_linein event parsed");
     return SUCCESS;
@@ -365,7 +397,7 @@ int32_t AudioSocketThread::AudioLineOutDetectDevice(const struct AudioPnpUevent 
 
     if (strcmp(audioPnpUevent->switchName, UEVENT_NAME_H2W_LINEOUT) != 0) {
         AUDIO_DEBUG_LOG("AudioLineOutDetectDevice: not h2w_lineout, skip");
-        return ERROR;
+        return PNP_EVENT_NOT_MATCH;
     }
     AUDIO_INFO_LOG("AudioLineOutDetectDevice: h2w_lineout parsed");
     return SUCCESS;
@@ -429,7 +461,8 @@ int32_t AudioSocketThread::AudioDpDetectDevice(const struct AudioPnpUevent *audi
         audioEvent.eventType = PNP_EVENT_DEVICE_REMOVE;
     } else {
         AUDIO_ERR_LOG("audio dp device [%{public}d]", audioEvent.eventType);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "invalid dp switch state");
     }
     audioEvent.deviceType = PNP_DEVICE_DP_DEVICE;
 
@@ -508,7 +541,8 @@ int32_t AudioSocketThread::AudioDetectUsbSoundCard(const AudioPnpUevent &audioPn
         AudioUsbManager::GetInstance().NotifySoundCardChange(cardNumStr, false);
     } else {
         AUDIO_ERR_LOG("Invalid Action[%{public}s]", audioPnpUevent.action);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "invalid usb action");
     }
     AudioEvent audioEvent;
     UpdatePnpDeviceState(&audioEvent);
@@ -535,7 +569,8 @@ int32_t AudioSocketThread::AudioHDMIDetectDevice(const struct AudioPnpUevent *au
         audioEvent.eventType = PNP_EVENT_DEVICE_REMOVE;
     } else {
         AUDIO_ERR_LOG("audio hdmi device [%{public}d]", audioEvent.eventType);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "invalid hdmi switch state");
     }
     audioEvent.deviceType = PNP_DEVICE_HDMI_DEVICE;
 
@@ -678,14 +713,16 @@ int32_t AudioSocketThread::DetectSwitchDeviceState(const char* switchPath, const
     if (audioEvent == nullptr || switchPath == nullptr || switchName == nullptr) {
         AUDIO_ERR_LOG("DetectSwitchDeviceState: null param! path=%{public}s, name=%{public}s",
             switchPath ? switchPath : "null", switchName);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "DetectSwitchDeviceState got null parameter");
     }
 
     FILE* fp = fopen(switchPath, "r");
     if (fp == nullptr) {
         AUDIO_ERR_LOG("DetectSwitchDeviceState: open file failed: %{public}s, err=%{public}d",
             switchPath, errno);
-        return HDF_ERR_INVALID_PARAM;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, HDF_ERR_INVALID_PARAM, __FUNCTION__,
+            "open switch state file failed, errno: " + std::to_string(errno));
     }
     char state = '0';
     size_t ret = fread(&state, STATE_PATH_ITEM_SIZE, STATE_PATH_ITEM_SIZE, fp);
@@ -693,12 +730,14 @@ int32_t AudioSocketThread::DetectSwitchDeviceState(const char* switchPath, const
         fclose(fp);
         AUDIO_ERR_LOG("DetectSwitchDeviceState: read file failed: %{public}s, err=%{public}d",
             switchPath, errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "read switch state file failed, errno: " + std::to_string(errno));
     }
     int rets = fclose(fp);
     if (rets != 0) {
         AUDIO_ERR_LOG("DetectSwitchDeviceState: close file failed: %{public}s, err=%{public}d", switchPath, errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "close switch state file failed, errno: " + std::to_string(errno));
     }
     g_switchStateBuffer[0] = state;
     g_switchStateBuffer[1] = '\0';
@@ -710,7 +749,8 @@ int32_t AudioSocketThread::DetectSwitchDeviceState(const char* switchPath, const
     int32_t parseRet = SetAudioPnpServerEventValue(audioEvent, &tempUevent);
     if (parseRet != SUCCESS) {
         AUDIO_ERR_LOG("DetectSwitchDeviceState: parse evvent failed for %{public}s", switchName);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "parse switch event failed");
     }
 
     if (audioEvent->eventType == PNP_EVENT_DEVICE_ADD) {
@@ -726,20 +766,23 @@ int32_t AudioSocketThread::DetectAnalogHeadsetState(AudioEvent *audioEvent)
 {
     if (audioEvent == nullptr) {
         AUDIO_ERR_LOG("audioEvent is null!");
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "audioEvent is null");
     }
     char state = '0';
     FILE *fp = fopen(SWITCH_STATE_PATH, "r");
     if (fp == NULL) {
         AUDIO_ERR_LOG("DetectAnalogHeadsetState: open h2w state node fail, %{public}d", errno);
-        return HDF_ERR_INVALID_PARAM;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, HDF_ERR_INVALID_PARAM, __FUNCTION__,
+            "open h2w state node failed, errno: " + std::to_string(errno));
     }
 
     size_t ret = fread(&state, STATE_PATH_ITEM_SIZE, STATE_PATH_ITEM_SIZE, fp);
     if (ret == 0) {
         fclose(fp);
         AUDIO_ERR_LOG("DetectAnalogHeadsetState: read h2w state node fail, %{public}d", errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "read h2w state node failed, errno: " + std::to_string(errno));
     }
 
     SetAudioPnpUevent(audioEvent, state);
@@ -755,7 +798,8 @@ int32_t AudioSocketThread::DetectPostAudioDevices(AudioEvent *audioEvent)
 {
     if (audioEvent == nullptr) {
         AUDIO_ERR_LOG("DetectPostAudioDevices: audioEvent is null!");
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "audioEvent is null");
     }
 
     int32_t ret = ERROR;
@@ -781,7 +825,7 @@ int32_t AudioSocketThread::DetectPostAudioDevices(AudioEvent *audioEvent)
     }
 
     AUDIO_DEBUG_LOG("DetectPostAudioDevices: No post audio device detected or not added");
-    return ERROR;
+    return PNP_DEVICE_NOT_DETECTED;
 }
 
 void AudioSocketThread::UpdateDeviceState(AudioEvent audioEvent)
@@ -830,7 +874,7 @@ int32_t AudioSocketThread::DetectDPState(AudioEvent *audioEvent)
         AUDIO_INFO_LOG("dp device reconnect when server start");
         return SUCCESS;
     }
-    return ERROR;
+    return PNP_DEVICE_NOT_DETECTED;
 }
 
 int32_t AudioSocketThread::ReadAndScanDpState(const std::string &path, uint32_t &eventType)
@@ -840,13 +884,15 @@ int32_t AudioSocketThread::ReadAndScanDpState(const std::string &path, uint32_t 
     FILE *fp = fopen(path.c_str(), "r");
     if (fp == nullptr) {
         AUDIO_ERR_LOG("audio open dp state node fail, %{public}d", errno);
-        return HDF_ERR_INVALID_PARAM;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, HDF_ERR_INVALID_PARAM, __FUNCTION__,
+            "open dp state node failed, errno: " + std::to_string(errno));
     }
     size_t ret = fread(&state, STATE_PATH_ITEM_SIZE, STATE_PATH_ITEM_SIZE, fp);
     if (ret == 0) {
         fclose(fp);
         AUDIO_ERR_LOG("audio read dp state node fail, %{public}d", errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "read dp state node failed, errno: " + std::to_string(errno));
     }
     int32_t closeRet = fclose(fp);
     if (closeRet != 0) {
@@ -857,10 +903,11 @@ int32_t AudioSocketThread::ReadAndScanDpState(const std::string &path, uint32_t 
         eventType = PNP_EVENT_DEVICE_ADD;
     } else if (state == '0') {
         eventType = PNP_EVENT_DEVICE_REMOVE;
-        return ERROR;
+        return DP_DEVICE_NOT_CONNECTED;
     } else {
         AUDIO_ERR_LOG("audio dp device [%{public}d]", eventType);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "invalid dp state");
     }
     AUDIO_DEBUG_LOG("audio read dp state path: %{public}s, event type: %{public}d",
         path.c_str(), eventType);
@@ -874,13 +921,15 @@ int32_t AudioSocketThread::ReadAndScanDpName(const std::string &path, std::strin
     FILE *fp = fopen(path.c_str(), "r");
     if (fp == nullptr) {
         AUDIO_ERR_LOG("audio open dp name node fail, %{public}d", errno);
-        return HDF_ERR_INVALID_PARAM;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, HDF_ERR_INVALID_PARAM, __FUNCTION__,
+            "open dp name node failed, errno: " + std::to_string(errno));
     }
     size_t ret = fread(&deviceName, STATE_PATH_ITEM_SIZE, AUDIO_PNP_INFO_LEN_MAX, fp);
     if (ret == 0) {
         fclose(fp);
         AUDIO_ERR_LOG("audio read dp name node fail, %{public}d", errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "read dp name node failed, errno: " + std::to_string(errno));
     }
     int32_t closeRet = fclose(fp);
     if (closeRet != 0) {
@@ -894,7 +943,8 @@ int32_t AudioSocketThread::ReadAndScanDpName(const std::string &path, std::strin
     if (portPos == std::string::npos) {
         name.clear();
         AUDIO_ERR_LOG("audio read dp name node device port not find, %{public}d", errno);
-        return ERROR;
+        return ReturnSocketThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "device_port not found in dp name");
     }
     name = name.substr(portPos + std::strlen(DEVICE_PORT));
     name.erase(name.find_last_not_of('\n') + 1);

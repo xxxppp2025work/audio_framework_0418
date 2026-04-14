@@ -21,7 +21,9 @@
 #include "i_stream.h"
 #include "audio_stream_info.h"
 #include "i_hpae_soft_link.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -85,7 +87,8 @@ public:
     virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) = 0;
     virtual int32_t RegisterSinkLatencyFetcher(const std::function<int32_t (uint32_t &)> &fetcher)
     {
-        return ERR_NOT_SUPPORTED;
+        return ReportServerFaultAndReturnLegacy(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED,
+            __FUNCTION__, "RegisterSinkLatencyFetcher is not implemented", "IRendererStream");
     }
     virtual void TriggerAppsUidUpdate() { return; }
 };

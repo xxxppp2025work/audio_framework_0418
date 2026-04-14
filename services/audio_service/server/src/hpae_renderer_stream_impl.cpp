@@ -26,6 +26,7 @@
 #include <chrono>
 #include <thread>
 #include "safe_map.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "i_hpae_manager.h"
@@ -38,11 +39,22 @@
 #include "audio_volume.h"
 #include "volume_tools.h"
 #include "audio_sink_latency_fetcher.h"
+#include "server_fault_reporter.h"
 
 using namespace OHOS::AudioStandard::HPAE;
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnHpaeRendererFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "HpaeRendererStreamImpl");
+}
+}
 
 static constexpr int32_t MIN_BUFFER_SIZE = 2;
 static constexpr uint64_t FRAME_LEN_10MS = 10;
@@ -142,13 +154,22 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
         streamInfo.sourceType, streamInfo.fadeType);
     auto &hpaeManager = IHpaeManager::GetHpaeManager();
     int32_t ret = hpaeManager.CreateStream(streamInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "CreateStream is error");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "CreateStream is error"),
+        "CreateStream is error");
 
     // Register Callback
     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterStatusCallback is error");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_CREATE_REGISTER_LISTENER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "RegisterStatusCallback is error"),
+        "RegisterStatusCallback is error");
     ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_CREATE_REGISTER_LISTENER_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "RegisterWriteCallback is error"),
+        "RegisterWriteCallback is error");
     return SUCCESS;
 }
 
@@ -165,7 +186,8 @@ int32_t HpaeRendererStreamImpl::Start()
     IHpaeManager::GetHpaeManager().AddStreamVolumeToEffect(tempStringSessionId, clientVolume_);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE start failed");
     }
     return SUCCESS;
 }
@@ -182,7 +204,8 @@ int32_t HpaeRendererStreamImpl::StartWithSyncId(const int32_t &syncId)
     }
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE start with syncId failed");
     }
     return SUCCESS;
 }
@@ -193,7 +216,8 @@ int32_t HpaeRendererStreamImpl::Pause(bool isStandby)
     int32_t ret = IHpaeManager::GetHpaeManager().Pause(HPAE_STREAM_CLASS_TYPE_PLAY, processConfig_.originalSessionId);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE pause failed");
     }
     return SUCCESS;
 }
@@ -204,7 +228,8 @@ int32_t HpaeRendererStreamImpl::Flush()
     int32_t ret = IHpaeManager::GetHpaeManager().Flush(HPAE_STREAM_CLASS_TYPE_PLAY, processConfig_.originalSessionId);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE flush failed");
     }
     return SUCCESS;
 }
@@ -216,7 +241,8 @@ int32_t HpaeRendererStreamImpl::Drain(bool stopFlag)
     int32_t ret = IHpaeManager::GetHpaeManager().Drain(HPAE_STREAM_CLASS_TYPE_PLAY, processConfig_.originalSessionId);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE drain failed");
     }
     return SUCCESS;
 }
@@ -227,7 +253,8 @@ int32_t HpaeRendererStreamImpl::Stop()
     int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, processConfig_.originalSessionId);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "HPAE stop failed");
     }
     state_ = STOPPING;
     return SUCCESS;
@@ -237,7 +264,12 @@ int32_t HpaeRendererStreamImpl::Release()
 {
     if (state_ == RUNNING) {
         AUDIO_ERR_LOG("%{public}u Release state_ is RUNNING", processConfig_.originalSessionId);
-        IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, processConfig_.originalSessionId);
+        int32_t stopRet = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY,
+            processConfig_.originalSessionId);
+        if (stopRet != SUCCESS) {
+            ReportServerFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, stopRet, __FUNCTION__,
+                "HPAE stop before release failed", "HpaeRendererStreamImpl");
+        }
     }
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().DestroyStream(HPAE_STREAM_CLASS_TYPE_PLAY,
@@ -246,7 +278,8 @@ int32_t HpaeRendererStreamImpl::Release()
     IHpaeManager::GetHpaeManager().DeleteStreamVolumeToEffect(tempStringSessionId);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_RELEASE_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "DestroyStream failed");
     }
     state_ = RELEASED;
     return SUCCESS;
@@ -286,6 +319,8 @@ uint32_t HpaeRendererStreamImpl::GetA2dpOffloadLatency()
         a2dpOffloadLatency, a2dpOffloadSendDataSize, a2dpOffloadTimestamp);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("A2dpOffloadGetRenderPosition failed!");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "A2dpOffloadGetRenderPosition failed", "HpaeRendererStreamImpl");
     }
     return a2dpOffloadLatency;
 }
@@ -296,7 +331,12 @@ uint32_t HpaeRendererStreamImpl::GetNearlinkLatency()
     uint32_t nearlinkLatency = 0;
     auto &handler = PolicyHandler::GetInstance();
     int32_t ret = handler.NearlinkGetRenderPosition(nearlinkLatency);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, 0, "NearlinkGetRenderPosition failed");
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("NearlinkGetRenderPosition failed");
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "NearlinkGetRenderPosition failed", "HpaeRendererStreamImpl");
+        return 0;
+    }
 
     return nearlinkLatency;
 }
@@ -334,10 +374,15 @@ int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(const std::string &deviceCla
 {
     sinkLatency = 0;
     std::shared_ptr<IAudioRenderSink> audioRendererSink = GetRenderSinkInstance(deviceClass, deviceNetId);
-    CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "audioRendererSink is null"),
         "audioRendererSink is null, deviceClass %{public}s", deviceClass.c_str());
     int32_t ret = audioRendererSink->GetLatency(sinkLatency);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "audioRendererSink GetLatency failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "audioRendererSink GetLatency failed"),
+        "audioRendererSink GetLatency failed");
     auto compensation = (deviceClass == DEVICE_CLASS_A2DP) * FIXED_LATENCY_IN_MS;
     sinkLatency = sinkLatency >= compensation ? sinkLatency - compensation :sinkLatency;
     return SUCCESS;
@@ -348,19 +393,31 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
 {
     std::shared_lock<std::shared_mutex> lock(latencyMutex_);
     // latencyMutex_ begin
-    CHECK_AND_RETURN_RET(deviceClass_ == DEVICE_CLASS_REMOTE_OFFLOAD, ERR_NOT_SUPPORTED);
+    if (deviceClass_ != DEVICE_CLASS_REMOTE_OFFLOAD) {
+        return ReturnHpaeRendererFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "device class is not remote offload");
+    }
 
     std::shared_ptr<IAudioRenderSink> sink = GetRenderSinkInstance(deviceClass_, deviceNetId_);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_OPERATION, "audioRendererSink is null");
+    CHECK_AND_RETURN_RET_LOG(sink != nullptr,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "audioRendererSink is null"),
+        "audioRendererSink is null");
     uint64_t framesUS;
     int64_t timeSec;
     int64_t timeNSec;
     int32_t ret = sink->GetHdiPresentationPosition(framesUS, timeSec, timeNSec);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "get position fail");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "get position fail"),
+        "get position fail");
 
     uint32_t curLatencyUS = 0;
     ret = sink->GetHdiLatency(curLatencyUS);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "get latency fail");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "get latency fail"),
+        "get latency fail");
 
     // Here, latency and sampling count are calculated, and latency is exposed to the client as 0.
     latency = static_cast<uint64_t>(curLatencyUS) * usedSampleRate_ / AUDIO_US_PER_S;
@@ -478,14 +535,19 @@ int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFla
     bool needEngine = (flag & LATENCY_FLAG_ENGINE) != 0;
     if (needHardware || needEngine) {
         bool ready = WaitFirstStreamData();
-        CHECK_AND_RETURN_RET_LOG(ready, ERR_OPERATION_FAILED,
+        CHECK_AND_RETURN_RET_LOG(ready,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "WaitFirstStreamData timeout"),
             "GetLatencyWithFlag wait latency timeout, stream %{public}u", streamIndex_);
     }
 
     if (needHardware) {
         uint32_t sinkLatency = 0;
         int32_t ret = FetchSinkLatency(sinkLatency);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchSinkLatency failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+                "FetchSinkLatency failed"),
+            "FetchSinkLatency failed");
         uint32_t a2dpOffloadLatency = GetA2dpOffloadLatency();
         uint32_t nearlinkLatency = GetNearlinkLatency();
         retLatency = static_cast<uint64_t>(sinkLatency) * AUDIO_US_PER_MS;
@@ -555,7 +617,8 @@ int32_t HpaeRendererStreamImpl::SetAudioEffectMode(int32_t effectMode)
     int32_t ret = IHpaeManager::GetHpaeManager().SetAudioEffectMode(processConfig_.originalSessionId, effectMode);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_INVALID_PARAM, __FUNCTION__,
+            "SetAudioEffectMode failed");
     }
     effectMode_ = effectMode;
     return SUCCESS;
@@ -671,12 +734,16 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
     }
     NotifyFirstStreamData();
     CHECK_AND_RETURN_RET(callBackStreamInfo.needData, SUCCESS);
-    CHECK_AND_RETURN_RET_LOG(sendDataEnabled_.load(), ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(sendDataEnabled_.load(),
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Send data disabled"),
         "Send data disabled, sessionId %{public}u", streamIndex_);
     if (isCallbackMode_) { // callback buffer
         auto requestDataLen = callBackStreamInfo.requestDataLen;
         auto writeCallback = writeCallback_.lock();
-        CHECK_AND_RETURN_RET(writeCallback != nullptr, ERROR);
+        CHECK_AND_RETURN_RET(writeCallback != nullptr,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__,
+                "writeCallback is nullptr"));
         writeCallback->GetAvailableSize(requestDataLen);
         requestDataLen = std::min(requestDataLen, callBackStreamInfo.requestDataLen);
         size_t mutePaddingSize = 0;
@@ -711,12 +778,20 @@ BufferDesc HpaeRendererStreamImpl::DequeueBuffer(size_t length)
 
 int32_t HpaeRendererStreamImpl::EnqueueBuffer(const BufferDesc &bufferDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(!isCallbackMode_, ERROR, "Not write buffer mode");
-    CHECK_AND_RETURN_RET_LOG(ringBuffer_ != nullptr, ERROR, "RingBuffer is nullptr");
+    CHECK_AND_RETURN_RET_LOG(!isCallbackMode_,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "Not write buffer mode"),
+        "Not write buffer mode");
+    CHECK_AND_RETURN_RET_LOG(ringBuffer_ != nullptr,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERROR, __FUNCTION__,
+            "RingBuffer is nullptr"),
+        "RingBuffer is nullptr");
 
     size_t targetSize = bufferDesc.bufLength;
     OptResult result = ringBuffer_->GetWritableSize();
-    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
+    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ERROR, __FUNCTION__,
+            "Get writable size failed"),
         "Get writable size failed, ret:%{public}d size:%{public}zu", result.ret, result.size);
 
     size_t writableSize = result.size;
@@ -730,7 +805,8 @@ int32_t HpaeRendererStreamImpl::EnqueueBuffer(const BufferDesc &bufferDesc)
     result = ringBuffer_->Enqueue(bufferWrap);
     if (result.ret != OPERATION_SUCCESS) {
         AUDIO_ERR_LOG("failed, ret:%{public}d size:%{public}zu", result.ret, result.size);
-        return ERROR;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_COPY_FAIL, ERROR, __FUNCTION__,
+            "RingBuffer enqueue failed");
     }
     DumpFileUtil::WriteDumpFile(dumpEnqueueIn_, bufferDesc.buffer, writeSize);
     return writeSize; // success return written in length
@@ -814,7 +890,8 @@ void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t sessionId, AudioStreamTy
 int32_t HpaeRendererStreamImpl::OffloadSetVolume()
 {
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_USAGE_UNSUPPORTED, ERR_OPERATION_FAILED,
+            __FUNCTION__, "offload is disabled");
     }
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     std::string deviceClass;
@@ -845,7 +922,8 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     std::shared_ptr<IAudioRenderSink> audioRendererSinkInstance = GetRenderSinkInstance(deviceClass, deviceNetId);
     if (audioRendererSinkInstance == nullptr) {
         AUDIO_ERR_LOG("Renderer is null.");
-        return ERROR;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+            "audioRendererSinkInstance is null");
     }
     int32_t result = SUCCESS;
     if (volumes.durationMs != 0) {
@@ -853,6 +931,10 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     } else {
         result = audioRendererSinkInstance->SetVolume(volume, volume);
     }
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, result, __FUNCTION__,
+            "offload set volume failed"),
+        "offload set volume failed");
     return result;
 }
 
@@ -860,9 +942,16 @@ int32_t HpaeRendererStreamImpl::SetOffloadDataCallbackState(int32_t state)
 {
     AUDIO_INFO_LOG("state: %{public}d", state);
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "offload is disabled");
     }
-    return IHpaeManager::GetHpaeManager().SetOffloadRenderCallbackType(processConfig_.originalSessionId, state);
+    int32_t ret = IHpaeManager::GetHpaeManager().SetOffloadRenderCallbackType(processConfig_.originalSessionId, state);
+    uint32_t faultCode = ret == ERR_INVALID_PARAM ? AudioFaultCode::PLAY_CONFIG_INVALID_PARAM :
+        AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL;
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(faultCode, ret, __FUNCTION__, "SetOffloadRenderCallbackType failed"),
+        "SetOffloadRenderCallbackType failed");
+    return ret;
 }
 
 int32_t HpaeRendererStreamImpl::UpdateSpatializationState(bool spatializationEnabled, bool headTrackingEnabled)
@@ -874,7 +963,8 @@ int32_t HpaeRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &times
     uint64_t &cacheTimeDsp, uint64_t &cacheTimePa)
 {
     if (!offloadEnable_) {
-        return ERR_OPERATION_FAILED;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "offload is disabled");
     }
     cacheTimePa = 0;
     return GetCurrentPosition(paWriteIndex, timestamp, cacheTimeDsp, Timestamp::Timestampbase::MONOTONIC);
@@ -913,7 +1003,9 @@ int32_t HpaeRendererStreamImpl::SetOffloadMode(int32_t state, bool isAppBack)
     offloadEnable_ = true;
     SyncOffloadMode();
     auto ret = IHpaeManager::GetHpaeManager().SetOffloadPolicy(processConfig_.originalSessionId, statePolicy);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "SetOffloadPolicy failed"),
         "SetOffloadPolicy failed, errcode is %{public}d", ret);
     offloadStatePolicy_.store(statePolicy);
     std::shared_ptr<IStatusCallback> offloadStateCallback = offloadStateCallback_.lock();
@@ -972,7 +1064,8 @@ int32_t HpaeRendererStreamImpl::SetClientVolume(float clientVolume)
 {
     if (clientVolume < MIN_FLOAT_VOLUME || clientVolume > MAX_FLOAT_VOLUME) {
         AUDIO_ERR_LOG("invalid clientVolume %{public}f", clientVolume);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "clientVolume is out of range");
     }
     AUDIO_PRERELEASE_LOGI("clientVolume %{public}f", clientVolume);
     int32_t ret = IHpaeManager::GetHpaeManager().SetClientVolume(processConfig_.originalSessionId, clientVolume);
@@ -980,7 +1073,8 @@ int32_t HpaeRendererStreamImpl::SetClientVolume(float clientVolume)
     IHpaeManager::GetHpaeManager().AddStreamVolumeToEffect(tempStringSessionId, clientVolume);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ERR_INVALID_PARAM;
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "SetClientVolume failed");
     }
     clientVolume_ = clientVolume;
     return SUCCESS;
@@ -990,7 +1084,10 @@ int32_t HpaeRendererStreamImpl::SetLoudnessGain(float loudnessGain)
 {
     AUDIO_INFO_LOG("loudnessGain: %{public}f", loudnessGain);
     int32_t ret = IHpaeManager::GetHpaeManager().SetLoudnessGain(processConfig_.originalSessionId, loudnessGain);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == 0,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "SetLoudnessGain failed"),
+        "ErrorCode: %{public}d", ret);
     return SUCCESS;
 }
 
@@ -1015,33 +1112,50 @@ void HpaeRendererStreamImpl::InitRingBuffer()
 
 int32_t HpaeRendererStreamImpl::WriteDataFromRingBuffer(bool forceData, int8_t *inputData, size_t &requestDataLen)
 {
-    CHECK_AND_RETURN_RET_LOG(inputData != nullptr, ERROR, "inputData is nullptr");
-    CHECK_AND_RETURN_RET_LOG(ringBuffer_ != nullptr, ERROR, "RingBuffer is nullptr");
+    CHECK_AND_RETURN_RET_LOG(inputData != nullptr,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_INVALID_PARAM, ERROR, __FUNCTION__,
+            "inputData is nullptr"),
+        "inputData is nullptr");
+    CHECK_AND_RETURN_RET_LOG(ringBuffer_ != nullptr,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERROR, __FUNCTION__,
+            "RingBuffer is nullptr"),
+        "RingBuffer is nullptr");
     OptResult result = ringBuffer_->GetReadableSize();
-    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
+    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERROR, __FUNCTION__,
+            "RingBuffer get readable size failed"),
         "RingBuffer get readable size failed, size is:%{public}zu", result.size);
     if (preBufSizeInBytes_ > 0 && !preBufDone_.load()) {
         if (result.size < preBufSizeInBytes_) {
             AUDIO_INFO_LOG("preBuf not ready, readable:%{public}zu preBuf:%{public}zu, sessionId %{public}u",
                 result.size, preBufSizeInBytes_, streamIndex_);
-            return ERROR;
+            return ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_EMPTY, ERROR, __FUNCTION__,
+                "pre-buffer not ready");
         }
         preBufDone_.store(true);
     }
-    CHECK_AND_RETURN_RET_LOG(result.size != 0, ERROR,
+    CHECK_AND_RETURN_RET_LOG(result.size != 0,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_EMPTY, ERROR, __FUNCTION__,
+            "Readable size is zero"),
         "Readable size is invalid, result.size:%{public}zu, requestDataLen:%{public}zu, buffer underflow.",
         result.size, requestDataLen);
     size_t mutePaddingSize = 0;
     if (requestDataLen > result.size) {
         mutePaddingSize = requestDataLen - result.size;
-        CHECK_AND_RETURN_RET_LOG(forceData, ERROR, "not enough data");
+        CHECK_AND_RETURN_RET_LOG(forceData,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_UNDERFLOW, ERROR, __FUNCTION__,
+                "not enough data"),
+            "not enough data");
         int chToFill = (processConfig_.streamInfo.format == SAMPLE_U8) ? 0x7f : 0;
         memset_s(inputData + result.size, mutePaddingSize, chToFill, mutePaddingSize);
     }
     AUDIO_DEBUG_LOG("requestDataLen is:%{public}zu readSize is:%{public}zu", requestDataLen, result.size);
     requestDataLen = std::min(requestDataLen, result.size);
     result = ringBuffer_->Dequeue({reinterpret_cast<uint8_t *>(inputData), requestDataLen});
-    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "RingBuffer dequeue failed");
+    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_COPY_FAIL, ERROR, __FUNCTION__,
+            "RingBuffer dequeue failed"),
+        "RingBuffer dequeue failed");
     size_t mutePaddingFrames = (byteSizePerFrame_ == 0) ? 0 : (mutePaddingSize / byteSizePerFrame_);
     CHECK_AND_RETURN_RET(mutePaddingFrames != 0, SUCCESS);
     mutePaddingFrames_.fetch_add(mutePaddingFrames);
@@ -1105,7 +1219,10 @@ int32_t HpaeRendererStreamImpl::FetchSinkLatency(uint32_t &sinkLatency)
         std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
         fetcher = sinkLatencyFetcher_;
     }
-    CHECK_AND_RETURN_RET_LOG(fetcher, ERR_OPERATION_FAILED, "sinkLatencyFetcher is null");
+    CHECK_AND_RETURN_RET_LOG(fetcher,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "sinkLatencyFetcher is null"),
+        "sinkLatencyFetcher is null");
     return fetcher(sinkLatency);
 }
 

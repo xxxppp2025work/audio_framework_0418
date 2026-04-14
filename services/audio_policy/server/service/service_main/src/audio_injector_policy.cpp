@@ -17,13 +17,25 @@
 #endif
 
 #include "audio_injector_policy.h"
+#include "audio_fault_code.h"
 #include "audio_core_service.h"
 #include "audio_device_info.h"
 #include "audio_policy_manager_factory.h"
 #include "audio_server_proxy.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnInjectorPolicyFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInjectorPolicy");
+}
+}
+
 AudioInjectorPolicy::AudioInjectorPolicy()
     :audioIOHandleMap_(AudioIOHandleMap::GetInstance()),
      audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager())
@@ -51,8 +63,10 @@ int32_t AudioInjectorPolicy::Init()
 
         uint32_t paIndex = 0;
         ioHandle_ = AudioPolicyManagerFactory::GetAudioPolicyManager().OpenAudioPort(moduleInfo, paIndex);
-        CHECK_AND_RETURN_RET_LOG(paIndex != HDI_INVALID_ID, ERR_OPERATION_FAILED,
-            "Injector::OpenAudioPort failed paId[%{public}u]", paIndex);
+        if (paIndex == HDI_INVALID_ID) {
+            return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED,
+                __FUNCTION__, "OpenAudioPort failed paId:" + std::to_string(paIndex));
+        }
 
         std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
         pipeInfo->id_ = ioHandle_;
@@ -77,7 +91,10 @@ int32_t AudioInjectorPolicy::DeInit()
 {
     if (isOpened_ && rendererStreamMap_.size() == 0) {
         int32_t ret = audioPolicyManager_.CloseAudioPort(ioHandle_, renderPortIdx_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::close port failed");
+        if (ret != SUCCESS) {
+            return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                "close port failed:" + std::to_string(ret));
+        }
         std::shared_ptr<AudioPipeInfo> pipeInfo = pipeManager_->GetPipeinfoByNameAndFlag(
             VIRTUAL_INJECTOR, AUDIO_OUTPUT_FLAG_NORMAL);
         pipeManager_->RemoveAudioPipeInfo(pipeInfo);
@@ -263,14 +280,20 @@ int32_t AudioInjectorPolicy::AddCaptureInjector()
 int32_t AudioInjectorPolicy::AddCaptureInjectorInner()
 {
     if (!isConnected_) {
-        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "Injector::pipeManager_ is null");
+        if (pipeManager_ == nullptr) {
+            return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "pipeManager_ is null");
+        }
         if (voipType_ == NORMAL_VOIP) {
             audioPolicyManager_.AddCaptureInjector(renderPortIdx_, capturePortIdx_,
                 SOURCE_TYPE_VOICE_COMMUNICATION);
             isConnected_ = true;
         } else if (voipType_ == FAST_VOIP) {
             int32_t ret = audioPolicyManager_.AddCaptureInjector();
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::FAST_VOIP AddCaptureInjector failed");
+            if (ret != SUCCESS) {
+                return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                    "FAST_VOIP AddCaptureInjector failed");
+            }
             UpdateAudioInfo(moduleInfo_);
             isConnected_ = true;
         }
@@ -288,7 +311,10 @@ int32_t AudioInjectorPolicy::RemoveCaptureInjectorInner(bool noCapturer)
 {
     bool flag = (rendererStreamMap_.size() == 0 || noCapturer);
     if (isConnected_ && flag) {
-        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "Injector::pipeManager_ is null");
+        if (pipeManager_ == nullptr) {
+            return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "pipeManager_ is null");
+        }
         if (voipType_ == NORMAL_VOIP) {
             audioPolicyManager_.RemoveCaptureInjector(renderPortIdx_, capturePortIdx_,
                 SOURCE_TYPE_VOICE_COMMUNICATION);
@@ -297,7 +323,10 @@ int32_t AudioInjectorPolicy::RemoveCaptureInjectorInner(bool noCapturer)
             voipType_ = NO_VOIP;
         } else if (voipType_ == FAST_VOIP) {
             int32_t ret = audioPolicyManager_.RemoveCaptureInjector();
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::FAST_VOIP RemoveCaptureInjector failed");
+            if (ret != SUCCESS) {
+                return ReturnInjectorPolicyFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                    "FAST_VOIP RemoveCaptureInjector failed");
+            }
             isConnected_ = false;
             capturePortIdx_ = HDI_INVALID_ID;
             voipType_ = NO_VOIP;
@@ -340,7 +369,11 @@ std::shared_ptr<AudioPipeInfo> AudioInjectorPolicy::FindPipeByStreamId(
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, VoipType &type, uint32_t &streamId)
 {
     std::shared_ptr<AudioPipeInfo> voipPipe = nullptr;
-    CHECK_AND_RETURN_RET_LOG(streamId != UINT32_INVALID_VALUE, voipPipe, "Injector:: streamId is wrong!");
+    if (streamId == UINT32_INVALID_VALUE) {
+        ReportServerFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "streamId is wrong", "AudioInjectorPolicy");
+        return voipPipe;
+    }
     for (const auto &pipe : pipeInfos) {
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "Injector::pipeInfo is nullptr");
         for (const auto &stream : pipe->streamDescriptors_) {

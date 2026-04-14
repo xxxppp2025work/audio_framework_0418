@@ -19,6 +19,7 @@
 #include "audio_adapter_manager.h"
 
 
+#include "audio_fault_code.h"
 #include "parameter.h"
 #include "parameters.h"
 
@@ -35,6 +36,7 @@
 #include "audio_manager_listener_stub_impl.h"
 #include "audio_format_utils.h"
 #include "audio_bundle_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -84,6 +86,23 @@ const std::unordered_map<DeviceType, std::vector<std::string>> DEVICE_CLASS_MAP 
     {DEVICE_TYPE_LINE_DIGITAL, {PRIMARY_CLASS, DP_CLASS, DP_MCH_CLASS}},
     {DEVICE_TYPE_REMOTE_DAUDIO, {DP_CLASS, DP_MCH_CLASS}}
 };
+constexpr int32_t STREAM_MUTE_NEEDS_CONTINUE = ERROR;
+
+inline int32_t ReturnAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioAdapterManager");
+}
+
+inline bool ReturnAdapterFaultBool(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioAdapterManager");
+}
 } // namespace
 
 // LCOV_EXCL_START
@@ -250,7 +269,9 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
 
 int32_t AudioAdapterManager::ReInitKVStore()
 {
-    CHECK_AND_RETURN_RET_LOG(audioPolicyKvStore_ != nullptr, ERR_INVALID_OPERATION,
+    CHECK_AND_RETURN_RET_LOG(audioPolicyKvStore_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_INVALID_OPERATION, __FUNCTION__,
+            "audioPolicyKvStore_ is already nullptr"),
         "audioPolicyKvStore_ is already nullptr");
     audioPolicyKvStore_ = nullptr;
     DistributedKvDataManager manager;
@@ -266,10 +287,16 @@ int32_t AudioAdapterManager::ReInitKVStore()
 
     status = manager.CloseKvStore(appId, storeId);
     AUDIO_ERR_LOG("CloseKvStore status: %{public}d", status);
-    CHECK_AND_RETURN_RET_LOG(status == Status::SUCCESS, ERR_ILLEGAL_STATE, "CloseKvStore failed!");
+    CHECK_AND_RETURN_RET_LOG(status == Status::SUCCESS,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "CloseKvStore failed"),
+        "CloseKvStore failed!");
 
     status = manager.DeleteKvStore(appId, storeId, options.baseDir);
-    CHECK_AND_RETURN_RET_LOG(status == Status::SUCCESS, ERR_ILLEGAL_STATE, "CloseKvStore failed!");
+    CHECK_AND_RETURN_RET_LOG(status == Status::SUCCESS,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "DeleteKvStore failed"),
+        "CloseKvStore failed!");
 
     InitKVStoreInternal();
     return SUCCESS;
@@ -290,7 +317,9 @@ void AudioAdapterManager::Deinit(void)
 
 int32_t AudioAdapterManager::SetAudioStreamRemovedCallback(AudioStreamRemovedCallback *callback)
 {
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnAdapterFault(AudioFaultCode::ERR_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "callback is nullptr"),
         "SetAudioStreamRemovedCallback callback == nullptr");
 
     sessionCallback_ = callback;
@@ -457,11 +486,16 @@ int32_t AudioAdapterManager::SetSystemAppVolumeDb(int32_t appUid)
     int32_t volumeLevel = volumeDataMaintainer_.IsSystemAppVolumeMuted(appUid) ?
         0 : volumeDataMaintainer_.GetSystemAppVolume(appUid);
     auto desc = audioActiveDevice_.GetDeviceForVolume(appUid);
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_NULL_POINTER, "desc is null");
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_NULL_POINTER, __FUNCTION__, "desc is null"),
+        "desc is null");
     float volumeDb = CalculateVolumeDbNonlinear(STREAM_APP, desc->deviceType_, volumeLevel);
     SetSystemAppAudioVolume(appUid, volumeDb);
     auto audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_NULL_POINTER, "audioVolume handle null");
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_NULL_POINTER, __FUNCTION__,
+            "audioVolume handle null"),
+        "audioVolume handle null");
     AUDIO_INFO_LOG("volumeDb:%{public}f volumeLevel:%{public}d device:%{public}s isDs:%{public}d",
         volumeDb, volumeLevel, desc->GetName().c_str(), desc->IsDistributedSpeaker());
     if (desc->IsDistributedSpeaker()) {
@@ -514,9 +548,14 @@ int32_t AudioAdapterManager::SetAppRingMuted(int32_t appUid, bool muted)
 {
     AUDIO_INFO_LOG("appUid: %{public}d, muted: %{public}d", appUid, muted);
     auto audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_INVALID_PARAM, "audioVolume handle null");
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "audioVolume handle null"),
+        "audioVolume handle null");
     bool isSetSuccess = audioVolume->SetAppRingMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(isSetSuccess, ERROR, "set app ring muted: %{public}d fail", muted);
+    CHECK_AND_RETURN_RET_LOG(isSetSuccess,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__, "set app ring muted failed"),
+        "set app ring muted: %{public}d fail", muted);
     volumeDataMaintainer_.SetAppStreamMuted(appUid, STREAM_RING, muted);
     return SUCCESS;
 }
@@ -544,7 +583,9 @@ int32_t AudioAdapterManager::SetZoneMute(int32_t zoneId, AudioStreamType streamT
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, streamUsage, 0, ROUTER_TYPE_DEFAULT);
-    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "zone device error"),
         "zone device error");
     return SetStreamMuteInternal(devices[0], streamType, mute, streamUsage);
 }
@@ -562,7 +603,9 @@ int32_t AudioAdapterManager::GetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
-    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "zone device error"),
         "zone device error");
     if (GetStreamMuteInternal(devices[0], streamType, zoneId)) {
         return MIN_VOLUME_LEVEL;
@@ -574,7 +617,9 @@ int32_t AudioAdapterManager::GetZoneVolumeDegree(int32_t zoneId, AudioStreamType
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
-    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "zone device error"),
         "zone device error");
     if (GetStreamMuteInternal(devices[0], streamType)) {
         return 0;
@@ -599,12 +644,17 @@ int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
-    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1, ERR_OPERATION_FAILED, "zone device error");
+    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "zone device error"),
+        "zone device error");
     volDeviceDesc = devices[0];
     int32_t mimRet = GetMinVolumeLevel(streamType, devices[0], zoneId);
     int32_t maxRet = GetMaxVolumeLevel(streamType, devices[0], zoneId);
     int32_t volumeLevel = volume.VolumeLevel();
-    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "volumeLevel not in scope"),
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
     AUDIO_INFO_LOG("zoneId: %{public}d, streamType: %{public}d, volumeLevel: %{public}d, volumeDegree: %{public}d",
         zoneId, streamType, volumeLevel, volume.VolumeDegree());
@@ -629,7 +679,9 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, co
         streamType, desc->GetName().c_str(), volumeLevel);
     if (desc->volumeBehavior_.isVolumeControlDisabled) {
         AUDIO_WARNING_LOG("desc->volumeBehavior_.isVolumeControlDisabled is true!");
-        return ERR_SET_VOL_FAILED_BY_VOLUME_CONTROL_DISABLED;
+        return ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL,
+            ERR_SET_VOL_FAILED_BY_VOLUME_CONTROL_DISABLED, __FUNCTION__,
+            "volume control is disabled");
     }
 
     if (GetSystemVolumeLevel(streamType) == volumeLevel &&
@@ -649,7 +701,9 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, co
     }
     int32_t mimRet = GetMinVolumeLevel(streamType, desc);
     int32_t maxRet = GetMaxVolumeLevel(streamType, desc);
-    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "volumeLevel not in scope"),
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
     VolumeScale buffedVolume = volume;
     volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, buffedVolume);
@@ -674,7 +728,9 @@ int32_t AudioAdapterManager::SaveSpecifiedDeviceVolume(AudioStreamType streamTyp
         "deviceType: %{public}d",  __func__, streamType, volumeLevel, deviceType);
     int32_t mimRet = GetMinVolumeLevel(streamType, deviceType);
     int32_t maxRet = GetMaxVolumeLevel(streamType, deviceType);
-    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "volumeLevel not in scope"),
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
     SaveSpecifiedDeviceVolumeInner(streamType, volumeLevel, deviceType);
     return SUCCESS;
@@ -750,7 +806,10 @@ int32_t AudioAdapterManager::SetAppVolumeDb(int32_t appUid)
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     float totalVolume = 0.0f;
     auto audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_INVALID_PARAM, "audioVolume handle null");
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "audioVolume handle null"),
+        "audioVolume handle null");
     AUDIO_INFO_LOG("volumeDb:%{public}f volume:%{public}d device:%{public}s totalVolume:%{public}f isDs:%{public}d",
         volumeDb, volumeLevel, desc->GetName().c_str(), totalVolume,
         desc->IsDistributedSpeaker());
@@ -774,7 +833,10 @@ int32_t AudioAdapterManager::SetAppVolumeMutedDB(int32_t appUid, bool muted)
 {
     std::lock_guard<std::mutex> lock(audioVolumeMutex_);
     auto audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_INVALID_PARAM, "audioVolume handle null");
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "audioVolume handle null"),
+        "audioVolume handle null");
     audioVolume->SetAppVolumeMute(appUid, muted);
     auto desc = audioActiveDevice_.GetDeviceForVolume(appUid);
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
@@ -800,7 +862,9 @@ int32_t AudioAdapterManager::SetAppVolumeMutedDB(int32_t appUid, bool muted)
 int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType,
     int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "device is null"),
+        "device is null");
     int32_t muteFactor = GetStreamMuteForVolumeSet(device, streamType) ? 0 : 1;
     int32_t volumeLevel = GetStreamVolumeInternal(device, streamType) * muteFactor;
     // Save volume in local prop for bootanimation
@@ -832,7 +896,9 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
 int32_t AudioAdapterManager::SetVolumeDb(AudioStreamType streamType)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is null");
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "desc is null"),
+        "desc is null");
     CHECK_AND_RETURN_RET_LOG(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE, SUCCESS,
         "pass through device volume db not set");
     CHECK_AND_RETURN_RET_LOG(desc->volumeBehavior_.controlMode != HILINK_MODE, SUCCESS,
@@ -843,9 +909,13 @@ int32_t AudioAdapterManager::SetVolumeDb(AudioStreamType streamType)
 int32_t AudioAdapterManager::SetSystemVolumeToEffect(std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SetSystemVolumeLevel failed audio adapter null");
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "device is null"),
+        "device is null");
     // audio volume
     int32_t volumeLevelTemp = GetSystemVolumeForEffect(device->deviceType_, streamType);
     float volumeDbTemp = CalculateVolumeDbNonlinear(streamType, device->deviceType_, volumeLevelTemp);
@@ -1044,35 +1114,45 @@ int32_t AudioAdapterManager::IsHandleStreamMute(AudioStreamType streamType, bool
         AUDIO_ERR_LOG("SetStreamMute: this type can not set mute");
         return SUCCESS;
     }
-    return ERROR;
+    return STREAM_MUTE_NEEDS_CONTINUE;
 }
 
 int32_t AudioAdapterManager::SetPersistMicMuteState(const bool isMute)
 {
     AUDIO_INFO_LOG("Save mute state: %{public}d in setting db", isMute);
     bool res = volumeDataMaintainer_.SaveMicMuteState(isMute);
-
-    return res == true ? SUCCESS : ERROR;
+    if (!res) {
+        return ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SaveMicMuteState failed");
+    }
+    return SUCCESS;
 }
 
 int32_t AudioAdapterManager::GetPersistMicMuteState(bool &isMute)
 {
     bool res = volumeDataMaintainer_.GetMicMuteState(isMute);
     AUDIO_INFO_LOG("Get mute state from setting db is: %{public}d", isMute);
-
-    return res == true ? SUCCESS : ERROR;
+    if (!res) {
+        return ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "GetMicMuteState failed");
+    }
+    return SUCCESS;
 }
 
 int32_t AudioAdapterManager::SetSourceOutputStreamMute(int32_t uid, bool setMute)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SetSourceOutputStreamMute audio adapter null");
     return audioServiceAdapter_->SetSourceOutputMute(uid, setMute);
 }
 
 int32_t AudioAdapterManager::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SetSourceOutputStreamMute audio adapter null");
     return audioServiceAdapter_->SetSourceOutputStreamMuteByStreamId(sessionId, setMute);
 }
@@ -1146,7 +1226,9 @@ int32_t AudioAdapterManager::SetStreamMute(AudioStreamType streamType, bool mute
 int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioStreamType streamType, bool mute, StreamUsage streamUsage, int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__, "device is null"),
+        "device is null");
     int32_t isSetStreamMute = IsHandleStreamMute(streamType, mute, streamUsage);
     if (isSetStreamMute == SUCCESS) {
         return SUCCESS;
@@ -1204,7 +1286,9 @@ vector<SourceOutput> AudioAdapterManager::GetAllSourceOutputs()
 
 int32_t AudioAdapterManager::SuspendAudioDevice(std::string &portName, bool isSuspend)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SuspendAudioDevice audio adapter null");
 
     return audioServiceAdapter_->SuspendAudioDevice(portName, isSuspend);
@@ -1222,9 +1306,15 @@ bool AudioAdapterManager::SetSinkMute(const std::string &sinkName, bool isMute, 
         {FILE_SINK, FILE_CLASS},
         {REMOTE_CAST_INNER_CAPTURER_SINK_NAME, REMOTE_CAST_INNER_CAPTURER_SINK_NAME},
     };
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, false, "SetSinkMute audio adapter null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFaultBool(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
+        "SetSinkMute audio adapter null");
     auto audioVolume = AudioVolume::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(audioVolume, false, "SetSinkMute audioVolume handle null");
+    CHECK_AND_RETURN_RET_LOG(audioVolume,
+        ReturnAdapterFaultBool(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audioVolume handle null"),
+        "SetSinkMute audioVolume handle null");
     auto it = sinkNameMap.find(sinkName);
     for (auto &volumeType : defaultVolumeTypeList_) {
         if (it != sinkNameMap.end()) {
@@ -1245,7 +1335,9 @@ bool AudioAdapterManager::SetSinkMute(const std::string &sinkName, bool isMute, 
 
 int32_t AudioAdapterManager::SelectDevice(DeviceRole deviceRole, InternalDeviceType deviceType, std::string name)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SelectDevice audio adapter null");
     switch (deviceRole) {
         case DeviceRole::INPUT_DEVICE:
@@ -1256,7 +1348,8 @@ int32_t AudioAdapterManager::SelectDevice(DeviceRole deviceRole, InternalDeviceT
         }
         default:
             AUDIO_ERR_LOG("SelectDevice error deviceRole %{public}d", deviceRole);
-            return ERR_OPERATION_FAILED;
+            return ReturnAdapterFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+                "invalid deviceRole");
     }
     return SUCCESS;
 }
@@ -1264,7 +1357,9 @@ int32_t AudioAdapterManager::SelectDevice(DeviceRole deviceRole, InternalDeviceT
 int32_t AudioAdapterManager::SetDeviceActive(InternalDeviceType deviceType,
     std::string name, bool active, DeviceFlag flag)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audio adapter null"),
         "SetDeviceActive audio adapter null");
 
     switch (deviceType) {
@@ -1766,7 +1861,10 @@ AudioIOHandle AudioAdapterManager::ReloadA2dpAudioPort(const AudioModuleInfo &au
     std::string moduleArgs = GetModuleArgs(audioModuleInfo);
     AUDIO_INFO_LOG("[PipeExecInfo] PA moduleArgs %{public}s", moduleArgs.c_str());
 
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     AudioIOHandle ioHandle = HDI_INVALID_ID;
     CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr, ioHandle, "audioServerProxy_ null");
     curActiveCount_++;
@@ -1802,7 +1900,10 @@ AudioIOHandle AudioAdapterManager::OpenAudioPort(const AudioModuleInfo &audioMod
     std::string moduleArgs = GetModuleArgs(audioModuleInfo);
     AUDIO_INFO_LOG("[PipeExecInfo] PA moduleArgs %{public}s", moduleArgs.c_str());
 
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     curActiveCount_++;
     AudioIOHandle ioHandle = HDI_INVALID_ID;
     CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr, ioHandle, "audioServerProxy_ null");
@@ -1828,7 +1929,10 @@ AudioIOHandle AudioAdapterManager::OpenAudioPort(const AudioModuleInfo &audioMod
 
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ioHandle, "audioServiceAdapter_ null");
+        CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+            ReportServerFaultAndReturnDefault<AudioIOHandle>(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE,
+                ERR_OPERATION_FAILED, __FUNCTION__, ioHandle, "audioServiceAdapter_ null", "AudioAdapterManager"),
+            "audioServiceAdapter_ null");
         int32_t ret = audioServiceAdapter_->OpenAudioPort(audioModuleInfo.lib, audioModuleInfo);
         paIndex = ret < 0 ? HDI_INVALID_ID : static_cast<uint32_t>(ret);
     } else {
@@ -1843,8 +1947,14 @@ int32_t AudioAdapterManager::CloseAudioPort(AudioIOHandle ioHandle, uint32_t paI
 {
     AUDIO_INFO_LOG("[PipeExecInfo] ioHandle: %{public}u, paIndex: %{public}u, curCount: %{public}d",
         ioHandle, paIndex, curActiveCount_);
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
-    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr, ERROR, "audioServerProxy_ null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServerProxy_ null"),
+        "audioServerProxy_ null");
     curActiveCount_--;
     int32_t ret = audioServiceAdapter_->CloseAudioPort(paIndex);
     AudioIOHandle handleToClose = ioHandle;
@@ -1862,16 +1972,25 @@ int32_t AudioAdapterManager::GetCurActivateCount() const
 
 int32_t AudioAdapterManager::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     int32_t ret = 0;
     AudioEffectPropertyArrayV3 effectPropertyArray = {};
     ret = audioServiceAdapter_->GetAudioEffectProperty(effectPropertyArray);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetAudioEffectProperty failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetAudioEffectProperty failed"),
+        "GetAudioEffectProperty failed");
     propertyArray.property.insert(propertyArray.property.end(),
         effectPropertyArray.property.begin(), effectPropertyArray.property.end());
     AudioEffectPropertyArrayV3 enhancePropertyArray = {};
     ret = audioServiceAdapter_->GetAudioEnhanceProperty(enhancePropertyArray);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetAudioEnhanceProperty failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetAudioEnhanceProperty failed"),
+        "GetAudioEnhanceProperty failed");
     propertyArray.property.insert(propertyArray.property.end(),
         enhancePropertyArray.property.begin(), enhancePropertyArray.property.end());
     return ret;
@@ -1879,20 +1998,29 @@ int32_t AudioAdapterManager::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &
 
 int32_t AudioAdapterManager::GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     return audioServiceAdapter_->GetAudioEffectProperty(propertyArray);
 }
 
 int32_t AudioAdapterManager::GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray,
     DeviceType deviceType) const
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     return audioServiceAdapter_->GetAudioEnhanceProperty(propertyArray, deviceType);
 }
 
 int32_t AudioAdapterManager::UpdateCollaborativeState(bool isCollaborationEnabled)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     AUDIO_INFO_LOG("AudioCollaborativeService UpdateCollaborativeState entered!");
     audioPolicyServerHandler_->SendCollaborationEnabledChangeForCurrentDeviceEvent(isCollaborationEnabled);
     return audioServiceAdapter_->UpdateCollaborativeState(isCollaborationEnabled);
@@ -1900,7 +2028,10 @@ int32_t AudioAdapterManager::UpdateCollaborativeState(bool isCollaborationEnable
 
 int32_t AudioAdapterManager::UpdateSpatializationState(AudioSpatializationState spatializationState)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr, ERR_OPERATION_FAILED, "ServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ServiceAdapter is null"),
+        "ServiceAdapter is null");
     AUDIO_INFO_LOG("AudioSpatializationService UpdateSpatializationState entered!");
     return audioServiceAdapter_->UpdateSpatializationState(spatializationState);
 }
@@ -2931,7 +3062,8 @@ int32_t AudioAdapterManager::SetDeviceSafeStatus(DeviceType deviceType, SafeStat
         safeStatusSle_ = status;
     }
     bool ret = volumeDataMaintainer_.SaveSafeStatus(deviceType, status);
-    CHECK_AND_RETURN_RET(ret, ERROR, "SaveSafeStatus failed");
+    CHECK_AND_RETURN_RET(ret,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__, "SaveSafeStatus failed"));
     return SUCCESS;
 }
 
@@ -2945,7 +3077,8 @@ int32_t AudioAdapterManager::SetDeviceSafeTime(DeviceType deviceType, int64_t ti
         safeActiveSleTime_ = time;
     }
     bool ret = volumeDataMaintainer_.SaveSafeVolumeTime(deviceType, time);
-    CHECK_AND_RETURN_RET(ret, ERROR, "SetDeviceSafeTime failed");
+    CHECK_AND_RETURN_RET(ret,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__, "SetDeviceSafeTime failed"));
     return SUCCESS;
 }
 
@@ -2964,7 +3097,9 @@ void AudioAdapterManager::InitLegacyHighVolumeCheckTime(bool isFirstBoot)
 int32_t AudioAdapterManager::SetLegacyHighVolumeCheckTime(int64_t checkTime)
 {
     legacyHighVolumeCheckTime_ = checkTime;
-    CHECK_AND_RETURN_RET_LOG(volumeDataMaintainer_.SaveLegacyHighVolumeTime(checkTime), ERROR,
+    CHECK_AND_RETURN_RET_LOG(volumeDataMaintainer_.SaveLegacyHighVolumeTime(checkTime),
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "save legacy high volume time failed"),
         "save legacy high volume time failed");
     return SUCCESS;
 }
@@ -2989,7 +3124,9 @@ int32_t AudioAdapterManager::SetRestoreVolumeLevel(DeviceType deviceType, int32_
         safeActiveSleVolume_ = volume;
     }
     bool ret = volumeDataMaintainer_.SetRestoreVolumeLevel(deviceType, volume);
-    CHECK_AND_RETURN_RET(ret, ERROR, "SetRestoreVolumeLevel failed");
+    CHECK_AND_RETURN_RET(ret,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SetRestoreVolumeLevel failed"));
     return SUCCESS;
 }
 
@@ -3110,18 +3247,22 @@ int32_t AudioAdapterManager::SetSystemSoundUri(const std::string &key, const std
     auto pos = std::find(SYSTEM_SOUND_KEY_LIST.begin(), SYSTEM_SOUND_KEY_LIST.end(), key);
     if (pos == SYSTEM_SOUND_KEY_LIST.end()) {
         AUDIO_ERR_LOG("Invalid key %{public}s for system sound uri", key.c_str());
-        return ERR_INVALID_PARAM;
+        return ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid key for system sound uri");
     }
     std::lock_guard<std::mutex> lock(systemSoundMutex_);
     if (systemSoundUriMap_.size() == 0) {
         InitSystemSoundUriMap();
-        CHECK_AND_RETURN_RET_LOG(systemSoundUriMap_.size() != 0, ERR_OPERATION_FAILED,
+        CHECK_AND_RETURN_RET_LOG(systemSoundUriMap_.size() != 0,
+            ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Failed to init system sound uri map"),
             "Failed to init system sound uri map.");
     }
     systemSoundUriMap_[key] = uri;
     if (!volumeDataMaintainer_.SaveSystemSoundUrl(key, uri)) {
         AUDIO_ERR_LOG("SetSystemSoundUri failed");
-        return ERROR;
+        return ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "SaveSystemSoundUrl failed");
     }
     return SUCCESS;
 }
@@ -3425,7 +3566,10 @@ DeviceType AudioAdapterManager::GetActiveDevice()
 int32_t AudioAdapterManager::SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume)
 {
     auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
-    CHECK_AND_RETURN_RET_LOG(desc, ERROR, "DEVICE_TYPE_NEARLINK device is null");
+    CHECK_AND_RETURN_RET_LOG(desc,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "DEVICE_TYPE_NEARLINK device is null"),
+        "DEVICE_TYPE_NEARLINK device is null");
     SaveVolumeData(desc, volumeType, volume, false, true);
     SetVolumeDbForDeviceInPipe(desc, volumeType);
     return SUCCESS;
@@ -3762,13 +3906,19 @@ int32_t AudioAdapterManager::GetSystemVolumeForEffect(DeviceType deviceType, Aud
 
 int32_t AudioAdapterManager::SetSystemVolumeToEffect(AudioStreamType streamType, float volume)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERROR, "audioServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServiceAdapter is null"),
+        "audioServiceAdapter is null");
     return audioServiceAdapter_->SetSystemVolumeToEffect(streamType, volume);
 }
 
 int32_t AudioAdapterManager::StopAudioPort(std::string oldSinkName)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERROR, "audioServiceAdapter_ is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServiceAdapter_ is null"),
+        "audioServiceAdapter_ is null");
     return audioServiceAdapter_->StopAudioPort(oldSinkName);
 }
 
@@ -3777,7 +3927,10 @@ int32_t AudioAdapterManager::AddCaptureInjector()
     AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
     AudioModuleInfo &info = audioInjectorPolicy.GetAudioModuleInfo();
     uint32_t rendererPortIdx = audioInjectorPolicy.GetRendererPortIdx();
-    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr, ERROR, "audioServerProxy_ null");
+    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServerProxy_ is null"),
+        "audioServerProxy_ null");
     return audioServerProxy_->AddCaptureInjector(rendererPortIdx, info.rate, info.format,
         info.channels, info.bufferSize);
 }
@@ -3786,7 +3939,10 @@ int32_t AudioAdapterManager::RemoveCaptureInjector()
 {
     AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
     uint32_t rendererPortIdx = audioInjectorPolicy.GetRendererPortIdx();
-    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr, ERROR, "audioServerProxy_ null");
+    CHECK_AND_RETURN_RET_LOG(audioServerProxy_ != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServerProxy_ is null"),
+        "audioServerProxy_ null");
     return audioServerProxy_->RemoveCaptureInjector(rendererPortIdx);
 }
 
@@ -3993,7 +4149,9 @@ bool AudioAdapterManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayou
 int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDeviceDescriptor> desc,
     AudioStreamType streamType, int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERROR, "desc is null");
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr,
+        ReturnAdapterFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__, "desc is null"),
+        "desc is null");
     auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsInfo();
     std::set<std::pair<std::string, AudioStreamType>> setedVolume;
     for (auto &streamDesc : streamDescs) {
@@ -4070,7 +4228,10 @@ void AudioAdapterManager::SetOffloadVolumeForStreamVolumeChange(int32_t sessionI
 
 int32_t AudioAdapterManager::UpdateCollaborativeProductId(const std::string &productId)
 {
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERROR, "audioServiceAdapter is null");
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_,
+        ReturnAdapterFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioServiceAdapter is null"),
+        "audioServiceAdapter is null");
     return audioServiceAdapter_->UpdateCollaborativeProductId(productId);
 }
 

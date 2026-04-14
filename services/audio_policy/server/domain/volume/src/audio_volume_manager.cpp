@@ -18,6 +18,7 @@
 
 #include "audio_volume_manager.h"
 #include <ability_manager_client.h>
+#include "audio_fault_code.h"
 #include "iservice_registry.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -39,6 +40,7 @@
 #include "audio_loud_volume_manager.h"
 #include "audio_core_service.h"
 #include "audio_interrupt_service.h"
+#include "server_fault_reporter.h"
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
 #include "input_manager.h"
@@ -95,6 +97,26 @@ const uint32_t ABS_VOLUME_SUPPORT_RETRY_INTERVAL_IN_MICROSECONDS = 10000;
 const int32_t MUSIC_ACTIVE_PERIOD_MS = 60000;
 constexpr int32_t CANCEL_FORCE_CONTROL_VOLUME_TYPE = -1;
 
+namespace {
+inline int32_t ReturnAudioVolumeFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioVolumeManager");
+}
+
+template<typename T>
+inline T ReturnAudioVolumeFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioVolumeManager");
+}
+}
+
 static const std::vector<AudioStreamType> AUDIO_STREAMTYPE_VOLUME_LIST = {
     STREAM_MUSIC,
     STREAM_RING,
@@ -121,8 +143,10 @@ bool AudioVolumeManager::Init(std::shared_ptr<AudioPolicyServerHandler> audioPol
         size_t mapSize = IPolicyProvider::GetVolumeVectorSize() * sizeof(Volume) + sizeof(bool) + sizeof(bool);
         AUDIO_INFO_LOG("InitSharedVolume create shared volume map with size %{public}zu", mapSize);
         policyVolumeMap_ = AudioSharedMemory::CreateFromLocal(mapSize, "PolicyVolumeMap");
-        CHECK_AND_RETURN_RET_LOG(policyVolumeMap_ != nullptr && policyVolumeMap_->GetBase() != nullptr,
-            false, "Get shared memory failed!");
+        if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
+            return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED,
+                __FUNCTION__, false, "Get shared memory failed");
+        }
         volumeVector_ = reinterpret_cast<Volume *>(policyVolumeMap_->GetBase());
         sharedAbsVolumeScene_ = reinterpret_cast<bool *>(policyVolumeMap_->GetBase()) +
             IPolicyProvider::GetVolumeVectorSize() * sizeof(Volume);
@@ -212,7 +236,10 @@ int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, Device
 
 bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol)
 {
-    CHECK_AND_RETURN_RET_LOG(volumeVector_ != nullptr, false, "Set shared memory failed!");
+    if (volumeVector_ == nullptr) {
+        return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_OPERATION_FAILED,
+            __FUNCTION__, false, "Set shared memory failed");
+    }
     size_t index = 0;
     if (!IPolicyProvider::GetVolumeIndex(streamType, GetVolumeGroupForDevice(deviceType), index) ||
         index >= IPolicyProvider::GetVolumeVectorSize()) {
@@ -242,8 +269,10 @@ bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType 
 int32_t AudioVolumeManager::InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer)
 {
     AUDIO_INFO_LOG("InitSharedVolume start");
-    CHECK_AND_RETURN_RET_LOG(policyVolumeMap_ != nullptr && policyVolumeMap_->GetBase() != nullptr,
-        ERR_OPERATION_FAILED, "Get shared memory failed!");
+    if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Get shared memory failed");
+    }
 
     // init volume map
     // todo device
@@ -445,7 +474,10 @@ int32_t AudioVolumeManager::SetSystemAppVolumePercentage(int32_t appUid, int32_t
     // For system-controlled app volume, the volumeLevel range is 0-100.
     int32_t volumeLevel = volumePercentage;
     int32_t ret = audioPolicyManager_.SetSystemAppVolumeLevel(appUid, volumeLevel);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Set system app volume level fail");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set system app volume level fail");
+    }
     systemAppVolumeDirty_ = true;
     ScheduleSystemAppVolumePersist();
     return SUCCESS;
@@ -489,7 +521,10 @@ int32_t AudioVolumeManager::GetSystemAppVolumePercentage(int32_t appUid, int32_t
 int32_t AudioVolumeManager::SetSystemAppVolumeMuted(int32_t appUid, bool muted)
 {
     int32_t ret = audioPolicyManager_.SetSystemAppVolumeMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Set system app mute status fail");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set system app mute status fail");
+    }
     audioPolicyManager_.SaveSystemAppVolumeMuteStatusToDb(true);
     return ret;
 }
@@ -559,8 +594,8 @@ int32_t AudioVolumeManager::HandleNearlinkDeviceAbsVolume(AudioStreamType stream
 {
     std::string nearlinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
     if (nearlinkDevice.empty()) {
-        AUDIO_ERR_LOG("nearlink device is empty");
-        return ERR_UNKNOWN;
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_UNKNOWN, __FUNCTION__,
+            "nearlink device is empty");
     }
     int32_t volumeLevel = volume.VolumeLevel();
     VolumeScale buffedVolume = volume;
@@ -715,11 +750,14 @@ int32_t AudioVolumeManager::SetA2dpDeviceVolume(const std::string &macAddress,
     VolumeScale &volume, bool internalCall)
 {
     volume.SetMaxVolumeLevel(GetMaxVolumeLevel(STREAM_MUSIC));
-    CHECK_AND_RETURN_RET_LOG(volume.IsVolumeDegreeValid(GetMinVolumeDegree(STREAM_MUSIC), MAX_VOLUME_DEGREE),
-        ERR_INVALID_PARAM, "invalid input, volumeDegree:[%{public}d]", volume.VolumeDegree());
+    if (!volume.IsVolumeDegreeValid(GetMinVolumeDegree(STREAM_MUSIC), MAX_VOLUME_DEGREE)) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid a2dp volume degree");
+    }
 
     if (audioA2dpDevice_.SetA2dpDeviceVolume(macAddress, volume) == false) {
-        return ERROR;
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "SetA2dpDeviceVolume failed before safe volume handling");
     }
     int32_t volumeLevel = volume.VolumeLevel();
     int32_t sVolumeLevel = volumeLevel;
@@ -733,7 +771,8 @@ int32_t AudioVolumeManager::SetA2dpDeviceVolume(const std::string &macAddress,
     isBtFirstBoot_ = false;
     volume.Update({sVolumeLevel, -1, volume.MaxVolumeLevel()});
     if (audioA2dpDevice_.SetA2dpDeviceVolume(macAddress, volume) == false) {
-        return ERROR;
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "SetA2dpDeviceVolume failed after safe volume handling");
     }
     bool mute = sVolumeLevel == 0 ? true : false;
 
@@ -751,7 +790,10 @@ int32_t AudioVolumeManager::SetA2dpDeviceVolume(const std::string &macAddress,
         sVolumeLevel);
     audioPolicyManager_.SaveSystemVolumeForEffect(DEVICE_TYPE_BLUETOOTH_A2DP, STREAM_MUSIC, sVolumeLevel);
     audioPolicyManager_.SetSystemVolumeToEffect(STREAM_MUSIC, volumeDbTemp);
-    CHECK_AND_RETURN_RET_LOG(sVolumeLevel == volumeLevel, ERR_UNKNOWN, "safevolume did not deal");
+    if (sVolumeLevel != volumeLevel) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_UNKNOWN, __FUNCTION__,
+            "safevolume did not deal");
+    }
     return SUCCESS;
 }
 
@@ -785,12 +827,17 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
     VolumeScale &volume, bool internalCall)
 {
     volume.SetMaxVolumeLevel(GetMaxVolumeLevel(streamType));
-    CHECK_AND_RETURN_RET_LOG(volume.IsVolumeDegreeValid(GetMinVolumeDegree(streamType), MAX_VOLUME_DEGREE),
-        ERR_INVALID_PARAM, "invalid input, volumeDegree:[%{public}d]", volume.VolumeDegree());
+    if (!volume.IsVolumeDegreeValid(GetMinVolumeDegree(streamType), MAX_VOLUME_DEGREE)) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid nearlink volume degree");
+    }
 
     int32_t volumeLevel = volume.VolumeLevel();
     int32_t ret = SleAudioDeviceManager::GetInstance().SetNearlinkDeviceVolume(macAddress, streamType, volume);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetNearlinkDeviceVolumeLevel failed");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "SetNearlinkDeviceVolumeLevel failed");
+    }
     int32_t sVolumeLevel = volumeLevel;
     // Voice call does not support safe volume
     AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -806,9 +853,15 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
     }
     volume.Update({sVolumeLevel, -1, volume.MaxVolumeLevel()});
     ret = SleAudioDeviceManager::GetInstance().SetNearlinkDeviceVolume(macAddress, streamType, volume);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetDeviceAbsVolume failed");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "SetDeviceAbsVolume failed");
+    }
     ret = SetNearlinkDeviceVolumeEx(streamType, sVolumeLevel);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetSystemVolumeLevel failed");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+            "SetSystemVolumeLevel failed");
+    }
 
     bool mute = sVolumeLevel == 0 && (volumeType == STREAM_MUSIC);
 
@@ -820,7 +873,10 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
     audioPolicyManager_.SetAbsVolumeMuteNearlink(mute);
     HILOG_COMM_INFO("[SetNearlinkDeviceVolume]success for macaddress:[%{public}s], volume value:[%{public}d], "
         "streamType [%{public}d]", GetEncryptAddr(macAddress).c_str(), sVolumeLevel, streamType);
-    CHECK_AND_RETURN_RET_LOG(sVolumeLevel == volumeLevel, ERR_UNKNOWN, "safevolume did not deal");
+    if (sVolumeLevel != volumeLevel) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_UNKNOWN, __FUNCTION__,
+            "safevolume did not deal");
+    }
     return SUCCESS;
 }
 
@@ -1113,7 +1169,10 @@ std::string AudioVolumeManager::DoLoopCheck(const std::string &reason)
     if (std::string("Default") == reason) {
         std::shared_ptr<CheckActiveMusicTimeAction> action =
             std::make_shared<CheckActiveMusicTimeAction>(reason);
-        CHECK_AND_RETURN_RET_LOG(action != nullptr, "", "action is nullptr");
+        if (action == nullptr) {
+            return ReturnAudioVolumeFaultDefault<std::string>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR,
+                __FUNCTION__, "", "action is nullptr");
+        }
         AsyncActionHandler::AsyncActionDesc desc;
         desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
         desc.delayTimeMs = MUSIC_ACTIVE_PERIOD_MS;
@@ -1476,8 +1535,10 @@ int32_t AudioVolumeManager::SetDeviceAbsVolumeSupported(const std::string &macAd
         if (audioA2dpDevice_.SetA2dpDeviceAbsVolumeSupport(macAddress, support, volumeScale, currentMute)) {
             break;
         }
-        CHECK_AND_RETURN_RET_LOG(retryCount != maxRetries, ERROR,
-            "failed, can't find device for macAddress:[%{public}s]", GetEncryptAddr(macAddress).c_str());;
+        if (retryCount == maxRetries) {
+            return ReturnAudioVolumeFault(AudioFaultCode::PLAY_DEVICE_NOT_FOUND, ERROR, __FUNCTION__,
+                "can't find a2dp device for abs volume support");
+        }
         usleep(ABS_VOLUME_SUPPORT_RETRY_INTERVAL_IN_MICROSECONDS);
     }
 
@@ -1889,9 +1950,14 @@ void AudioVolumeManager::GetVolumeKeyRegistrationInfo(std::vector<VolumeKeyEvent
 
 int32_t AudioVolumeManager::ForceVolumeKeyControlType(AudioVolumeType volumeType, int32_t duration)
 {
-    CHECK_AND_RETURN_RET_LOG(duration >= CANCEL_FORCE_CONTROL_VOLUME_TYPE, ERR_INVALID_PARAM, "invalid duration");
-    CHECK_AND_RETURN_RET_LOG(forceControlVolumeTypeMonitor_ != nullptr, ERR_UNKNOWN,
-        "forceControlVolumeTypeMonitor_ is nullptr");
+    if (duration < CANCEL_FORCE_CONTROL_VOLUME_TYPE) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid duration");
+    }
+    if (forceControlVolumeTypeMonitor_ == nullptr) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+            "forceControlVolumeTypeMonitor_ is nullptr");
+    }
     std::lock_guard<std::mutex> lock(forceControlVolumeTypeMutex_);
     needForceControlVolumeType_ = (duration == CANCEL_FORCE_CONTROL_VOLUME_TYPE ? false : true);
     forceControlVolumeType_ = (duration == CANCEL_FORCE_CONTROL_VOLUME_TYPE ? STREAM_DEFAULT : volumeType);
@@ -2075,16 +2141,25 @@ int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool 
     AUDIO_INFO_LOG("Set ringer mode to %{public}d. hasUpdatedRingtoneVolume %{public}d",
         ringerMode, hasUpdatedRingtoneVolume);
     std::shared_ptr<AudioCoreService> coreService = AudioCoreService::GetCoreService();
-    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_UNKNOWN, "coreService is nullptr");
+    if (coreService == nullptr) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+            "coreService is nullptr");
+    }
     int32_t ret = coreService->SetRingerMode(ringerMode);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set ringer mode!");
+    if (ret != SUCCESS) {
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Fail to set ringer mode");
+    }
 
     // need to set volume according to ringermode
     bool muteState = (ringerMode == RINGER_MODE_NORMAL) ? false : true;
     if (!hasUpdatedRingtoneVolume) {
         AudioInterrupt audioInterrupt;
         int32_t zoneID = 0;
-        CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERR_UNKNOWN, "interruptService is nullptr");
+        if (interruptService_ == nullptr) {
+            return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+                "interruptService is nullptr");
+        }
         interruptService_->GetSessionInfoInFocus(audioInterrupt, zoneID);
         int32_t previousRingtoneVolume = GetSystemVolumeLevelInterface(STREAM_RING);
         SetStreamMute(STREAM_RING, muteState, audioInterrupt.streamUsage);
@@ -2227,7 +2302,8 @@ int32_t AudioVolumeManager::SetSingleStreamVolume(AudioStreamType streamType, in
             // When isUpdateUi is false, the func is called by others. Need to verify permission.
             if (!isUpdateUi && !PermissionUtil::VerifyGeneralPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION)) {
                 AUDIO_ERR_LOG("ACCESS_NOTIFICATION_POLICY_PERMISSION permission denied for ringtone volume!");
-                return ERR_PERMISSION_DENIED;
+                return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+                    __FUNCTION__, "permission denied for ringtone volume");
             }
             updateRingerMode = true;
         }
@@ -2288,11 +2364,13 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelWithOption(AudioStreamType strea
     bool adjustable = audioPolicyManager_.IsVolumeUnadjustable();
     if (adjustable) {
         AUDIO_ERR_LOG("Unadjustable device, not allow set volume");
-        return ERR_OPERATION_FAILED;
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "device is unadjustable");
     }
     if (streamType == STREAM_NOTIFICATION && audioPolicyManager_.GetRingerMode() != RINGER_MODE_NORMAL) {
         AUDIO_INFO_LOG("Cannot adjust the notification volume because of the SILENT or VIBRATE mode");
-        return ERR_OPERATION_FAILED;
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "notification volume is blocked by current ringer mode");
     }
     bool mute = GetStreamMuteInterface(streamType, zoneId);
 #ifdef FEATURE_MULTIMODALINPUT_INPUT

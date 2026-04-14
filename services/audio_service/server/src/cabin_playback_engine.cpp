@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_common_converter.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_utils.h"
@@ -30,9 +31,30 @@
 #include "audio_service.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_sink_latency_fetcher.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnCabinPlaybackFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "CabinPlayBackEngine");
+}
+
+template<typename T>
+inline T ReturnCabinPlaybackFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "CabinPlayBackEngine");
+}
+}
+
 static constexpr int32_t AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC = 8; // 8S
 static const std::string AV_SINK_NAME = "3DA";
 static const char *PRIMARY_ADAPTER_TYPE = "primary";
@@ -101,8 +123,14 @@ int32_t CabinPlayBackEngine::Start()
     AUDIO_DEBUG_LOG("Enter 3da direct start");
     int32_t ret = SUCCESS;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_HANDLE, "null sink.");
-    CHECK_AND_RETURN_RET_LOG(sink->IsInited(), ERR_NOT_STARTED, "sink Not Inited! Init the sink first.");
+    if (sink == nullptr) {
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "sink is nullptr");
+    }
+    if (!sink->IsInited()) {
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_NOT_STARTED, __FUNCTION__,
+            "sink not inited");
+    }
     fwkSyncTime_ = static_cast<uint64_t>(ClockTime::GetCurNano());
     writeCount_ = 0;
     if (!playbackThread_) {
@@ -258,7 +286,10 @@ void CabinPlayBackEngine::DoRenderFrame(std::vector<char> &audioBufferConverted,
 int32_t CabinPlayBackEngine::AddRenderer(const std::shared_ptr<IRendererStream> &stream)
 {
     AUDIO_INFO_LOG("Enter add 3da direct");
-    CHECK_AND_RETURN_RET_LOG(stream != nullptr, ERR_INVALID_PARAM, "stream is null");
+    if (stream == nullptr) {
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "stream is null");
+    }
     if (!stream_) {
         AudioProcessConfig config = stream->GetAudioProcessConfig();
         int32_t result = InitSink(config.streamInfo);
@@ -331,7 +362,8 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ERR_INVALID_HANDLE;
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "GetRenderSink failed");
     }
     IAudioSinkAttr attr = {};
     attr.adapterName = PRIMARY_ADAPTER_TYPE;
@@ -349,7 +381,8 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     int32_t ret = sink->Init(attr);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("init sink fail, sinkName: %{public}s", sinkName.c_str());
-        return ret;
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "sink init failed");
     }
     RegisterSinkLatencyFetcher(renderId_);
     auto mdmMute = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
@@ -376,7 +409,10 @@ uint64_t CabinPlayBackEngine::GetLatency() noexcept
     }
     uint32_t latency = 0;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET(sink != nullptr, 0);
+    if (sink == nullptr) {
+        return ReturnCabinPlaybackFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_HANDLE,
+            __FUNCTION__, 0, "sink is nullptr");
+    }
     if (sink->GetLatency(latency) == 0) {
         latency_ = latency * AUDIO_US_PER_MS + AUDIO_FRAME_WORK_LATENCY_US;
     } else {
@@ -394,11 +430,16 @@ void CabinPlayBackEngine::RegisterSinkLatencyFetcher(uint32_t renderId)
         latency = DEFAULT_SINK_LATENCY_MS; // preset default latency in ms from hdi provider
         std::shared_ptr<IAudioRenderSink> audioRendererSink =
             HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
-            "audioRendererSink is null, renderId %{public}u", renderId);
+        if (audioRendererSink == nullptr) {
+            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_INVALID_OPERATION,
+                __FUNCTION__, "audioRendererSink is null, renderId " + std::to_string(renderId));
+        }
         int32_t ret = audioRendererSink->GetLatency(latency);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_LATENCY_DEFAULT_VALUE,
-            "GetLatency failed, renderId %{public}u ret %{public}d, use default", renderId, ret);
+        if (ret != SUCCESS) {
+            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_LATENCY_DEFAULT_VALUE,
+                __FUNCTION__, "GetLatency failed, renderId " + std::to_string(renderId) + ", ret " +
+                std::to_string(ret));
+        }
         return SUCCESS;
     });
     auto fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);

@@ -23,6 +23,7 @@
 #include "system_ability.h"
 #include "app_mgr_client.h"
 #include "hisysevent.h"
+#include "audio_fault_code.h"
 #include "audio_server_proxy.h"
 #include "audio_policy_utils.h"
 #include "audio_utils.h"
@@ -36,6 +37,7 @@
 #include "ipc_skeleton.h"
 #include "audio_volume.h"
 #include "audio_bundle_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -92,6 +94,33 @@ static const std::unordered_set<uid_t> skipAddSessionIdUidSet_ = {
 };
 static const std::set<std::string> supportUltraFastBundleSet_ = {
 };
+
+inline int32_t ReturnCorePrivateFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioCoreServicePrivate");
+}
+
+template<typename T>
+inline T ReturnCorePrivateFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioCoreServicePrivate");
+}
+
+inline bool ReturnCorePrivateFaultLegacyBool(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return static_cast<bool>(ReportServerFaultAndReturnLegacy(
+        faultCode, errCode, funcName, extraInfo, "AudioCoreServicePrivate"));
+}
 }
 
 static const std::vector<std::string> SourceNames = {
@@ -276,7 +305,10 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipesAndExecute(streamDescs);
 
     // Update a2dp offload flag here because UpdateActiveRoute() need actual flag.
-    CHECK_AND_RETURN_RET_LOG(audioA2dpOffloadManager_ != nullptr, ERROR, "audioA2dpOffloadManager_ is nullptr");
+    if (audioA2dpOffloadManager_ == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "audioA2dpOffloadManager_ is nullptr");
+    }
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream();
 
     uint32_t audioFlag;
@@ -428,8 +460,14 @@ int32_t AudioCoreService::UpdateModemRoute(std::vector<std::shared_ptr<AudioDevi
     if (!pipeManager_->IsModemCommunicationIdExist()) {
         return SUCCESS;
     }
-    CHECK_AND_RETURN_RET_LOG(descs.size() != 0, ERROR, "Update device route for voice modem communication failed");
-    CHECK_AND_RETURN_RET_LOG(descs.front() != nullptr, ERROR, "Update modem route: desc is nullptr");
+    if (descs.empty()) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERROR, __FUNCTION__,
+            "Update device route for voice modem communication failed");
+    }
+    if (descs.front() == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERROR, __FUNCTION__,
+            "Update modem route: desc is nullptr");
+    }
     if (audioSceneManager_.IsInPhoneCallScene()) {
         audioActiveDevice_.UpdateActiveDeviceRoute(descs.front()->deviceType_, DeviceFlag::OUTPUT_DEVICES_FLAG,
             descs.front()->deviceName_, LOCAL_NETWORK_ID);
@@ -546,7 +584,10 @@ int32_t AudioCoreService::CheckModuleForHearingAid(uint32_t &paIndex)
 {
     std::list<AudioModuleInfo> moduleInfoList;
     bool configRet = pipeManager_->GetModuleListByType(ClassType::TYPE_PRIMARY, moduleInfoList);
-    CHECK_AND_RETURN_RET_LOG(configRet, ERR_OPERATION_FAILED, "HearingAid not exist in config");
+    if (!configRet) {
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "HearingAid not exist in config");
+    }
     for (auto &moduleInfo : moduleInfoList) {
         if (moduleInfo.role != "source") { continue; }
         AUDIO_INFO_LOG("hearingAidCall connects");
@@ -578,8 +619,10 @@ int32_t AudioCoreService::CheckModuleForHearingAid(uint32_t &paIndex)
             hearingAidReloadFlag_ = true;
         } else {
             int32_t ret = ReloadCaptureSoftLink(pipeInfoInput, moduleInfo);
-            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "ReloadCaptureSoftLink failed");
-            CHECK_AND_RETURN_RET_LOG(pipeInfoInput != nullptr, ERROR, "can not find primary pipeInfo");
+            if (ret != SUCCESS) {
+                return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_FAIL, ERROR, __FUNCTION__,
+                    "ReloadCaptureSoftLink failed");
+            }
             paIndex = pipeInfoInput->paIndex_;
         }
     }
@@ -664,14 +707,18 @@ int32_t AudioCoreService::LoadSplitModule(const std::string &splitArgs, const st
         std::string anonymousNetworkId = networkId.empty() ? "" : networkId.substr(0, 2) + "***";
         AUDIO_ERR_LOG("invalid param, splitArgs:'%{public}s', networkId:'%{public}s'",
             splitArgs.c_str(), anonymousNetworkId.c_str());
-        return ERR_INVALID_PARAM;
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "splitArgs or networkId is empty");
     }
     std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId, OUTPUT_DEVICE);
     std::string currentActivePort = REMOTE_CLASS;
     audioPolicyManager_.SuspendAudioDevice(currentActivePort, true);
     AudioIOHandle oldModuleId;
     audioIOHandleMap_.GetModuleIdByKey(moduleName, oldModuleId);
-    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERR_NULL_POINTER, "pipeManager_ is nullptr");
+    if (pipeManager_ == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "pipeManager_ is nullptr");
+    }
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescriptors =
         pipeManager_->GetStreamDescsByIoHandle(oldModuleId);
     audioIOHandleMap_.ClosePortAndEraseIOHandle(moduleName);
@@ -685,6 +732,8 @@ int32_t AudioCoreService::LoadSplitModule(const std::string &splitArgs, const st
     int32_t openRet = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleName, moduleInfo);
     if (openRet != 0) {
         AUDIO_ERR_LOG("open fail, OpenPortAndInsertIOHandle ret: %{public}d", openRet);
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, openRet, __FUNCTION__,
+            "OpenPortAndInsertIOHandle failed");
     }
     AudioIOHandle newModuleId;
     audioIOHandleMap_.GetModuleIdByKey(moduleName, newModuleId);
@@ -697,7 +746,10 @@ int32_t AudioCoreService::LoadSplitModule(const std::string &splitArgs, const st
 
 bool AudioCoreService::IsSameDevice(shared_ptr<AudioDeviceDescriptor> &desc, const AudioDeviceDescriptor &deviceInfo)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_NULL_POINTER, "invalid deviceDesc");
+    if (desc == nullptr) {
+        return ReturnCorePrivateFaultLegacyBool(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERR_NULL_POINTER,
+            __FUNCTION__, "invalid deviceDesc");
+    }
     if (desc->networkId_ == deviceInfo.networkId_ && desc->deviceType_ == deviceInfo.deviceType_ &&
         desc->macAddress_ == deviceInfo.macAddress_ && desc->connectState_ == deviceInfo.connectState_) {
         if (deviceInfo.IsAudioDeviceDescriptor()) {
@@ -723,14 +775,25 @@ bool AudioCoreService::IsSameDevice(shared_ptr<AudioDeviceDescriptor> &desc, con
 int32_t AudioCoreService::FetchDeviceAndRoute(std::string caller, const AudioStreamDeviceChangeReasonExt reason)
 {
     int32_t ret = FetchOutputDeviceAndRoute(caller + "FetchDeviceAndRoute", reason);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fetch output device failed");
-    return FetchInputDeviceAndRoute(caller + "FetchDeviceAndRoute", reason);
+    if (ret != SUCCESS) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ret, __FUNCTION__,
+            "Fetch output device failed");
+    }
+    ret = FetchInputDeviceAndRoute(caller + "FetchDeviceAndRoute", reason);
+    if (ret != SUCCESS) {
+        return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_FAIL, ret, __FUNCTION__,
+            "Fetch input device failed");
+    }
+    return SUCCESS;
 }
 
 int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStreamDescriptor> streamDesc,
     uint32_t &sessionId, uint32_t &audioFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "stream desc is nullptr");
+    }
     UpdatePlaybackStreamFlag(streamDesc, true);
     HILOG_COMM_INFO("[PipeFetchStart] AudioFlag 0x%{public}x for stream %{public}d", streamDesc->audioFlag_, sessionId);
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipeAndExecute(streamDesc);
@@ -890,8 +953,15 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
 
 bool AudioCoreService::IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc)
 {
+    if (desc == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::CAP_SWITCH_INSTANCE_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, false, "streamDesc is nullptr");
+    }
     auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
-    CHECK_AND_RETURN_RET_LOG(sourceStrategyMap != nullptr, false, "sourceStrategyMap is nullptr");
+    if (sourceStrategyMap == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__,
+            false, "sourceStrategyMap is nullptr");
+    }
 
     auto strategyIt = sourceStrategyMap->find(desc->capturerInfo_.sourceType);
     CHECK_AND_RETURN_RET(strategyIt != sourceStrategyMap->end(), false);
@@ -1112,10 +1182,15 @@ void AudioCoreService::MoveStreamSink(std::shared_ptr<AudioStreamDescriptor> str
 
 bool AudioCoreService::IsNewDevicePlaybackSupported(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), false,
-        "invalid streamDesc");
+    if (streamDesc == nullptr || streamDesc->newDeviceDescs_.empty()) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, false, "invalid streamDesc");
+    }
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(newDeviceDesc != nullptr, false, "invalid newDeviceDesc");
+    if (newDeviceDesc == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID,
+            ERR_NULL_POINTER, __FUNCTION__, false, "invalid newDeviceDesc");
+    }
     if (streamDesc->streamInfo_.encoding == ENCODING_EAC3 && newDeviceDesc->deviceType_ != DEVICE_TYPE_HDMI &&
         newDeviceDesc->deviceType_ != DEVICE_TYPE_LINE_DIGITAL && audioPolicyServerHandler_) {
         audioPolicyServerHandler_->SendFormatUnsupportedErrorEvent(ERROR_UNSUPPORTED_FORMAT);
@@ -1236,8 +1311,10 @@ int32_t AudioCoreService::MoveToRemoteOutputDevice(std::vector<SinkInput> sinkIn
     DeviceType deviceType = remoteDeviceDescriptor->deviceType_;
 
     // check: networkid
-    CHECK_AND_RETURN_RET_LOG(networkId != LOCAL_NETWORK_ID, ERR_INVALID_OPERATION,
-        "failed: not a remote device.");
+    if (networkId == LOCAL_NETWORK_ID) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERR_INVALID_OPERATION,
+            __FUNCTION__, "failed: not a remote device.");
+    }
 
     uint32_t sinkId = -1; // invalid sink id, use sink name instead.
     std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId, deviceRole);
@@ -1250,7 +1327,8 @@ int32_t AudioCoreService::MoveToRemoteOutputDevice(std::vector<SinkInput> sinkIn
         AUDIO_ERR_LOG("no such device.");
         if (!isOpenRemoteDevice) {
             AUDIO_INFO_LOG("directly return");
-            return ERR_INVALID_PARAM;
+            return ReturnCorePrivateFault(AudioFaultCode::PLAY_DEVICE_NOT_FOUND, ERR_INVALID_PARAM, __FUNCTION__,
+                "no such remote output device");
         } else {
             return OpenRemoteAudioDevice(networkId, deviceRole, deviceType, remoteDeviceDescriptor);
         }
@@ -1259,7 +1337,10 @@ int32_t AudioCoreService::MoveToRemoteOutputDevice(std::vector<SinkInput> sinkIn
     // start move.
     for (size_t i = 0; i < sinkInputIds.size(); i++) {
         int32_t ret = audioPolicyManager_.MoveSinkInputByIndexOrName(sinkInputIds[i].paStreamId, sinkId, moduleName);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "move [%{public}d] failed", sinkInputIds[i].streamId);
+        if (ret != SUCCESS) {
+            return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "move sink input to remote device failed");
+        }
         audioRouteMap_.AddRouteMapInfo(sinkInputIds[i].uid, moduleName, sinkInputIds[i].pid);
     }
 
@@ -1330,8 +1411,10 @@ void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescripto
 int32_t AudioCoreService::MoveToLocalInputDevice(std::vector<SourceOutput> sourceOutputs,
     std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor, uint32_t routeFlag)
 {
-    CHECK_AND_RETURN_RET_LOG(LOCAL_NETWORK_ID == localDeviceDescriptor->networkId_, ERR_INVALID_OPERATION,
-        "failed: not a local device.");
+    if (LOCAL_NETWORK_ID != localDeviceDescriptor->networkId_) {
+        return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID, ERR_INVALID_OPERATION,
+            __FUNCTION__, "failed: not a local device.");
+    }
 
     uint32_t sourceId = -1; // invalid source id, use source name instead.
     std::string sourceName = AudioPolicyUtils::GetInstance().GetSourcePortName(localDeviceDescriptor->deviceType_,
@@ -1339,8 +1422,10 @@ int32_t AudioCoreService::MoveToLocalInputDevice(std::vector<SourceOutput> sourc
     for (size_t i = 0; i < sourceOutputs.size(); i++) {
         int32_t ret = audioPolicyManager_.MoveSourceOutputByIndexOrName(sourceOutputs[i].paStreamId,
             sourceId, sourceName);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
-            "move [%{public}d] to local failed", sourceOutputs[i].paStreamId);
+        if (ret != SUCCESS) {
+            return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "move source output to local device failed");
+        }
     }
 
     return SUCCESS;
@@ -1356,8 +1441,10 @@ int32_t AudioCoreService::MoveToRemoteInputDevice(std::vector<SourceOutput> sour
     DeviceType deviceType = remoteDeviceDescriptor->deviceType_;
 
     // check: networkid
-    CHECK_AND_RETURN_RET_LOG(networkId != LOCAL_NETWORK_ID, ERR_INVALID_OPERATION,
-        "failed: not a remote device.");
+    if (networkId == LOCAL_NETWORK_ID) {
+        return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID, ERR_INVALID_OPERATION,
+            __FUNCTION__, "failed: not a remote device.");
+    }
 
     uint32_t sourceId = -1; // invalid sink id, use sink name instead.
     std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId, deviceRole);
@@ -1368,7 +1455,8 @@ int32_t AudioCoreService::MoveToRemoteInputDevice(std::vector<SourceOutput> sour
     } else {
         AUDIO_ERR_LOG("no such device.");
         if (!isOpenRemoteDevice) {
-            return ERR_INVALID_PARAM;
+            return ReturnCorePrivateFault(AudioFaultCode::CAP_DEVICE_NOT_FOUND, ERR_INVALID_PARAM, __FUNCTION__,
+                "no such remote input device");
         } else {
             return OpenRemoteAudioDevice(networkId, deviceRole, deviceType, remoteDeviceDescriptor);
         }
@@ -1378,8 +1466,10 @@ int32_t AudioCoreService::MoveToRemoteInputDevice(std::vector<SourceOutput> sour
     for (size_t i = 0; i < sourceOutputs.size(); i++) {
         int32_t ret = audioPolicyManager_.MoveSourceOutputByIndexOrName(sourceOutputs[i].paStreamId,
             sourceId, moduleName);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
-            "move [%{public}d] failed", sourceOutputs[i].paStreamId);
+        if (ret != SUCCESS) {
+            return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "move source output to remote device failed");
+        }
     }
 
     if (deviceType != DeviceType::DEVICE_TYPE_DEFAULT) {
@@ -1488,7 +1578,10 @@ void AudioCoreService::UpdateRingerOrAlarmerDualDeviceOutputRouter(
 
 bool AudioCoreService::IsDupDeviceChange(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, false, "streamDesc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, false, "streamDesc is nullptr");
+    }
 
     if (streamDesc->oldDupDeviceDescs_.size() != streamDesc->newDupDeviceDescs_.size()) {
         return true;
@@ -1645,9 +1738,15 @@ bool AudioCoreService::GetRingerOrAlarmerDualDevices(std::shared_ptr<AudioStream
 
 bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0 &&
-        streamDesc->newDeviceDescs_.size() <= AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT, false,
-        "audio devices not in range for ringer or alarmer.");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, false, "streamDesc is nullptr");
+    }
+    if (streamDesc->newDeviceDescs_.empty() ||
+        streamDesc->newDeviceDescs_.size() > AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID,
+            ERR_INVALID_PARAM, __FUNCTION__, false, "audio devices not in range for ringer or alarmer.");
+    }
     const int32_t sessionId = static_cast<int32_t>(streamDesc->sessionId_);
     const StreamUsage streamUsage = streamDesc->rendererInfo_.streamUsage;
     std::vector<std::pair<InternalDeviceType, DeviceFlag>> activeDevices;
@@ -1703,8 +1802,10 @@ int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInp
     std::shared_ptr<AudioPipeInfo> pipeInfo, std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor)
 {
     // check
-    CHECK_AND_RETURN_RET_LOG(LOCAL_NETWORK_ID == localDeviceDescriptor->networkId_,
-        ERR_INVALID_OPERATION, "failed: not a local device.");
+    if (LOCAL_NETWORK_ID != localDeviceDescriptor->networkId_) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERR_INVALID_OPERATION,
+            __FUNCTION__, "failed: not a local device.");
+    }
 
     // start move.
     uint32_t sinkId = -1; // invalid sink id, use sink name instead.
@@ -1717,8 +1818,10 @@ int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInp
             audioPolicyManager_.SuspendAudioDevice(activePort, false);
         }
         int32_t ret = audioPolicyManager_.MoveSinkInputByIndexOrName(sinkInputIds[i].paStreamId, sinkId, sinkName);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
-            "move [%{public}d] to local failed", sinkInputIds[i].streamId);
+        if (ret != SUCCESS) {
+            return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "move sink input to local device failed");
+        }
         sessionIdForLog.push_back(sinkInputIds[i].streamId);
         audioRouteMap_.AddRouteMapInfo(sinkInputIds[i].uid, LOCAL_NETWORK_ID, sinkInputIds[i].pid);
     }
@@ -1835,11 +1938,21 @@ void AudioCoreService::TriggerRecreateCapturerStreamCallback(shared_ptr<AudioStr
 uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex)
 {
     uint32_t id = OPEN_PORT_FAILURE;
-    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr && pipeInfo->streamDescriptors_.size() > 0 &&
-        pipeInfo->streamDescriptors_.front() != nullptr, OPEN_PORT_FAILURE, "pipeInfo is invalid");
+    uint32_t pipeFaultCode = AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL;
+    uint32_t deviceFaultCode = AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID;
+    if (pipeInfo != nullptr && pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
+        pipeFaultCode = AudioFaultCode::CAP_SWITCH_INSTANCE_NULL;
+        deviceFaultCode = AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID;
+    }
+    if (pipeInfo == nullptr || pipeInfo->streamDescriptors_.empty() || pipeInfo->streamDescriptors_.front() == nullptr) {
+        return ReturnCorePrivateFaultDefault<uint32_t>(pipeFaultCode, ERROR, __FUNCTION__, OPEN_PORT_FAILURE,
+            "pipeInfo is invalid");
+    }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeInfo->streamDescriptors_[0];
-    CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0 &&
-        streamDesc->newDeviceDescs_[0] != nullptr, OPEN_PORT_FAILURE, "invalid streamDesc");
+    if (streamDesc->newDeviceDescs_.empty() || streamDesc->newDeviceDescs_[0] == nullptr) {
+        return ReturnCorePrivateFaultDefault<uint32_t>(deviceFaultCode, ERROR, __FUNCTION__, OPEN_PORT_FAILURE,
+            "invalid streamDesc");
+    }
     if (streamDesc->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
         AUDIO_INFO_LOG("[PipeExecInfo] hwdecoding type do not need open pipe");
         id = streamDesc->sessionId_;
@@ -1853,7 +1966,10 @@ uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInf
             audioActiveDevice_.SetActiveBtInDeviceMac(desc->macAddress_);
             bool ret = audioActiveDevice_.GetActiveA2dpDeviceStreamInfo(DEVICE_TYPE_BLUETOOTH_A2DP_IN,
                 streamDesc->streamInfo_);
-            CHECK_AND_RETURN_RET_LOG(ret, OPEN_PORT_FAILURE, "invalid streamDesc");
+            if (!ret) {
+                return ReturnCorePrivateFaultDefault<uint32_t>(AudioFaultCode::CAP_SWITCH_FAIL, ERROR, __FUNCTION__,
+                    OPEN_PORT_FAILURE, "GetActiveA2dpDeviceStreamInfo failed");
+            }
             SourceType sourceType = streamDesc->capturerInfo_.sourceType;
             audioA2dpDevice_.GetA2dpModuleInfo(pipeInfo->moduleInfo_, streamDesc->streamInfo_);
         }
@@ -1878,7 +1994,10 @@ uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInf
 
 int32_t AudioCoreService::GetRealUid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, -1, "Stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFaultDefault<int32_t>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_NULL_POINTER,
+            __FUNCTION__, -1, "Stream desc is nullptr");
+    }
     if (streamDesc->callerUid_ == MEDIA_SERVICE_UID) {
         return streamDesc->appInfo_.appUid;
     }
@@ -1887,7 +2006,10 @@ int32_t AudioCoreService::GetRealUid(std::shared_ptr<AudioStreamDescriptor> stre
 
 int32_t AudioCoreService::GetRealPid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, -1, "Stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFaultDefault<int32_t>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_NULL_POINTER,
+            __FUNCTION__, -1, "Stream desc is nullptr");
+    }
     if (streamDesc->callerUid_ == MEDIA_SERVICE_UID) {
         return streamDesc->appInfo_.appPid;
     }
@@ -2052,13 +2174,19 @@ bool AudioCoreService::IsOffloadAllowedForUid(uint32_t uid) const
 int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
     const StreamUsage streamUsage, bool isRunning, bool skipForce)
 {
-    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetHasEarpiece(), ERR_NOT_SUPPORTED, "the device has no earpiece");
-    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetStreamDescById(sessionID) != nullptr, ERR_NOT_SUPPORTED,
-        "sessionId is not exist");
+    if (!pipeManager_->GetHasEarpiece()) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_DEVICE_NO_OUTPUT, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "the device has no earpiece");
+    }
+    if (pipeManager_->GetStreamDescById(sessionID) == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "sessionId is not exist");
+    }
 
     if (!audioSessionService_.IsStreamAllowedToSetDevice(sessionID)) {
         AUDIO_ERR_LOG("current stream is contained in a session which had set default output device");
-        return ERR_NOT_SUPPORTED;
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "stream is contained in a session that already set default output device");
     }
 
     AUDIO_INFO_LOG("[ADeviceEvent] device %{public}d for %{public}s stream %{public}u", deviceType,
@@ -2079,18 +2207,32 @@ int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, co
     }
     int32_t ret = audioDeviceManager_.SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
     if (ret == NEED_TO_FETCH || forceFetch) {
-        FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
+        ret = FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
             AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);
+        if (ret != SUCCESS) {
+            return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_ROUTE_FAIL, ret, __FUNCTION__,
+                "FetchOutputDeviceAndRoute failed after SetDefaultOutputDevice");
+        }
         return SUCCESS;
     }
-    return ret;
+    if (ret != SUCCESS) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ret, __FUNCTION__,
+            "SetDefaultOutputDevice failed");
+    }
+    return SUCCESS;
 }
 
 int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStreamDeviceChangeReasonExt reason)
 {
     vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
         audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1, "HandleFetchOutputWhenNoRunningStream");
-    CHECK_AND_RETURN_RET_LOG(!descs.empty(), ERROR, "descs is empty");
+    if (descs.empty()) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_DEVICE_NO_OUTPUT, ERROR, __FUNCTION__, "descs is empty");
+    }
+    if (descs.front() == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERR_NULL_POINTER,
+            __FUNCTION__, "descs.front is nullptr");
+    }
     AudioDeviceDescriptor tmpOutputDeviceDesc = audioActiveDevice_.GetCurrentOutputDevice();
     if (descs.front()->deviceType_ == DEVICE_TYPE_NONE || IsSameDevice(descs.front(), tmpOutputDeviceDesc)) {
         AUDIO_DEBUG_LOG("output device is not change");
@@ -2104,7 +2246,11 @@ int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStream
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->newDeviceDescs_ = descs;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
-    ActivateOutputDevice(streamDesc, reason);
+    int32_t ret = ActivateOutputDevice(streamDesc, reason);
+    if (ret != SUCCESS && ret != REFETCH_DEVICE) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ret, __FUNCTION__,
+            "ActivateOutputDevice failed when no running output stream");
+    }
 
     if (audioSceneManager_.GetAudioScene(true) != AUDIO_SCENE_DEFAULT) {
         audioActiveDevice_.UpdateActiveDeviceRoute(descs.front()->deviceType_, DeviceFlag::OUTPUT_DEVICES_FLAG,
@@ -2123,7 +2269,9 @@ int32_t AudioCoreService::HandleFetchInputWhenNoRunningStream()
     } else {
         desc = audioRouterCenter_.FetchInputDevice(SOURCE_TYPE_MIC, -1);
     }
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERROR, "desc is nullptr");
+    if (desc == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::CAP_DEVICE_NO_INPUT, ERROR, __FUNCTION__, "desc is nullptr");
+    }
 
     if (desc->deviceType_ == DEVICE_TYPE_NONE || IsSameDevice(desc, tempDesc)) {
         AUDIO_DEBUG_LOG("input device is not change");
@@ -2330,13 +2478,24 @@ int32_t AudioCoreService::ReleaseOffloadPipe(AudioIOHandle id, uint32_t paIndex,
     std::unique_lock<std::mutex> lock(offloadCloseMutex_);
     // Try to wait 10 seconds before unloading the module, because the audio driver takes some time to process
     // the shutdown process..
-    CHECK_AND_RETURN_RET_LOG(type < OFFLOAD_TYPE_NUM, ERR_INVALID_PARAM, "invalid type");
+    if (type >= OFFLOAD_TYPE_NUM) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid type");
+    }
     offloadCloseCondition_[type].wait_for(lock, std::chrono::seconds(WAIT_OFFLOAD_CLOSE_TIME_SEC), [this, type] () {
         return isOffloadOpened_[type].load();
     });
 
-    CHECK_AND_RETURN_RET_LOG(GetEventEntry(), ERR_INVALID_PARAM, "GetEventEntry() return nullptr");
-    return GetEventEntry()->ReleaseOffloadPipe(id, paIndex, type);
+    if (!GetEventEntry()) {
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "GetEventEntry() return nullptr");
+    }
+    int32_t ret = GetEventEntry()->ReleaseOffloadPipe(id, paIndex, type);
+    if (ret != SUCCESS) {
+        return ReturnCorePrivateFault(AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, ret, __FUNCTION__,
+            "ReleaseOffloadPipe failed");
+    }
+    return SUCCESS;
 }
 
 void AudioCoreService::PrepareMoveAttrs(std::shared_ptr<AudioStreamDescriptor> &streamDesc, DeviceType &oldDeviceType,
@@ -2630,7 +2789,10 @@ void AudioCoreService::MuteSinkPortLogic(const std::string &oldSinkName, const s
 int32_t AudioCoreService::ActivateOutputDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "Stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "Stream desc is nullptr");
+    }
 
     auto result = AudioDeviceFactory::GetInstance().ActivateDevice(streamDesc, reason);
     if (result == REFETCH_DEVICE) {
@@ -2643,8 +2805,10 @@ int32_t AudioCoreService::ActivateOutputDevice(std::shared_ptr<AudioStreamDescri
 int32_t AudioCoreService::ActivateInputDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() > 0 &&
-        streamDesc->newDeviceDescs_[0] != nullptr, ERR_INVALID_PARAM, "Invalid stream desc");
+    if (streamDesc == nullptr || streamDesc->newDeviceDescs_.empty() || streamDesc->newDeviceDescs_[0] == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID, ERR_INVALID_PARAM,
+            __FUNCTION__, "Invalid stream desc");
+    }
 
     auto result = AudioDeviceFactory::GetInstance().ActivateDevice(streamDesc, reason);
     if (result == REFETCH_DEVICE) {
@@ -2801,7 +2965,10 @@ bool AudioCoreService::IsFastAllowed(std::string &bundleName)
 
 int32_t AudioCoreService::ForceRemoveSleStreamType(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "Stream desc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR, __FUNCTION__,
+            "Stream desc is nullptr");
+    }
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, true);
     return SUCCESS;
 }
@@ -2896,7 +3063,14 @@ static void GetHdiInfo(uint8_t &hdiSourceType, std::string &hdiSourceAlg)
 bool AudioCoreService::WriteCapturerConcurrentMsg(std::shared_ptr<AudioStreamDescriptor> streamDesc,
     const std::unique_ptr<ConcurrentCaptureDfxResult> &result)
 {
-    CHECK_AND_RETURN_RET_LOG(result != nullptr, false, "result is null");
+    if (result == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::CAP_CALLBACK_INVALID_PARAM, ERR_NULL_POINTER,
+            __FUNCTION__, false, "result is null");
+    }
+    if (streamDesc == nullptr || streamDesc->newDeviceDescs_.empty() || streamDesc->newDeviceDescs_[0] == nullptr) {
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID,
+            ERR_NULL_POINTER, __FUNCTION__, false, "streamDesc is invalid");
+    }
     std::vector<std::string> existingAppName{};
     std::vector<uint8_t> existingAppState{};
     std::vector<uint8_t> existingSourceType{};
@@ -3004,13 +3178,22 @@ int32_t AudioCoreService::PlayBackToInjection(uint32_t sessionId)
 int32_t AudioCoreService::InjectionToPlayBack(uint32_t sessionId)
 {
     int32_t ret = ERROR;
-    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is null");
+    if (pipeManager_ == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "pipeManager_ is null");
+    }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "get streamDesc failed");
+    if (streamDesc == nullptr) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR, __FUNCTION__,
+            "get streamDesc failed");
+    }
     streamDesc->rendererTarget_ = NORMAL_PLAYBACK;
     ret = AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnForcedDeviceSelected",
         AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "move stream out failed");
+    if (ret != SUCCESS) {
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+            "move stream out failed");
+    }
     audioInjectorPolicy_.SetInjectStreamsMuteForPlayback(sessionId);
     audioInjectorPolicy_.RemoveStreamDescriptor(sessionId);
     return SUCCESS;

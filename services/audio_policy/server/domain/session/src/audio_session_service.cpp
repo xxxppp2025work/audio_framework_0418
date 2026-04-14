@@ -17,6 +17,7 @@
 
 #include "audio_session_service.h"
 
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_policy_log.h"
 #include "audio_utils.h"
@@ -28,6 +29,26 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnAudioSessionFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioSessionService");
+}
+
+template<typename T>
+inline T ReturnAudioSessionFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioSessionService");
+}
+}
 
 static constexpr time_t AUDIO_SESSION_TIME_OUT_DURATION_S = 60; // Audio session timeout duration : 60 seconds
 static constexpr time_t AUDIO_SESSION_SCENE_TIME_OUT_DURATION_S = 10; // Audio sessionV2 timeout duration : 10 seconds
@@ -83,8 +104,8 @@ int32_t AudioSessionService::ActivateAudioSession(const int32_t callerPid, const
 
     auto audioSession = CreateAudioSession(callerPid, strategy);
     if (audioSession == nullptr) {
-        AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Create audio session fail");
     }
 
     if (audioSession->IsSceneParameterSet()) {
@@ -122,8 +143,8 @@ int32_t AudioSessionService::DeactivateAudioSessionInternal(const int32_t caller
     auto session = sessionMap_.find(callerPid);
     if (session == sessionMap_.end()) {
         // The audio session of the callerPid is not existed or has been released.
-        AUDIO_ERR_LOG("The audio seesion of pid %{public}d is not found!", callerPid);
-        return ERR_ILLEGAL_STATE;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "The audio session is not found");
     }
 
     session->second->Deactivate();
@@ -155,8 +176,8 @@ int32_t AudioSessionService::SetSessionTimeOutCallback(
     AUDIO_INFO_LOG("SetSessionTimeOutCallback is nullptr!");
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     if (timeOutCallback == nullptr) {
-        AUDIO_ERR_LOG("timeOutCallback is nullptr!");
-        return AUDIO_INVALID_PARAM;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, AUDIO_INVALID_PARAM, __FUNCTION__,
+            "timeOutCallback is nullptr");
     }
     timeOutCallback_ = timeOutCallback;
     return SUCCESS;
@@ -188,7 +209,10 @@ std::shared_ptr<AudioSession> AudioSessionService::CreateAudioSession(
         AUDIO_INFO_LOG("The audio seesion of pid %{public}d has already been created", callerPid);
     } else {
         audioSession = std::make_shared<AudioSession>(callerPid, strategy, *this);
-        CHECK_AND_RETURN_RET_LOG(audioSession != nullptr, audioSession, "Create AudioSession fail");
+        if (audioSession == nullptr) {
+            return ReturnAudioSessionFaultDefault<std::shared_ptr<AudioSession>>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+                ERROR, __FUNCTION__, nullptr, "Create AudioSession fail");
+        }
         sessionMap_[callerPid] = audioSession;
     }
 
@@ -200,8 +224,8 @@ int32_t AudioSessionService::SetAudioSessionScene(int32_t callerPid, AudioSessio
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Create audio session fail");
     }
 
     return audioSession->SetAudioSessionScene(scene);
@@ -486,8 +510,8 @@ int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerP
 
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Create audio session fail");
     }
 
     return audioSession->SetSessionDefaultOutputDevice(deviceType, forceFetch);
@@ -566,12 +590,13 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto session = sessionMap_.find(callerPid);
     if ((session == sessionMap_.end()) || (session->second == nullptr)) {
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "audio session is not found");
     }
 
     if (deviceChangedEvent.devices.size() == 0) {
-        AUDIO_ERR_LOG("Device info is empty, pid: %{public}d!", callerPid);
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Device info is empty");
     }
 
     CHECK_AND_RETURN_RET((session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
@@ -641,16 +666,21 @@ int32_t AudioSessionService::EnableMuteSuggestionWhenMixWithOthers(int32_t calle
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
 
     auto session = sessionMap_.find(callerPid);
-    CHECK_AND_RETURN_RET_LOG(session != sessionMap_.end() && session->second != nullptr, ERROR_ILLEGAL_STATE,
-        "The audio session of pid %{public}d has not been created", callerPid);
+    if (session == sessionMap_.end() || session->second == nullptr) {
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "The audio session has not been created");
+    }
 
     std::shared_ptr<AudioSession> audioSession = session->second;
-    CHECK_AND_RETURN_RET_LOG(audioSession->IsSceneParameterSet(), ERROR_ILLEGAL_STATE,
-        "The audio session of pid %{public}d not set audio session scene", callerPid);
+    if (!audioSession->IsSceneParameterSet()) {
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "The audio session did not set audio session scene");
+    }
 
-    CHECK_AND_RETURN_RET_LOG(!audioSession->IsActivated(), ERROR_ILLEGAL_STATE,
-        "The audio session of pid %{public}d mute suggestion must be set before activating the audio session",
-        callerPid);
+    if (audioSession->IsActivated()) {
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "mute suggestion must be set before activating the audio session");
+    }
 
     audioSession->EnableMuteSuggestionWhenMixWithOthers(enable);
     return SUCCESS;
@@ -687,8 +717,10 @@ int32_t AudioSessionService::SetAudioSessionCapturerMuteHint(int32_t callerPid, 
         }
         runningCapturerStreamIds.emplace_back(static_cast<uint32_t>(capturerInfo->sessionId));
     }
-    CHECK_AND_RETURN_RET_LOG(!runningCapturerStreamIds.empty(), ERROR_ILLEGAL_STATE,
-        "no running capturer stream for pid %{public}d", callerPid);
+    if (runningCapturerStreamIds.empty()) {
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "no running capturer stream");
+    }
 
     bool hasAppConfigured = false;
     for (auto streamId : runningCapturerStreamIds) {
@@ -712,8 +744,8 @@ int32_t AudioSessionService::SetAudioSessionBehavior(const int32_t callerPid, co
     // check session is active
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
-        return ERROR;
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Create audio session fail");
     }
 
     return audioSession->SetAudioSessionBehavior(behavior);

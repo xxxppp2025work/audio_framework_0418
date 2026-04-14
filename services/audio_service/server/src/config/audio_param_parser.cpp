@@ -18,13 +18,25 @@
 
 #include "audio_service_log.h"
 #include "config/audio_param_parser.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
+#include "server_fault_reporter.h"
 #ifdef USE_CONFIG_POLICY
 #include "config_policy_utils.h"
 #endif
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnAudioParamParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioParamParser");
+}
+} // namespace
+
 AudioParamParser::AudioParamParser()
 {
     AUDIO_DEBUG_LOG("audio extra parameters constructor");
@@ -46,7 +58,8 @@ bool AudioParamParser::LoadConfiguration(
     CfgFiles *cfgFiles = GetCfgFiles(CONFIG_FILE);
     if (cfgFiles == nullptr) {
         AUDIO_ERR_LOG("Not found audio_param_config.xml");
-        return false;
+        return ReturnAudioParamParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "audio_param_config.xml not found");
     }
 
     for (int32_t i = MAX_CFG_POLICY_DIRS_CNT - 1; i >= 0; i--) {
@@ -62,12 +75,14 @@ bool AudioParamParser::LoadConfiguration(
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Load Config Failed");
         curNode = nullptr;
-        return false;
+        return ReturnAudioParamParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Load audio param config failed");
     }
 
     if (!ParseInternal(curNode->GetCopyNode(), audioParameterKeys)) {
         curNode = nullptr;
-        return false;
+        return ReturnAudioParamParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "ParseInternal failed");
     }
 
     curNode = nullptr;
@@ -79,7 +94,8 @@ bool AudioParamParser::ParseInternal(std::shared_ptr<AudioXmlNode> curNode,
 {
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("parse node is null");
-        return false;
+        return ReturnAudioParamParserFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "parse node is null");
     }
 
     for (; curNode->IsNodeValid(); curNode->MoveToNext()) {

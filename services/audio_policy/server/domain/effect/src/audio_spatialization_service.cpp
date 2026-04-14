@@ -21,11 +21,13 @@
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
 
+#include "audio_fault_code.h"
 #include "audio_spatialization_state_change_listener.h"
 #include "audio_spatialization_state_change_callback.h"
 #include "audio_policy_service.h"
 #include "audio_setting_provider.h"
 #include "istandard_audio_service.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -43,6 +45,27 @@ static const std::string SPATIALIZATION_SCENE_SETTINGKEY = "spatialization_scene
 static const std::string PRE_SETTING_SPATIAL_ADDRESS = "pre_setting_spatial_address";
 static sptr<IStandardAudioService> g_adProxy = nullptr;
 mutex g_adSpatializationProxyMutex;
+
+namespace {
+inline int32_t ReturnSpatializationFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo,
+        "AudioSpatializationService");
+}
+
+template<typename T>
+inline T ReturnSpatializationFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioSpatializationService");
+}
+}
 
 enum SpatializationStateOffset {
     SPATIALIZATION_OFFSET,
@@ -108,16 +131,25 @@ const sptr<IStandardAudioService> AudioSpatializationService::GetAudioServerProx
 
     if (g_adProxy == nullptr) {
         auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr,
-            "[Spatialization Service] Get samgr failed.");
+        if (samgr == nullptr) {
+            return ReturnSpatializationFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+                "Get samgr failed");
+        }
 
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
-        CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr,
-            "[Spatialization Service] audio service remote object is NULL.");
+        if (object == nullptr) {
+            return ReturnSpatializationFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+                "audio service remote object is NULL");
+        }
 
         g_adProxy = iface_cast<IStandardAudioService>(object);
-        CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
-            "[Spatialization Service] init g_adProxy is NULL.");
+        if (g_adProxy == nullptr) {
+            return ReturnSpatializationFaultDefault<sptr<IStandardAudioService>>(
+                AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+                "init g_adProxy is NULL");
+        }
     }
     const sptr<IStandardAudioService> gsp = g_adProxy;
     return gsp;
@@ -164,7 +196,8 @@ int32_t AudioSpatializationService::SetSpatializationEnabled(const bool enable)
     spatializationStateFlag_.spatializationEnabled = enable;
     HandleSpatializationEnabledChange(enable);
     if (UpdateSpatializationStateReal(false) != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
     }
     WriteSpatializationStateToDb(WRITE_SPATIALIZATION_STATE);
     return SPATIALIZATION_SERVICE_OK;
@@ -190,7 +223,8 @@ int32_t AudioSpatializationService::SetSpatializationEnabled(
     std::string deviceSpatialInfo = EncapsulateDeviceInfo(address);
     UpdateDeviceSpatialMapInfo(address, deviceSpatialInfo);
     if (UpdateSpatializationStateReal(false) != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
     }
     if (address == currentDeviceAddress_) {
         HandleDeviceConfigChanged(selectedAudioDevice);
@@ -231,7 +265,8 @@ int32_t AudioSpatializationService::SetHeadTrackingEnabled(const bool enable)
     spatializationStateFlag_.headTrackingEnabled = enable;
     HandleHeadTrackingEnabledChange(enable);
     if (UpdateSpatializationStateReal(false) != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
     }
     WriteSpatializationStateToDb(WRITE_SPATIALIZATION_STATE);
     return SPATIALIZATION_SERVICE_OK;
@@ -254,7 +289,8 @@ int32_t AudioSpatializationService::SetHeadTrackingEnabled(
     std::string deviceSpatialInfo = EncapsulateDeviceInfo(address);
     UpdateDeviceSpatialMapInfo(address, deviceSpatialInfo);
     if (UpdateSpatializationStateReal(false) != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
     }
     WriteSpatializationStateToDb(WRITE_ALLDEVICESPATIAL_INFO);
     return SPATIALIZATION_SERVICE_OK;
@@ -292,7 +328,10 @@ int32_t AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled(
     std::string deviceSpatialInfo = EncapsulateDeviceInfo(address);
     UpdateDeviceSpatialMapInfo(address, deviceSpatialInfo);
     int32_t ret = UpdateSpatializationStateReal(false);
-    CHECK_AND_RETURN_RET(ret == 0, ERROR);
+    if (ret != 0) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
+    }
     WriteSpatializationStateToDb(WRITE_ALLDEVICESPATIAL_INFO);
     return SPATIALIZATION_SERVICE_OK;
 }
@@ -471,7 +510,8 @@ int32_t AudioSpatializationService::UpdateSpatialDeviceState(const AudioSpatialD
     std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
     UpdateSpatialStateToNewDevice(audioSpatialDeviceState);
     if (UpdateSpatializationStateReal(false) != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationStateReal failed");
     }
     return SPATIALIZATION_SERVICE_OK;
 }
@@ -480,16 +520,23 @@ int32_t AudioSpatializationService::RegisterSpatializationStateEventListener(con
     const StreamUsage streamUsage, const sptr<IRemoteObject> &object)
 {
     std::lock_guard<std::mutex> lock(spatializationStateChangeListnerMutex_);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
-        "set spatialization state event listener object is nullptr");
+    if (object == nullptr) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "set spatialization state event listener object is nullptr");
+    }
     sptr<IStandardSpatializationStateChangeListener> listener =
         iface_cast<IStandardSpatializationStateChangeListener>(object);
-    CHECK_AND_RETURN_RET_LOG(listener != nullptr, ERR_INVALID_PARAM, "spatialization state obj cast failed");
+    if (listener == nullptr) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "spatialization state obj cast failed");
+    }
 
     std::shared_ptr<AudioSpatializationStateChangeCallback> callback =
         std::make_shared<AudioSpatializationStateChangeListenerCallback>(listener);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
-        "failed to create spatialization state cb obj");
+    if (callback == nullptr) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "failed to create spatialization state cb obj");
+    }
 
     spatializationStateCBMap_[sessionID] = std::make_pair(callback, streamUsage);
     return SUCCESS;
@@ -553,7 +600,10 @@ int32_t AudioSpatializationService::SetSpatializationSceneType(
     AUDIO_INFO_LOG("spatialization scene type is set to be %{public}d", spatializationSceneType);
     spatializationSceneType_ = spatializationSceneType;
     int32_t ret = UpdateSpatializationSceneType();
-    CHECK_AND_RETURN_RET_LOG(ret == SPATIALIZATION_SERVICE_OK, ret, "set spatialization scene type failed");
+    if (ret != SPATIALIZATION_SERVICE_OK) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "set spatialization scene type failed");
+    }
     WriteSpatializationStateToDb(WRITE_SPATIALIZATION_SCENE);
     return SPATIALIZATION_SERVICE_OK;
 }
@@ -622,7 +672,8 @@ int32_t AudioSpatializationService::UpdateSpatializationStateReal(bool outputDev
     headTrackingEnabledReal_ = headTrackingEnabled;
     adaptiveSpatialRenderingEnabledReal_ = adaptiveSpatialRenderingEnabled;
     if (UpdateSpatializationState() != 0) {
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "UpdateSpatializationState failed");
     }
     HandleSpatializationStateChange(outputDeviceChange);
     UpdateHeadTrackingDeviceState(outputDeviceChange, preDeviceAddress);
@@ -644,13 +695,16 @@ int32_t AudioSpatializationService::UpdateSpatializationSceneType()
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     if (gsp == nullptr) {
-        AUDIO_ERR_LOG("Service proxy unavailable: g_adProxy null");
-        return -1;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, -1, __FUNCTION__,
+            "Service proxy unavailable: g_adProxy null");
     }
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     int32_t ret = gsp->SetSpatializationSceneType(spatializationSceneType_);
     IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == SPATIALIZATION_SERVICE_OK, ret, "set spatialization scene type failed");
+    if (ret != SPATIALIZATION_SERVICE_OK) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "set spatialization scene type failed");
+    }
     return SPATIALIZATION_SERVICE_OK;
 }
 
@@ -742,10 +796,14 @@ int32_t AudioSpatializationService::InitOldSpatialInfo()
     std::string deviceSpatialInfo;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = settingProvider.GetStringValue(SPATIALIZATION_STATE_SETTINGKEY + "_device1", deviceSpatialInfo);
-    CHECK_AND_RETURN_RET_LOG(ret != ERR_NO_INIT, ERROR, "database not initialized");
+    if (ret == ERR_NO_INIT) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "database not initialized");
+    }
     if (ret != SUCCESS || deviceSpatialInfo == "nulldata") {
         AUDIO_WARNING_LOG("Failed to read spatialization_state_device1 from setting db! Err: %{public}d", ret);
-        return ERROR;
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "Failed to read spatialization_state_device1 from setting db");
     } else {
         UpdateDeviceSpatialInfo(deviceSpatialInfo);
         settingProvider.PutStringValue(SPATIALIZATION_STATE_SETTINGKEY + "_device1", "nulldata");
@@ -771,9 +829,14 @@ int32_t AudioSpatializationService::InitNewSpatialInfo()
     std::string allDeviceSpatialInfo;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = settingProvider.GetStringValue(SPATIALIZATION_STATE_SETTINGKEY + "_device", allDeviceSpatialInfo);
-    CHECK_AND_RETURN_RET_LOG(ret != ERR_NO_INIT, ERROR, "database not initialized");
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Failed to read spatialization_state_device from setting db!"
-        "Err: %{public}d", ret);
+    if (ret == ERR_NO_INIT) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "database not initialized");
+    }
+    if (ret != SUCCESS) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "Failed to read spatialization_state_device from setting db");
+    }
     size_t start = 0;
     bool exitLoop = false;
     while (!exitLoop) {
@@ -797,7 +860,10 @@ int32_t AudioSpatializationService::InitSpatializationScene()
     int32_t sceneType = 0;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = settingProvider.GetIntValue(SPATIALIZATION_SCENE_SETTINGKEY, sceneType);
-    CHECK_AND_RETURN_RET_LOG(ret != ERR_NO_INIT, ERROR, "database not initialized");
+    if (ret == ERR_NO_INIT) {
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "database not initialized");
+    }
     if (ret != SUCCESS || sceneType < SPATIALIZATION_SCENE_TYPE_DEFAULT ||
             sceneType > SPATIALIZATION_SCENE_TYPE_MAX) {
         AUDIO_WARNING_LOG("Failed to read spatialization_scene from setting db! Err: %{public}d", ret);

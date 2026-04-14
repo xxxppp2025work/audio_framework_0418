@@ -17,14 +17,26 @@
 
 #include "window_utils.h"
 
+#include "audio_fault_code.h"
 #include "audio_policy_log.h"
 #include "audio_errors.h"
 #include "session_manager_lite.h"
 #include "window_manager_lite.h"
 #include "audio_background_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnWindowUtilsFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "WindowUtils");
+}
+} // namespace
+
 const uint64_t VIRTUAL_DISPLAY_ID = 1000;
 
 static int32_t CheckVirtualDisplay(const int32_t pid, bool &isVirtualDisplay)
@@ -33,7 +45,8 @@ static int32_t CheckVirtualDisplay(const int32_t pid, bool &isVirtualDisplay)
     Rosen::WMError ret = Rosen::WindowManagerLite::GetInstance().GetVisibilityWindowInfo(infos);
     if (ret != Rosen::WMError::WM_OK) {
         AUDIO_ERR_LOG("GetVisibilityWindowInfo failed, ret: %{public}d.", ret);
-        return ERROR;
+        return ReturnWindowUtilsFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "GetVisibilityWindowInfo failed, ret: " + std::to_string(ret));
     }
     std::vector<uint64_t> windowIds;
     uint64_t windowId = 0;
@@ -48,7 +61,8 @@ static int32_t CheckVirtualDisplay(const int32_t pid, bool &isVirtualDisplay)
     auto res = Rosen::WindowManagerLite::GetInstance().GetDisplayIdByWindowId(windowIds, windowDisplayIdMap);
     if (res != Rosen::WMError::WM_OK) {
         AUDIO_ERR_LOG("GetDisplayIdByWindowId failed, ret: %{public}d", res);
-        return ERROR;
+        return ReturnWindowUtilsFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "GetDisplayIdByWindowId failed, ret: " + std::to_string(res));
     }
     uint64_t displayId = 0;
     for (auto& window : windowDisplayIdMap) {

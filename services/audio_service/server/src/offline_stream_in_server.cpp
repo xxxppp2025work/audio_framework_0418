@@ -17,9 +17,11 @@
 #endif
 
 #include "offline_stream_in_server.h"
+#include "audio_fault_code.h"
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -27,12 +29,33 @@ namespace {
 static const std::string OFFLINE_SERVER_BUFFER_IN = "offline_server_buffer_in";
 static const std::string OFFLINE_SERVER_BUFFER_OUT = "offline_server_buffer_out";
 static constexpr int32_t MAXIMUM_BUFFER_SIZE = 1000000; // 1,000,000
+
+inline int32_t ReturnOfflineStreamFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "OfflineStreamInServer");
+}
+
+template<typename T>
+inline T ReturnOfflineStreamFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "OfflineStreamInServer");
+}
 }
 // static method
 sptr<OfflineStreamInServer> OfflineStreamInServer::GetOfflineStream(int32_t &errCode)
 {
     sptr<OfflineStreamInServer> streamInServer = sptr<OfflineStreamInServer>::MakeSptr();
-    CHECK_AND_RETURN_RET_LOG(streamInServer, nullptr, "Create OfflineStream failed, errCode: %{public}d", errCode);
+    if (!streamInServer) {
+        return ReturnOfflineStreamFaultDefault<sptr<OfflineStreamInServer>>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+            errCode, __FUNCTION__, nullptr, "Create OfflineStream failed");
+    }
     return streamInServer;
 }
 
@@ -53,17 +76,29 @@ int32_t OfflineStreamInServer::CreateOfflineEffectChain(const std::string &chain
 int32_t OfflineStreamInServer::ConfigureOfflineEffectChain(const AudioStreamInfo &inInfo,
     const AudioStreamInfo &outInfo)
 {
-    CHECK_AND_RETURN_RET_LOG(CheckSupportedParams(inInfo) == SUCCESS, ERR_INVALID_PARAM, "inInfo do not support");
-    CHECK_AND_RETURN_RET_LOG(CheckSupportedParams(outInfo) == SUCCESS, ERR_INVALID_PARAM, "outInfo do not support");
+    if (CheckSupportedParams(inInfo) != SUCCESS) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "inInfo do not support");
+    }
+    if (CheckSupportedParams(outInfo) != SUCCESS) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "outInfo do not support");
+    }
     std::lock_guard<std::mutex> lock(offlineChainMutex_);
-    CHECK_AND_RETURN_RET_LOG(effectChain_, ERR_ILLEGAL_STATE, "effectChain not init");
+    if (!effectChain_) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "effectChain not init");
+    }
     return effectChain_->SetConfig(inInfo, outInfo);
 }
 
 int32_t OfflineStreamInServer::SetParamOfflineEffectChain(const std::vector<uint8_t> &param)
 {
     std::lock_guard<std::mutex> lock(offlineChainMutex_);
-    CHECK_AND_RETURN_RET_LOG(effectChain_, ERR_ILLEGAL_STATE, "effectChain not init");
+    if (!effectChain_) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "effectChain not init");
+    }
     return effectChain_->SetParam(param);
 }
 
@@ -71,13 +106,18 @@ int32_t OfflineStreamInServer::PrepareOfflineEffectChain(std::shared_ptr<AudioSh
     std::shared_ptr<AudioSharedMemory> &outBuffer)
 {
     std::lock_guard<std::mutex> lock(offlineChainMutex_);
-    CHECK_AND_RETURN_RET_LOG(effectChain_, ERR_ILLEGAL_STATE, "effectChain not init");
+    if (!effectChain_) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "effectChain not init");
+    }
     if (serverBufferIn_ == nullptr || serverBufferOut_ == nullptr) {
         uint32_t inSize = 0;
         uint32_t outSize = 0;
         effectChain_->GetEffectBufferSize(inSize, outSize);
-        CHECK_AND_RETURN_RET_LOG(AllocSharedMemory(inSize, outSize) == SUCCESS, ERR_OPERATION_FAILED,
-            "AllocSharedMemory failed");
+        if (AllocSharedMemory(inSize, outSize) != SUCCESS) {
+            return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED,
+                __FUNCTION__, "AllocSharedMemory failed");
+        }
     }
     inBuffer = serverBufferIn_;
     outBuffer = serverBufferOut_;
@@ -87,14 +127,20 @@ int32_t OfflineStreamInServer::PrepareOfflineEffectChain(std::shared_ptr<AudioSh
 int32_t OfflineStreamInServer::ProcessOfflineEffectChain(uint32_t inSize, uint32_t outSize)
 {
     std::lock_guard<std::mutex> lock(offlineChainMutex_);
-    CHECK_AND_RETURN_RET_LOG(effectChain_, ERR_ILLEGAL_STATE, "effectChain not init");
+    if (!effectChain_) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "effectChain not init");
+    }
     return effectChain_->Process(inSize, outSize);
 }
 
 int32_t OfflineStreamInServer::ReleaseOfflineEffectChain()
 {
     std::lock_guard<std::mutex> lock(offlineChainMutex_);
-    CHECK_AND_RETURN_RET_LOG(effectChain_, ERR_ILLEGAL_STATE, "effectChain not init");
+    if (!effectChain_) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "effectChain not init");
+    }
     effectChain_->Release();
     return SUCCESS;
 }
@@ -102,12 +148,20 @@ int32_t OfflineStreamInServer::ReleaseOfflineEffectChain()
 
 int32_t OfflineStreamInServer::AllocSharedMemory(uint32_t inSize, uint32_t outSize)
 {
-    CHECK_AND_RETURN_RET_LOG(inSize < MAXIMUM_BUFFER_SIZE && outSize < MAXIMUM_BUFFER_SIZE,
-        ERR_INVALID_PARAM, "alloc %{public}u inBuf or %{public}u outBuf out of range", inSize, outSize);
+    if (inSize >= MAXIMUM_BUFFER_SIZE || outSize >= MAXIMUM_BUFFER_SIZE) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "buffer size out of range");
+    }
     serverBufferIn_ = AudioSharedMemory::CreateFromLocal(inSize, OFFLINE_SERVER_BUFFER_IN);
-    CHECK_AND_RETURN_RET_LOG(serverBufferIn_ != nullptr, ERR_OPERATION_FAILED, "serverBufferIn_ mmap failed.");
+    if (serverBufferIn_ == nullptr) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "serverBufferIn_ mmap failed");
+    }
     serverBufferOut_ = AudioSharedMemory::CreateFromLocal(outSize, OFFLINE_SERVER_BUFFER_OUT);
-    CHECK_AND_RETURN_RET_LOG(serverBufferOut_ != nullptr, ERR_OPERATION_FAILED, "serverBufferOut_ mmap failed.");
+    if (serverBufferOut_ == nullptr) {
+        return ReturnOfflineStreamFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "serverBufferOut_ mmap failed");
+    }
     return SUCCESS;
 }
 } // namespace AudioStandard

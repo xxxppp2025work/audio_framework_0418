@@ -19,6 +19,7 @@
 #include "audio_policy_service.h"
 #include <ability_manager_client.h>
 #include <dlfcn.h>
+#include "audio_fault_code.h"
 #include "iservice_registry.h"
 
 #include "audio_manager_listener_stub_impl.h"
@@ -48,6 +49,7 @@
 #include "audio_policy_datashare_listener.h"
 #include "audio_zone_service.h"
 #include "audio_policy_manager_listener.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -56,6 +58,23 @@ using namespace std;
 namespace {
 static const char* CHECK_FAST_BLOCK_PREFIX = "Is_Fast_Blocked_For_AppName#";
 static const char* AUDIO_SERVICE_PKG = "audio_manager_service";
+
+inline int32_t ReturnPolicyServiceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioPolicyService");
+}
+
+inline int32_t ReturnPolicyServiceStatusOrFault(int32_t status, uint32_t faultCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    if (status == SUCCESS || status == AUDIO_OK) {
+        return status;
+    }
+    return ReturnPolicyServiceFault(faultCode, status, funcName, extraInfo);
+}
 }
 
 const int32_t UID_AUDIO = 1041;
@@ -433,7 +452,10 @@ int32_t AudioPolicyService::SetAvailableDeviceChangeCallback(const int32_t clien
 
     if (callback != nullptr) {
         auto cb = std::make_shared<AudioPolicyManagerListenerCallback>(callback);
-        CHECK_AND_RETURN_RET_LOG(cb != nullptr, SUCCESS, "AudioPolicyManagerListenerCallback create failed");
+        CHECK_AND_RETURN_RET_LOG(cb != nullptr,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__,
+                "AudioPolicyManagerListenerCallback create failed"),
+            "AudioPolicyManagerListenerCallback create failed");
         cb->hasBTPermission_ = hasBTPermission;
 
         if (audioPolicyServerHandler_ != nullptr) {
@@ -452,7 +474,8 @@ int32_t AudioPolicyService::SetQueryClientTypeCallback(const sptr<IRemoteObject>
     if (callback != nullptr) {
         ClientTypeManager::GetInstance()->SetQueryClientTypeCallback(callback);
     } else {
-        AUDIO_ERR_LOG("Client type callback is null");
+        return ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Client type callback is null");
     }
 #endif
     return SUCCESS;
@@ -476,7 +499,9 @@ int32_t AudioPolicyService::GetCurrentCapturerChangeInfos(vector<shared_ptr<Audi
     &audioCapturerChangeInfos, bool hasBTPermission, bool hasSystemPermission)
 {
     int status = streamCollector_.GetCurrentCapturerChangeInfos(audioCapturerChangeInfos);
-    CHECK_AND_RETURN_RET_LOG(status == SUCCESS, status,
+    CHECK_AND_RETURN_RET_LOG(status == SUCCESS,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, status, __FUNCTION__,
+            "GetCurrentCapturerChangeInfos failed"),
         "AudioPolicyServer:: Get capturer change info failed");
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices =
@@ -485,10 +510,16 @@ int32_t AudioPolicyService::GetCurrentCapturerChangeInfos(vector<shared_ptr<Audi
     size_t capturerInfosSize = audioCapturerChangeInfos.size();
     for (size_t i = 0; i < capturerInfosSize; i++) {
         CHECK_AND_CONTINUE(audioCapturerChangeInfos[i] != nullptr);
-        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, status, "pipeManager_ is nullptr");
+        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, status, __FUNCTION__,
+                "pipeManager_ is nullptr"),
+            "pipeManager_ is nullptr");
         std::shared_ptr<AudioStreamDescriptor> streamDesc =
             pipeManager_->GetStreamDescById(audioCapturerChangeInfos[i]->sessionId);
-        CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, status, "streamDesc is nullptr");
+        CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, status, __FUNCTION__,
+                "streamDesc is nullptr"),
+            "streamDesc is nullptr");
         DeviceType activeDeviceType = audioActiveDevice_.GetCurrentInputDeviceType(streamDesc->GetRealUid());
         DeviceRole activeDeviceRole = INPUT_DEVICE;
         for (std::shared_ptr<AudioDeviceDescriptor> desc : inputDevices) {
@@ -584,7 +615,10 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
         targetStreamInfo.format = curOutputDeviceDesc.deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP ?
             AudioCoreService::GetCoreService()->GetFastFormat() : SAMPLE_S16LE;
 
-        CHECK_AND_RETURN_RET_LOG(IsDevicePlaybackSupported(config, deviceInfo), ERROR, "device not support playback");
+        CHECK_AND_RETURN_RET_LOG(IsDevicePlaybackSupported(config, deviceInfo),
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+                "device not support playback"),
+            "device not support playback");
     } else {
         int32_t uid = GetRealUid(config);
         if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
@@ -632,8 +666,8 @@ int32_t AudioPolicyService::GetVoipDeviceInfo(const AudioProcessConfig &config, 
     int32_t type, std::vector<std::shared_ptr<AudioDeviceDescriptor>> &preferredDeviceList)
 {
     if (type == AUDIO_FLAG_NORMAL) {
-        AUDIO_WARNING_LOG("Current device %{public}d not support", type);
-        return ERROR;
+        return ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            "Current device type does not support voip");
     }
     deviceInfo.deviceId_ = preferredDeviceList[0]->deviceId_;
     deviceInfo.networkId_ = preferredDeviceList[0]->networkId_;
@@ -932,7 +966,9 @@ int32_t AudioPolicyService::CheckSupportedAudioEffectProperty(const AudioEffectP
     for (auto &item : propertyArray.property) {
         auto oIter = std::find(supportPropertyArray.property.begin(), supportPropertyArray.property.end(), item);
         CHECK_AND_RETURN_RET_LOG(oIter != supportPropertyArray.property.end(),
-            ERR_INVALID_PARAM, "set property not valid name:%{public}s,category:%{public}s,flag:%{public}d",
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "set property not valid"),
+            "set property not valid name:%{public}s,category:%{public}s,flag:%{public}d",
             item.name.c_str(), item.category.c_str(), item.flag);
     }
     return AUDIO_OK;
@@ -951,22 +987,35 @@ int32_t AudioPolicyService::SetAudioEffectProperty(const AudioEffectPropertyArra
         }
     }
     CHECK_AND_RETURN_RET_LOG(CheckSupportedAudioEffectProperty(enhancePropertyArray, CAPTURE_EFFECT_FLAG) == AUDIO_OK,
-        ERR_INVALID_PARAM, "check Audio Enhance property failed");
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "check Audio Enhance property failed"),
+        "check Audio Enhance property failed");
     CHECK_AND_RETURN_RET_LOG(CheckSupportedAudioEffectProperty(effectPropertyArray, RENDER_EFFECT_FLAG) == AUDIO_OK,
-        ERR_INVALID_PARAM, "check Audio Effect property failed");
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "check Audio Effect property failed"),
+        "check Audio Effect property failed");
     if (enhancePropertyArray.property.size() > 0) {
         AudioEffectPropertyArrayV3 oldPropertyArray = {};
         ret = GetAudioEnhanceProperty(oldPropertyArray);
-        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "get audio enhance property fail");
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+                "get audio enhance property fail"),
+            "get audio enhance property fail");
         ret = AudioServerProxy::GetInstance().SetAudioEffectPropertyProxy(enhancePropertyArray,
             audioActiveDevice_.GetCurrentInputDeviceType());
-        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "set audio enhance property fail");
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+                "set audio enhance property fail"),
+            "set audio enhance property fail");
         AudioCoreService::GetCoreService()->GetEventEntry()->ReloadSourceForEffectV3(
             oldPropertyArray, enhancePropertyArray);
     }
     if (effectPropertyArray.property.size() > 0) {
         ret = AudioServerProxy::GetInstance().SetAudioEffectPropertyProxy(effectPropertyArray);
-        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "set audio effect property fail");
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+                "set audio effect property fail"),
+            "set audio effect property fail");
     }
     return ret;
 }
@@ -980,7 +1029,10 @@ int32_t AudioPolicyService::GetAudioEnhanceProperty(AudioEffectPropertyArrayV3 &
     } else {
         ret = AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray);
     }
-    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "get audio enhance property fail");
+    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "get audio enhance property fail"),
+        "get audio enhance property fail");
     auto oIter = propertyArray.property.begin();
     while (oIter != propertyArray.property.end()) {
         if (oIter->flag == RENDER_EFFECT_FLAG) {
@@ -996,9 +1048,12 @@ int32_t AudioPolicyService::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &p
 {
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        return audioPolicyManager_.GetAudioEffectProperty(propertyArray);
+        return ReturnPolicyServiceStatusOrFault(audioPolicyManager_.GetAudioEffectProperty(propertyArray),
+            AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "GetAudioEffectProperty from policy manager fail");
     } else {
-        return AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray);
+        return ReturnPolicyServiceStatusOrFault(AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(
+            propertyArray), AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+            "GetAudioEffectProperty proxy fail");
     }
 }
 
@@ -1042,19 +1097,25 @@ int32_t AudioPolicyService::SetAudioEffectProperty(const AudioEffectPropertyArra
     for (auto &item : propertyArray.property) {
         oIter = std::find(supportPropertyArray.property.begin(), supportPropertyArray.property.end(), item);
         CHECK_AND_RETURN_RET_LOG(oIter != supportPropertyArray.property.end(),
-            ERR_INVALID_PARAM, "set audio effect property not valid %{public}s:%{public}s",
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "set audio effect property not valid"),
+            "set audio effect property not valid %{public}s:%{public}s",
             item.effectClass.c_str(), item.effectProp.c_str());
     }
-    return AudioServerProxy::GetInstance().SetAudioEffectPropertyProxy(propertyArray);
+    return ReturnPolicyServiceStatusOrFault(AudioServerProxy::GetInstance().SetAudioEffectPropertyProxy(propertyArray),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "SetAudioEffectProperty proxy fail");
 }
 
 int32_t AudioPolicyService::GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
 {
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        return audioPolicyManager_.GetAudioEffectProperty(propertyArray);
+        return ReturnPolicyServiceStatusOrFault(audioPolicyManager_.GetAudioEffectProperty(propertyArray),
+            AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "GetAudioEffectProperty from policy manager fail");
     } else {
-        return AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray);
+        return ReturnPolicyServiceStatusOrFault(AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(
+            propertyArray), AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+            "GetAudioEffectProperty proxy fail");
     }
 }
 
@@ -1066,16 +1127,24 @@ int32_t AudioPolicyService::SetAudioEnhanceProperty(const AudioEnhancePropertyAr
     for (auto &item : propertyArray.property) {
         oIter = std::find(supportPropertyArray.property.begin(), supportPropertyArray.property.end(), item);
         CHECK_AND_RETURN_RET_LOG(oIter != supportPropertyArray.property.end(),
-            ERR_INVALID_PARAM, "set audio enhance property not valid %{public}s:%{public}s",
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "set audio enhance property not valid"),
+            "set audio enhance property not valid %{public}s:%{public}s",
             item.enhanceClass.c_str(), item.enhanceProp.c_str());
     }
     AudioEnhancePropertyArray oldPropertyArray = {};
     int32_t ret = AudioServerProxy::GetInstance().GetAudioEnhancePropertyProxy(oldPropertyArray);
-    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "get audio enhance property fail");
+    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            "get audio enhance property fail"),
+        "get audio enhance property fail");
 
     ret = AudioServerProxy::GetInstance().SetAudioEnhancePropertyProxy(propertyArray,
         audioActiveDevice_.GetCurrentInputDeviceType());
-    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, ret, "set audio enhance property fail");
+    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "set audio enhance property fail"),
+        "set audio enhance property fail");
 
     AudioCoreService::GetCoreService()->GetEventEntry()->ReloadSourceForEffect(oldPropertyArray, propertyArray);
     return ret;
@@ -1083,7 +1152,9 @@ int32_t AudioPolicyService::SetAudioEnhanceProperty(const AudioEnhancePropertyAr
 
 int32_t AudioPolicyService::GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray)
 {
-    return AudioServerProxy::GetInstance().GetAudioEnhancePropertyProxy(propertyArray);
+    return ReturnPolicyServiceStatusOrFault(AudioServerProxy::GetInstance().GetAudioEnhancePropertyProxy(
+        propertyArray), AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "GetAudioEnhanceProperty proxy fail");
 }
 
 BluetoothOffloadState AudioPolicyService::GetA2dpOffloadFlag()
@@ -1098,7 +1169,9 @@ int32_t AudioPolicyService::SetSleAudioOperationCallback(const sptr<IRemoteObjec
 {
     sptr<IStandardSleAudioOperationCallback> sleAudioOperationCallback =
         iface_cast<IStandardSleAudioOperationCallback>(object);
-    CHECK_AND_RETURN_RET_LOG(sleAudioOperationCallback != nullptr, ERROR,
+    CHECK_AND_RETURN_RET_LOG(sleAudioOperationCallback != nullptr,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            "sleAudioOperationCallback is nullptr"),
         "sleAudioOperationCallback_ is nullptr");
 
     sleAudioDeviceManager_.SetSleAudioOperationCallback(sleAudioOperationCallback);
@@ -1108,7 +1181,10 @@ int32_t AudioPolicyService::SetSleAudioOperationCallback(const sptr<IRemoteObjec
 
 int32_t AudioPolicyService::NotifyCapturerRemoved(uint64_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioPolicyServerHandler_ is nullptr"),
+        "audioPolicyServerHandler_ is nullptr");
     audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionId, false);
     return SUCCESS;
 }

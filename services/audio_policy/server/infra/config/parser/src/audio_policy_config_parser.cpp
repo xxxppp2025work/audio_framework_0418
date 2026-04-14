@@ -19,12 +19,24 @@
 #include <sstream>
 #include "audio_policy_config_parser.h"
 
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_adapter_info.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnPolicyConfigParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioPolicyConfigParser");
+}
+} // namespace
+
 static const char *ENCODING_EAC3_NAME = "eac3";
 static const char *FAST_DISTRIBUTE_TAG = "fast_distributed";
 
@@ -32,14 +44,21 @@ constexpr int32_t LENGTH_OF_PAIR = 2;
 
 bool StrToInt(const std::string &str, int32_t &value)
 {
-    CHECK_AND_RETURN_RET_LOG(!str.empty(), false, "input str is empty");
+    if (str.empty()) {
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "input str is empty");
+    }
     char* end = nullptr;
     errno = 0;
     int64_t result = std::strtoll(str.c_str(), &end, 10);
-    CHECK_AND_RETURN_RET_LOG(result >= INT32_MIN && result <= INT32_MAX, false,
-        "false, input str is %{public}s", str.c_str());
-    CHECK_AND_RETURN_RET_LOG(end != str.c_str() && end[0] == '\0' && errno != ERANGE, false,
-        "false, input str is %{public}s", str.c_str());
+    if (!(result >= INT32_MIN && result <= INT32_MAX)) {
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "out of int32 range: " + str);
+    }
+    if (!(end != str.c_str() && end[0] == '\0' && errno != ERANGE)) {
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "invalid int string: " + str);
+    }
     value = static_cast<int32_t>(result);
     return true;
 }
@@ -66,7 +85,8 @@ bool AudioPolicyConfigParser::LoadConfiguration()
         configManager_.OnIsChipGenneralConfig(isChipGeneralConfig_);
         if (curNode_->Config(CONFIG_FILE, nullptr, 0) != SUCCESS) {
             AUDIO_ERR_LOG("Load chip prod config and chip general config xml all failed");
-            return false;
+            return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+                "load chip prod config and chip general config failed");
         }
     }
     
@@ -79,7 +99,8 @@ bool AudioPolicyConfigParser::LoadConfiguration()
 
     if (!ParseInternal(curNode_->GetChildrenNode())) {
         AUDIO_ERR_LOG("Audio policy config xml parse failed");
-        return false;
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "audio policy config parse failed");
     }
 
     std::unordered_map<std::string, std::string> volumeGroupMap {};

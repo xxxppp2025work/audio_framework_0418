@@ -479,6 +479,10 @@ constexpr uint32_t PLAY_SWITCH_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_DE
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x07);
 constexpr uint32_t PLAY_SWITCH_DEVICE_PARAM_INVALID = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x08);
+constexpr uint32_t PLAY_SWITCH_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x09);
+constexpr uint32_t PLAY_SWITCH_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x0A);
 constexpr uint32_t CAP_SWITCH_FAIL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
     ModuleType::MODULE_CAPTURE, OperationType::OP_DEVICE_SWITCH, 0x01);
 constexpr uint32_t CAP_SWITCH_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
@@ -565,6 +569,10 @@ constexpr uint32_t CTRL_CREATE_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STA
     ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x04);
 constexpr uint32_t CTRL_CREATE_RESULT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x05);
+constexpr uint32_t CTRL_CREATE_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x06);
+constexpr uint32_t CTRL_CREATE_UNSUPPORTED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x07);
 
 constexpr uint32_t CTRL_START_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_START, 0x01);
@@ -574,9 +582,19 @@ constexpr uint32_t CTRL_START_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAU
     ModuleType::MODULE_CONTROL, OperationType::OP_START, 0x03);
 constexpr uint32_t CTRL_START_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_START, 0x04);
+constexpr uint32_t CTRL_START_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_START, 0x05);
+constexpr uint32_t CTRL_START_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_START, 0x06);
 
 constexpr uint32_t CTRL_STOP_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_STOP, 0x01);
+constexpr uint32_t CTRL_STOP_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_STOP, 0x02);
+constexpr uint32_t CTRL_STOP_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_STOP, 0x03);
+constexpr uint32_t CTRL_STOP_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_STOP, 0x04);
 
 constexpr uint32_t PLAY_QUERY_STREAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x01);
@@ -697,6 +715,8 @@ constexpr uint32_t CTRL_CALLBACK_NOT_FOUND = MakeFaultCode(FaultType::FAULT_STAT
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x0E);
 constexpr uint32_t CTRL_CALLBACK_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x0F);
+constexpr uint32_t CTRL_CALLBACK_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x10);
 
 constexpr uint32_t PLAY_CALLBACK_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_GENERAL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CALLBACK, 0x01);
@@ -1112,6 +1132,8 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::PLAY_SWITCH_USAGE_UNSUPPORTED: return "播放切换默认输出设备时流类型不支持";
         case AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL: return "播放切换设备接口实例为空";
         case AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID: return "播放切换设备参数非法";
+        case AudioFaultCode::PLAY_SWITCH_PERMISSION_DENIED: return "播放切换设备权限不足";
+        case AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL: return "播放切换设备状态非法";
         case AudioFaultCode::CAP_SWITCH_FAIL: return "录音切换设备失败";
         case AudioFaultCode::CAP_SWITCH_INSTANCE_NULL: return "录音切换设备接口实例为空";
         case AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID: return "录音切换设备参数非法";
@@ -1155,11 +1177,18 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE: return "播控创建时服务不可用";
         case AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL: return "播控创建执行失败";
         case AudioFaultCode::CTRL_CREATE_RESULT_INVALID: return "播控创建结果非法";
+        case AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED: return "播控创建权限不足";
+        case AudioFaultCode::CTRL_CREATE_UNSUPPORTED: return "播控创建场景不支持";
         case AudioFaultCode::CTRL_START_INVALID_PARAM: return "播控启动参数非法";
         case AudioFaultCode::CTRL_START_PERMISSION_DENIED: return "播控启动权限不足";
         case AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE: return "播控启动时服务不可用";
         case AudioFaultCode::CTRL_START_EXECUTE_FAIL: return "播控启动执行失败";
+        case AudioFaultCode::CTRL_START_STATE_ILLEGAL: return "播控启动状态非法";
+        case AudioFaultCode::CTRL_START_INSTANCE_NULL: return "播控启动实例为空";
         case AudioFaultCode::CTRL_STOP_EXECUTE_FAIL: return "播控停止执行失败";
+        case AudioFaultCode::CTRL_STOP_INVALID_PARAM: return "播控停止参数非法";
+        case AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE: return "播控停止时服务不可用";
+        case AudioFaultCode::CTRL_STOP_PERMISSION_DENIED: return "播控停止权限不足";
         case AudioFaultCode::PLAY_QUERY_STREAM_NULL: return "播放查询时流对象为空";
         case AudioFaultCode::PLAY_QUERY_SESSION_FAIL: return "播放查询时获取会话ID失败";
         case AudioFaultCode::PLAY_QUERY_DEVICE_INFO_FAIL: return "播放查询设备或状态信息失败";
@@ -1218,6 +1247,7 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::CTRL_CALLBACK_ALREADY_REGISTERED: return "播控回调重复注册";
         case AudioFaultCode::CTRL_CALLBACK_NOT_FOUND: return "播控回调未找到";
         case AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL: return "播控回调执行失败";
+        case AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM: return "播控回调参数非法";
         case AudioFaultCode::PLAY_CALLBACK_INVALID_PARAM: return "播放错误回调上报参数非法";
         case AudioFaultCode::PLAY_CALLBACK_SYSTEM_ERROR: return "播放错误回调上报系统错误";
         case AudioFaultCode::PLAY_CALLBACK_UNSUPPORTED_FORMAT: return "播放错误回调上报格式不支持";

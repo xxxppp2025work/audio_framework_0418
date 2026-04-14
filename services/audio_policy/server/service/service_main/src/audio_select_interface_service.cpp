@@ -21,6 +21,7 @@
 #include "audio_active_device.h"
 #include "audio_core_service.h"
 #include "audio_device_factory.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_policy_utils.h"
 #include "audio_router_center.h"
@@ -36,13 +37,27 @@
 #include "audio_bluetooth_manager.h"
 #include "audio_scene_manager.h"
 #include "audio_router_follow_strategy.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnSelectFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioSelectInterfaceService");
+}
+}
+
 int32_t AudioSelectInterfaceService::SetDeviceActive(DeviceType deviceType, bool active,
     const std::string &address, const int32_t uid)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
+    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_DEVICE_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid device"),
+        "Invalid device");
 
     auto isPresent = [&deviceType, &address] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "SetDeviceActive::Invalid device descriptor");
@@ -53,7 +68,9 @@ int32_t AudioSelectInterfaceService::SetDeviceActive(DeviceType deviceType, bool
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices =
         AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
     auto itr = std::find_if(callDevices.begin(), callDevices.end(), isPresent);
-    CHECK_AND_RETURN_RET_LOG(itr != callDevices.end(), ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(itr != callDevices.end(),
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Requested device not available"),
         "Requested device not available %{public}d", deviceType);
 
     int32_t ownerUid = AudioSceneManager::GetInstance().GetAudioSceneOwnerUid();
@@ -146,10 +163,14 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
     const bool isNeedNotifyBt)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && !selectedDesc.empty() && selectedDesc[0] != nullptr,
-        ERROR, "ptr exception");
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__, "ptr exception"),
+        "ptr exception");
     SelectOutputDeviceLog(audioRendererFilter, selectedDesc, audioDeviceSelectMode);
     CHECK_AND_RETURN_RET_LOG(selectedDesc.size() == 1 && selectedDesc[0] &&
-        selectedDesc[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE, ERR_INVALID_OPERATION, "DeviceCheck no success");
+        selectedDesc[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "DeviceCheck no success"),
+        "DeviceCheck no success");
 
     int32_t res = SUCCESS;
     StreamUsage strUsage = audioRendererFilter->rendererInfo.streamUsage;
@@ -158,7 +179,10 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
         make_shared<AudioDeviceDescriptor>(*selectedDesc[0])};
     if (AudioRouterSelectStrategy::GetInstance().IsDeviceExcluded(unexcludeDevice[0], audioDevUsage)) {
         res = UnexcludeOutputDevicesInner(audioDevUsage, unexcludeDevice);
-        CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "UnexcludeOutputDevicesInner fail");
+        CHECK_AND_RETURN_RET_LOG(res == SUCCESS,
+            ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, res, __FUNCTION__,
+                "UnexcludeOutputDevicesInner fail"),
+            "UnexcludeOutputDevicesInner fail");
     }
 
     AudioActiveDevice::GetInstance().NotifyUserSelectionEventToRemote(selectedDesc[0]);
@@ -183,12 +207,18 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
     }
 
     res = SetRenderDeviceForUsage(strUsage, selectedDesc[0], audioRendererFilter->uid);
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "SetRenderDeviceForUsage fail");
+    CHECK_AND_RETURN_RET_LOG(res == SUCCESS,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, res, __FUNCTION__,
+            "SetRenderDeviceForUsage fail"),
+        "SetRenderDeviceForUsage fail");
 
     // If the selected device is virtual device, connect it.
     if (isVirtualDevice) {
         int32_t ret = AudioRecoveryDevice::GetInstance().ConnectVirtualDevice(selectedDesc[0]);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Connect device [%{public}s] failed",
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+                "ConnectVirtualDevice failed"),
+            "Connect device [%{public}s] failed",
             AudioPolicyUtils::GetInstance().GetEncryptAddr(selectedDesc[0]->macAddress_).c_str());
         return SUCCESS;
     }
@@ -198,7 +228,10 @@ int32_t AudioSelectInterfaceService::SelectOutputDevice(sptr<AudioRendererFilter
     }
     HandleFetchDeviceChange(AudioStreamDeviceChangeReason::OVERRODE, "SelectOutputDevice");
     auto coreService = AudioCoreService::GetCoreService();
-        CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is null"),
+        "coreService is null");
     coreService->OnPreferredOutputDeviceUpdated(AudioActiveDevice::GetInstance().GetCurrentOutputDevice(),
         AudioStreamDeviceChangeReason::OVERRODE);
     return SUCCESS;
@@ -264,7 +297,10 @@ int32_t AudioSelectInterfaceService::SelectOutputDeviceForFastInner(sptr<AudioRe
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res,
         "AddFastRouteMapInfo failed! fastRouteMap is too large!");
     auto coreService = AudioCoreService::GetCoreService();
-        CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is null"),
+        "coreService is null");
     coreService->FetchOutputDeviceAndRoute("SelectOutputDeviceForFastInner",
         AudioStreamDeviceChangeReason::OVERRODE);
     return true;
@@ -286,14 +322,19 @@ int32_t AudioSelectInterfaceService::SetRenderDeviceForUsage(StreamUsage streamU
             (desc->networkId_ == device->networkId_) &&
             (!IsUsb(desc->deviceType_) || desc->deviceRole_ == device->deviceRole_);
     });
-    CHECK_AND_RETURN_RET_LOG(itr != devices.end() || desc->deviceType_ == DEVICE_TYPE_NONE, ERR_INVALID_OPERATION,
+    CHECK_AND_RETURN_RET_LOG(itr != devices.end() || desc->deviceType_ == DEVICE_TYPE_NONE,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "device not available"),
         "device not available type:%{public}d macAddress:%{public}s id:%{public}d networkId:%{public}s",
         desc->deviceType_, AudioPolicyUtils::GetInstance().GetEncryptAddr(desc->macAddress_).c_str(),
         tempId, GetEncryptStr(desc->networkId_).c_str());
     // set preferred device
     std::shared_ptr<AudioDeviceDescriptor> descriptor = (desc->deviceType_ == DEVICE_TYPE_NONE ?
         desc : std::make_shared<AudioDeviceDescriptor>(**itr));
-    CHECK_AND_RETURN_RET_LOG(descriptor != nullptr, ERR_INVALID_OPERATION, "Create device descriptor failed");
+    CHECK_AND_RETURN_RET_LOG(descriptor != nullptr,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "Create device descriptor failed"),
+        "Create device descriptor failed");
 
     auto callerUid = uid == -1 ? IPCSkeleton::GetCallingUid() : uid;
     if (preferredType == AUDIO_CALL_RENDER) {
@@ -354,7 +395,9 @@ int32_t AudioSelectInterfaceService::SetMediaOutputDeviceByUid(DeviceType device
         AudioDeviceManager::GetAudioDeviceManager().GetRenderDefaultDevice()
     };
     auto itr = std::find_if(mediaDevices.begin(), mediaDevices.end(), isPresent);
-    CHECK_AND_RETURN_RET_LOG(itr != mediaDevices.end(), ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(itr != mediaDevices.end(),
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Requested media device not available"),
         "Requested device not available %{public}d", deviceType);
     AudioRouterFollowStrategy::GetInstance().SetMediaOutputDevice(callerUid, INVALID_STREAM_ID, *itr);
     return SUCCESS;
@@ -379,9 +422,15 @@ int32_t AudioSelectInterfaceService::ExcludeOutputDevices(AudioDeviceUsage audio
         audioDevUsage, deviceDescs.size(),
         AudioPolicyUtils::GetInstance().GetDevicesStr(deviceDescs).c_str());
 
-    CHECK_AND_RETURN_RET_LOG(deviceDescs.size() > 0, ERR_INVALID_PARAM, "No device to exclude");
+    CHECK_AND_RETURN_RET_LOG(deviceDescs.size() > 0,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "No device to exclude"),
+        "No device to exclude");
     for (const auto& deviceDesc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERROR_INVALID_PARAM, "deviceDesc is null");
+        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr,
+            ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR_INVALID_PARAM, __FUNCTION__,
+                "deviceDesc is null"),
+            "deviceDesc is null");
         AUDIO_INFO_LOG("deviceDesc->dmDeviceType_ %{public}d", deviceDesc->dmDeviceType_);
         if (deviceDesc->dmDeviceType_ == DM_DEVICE_TYPE_MUSIC_HOST) {
             std::string taskId = "{\"taskId\":\"0\"}";
@@ -399,7 +448,10 @@ int32_t AudioSelectInterfaceService::ExcludeOutputDevices(AudioDeviceUsage audio
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Exclude devices failed");
 
     auto coreService = AudioCoreService::GetCoreService();
-    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is null"),
+        "coreService is null");
     coreService->FetchOutputDeviceAndRoute("ExcludeOutputDevices",
         AudioStreamDeviceChangeReason::OVERRODE);
     coreService->FetchInputDeviceAndRoute("ExcludeOutputDevices");
@@ -418,7 +470,10 @@ int32_t AudioSelectInterfaceService::ExcludeOutputDevices(AudioDeviceUsage audio
     }
 
     for (const auto &deviceDesc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr,
+            ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid device descriptor"),
+            "Invalid device descriptor");
         coreService->NotifyRemoteDeviceStatusUpdate(deviceDesc);
     }
     coreService->OnPreferredOutputDeviceUpdated(currentOutputDevice,
@@ -456,7 +511,10 @@ int32_t AudioSelectInterfaceService::ExcludeOutputDevicesInner(AudioDeviceUsage 
 
     AudioRouterSelectStrategy::GetInstance().ExcludeDevices(deviceDescriptors, audioDevUsage);
     for (const auto &deviceDesc : deviceDescriptors) {
-        CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        if (deviceDesc == nullptr) {
+            return ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid device descriptor");
+        }
         ClearActiveHfpDevice(deviceDesc);
         AudioActiveDevice::GetInstance().NotifyUserDisSelectionEventToBt(deviceDesc);
     }
@@ -480,7 +538,9 @@ int32_t AudioSelectInterfaceService::UnexcludeOutputDevices(AudioDeviceUsage aud
         audioDevUsage, deviceDescs.size(),
         AudioPolicyUtils::GetInstance().GetDevicesStr(deviceDescs).c_str());
     CHECK_AND_RETURN_RET_LOG(deviceDescs.size() > 0 && deviceDescs.front() != nullptr,
-        ERR_INVALID_PARAM, "No device to exclude");
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "No device to exclude"),
+        "No device to exclude");
     if (deviceDescs.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
         deviceDescs.front()->macAddress_.empty()) {
         AudioRouterSelectStrategy::GetInstance().SetScoExcluded(false);
@@ -490,7 +550,10 @@ int32_t AudioSelectInterfaceService::UnexcludeOutputDevices(AudioDeviceUsage aud
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Unexclude devices failed");
 
     auto coreService = AudioCoreService::GetCoreService();
-    CHECK_AND_RETURN_RET_LOG(coreService != nullptr, ERR_NULL_POINTER, "coreService is null");
+    CHECK_AND_RETURN_RET_LOG(coreService != nullptr,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is null"),
+        "coreService is null");
     coreService->FetchOutputDeviceAndRoute("UnexcludeOutputDevices",
         AudioStreamDeviceChangeReason::OVERRODE);
     coreService->FetchInputDeviceAndRoute("UnexcludeOutputDevices");
@@ -512,7 +575,10 @@ int32_t AudioSelectInterfaceService::UnexcludeOutputDevices(AudioDeviceUsage aud
 int32_t AudioSelectInterfaceService::UnexcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceDescs.size() > 0, ERR_INVALID_PARAM, "No device to exclude");
+    CHECK_AND_RETURN_RET_LOG(deviceDescs.size() > 0,
+        ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "No device to exclude"),
+        "No device to exclude");
     AudioRouterSelectStrategy::GetInstance().UnexcludeDevices(deviceDescs, audioDevUsage);
     return SUCCESS;
 }
@@ -604,8 +670,10 @@ void AudioSelectInterfaceService::OnPrivacyDeviceSelected(DeviceType devType, co
 int32_t AudioSelectInterfaceService::SetA2dpDeviceOffloadManager(
     std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager)
 {
-    CHECK_AND_RETURN_RET_LOG(audioA2dpOffloadManager != nullptr, ERR_INVALID_PARAM,
-        "audioA2dpOffloadManager is nullptr");
+    if (audioA2dpOffloadManager == nullptr) {
+        return ReturnSelectFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "audioA2dpOffloadManager is nullptr");
+    }
     audioA2dpOffloadManager_ = audioA2dpOffloadManager;
     return SUCCESS;
 }

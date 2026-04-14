@@ -17,15 +17,36 @@
 #endif
 
 #include "audio_core_config_manager.h"
+#include "audio_fault_code.h"
 #include "audio_policy_config_parser.h"
 #include "audio_source_strategy_parser.h"
 #include "audio_policy_utils.h"
 #include "audio_core_service.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnCoreConfigFaultBool(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioCoreConfigManager");
+}
+
+template<typename T>
+inline T ReturnCoreConfigFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioCoreConfigManager");
+}
+}
 
 constexpr int32_t MS_PER_S = 1000;
 static const unsigned int BUFFER_CALC_20MS = 20;
@@ -74,21 +95,30 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
         return false;
     }
     std::unique_ptr<AudioPolicyConfigParser> audioPolicyConfigParser = make_unique<AudioPolicyConfigParser>(*this);
-    CHECK_AND_RETURN_RET_LOG(audioPolicyConfigParser != nullptr, false, "AudioPolicyConfigParser create failed");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyConfigParser != nullptr,
+        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "AudioPolicyConfigParser create failed"),
+        "AudioPolicyConfigParser create failed");
     hasEarpiece_ = audioPolicyConfigParser->GetHasEarpiece();
     bool ret = audioPolicyConfigParser->LoadConfiguration();
     if (!ret) {
         AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio Policy Config Load Configuration failed");
         AUDIO_ERR_LOG("Audio Policy Config Load Configuration failed");
-        return ret;
+        return ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "AudioPolicyConfig load failed");
     }
 
     std::unique_ptr<AudioSourceStrategyParser> audioSourceStrategyParser = make_unique<AudioSourceStrategyParser>();
-    CHECK_AND_RETURN_RET_LOG(audioSourceStrategyParser != nullptr, false, "AudioSourceStrategyParser create failed");
+    CHECK_AND_RETURN_RET_LOG(audioSourceStrategyParser != nullptr,
+        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "AudioSourceStrategyParser create failed"),
+        "AudioSourceStrategyParser create failed");
     ret = audioSourceStrategyParser->LoadConfig();
     if (ret == false) {
         AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio SourceStrategy Load Configuration failed");
         AUDIO_ERR_LOG("Audio SourceStrategy Load Configuration failed");
+        return ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "AudioSourceStrategy load failed");
     }
 
     xmlHasLoaded_ = true;
@@ -691,17 +721,26 @@ std::shared_ptr<AdapterPipeInfo> AudioCoreConfigManager::GetNormalRecordAdapterI
     std::shared_ptr<AudioStreamDescriptor> desc)
 {
     CHECK_AND_RETURN_RET_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
-        desc->newDeviceDescs_.front() != nullptr, nullptr, "Invalid device desc");
+        desc->newDeviceDescs_.front() != nullptr,
+        ReturnCoreConfigFaultDefault<std::shared_ptr<AdapterPipeInfo>>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM,
+            ERR_INVALID_PARAM, __FUNCTION__, nullptr, "Invalid device desc"),
+        "Invalid device desc");
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = desc->newDeviceDescs_.front();
 
     // Get adapter info for device
     std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(deviceDesc->deviceType_,
         deviceDesc->deviceRole_, deviceDesc->networkId_, AUDIO_INPUT_FLAG_NORMAL, deviceDesc->a2dpOffloadFlag_);
-    CHECK_AND_RETURN_RET_LOG(deviceInfo != nullptr, nullptr, "Find device failed, none streamProp");
+    CHECK_AND_RETURN_RET_LOG(deviceInfo != nullptr,
+        ReturnCoreConfigFaultDefault<std::shared_ptr<AdapterPipeInfo>>(AudioFaultCode::CTRL_QUERY_RESULT_INVALID,
+            ERROR, __FUNCTION__, nullptr, "Find device failed for normal record adapter"),
+        "Find device failed, none streamProp");
 
     // Get support pipes for normal stream
     auto pipeIt = deviceInfo->supportPipeMap_.find(AUDIO_INPUT_FLAG_NORMAL);
-    CHECK_AND_RETURN_RET_LOG(pipeIt != deviceInfo->supportPipeMap_.end(), nullptr, "Flag not supported");
+    CHECK_AND_RETURN_RET_LOG(pipeIt != deviceInfo->supportPipeMap_.end(),
+        ReturnCoreConfigFaultDefault<std::shared_ptr<AdapterPipeInfo>>(AudioFaultCode::CTRL_QUERY_UNSUPPORTED,
+            ERR_NOT_SUPPORTED, __FUNCTION__, nullptr, "Normal record flag is not supported"),
+        "Flag not supported");
 
     return pipeIt->second;
 }

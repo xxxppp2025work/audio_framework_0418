@@ -17,10 +17,23 @@
 #endif
 
 #include "audio_policy_manager_listener.h"
+#include "audio_fault_code.h"
 #include "audio_policy_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnPolicyMgrListenerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo,
+        "AudioPolicyManagerListener");
+}
+} // namespace
+
 AudioPolicyManagerListenerCallback::AudioPolicyManagerListenerCallback(
     const sptr<IStandardAudioPolicyManagerListener> &listener) : listener_(listener)
 {
@@ -48,7 +61,10 @@ void AudioPolicyManagerListenerCallback::OnAvailableDeviceChange(const AudioDevi
 
 bool AudioPolicyManagerListenerCallback::OnQueryClientType(const std::string &bundleName, uint32_t uid)
 {
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    if (listener_ == nullptr) {
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, "listener_ is nullptr");
+    }
     bool ret = false;
     listener_->OnQueryClientType(bundleName, uid, ret);
     return ret;
@@ -56,7 +72,10 @@ bool AudioPolicyManagerListenerCallback::OnQueryClientType(const std::string &bu
 
 bool AudioPolicyManagerListenerCallback::OnCheckClientInfo(const std::string &bundleName, int32_t &uid, int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    if (listener_ == nullptr) {
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, "listener_ is nullptr");
+    }
     bool ret = false;
     listener_->OnCheckClientInfo(bundleName, uid, pid, ret);
     return ret;
@@ -64,7 +83,10 @@ bool AudioPolicyManagerListenerCallback::OnCheckClientInfo(const std::string &bu
 
 bool AudioPolicyManagerListenerCallback::OnQueryAllowedPlayback(int32_t uid, int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    if (listener_ == nullptr) {
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, "listener_ is nullptr");
+    }
     bool ret = false;
     listener_->OnQueryAllowedPlayback(uid, pid, ret);
     return ret;
@@ -79,7 +101,10 @@ void AudioPolicyManagerListenerCallback::OnBackgroundMute(const int32_t uid)
 bool AudioPolicyManagerListenerCallback::OnQueryBundleNameIsInList(const std::string &bundleName,
     const std::string &listType)
 {
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    if (listener_ == nullptr) {
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, "listener_ is nullptr");
+    }
     bool ret = false;
     listener_->OnQueryBundleNameIsInList(bundleName, listType, ret);
     return ret;
@@ -87,7 +112,10 @@ bool AudioPolicyManagerListenerCallback::OnQueryBundleNameIsInList(const std::st
 
 bool AudioPolicyManagerListenerCallback::OnQueryIsForceGetDevByVolumeType(const std::string &bundleName)
 {
-    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    if (listener_ == nullptr) {
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+            __FUNCTION__, "listener_ is nullptr");
+    }
     bool ret = false;
     listener_->OnQueryIsForceGetDevByVolumeType(bundleName, ret);
     return ret;

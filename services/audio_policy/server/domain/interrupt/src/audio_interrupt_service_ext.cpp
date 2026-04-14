@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_interrupt_service.h"
+#include "audio_fault_code.h"
 #include "audio_policy_server.h"
 #include "audio_focus_parser.h"
 #include "standard_audio_policy_manager_listener_proxy.h"
@@ -27,11 +28,22 @@
 #include "dfx_msg_manager.h"
 #include "audio_server_proxy.h"
 #include "audio_interrupt_utils.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnInterruptExtFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInterruptServiceExt");
+}
+} // namespace
+
 void AudioInterruptService::AudioInterruptZoneDump(std::string &dumpString)
 {
     std::unordered_map<int32_t, std::shared_ptr<AudioInterruptZone>> audioInterruptZonesMapDump;
@@ -305,7 +317,10 @@ int32_t AudioInterruptService::ClearAudioFocusBySessionID(const int32_t &session
         (void)DeactivateAudioInterrupt(targetZoneId, targetInterrupt);
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            CHECK_AND_RETURN_RET_LOG(handler_ != nullptr, ERROR, "handler is nullptr");
+            if (handler_ == nullptr) {
+                return ReturnInterruptExtFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR,
+                    __FUNCTION__, "handler_ is nullptr");
+            }
             SendInterruptEventCallback(interruptEvent, targetInterrupt.streamId, targetInterrupt);
         }
     }

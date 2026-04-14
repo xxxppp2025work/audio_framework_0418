@@ -19,11 +19,22 @@
 #include "audio_affinity_parser.h"
 
 #include "media_monitor_manager.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_policy_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnAffinityParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioAffinityParser");
+}
+} // namespace
 
 static std::map<std::string, DeviceType> deviceTypeMap_ = {
     {"DEVICE_TYPE_EARPIECE", DEVICE_TYPE_EARPIECE},
@@ -46,14 +57,24 @@ static std::map<std::string, DeviceType> deviceTypeMap_ = {
 bool AudioAffinityParser::LoadConfiguration()
 {
     bool ret = curNode_->Config(AFFINITY_CONFIG_FILE, nullptr, 0);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "AudioAffinityParser xmlReadFile failed");
+    if (ret != SUCCESS) {
+        return ReturnAffinityParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "AudioAffinityParser xmlReadFile failed");
+    }
 
     curNode_->MoveToChildren();
-    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), false, "AudioAffinityParser Missing node");
-    if (!ParseInternal(curNode_->GetCopyNode())) {
-        return false;
+    if (!curNode_->IsNodeValid()) {
+        return ReturnAffinityParserFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "AudioAffinityParser missing node");
     }
-    CHECK_AND_RETURN_RET_LOG(audioAffinityManager_ != nullptr, false, "audioAffinityManager_ is null");
+    if (!ParseInternal(curNode_->GetCopyNode())) {
+        return ReturnAffinityParserFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "ParseInternal failed");
+    }
+    if (audioAffinityManager_ == nullptr) {
+        return ReturnAffinityParserFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioAffinityManager_ is null");
+    }
     audioAffinityManager_->OnXmlParsingCompleted(affinityDeviceInfoArray_);
     return true;
 }

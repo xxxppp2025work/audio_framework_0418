@@ -19,6 +19,7 @@
 #include "audio_server_hpae_dump.h"
 #include <sstream>
 #include "audio_utils.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_service.h"
 #include "audio_dump_pcm.h"
@@ -26,11 +27,22 @@
 #include "manager/hdi_adapter_manager.h"
 #include "i_hpae_manager.h"
 #include "audio_bundle_manager.h"
+#include "server_fault_reporter.h"
 
 using namespace std;
 using namespace OHOS::AudioStandard::HPAE;
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnHpaeDumpFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioServerHpaeDump");
+}
+} // namespace
+
 static const int32_t OPERATION_TIMEOUT_IN_MS = 1000;  // 1000ms
 
 AudioServerHpaeDump::AudioServerHpaeDump()
@@ -224,7 +236,10 @@ bool AudioServerHpaeDump::GetDevicesInfo()
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetHdfModulesInfo_;  // will be true when got notified.
     });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, false, "DumpAllAvailableDevice timeout!");
+    if (!stopWaiting) {
+        return ReturnHpaeDumpFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "DumpAllAvailableDevice timeout");
+    }
     return true;
 }
 

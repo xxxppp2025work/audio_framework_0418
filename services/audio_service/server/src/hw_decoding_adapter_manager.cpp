@@ -20,16 +20,28 @@
 
 #include <sstream>
 #include <atomic>
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "audio_info.h"
 #include "hw_decoding_renderer_impl.h"
+#include "server_fault_reporter.h"
 
 // placed at the end to take effect
 #include "audio_service_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnHwDecodingFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "HWDecodingStreamManager");
+}
+}
 
 HWDecodingStreamManager::HWDecodingStreamManager()
 {
@@ -44,10 +56,16 @@ int32_t HWDecodingStreamManager::CreateRender(AudioProcessConfig processConfig,
     AUDIO_INFO_LOG("Create renderer:[%{public}u]", sessionId);
 
     auto rendererStream = std::make_shared<HWDecodingRendererStream>(processConfig);
-    CHECK_AND_RETURN_RET_LOG(rendererStream != nullptr, ERR_OPERATION_FAILED, "Failed to init stream!");
+    if (rendererStream == nullptr) {
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Failed to init HW decoding stream");
+    }
 
     int32_t ret = rendererStream->Init();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Create rendererStream Failed!");
+    if (ret != SUCCESS) {
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "Create rendererStream failed");
+    }
 
     rendererStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
@@ -117,13 +135,15 @@ int32_t HWDecodingStreamManager::CreateCapturer(AudioProcessConfig processConfig
     std::shared_ptr<ICapturerStream> &stream)
 {
     AUDIO_WARNING_LOG("Not supported");
-    return ERR_OPERATION_FAILED;
+    return ReturnHwDecodingFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+        "CreateCapturer is not supported");
 }
 
 int32_t HWDecodingStreamManager::AddUnprocessStream(int32_t appUid)
 {
     AUDIO_WARNING_LOG("Not supported");
-    return ERR_OPERATION_FAILED;
+    return ReturnHwDecodingFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+        "AddUnprocessStream is not supported");
 }
 
 int32_t HWDecodingStreamManager::ReleaseCapturer(uint32_t streamIndex)

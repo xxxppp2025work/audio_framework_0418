@@ -19,6 +19,7 @@
 
 #include "audio_device_status.h"
 #include <ability_manager_client.h>
+#include "audio_fault_code.h"
 #include "iservice_registry.h"
 #include "parameter.h"
 #include "parameters.h"
@@ -36,6 +37,7 @@
 #include "audio_zone_service.h"
 #include "audio_collaborative_service.h"
 #include "audio_router_select_strategy.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -50,6 +52,29 @@ const std::string DEFAULT_BUFFER_SIZE_8000 = "320";
 
 const uint32_t BT_BUFFER_ADJUSTMENT_FACTOR = 50;
 const int32_t DEFAULT_UID = -1;
+
+inline int32_t ReturnDeviceStatusFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioDeviceStatus");
+}
+
+template<typename T>
+inline T ReturnDeviceStatusFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioDeviceStatus");
+}
+
+inline uint32_t GetSwitchFaultCodeByRole(DeviceRole role, uint32_t outputFaultCode, uint32_t inputFaultCode)
+{
+    return role == INPUT_DEVICE ? inputFaultCode : outputFaultCode;
+}
 
 static std::string GetEncryptAddr(const std::string &addr)
 {
@@ -331,7 +356,10 @@ int32_t AudioDeviceStatus::RehandlePnpDevice(DeviceType deviceType, DeviceRole d
         AUDIO_INFO_LOG("rehandle device[%{public}d], retry count[%{public}d]", deviceType, retryCount);
 
         int32_t ret = HandleSpecialDeviceType(deviceType, isConnected, address, deviceRole);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Rehandle special device type failed");
+        if (ret != SUCCESS) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ret, __FUNCTION__,
+                "Rehandle special device type failed");
+        }
         if (deviceType == DEVICE_TYPE_USB_HEADSET) {
             AUDIO_INFO_LOG("Hifi device, don't load module");
             return ret;
@@ -353,7 +381,8 @@ int32_t AudioDeviceStatus::RehandlePnpDevice(DeviceType deviceType, DeviceRole d
     }
 
     AUDIO_ERR_LOG("rehandle device[%{public}d] failed", deviceType);
-    return ERROR;
+    return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+        "rehandle pnp device failed");
 }
 
 int32_t AudioDeviceStatus::HandleDpDevice(DeviceType deviceType, const std::string &address)
@@ -362,18 +391,26 @@ int32_t AudioDeviceStatus::HandleDpDevice(DeviceType deviceType, const std::stri
     if (deviceType == DEVICE_TYPE_DP) {
         std::string defaulyDPInfo = "";
         std::string getDPInfo = "";
-        GetModuleInfo(ClassType::TYPE_DP, defaulyDPInfo);
-        CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
+        int32_t ret = GetModuleInfo(ClassType::TYPE_DP, defaulyDPInfo);
+        if (ret != SUCCESS) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+                "GetModuleInfo for dp failed");
+        }
+        if (deviceType == DEVICE_TYPE_NONE) {
+            return ReturnDeviceStatusFault(AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, ERR_DEVICE_NOT_SUPPORTED,
+                __FUNCTION__, "Invalid device");
+        }
 
         getDPInfo = AudioServerProxy::GetInstance().GetAudioParameterProxy(LOCAL_NETWORK_ID, GET_DP_DEVICE_INFO,
             defaulyDPInfo + " address=" + address + " ");
         AUDIO_DEBUG_LOG("device info from dp hal is \n defaulyDPInfo:%{public}s", defaulyDPInfo.c_str());
 
         getDPInfo = getDPInfo.empty() ? defaulyDPInfo : getDPInfo;
-        int32_t ret = LoadDpModule(getDPInfo);
+        ret = LoadDpModule(getDPInfo);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG ("load dp module failed");
-            return ERR_OPERATION_FAILED;
+            return ReturnDeviceStatusFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "load dp module failed");
         }
         std::string activePort = AudioPolicyUtils::GetInstance().GetSinkPortName(DEVICE_TYPE_DP);
         AUDIO_INFO_LOG("port %{public}s, active dp device", activePort.c_str());
@@ -390,8 +427,14 @@ int32_t AudioDeviceStatus::HandleAccessoryDevice(DeviceType deviceType, const st
     Trace trace("AudioDeviceStatus::HandleAccessoryDevice");
     std::string defaulyAccessoryInfo = "";
     auto res = GetModuleInfo(ClassType::TYPE_ACCESSORY, defaulyAccessoryInfo);
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERR_OPERATION_FAILED, "get module info failed");
-    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
+    if (res != SUCCESS) {
+        return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "get module info failed");
+    }
+    if (deviceType == DEVICE_TYPE_NONE) {
+        return ReturnDeviceStatusFault(AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID, ERR_DEVICE_NOT_SUPPORTED,
+            __FUNCTION__, "Invalid device");
+    }
     char sampleRate[10] = {0};
     // default samplerate of accessory is 16000
     GetParameter("hw.pencil.samplerate", "16000", sampleRate, sizeof(sampleRate));
@@ -399,13 +442,19 @@ int32_t AudioDeviceStatus::HandleAccessoryDevice(DeviceType deviceType, const st
     if (std::strlen(sampleRate) > 0) {
         auto rate_begin = defaulyAccessoryInfo.find("rate=");
         auto rate_end = defaulyAccessoryInfo.find_first_of(" ", rate_begin);
-        CHECK_AND_RETURN_RET_LOG(rate_end > rate_begin, ERR_OPERATION_FAILED, "get rate failed");
+        if (rate_end <= rate_begin) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+                __FUNCTION__, "get rate failed");
+        }
         defaulyAccessoryInfo.replace(rate_begin + std::strlen("rate="),
             rate_end - rate_begin - std::strlen("rate="), sampleRate);
         if (strncmp(sampleRate, "8000", sizeof("8000")) == 0) { // when double connect samplerate of accessory is 8000
             auto size_begin = defaulyAccessoryInfo.find("buffer_size=");
             auto size_end = defaulyAccessoryInfo.find_first_of(" ", size_begin);
-            CHECK_AND_RETURN_RET_LOG(size_end > size_begin, ERR_OPERATION_FAILED, "get size failed");
+            if (size_end <= size_begin) {
+                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+                    __FUNCTION__, "get size failed");
+            }
             defaulyAccessoryInfo.replace(size_begin + std::strlen("buffer_size="),
                 size_end - size_begin - std::strlen("buffer_size="), DEFAULT_BUFFER_SIZE_8000);
         }
@@ -417,7 +466,8 @@ int32_t AudioDeviceStatus::HandleAccessoryDevice(DeviceType deviceType, const st
     int32_t ret = LoadAccessoryModule(defaulyAccessoryInfo);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG ("load accessory module failed");
-        return ERR_OPERATION_FAILED;
+        return ReturnDeviceStatusFault(AudioFaultCode::CAP_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "load accessory module failed");
     }
     std::string activePort = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType);
     AUDIO_INFO_LOG("port %{public}s, active accessory device", activePort.c_str());
@@ -441,7 +491,9 @@ int32_t AudioDeviceStatus::HandleLocalDeviceConnected(AudioDeviceDescriptor &upd
         CheckAndWriteDeviceChangeExceptionEvent(result == SUCCESS,
             AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE,
             updatedDesc.deviceType_, updatedDesc.deviceRole_, result, "Load dp failed.");
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "Load dp failed.");
+        if (result != SUCCESS) {
+            return ReturnDeviceStatusFault(AudioFaultCode::PLAY_SWITCH_FAIL, result, __FUNCTION__, "Load dp failed");
+        }
     } else if (updatedDesc.deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
         AudioServerProxy::GetInstance().LoadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_LOCAL, "usb");
         std::string condition =
@@ -454,7 +506,10 @@ int32_t AudioDeviceStatus::HandleLocalDeviceConnected(AudioDeviceDescriptor &upd
         CheckAndWriteDeviceChangeExceptionEvent(result == SUCCESS,
             AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE,
             updatedDesc.deviceType_, updatedDesc.deviceRole_, result, "Load accessory failed.");
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "Load accessory failed.");
+        if (result != SUCCESS) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CAP_SWITCH_FAIL, result, __FUNCTION__,
+                "Load accessory failed");
+        }
     } else if (updatedDesc.deviceType_ == DEVICE_TYPE_NEARLINK) {
         SleAudioDeviceManager::GetInstance().AddNearlinkDevice(updatedDesc);
         UpdateNearlinkDeviceVolume(updatedDesc);
@@ -551,8 +606,10 @@ int32_t AudioDeviceStatus::GetModuleInfo(ClassType classType, std::string &modul
     std::list<AudioModuleInfo> moduleInfoList;
     {
         bool ret = audioConfigManager_.GetModuleListByType(classType, moduleInfoList);
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED,
-            "find %{public}d type failed", classType);
+        if (!ret || moduleInfoList.empty()) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
+                __FUNCTION__, "find module type failed");
+        }
     }
     moduleInfoStr = audioPolicyManager_.GetModuleArgs(*moduleInfoList.begin());
     return SUCCESS;
@@ -564,8 +621,10 @@ int32_t AudioDeviceStatus::LoadDpModule(std::string deviceInfo)
     std::list<AudioModuleInfo> moduleInfoList;
     {
         bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_DP, moduleInfoList);
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED,
-            "dp module is not exist in the configuration file");
+        if (!ret || moduleInfoList.empty()) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED,
+                __FUNCTION__, "dp module is not exist in the configuration file");
+        }
     }
     AudioServerProxy::GetInstance().LoadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_LOCAL, "dp");
     for (auto &moduleInfo : moduleInfoList) {
@@ -576,7 +635,12 @@ int32_t AudioDeviceStatus::LoadDpModule(std::string deviceInfo)
                 AUDIO_INFO_LOG("save dp sink module info for cust param");
                 AudioCoreService::GetCoreService()->SetDpSinkModuleInfo(moduleInfo);
             }
-            return audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+            int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+            if (ret != SUCCESS) {
+                return ReturnDeviceStatusFault(AudioFaultCode::PLAY_SWITCH_FAIL, ret, __FUNCTION__,
+                    "OpenPortAndInsertIOHandle for dp failed");
+            }
+            return SUCCESS;
         }
     }
 
@@ -589,8 +653,10 @@ int32_t AudioDeviceStatus::LoadAccessoryModule(std::string deviceInfo)
     std::list<AudioModuleInfo> moduleInfoList;
     {
         bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_ACCESSORY, moduleInfoList);
-        CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED,
-            "accessory module is not exist in the configuration file");
+        if (!ret || moduleInfoList.empty()) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED,
+                __FUNCTION__, "accessory module is not exist in the configuration file");
+        }
     }
     AudioServerProxy::GetInstance().LoadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_LOCAL, "accessory");
     for (auto &moduleInfo : moduleInfoList) {
@@ -600,11 +666,19 @@ int32_t AudioDeviceStatus::LoadAccessoryModule(std::string deviceInfo)
             moduleInfo.deviceType = std::to_string(static_cast<int32_t>(DEVICE_TYPE_ACCESSORY));
             auto size_begin = deviceInfo.find("buffer_size=");
             auto size_end = deviceInfo.find_first_of(" ", size_begin);
-            CHECK_AND_RETURN_RET_LOG(size_end > size_begin, ERR_OPERATION_FAILED, "get size failed");
+            if (size_end <= size_begin) {
+                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+                    __FUNCTION__, "get size failed");
+            }
             string bufferSize = deviceInfo.substr(size_begin + std::strlen("buffer_size="),
                 size_end - size_begin - std::strlen("buffer_size"));
             moduleInfo.bufferSize = bufferSize;
-            return audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+            int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+            if (ret != SUCCESS) {
+                return ReturnDeviceStatusFault(AudioFaultCode::CAP_SWITCH_FAIL, ret, __FUNCTION__,
+                    "OpenPortAndInsertIOHandle for accessory failed");
+            }
+            return SUCCESS;
         }
     }
     return SUCCESS;
@@ -622,7 +696,10 @@ int32_t AudioDeviceStatus::HandleSpecialDeviceType(DeviceType &devType, bool &is
     const std::string &address, DeviceRole role)
 {
     if (devType == DEVICE_TYPE_USB_HEADSET || devType == DEVICE_TYPE_USB_ARM_HEADSET) {
-        CHECK_AND_RETURN_RET(!address.empty() && role != DEVICE_ROLE_NONE, ERROR);
+        if (address.empty() || role == DEVICE_ROLE_NONE) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+                "usb headset address or role is invalid");
+        }
         AUDIO_INFO_LOG("Entry. Addr:%{public}s, Role:%{public}d, HasHifi:%{public}d, HasArm:%{public}d",
             GetEncryptAddr(address).c_str(), role,
             audioConnectedDevice_.HasHifi(role), audioConnectedDevice_.HasArm(role));
@@ -647,11 +724,15 @@ int32_t AudioDeviceStatus::HandleSpecialDeviceType(DeviceType &devType, bool &is
         CheckAndWriteDeviceChangeExceptionEvent(isConnected,
             AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE,
             devType, role, ERROR, "Extern cable disconnected, do nothing");
-        CHECK_AND_RETURN_RET_LOG(isConnected, ERROR, "Extern cable disconnected, do nothing");
+        if (!isConnected) {
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR, __FUNCTION__,
+                "extern cable disconnected, no device change needed");
+        }
         DeviceType connectedHeadsetType = audioConnectedDevice_.FindConnectedHeadset();
         if (connectedHeadsetType == DEVICE_TYPE_NONE) {
             AUDIO_INFO_LOG("Extern cable connect without headset connected before, do nothing");
-            return ERROR;
+            return ReturnDeviceStatusFault(AudioFaultCode::PLAY_DEVICE_NOT_FOUND, ERROR, __FUNCTION__,
+                "extern cable connected without previous headset");
         }
         devType = connectedHeadsetType;
         isConnected = false;
@@ -877,7 +958,11 @@ string AudioDeviceStatus::GetModuleNameByType(ClassType type)
 {
     list<AudioModuleInfo> moduleList;
     bool ret = audioConfigManager_.GetModuleListByType(type, moduleList);
-    CHECK_AND_RETURN_RET_LOG(ret && !moduleList.empty(), "", "Get module info of type[%{public}d] failed", type);
+    if (!ret || moduleList.empty()) {
+        return ReturnDeviceStatusFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL,
+            ERR_OPERATION_FAILED, __FUNCTION__, "",
+            "Get module info of type[" + std::to_string(type) + "] failed");
+    }
     return moduleList.front().name;
 }
 
@@ -966,17 +1051,26 @@ int32_t AudioDeviceStatus::ActivateNewDevice(std::string networkId, DeviceType d
     if (isRemote) {
         AudioModuleInfo moduleInfo = AudioPolicyUtils::GetInstance().ConstructRemoteAudioModuleInfo(networkId,
             AudioPolicyUtils::GetInstance().GetDeviceRole(deviceType), deviceType);
+        DeviceRole deviceRole = AudioPolicyUtils::GetInstance().GetDeviceRole(deviceType);
+        uint32_t switchFaultCode = GetSwitchFaultCodeByRole(deviceRole,
+            AudioFaultCode::PLAY_SWITCH_FAIL, AudioFaultCode::CAP_SWITCH_FAIL);
+        uint32_t invalidFaultCode = GetSwitchFaultCodeByRole(deviceRole,
+            AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID, AudioFaultCode::CAP_SWITCH_DEVICE_PARAM_INVALID);
         std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId,
-            AudioPolicyUtils::GetInstance().GetDeviceRole(deviceType));
+            deviceRole);
         AUDIO_INFO_LOG("adapter name: %{public}s", moduleInfo.adapterName.c_str());
         auto ret = AudioServerProxy::GetInstance().LoadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_REMOTE, networkId);
         JUDGE_AND_ERR_LOG(ret, "load adapter fail");
         uint32_t paIndex = 0;
         AudioIOHandle ioHandle = AudioPolicyManagerFactory::GetAudioPolicyManager().OpenAudioPort(moduleInfo, paIndex);
-        CHECK_AND_RETURN_RET_LOG(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-            "OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
-        CHECK_AND_RETURN_RET_LOG(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-            "OpenAudioPort failed paId[%{public}u]", paIndex);
+        if (ioHandle == HDI_INVALID_ID) {
+            return ReturnDeviceStatusFault(invalidFaultCode, ERR_INVALID_HANDLE, __FUNCTION__,
+                "OpenAudioPort failed ioHandle invalid");
+        }
+        if (paIndex == OPEN_PORT_FAILURE) {
+            return ReturnDeviceStatusFault(switchFaultCode, ERR_OPERATION_FAILED, __FUNCTION__,
+                "OpenAudioPort failed paIndex invalid");
+        }
         std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
         pipeInfo->id_ = ioHandle;
         pipeInfo->paIndex_ = paIndex;
@@ -1060,7 +1154,11 @@ int32_t AudioDeviceStatus::HandleDistributedDeviceUpdate(DStatusInfo &statusInfo
         CheckAndWriteDeviceChangeExceptionEvent(ret == SUCCESS,
             AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE, devType, devRole, ret,
             "DEVICE online but open audio device failed.");
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "DEVICE online but open audio device failed.");
+        if (ret != SUCCESS) {
+            return ReturnDeviceStatusFault(GetSwitchFaultCodeByRole(devRole,
+                AudioFaultCode::PLAY_SWITCH_FAIL, AudioFaultCode::CAP_SWITCH_FAIL), ERROR, __FUNCTION__,
+                "DEVICE online but open audio device failed");
+        }
         
         UpdateDeviceDescriptorByCapability(deviceDesc);
         audioDeviceCommon_.UpdateConnectedDevicesWhenConnecting(deviceDesc, descForCb);
@@ -1109,7 +1207,10 @@ bool AudioDeviceStatus::OpenPortAndAddDeviceOnServiceConnected(AudioModuleInfo &
 
         if (devType == DEVICE_TYPE_SPEAKER) {
             auto result = audioPolicyManager_.SetDeviceActive(devType, moduleInfo.name, true);
-            CHECK_AND_RETURN_RET_LOG(result == SUCCESS, false, "[module_load]::Device failed %{public}d", devType);
+            if (result != SUCCESS) {
+                return ReturnDeviceStatusFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_FAIL, result, __FUNCTION__,
+                    false, "SetDeviceActive failed for speaker");
+            }
             AudioCoreService::GetCoreService()->SetAudioScene(audioSceneManager_.GetAudioScene());
         }
     }
@@ -1738,15 +1839,20 @@ int32_t AudioDeviceStatus::RestoreNewA2dpPort(std::vector<std::shared_ptr<AudioS
     pipeInfo->streamDescriptors_.insert(pipeInfo->streamDescriptors_.end(), streamDescs.begin(), streamDescs.end());
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
 
-    CHECK_AND_RETURN_RET(CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort), ERROR);
+    if (!CheckIsIndexValidAndHandleErr(streamDescs, paIndex, ioHandle, currentActivePort)) {
+        return ReturnDeviceStatusFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+            "CheckIsIndexValidAndHandleErr failed");
+    }
     return SUCCESS;
 }
 
 uint32_t AudioDeviceStatus::GetPaIndexByPortName(const std::string &portName)
 {
     AudioIOHandle ioHandle;
-    CHECK_AND_RETURN_RET_LOG(audioIOHandleMap_.GetModuleIdByKey(portName, ioHandle), OPEN_PORT_FAILURE,
-        "can not find %{public}s in io map", portName.c_str());
+    if (!audioIOHandleMap_.GetModuleIdByKey(portName, ioHandle)) {
+        return ReturnDeviceStatusFaultDefault<uint32_t>(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, OPEN_PORT_FAILURE, "can not find port in io map");
+    }
     std::shared_ptr<AudioPipeManager> pipeManager = AudioPipeManager::GetPipeManager();
     uint32_t paIndex = pipeManager->GetPaIndexByIoHandle(ioHandle);
     AUDIO_INFO_LOG("Port %{public}s, paIndex: %{public}u", portName.c_str(), paIndex);
@@ -1799,8 +1905,10 @@ bool AudioDeviceStatus::CheckIsIndexValidAndHandleErr(std::vector<std::shared_pt
 
     audioPolicyManager_.SuspendAudioDevice(currentActivePort, false);
     AUDIO_ERR_LOG("AudioPort failed, ioHandle: %{public}u, paIndex: %{public}u", ioHandle, paIndex);
-    CHECK_AND_RETURN_RET_LOG(streamDescs.begin() != streamDescs.end() &&
-        (*streamDescs.begin())->newDeviceDescs_.size() > 0, false, "a2dpAudioPort streamDescs is nullptr!");
+    if (streamDescs.begin() == streamDescs.end() || (*streamDescs.begin())->newDeviceDescs_.empty()) {
+        return ReturnDeviceStatusFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+            __FUNCTION__, false, "a2dpAudioPort streamDescs is nullptr");
+    }
     shared_ptr<AudioDeviceDescriptor> desc = (*streamDescs.begin())->newDeviceDescs_[0];
     desc->exceptionFlag_ = true;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;

@@ -18,6 +18,7 @@
 
 #include "safe_map.h"
 #include "hpae_capturer_stream_impl.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "policy_handler.h"
@@ -25,6 +26,7 @@
 #include <cinttypes>
 #include "i_hpae_manager.h"
 #include "audio_engine_log.h"
+#include "server_fault_reporter.h"
 using namespace OHOS::AudioStandard::HPAE;
 namespace OHOS {
 namespace AudioStandard {
@@ -32,6 +34,16 @@ static SafeMap<void *, std::weak_ptr<HpaeCapturerStreamImpl>> paCapturerMap_;
 const int32_t MIN_BUFFER_SIZE = 2;
 const int32_t FRAME_LEN_10MS = 2;
 const int32_t TENMS_PER_SEC = 100;
+
+namespace {
+inline int32_t ReturnHpaeCapturerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "HpaeCapturerStreamImpl");
+}
+}
 
 HpaeCapturerStreamImpl::HpaeCapturerStreamImpl(AudioProcessConfig processConfig)
 {
@@ -69,13 +81,22 @@ int32_t HpaeCapturerStreamImpl::InitParams(const std::string &deviceName)
     streamInfo.privacyType = processConfig_.privacyType;
     auto &hpaeManager = IHpaeManager::GetHpaeManager();
     int32_t ret = hpaeManager.CreateStream(streamInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR_INVALID_PARAM, "CreateStream is error");
+    if (ret != 0) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ERROR_INVALID_PARAM, __FUNCTION__,
+            "CreateStream is error:" + std::to_string(ret));
+    }
 
     // Register Callback
     ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterStatusCallback is error");
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_CREATE_CALLBACK_FAIL, ERROR_INVALID_PARAM, __FUNCTION__,
+            "RegisterStatusCallback is error:" + std::to_string(ret));
+    }
     ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, shared_from_this());
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error");
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_CREATE_CALLBACK_FAIL, ERROR_INVALID_PARAM, __FUNCTION__,
+            "RegisterReadCallback is error:" + std::to_string(ret));
+    }
     return SUCCESS;
 }
 
@@ -83,7 +104,10 @@ int32_t HpaeCapturerStreamImpl::Start()
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_RECORD, processConfig_.originalSessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    if (ret != 0) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_START_STREAM_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Start failed:" + std::to_string(ret));
+    }
     state_ = RUNNING;
     return SUCCESS;
 }
@@ -92,7 +116,10 @@ int32_t HpaeCapturerStreamImpl::Pause(bool isStandby)
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().Pause(HPAE_STREAM_CLASS_TYPE_RECORD, processConfig_.originalSessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_GENERAL_SYSTEM_ERROR, ERR_INVALID_PARAM, __FUNCTION__,
+            "Pause failed:" + std::to_string(ret));
+    }
     return SUCCESS;
 }
 
@@ -121,7 +148,10 @@ int32_t HpaeCapturerStreamImpl::Flush()
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().Flush(HPAE_STREAM_CLASS_TYPE_RECORD, processConfig_.originalSessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_GENERAL_SYSTEM_ERROR, ERR_INVALID_PARAM, __FUNCTION__,
+            "Flush failed:" + std::to_string(ret));
+    }
     return SUCCESS;
 }
 
@@ -129,7 +159,10 @@ int32_t HpaeCapturerStreamImpl::Stop()
 {
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, processConfig_.originalSessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_GENERAL_SYSTEM_ERROR, ERR_INVALID_PARAM, __FUNCTION__,
+            "Stop failed:" + std::to_string(ret));
+    }
     state_ = STOPPING;
     return SUCCESS;
 }
@@ -143,7 +176,10 @@ int32_t HpaeCapturerStreamImpl::Release()
     AUDIO_INFO_LOG("[%{public}u] Enter", streamIndex_);
     int32_t ret = IHpaeManager::GetHpaeManager().Release(HPAE_STREAM_CLASS_TYPE_RECORD,
         processConfig_.originalSessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "ErrorCode: %{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnHpaeCapturerFault(AudioFaultCode::CAP_GENERAL_SYSTEM_ERROR, ERR_INVALID_PARAM, __FUNCTION__,
+            "Release failed:" + std::to_string(ret));
+    }
     state_ = RELEASED;
     // to do check closeaudioport
     if (processConfig_.capturerInfo.sourceType == SOURCE_TYPE_WAKEUP) {

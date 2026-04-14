@@ -17,6 +17,7 @@
 #endif
 
 #include "pro_renderer_stream_impl.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_renderer_log.h"
 #include "audio_utils.h"
@@ -24,9 +25,20 @@
 #include "policy_handler.h"
 #include "audio_volume.h"
 #include "audio_sink_latency_fetcher.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnProRendererFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "ProRendererStream");
+}
+}
+
 constexpr uint64_t AUDIO_NS_PER_S = 1000000000;
 constexpr int32_t SECOND_TO_MILLISECOND = 1000;
 constexpr int32_t DEFAULT_BUFFER_MILLISECOND = 20;
@@ -127,7 +139,8 @@ int32_t ProRendererStreamImpl::InitParams()
 {
     Trace trace("ProRendererStreamImpl::InitParams");
     if (status_ != I_STATUS_INVALID) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnProRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "status is not invalid during InitParams");
     }
     AudioStreamInfo streamInfo = processConfig_.streamInfo;
     AUDIO_INFO_LOG("sampleSpec: channels: %{public}u, formats: %{public}d, rate: %{public}d", streamInfo.channels,
@@ -152,7 +165,8 @@ int32_t ProRendererStreamImpl::InitParams()
                 DEFAULT_RESAMPLE_QUANTITY);
             if (!resample_->IsResampleInit()) {
                 AUDIO_ERR_LOG("resample not supported.");
-                return ERR_INVALID_PARAM;
+                return ReturnProRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM,
+                    __FUNCTION__, "resample not supported");
             }
             resampleSrcBuffer.resize(frameSize, 0.f);
             resampleDesBuffer.resize(desSpanSize * desChannels, 0.f);
@@ -169,7 +183,8 @@ int32_t ProRendererStreamImpl::InitParams()
             int32_t ret = downMixer_->InitMixer(streamInfo.channelLayout, streamInfo.channels);
             if (ret != SUCCESS) {
                 AUDIO_ERR_LOG("down mixer not supported.");
-                return ret;
+                return ReturnProRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ret, __FUNCTION__,
+                    "down mixer not supported");
             }
         }
         bufferSize = Util::GetSamplePerFrame(desFormat_) * desSpanSize * desChannels;
@@ -191,7 +206,8 @@ int32_t ProRendererStreamImpl::Start()
     isBlock_ = false;
     AUDIO_INFO_LOG("Enter");
     if (status_ == I_STATUS_INVALID) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnProRendererFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "status is invalid");
     }
     if (status_ == I_STATUS_STARTED) {
         return SUCCESS;
@@ -298,7 +314,10 @@ int32_t ProRendererStreamImpl::Release()
 
 int32_t ProRendererStreamImpl::GetStreamFramesWritten(uint64_t &framesWritten)
 {
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0, ERR_ILLEGAL_STATE, "Error frame size");
+    if (byteSizePerFrame_ == 0) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_INVALID_PARAM, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Error frame size");
+    }
     framesWritten = totalBytesWritten_ / byteSizePerFrame_;
     return SUCCESS;
 }
@@ -309,7 +328,10 @@ int32_t ProRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
     int64_t timeNsec = 0;
     uint64_t framePosition;
     bool ret = GetAudioTime(framePosition, timeSec, timeNsec);
-    CHECK_AND_RETURN_RET_LOG(ret, ERROR, "GetAudioTime error");
+    if (!ret) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERROR, __FUNCTION__,
+            "GetAudioTime error");
+    }
     timestamp = static_cast<uint64_t>(timeSec * AUDIO_NS_PER_S + timeNsec);
     return SUCCESS;
 }
@@ -320,7 +342,10 @@ int32_t ProRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint6
     int64_t timeSec = 0;
     int64_t timeNsec = 0;
     bool ret = GetAudioTime(framePosition, timeSec, timeNsec);
-    CHECK_AND_RETURN_RET_LOG(ret, ERROR, "GetAudioTime error");
+    if (!ret) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERROR, __FUNCTION__,
+            "GetAudioTime error");
+    }
     int64_t stamp = 0;
     stamp = base == Timestamp::BOOTTIME ? ClockTime::GetBootNano() : ClockTime::GetCurNano();
     timestamp = stamp >= 0 ? stamp : 0;
@@ -330,7 +355,10 @@ int32_t ProRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint6
 
 int32_t ProRendererStreamImpl::GetLatency(uint64_t &latency)
 {
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0, ERR_ILLEGAL_STATE, "Error frame size");
+    if (byteSizePerFrame_ == 0) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_INVALID_PARAM, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Error frame size");
+    }
     uint64_t framePos = sinkBytesWritten_ / byteSizePerFrame_;
     latency = ((framePos / byteSizePerFrame_) * AUDIO_US_PER_S) / processConfig_.streamInfo.samplingRate;
     return SUCCESS;
@@ -349,7 +377,8 @@ int32_t ProRendererStreamImpl::SetRate(int32_t rate)
             currentRate /= DOUBLE_VALUE;
             break;
         default:
-            return ERR_INVALID_PARAM;
+            return ReturnProRendererFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "invalid render rate");
     }
     (void)currentRate;
     renderRate_ = rate;
@@ -381,7 +410,8 @@ int32_t ProRendererStreamImpl::GetPrivacyType(int32_t &privacyType)
 int32_t ProRendererStreamImpl::SetSpeed(float speed)
 {
     AUDIO_WARNING_LOG("not support");
-    return ERR_NOT_SUPPORTED;
+    return ReturnProRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "SetSpeed not support");
 }
 
 void ProRendererStreamImpl::RegisterStatusCallback(const std::weak_ptr<IStatusCallback> &callback)
@@ -456,7 +486,10 @@ int32_t ProRendererStreamImpl::EnqueueBuffer(const BufferDesc &bufferDesc)
 {
     Trace trace("ProRendererStreamImpl::EnqueueBuffer::" + std::to_string(streamIndex_));
     int32_t writeIndex = PopWriteBufferIndex();
-    CHECK_AND_RETURN_RET_LOG(writeIndex >= 0, ERR_WRITE_BUFFER, "write index is empty.");
+    if (writeIndex < 0) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ERR_WRITE_BUFFER,
+            __FUNCTION__, "write index is empty");
+    }
     std::lock_guard lock(peekMutex);
     GetStreamVolume();
     if (processConfig_.streamInfo.encoding == ENCODING_EAC3) {
@@ -556,7 +589,8 @@ int32_t ProRendererStreamImpl::OffloadSetVolume()
 int32_t ProRendererStreamImpl::SetOffloadDataCallbackState(int32_t state)
 {
     AUDIO_WARNING_LOG("SetOffloadDataCallbackState not support");
-    return ERR_NOT_SUPPORTED;
+    return ReturnProRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+        "SetOffloadDataCallbackState not support");
 }
 
 size_t ProRendererStreamImpl::GetWritableSize()
@@ -590,10 +624,13 @@ int32_t ProRendererStreamImpl::Peek(std::vector<char> *audioBuffer, int32_t &ind
     Trace trace("ProRendererStreamImpl::Peek::" + std::to_string(streamIndex_));
     int32_t result = SUCCESS;
     bool sendDataEnabled = sendDataEnabled_.load();
-    CHECK_AND_RETURN_RET_LOG(sendDataEnabled, ERR_OPERATION_FAILED,
-        "Send data disabled, sessionId %{public}u", streamIndex_);
+    if (!sendDataEnabled) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Send data disabled");
+    }
     if (isBlock_) {
-        return ERR_WRITE_BUFFER;
+        return ReturnProRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ERR_WRITE_BUFFER, __FUNCTION__,
+            "renderer is blocked");
     }
     if (!readQueue_.empty()) {
         PopSinkBuffer(audioBuffer, index);
@@ -652,7 +689,8 @@ int32_t ProRendererStreamImpl::SetClientVolume(float clientVolume)
 int32_t ProRendererStreamImpl::SetLoudnessGain(float loudnessGain)
 {
     AUDIO_WARNING_LOG("SetLoudnessGain only for hpae renderer stream");
-    return ERR_PRO_STREAM_NOT_SUPPORTED;
+    return ReturnProRendererFault(AudioFaultCode::PLAY_VOLUME_USAGE_UNSUPPORTED, ERR_PRO_STREAM_NOT_SUPPORTED,
+        __FUNCTION__, "SetLoudnessGain only for hpae renderer stream");
 }
 
 int32_t ProRendererStreamImpl::UpdateMaxLength(uint32_t maxLength)
@@ -791,10 +829,16 @@ int32_t ProRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag
         std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
         fetcher = sinkLatencyFetcher_;
     }
-    CHECK_AND_RETURN_RET_LOG(fetcher, ERR_OPERATION_FAILED, "sinkLatencyFetcher is null");
+    if (!fetcher) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "sinkLatencyFetcher is null");
+    }
     uint32_t latencyMs = 0;
     int32_t ret = fetcher(latencyMs);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "fetcher get latency failed %{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            "fetcher get latency failed");
+    }
     latency = static_cast<uint64_t>(latencyMs * AUDIO_US_PER_MS);
     return SUCCESS;
 }
@@ -802,7 +846,10 @@ int32_t ProRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag
 int32_t ProRendererStreamImpl::RegisterSinkLatencyFetcher(
     const std::function<int32_t (uint32_t &)> &fetcher)
 {
-    CHECK_AND_RETURN_RET_LOG(fetcher, ERR_INVALID_PARAM, "fetcher is null");
+    if (!fetcher) {
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "fetcher is null");
+    }
     std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
     sinkLatencyFetcher_ = fetcher;
     return SUCCESS;

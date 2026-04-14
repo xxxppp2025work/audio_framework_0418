@@ -18,11 +18,33 @@
 
 #include "audio_interrupt_zone.h"
 #include "audio_interrupt_service.h"
+#include "audio_fault_code.h"
 #include "audio_volume.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
 static constexpr uid_t UID_AUDIO = 1041;
+
+namespace {
+inline int32_t ReturnInterruptZoneFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInterruptZone");
+}
+
+template<typename T>
+inline T ReturnInterruptZoneFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioInterruptZone");
+}
+}
 
 AudioInterruptZoneManager::AudioInterruptZoneManager()
 {}
@@ -40,7 +62,10 @@ void AudioInterruptZoneManager::InitService(AudioInterruptService *service)
 int32_t AudioInterruptZoneManager::GetAudioFocusInfoList(const int32_t zoneId,
     AudioFocusList &focusInfoList)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
     auto itZone = service_->zonesMap_.find(zoneId);
     focusInfoList = {};
 
@@ -54,7 +79,10 @@ int32_t AudioInterruptZoneManager::GetAudioFocusInfoList(const int32_t zoneId,
 int32_t AudioInterruptZoneManager::GetAudioFocusInfoList(const int32_t zoneId,
     const std::string &deviceTag, AudioFocusList &focusInfoList)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
     auto itZone = service_->zonesMap_.find(zoneId);
     focusInfoList = {};
 
@@ -71,19 +99,32 @@ int32_t AudioInterruptZoneManager::GetAudioFocusInfoList(const int32_t zoneId,
 int32_t AudioInterruptZoneManager::CreateAudioInterruptZone(const int32_t zoneId,
     const AudioZoneContext &context, bool checkPermission)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "zone id is invalid");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
+    if (zoneId < 0) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone id is invalid");
+    }
     if (checkPermission) {
-        CHECK_AND_RETURN_RET_LOG(CheckAudioInterruptZonePermission(), ERR_INVALID_PARAM,
-            "audio zone permission deny");
+        if (!CheckAudioInterruptZonePermission()) {
+            return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_INVALID_PARAM,
+                __FUNCTION__, "audio zone permission deny");
+        }
     }
 
     auto &tempMap = service_->zonesMap_;
-    CHECK_AND_RETURN_RET_LOG(tempMap.find(zoneId) == tempMap.end() || tempMap[zoneId] == nullptr,
-        ERR_INVALID_PARAM, "zone %{public}d already exist", zoneId);
+    if (tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone already exists");
+    }
 
     std::shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone %{public}d create interrupt failed", zoneId);
+    if (zone == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+            "create interrupt zone failed");
+    }
 
     zone->zoneId = zoneId;
     zone->context = context;
@@ -93,16 +134,28 @@ int32_t AudioInterruptZoneManager::CreateAudioInterruptZone(const int32_t zoneId
 
 int32_t AudioInterruptZoneManager::ReleaseAudioInterruptZone(const int32_t zoneId, GetZoneIdFunc func)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
-    CHECK_AND_RETURN_RET_LOG(func != nullptr, ERR_INVALID_PARAM, "zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(CheckAudioInterruptZonePermission(), ERR_INVALID_PARAM,
-        "audio zone permission deny");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
+    if (func == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone id func is invalid");
+    }
+    if (!CheckAudioInterruptZonePermission()) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_PARAM,
+            __FUNCTION__, "audio zone permission deny");
+    }
 
     auto &tempMap = service_->zonesMap_;
-    CHECK_AND_RETURN_RET_LOG(tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr,
-        ERR_INVALID_PARAM, "zone %{public}d not exist", zoneId);
-    CHECK_AND_RETURN_RET_LOG(zoneId != AudioInterruptService::ZONEID_DEFAULT,
-        ERR_INVALID_PARAM, "zone %{public}d is default zone", zoneId);
+    if (tempMap.find(zoneId) == tempMap.end() || tempMap[zoneId] == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone does not exist");
+    }
+    if (zoneId == AudioInterruptService::ZONEID_DEFAULT) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "default zone can not be released");
+    }
 
     bool updateScene = false;
     auto &releaseZone = tempMap[zoneId];
@@ -169,11 +222,19 @@ void AudioInterruptZoneManager::SendInterruptEventForMigration(
 
 int32_t AudioInterruptZoneManager::MigrateAudioInterruptZone(const int32_t zoneId, GetZoneIdFunc func)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
-    CHECK_AND_RETURN_RET_LOG(func != nullptr, ERR_INVALID_PARAM, "zone id is invalid");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
+    if (func == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone id func is invalid");
+    }
     auto &tempMap = service_->zonesMap_;
-    CHECK_AND_RETURN_RET_LOG(tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr,
-        ERR_INVALID_PARAM, "zone %{public}d not exist", zoneId);
+    if (tempMap.find(zoneId) == tempMap.end() || tempMap[zoneId] == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone does not exist");
+    }
 
     auto &focusInfoList = tempMap[zoneId]->audioFocusInfoList;
     AUDIO_INFO_LOG("migrate interrupt size %{public}zu from zone %{public}d", focusInfoList.size(), zoneId);
@@ -228,13 +289,20 @@ void AudioInterruptZoneManager::ForceStopAllAudioFocusInZone(std::shared_ptr<Aud
 int32_t AudioInterruptZoneManager::InjectInterruptToAudioZone(const int32_t zoneId,
     const AudioFocusList &interrupts)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
-    CHECK_AND_RETURN_RET_LOG(CheckAudioInterruptZonePermission(), ERR_INVALID_PARAM,
-        "audio zone permission deny");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
+    if (!CheckAudioInterruptZonePermission()) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_PARAM,
+            __FUNCTION__, "audio zone permission deny");
+    }
 
     auto &tempMap = service_->zonesMap_;
-    CHECK_AND_RETURN_RET_LOG(tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr,
-        ERR_INVALID_PARAM, "zone %{public}d not exist", zoneId);
+    if (tempMap.find(zoneId) == tempMap.end() || tempMap[zoneId] == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone does not exist");
+    }
 
     AUDIO_INFO_LOG("inject interrupt size %{public}zu to zone %{public}d", interrupts.size(), zoneId);
     auto oldFocusList = tempMap[zoneId]->audioFocusInfoList;
@@ -299,15 +367,24 @@ void AudioInterruptZoneManager::UpdateFocusListForInject(const std::string &devi
 int32_t AudioInterruptZoneManager::InjectInterruptToAudioZone(const int32_t zoneId,
     const std::string &deviceTag, const AudioFocusList &interrupts)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, ERR_INVALID_PARAM, "interrupt service is nullptr");
-    CHECK_AND_RETURN_RET_LOG(CheckAudioInterruptZonePermission(), ERR_INVALID_PARAM,
-        "audio zone permission deny");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM,
+            __FUNCTION__, "interrupt service is nullptr");
+    }
+    if (!CheckAudioInterruptZonePermission()) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_PARAM,
+            __FUNCTION__, "audio zone permission deny");
+    }
 
     auto &tempMap = service_->zonesMap_;
-    CHECK_AND_RETURN_RET_LOG(tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr,
-        ERR_INVALID_PARAM, "zone %{public}d not exist", zoneId);
-    CHECK_AND_RETURN_RET_LOG(!deviceTag.empty(), ERR_INVALID_PARAM,
-        "device tag is invalid for zone %{public}d", zoneId);
+    if (tempMap.find(zoneId) == tempMap.end() || tempMap[zoneId] == nullptr) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "zone does not exist");
+    }
+    if (deviceTag.empty()) {
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "device tag is invalid");
+    }
 
     AUDIO_INFO_LOG("inject interrupt size %{public}zu with device tag %{public}s to zone %{public}d",
         interrupts.size(), deviceTag.c_str(), zoneId);
@@ -331,7 +408,10 @@ AudioFocusIterator AudioInterruptZoneManager::QueryAudioFocusFromZone(int32_t zo
     const std::string &deviceTag)
 {
     AudioFocusIterator deviceList;
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, deviceList, "service is nullptr");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFaultDefault<AudioFocusIterator>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+            ERR_INVALID_PARAM, __FUNCTION__, deviceList, "service is nullptr");
+    }
     CHECK_AND_RETURN_RET_LOG(service_->zonesMap_.find(zoneId) != service_->zonesMap_.end() &&
         service_->zonesMap_[zoneId] != nullptr, deviceList, "zone %{public}d not exist", zoneId);
     auto &focusInfoList = service_->zonesMap_[zoneId]->audioFocusInfoList;
@@ -388,7 +468,10 @@ void AudioInterruptZoneManager::TryResumeAudioFocusForZone(int32_t zoneId)
 // Deprecated: Use FindAudioZonesByPid instead
 int32_t AudioInterruptZoneManager::FindZoneByPid(int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, AudioInterruptService::ZONEID_DEFAULT, "service is nullptr");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFaultDefault<int32_t>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+            ERR_INVALID_PARAM, __FUNCTION__, AudioInterruptService::ZONEID_DEFAULT, "service is nullptr");
+    }
     for (const auto &zone : service_->zonesMap_) {
         CHECK_AND_CONTINUE(zone.second != nullptr);
 
@@ -403,7 +486,10 @@ int32_t AudioInterruptZoneManager::FindZoneByPid(int32_t pid)
 
 std::vector<int32_t> AudioInterruptZoneManager::FindAudioZonesByPid(int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, {}, "service is nullptr");
+    if (service_ == nullptr) {
+        return ReturnInterruptZoneFaultDefault<std::vector<int32_t>>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE,
+            ERR_INVALID_PARAM, __FUNCTION__, {}, "service is nullptr");
+    }
     std::vector<int32_t> zoneIds = {};
     for (const auto &zone : service_->zonesMap_) {
         CHECK_AND_CONTINUE(zone.second != nullptr);

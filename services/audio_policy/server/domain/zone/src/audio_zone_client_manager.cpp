@@ -17,11 +17,23 @@
 
 #include "audio_zone_client_manager.h"
 #include "audio_log.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnZoneClientManagerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioZoneClientManager");
+}
+}
+
 AudioZoneClientManager& AudioZoneClientManager::GetInstance()
 {
     static AudioZoneClientManager manager(DelayedSingleton<AudioPolicyServerHandler>::GetInstance());
@@ -35,7 +47,10 @@ AudioZoneClientManager::AudioZoneClientManager(std::shared_ptr<AudioPolicyServer
 
 int32_t AudioZoneClientManager::RegisterAudioZoneClient(pid_t clientPid, sptr<IStandardAudioZoneClient> client)
 {
-    CHECK_AND_RETURN_RET_LOG(client != nullptr, ERROR, "client is null");
+    if (client == nullptr) {
+        return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            "client is null");
+    }
     AUDIO_INFO_LOG("register audio zone client %{public}d", clientPid);
     std::lock_guard<std::mutex> lock(clientMutex_);
     if (clients_.find(clientPid) != clients_.end()) {
@@ -189,7 +204,10 @@ int32_t AudioZoneClientManager::SetSystemVolumeLevel(const pid_t clientPid, cons
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
         std::lock_guard<std::mutex> lock(clientMutex_);
-        CHECK_AND_RETURN_RET(clients_.find(clientPid) != clients_.end(), ERROR);
+        if (clients_.find(clientPid) == clients_.end()) {
+            return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERROR, __FUNCTION__,
+                "client not found:" + std::to_string(clientPid));
+        }
         client = clients_[clientPid];
     }
     AUDIO_DEBUG_LOG("set audio zone %{public}d deviceType %{public}d volumeType %{public}d volumeLevel %{public}d"\
@@ -205,7 +223,10 @@ int32_t AudioZoneClientManager::GetSystemVolumeLevel(const pid_t clientPid, cons
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
         std::lock_guard<std::mutex> lock(clientMutex_);
-        CHECK_AND_RETURN_RET(clients_.find(clientPid) != clients_.end(), ERROR);
+        if (clients_.find(clientPid) == clients_.end()) {
+            return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERROR, __FUNCTION__,
+                "client not found:" + std::to_string(clientPid));
+        }
         client = clients_[clientPid];
     }
     AUDIO_DEBUG_LOG("get audio zone %{public}d volume from client %{public}d",
@@ -221,7 +242,10 @@ int32_t AudioZoneClientManager::GetSystemVolumeDegree(pid_t clientPid, int32_t z
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
         std::lock_guard<std::mutex> lock(clientMutex_);
-        CHECK_AND_RETURN_RET(clients_.find(clientPid) != clients_.end(), ERROR);
+        if (clients_.find(clientPid) == clients_.end()) {
+            return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERROR, __FUNCTION__,
+                "client not found:" + std::to_string(clientPid));
+        }
         client = clients_[clientPid];
     }
     AUDIO_DEBUG_LOG("get audio zone %{public}d volume from client %{public}d",

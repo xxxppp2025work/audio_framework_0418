@@ -27,6 +27,8 @@
 #include "tokenid_kit.h"
 #include "common_event_manager.h"
 #include "system_ability_definition.h"
+#include "audio_fault_code.h"
+#include "server_fault_reporter.h"
 #include "audio_policy_log.h"
 #include "parameters.h"
 #include "media_monitor_manager.h"
@@ -62,6 +64,24 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnPolicyFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioPolicyServer");
+}
+
+inline int32_t ReturnPolicyStatusOrFault(int32_t status, uint32_t faultCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    if (status == 0) {
+        return status;
+    }
+    return ReturnPolicyFault(faultCode, status, funcName, extraInfo);
+}
+} // namespace
 
 const std::list<AudioStreamType> CAN_MIX_MUTED_STREAM = {
     STREAM_NOTIFICATION
@@ -483,7 +503,10 @@ bool AudioPolicyServer::MaxOrMinVolumeOption(const int32_t &volLevel, const int3
         }
         volumeEvent.networkId = deviceDesc == nullptr ? LOCAL_NETWORK_ID : deviceDesc->networkId_;
         volumeEvent.deviceType = deviceDesc == nullptr ? DEVICE_TYPE_NONE : deviceDesc->deviceType_;
-        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, false, "audioPolicyServerHandler_ is nullptr");
+        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+            ReportServerFaultAndReturnBool(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "audioPolicyServerHandler_ is nullptr", "AudioPolicyServer"),
+            "audioPolicyServerHandler_ is nullptr");
         audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
         audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
         return true;
@@ -499,21 +522,23 @@ int32_t AudioPolicyServer::ReloadLoudVolumeMode(
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     if (loudVolumeSupportMode_ == LOUD_VOLUME_NOT_SUPPORT) {
         ret = false;
-        return AUDIO_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Loud volume mode is not supported");
     }
     if (loudVolumeManager_ == nullptr) {
-        AUDIO_INFO_LOG("loudVolumeManager_ is nullptr!");
         ret = false;
-        return AUDIO_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "loudVolumeManager_ is nullptr");
     }
     if (loudVolumeManager_->ReloadLoudVolumeMode(static_cast<AudioStreamType>(streamInFocus),
         static_cast<SetLoudVolMode>(setVolMode)) == true) {
             ret = true;
-            return AUDIO_OK;
+            return SUCCESS;
         }
 #endif
-        ret = false;
-        return AUDIO_INVALID_PARAM;
+    ret = false;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        "Reload loud volume mode failed");
 }
 
 void AudioPolicyServer::ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFocus)
@@ -530,18 +555,24 @@ void AudioPolicyServer::ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFo
 int32_t AudioPolicyServer::RegisterVolumeKeyEvents(const int32_t keyType)
 {
     if ((keyType != OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) && (keyType != OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN)) {
-        AUDIO_ERR_LOG("VolumeKeyEvents: invalid key type : %{public}d", keyType);
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Volume key type is invalid");
     }
     AUDIO_INFO_LOG("RegisterVolumeKeyEvents: volume key: %{public}s.",
         (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) ? "up" : "down");
 
     MMI::InputManager *im = MMI::InputManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(im != nullptr, ERR_MMI_CREATION, "Failed to obtain INPUT manager");
+    CHECK_AND_RETURN_RET_LOG(im != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_MMI_CREATION, __FUNCTION__,
+            "Failed to obtain input manager"),
+        "Failed to obtain INPUT manager");
 
     std::set<int32_t> preKeys;
     std::shared_ptr<OHOS::MMI::KeyOption> keyOption = std::make_shared<OHOS::MMI::KeyOption>();
-    CHECK_AND_RETURN_RET_LOG(keyOption != nullptr, ERR_NULL_POINTER, "Invalid key option");
+    CHECK_AND_RETURN_RET_LOG(keyOption != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "Volume key option is null"),
+        "Invalid key option");
     WatchTimeout guard("keyOption->SetPreKeys:RegisterVolumeKeyEvents");
     keyOption->SetPreKeys(preKeys);
     keyOption->SetFinalKey(keyType);
@@ -567,7 +598,8 @@ int32_t AudioPolicyServer::RegisterVolumeKeyEvents(const int32_t keyType)
 
     if (keySubId < 0) {
         AUDIO_ERR_LOG("key: %{public}s failed", (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) ? "up" : "down");
-        return ERR_MMI_SUBSCRIBE;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_MMI_SUBSCRIBE, __FUNCTION__,
+            "Subscribe volume key event failed");
     }
     return keySubId;
 }
@@ -684,7 +716,10 @@ int32_t AudioPolicyServer::ProcessVolumeKeyEvents(const int32_t keyType)
         audioVolumeManager_.GetStreamMuteInterface(streamInFocus, zoneId)) {
         AUDIO_INFO_LOG("VolumeKeyEvents: volumeKey: Up. volumeType %{public}d is mute. Unmute.", streamInFocus);
         SetStreamMuteInternal(streamInFocus, false, true, DEVICE_TYPE_NONE, zoneId);
-        CHECK_AND_RETURN_RET_LOG(VolumeUtils::IsPCVolumeEnable(), ERROR_UNSUPPORTED, "phone need return");
+        CHECK_AND_RETURN_RET_LOG(VolumeUtils::IsPCVolumeEnable(),
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR_UNSUPPORTED, __FUNCTION__,
+                "phone need return"),
+            "phone need return");
     }
     if (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP &&
         audioVolumeManager_.GetStreamMuteInterface(STREAM_SYSTEM) &&
@@ -744,10 +779,16 @@ int32_t AudioPolicyServer::RegisterVolumeKeyMuteEvents()
 {
     AUDIO_INFO_LOG("RegisterVolumeKeyMuteEvents: volume key: mute");
     MMI::InputManager *im = MMI::InputManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(im != nullptr, ERR_MMI_CREATION, "Failed to obtain INPUT manager");
+    CHECK_AND_RETURN_RET_LOG(im != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_MMI_CREATION, __FUNCTION__,
+            "Failed to obtain input manager"),
+        "Failed to obtain INPUT manager");
 
     std::shared_ptr<OHOS::MMI::KeyOption> keyOptionMute = std::make_shared<OHOS::MMI::KeyOption>();
-    CHECK_AND_RETURN_RET_LOG(keyOptionMute != nullptr, ERR_NULL_POINTER, "keyOptionMute: Invalid key option");
+    CHECK_AND_RETURN_RET_LOG(keyOptionMute != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "Mute key option is null"),
+        "keyOptionMute: Invalid key option");
     std::set<int32_t> preKeys;
     WatchTimeout guard("keyOption->SetPreKeys:RegisterVolumeKeyMuteEvents");
     keyOptionMute->SetPreKeys(preKeys);
@@ -780,7 +821,8 @@ int32_t AudioPolicyServer::RegisterVolumeKeyMuteEvents()
 
     if (muteKeySubId < 0) {
         AUDIO_ERR_LOG("SubscribeKeyEvent: subscribing for mute failed ");
-        return ERR_MMI_SUBSCRIBE;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, ERR_MMI_SUBSCRIBE, __FUNCTION__,
+            "Subscribe mute key event failed");
     }
     return muteKeySubId;
 }
@@ -1173,25 +1215,32 @@ int32_t AudioPolicyServer::SetSystemVolumeLevelLegacy(int32_t streamTypeIn, int3
         return SUCCESS;
     }
     if (!AudioVolumeUtils::GetInstance().IsVolumeTypeValid(streamType)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume type");
     }
     if (!audioVolumeManager_.IsVolumeLevelValid(streamType, volumeLevel)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume level");
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     VolumeUpdateOption info = { false };
-    return audioVolumeManager_.SetSystemVolumeLevelWithOption(streamType, volumeLevel, zoneId, info);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetSystemVolumeLevelWithOption(
+        streamType, volumeLevel, zoneId, info), AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__,
+        "Set system volume level legacy failed");
 }
 
 int32_t AudioPolicyServer::SetAdjustVolumeForZone(int32_t zoneId)
 {
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("SetAppVolumeLevel: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     int32_t ret = audioVolumeManager_.SetAdjustVolumeForZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to SetAdjustVolumeForZone");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__, "SetAdjustVolumeForZone failed"),
+        "Fail to SetAdjustVolumeForZone");
 
     // when zone update, send a volume event to update the volume display
     auto deviceDesc = audioActiveDevice_.GetDeviceForVolume(STREAM_MUSIC);
@@ -1203,7 +1252,9 @@ int32_t AudioPolicyServer::SetAdjustVolumeForZone(int32_t zoneId)
 int32_t AudioPolicyServer::SetAppVolumeMuted(int32_t appUid, bool muted, int32_t volumeFlag)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(IPCSkeleton::GetCallingUid());
     if (bundleName == SCENE_BOARD_PACKAGE_NAME) {
@@ -1222,7 +1273,10 @@ int32_t AudioPolicyServer::SetSystemAppVolumeMutedForUidInternal(int32_t appUid,
     CHECK_AND_RETURN_RET(appliedSystemAppMuteStatus != muted, SUCCESS);
 
     int32_t ret = audioVolumeManager_.SetSystemAppVolumeMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set systemAppVolume mute");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set system app volume mute failed"),
+        "Fail to set systemAppVolume mute");
 
     VolumeEvent volumeEvent;
     volumeEvent.volumeType = VolumeUtils::IsPCVolumeEnable() ? STREAM_ALL : STREAM_MUSIC;
@@ -1233,7 +1287,10 @@ int32_t AudioPolicyServer::SetSystemAppVolumeMutedForUidInternal(int32_t appUid,
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = LOCAL_NETWORK_ID;
     volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
-    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioPolicyServerHandler_ is null"),
+        "audioPolicyServerHandler_ is null");
     audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
     return ret;
 }
@@ -1241,9 +1298,13 @@ int32_t AudioPolicyServer::SetSystemAppVolumeMutedForUidInternal(int32_t appUid,
 int32_t AudioPolicyServer::SetSystemAppVolumePercentageForUid(int32_t appUid, int32_t volumePercentage)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     CHECK_AND_RETURN_RET_LOG(volumePercentage >= MIN_VOLUME_PERCENTAGE && volumePercentage <= MAX_VOLUME_PERCENTAGE,
-        ERR_INVALID_PARAM, "volume percentage range error");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Volume percentage out of range"),
+        "volume percentage range error");
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     return SetSystemAppVolumePercentageForUidInternal(appUid, volumePercentage);
 }
@@ -1258,7 +1319,10 @@ int32_t AudioPolicyServer::SetSystemAppVolumePercentageForUidInternal(int32_t ap
     CHECK_AND_RETURN_RET(appliedVolumePercentage != volumePercentage, SUCCESS);
 
     int32_t ret = audioVolumeManager_.SetSystemAppVolumePercentage(appUid, volumePercentage);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set system app volume percentage");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set system app volume percentage failed"),
+        "Fail to set system app volume percentage");
 
     VolumeEvent volumeEvent;
     volumeEvent.volumeType = VolumeUtils::IsPCVolumeEnable() ? STREAM_ALL : STREAM_MUSIC;
@@ -1267,7 +1331,10 @@ int32_t AudioPolicyServer::SetSystemAppVolumePercentageForUidInternal(int32_t ap
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = LOCAL_NETWORK_ID;
     volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
-    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioPolicyServerHandler_ is null"),
+        "audioPolicyServerHandler_ is null");
     audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
     return ret;
 }
@@ -1275,7 +1342,9 @@ int32_t AudioPolicyServer::SetSystemAppVolumePercentageForUidInternal(int32_t ap
 int32_t AudioPolicyServer::SetAppRingMuted(int32_t appUid, bool muted)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     return SetAppRingMutedInternal(appUid, muted);
 }
 
@@ -1285,14 +1354,17 @@ int32_t AudioPolicyServer::SetSystemVolumeLevel(int32_t streamTypeIn, int32_t vo
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("SetSystemVolumeLevel: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     if (!AudioVolumeUtils::GetInstance().IsVolumeTypeValid(streamType)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume type");
     }
     if (!audioVolumeManager_.IsVolumeLevelValid(streamType, volumeLevel)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume level");
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -1302,12 +1374,16 @@ int32_t AudioPolicyServer::SetSystemVolumeLevel(int32_t streamTypeIn, int32_t vo
     if (uid != 0) {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
         VolumeUpdateOption info = { flag };
-        return audioVolumeManager_.SetSystemVolumeLevelWithOption(streamType, volumeLevel, zoneId, info);
+        return ReturnPolicyStatusOrFault(audioVolumeManager_.SetSystemVolumeLevelWithOption(
+            streamType, volumeLevel, zoneId, info), AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__,
+            "Set system volume level failed");
     }
 #endif
     zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     VolumeUpdateOption info = { flag };
-    return audioVolumeManager_.SetSystemVolumeLevelWithOption(streamType, volumeLevel, zoneId, info);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetSystemVolumeLevelWithOption(
+        streamType, volumeLevel, zoneId, info), AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__,
+        "Set system volume level failed");
 }
 
 int32_t AudioPolicyServer::SetSystemVolumeLevelWithDevice(int32_t streamTypeIn, int32_t volumeLevel,
@@ -1317,19 +1393,23 @@ int32_t AudioPolicyServer::SetSystemVolumeLevelWithDevice(int32_t streamTypeIn, 
     DeviceType deviceType = static_cast<DeviceType>(deviceTypeIn);
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("SetSystemVolumeLevelWithDevice: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     if (!AudioVolumeUtils::GetInstance().IsVolumeTypeValid(streamType)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume type");
     }
     if (!audioVolumeManager_.IsVolumeLevelValid(streamType, volumeLevel)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume level");
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    return SetSystemVolumeLevelWithDeviceInternal(streamType, volumeLevel,
-        volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI, deviceType);
+    return ReturnPolicyStatusOrFault(SetSystemVolumeLevelWithDeviceInternal(streamType, volumeLevel,
+        volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI, deviceType), AudioFaultCode::CTRL_VOLUME_SET_FAIL,
+        __FUNCTION__, "Set system volume level with device failed");
 }
 
 int32_t AudioPolicyServer::GetSystemActiveVolumeType(int32_t clientUid, int32_t &streamType)
@@ -1360,8 +1440,11 @@ AudioStreamType AudioPolicyServer::GetSystemActiveVolumeTypeInternal(const int32
 int32_t AudioPolicyServer::GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return GetSystemAppVolumePercentageForUidInternal(appUid, volumePercentage);
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    return ReturnPolicyStatusOrFault(GetSystemAppVolumePercentageForUidInternal(appUid, volumePercentage),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Get system app volume percentage failed");
 }
 
 int32_t AudioPolicyServer::GetSystemAppVolumePercentageForUidInternal(int32_t appUid, int32_t &volumePercentage)
@@ -1376,7 +1459,8 @@ int32_t AudioPolicyServer::GetSelfAppVolumeLevel(int32_t &volumeLevel)
 {
     AUDIO_INFO_LOG("enter");
     int32_t appUid = IPCSkeleton::GetCallingUid();
-    return GetSelfAppVolumeLevelInternal(appUid, volumeLevel);
+    return ReturnPolicyStatusOrFault(GetSelfAppVolumeLevelInternal(appUid, volumeLevel),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Get self app volume level failed");
 }
 
 int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid, int32_t &volumeLevel)
@@ -1420,9 +1504,11 @@ int32_t AudioPolicyServer::SetLowPowerVolume(int32_t streamId, float volume)
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_FOUNDATION_SA && callerUid != UID_RESOURCE_SCHEDULE_SERVICE) {
         AUDIO_ERR_LOG("SetLowPowerVolume callerUid Error: not foundation or resource_schedule_service");
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERROR, __FUNCTION__,
+            "Caller uid is not allowed");
     }
-    return streamCollector_.SetLowPowerVolume(streamId, volume);
+    return ReturnPolicyStatusOrFault(streamCollector_.SetLowPowerVolume(streamId, volume),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set low power volume failed");
 }
 
 int32_t AudioPolicyServer::GetLowPowerVolume(int32_t streamId, float &outVolume)
@@ -1462,7 +1548,8 @@ int32_t AudioPolicyServer::AdjustVolumeByStep(int32_t adjustTypeIn)
         (adjustType == VolumeAdjustType::VOLUME_UP) ? "up" : "down");
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("AdjustVolumeByStep: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     int32_t zoneId = AudioZoneService::GetInstance().CheckZoneExist(audioVolumeManager_.GetVolumeAdjustZoneId()) ?
@@ -1489,7 +1576,10 @@ int32_t AudioPolicyServer::AdjustVolumeByStep(int32_t adjustTypeIn)
     int32_t maxRet = -1;
     GetMaxVolumeLevel(streamInFocus, maxRet);
     if (adjustType == VolumeAdjustType::VOLUME_UP) {
-        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt < maxRet, ERR_OPERATION_FAILED, "volumeLevelInInt is biggest");
+        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt < maxRet,
+            ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Volume level is already at maximum"),
+            "volumeLevelInInt is biggest");
         volumeLevelInInt = volumeLevelInInt + volumeStep_;
     } else {
         if (!CheckCanMuteVolumeTypeByStep(streamInFocus, volumeLevelInInt)) {
@@ -1497,7 +1587,10 @@ int32_t AudioPolicyServer::AdjustVolumeByStep(int32_t adjustTypeIn)
             AUDIO_INFO_LOG("SetSystemVolumeLevel this type can not set mute");
             return SUCCESS;
         }
-        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt > minRet, ERR_OPERATION_FAILED, "volumeLevelInInt is smallest");
+        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt > minRet,
+            ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Volume level is already at minimum"),
+            "volumeLevelInInt is smallest");
         volumeLevelInInt = volumeLevelInInt - volumeStep_;
     }
     volumeLevelInInt = volumeLevelInInt > maxRet ? maxRet :
@@ -1505,8 +1598,9 @@ int32_t AudioPolicyServer::AdjustVolumeByStep(int32_t adjustTypeIn)
     volumeLevelInInt = volumeLevelInInt < minRet ? minRet :
         volumeLevelInInt;
     VolumeUpdateOption info = { false };
-    int32_t ret = audioVolumeManager_.SetSystemVolumeLevelWithOption(streamInFocus, volumeLevelInInt, zoneId, info);
-    return ret;
+    return ReturnPolicyStatusOrFault(
+        audioVolumeManager_.SetSystemVolumeLevelWithOption(streamInFocus, volumeLevelInInt, zoneId, info),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Adjust volume by step failed");
 }
 
 int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_t adjustTypeIn)
@@ -1518,7 +1612,8 @@ int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_
         callerUid, volumeType, (adjustType == VolumeAdjustType::VOLUME_UP) ? "up" : "down");
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("AdjustSystemVolumeByStep: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -1535,7 +1630,10 @@ int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_
     int32_t maxRet = -1;
     GetMaxVolumeLevel(volumeType, maxRet);
     if (adjustType == VolumeAdjustType::VOLUME_UP) {
-        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt < maxRet, ERR_OPERATION_FAILED, "volumeLevelInInt is biggest");
+        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt < maxRet,
+            ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Volume level is already at maximum"),
+            "volumeLevelInInt is biggest");
         volumeLevelInInt = volumeLevelInInt + volumeStep_;
     } else {
         if (!CheckCanMuteVolumeTypeByStep(volumeType, volumeLevelInInt)) {
@@ -1543,7 +1641,10 @@ int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_
             AUDIO_INFO_LOG("SetSystemVolumeLevel this type can not set mute");
             return SUCCESS;
         }
-        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt > minRet, ERR_OPERATION_FAILED, "volumeLevelInInt is smallest");
+        CHECK_AND_RETURN_RET_LOG(volumeLevelInInt > minRet,
+            ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Volume level is already at minimum"),
+            "volumeLevelInInt is smallest");
         volumeLevelInInt = volumeLevelInInt - volumeStep_;
     }
     volumeLevelInInt = volumeLevelInInt > maxRet ? maxRet :
@@ -1551,7 +1652,9 @@ int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_
     volumeLevelInInt = volumeLevelInInt < minRet ? minRet :
         volumeLevelInInt;
     VolumeUpdateOption info = { false };
-    return audioVolumeManager_.SetSystemVolumeLevelWithOption(volumeType, volumeLevelInInt, DEFAULT_ZONE_ID, info);
+    return ReturnPolicyStatusOrFault(
+        audioVolumeManager_.SetSystemVolumeLevelWithOption(volumeType, volumeLevelInInt, DEFAULT_ZONE_ID, info),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Adjust system volume by step failed");
 }
 // LCOV_EXCL_STOP
 
@@ -1562,11 +1665,13 @@ int32_t AudioPolicyServer::GetSystemVolumeInDb(int32_t volumeTypeIn,
     DeviceType deviceType = static_cast<DeviceType>(deviceTypeIn);
     if (!AudioVolumeUtils::GetInstance().IsVolumeTypeValid(volumeType)) {
         volume = static_cast<float>(ERR_INVALID_PARAM);
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid volume type");
     }
     if (!audioVolumeManager_.IsVolumeLevelValid(volumeType, volumeLevel)) {
         volume = static_cast<float>(ERR_INVALID_PARAM);
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid volume level");
     }
 
     volume = audioPolicyManager_.GetSystemVolumeInDb(volumeType, volumeLevel, deviceType);
@@ -1588,14 +1693,16 @@ int32_t AudioPolicyServer::SetStreamMute(int32_t streamTypeIn, bool mute, int32_
 {
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
     DeviceType deviceType = static_cast<DeviceType>(deviceTypeIn);
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
-    return SetStreamMuteInternal(streamType, mute, false, deviceType, zoneId);
+    return ReturnPolicyStatusOrFault(SetStreamMuteInternal(streamType, mute, false, deviceType, zoneId),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set stream mute failed");
 }
 // LCOV_EXCL_STOP
 
@@ -1607,7 +1714,8 @@ int32_t AudioPolicyServer::SetStreamMuteInternal(AudioStreamType streamType, boo
 
     if (streamType == STREAM_NOTIFICATION && audioPolicyManager_.GetRingerMode() != RINGER_MODE_NORMAL && !mute) {
         AUDIO_INFO_LOG("Cannot unmute the notification volume because of the SILENT or VIBRATE mode");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Cannot unmute notification volume in silent or vibrate mode");
     }
 
     if (streamType == STREAM_ALL) {
@@ -1679,8 +1787,8 @@ int32_t AudioPolicyServer::SetSingleStreamMute(AudioStreamType streamType, bool 
         if ((currentRingerMode == RINGER_MODE_NORMAL && mute) || (currentRingerMode != RINGER_MODE_NORMAL && !mute)) {
             // When isUpdateUi is false, the func is called by others. Need to verify permission.
             if (!isUpdateUi && !VerifyPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION)) {
-                AUDIO_ERR_LOG("ACCESS_NOTIFICATION_POLICY_PERMISSION permission denied for ringtone mute state!");
-                return ERR_PERMISSION_DENIED;
+                return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+                    __FUNCTION__, "ACCESS_NOTIFICATION_POLICY_PERMISSION denied for ringtone mute state");
             }
             updateRingerMode = true;
         }
@@ -1734,11 +1842,14 @@ int32_t AudioPolicyServer::SetSelfAppVolumeLevel(int32_t volumeLevel, int32_t vo
     AUDIO_INFO_LOG("SetSelfAppVolumeLevel volumeLevel: %{public}d, volumeFlag: %{public}d",
         volumeLevel, volumeFlag);
     if (!audioVolumeManager_.IsVolumeLevelValid(STREAM_APP, volumeLevel)) {
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid self app volume level");
     }
     int32_t appUid = IPCSkeleton::GetCallingUid();
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    return SetSelfAppVolumeLevelInternal(appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+    return ReturnPolicyStatusOrFault(SetSelfAppVolumeLevelInternal(
+        appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI), AudioFaultCode::CTRL_VOLUME_SET_FAIL,
+        __FUNCTION__, "Set self app volume level failed");
 }
 
 int32_t AudioPolicyServer::SetSelfAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
@@ -1746,7 +1857,10 @@ int32_t AudioPolicyServer::SetSelfAppVolumeLevelInternal(int32_t appUid, int32_t
     AUDIO_INFO_LOG("appUid: %{public}d, volumeLevel: %{public}d, updateUi: %{public}d",
         appUid, volumeLevel, isUpdateUi);
     int32_t ret = audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume level");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set app volume level failed"),
+        "Fail to set App Volume level");
 
     VolumeEvent volumeEvent;
     volumeEvent.volumeType = STREAM_APP;
@@ -1755,7 +1869,10 @@ int32_t AudioPolicyServer::SetSelfAppVolumeLevelInternal(int32_t appUid, int32_t
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = LOCAL_NETWORK_ID;
     volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
-    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioPolicyServerHandler_ is null"),
+        "audioPolicyServerHandler_ is null");
     audioPolicyServerHandler_->SendSelfAppVolumeChangeCallback(appUid, volumeEvent);
     return ret;
 }
@@ -1764,7 +1881,10 @@ int32_t AudioPolicyServer::SetAppRingMutedInternal(int32_t appUid, bool muted)
 {
     AUDIO_INFO_LOG("SetAppRingMutedInternal appUid: %{public}d, muted: %{public}d", appUid, muted);
     int32_t ret = audioVolumeManager_.SetAppRingMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to set app ring to mute");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set app ring mute failed"),
+        "Failed to set app ring to mute");
     return SUCCESS;
 }
 
@@ -1772,7 +1892,10 @@ int32_t AudioPolicyServer::SetSelfAppVolumeMutedInternal(int32_t appUid, bool mu
 {
     AUDIO_INFO_LOG("appUid: %{public}d, muted: %{public}d, updateUi: %{public}d", appUid, muted, isUpdateUi);
     int32_t ret = audioVolumeManager_.SetAppVolumeMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume mute");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Set app volume mute failed"),
+        "Fail to set App Volume mute");
     return ret;
 }
 
@@ -1782,13 +1905,16 @@ int32_t AudioPolicyServer::IsAppVolumeMute(int32_t appUid, bool owned, bool &isM
     AUDIO_INFO_LOG("IsAppVolumeMute appUid: %{public}d, owned: %{public}d", appUid, owned);
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("only for system app");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Only for system app");
     }
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(IPCSkeleton::GetCallingUid());
     if (bundleName == SCENE_BOARD_PACKAGE_NAME) {
-        return audioVolumeManager_.IsSystemAppVolumeMuted(appUid, isMute);
+        return ReturnPolicyStatusOrFault(audioVolumeManager_.IsSystemAppVolumeMuted(appUid, isMute),
+            AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Is system app volume mute failed");
     }
-    return audioVolumeManager_.IsAppVolumeMute(appUid, owned, isMute);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.IsAppVolumeMute(appUid, owned, isMute),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Is app volume mute failed");
 }
 // LCOV_EXCL_STOP
 
@@ -1800,8 +1926,8 @@ int32_t AudioPolicyServer::SetSystemVolumeLevelWithDeviceInternal(AudioStreamTyp
     bool adjustable = false;
     IsVolumeUnadjustable(adjustable);
     if (adjustable) {
-        AUDIO_ERR_LOG("Unadjustable device, not allow set volume");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Unadjustable device does not allow set volume");
     }
     return SetSingleStreamVolumeWithDevice(streamType, volumeLevel, isUpdateUi, deviceType);
 }
@@ -1833,7 +1959,9 @@ int32_t AudioPolicyServer::GetStreamMute(int32_t streamTypeIn, bool &mute)
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
     if (streamType == AudioStreamType::STREAM_RING || streamType == AudioStreamType::STREAM_VOICE_RING) {
         bool ret = VerifyPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION);
-        CHECK_AND_RETURN_RET_LOG(ret, false,
+        CHECK_AND_RETURN_RET_LOG(ret,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "GetStreamMute permission denied"),
             "GetStreamMute permission denied for stream type : %{public}d", streamType);
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -1875,21 +2003,31 @@ int32_t AudioPolicyServer::SelectOutputDevice(const sptr<AudioRendererFilter> &a
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors,
     const int32_t audioDeviceSelectMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "SelectOutputDevice: No system permission");
     CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && !audioDeviceDescriptors.empty() &&
-        audioDeviceDescriptors[0] != nullptr, ERROR, "SelectOutputDevice: ptr exception");
+        audioDeviceDescriptors[0] != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio renderer filter or device descriptors are invalid"),
+        "SelectOutputDevice: ptr exception");
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> targetOutputDevice;
     for (auto desc : audioDeviceDescriptors) {
         std::shared_ptr<AudioDeviceDescriptor> newDeviceDescriptor =
             std::const_pointer_cast<AudioDeviceDescriptor>(desc);
-        CHECK_AND_RETURN_RET_LOG(newDeviceDescriptor != nullptr, ERR_MEMORY_ALLOC_FAILED, "memory alloc failed");
+        CHECK_AND_RETURN_RET_LOG(newDeviceDescriptor != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Create device descriptor failed"),
+            "memory alloc failed");
         MapExternalToInternalDeviceType(*newDeviceDescriptor);
         targetOutputDevice.push_back(newDeviceDescriptor);
     }
 
-    return eventEntry_->SelectOutputDevice(audioRendererFilter, targetOutputDevice, audioDeviceSelectMode);
+    return ReturnPolicyStatusOrFault(
+        eventEntry_->SelectOutputDevice(audioRendererFilter, targetOutputDevice, audioDeviceSelectMode),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Select output device failed");
 }
 
 int32_t AudioPolicyServer::RestoreOutputDevice(const sptr<AudioRendererFilter> &audioRendererFilter)
@@ -1911,36 +2049,53 @@ int32_t AudioPolicyServer::GetSelectedDeviceInfo(int32_t uid, int32_t pid, int32
 
 int32_t AudioPolicyServer::SetMediaOutputDevice(int32_t deviceTypeIn)
 {
-    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERROR, "eventEntry_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
     auto callerUid = IPCSkeleton::GetCallingUid();
-    return eventEntry_->SetMediaOutputDeviceByUid(static_cast<DeviceType>(deviceTypeIn), callerUid);
+    return ReturnPolicyStatusOrFault(eventEntry_->SetMediaOutputDeviceByUid(static_cast<DeviceType>(deviceTypeIn),
+        callerUid), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set media output device failed");
 }
 
 int32_t AudioPolicyServer::SelectInputDevice(const sptr<AudioCapturerFilter> &audioCapturerFilter,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "SelectInputDevice: No system permission");
     CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !audioDeviceDescriptors.empty() &&
-        audioDeviceDescriptors[0] != nullptr, ERROR, "SelectInputDevice: ptr exception");
+        audioDeviceDescriptors[0] != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio capturer filter or device descriptors are invalid"),
+        "SelectInputDevice: ptr exception");
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> targetInputDevice;
     for (auto desc : audioDeviceDescriptors) {
         std::shared_ptr<AudioDeviceDescriptor> newDeviceDescriptor =
             std::const_pointer_cast<AudioDeviceDescriptor>(desc);
-        CHECK_AND_RETURN_RET_LOG(newDeviceDescriptor != nullptr, ERR_MEMORY_ALLOC_FAILED, "memory alloc failed");
+        CHECK_AND_RETURN_RET_LOG(newDeviceDescriptor != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Create device descriptor failed"),
+            "memory alloc failed");
         MapExternalToInternalDeviceType(*newDeviceDescriptor);
         targetInputDevice.push_back(newDeviceDescriptor);
     }
 
-    int32_t ret = eventEntry_->SelectInputDevice(audioCapturerFilter, targetInputDevice);
-    return ret;
+    return ReturnPolicyStatusOrFault(eventEntry_->SelectInputDevice(audioCapturerFilter, targetInputDevice),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Select input device failed");
 }
 
 int32_t AudioPolicyServer::SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &audioDeviceDescriptor)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
-    return eventEntry_->SelectInputDeviceByUid(audioDeviceDescriptor, callerUid);
+    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptor != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio device descriptor is nullptr"),
+        "audioDeviceDescriptor is nullptr");
+    return ReturnPolicyStatusOrFault(eventEntry_->SelectInputDeviceByUid(audioDeviceDescriptor, callerUid),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Select input device by uid failed");
 }
 
 int32_t AudioPolicyServer::ExcludeOutputDevices(int32_t audioDevUsageIn,
@@ -1948,9 +2103,12 @@ int32_t AudioPolicyServer::ExcludeOutputDevices(int32_t audioDevUsageIn,
 {
     auto newAudioDeviceDescriptors = audioDeviceDescriptors;
     AudioDeviceUsage audioDevUsage = static_cast<AudioDeviceUsage>(audioDevUsageIn);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "No system permission");
-    return eventEntry_->ExcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors);
+    return ReturnPolicyStatusOrFault(eventEntry_->ExcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Exclude output devices failed");
 }
 
 int32_t AudioPolicyServer::UnexcludeOutputDevices(int32_t audioDevUsageIn,
@@ -1958,10 +2116,13 @@ int32_t AudioPolicyServer::UnexcludeOutputDevices(int32_t audioDevUsageIn,
 {
     auto newAudioDeviceDescriptors = audioDeviceDescriptors;
     AudioDeviceUsage audioDevUsage = static_cast<AudioDeviceUsage>(audioDevUsageIn);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "No system permission");
 
-    return eventEntry_->UnexcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors);
+    return ReturnPolicyStatusOrFault(eventEntry_->UnexcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Unexclude output devices failed");
 }
 
 int32_t AudioPolicyServer::CheckAndGetApiVersion(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs,
@@ -1978,7 +2139,9 @@ int32_t AudioPolicyServer::GetExcludedDevices(int32_t audioDevUsageIn,
 {
     AudioDeviceUsage audioDevUsage = static_cast<AudioDeviceUsage>(audioDevUsageIn);
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(hasSystemPermission, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(hasSystemPermission,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "No system permission");
 
     device = eventEntry_->GetExcludedDevices(audioDevUsage);
@@ -1986,7 +2149,10 @@ int32_t AudioPolicyServer::GetExcludedDevices(int32_t audioDevUsageIn,
     int32_t apiVersion = CheckAndGetApiVersion(device, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : device) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, true);
         desc->SetClientInfo(clientInfo);
@@ -2008,7 +2174,8 @@ int32_t AudioPolicyServer::GetDevices(int32_t deviceFlagIn,
             if (!hasSystemPermission) {
                 AUDIO_ERR_LOG("GetDevices: No system permission");
                 deviceDescs.clear();
-                return ERR_PERMISSION_DENIED;
+                return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED,
+                    __FUNCTION__, "No system permission");
             }
             break;
         default:
@@ -2021,7 +2188,10 @@ int32_t AudioPolicyServer::GetDevices(int32_t deviceFlagIn,
     int32_t apiVersion = CheckAndGetApiVersion(deviceDescs, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, hasSystemPermission);
         desc->SetClientInfo(clientInfo);
@@ -2052,7 +2222,8 @@ int32_t AudioPolicyServer::GetDevicesInner(int32_t deviceFlagIn,
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERR_INVALID_OPERATION;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_OPERATION, __FUNCTION__,
+            "No permission");
     }
     DeviceFlag deviceFlag = static_cast<DeviceFlag>(deviceFlagIn);
     deviceDescs = audioConnectedDevice_.GetDevicesInner(deviceFlag);
@@ -2073,14 +2244,18 @@ int32_t AudioPolicyServer::GetOutputDevice(const sptr<AudioRendererFilter> &audi
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("only for system app");
-        return ERR_INVALID_OPERATION;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_OPERATION, __FUNCTION__,
+            "Only for system app");
     }
     deviceDescs = audioPolicyService_.GetOutputDevice(audioRendererFilter);
 
     int32_t apiVersion = CheckAndGetApiVersion(deviceDescs, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, true);
         desc->SetClientInfo(clientInfo);
@@ -2098,14 +2273,18 @@ int32_t AudioPolicyServer::GetInputDevice(const sptr<AudioCapturerFilter> &audio
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("only for system app");
-        return ERR_INVALID_OPERATION;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_INVALID_OPERATION, __FUNCTION__,
+            "Only for system app");
     }
     deviceDescs = audioPolicyService_.GetInputDevice(audioCapturerFilter);
 
     int32_t apiVersion = CheckAndGetApiVersion(deviceDescs, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, true);
         desc->SetClientInfo(clientInfo);
@@ -2121,10 +2300,16 @@ int32_t AudioPolicyServer::VerifyVoiceCallPermission(
     uint64_t fullTokenId, Security::AccessToken::AccessTokenID tokenId)
 {
     bool hasSystemPermission = TokenIdKit::IsSystemAppByFullTokenID(fullTokenId);
-    CHECK_AND_RETURN_RET_LOG(hasSystemPermission, ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(hasSystemPermission,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
 
     bool hasRecordVoiceCallPermission = VerifyPermission(RECORD_VOICE_CALL_PERMISSION, tokenId, true);
-    CHECK_AND_RETURN_RET_LOG(hasRecordVoiceCallPermission, ERR_PERMISSION_DENIED, "No permission");
+    CHECK_AND_RETURN_RET_LOG(hasRecordVoiceCallPermission,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No record voice call permission"),
+        "No permission");
     return SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -2148,7 +2333,10 @@ int32_t AudioPolicyServer::GetPreferredOutputDeviceDescriptors(const AudioRender
     int32_t apiVersion = CheckAndGetApiVersion(deviceDescs, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, hasSystemPermission);
         desc->SetClientInfo(clientInfo);
@@ -2168,6 +2356,10 @@ int32_t AudioPolicyServer::GetPreferredInputDeviceDescriptors(const AudioCapture
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
 {
     AudioCapturerInfo captureInfo = captureInfoIn;
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
     deviceDescs = eventEntry_->GetPreferredInputDeviceDescriptors(captureInfo, IPCSkeleton::GetCallingUid());
     bool hasBTPermission = PermissionUtil::VerifyBluetoothPermission();
     if (!hasBTPermission) {
@@ -2177,7 +2369,10 @@ int32_t AudioPolicyServer::GetPreferredInputDeviceDescriptors(const AudioCapture
     int32_t apiVersion = CheckAndGetApiVersion(deviceDescs, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDescs) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, hasSystemPermission);
         desc->SetClientInfo(clientInfo);
@@ -2191,20 +2386,26 @@ int32_t AudioPolicyServer::SetDeclaredDeviceTypes(const std::set<int32_t> &devic
     std::vector<DeviceType> deviceTypeVector;
     for (const auto &deviceType : deviceTypes) {
         CHECK_AND_RETURN_RET_LOG(AudioPolicyUtils::needDeclaredDevices.count(static_cast<DeviceType>(deviceType)),
-            ERR_INVALID_PARAM, "devicetype %{public}d is exempt from declaration", deviceType);
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Device type is exempt from declaration"),
+            "devicetype %{public}d is exempt from declaration", deviceType);
         deviceTypeVector.push_back(static_cast<DeviceType>(deviceType));
     }
-    return audioPolicyUtils_.SetDeclaredDeviceTypes(AudioBundleManager::GetBundleName(), deviceTypeVector);
+    return ReturnPolicyStatusOrFault(
+        audioPolicyUtils_.SetDeclaredDeviceTypes(AudioBundleManager::GetBundleName(), deviceTypeVector),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set declared device types failed");
 }
 
 int32_t AudioPolicyServer::SetClientCallbacksEnable(int32_t callbackchangeIn, bool enable)
 {
     CallbackChange callbackchange = static_cast<CallbackChange>(callbackchangeIn);
     if (audioPolicyServerHandler_ != nullptr) {
-        return audioPolicyServerHandler_->SetClientCallbacksEnable(callbackchange, enable);
+        return ReturnPolicyStatusOrFault(audioPolicyServerHandler_->SetClientCallbacksEnable(callbackchange, enable),
+            AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set client callbacks enable failed");
     } else {
         AUDIO_ERR_LOG("audioPolicyServerHandler_ is nullptr");
-        return AUDIO_ERR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__,
+            "audioPolicyServerHandler_ is nullptr");
     }
 }
 
@@ -2235,7 +2436,8 @@ int32_t AudioPolicyServer::IsStreamActiveByStreamUsage(int32_t streamUsageIn, bo
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
     if (streamUsage < STREAM_USAGE_INVALID || streamUsage > STREAM_USAGE_MAX) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Stream usage is invalid or unsupported");
     }
     active = audioSceneManager_.IsStreamActiveByStreamUsage(streamUsage);
     return SUCCESS;
@@ -2301,7 +2503,12 @@ int32_t AudioPolicyServer::IsOffloadPlaybackSupported(const AudioStreamInfo &str
 
 int32_t AudioPolicyServer::SetDeviceActive(int32_t deviceType, bool active, int32_t uid)
 {
-    return eventEntry_->SetDeviceActive(static_cast<InternalDeviceType>(deviceType), active, uid);
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
+    return ReturnPolicyStatusOrFault(eventEntry_->SetDeviceActive(static_cast<InternalDeviceType>(deviceType),
+        active, uid), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set device active failed");
 }
 
 // LCOV_EXCL_START
@@ -2309,10 +2516,12 @@ int32_t AudioPolicyServer::SetInputDevice(int32_t deviceType, uint32_t sessionID
 {
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("SetInputDevice: No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), sessionID,
-        static_cast<SourceType>(sourceType), isRunning);
+    return ReturnPolicyStatusOrFault(eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), sessionID,
+        static_cast<SourceType>(sourceType), isRunning), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set input device failed");
 }
 // LCOV_EXCL_STOP
 
@@ -2333,7 +2542,8 @@ int32_t AudioPolicyServer::GetDmDeviceType(uint16_t &deviceType)
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
         AUDIO_ERR_LOG("No permission");
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
     deviceType = audioDeviceStatus_.GetDmDeviceType();
     return SUCCESS;
@@ -2353,8 +2563,8 @@ int32_t AudioPolicyServer::SetRingerModeLegacy(int32_t ringMode)
     AudioRingerMode ringModeIn = static_cast<AudioRingerMode>(ringMode);
     AUDIO_INFO_LOG("Set ringer mode to %{public}d, pid : %{public}d", ringModeIn, pid);
     if (!IsRingerModeValid(ringModeIn)) {
-        AUDIO_ERR_LOG("The ringerMode is an invalid parameter.");
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "The ringerMode is an invalid parameter");
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     return SetRingerModeInner(static_cast<AudioRingerMode>(ringMode));
@@ -2367,12 +2577,12 @@ int32_t AudioPolicyServer::SetRingerMode(int32_t ringModeIn)
     AudioRingerMode ringMode = static_cast<AudioRingerMode>(ringModeIn);
     AUDIO_INFO_LOG("Set ringer mode to %{public}d, pid : %{public}d", ringMode, pid);
     if (!IsRingerModeValid(ringMode)) {
-        AUDIO_ERR_LOG("The ringerMode is an invalid parameter.");
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "The ringerMode is an invalid parameter");
     }
     if (!PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -2406,12 +2616,14 @@ int32_t AudioPolicyServer::SetRingerModeInner(AudioRingerMode ringMode)
 
     // only switch to silent need check NOTIFICATION.
     if (isPermissionRequired) {
-        bool result = VerifyPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION);
-        CHECK_AND_RETURN_RET_LOG(result, ERR_PERMISSION_DENIED,
+        CHECK_AND_RETURN_RET_LOG(VerifyPermission(ACCESS_NOTIFICATION_POLICY_PERMISSION),
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "Access policy permission denied"),
             "Access policy permission denied for ringerMode : %{public}d", ringMode);
     }
 
-    return SetRingerModeInternal(ringMode);
+    return ReturnPolicyStatusOrFault(SetRingerModeInternal(ringMode),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set ringer mode failed");
 }
 
 int32_t AudioPolicyServer::SetRingerModeInternal(AudioRingerMode inputRingerMode, bool hasUpdatedVolume)
@@ -2479,9 +2691,12 @@ int32_t AudioPolicyServer::SetMicrophoneMute(bool isMute)
 {
     AUDIO_INFO_LOG("[%{public}d] set to %{public}s", IPCSkeleton::GetCallingPid(), (isMute ? "true" : "false"));
     bool ret = VerifyPermission(MICROPHONE_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MICROPHONE permission denied"),
         "MICROPHONE permission denied");
-    return SetMicrophoneMuteCommon(isMute, true);
+    return ReturnPolicyStatusOrFault(SetMicrophoneMuteCommon(isMute, true), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Set microphone mute failed");
 }
 
 int32_t AudioPolicyServer::SetMicrophoneMuteAudioConfig(bool isMute)
@@ -2489,14 +2704,17 @@ int32_t AudioPolicyServer::SetMicrophoneMuteAudioConfig(bool isMute)
     AUDIO_INFO_LOG("[%{public}d] set to %{public}s", IPCSkeleton::GetCallingPid(), (isMute ? "true" : "false"));
     const char* MANAGE_AUDIO_CONFIG = "ohos.permission.MANAGE_AUDIO_CONFIG";
     bool ret = VerifyPermission(MANAGE_AUDIO_CONFIG);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_AUDIO_CONFIG permission denied"),
         "MANAGE_AUDIO_CONFIG permission denied");
     lastMicMuteSettingPid_ = IPCSkeleton::GetCallingPid();
     WatchTimeout guard("PrivacyKit::SetMutePolicy:SetMicrophoneMuteAudioConfig");
     PrivacyKit::SetMutePolicy(POLICY_TYPE_MAP[TEMPORARY_POLCIY_TYPE], MICPHONE_CALLER, isMute,
         IPCSkeleton::GetCallingTokenID());
     guard.CheckCurrTimeout();
-    return SetMicrophoneMuteCommon(isMute, false);
+    return ReturnPolicyStatusOrFault(SetMicrophoneMuteCommon(isMute, false), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Set microphone mute audio config failed");
 }
 
 int32_t AudioPolicyServer::SetMicrophoneMutePersistent(bool isMute, int32_t typeIn)
@@ -2504,9 +2722,14 @@ int32_t AudioPolicyServer::SetMicrophoneMutePersistent(bool isMute, int32_t type
     PolicyType type = static_cast<PolicyType>(typeIn);
     HILOG_COMM_INFO("Entered %{public}s isMute:%{public}d, type:%{public}d", __func__, isMute, type);
     bool hasPermission = VerifyPermission(MICROPHONE_CONTROL_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(hasPermission, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(hasPermission,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MICROPHONE_CONTROL_PERMISSION permission denied"),
         "MICROPHONE_CONTROL_PERMISSION permission denied");
-    CHECK_AND_RETURN_RET_LOG(POLICY_TYPE_MAP.count(type), ERR_OPERATION_FAILED, "type invalid");
+    CHECK_AND_RETURN_RET_LOG(POLICY_TYPE_MAP.count(type),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Policy type is invalid"),
+        "type invalid");
     WatchTimeout guard("PrivacyKit::SetMutePolicy:SetMicrophoneMutePersistent");
     bool originalMicrophoneMute = false;
     IsMicrophoneMute(originalMicrophoneMute);
@@ -2515,7 +2738,8 @@ int32_t AudioPolicyServer::SetMicrophoneMutePersistent(bool isMute, int32_t type
     guard.CheckCurrTimeout();
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("PrivacyKit SetMutePolicy failed ret is %{public}d", ret);
-        return ret;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ret, __FUNCTION__,
+            "PrivacyKit SetMutePolicy failed");
     }
     ret = audioMicrophoneDescriptor_.SetMicrophoneMutePersistent(isMute);
     bool newMicrophoneMute = false;
@@ -2535,13 +2759,16 @@ int32_t AudioPolicyServer::SetMicrophoneMutePersistent(bool isMute, int32_t type
         audioPolicyServerHandler_->SendMicStateUpdatedCallback(micStateChangeEvent);
         audioInjectorPolicy_.SetInjectorStreamsMute(newMicrophoneMute);
     }
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set persistent microphone mute failed");
 }
 
 int32_t AudioPolicyServer::GetPersistentMicMuteState(bool &mute)
 {
     bool hasPermission = VerifyPermission(MICROPHONE_CONTROL_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(hasPermission, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(hasPermission,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MICROPHONE_CONTROL_PERMISSION permission denied"),
         "MICROPHONE_CONTROL_PERMISSION permission denied");
 
     mute = audioMicrophoneDescriptor_.GetPersistentMicMuteState();
@@ -2555,7 +2782,8 @@ int32_t AudioPolicyServer::IsMicrophoneMuteLegacy(bool &mute)
     if (!VerifyPermission(MICROPHONE_PERMISSION)) {
         AUDIO_ERR_LOG("MICROPHONE permission denied");
         mute = false;
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MICROPHONE permission denied");
     }
     return IsMicrophoneMute(mute);
 }
@@ -2579,19 +2807,26 @@ int32_t AudioPolicyServer::SetAudioScene(int32_t audioSceneIn)
 {
     AudioScene audioScene = static_cast<AudioScene>(audioSceneIn);
     CHECK_AND_RETURN_RET_LOG(audioScene > AUDIO_SCENE_INVALID && audioScene < AUDIO_SCENE_MAX,
-        ERR_INVALID_PARAM, "param is invalid");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio scene is invalid"),
+        "param is invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     switch (audioScene) {
         case AUDIO_SCENE_DEFAULT:
         case AUDIO_SCENE_RINGING:
         case AUDIO_SCENE_PHONE_CALL:
         case AUDIO_SCENE_PHONE_CHAT:
-            return eventEntry_->SetAudioScene(audioScene);
+            return ReturnPolicyStatusOrFault(eventEntry_->SetAudioScene(audioScene),
+                AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio scene failed");
 
         default:
             AUDIO_ERR_LOG("param is invalid: %{public}d", audioScene);
-            return ERR_INVALID_PARAM;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Audio scene is invalid");
     }
 }
 // LCOV_EXCL_STOP
@@ -2613,11 +2848,13 @@ int32_t AudioPolicyServer::SetAudioInterruptCallback(uint32_t sessionID, const s
 {
     if (interruptService_ == nullptr) {
         HILOG_COMM_ERROR("[SetAudioInterruptCallback]The interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr");
     }
     if (coreService_ == nullptr) {
         AUDIO_ERR_LOG("The coreService_ is nullptr!");
-        return ERR_UNKNOWN;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr");
     }
 
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
@@ -2627,23 +2864,28 @@ int32_t AudioPolicyServer::SetAudioInterruptCallback(uint32_t sessionID, const s
         // Verify whether the clientUid is valid.
         if (callingUid != clientUid) {
             AUDIO_ERR_LOG("The callingUid is not equal to clientUid and is not MEDIA_SERVICE_UID!");
-            return ERR_UNKNOWN;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_UNKNOWN, __FUNCTION__,
+                "callingUid does not match clientUid");
         }
         if (!coreService_->IsStreamBelongToUid(callingUid, sessionID)) {
             AUDIO_ERR_LOG("The sessionId %{public}u does not belong to uid %{public}u!", sessionID, callingUid);
-            return ERR_UNKNOWN;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_UNKNOWN, __FUNCTION__,
+                "session does not belong to calling uid");
         }
     }
 
-    return interruptService_->SetAudioInterruptCallback(zoneID, sessionID, object, clientUid);
+    return ReturnPolicyStatusOrFault(interruptService_->SetAudioInterruptCallback(zoneID, sessionID, object, clientUid),
+        AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__, "Set audio interrupt callback failed");
 }
 
 int32_t AudioPolicyServer::UnsetAudioInterruptCallback(uint32_t sessionID, int32_t zoneID)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->UnsetAudioInterruptCallback(zoneID, sessionID);
+        return ReturnPolicyStatusOrFault(interruptService_->UnsetAudioInterruptCallback(zoneID, sessionID),
+            AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, __FUNCTION__, "Unset audio interrupt callback failed");
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 bool AudioPolicyServer::VerifySessionId(uint32_t sessionId, uint32_t clientUid)
@@ -2664,17 +2906,28 @@ bool AudioPolicyServer::VerifySessionId(uint32_t sessionId, uint32_t clientUid)
 int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t sessionId, const sptr<IRemoteObject> &object,
     uint32_t clientUid)
 {
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_UNKNOWN, "object is nullptr");
-    CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, clientUid), ERR_UNKNOWN, "invalid sessionId %{public}u",
-        sessionId);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+            "object is nullptr"),
+        "object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, clientUid),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_UNKNOWN, __FUNCTION__,
+            "Invalid sessionId"),
+        "invalid sessionId %{public}u", sessionId);
     coreService_->SetAudioRouteCallback(sessionId, object);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::UnsetAudioRouteCallback(uint32_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     coreService_->UnsetAudioRouteCallback(sessionId);
     return SUCCESS;
 }
@@ -2683,17 +2936,22 @@ int32_t AudioPolicyServer::SetAudioManagerInterruptCallback(int32_t /* clientId 
                                                             const sptr<IRemoteObject> &object)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->SetAudioManagerInterruptCallback(object);
+        return ReturnPolicyStatusOrFault(interruptService_->SetAudioManagerInterruptCallback(object),
+            AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__, "Set audio manager interrupt callback failed");
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 int32_t AudioPolicyServer::UnsetAudioManagerInterruptCallback(int32_t /* clientId */)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->UnsetAudioManagerInterruptCallback();
+        return ReturnPolicyStatusOrFault(interruptService_->UnsetAudioManagerInterruptCallback(),
+            AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, __FUNCTION__,
+            "Unset audio manager interrupt callback failed");
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 // LCOV_EXCL_START
@@ -2701,17 +2959,19 @@ int32_t AudioPolicyServer::SetQueryClientTypeCallback(const sptr<IRemoteObject> 
 {
     if (!PermissionUtil::VerifyIsAudio()) {
         AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling");
     }
-    return audioPolicyService_.SetQueryClientTypeCallback(object);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetQueryClientTypeCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__, "Set query client type callback failed");
 }
 
 int32_t AudioPolicyServer::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
 {
-    if (!PermissionUtil::VerifyIsAudioBroker()) {
-        AUDIO_ERR_LOG("not audio broker calling!");
-        return ERR_OPERATION_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudioBroker(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not audio broker calling"),
+        "not audio broker calling!");
     audioPolicyService_.SetAncoSourceOutputStreamMute(uid, setMute);
     return SUCCESS;
 }
@@ -2720,45 +2980,59 @@ int32_t AudioPolicyServer::SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemo
 {
     if (object == nullptr) {
         AUDIO_ERR_LOG("callback is nullptr!");
-        return ERR_INVALID_PARAM;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Callback is nullptr");
     }
     if (!PermissionUtil::VerifyIsAudio()) {
         AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling");
     }
     AUDIO_INFO_LOG("in!");
-    return audioPolicyService_.SetQueryDeviceVolumeBehaviorCallback(object);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetQueryDeviceVolumeBehaviorCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__,
+        "Set query device volume behavior callback failed");
 }
 
 int32_t AudioPolicyServer::SetAudioClientInfoMgrCallback(const sptr<IRemoteObject> &object)
 {
     if (!PermissionUtil::VerifyIsAudio()) {
         AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling");
     }
 
     sptr<IStandardAudioPolicyManagerListener> callback = iface_cast<IStandardAudioPolicyManagerListener>(object);
 
     if (callback != nullptr) {
         auto ret = AudioSelectInterfaceService::GetInstance().SetAudioClientInfoMgrCallback(callback);
-        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ret, "audioPolicyServerHandler_ is nullptr");
+        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ret, __FUNCTION__,
+                "audioPolicyServerHandler_ is nullptr"),
+            "audioPolicyServerHandler_ is nullptr");
         audioPolicyServerHandler_->SetAudioClientInfoMgrCallback(callback);
         audioPolicyUtils_.SetAudioClientInfoMgrCallback(callback);
-        return ret;
+        return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__,
+            "Set audio client info manager callback failed");
     } else {
         AUDIO_ERR_LOG("Client info manager callback is null");
     }
-    return SUCCESS;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        "Client info manager callback is null");
 }
 
 int32_t AudioPolicyServer::SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object)
 {
     if (!PermissionUtil::VerifyIsAudio()) {
         AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling");
     }
 
-    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERR_UNKNOWN, "interruptService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     interruptService_->SetQueryBundleNameListCallback(object);
 
     audioPolicyUtils_.SetQueryBundleNameListCallback(object);
@@ -2773,42 +3047,51 @@ int32_t AudioPolicyServer::SetAudioVKBInfoMgrCallback(const sptr<IRemoteObject> 
 {
     if (!PermissionUtil::VerifyIsAudio()) {
         AUDIO_ERR_LOG("not audio calling!");
-        return ERR_OPERATION_FAILED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Not audio calling");
     }
 
     sptr<IStandardAudioPolicyManagerListener> callback = iface_cast<IStandardAudioPolicyManagerListener>(object);
 
     if (callback != nullptr) {
-        return audioStateManager_.SetAudioVKBInfoMgrCallback(callback);
+        return ReturnPolicyStatusOrFault(audioStateManager_.SetAudioVKBInfoMgrCallback(callback),
+            AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__, "Set audio VKB info manager callback failed");
     } else {
         AUDIO_ERR_LOG("VKB info manager callback is null");
     }
-    return SUCCESS;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        "VKB info manager callback is null");
 }
 
 int32_t AudioPolicyServer::CheckVKBInfo(const std::string &bundleName, bool &isValid)
 {
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioStateManager_.CheckVKBInfo(bundleName, isValid);
+    return ReturnPolicyStatusOrFault(audioStateManager_.CheckVKBInfo(bundleName, isValid),
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "Check VKB info failed");
 }
 
 int32_t AudioPolicyServer::RequestAudioFocus(int32_t clientId, const AudioInterrupt &audioInterrupt)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->RequestAudioFocus(clientId, audioInterrupt);
+        return ReturnPolicyStatusOrFault(interruptService_->RequestAudioFocus(clientId, audioInterrupt),
+            AudioFaultCode::CTRL_START_EXECUTE_FAIL, __FUNCTION__, "Request audio focus failed");
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 int32_t AudioPolicyServer::AbandonAudioFocus(int32_t clientId, const AudioInterrupt &audioInterrupt)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->AbandonAudioFocus(clientId, audioInterrupt);
+        return ReturnPolicyStatusOrFault(interruptService_->AbandonAudioFocus(clientId, audioInterrupt),
+            AudioFaultCode::CTRL_RELEASE_EXECUTE_FAIL, __FUNCTION__, "Abandon audio focus failed");
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 void AudioPolicyServer::ProcessRemoteInterrupt(std::set<int32_t> sessionIds, InterruptEventInternal interruptEvent)
@@ -2836,7 +3119,8 @@ int32_t AudioPolicyServer::ActivateAudioInterrupt(
     AudioInterrupt audioInterrupt = audioInterruptIn;
     if (interruptService_ == nullptr) {
         HILOG_COMM_ERROR("[ActivateAudioInterrupt]The interruptService_ is nullptr");
-        return ERR_UNKNOWN;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr");
     }
 
     auto it = std::find(CAN_MIX_MUTED_STREAM.begin(), CAN_MIX_MUTED_STREAM.end(),
@@ -2881,26 +3165,38 @@ int32_t AudioPolicyServer::UpdateAudioSceneAfterActivateInterrupt(int32_t zoneId
 
 int32_t AudioPolicyServer::SetAppConcurrencyMode(const int32_t appUid, const int32_t mode)
 {
-    if (interruptService_ != nullptr) {
-        return StandaloneModeManager::GetInstance().SetAppConcurrencyMode(IPCSkeleton::GetCallingPid(), appUid, mode);
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    return ReturnPolicyStatusOrFault(StandaloneModeManager::GetInstance().SetAppConcurrencyMode(
+        IPCSkeleton::GetCallingPid(), appUid, mode), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set app concurrency mode failed");
 }
 
 int32_t AudioPolicyServer::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
 {
     CHECK_AND_RETURN_RET_LOG(IPCSkeleton::GetCallingUid() == UID_RESOURCE_SCHEDULE_SERVICE,
-        ERR_PERMISSION_DENIED, "calling uid %{public}d not allowed", IPCSkeleton::GetCallingUid());
-    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_UNKNOWN, "eventEntry_ is nullptr");
-    return eventEntry_->SetOffloadAllowedForUid(uid, allowed);
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Calling uid not allowed"),
+        "calling uid %{public}d not allowed", IPCSkeleton::GetCallingUid());
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
+    return ReturnPolicyStatusOrFault(eventEntry_->SetOffloadAllowedForUid(uid, allowed),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set offload allowed for uid failed");
 }
 
 int32_t AudioPolicyServer::SetAppSilentOnDisplay(const int32_t displayId)
 {
-    if (interruptService_ != nullptr) {
-        return StandaloneModeManager::GetInstance().SetAppSilentOnDisplay(IPCSkeleton::GetCallingPid(), displayId);
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    return ReturnPolicyStatusOrFault(StandaloneModeManager::GetInstance().SetAppSilentOnDisplay(
+        IPCSkeleton::GetCallingPid(), displayId), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set app silent on display failed");
 }
 int32_t AudioPolicyServer::DeactivateAudioInterrupt(const AudioInterrupt &audioInterrupt, int32_t zoneID)
 {
@@ -2910,7 +3206,8 @@ int32_t AudioPolicyServer::DeactivateAudioInterrupt(const AudioInterrupt &audioI
             audioInterrupt.streamId);
         return UpdateAudioSceneAfterDeactivateInterrupt(zoneId, audioInterrupt);
     }
-    return ERR_UNKNOWN;
+    return ReturnPolicyFault(AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+        "interruptService_ is nullptr");
 }
 
 int32_t AudioPolicyServer::UpdateAudioSceneAfterDeactivateInterrupt(int32_t zoneId,
@@ -2926,27 +3223,31 @@ int32_t AudioPolicyServer::UpdateAudioSceneAfterDeactivateInterrupt(int32_t zone
 int32_t AudioPolicyServer::ActivatePreemptMode()
 {
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    if (callingUid != PREEMPT_UID) {
-        AUDIO_ERR_LOG("Error callingUid uid: %{public}d", callingUid);
-        return ERROR;
-    }
-    if (interruptService_ != nullptr) {
-        return interruptService_->ActivatePreemptMode();
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(callingUid == PREEMPT_UID,
+        ReturnPolicyFault(AudioFaultCode::CTRL_START_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callingUid is not allowed"),
+        "Error callingUid uid: %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    return ReturnPolicyStatusOrFault(interruptService_->ActivatePreemptMode(),
+        AudioFaultCode::CTRL_START_EXECUTE_FAIL, __FUNCTION__, "Activate preempt mode failed");
 }
 
 int32_t AudioPolicyServer::DeactivatePreemptMode()
 {
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    if (callingUid != PREEMPT_UID) {
-        AUDIO_ERR_LOG("Error callingUid uid: %{public}d", callingUid);
-        return ERROR;
-    }
-    if (interruptService_ != nullptr) {
-        return interruptService_->DeactivatePreemptMode();
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(callingUid == PREEMPT_UID,
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callingUid is not allowed"),
+        "Error callingUid uid: %{public}d", callingUid);
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    return ReturnPolicyStatusOrFault(interruptService_->DeactivatePreemptMode(),
+        AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, __FUNCTION__, "Deactivate preempt mode failed");
 }
 
 void AudioPolicyServer::OnAudioStreamRemoved(const uint64_t sessionID)
@@ -2994,22 +3295,26 @@ int32_t AudioPolicyServer::GetStreamInFocusByUid(int32_t uid, int32_t zoneID, in
 
 int32_t AudioPolicyServer::GetSessionInfoInFocus(AudioInterrupt &audioInterrupt, int32_t zoneID)
 {
-    if (interruptService_ != nullptr) {
-        return interruptService_->GetSessionInfoInFocus(audioInterrupt, zoneID);
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    return ReturnPolicyStatusOrFault(interruptService_->GetSessionInfoInFocus(audioInterrupt, zoneID),
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "Get session info in focus failed");
 }
 
 int32_t AudioPolicyServer::GetAudioFocusInfoList(std::vector<std::map<AudioInterrupt, int32_t>> &focusInfoList,
     int32_t zoneID)
 {
     std::list<std::pair<AudioInterrupt, AudioFocuState>> focusInfoListIn;
-    if (interruptService_ != nullptr) {
-        int32_t ret = interruptService_->GetAudioFocusInfoList(zoneID, focusInfoListIn);
-        focusInfoList = ToIpcInterrupts(focusInfoListIn);
-        return ret;
-    }
-    return ERR_UNKNOWN;
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    int32_t ret = interruptService_->GetAudioFocusInfoList(zoneID, focusInfoListIn);
+    focusInfoList = ToIpcInterrupts(focusInfoListIn);
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get audio focus info list failed");
 }
 
 bool AudioPolicyServer::VerifyPermission(const std::string &permissionName, uint32_t tokenId, bool isRecording)
@@ -3177,7 +3482,9 @@ void AudioPolicyServer::InfoDumpHelp(std::string &dumpString)
 int32_t AudioPolicyServer::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     uint32_t &flag, uint32_t &sessionId, std::string &networkId)
 {
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr, ERR_NULL_POINTER,
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "Core service not inited"),
         "Core service not inited");
     bool disableFastStream = coreService_->GetDisableFastStreamParam();
     if (disableFastStream || streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
@@ -3189,16 +3496,22 @@ int32_t AudioPolicyServer::CreateRendererClient(std::shared_ptr<AudioStreamDescr
     int32_t ret = eventEntry_->CreateRendererClient(streamDesc, flagIn, sessionId, networkIdIn);
     flag = flagIn;
     networkId = networkIdIn;
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, __FUNCTION__,
+        "Create renderer client failed");
 }
 
 int32_t AudioPolicyServer::CreateCapturerClient(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     uint32_t &flag, uint32_t &sessionId)
 {
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
     uint32_t flagIn = AUDIO_INPUT_FLAG_NORMAL;
     int32_t ret =  eventEntry_->CreateCapturerClient(streamDesc, flagIn, sessionId);
     flag = flagIn;
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, __FUNCTION__,
+        "Create capturer client failed");
 }
 
 int32_t AudioPolicyServer::RegisterTracker(int32_t modeIn, const AudioStreamChangeInfo &streamChangeInfoIn,
@@ -3272,6 +3585,10 @@ int32_t AudioPolicyServer::GetCurrentRendererChangeInfos(
     AUDIO_DEBUG_LOG("GetCurrentRendererChangeInfos: BT use permission: %{public}d", hasBTPermission);
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     AUDIO_DEBUG_LOG("GetCurrentRendererChangeInfos: System use permission: %{public}d", hasSystemPermission);
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     auto result = eventEntry_->GetCurrentRendererChangeInfos(audioRendererChangeInfos,
         hasBTPermission, hasSystemPermission);
@@ -3280,12 +3597,16 @@ int32_t AudioPolicyServer::GetCurrentRendererChangeInfos(
     AudioDeviceDescriptor::ClientInfo clientInfo { hasBTPermission, hasSystemPermission, apiVersion };
 
     for (auto &info : audioRendererChangeInfos) {
-        CHECK_AND_RETURN_RET_LOG(info != nullptr, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(info != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Renderer change info is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             info->outputDeviceInfo.deviceType_, hasSystemPermission);
         info->SetClientInfo(clientInfo);
     }
-    return result;
+    return ReturnPolicyStatusOrFault(result, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get current renderer change infos failed");
 }
 
 int32_t AudioPolicyServer::GetCurrentCapturerChangeInfos(
@@ -3295,6 +3616,10 @@ int32_t AudioPolicyServer::GetCurrentCapturerChangeInfos(
     AUDIO_DEBUG_LOG("GetCurrentCapturerChangeInfos: BT use permission: %{public}d", hasBTPermission);
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     AUDIO_DEBUG_LOG("GetCurrentCapturerChangeInfos: System use permission: %{public}d", hasSystemPermission);
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     auto result = eventEntry_->GetCurrentCapturerChangeInfos(audioCapturerChangeInfos,
         hasBTPermission, hasSystemPermission);
@@ -3303,12 +3628,16 @@ int32_t AudioPolicyServer::GetCurrentCapturerChangeInfos(
     AudioDeviceDescriptor::ClientInfo clientInfo { hasBTPermission, hasSystemPermission, apiVersion };
 
     for (auto &info : audioCapturerChangeInfos) {
-        CHECK_AND_RETURN_RET_LOG(info != nullptr, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(info != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Capturer change info is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             info->inputDeviceInfo.deviceType_, hasSystemPermission);
         info->SetClientInfo(clientInfo);
     }
-    return result;
+    return ReturnPolicyStatusOrFault(result, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get current capturer change infos failed");
 }
 
 void AudioPolicyServer::RegisterClientDeathRecipient(const sptr<IRemoteObject> &object, DeathRecipientId id)
@@ -3423,7 +3752,9 @@ int32_t AudioPolicyServer::UpdateStreamState(int32_t clientUid,
 
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by av_session
-    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not av_session"),
         "UpdateStreamState callerUid is error: not av_session");
 
     AUDIO_INFO_LOG("UpdateStreamState::uid:%{public}d streamSetState:%{public}d audioStreamUsage:%{public}d",
@@ -3443,21 +3774,31 @@ int32_t AudioPolicyServer::UpdateStreamState(int32_t clientUid,
             setState = StreamSetState::STREAM_UNMUTE;
             break;
         default:
-            AUDIO_INFO_LOG("UpdateStreamState::streamSetState value is error");
-            break;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "streamSetState value is error");
     }
+    CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_INVALID && streamUsage <= STREAM_USAGE_MAX,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "streamUsage value is error"),
+        "streamUsage value is error");
     StreamSetStateEventInternal setStateEvent = {};
     setStateEvent.streamSetState = setState;
     setStateEvent.streamUsage = streamUsage;
 
-    return streamCollector_.UpdateStreamState(clientUid, setStateEvent);
+    return ReturnPolicyStatusOrFault(streamCollector_.UpdateStreamState(clientUid, setStateEvent),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Update stream state failed");
 }
 
 int32_t AudioPolicyServer::GetVolumeGroupInfos(const std::string &networkId, std::vector<sptr<VolumeGroupInfo>> &infos)
 {
-    bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "No system permission");
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     infos = eventEntry_->GetVolumeGroupInfos();
     auto filter = [&networkId](const sptr<VolumeGroupInfo>& info) {
@@ -3471,6 +3812,10 @@ int32_t AudioPolicyServer::GetVolumeGroupInfos(const std::string &networkId, std
 
 int32_t AudioPolicyServer::GetNetworkIdByGroupId(int32_t groupId, std::string &networkId)
 {
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
     auto volumeGroupInfos = eventEntry_->GetVolumeGroupInfos();
 
     auto filter = [&groupId](const sptr<VolumeGroupInfo> &info) {
@@ -3482,8 +3827,8 @@ int32_t AudioPolicyServer::GetNetworkIdByGroupId(int32_t groupId, std::string &n
         networkId = volumeGroupInfos[0]->networkId_;
         AUDIO_INFO_LOG("GetNetworkIdByGroupId: get networkId %{public}s.", networkId.c_str());
     } else {
-        AUDIO_ERR_LOG("GetNetworkIdByGroupId: has no valid group");
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "has no valid group");
     }
 
     return SUCCESS;
@@ -3684,21 +4029,21 @@ void AudioPolicyServer::SubscribeAccessibilityConfigObserver()
 // LCOV_EXCL_START
 int32_t AudioPolicyServer::SetSystemSoundUri(const std::string &key, const std::string &uri)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("GetVolumeGroupInfos: No system permission");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "GetVolumeGroupInfos: No system permission");
     AUDIO_INFO_LOG("key: %{public}s, uri: %{public}s", key.c_str(), uri.c_str());
-    return audioPolicyManager_.SetSystemSoundUri(key, uri);
+    return ReturnPolicyStatusOrFault(audioPolicyManager_.SetSystemSoundUri(key, uri),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set system sound uri failed");
 }
 
 int32_t AudioPolicyServer::GetSystemSoundUri(const std::string &key, std::string &uri)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("GetVolumeGroupInfos: No system permission");
-        uri = "";
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "GetVolumeGroupInfos: No system permission");
     AUDIO_INFO_LOG("key: %{public}s", key.c_str());
     uri = audioPolicyManager_.GetSystemSoundUri(key);
     return SUCCESS;
@@ -3730,7 +4075,9 @@ int32_t AudioPolicyServer::GetSystemSoundPath(const int32_t systemSoundType, std
 #else
     const char *filePath = SYSTEM_SOUND_DEFAULT_PATH.c_str();
 #endif
-    CHECK_AND_RETURN_RET_LOG(filePath != nullptr && *filePath != '\0', ERROR, "invalid path!");
+    CHECK_AND_RETURN_RET_LOG(filePath != nullptr && *filePath != '\0',
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__, "invalid path"),
+        "invalid path!");
 
     path = filePath + fileName;
     AUDIO_INFO_LOG("The system sound path is [%{public}s]", path.c_str());
@@ -3810,11 +4157,12 @@ int32_t AudioPolicyServer::SetDeviceAbsVolumeSupported(const std::string &macAdd
     int32_t volume)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
-    if (callerUid != UID_BLUETOOTH_SA) {
-        AUDIO_ERR_LOG("SetDeviceAbsVolumeSupported: Error caller uid: %{public}d", callerUid);
-        return ERROR;
-    }
-    return audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support, volume);
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_BLUETOOTH_SA,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "caller uid is not bluetooth sa"),
+        "SetDeviceAbsVolumeSupported: Error caller uid: %{public}d", callerUid);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support, volume),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set device abs volume supported failed");
 }
 
 int32_t AudioPolicyServer::IsAbsVolumeScene(bool &ret)
@@ -3829,15 +4177,16 @@ int32_t AudioPolicyServer::SetA2dpDeviceVolume(const std::string &macAddress, in
     VolumeEvent volumeEvent;
     volumeEvent.previousVolume = GetSystemVolumeLevelInternal(STREAM_MUSIC, 0);
     auto callerUid = IPCSkeleton::GetCallingUid();
-    if (callerUid != UID_BLUETOOTH_SA) {
-        AUDIO_ERR_LOG("SetA2dpDeviceVolume: Error caller uid: %{public}d", callerUid);
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_BLUETOOTH_SA,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "caller uid is not bluetooth sa"),
+        "SetA2dpDeviceVolume: Error caller uid: %{public}d", callerUid);
 
     AudioStreamType streamInFocus = AudioStreamType::STREAM_MUSIC; // use STREAM_MUSIC as default stream type
 
     if (!audioVolumeManager_.IsVolumeLevelValid(streamInFocus, volume)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume level");
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     VolumeScale buffedVolume = volume;
@@ -3858,7 +4207,8 @@ int32_t AudioPolicyServer::SetA2dpDeviceVolume(const std::string &macAddress, in
         audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
         audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
     }
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__,
+        "Set A2dp device volume failed");
 }
 
 int32_t AudioPolicyServer::SetNearlinkDeviceVolume(const std::string &macAddress, int32_t streamTypeIn,
@@ -3866,17 +4216,23 @@ int32_t AudioPolicyServer::SetNearlinkDeviceVolume(const std::string &macAddress
 {
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
     std::vector<uid_t> allowedUids = { UID_NEARLINK_SA };
-    bool ret = PermissionUtil::CheckCallingUidPermission(allowedUids);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "Uid Check Failed");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Uid Check Failed"),
+        "Uid Check Failed");
 
-    CHECK_AND_RETURN_RET_LOG(audioVolumeManager_.IsVolumeLevelValid(streamType, volume), ERR_NOT_SUPPORTED,
+    CHECK_AND_RETURN_RET_LOG(audioVolumeManager_.IsVolumeLevelValid(streamType, volume),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Error volume level"),
         "Error volume level: %{public}d", volume);
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     if (streamType == STREAM_MUSIC) {
         VolumeScale buffedVolume = volume;
         int32_t result = audioVolumeManager_.SetNearlinkDeviceVolume(macAddress, streamType, buffedVolume);
-        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "Set volume failed");
+        CHECK_AND_RETURN_RET_LOG(result == SUCCESS,
+            ReturnPolicyFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, result, __FUNCTION__, "Set volume failed"),
+            "Set volume failed");
 
         VolumeEvent volumeEvent = VolumeEvent(streamType, volume, updateUi);
         int32_t volumeLevelMax = -1;
@@ -3884,13 +4240,18 @@ int32_t AudioPolicyServer::SetNearlinkDeviceVolume(const std::string &macAddress
         volumeEvent.volumeDegree = VolumeUtils::VolumeLevelToDegree(volume, volumeLevelMax);
         volumeEvent.deviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
         
-        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is nullptr");
+        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                "audioPolicyServerHandler_ is nullptr"),
+            "audioPolicyServerHandler_ is nullptr");
         if (audioActiveDevice_.GetCurrentOutputDeviceType() == DEVICE_TYPE_NEARLINK) {
             audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
             audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
         }
     } else {
-        return SetSystemVolumeLevelWithDeviceInternal(streamType, volume, updateUi, DEVICE_TYPE_NEARLINK);
+        return ReturnPolicyStatusOrFault(
+            SetSystemVolumeLevelWithDeviceInternal(streamType, volume, updateUi, DEVICE_TYPE_NEARLINK),
+            AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set nearlink device volume failed");
     }
 
     return SUCCESS;
@@ -3899,9 +4260,12 @@ int32_t AudioPolicyServer::SetNearlinkDeviceVolume(const std::string &macAddress
 int32_t AudioPolicyServer::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
 {
     std::vector<uid_t> allowedUids = { UID_NEARLINK_SA };
-    bool ret = PermissionUtil::CheckCallingUidPermission(allowedUids);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "Uid Check Failed");
-    return audioVolumeManager_.SetSleVoiceStatusFlag(isSleVoiceStatus);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Uid Check Failed"),
+        "Uid Check Failed");
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetSleVoiceStatusFlag(isSleVoiceStatus),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set sle voice status flag failed");
 }
 
 int32_t AudioPolicyServer::GetSelectedInputDevice(std::shared_ptr<AudioDeviceDescriptor> &audioDeviceDescriptor)
@@ -3949,9 +4313,13 @@ int32_t AudioPolicyServer::GetAvailableDevices(int32_t usageIn,
         case D_ALL_DEVICES:
             break;
         default:
-            AUDIO_ERR_LOG("Invalid device usage:%{public}d", usage);
-            return ERR_INVALID_PARAM;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid device usage");
     }
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
 
     descs = coreService_->GetAvailableDevices(usage);
     AudioDeviceDescriptor::MapInputDeviceType(descs);
@@ -3985,7 +4353,10 @@ int32_t AudioPolicyServer::GetAvailableDevices(int32_t usageIn,
     int32_t apiVersion = CheckAndGetApiVersion(deviceDevices, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
     for (auto &desc : deviceDevices) {
-        CHECK_AND_RETURN_RET_LOG(desc, ERR_MEMORY_ALLOC_FAILED, "nullptr");
+        CHECK_AND_RETURN_RET_LOG(desc,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+                "Device descriptor is nullptr"),
+            "nullptr");
         clientInfo.isSupportedDevice_ = audioPolicyUtils_.IsSupportedDevice(AudioBundleManager::GetBundleName(),
             desc->deviceType_, hasSystemPermission);
         desc->descriptorType_ = AudioDeviceDescriptor::AUDIO_DEVICE_DESCRIPTOR;
@@ -3999,7 +4370,9 @@ int32_t AudioPolicyServer::SetAvailableDeviceChangeCallback(int32_t /*clientId*/
     const sptr<IRemoteObject> &object)
 {
     AudioDeviceUsage usage = static_cast<AudioDeviceUsage>(usageIn);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "listener object is nullptr"),
         "SetAvailableDeviceChangeCallback set listener object is nullptr");
     switch (usage) {
         case MEDIA_OUTPUT_DEVICES:
@@ -4011,13 +4384,15 @@ int32_t AudioPolicyServer::SetAvailableDeviceChangeCallback(int32_t /*clientId*/
         case D_ALL_DEVICES:
             break;
         default:
-            AUDIO_ERR_LOG("Invalid AudioDeviceUsage");
-            return ERR_INVALID_PARAM;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid AudioDeviceUsage");
     }
 
     int32_t clientPid = IPCSkeleton::GetCallingPid();
     bool hasBTPermission = PermissionUtil::VerifyBluetoothPermission();
-    return audioPolicyService_.SetAvailableDeviceChangeCallback(clientPid, usage, object, hasBTPermission);
+    return ReturnPolicyStatusOrFault(
+        audioPolicyService_.SetAvailableDeviceChangeCallback(clientPid, usage, object, hasBTPermission),
+        AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL, __FUNCTION__, "Set available device change callback failed");
 }
 
 int32_t AudioPolicyServer::UnsetAvailableDeviceChangeCallback(int32_t /*clientId*/, int32_t usageIn)
@@ -4036,10 +4411,18 @@ int32_t AudioPolicyServer::ConfigDistributedRoutingRole(
     const std::shared_ptr<AudioDeviceDescriptor> &descriptor, int32_t typeIn)
 {
     CastType type = static_cast<CastType>(typeIn);
-    if (!PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    CHECK_AND_RETURN_RET_LOG(descriptor != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "descriptor is nullptr"),
+        "descriptor is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     std::lock_guard<std::mutex> lock(descLock_);
     coreService_->ConfigDistributedRoutingRole(descriptor, type);
     OnDistributedRoutingRoleChange(descriptor, type);
@@ -4049,14 +4432,22 @@ int32_t AudioPolicyServer::ConfigDistributedRoutingRole(
 
 int32_t AudioPolicyServer::SetDistributedRoutingRoleCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "listener object is nullptr"),
         "SetDistributedRoutingRoleCallback set listener object is nullptr");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
     AUDIO_INFO_LOG("Entered %{public}s", __func__);
     sptr<IStandardAudioRoutingManagerListener> listener = iface_cast<IStandardAudioRoutingManagerListener>(object);
-    if (listener != nullptr && audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->AddDistributedRoutingRoleChangeCbsMap(clientPid, listener);
-    }
+    CHECK_AND_RETURN_RET_LOG(listener != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "listener is nullptr"),
+        "listener is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "audioPolicyServerHandler_ is nullptr"),
+        "audioPolicyServerHandler_ is nullptr");
+    audioPolicyServerHandler_->AddDistributedRoutingRoleChangeCbsMap(clientPid, listener);
     return SUCCESS;
 }
 
@@ -4182,7 +4573,8 @@ int32_t AudioPolicyServer::IsSpatializationEnabled(bool &ret)
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         ret = false;
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsSpatializationEnabled();
     return SUCCESS;
@@ -4193,7 +4585,8 @@ int32_t AudioPolicyServer::IsSpatializationEnabled(const std::string &address, b
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         ret = false;
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsSpatializationEnabled(address);
     return SUCCESS;
@@ -4209,13 +4602,16 @@ int32_t AudioPolicyServer::SetSpatializationEnabled(bool enable)
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetSpatializationEnabled(enable);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.SetSpatializationEnabled(enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set spatialization enabled failed");
 }
 
 int32_t AudioPolicyServer::SetSpatializationEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice,
@@ -4223,20 +4619,24 @@ int32_t AudioPolicyServer::SetSpatializationEnabled(const std::shared_ptr<AudioD
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetSpatializationEnabled(selectedAudioDevice, enable);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.SetSpatializationEnabled(selectedAudioDevice, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set spatialization enabled for device failed");
 }
 
 int32_t AudioPolicyServer::IsHeadTrackingEnabled(bool &ret)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsHeadTrackingEnabled();
     return SUCCESS;
@@ -4246,7 +4646,8 @@ int32_t AudioPolicyServer::IsHeadTrackingEnabled(const std::string &address, boo
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsHeadTrackingEnabled(address);
     return SUCCESS;
@@ -4256,13 +4657,16 @@ int32_t AudioPolicyServer::SetHeadTrackingEnabled(bool enable)
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetHeadTrackingEnabled(enable);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.SetHeadTrackingEnabled(enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set head tracking enabled failed");
 }
 
 int32_t AudioPolicyServer::SetHeadTrackingEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice,
@@ -4270,20 +4674,24 @@ int32_t AudioPolicyServer::SetHeadTrackingEnabled(const std::shared_ptr<AudioDev
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetHeadTrackingEnabled(selectedAudioDevice, enable);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.SetHeadTrackingEnabled(selectedAudioDevice, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set head tracking enabled for device failed");
 }
 
 int32_t AudioPolicyServer::IsAdaptiveSpatialRenderingEnabled(const std::string &address, bool &ret)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsAdaptiveSpatialRenderingEnabled(address);
     return SUCCESS;
@@ -4294,20 +4702,25 @@ int32_t AudioPolicyServer::SetAdaptiveSpatialRenderingEnabled(
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+    return ReturnPolicyStatusOrFault(
+        audioSpatializationService_.SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set adaptive spatial rendering enabled failed");
 }
 
 int32_t AudioPolicyServer::GetCurrentSpatialAudioSourceType(int32_t &ret)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.GetCurrentSpatialAudioSourceType();
     return SUCCESS;
@@ -4324,7 +4737,8 @@ int32_t AudioPolicyServer::IsSpatializationSupported(bool &ret)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsSpatializationSupported();
     return SUCCESS;
@@ -4334,7 +4748,8 @@ int32_t AudioPolicyServer::IsSpatializationSupportedForDevice(const std::string 
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsSpatializationSupportedForDevice(address);
     return SUCCESS;
@@ -4344,7 +4759,8 @@ int32_t AudioPolicyServer::IsHeadTrackingSupported(bool &ret)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsHeadTrackingSupported();
     return SUCCESS;
@@ -4354,7 +4770,8 @@ int32_t AudioPolicyServer::IsHeadTrackingSupportedForDevice(const std::string &a
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = audioSpatializationService_.IsHeadTrackingSupportedForDevice(address);
     return SUCCESS;
@@ -4364,13 +4781,16 @@ int32_t AudioPolicyServer::UpdateSpatialDeviceState(const AudioSpatialDeviceStat
 {
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.UpdateSpatialDeviceState(audioSpatialDeviceState);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.UpdateSpatialDeviceState(audioSpatialDeviceState),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Update spatial device state failed");
 }
 // LCOV_EXCL_STOP
 
@@ -4378,32 +4798,59 @@ int32_t AudioPolicyServer::RegisterSpatializationStateEventListener(uint32_t ses
     int32_t streamUsageIn, const sptr<IRemoteObject> &object)
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "obj is null");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Object is null"),
+        "obj is null");
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionID), ERR_UNKNOWN,
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionID),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_UNKNOWN, __FUNCTION__,
+            "Session does not belong to calling uid"),
         "The sessionId %{public}u does not belong to uid %{public}u!", sessionID, callingUid);
-    return audioSpatializationService_.RegisterSpatializationStateEventListener(sessionID, streamUsage, object);
+    return ReturnPolicyStatusOrFault(
+        audioSpatializationService_.RegisterSpatializationStateEventListener(sessionID, streamUsage, object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__,
+        "Register spatialization state event listener failed");
 }
 
 int32_t AudioPolicyServer::UnregisterSpatializationStateEventListener(uint32_t sessionID)
 {
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionID), ERR_UNKNOWN,
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionID),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_UNKNOWN, __FUNCTION__,
+            "Session does not belong to calling uid"),
         "The sessionId %{public}u does not belong to uid %{public}u!", sessionID, callingUid);
-    return audioSpatializationService_.UnregisterSpatializationStateEventListener(sessionID);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.UnregisterSpatializationStateEventListener(sessionID),
+        AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, __FUNCTION__,
+        "Unregister spatialization state event listener failed");
 }
 
 int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject> &object, const int32_t zoneID)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
         "RegisterPolicyCallbackClient listener object is nullptr");
 
     sptr<IAudioPolicyClient> audioPolicyClient = iface_cast<IAudioPolicyClient>(object);
-    CHECK_AND_RETURN_RET_LOG(audioPolicyClient != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(audioPolicyClient != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
         "RegisterPolicyCallbackClient listener obj cast failed");
 
     auto callback = std::make_shared<AudioPolicyClientHolder>(audioPolicyClient);
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "Create AudioPolicyClientHolder failed");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            "Create AudioPolicyClientHolder failed"),
+        "Create AudioPolicyClientHolder failed");
 
     int32_t clientPid = IPCSkeleton::GetCallingPid();
     AUDIO_DEBUG_LOG("register clientPid: %{public}d", clientPid);
@@ -4429,11 +4876,15 @@ int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject
 
 int32_t AudioPolicyServer::RegisterAudioZoneClient(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object is nullptr"),
         "RegisterAudioZoneClient listener object is nullptr");
 
     sptr<IStandardAudioZoneClient> client = iface_cast<IStandardAudioZoneClient>(object);
-    CHECK_AND_RETURN_RET_LOG(client != nullptr, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(client != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Listener object cast failed"),
         "RegisterAudioZoneClient listener obj cast failed");
 
     int32_t clientPid = IPCSkeleton::GetCallingPid();
@@ -4448,24 +4899,42 @@ int32_t AudioPolicyServer::RegisterAudioZoneClient(const sptr<IRemoteObject> &ob
 int32_t AudioPolicyServer::CreateAudioZone(const std::string &name, const AudioZoneContext &context, int32_t &zoneId,
     int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(!name.empty(), ERR_INVALID_PARAM, "audio zone name is empty");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(!name.empty(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone name is empty"),
+        "audio zone name is empty");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     zoneId = AudioZoneService::GetInstance().CreateAudioZone(name, context, static_cast<pid_t>(pid));
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::ReleaseAudioZone(int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     AudioZoneService::GetInstance().UpdateContextForAudioZone(zoneId, context);
     return SUCCESS;
 }
@@ -4478,16 +4947,28 @@ int32_t AudioPolicyServer::GetAllAudioZone(std::vector<std::shared_ptr<AudioZone
 
 int32_t AudioPolicyServer::GetAudioZone(int32_t zoneId, std::shared_ptr<AudioZoneDescriptor> &desc)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     desc = AudioZoneService::GetInstance().GetAudioZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_NULL_POINTER, "desc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_NULL_POINTER, __FUNCTION__,
+            "Audio zone descriptor is nullptr"),
+        "desc is nullptr");
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::GetAudioZoneByName(const std::string &name, int32_t &zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(!name.empty(), ERR_INVALID_PARAM, "audio zone name is empty");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(!name.empty(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone name is empty"),
+        "audio zone name is empty");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     zoneId = AudioZoneService::GetInstance().GetAudioZoneByName(name);
     return SUCCESS;
 }
@@ -4495,113 +4976,204 @@ int32_t AudioPolicyServer::GetAudioZoneByName(const std::string &name, int32_t &
 int32_t AudioPolicyServer::BindDeviceToAudioZone(int32_t zoneId,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     size_t size = devices.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_SIZE, ERR_INVALID_PARAM, "invalid device size: %{public}zu", size);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().BindDeviceToAudioZone(zoneId, devices);
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_SIZE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device size is invalid"),
+        "invalid device size: %{public}zu", size);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().BindDeviceToAudioZone(zoneId, devices),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Bind device to audio zone failed");
 }
 
 int32_t AudioPolicyServer::UnBindDeviceToAudioZone(int32_t zoneId,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     size_t size = devices.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_SIZE, ERR_INVALID_PARAM, "invalid device size: %{public}zu", size);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().UnBindDeviceToAudioZone(zoneId, devices);
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_SIZE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Device size is invalid"),
+        "invalid device size: %{public}zu", size);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().UnBindDeviceToAudioZone(zoneId, devices),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Unbind device from audio zone failed");
 }
 
 int32_t AudioPolicyServer::EnableAudioZoneReport(bool enable)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableAudioZoneReport(clientPid, enable);
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().EnableAudioZoneReport(clientPid, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Enable audio zone report failed");
 }
 
 int32_t AudioPolicyServer::EnableAudioZoneChangeReport(int32_t zoneId, bool enable)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableAudioZoneChangeReport(clientPid, zoneId, enable);
+    return ReturnPolicyStatusOrFault(
+        AudioZoneService::GetInstance().EnableAudioZoneChangeReport(clientPid, zoneId, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Enable audio zone change report failed");
 }
 
 int32_t AudioPolicyServer::AddUidToAudioZone(int32_t zoneId, int32_t uid)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().AddUidToAudioZone(zoneId, uid);
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().AddUidToAudioZone(zoneId, uid),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Add uid to audio zone failed");
 }
 
 int32_t AudioPolicyServer::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().RemoveUidFromAudioZone(zoneId, uid);
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().RemoveUidFromAudioZone(zoneId, uid),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Remove uid from audio zone failed");
 }
 
 int32_t AudioPolicyServer::AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid, const std::set<int32_t> &usages)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
 
     const size_t size = usages.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Usage size exceeds limit"),
+        "size upper limit");
     std::set<StreamUsage> streamUsages;
     for (const auto &usage : usages) {
-        CHECK_AND_RETURN_RET_LOG(usage > STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
+        CHECK_AND_RETURN_RET_LOG(usage > STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Stream usage is invalid"),
             "invalid stream usage: %{public}d", usage);
         streamUsages.insert(static_cast<StreamUsage>(usage));
     }
 
-    return AudioZoneService::GetInstance().AddUidUsagesToAudioZone(zoneId, uid, streamUsages);
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().AddUidUsagesToAudioZone(zoneId, uid,
+        streamUsages), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Add uid usages to audio zone failed");
 }
 
 int32_t AudioPolicyServer::RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t uid, const std::set<int32_t> &usages)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
 
     const size_t size = usages.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Usage size exceeds limit"),
+        "size upper limit");
     std::set<StreamUsage> streamUsages;
     for (const auto &usage : usages) {
-        CHECK_AND_RETURN_RET_LOG(usage > STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
+        CHECK_AND_RETURN_RET_LOG(usage > STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX,
+            ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "Stream usage is invalid"),
             "invalid stream usage: %{public}d", usage);
         streamUsages.insert(static_cast<StreamUsage>(usage));
     }
 
-    return AudioZoneService::GetInstance().RemoveUidUsagesFromAudioZone(zoneId, uid, streamUsages);
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().RemoveUidUsagesFromAudioZone(zoneId, uid,
+        streamUsages), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Remove uid usages from audio zone failed");
 }
 
 int32_t AudioPolicyServer::AddStreamToAudioZone(int32_t zoneId, const AudioZoneStream &stream)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().AddStreamToAudioZone(zoneId, stream);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().AddStreamToAudioZone(zoneId, stream),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Add stream to audio zone failed");
 }
 
 int32_t AudioPolicyServer::AddStreamsToAudioZone(int32_t zoneId, const std::vector<AudioZoneStream> &streams)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().AddStreamsToAudioZone(zoneId, streams);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().AddStreamsToAudioZone(zoneId, streams),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Add streams to audio zone failed");
 }
 
 int32_t AudioPolicyServer::RemoveStreamFromAudioZone(int32_t zoneId, const AudioZoneStream &stream)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().RemoveStreamFromAudioZone(zoneId, stream);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().RemoveStreamFromAudioZone(zoneId, stream),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Remove stream from audio zone failed");
 }
 
 int32_t AudioPolicyServer::RemoveStreamsFromAudioZone(int32_t zoneId, const std::vector<AudioZoneStream> &streams)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().RemoveStreamsFromAudioZone(zoneId, streams);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().RemoveStreamsFromAudioZone(zoneId, streams),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Remove streams from audio zone failed");
 }
 
 int32_t AudioPolicyServer::SetZoneDeviceVisible(bool visible)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     AudioZoneService::GetInstance().SetZoneDeviceVisible(visible);
     return SUCCESS;
 }
@@ -4609,20 +5181,33 @@ int32_t AudioPolicyServer::SetZoneDeviceVisible(bool visible)
 int32_t AudioPolicyServer::EnableSystemVolumeProxy(int32_t zoneId, int32_t deviceType, bool enable)
 {
 #ifdef FEATURE_AUDIO_ZONE
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
 #else
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId > 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
 #endif
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId,
-        static_cast<DeviceType>(deviceType), enable);
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId,
+        static_cast<DeviceType>(deviceType), enable), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Enable system volume proxy failed");
 }
 
 int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId,
     std::vector<std::map<AudioInterrupt, int32_t>> &retList)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     retList = ToIpcInterrupts(AudioZoneService::GetInstance().GetAudioInterruptForZone(zoneId));
     return SUCCESS;
 }
@@ -4630,7 +5215,10 @@ int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId,
 int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId, const std::string &deviceTag,
     std::vector<std::map<AudioInterrupt, int32_t>> &retList)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     retList = ToIpcInterrupts(AudioZoneService::GetInstance().GetAudioInterruptForZone(zoneId, deviceTag));
     return SUCCESS;
 }
@@ -4638,34 +5226,61 @@ int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId, const std::s
 // LCOV_EXCL_START
 int32_t AudioPolicyServer::EnableAudioZoneInterruptReport(int32_t zoneId, const std::string &deviceTag, bool enable)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableAudioZoneInterruptReport(clientPid, zoneId, deviceTag, enable);
+    return ReturnPolicyStatusOrFault(
+        AudioZoneService::GetInstance().EnableAudioZoneInterruptReport(clientPid, zoneId, deviceTag, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Enable audio zone interrupt report failed");
 }
 
 int32_t AudioPolicyServer::InjectInterruptToAudioZone(int32_t zoneId,
     const std::vector<std::map<AudioInterrupt, int32_t>> &interruptsIn)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     size_t size = interruptsIn.size();
-    CHECK_AND_RETURN_RET_LOG(size >= 0 && size < MAX_SIZE, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(size >= 0 && size < MAX_SIZE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Interrupt size is invalid"),
         "invalid interrupt size: %{public}zu", size);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     auto interrupts = FromIpcInterrupts(interruptsIn);
-    return AudioZoneService::GetInstance().InjectInterruptToAudioZone(zoneId, interrupts);
+    return ReturnPolicyStatusOrFault(AudioZoneService::GetInstance().InjectInterruptToAudioZone(zoneId, interrupts),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Inject interrupt to audio zone failed");
 }
 
 int32_t AudioPolicyServer::InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
     const std::vector<std::map<AudioInterrupt, int32_t>> &interruptsIn)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Audio zone id is invalid"),
+        "audio zone id is invalid");
     size_t size = interruptsIn.size();
-    CHECK_AND_RETURN_RET_LOG(size >= 0 && size < MAX_SIZE, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(size >= 0 && size < MAX_SIZE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Interrupt size is invalid"),
         "invalid interrupt size: %{public}zu", size);
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
     auto interrupts = FromIpcInterrupts(interruptsIn);
-    return AudioZoneService::GetInstance().InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
+    return ReturnPolicyStatusOrFault(
+        AudioZoneService::GetInstance().InjectInterruptToAudioZone(zoneId, deviceTag, interrupts),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Inject interrupt to audio zone by device failed");
 }
 
 int32_t AudioPolicyServer::SetCallDeviceActive(int32_t deviceTypeIn, bool active,
@@ -4675,7 +5290,8 @@ int32_t AudioPolicyServer::SetCallDeviceActive(int32_t deviceTypeIn, bool active
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_SYSTEM_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED,
+            __FUNCTION__, "No system permission");
     }
     switch (deviceType) {
         case DeviceType::DEVICE_TYPE_EARPIECE:
@@ -4684,9 +5300,11 @@ int32_t AudioPolicyServer::SetCallDeviceActive(int32_t deviceTypeIn, bool active
             break;
         default:
             AUDIO_ERR_LOG("device=%{public}d not supported", deviceType);
-            return ERR_NOT_SUPPORTED;
+            return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "Call device type is not supported");
     }
-    return eventEntry_->SetCallDeviceActive(deviceType, active, address, uid);
+    return ReturnPolicyStatusOrFault(eventEntry_->SetCallDeviceActive(deviceType, active, address, uid),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set call device active failed");
 }
 
 int32_t AudioPolicyServer::GetActiveBluetoothDevice(std::shared_ptr<AudioDeviceDescriptor> &descs)
@@ -4694,14 +5312,18 @@ int32_t AudioPolicyServer::GetActiveBluetoothDevice(std::shared_ptr<AudioDeviceD
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
 
     descs = eventEntry_->GetActiveBluetoothDevice();
 
     bool hasBTPermission = PermissionUtil::VerifyBluetoothPermission();
     if (!hasBTPermission) {
-        CHECK_AND_RETURN_RET_LOG(descs != nullptr, ERROR, "descs is nullptr");
+        CHECK_AND_RETURN_RET_LOG(descs != nullptr,
+            ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+                "Active bluetooth device descriptor is nullptr"),
+            "descs is nullptr");
         descs->deviceName_ = "";
         descs->macAddress_ = "";
     }
@@ -4719,7 +5341,8 @@ int32_t AudioPolicyServer::GetSpatializationSceneType(int32_t &type)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     type = static_cast<int32_t>(audioSpatializationService_.GetSpatializationSceneType());
     return SUCCESS;
@@ -4731,26 +5354,32 @@ int32_t AudioPolicyServer::SetSpatializationSceneType(int32_t spatializationScen
         static_cast<AudioSpatializationSceneType>(spatializationSceneTypeIn);
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
-    return audioSpatializationService_.SetSpatializationSceneType(spatializationSceneType);
+    return ReturnPolicyStatusOrFault(audioSpatializationService_.SetSpatializationSceneType(spatializationSceneType),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set spatialization scene type failed");
 }
 
 int32_t AudioPolicyServer::DisableSafeMediaVolume()
 {
     if (!VerifyPermission(MODIFY_AUDIO_SETTINGS_PERMISSION)) {
         AUDIO_ERR_LOG("MODIFY_AUDIO_SETTINGS_PERMISSION permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MODIFY_AUDIO_SETTINGS permission check failed");
     }
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
-        return ERR_SYSTEM_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED,
+            __FUNCTION__, "No system permission");
     }
-    return audioVolumeManager_.DisableSafeMediaVolume();
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.DisableSafeMediaVolume(),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Disable safe media volume failed");
 }
 
 int32_t AudioPolicyServer::GetApiTargetVersion()
@@ -4767,7 +5396,8 @@ int32_t AudioPolicyServer::IsHighResolutionExist(bool &ret)
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     ret = isHighResolutionExist_;
     return SUCCESS;
@@ -4778,7 +5408,8 @@ int32_t AudioPolicyServer::SetHighResolutionExist(bool highResExist)
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission");
     }
     isHighResolutionExist_ = highResExist;
     return SUCCESS;
@@ -4802,31 +5433,43 @@ int32_t AudioPolicyServer::IsHeadTrackingDataRequested(const std::string &macAdd
 
 int32_t AudioPolicyServer::SetAudioDeviceRefinerCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "SetAudioDeviceRefinerCallback object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "SetAudioDeviceRefinerCallback object is nullptr"),
+        "SetAudioDeviceRefinerCallback object is nullptr");
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    return audioRouterCenter_.SetAudioDeviceRefinerCallback(object);
+    return ReturnPolicyStatusOrFault(audioRouterCenter_.SetAudioDeviceRefinerCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set audio device refiner callback failed");
 }
 
 int32_t AudioPolicyServer::UnsetAudioDeviceRefinerCallback()
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    return audioRouterCenter_.UnsetAudioDeviceRefinerCallback();
+    return ReturnPolicyStatusOrFault(audioRouterCenter_.UnsetAudioDeviceRefinerCallback(),
+        AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, __FUNCTION__, "Unset audio device refiner callback failed");
 }
 
 int32_t AudioPolicyServer::TriggerFetchDevice(const AudioStreamDeviceChangeReasonExt &reason)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_NULL_POINTER, "eventEntry_ is nullptr");
-    return eventEntry_->TriggerFetchDevice(reason);
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
+    return ReturnPolicyStatusOrFault(eventEntry_->TriggerFetchDevice(reason), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL,
+        __FUNCTION__, "Trigger fetch device failed");
 }
 
 int32_t AudioPolicyServer::SetPreferredDevice(int32_t preferredTypeIn,
@@ -4836,9 +5479,12 @@ int32_t AudioPolicyServer::SetPreferredDevice(int32_t preferredTypeIn,
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
         AUDIO_ERR_LOG("No permission");
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    return audioPolicyUtils_.SetPreferredDevice(preferredType, desc, uid, "SetPreferredDevice");
+    return ReturnPolicyStatusOrFault(audioPolicyUtils_.SetPreferredDevice(preferredType, desc, uid,
+        "SetPreferredDevice"), AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set preferred device failed");
 }
 
 int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId, int32_t deviceType,
@@ -4850,20 +5496,33 @@ int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId,
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
         AUDIO_ERR_LOG("No permission");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
 
     auto mediaDeviceList = audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
         "SetDeviceVolumeBehavior_1", ROUTER_TYPE_USER_SELECT);
-    CHECK_AND_RETURN_RET_LOG(!mediaDeviceList.empty(), ERROR, "mediaDeviceList is empty");
+    CHECK_AND_RETURN_RET_LOG(!mediaDeviceList.empty(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Media device list is empty"),
+        "mediaDeviceList is empty");
     std::shared_ptr<AudioDeviceDescriptor> newMediaDescriptor = mediaDeviceList.front();
-    CHECK_AND_RETURN_RET_LOG(newMediaDescriptor != nullptr, ERROR, "newMediaDescriptor is nullptr");
+    CHECK_AND_RETURN_RET_LOG(newMediaDescriptor != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Media device descriptor is nullptr"),
+        "newMediaDescriptor is nullptr");
 
     auto callDeviceList = audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_VOICE_COMMUNICATION, -1,
         "SetDeviceVolumeBehavior_2", ROUTER_TYPE_USER_SELECT);
-    CHECK_AND_RETURN_RET_LOG(!callDeviceList.empty(), ERROR, "callDeviceList is empty");
+    CHECK_AND_RETURN_RET_LOG(!callDeviceList.empty(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Call device list is empty"),
+        "callDeviceList is empty");
     std::shared_ptr<AudioDeviceDescriptor> newCallDescriptor = callDeviceList.front();
-    CHECK_AND_RETURN_RET_LOG(newCallDescriptor != nullptr, ERROR, "newCallDescriptor is nullptr");
+    CHECK_AND_RETURN_RET_LOG(newCallDescriptor != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Call device descriptor is nullptr"),
+        "newCallDescriptor is nullptr");
 
     DeviceType deviceTypeEnum = static_cast<DeviceType>(deviceType);
     if (networkId == newMediaDescriptor->networkId_ && deviceTypeEnum == newMediaDescriptor->deviceType_) {
@@ -4879,21 +5538,28 @@ int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId,
 
 int32_t AudioPolicyServer::SetAudioDeviceAnahsCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "SetAudioDeviceAnahsCallback object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "SetAudioDeviceAnahsCallback object is nullptr"),
+        "SetAudioDeviceAnahsCallback object is nullptr");
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    return coreService_->SetAudioDeviceAnahsCallback(object);
+    return ReturnPolicyStatusOrFault(coreService_->SetAudioDeviceAnahsCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set audio device anahs callback failed");
 }
 
 int32_t AudioPolicyServer::UnsetAudioDeviceAnahsCallback()
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_AUDIO) {
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No permission");
     }
-    return coreService_->UnsetAudioDeviceAnahsCallback();
+    return ReturnPolicyStatusOrFault(coreService_->UnsetAudioDeviceAnahsCallback(),
+        AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL, __FUNCTION__, "Unset audio device anahs callback failed");
 }
 
 void AudioPolicyServer::SendVolumeKeyEventToRssWhenAccountsChanged()
@@ -4956,138 +5622,203 @@ void AudioPolicyServer::SetDeviceConnectedFlagFalseAfterDuration()
 int32_t AudioPolicyServer::GetSupportedAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     audioPolicyService_.GetSupportedAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
-    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR,
+    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Supported audio effect property size is invalid"),
         "get supported audio effect property size invalid.");
-    return AUDIO_OK;
+    return SUCCESS;
 }
 
 int32_t AudioPolicyServer::SetAudioEffectProperty(const AudioEffectPropertyArrayV3 &propertyArray)
 {
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size > 0 && size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
-        ERROR_INVALID_PARAM, "set audio effect property array size invalid");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR_INVALID_PARAM, __FUNCTION__,
+            "Audio effect property array size is invalid"),
+        "set audio effect property array size invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
-    return audioPolicyService_.SetAudioEffectProperty(propertyArray);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetAudioEffectProperty(propertyArray),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio effect property V3 failed");
 }
 
 int32_t AudioPolicyServer::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     int32_t res = audioPolicyService_.GetAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
-    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR, "size invalid.");
-    return res;
+    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Audio effect property size is invalid"),
+        "size invalid.");
+    return ReturnPolicyStatusOrFault(res, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get audio effect property V3 failed");
 }
 
 int32_t AudioPolicyServer::GetSupportedAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     int32_t res = audioPolicyService_.GetSupportedAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
-    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR,
+    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Supported audio effect property size is invalid"),
         "get supported audio effect property size invalid.");
-    return res;
+    return ReturnPolicyStatusOrFault(res, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get supported audio effect property failed");
 }
 // LCOV_EXCL_STOP
 
 int32_t AudioPolicyServer::GetSupportedAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     int32_t res = audioPolicyService_.GetSupportedAudioEnhanceProperty(propertyArray);
     size_t size = propertyArray.property.size();
-    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR,
+    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Supported audio enhance property size is invalid"),
         "get supported audio effect property size invalid.");
-    return res;
+    return ReturnPolicyStatusOrFault(res, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get supported audio enhance property failed");
 }
 
 int32_t AudioPolicyServer::GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
-    return audioPolicyService_.GetAudioEnhanceProperty(propertyArray);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.GetAudioEnhanceProperty(propertyArray),
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "Get audio enhance property failed");
 }
 
 int32_t AudioPolicyServer::SetAudioEnhanceProperty(const AudioEnhancePropertyArray &propertyArray)
 {
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size > 0 && size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
-        ERROR_INVALID_PARAM, "set audio enhance property array size invalid");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR_INVALID_PARAM, __FUNCTION__,
+            "Audio enhance property array size is invalid"),
+        "set audio enhance property array size invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
-    return audioPolicyService_.SetAudioEnhanceProperty(propertyArray);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetAudioEnhanceProperty(propertyArray),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio enhance property failed");
 }
 
 int32_t AudioPolicyServer::SetAudioEffectProperty(const AudioEffectPropertyArray &propertyArray)
 {
     size_t size = propertyArray.property.size();
     CHECK_AND_RETURN_RET_LOG(size > 0 && size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
-        ERROR_INVALID_PARAM, "set audio effect property array size invalid");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR_INVALID_PARAM, __FUNCTION__,
+            "Audio effect property array size is invalid"),
+        "set audio effect property array size invalid");
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
-    return audioPolicyService_.SetAudioEffectProperty(propertyArray);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetAudioEffectProperty(propertyArray),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio effect property failed");
 }
 
 int32_t AudioPolicyServer::GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
 {
     bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(ret,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
         AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
-        return ERR_PERMISSION_DENIED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
     }
     int32_t res = audioPolicyService_.GetAudioEffectProperty(propertyArray);
     size_t size = propertyArray.property.size();
-    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT, ERROR, "size invalid.");
-    return res;
+    CHECK_AND_RETURN_RET_LOG(size <= AUDIO_EFFECT_COUNT_UPPER_LIMIT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "Audio effect property size is invalid"),
+        "size invalid.");
+    return ReturnPolicyStatusOrFault(res, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get audio effect property failed");
 }
 
 int32_t AudioPolicyServer::InjectInterruption(const std::string &networkId, const InterruptEvent &event)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_CAST_ENGINE_SA) {
-        AUDIO_ERR_LOG("InjectInterruption callerUid is Error: not cast_engine");
-        return ERROR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not cast_engine");
     }
-    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "audioPolicyServerHandler_ is nullptr"),
+        "audioPolicyServerHandler_ is nullptr");
     std::set<int32_t> sessionIds =
         AudioStreamCollector::GetAudioStreamCollector().GetSessionIdsOnRemoteDeviceByDeviceType(
             DEVICE_TYPE_REMOTE_CAST);
@@ -5126,15 +5857,14 @@ int32_t AudioPolicyServer::ActivateAudioSession(int32_t strategyIn)
 {
     AudioConcurrencyMode mode = static_cast<AudioConcurrencyMode>(strategyIn);
     AudioSessionStrategy strategy{mode};
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
-
-    if (!CheckAudioSessionStrategy(strategy)) {
-        AUDIO_ERR_LOG("The audio session strategy is invalid!");
-        return ERR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(CheckAudioSessionStrategy(strategy),
+        ReturnPolicyFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "The audio session strategy is invalid"),
+        "The audio session strategy is invalid");
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     int32_t callerUid = IPCSkeleton::GetCallingUid();
@@ -5157,7 +5887,8 @@ int32_t AudioPolicyServer::ActivateAudioSession(int32_t strategyIn)
             AudioStreamDeviceChangeReason::AUDIO_SESSION_ACTIVATE, callerPid);
     }
 
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_START_EXECUTE_FAIL, __FUNCTION__,
+        "Activate audio session failed");
 }
 
 int32_t AudioPolicyServer::UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
@@ -5172,26 +5903,26 @@ int32_t AudioPolicyServer::UpdateAudioSceneAfterActivateSession(const int32_t zo
 
 int32_t AudioPolicyServer::DeactivateAudioSession()
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     int32_t callerUid = IPCSkeleton::GetCallingUid();
     StreamUsage streamUsage = interruptService_->GetAudioSessionStreamUsage(callerPid);
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZone(callerUid, streamUsage);
     AUDIO_INFO_LOG("deactivate audio session for pid %{public}d, zoneId %{public}d, streamUsage:%{public}d",
         callerPid, zoneId, streamUsage);
-    return interruptService_->DeactivateAudioSession(zoneId, callerPid);
+    return ReturnPolicyStatusOrFault(interruptService_->DeactivateAudioSession(zoneId, callerPid),
+        AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, __FUNCTION__, "Deactivate audio session failed");
 }
 
 int32_t AudioPolicyServer::IsAudioSessionActivated(bool &isActive)
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        isActive = false;
-        return ERR_MEMORY_ALLOC_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     isActive = interruptService_->IsAudioSessionActivated(callerPid);
     AUDIO_INFO_LOG("callerPid %{public}d, isSessionActive: %{public}d.", callerPid, isActive);
@@ -5200,33 +5931,35 @@ int32_t AudioPolicyServer::IsAudioSessionActivated(bool &isActive)
 
 int32_t AudioPolicyServer::IsOtherMediaPlaying(bool &isExistence)
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        isExistence = false;
-        return ERR_MEMORY_ALLOC_FAILED;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_MEMORY_ALLOC_FAILED, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     isExistence = interruptService_->IsOtherMediaPlaying();
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::SetAudioSessionScene(int32_t audioSessionScene)
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    return interruptService_->SetAudioSessionScene(callerPid, static_cast<AudioSessionScene>(audioSessionScene));
+    return ReturnPolicyStatusOrFault(
+        interruptService_->SetAudioSessionScene(callerPid, static_cast<AudioSessionScene>(audioSessionScene)),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio session scene failed");
 }
 
 int32_t AudioPolicyServer::EnableMuteSuggestionWhenMixWithOthers(bool enable)
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    return interruptService_->EnableMuteSuggestionWhenMixWithOthers(callerPid, enable);
+    return ReturnPolicyStatusOrFault(interruptService_->EnableMuteSuggestionWhenMixWithOthers(callerPid, enable),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Enable mute suggestion when mix with others failed");
 }
 
 int32_t AudioPolicyServer::SetAudioSessionCapturerMuteHint(bool mute)
@@ -5237,24 +5970,25 @@ int32_t AudioPolicyServer::SetAudioSessionCapturerMuteHint(bool mute)
 
 int32_t AudioPolicyServer::GetDefaultOutputDevice(int32_t &deviceType)
 {
-    if (eventEntry_ == nullptr) {
-        AUDIO_ERR_LOG("eventEntry_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     DeviceType deviceTypeOut = DEVICE_TYPE_NONE;
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     int32_t ret = eventEntry_->GetSessionDefaultOutputDevice(callerPid, deviceTypeOut);
     deviceType = static_cast<int32_t>(deviceTypeOut);
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__,
+        "Get default output device failed");
 }
 
 int32_t AudioPolicyServer::SetDefaultOutputDevice(int32_t deviceType)
 {
-    if ((eventEntry_ == nullptr) || (interruptService_ == nullptr)) {
-        AUDIO_ERR_LOG("eventEntry_ or interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr && interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "eventEntry_ or interruptService_ is nullptr"),
+        "eventEntry_ or interruptService_ is nullptr");
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     int32_t ret = eventEntry_->SetSessionDefaultOutputDevice(callerPid, static_cast<DeviceType>(deviceType));
@@ -5263,33 +5997,45 @@ int32_t AudioPolicyServer::SetDefaultOutputDevice(int32_t deviceType)
             AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);
     }
 
-    return ret;
+    return ReturnPolicyStatusOrFault(ret, AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set default output device failed");
 }
 
 int32_t AudioPolicyServer::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
-    if (callerUid != UID_CAR_DISTRIBUTED_ENGINE_SA) {
-        AUDIO_ERR_LOG("callerUid %{public}d is not allow LoadSplitModule", callerUid);
-        return ERR_PERMISSION_DENIED;
-    }
-    return eventEntry_->LoadSplitModule(splitArgs, networkId);
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_CAR_DISTRIBUTED_ENGINE_SA,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is not allowed to load split module"),
+        "callerUid %{public}d is not allow LoadSplitModule", callerUid);
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
+    return ReturnPolicyStatusOrFault(eventEntry_->LoadSplitModule(splitArgs, networkId),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Load split module failed");
 }
 
 int32_t AudioPolicyServer::IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn,
     bool &isAllowed, bool &silentControl)
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
-    if (streamUsage < STREAM_USAGE_INVALID || streamUsage > STREAM_USAGE_MAX) {
-        return ERR_NOT_SUPPORTED;
-    }
+    CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_INVALID && streamUsage <= STREAM_USAGE_MAX,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid stream usage"),
+        "Invalid stream usage");
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != MEDIA_SERVICE_UID) {
         auto callerPid = IPCSkeleton::GetCallingPid();
-        if (!PermissionUtil::VerifySystemPermission() && !coreService_->IsStreamBelongToUid(callerUid, sessionId)) {
-            AUDIO_ERR_LOG("The sessionId %{public}u does not belong to callerUid %{public}d",
-                sessionId, callerUid);
-            return ERR_UNKNOWN;
+        if (!PermissionUtil::VerifySystemPermission()) {
+            CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+                ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+                    "coreService_ is nullptr"),
+                "coreService_ is nullptr");
+            CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callerUid, sessionId),
+                ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                    "The sessionId does not belong to callerUid"),
+                "The sessionId %{public}u does not belong to callerUid %{public}d", sessionId, callerUid);
         }
         isAllowed = audioBackgroundManager_.IsAllowedPlayback(callerUid, callerPid, sessionId, streamUsage,
             silentControl);
@@ -5304,10 +6050,13 @@ int32_t AudioPolicyServer::SetVoiceRingtoneMute(bool isMute)
     constexpr int32_t callManagerUid = 1001; // "uid" : "call_manager"
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by foundation
-    CHECK_AND_RETURN_RET_LOG(callerUid == callManagerUid, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == callManagerUid,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not call_manager"),
         "SetVoiceRingtoneMute callerUid is error: not call_manager");
     AUDIO_INFO_LOG("Set VoiceRingtone is %{public}d", isMute);
-    return audioVolumeManager_.SetVoiceRingtoneMute(isMute);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetVoiceRingtoneMute(isMute),
+        AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__, "Set voice ringtone mute failed");
 }
 
 int32_t AudioPolicyServer::NotifySessionStateChange(int32_t uid, int32_t pid, bool hasSession)
@@ -5315,36 +6064,50 @@ int32_t AudioPolicyServer::NotifySessionStateChange(int32_t uid, int32_t pid, bo
     AUDIO_INFO_LOG("UID:%{public}d, PID:%{public}d, Session State: %{public}d", uid, pid, hasSession);
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by av_session
-    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not av_session"),
         "NotifySessionStateChange callerUid is error: not av_session");
-    return audioBackgroundManager_.NotifySessionStateChange(uid, pid, hasSession);
+    return ReturnPolicyStatusOrFault(audioBackgroundManager_.NotifySessionStateChange(uid, pid, hasSession),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Notify session state change failed");
 }
 
 int32_t AudioPolicyServer::NotifyFreezeStateChange(const std::set<int32_t> &pidList, bool isFreeze)
 {
     constexpr size_t size = 100;
-    CHECK_AND_RETURN_RET_LOG(pidList.size() <= size, ERROR, "pidList more than 100.");
+    CHECK_AND_RETURN_RET_LOG(pidList.size() <= size,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "pidList more than 100"),
+        "pidList more than 100.");
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by RSS
-    CHECK_AND_RETURN_RET_LOG(callerUid == UID_RESOURCE_SCHEDULE_SERVICE, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_RESOURCE_SCHEDULE_SERVICE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not RSS"),
         "NotifyFreezeStateChange callerUid is error: not RSS");
-    return audioBackgroundManager_.NotifyFreezeStateChange(pidList, isFreeze);
+    return ReturnPolicyStatusOrFault(audioBackgroundManager_.NotifyFreezeStateChange(pidList, isFreeze),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Notify freeze state change failed");
 }
 
 int32_t AudioPolicyServer::ResetAllProxy()
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by RSS
-    CHECK_AND_RETURN_RET_LOG(callerUid == UID_RESOURCE_SCHEDULE_SERVICE, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_RESOURCE_SCHEDULE_SERVICE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not RSS"),
         "ResetAllProxy callerUid is error: not RSS");
-    return audioBackgroundManager_.ResetAllProxy();
+    return ReturnPolicyStatusOrFault(audioBackgroundManager_.ResetAllProxy(),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Reset all proxy failed");
 }
 
 int32_t AudioPolicyServer::NotifyProcessBackgroundState(int32_t uid, int32_t pid)
 {
     AUDIO_INFO_LOG("In");
-    bool ret = PermissionUtil::VerifySystemPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     audioBackgroundManager_.NotifyAppStateChange(uid, pid, STATE_BACKGROUND);
     return SUCCESS;
 }
@@ -5353,7 +6116,8 @@ int32_t AudioPolicyServer::SetVirtualCall(bool isVirtual)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     AUDIO_INFO_LOG("Set VirtualCall is %{public}d", isVirtual);
-    return audioDeviceCommon_.SetVirtualCall(callerUid, isVirtual);
+    return ReturnPolicyStatusOrFault(audioDeviceCommon_.SetVirtualCall(callerUid, isVirtual),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set virtual call failed");
 }
 
 int32_t AudioPolicyServer::GetVirtualCall(bool &isVirtual)
@@ -5366,17 +6130,29 @@ int32_t AudioPolicyServer::GetVirtualCall(bool &isVirtual)
 int32_t AudioPolicyServer::SetDeviceConnectionStatus(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     bool isConnected)
 {
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "desc is nullptr"),
+        "desc is nullptr");
     AUDIO_INFO_LOG("deviceType: %{public}d, deviceRole: %{public}d, isConnected: %{public}d",
         desc->deviceType_, desc->deviceRole_, isConnected);
 
     std::vector<uid_t> allowedUids = {
         UID_TV_PROCESS_SA, UID_DP_PROCESS_SA, UID_PENCIL_PROCESS_SA, UID_NEARLINK_SA, UID_BLUETOOTH_SA
     };
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "uid permission denied"),
         "uid permission denied");
 
-    bool ret = VerifyPermission(MANAGE_AUDIO_CONFIG);
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "MANAGE_AUDIO_CONFIG permission denied");
+    CHECK_AND_RETURN_RET_LOG(VerifyPermission(MANAGE_AUDIO_CONFIG),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_AUDIO_CONFIG permission denied"),
+        "MANAGE_AUDIO_CONFIG permission denied");
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     eventEntry_->OnDeviceStatusUpdated(*desc, isConnected);
     return SUCCESS;
@@ -5384,22 +6160,34 @@ int32_t AudioPolicyServer::SetDeviceConnectionStatus(const std::shared_ptr<Audio
 
 int32_t AudioPolicyServer::SetQueryAllowedPlaybackCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_NULL_OBJECT, "object is null");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_NULL_OBJECT, __FUNCTION__,
+            "object is null"),
+        "object is null");
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by av_session
-    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_AVSESSION_SERVICE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not av_session"),
         "SetQueryAllowedPlaybackCallback callerUid is error: not av_session");
-    return audioBackgroundManager_.SetQueryAllowedPlaybackCallback(object);
+    return ReturnPolicyStatusOrFault(audioBackgroundManager_.SetQueryAllowedPlaybackCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set query allowed playback callback failed");
 }
 
 int32_t AudioPolicyServer::SetBackgroundMuteCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_NULL_OBJECT, "object is null");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_NULL_OBJECT, __FUNCTION__,
+            "object is null"),
+        "object is null");
     auto callerUid = IPCSkeleton::GetCallingUid();
     // This function can only be used by media_service
-    CHECK_AND_RETURN_RET_LOG(callerUid == MEDIA_SERVICE_UID, ERROR,
+    CHECK_AND_RETURN_RET_LOG(callerUid == MEDIA_SERVICE_UID,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "callerUid is error: not media_service"),
         "SetBackgroundMuteCallback callerUid is error: not media_service");
-    return audioBackgroundManager_.SetBackgroundMuteCallback(object);
+    return ReturnPolicyStatusOrFault(audioBackgroundManager_.SetBackgroundMuteCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set background mute callback failed");
 }
 
 int32_t AudioPolicyServer::GetDirectPlaybackSupport(const AudioStreamInfo &streamInfo,
@@ -5412,41 +6200,49 @@ int32_t AudioPolicyServer::GetDirectPlaybackSupport(const AudioStreamInfo &strea
 int32_t AudioPolicyServer::GetMaxVolumeLevelByUsage(int32_t streamUsage, int32_t &retMaxVolumeLevel)
 {
     CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-        ERR_INVALID_PARAM, "GetMaxVolumeLevelByUsage: Invalid streamUsage");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "GetMaxVolumeLevelByUsage: Invalid streamUsage");
     int32_t volumeType = static_cast<int32_t>(VolumeUtils::GetVolumeTypeFromStreamUsage(
         static_cast<StreamUsage>(streamUsage)));
-    GetMaxVolumeLevel(volumeType, retMaxVolumeLevel);
-    return SUCCESS;
+    return ReturnPolicyStatusOrFault(GetMaxVolumeLevel(volumeType, retMaxVolumeLevel),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Get max volume level by usage failed");
 }
 
 int32_t AudioPolicyServer::GetMinVolumeLevelByUsage(int32_t streamUsage, int32_t &retMinVolumeLevel)
 {
     CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-        ERR_INVALID_PARAM, "GetMinVolumeLevelByUsage: Invalid streamUsage");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "GetMinVolumeLevelByUsage: Invalid streamUsage");
     int32_t volumeType = static_cast<int32_t>(VolumeUtils::GetVolumeTypeFromStreamUsage(
         static_cast<StreamUsage>(streamUsage)));
-    GetMinVolumeLevel(volumeType, retMinVolumeLevel);
-    return SUCCESS;
+    return ReturnPolicyStatusOrFault(GetMinVolumeLevel(volumeType, retMinVolumeLevel),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Get min volume level by usage failed");
 }
 
 int32_t AudioPolicyServer::GetVolumeLevelByUsage(int32_t streamUsage, int32_t &retVolumeLevel)
 {
     CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-        ERR_INVALID_PARAM, "GetVolumeLevelByUsage: Invalid streamUsage");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "GetVolumeLevelByUsage: Invalid streamUsage");
     int32_t volumeType = static_cast<int32_t>(VolumeUtils::GetVolumeTypeFromStreamUsage(
         static_cast<StreamUsage>(streamUsage)));
-    GetSystemVolumeLevel(volumeType, DEFAULT_UID, retVolumeLevel);
-    return SUCCESS;
+    return ReturnPolicyStatusOrFault(GetSystemVolumeLevel(volumeType, DEFAULT_UID, retVolumeLevel),
+        AudioFaultCode::CTRL_VOLUME_GET_FAIL, __FUNCTION__, "Get volume level by usage failed");
 }
 
 int32_t AudioPolicyServer::GetStreamMuteByUsage(int32_t streamUsage, bool &isMute)
 {
     CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-        ERR_INVALID_PARAM, "GetStreamMuteByUsage: Invalid streamUsage");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "GetStreamMuteByUsage: Invalid streamUsage");
     int32_t volumeType = static_cast<int32_t>(VolumeUtils::GetVolumeTypeFromStreamUsage(
         static_cast<StreamUsage>(streamUsage)));
-    GetStreamMute(volumeType, isMute);
-    return SUCCESS;
+    return ReturnPolicyStatusOrFault(GetStreamMute(volumeType, isMute), AudioFaultCode::CTRL_VOLUME_GET_FAIL,
+        __FUNCTION__, "Get stream mute by usage failed");
 }
 
 int32_t AudioPolicyServer::GetVolumeInDbByStream(int32_t streamUsageIn, int32_t volumeLevel,
@@ -5454,13 +6250,18 @@ int32_t AudioPolicyServer::GetVolumeInDbByStream(int32_t streamUsageIn, int32_t 
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
     CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-        ERR_INVALID_PARAM, "GetVolumeInDbByStream: Invalid streamUsage");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "GetVolumeInDbByStream: Invalid streamUsage");
     return GetSystemVolumeInDb(VolumeUtils::GetVolumeTypeFromStreamUsage(streamUsage), volumeLevel, deviceType, ret);
 }
 
 int32_t AudioPolicyServer::GetSupportedAudioVolumeTypes(std::vector<int32_t> &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
 
     std::vector<AudioVolumeType> out = VolumeUtils::GetSupportedAudioVolumeTypes();
     ret.clear();
@@ -5472,18 +6273,32 @@ int32_t AudioPolicyServer::GetSupportedAudioVolumeTypes(std::vector<int32_t> &re
 
 int32_t AudioPolicyServer::GetAudioVolumeTypeByStreamUsage(int32_t streamUsageIn, int32_t &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
 
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
+    CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid streamUsage"),
+        "Invalid streamUsage");
     ret = static_cast<int32_t>(VolumeUtils::GetVolumeTypeFromStreamUsage(streamUsage));
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::GetStreamUsagesByVolumeType(int32_t audioVolumeTypeIn, std::vector<int32_t> &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "No system permission");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
 
     AudioVolumeType audioVolumeType = static_cast<AudioVolumeType>(audioVolumeTypeIn);
+    CHECK_AND_RETURN_RET_LOG(AudioVolumeUtils::GetInstance().IsVolumeTypeValid(audioVolumeType),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid audioVolumeType"),
+        "Invalid audioVolumeType");
     std::vector<StreamUsage> out = VolumeUtils::GetStreamUsagesByVolumeType(audioVolumeType);
 
     ret.clear();
@@ -5496,19 +6311,26 @@ int32_t AudioPolicyServer::GetStreamUsagesByVolumeType(int32_t audioVolumeTypeIn
 int32_t AudioPolicyServer::SetCallbackStreamUsageInfo(const std::set<int32_t> &streamUsages)
 {
     size_t size = streamUsages.size();
-    CHECK_AND_RETURN_RET_LOG(size <= MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit.");
+    CHECK_AND_RETURN_RET_LOG(size <= MAX_STREAM_USAGE_COUNT,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Callback stream usage size exceeds limit"),
+        "size upper limit.");
     std::set<StreamUsage> streamUsagesTmp;
     for (auto streamUsage : streamUsages) {
         CHECK_AND_RETURN_RET_LOG(streamUsage >= STREAM_USAGE_UNKNOWN && streamUsage <= STREAM_USAGE_MAX,
-            ERR_INVALID_PARAM, "streamUsage is invalid.");
+            ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PARAM_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Callback stream usage is invalid"),
+            "streamUsage is invalid.");
         streamUsagesTmp.insert(static_cast<StreamUsage>(streamUsage));
     }
 
     if (audioPolicyServerHandler_ != nullptr) {
-        return audioPolicyServerHandler_->SetCallbackStreamUsageInfo(streamUsagesTmp);
+        return ReturnPolicyStatusOrFault(audioPolicyServerHandler_->SetCallbackStreamUsageInfo(streamUsagesTmp),
+            AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set callback stream usage info failed");
     } else {
         AUDIO_ERR_LOG("audioPolicyServerHandler_ is nullptr");
-        return AUDIO_ERR;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, AUDIO_ERR, __FUNCTION__,
+            "audioPolicyServerHandler_ is nullptr");
     }
 }
 
@@ -5516,23 +6338,37 @@ int32_t AudioPolicyServer::ForceStopAudioStream(int32_t audioTypeIn)
 {
     StopAudioType audioType = static_cast<StopAudioType>(audioTypeIn);
     CHECK_AND_RETURN_RET_LOG(audioType >= STOP_ALL && audioType <= STOP_RECORD,
-        ERR_INVALID_PARAM, "Invalid audioType");
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "No system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid audioType"),
+        "Invalid audioType");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
 #ifdef AUDIO_BUILD_VARIANT_ROOT
     // root user case for auto test
     CHECK_AND_RETURN_RET_LOG(static_cast<uid_t>(IPCSkeleton::GetCallingUid()) == ROOT_UID,
-        ERR_PERMISSION_DENIED, "not root user");
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not root user"),
+        "not root user");
 #else
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(HIVIEWCARE_PERMISSION,
-        IPCSkeleton::GetCallingTokenID()), ERR_PERMISSION_DENIED, "not hiviewcare");
+        IPCSkeleton::GetCallingTokenID()),
+        ReturnPolicyFault(AudioFaultCode::CTRL_STOP_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Not hiviewcare"),
+        "not hiviewcare");
 #endif
     AUDIO_INFO_LOG("stop audio stream, type:%{public}d", audioType);
-    return AudioServerProxy::GetInstance().ForceStopAudioStreamProxy(audioType);
+    return ReturnPolicyStatusOrFault(AudioServerProxy::GetInstance().ForceStopAudioStreamProxy(audioType),
+        AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, __FUNCTION__, "Force stop audio stream proxy failed");
 }
 
 int32_t AudioPolicyServer::IsCapturerFocusAvailable(const AudioCapturerInfo &capturerInfo, bool &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERROR, "interruptService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     ret = interruptService_->IsCapturerFocusAvailable(zoneId, capturerInfo);
     return SUCCESS;
@@ -5540,22 +6376,36 @@ int32_t AudioPolicyServer::IsCapturerFocusAvailable(const AudioCapturerInfo &cap
 
 int32_t AudioPolicyServer::ForceVolumeKeyControlType(int32_t volumeType, int32_t duration, int32_t &ret)
 {
-    CHECK_AND_RETURN_RET_LOG(VerifyPermission(MODIFY_AUDIO_SETTINGS_PERMISSION), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(VerifyPermission(MODIFY_AUDIO_SETTINGS_PERMISSION),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MODIFY_AUDIO_SETTINGS_PERMISSION permission check failed"),
         "MODIFY_AUDIO_SETTINGS_PERMISSION permission check failed");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
+    CHECK_AND_RETURN_RET_LOG(AudioVolumeUtils::GetInstance().IsVolumeTypeValid(static_cast<AudioStreamType>(volumeType)),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume type"),
+        "Invalid volume type");
+    CHECK_AND_RETURN_RET_LOG(duration >= -1,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid duration"),
+        "Invalid duration");
     ret = audioVolumeManager_.ForceVolumeKeyControlType(static_cast<AudioVolumeType>(volumeType), duration);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool mute)
 {
-    return audioPolicyService_.SetSourceOutputStreamMuteByStreamId(sessionId, mute);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetSourceOutputStreamMuteByStreamId(sessionId, mute),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set source output stream mute by streamId failed");
 }
 
 int32_t AudioPolicyServer::SetSourceOutputStreamMute(int32_t uid, bool mute)
 {
-    return audioPolicyService_.SetSourceOutputStreamMute(uid, mute);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetSourceOutputStreamMute(uid, mute),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set source output stream mute failed");
 }
 
 void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
@@ -5593,10 +6443,19 @@ int32_t AudioPolicyServer::IsAudioLoopbackSupported(int32_t modeIn, int32_t devi
 int32_t AudioPolicyServer::UpdateDeviceInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t command)
 {
     std::vector<uid_t> allowedUids = { UID_NEARLINK_SA };
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::CheckCallingUidPermission(allowedUids),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "uid permission denied"),
         "uid permission denied");
 
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_INVALID_PARAM, "deviceDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "deviceDesc is nullptr"),
+        "deviceDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "eventEntry_ is nullptr"),
+        "eventEntry_ is nullptr");
 
     eventEntry_->OnDeviceInfoUpdated(*deviceDesc, static_cast<DeviceInfoUpdateCommand>(command));
     return SUCCESS;
@@ -5604,28 +6463,42 @@ int32_t AudioPolicyServer::UpdateDeviceInfo(const std::shared_ptr<AudioDeviceDes
 
 int32_t AudioPolicyServer::SetSleAudioOperationCallback(const sptr<IRemoteObject> &object)
 {
-    CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(object != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "object is nullptr"),
+        "object is nullptr");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "Uid Check Failed"),
+        "Uid Check Failed");
 
-    bool ret = PermissionUtil::VerifyIsAudio();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "Uid Check Failed");
-
-    return audioPolicyService_.SetSleAudioOperationCallback(object);
+    return ReturnPolicyStatusOrFault(audioPolicyService_.SetSleAudioOperationCallback(object),
+        AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, __FUNCTION__, "Set sle audio operation callback failed");
 }
 
 int32_t AudioPolicyServer::SetCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "No system permission");
-    return audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(selectedAudioDevice, enabled);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "selectedAudioDevice is nullptr"),
+        "selectedAudioDevice is nullptr");
+    return ReturnPolicyStatusOrFault(
+        audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(selectedAudioDevice, enabled),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__,
+        "Set collaborative playback enabled for device failed");
 }
 
 int32_t AudioPolicyServer::IsCollaborativePlaybackSupported(bool &ret)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        ret = false;
-        AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     ret = audioCollaborativeService_.IsCollaborativePlaybackSupported();
     return SUCCESS;
 }
@@ -5633,11 +6506,14 @@ int32_t AudioPolicyServer::IsCollaborativePlaybackSupported(bool &ret)
 int32_t AudioPolicyServer::IsCollaborativePlaybackSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &isSupported)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        isSupported = false;
-        AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "selectedAudioDevice is nullptr"),
+        "selectedAudioDevice is nullptr");
     isSupported = audioCollaborativeService_.IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice);
     return SUCCESS;
 }
@@ -5645,11 +6521,14 @@ int32_t AudioPolicyServer::IsCollaborativePlaybackSupportedForDevice(
 int32_t AudioPolicyServer::IsCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &enabled)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        enabled = false;
-        AUDIO_ERR_LOG("No system permission");
-        return ERR_PERMISSION_DENIED;
-    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "selectedAudioDevice is nullptr"),
+        "selectedAudioDevice is nullptr");
     enabled = audioCollaborativeService_.IsCollaborativePlaybackEnabledForDevice(selectedAudioDevice);
     return SUCCESS;
 }
@@ -5659,7 +6538,10 @@ int32_t AudioPolicyServer::CallRingtoneLibrary()
     Trace trace("AudioPolicyServer::CallRingtoneLibrary");
     AUDIO_INFO_LOG("Enter CallRingtoneLibrary");
     auto saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_RET_LOG(saManager != nullptr, ERROR, "Get system ability manager failed.");
+    CHECK_AND_RETURN_RET_LOG(saManager != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Get system ability manager failed"),
+        "Get system ability manager failed.");
 
     AudioXCollie audioXCollie("CallRingtoneLibrary::start", DATASHARE_SERVICE_TIMEOUT_SECONDS,
         [](void *) {
@@ -5667,11 +6549,17 @@ int32_t AudioPolicyServer::CallRingtoneLibrary()
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
     auto remoteObj = saManager->GetSystemAbility(STORAGE_MANAGER_MANAGER_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObj != nullptr, ERROR, "Get system ability failed.");
+    CHECK_AND_RETURN_RET_LOG(remoteObj != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Get system ability failed"),
+        "Get system ability failed.");
 
     auto dataShareHelper = DataShare::DataShareHelper::Creator(remoteObj, "datashare:///ringtone", "",
         DATASHARE_SERVICE_TIMEOUT_SECONDS);
-    CHECK_AND_RETURN_RET_LOG(dataShareHelper != nullptr, ERROR, "Create dataShare failed, datashare or library error.");
+    CHECK_AND_RETURN_RET_LOG(dataShareHelper != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Create dataShare failed, datashare or library error"),
+        "Create dataShare failed, datashare or library error.");
     dataShareHelper->Release();
     return SUCCESS;
 }
@@ -5704,11 +6592,12 @@ int32_t AudioPolicyServer::ForceSelectDevice(int32_t devType, const std::string 
 
 int32_t AudioPolicyServer::SetActiveHfpDevice(const std::string &macAddress)
 {
-    if (!PermissionUtil::VerifySystemPermission()) {
-        AUDIO_ERR_LOG("not system SA calling!");
-        return ERR_OPERATION_FAILED;
-    }
-    return Bluetooth::AudioHfpManager::SetActiveHfpDevice(macAddress);
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "not system SA calling"),
+        "not system SA calling!");
+    return ReturnPolicyStatusOrFault(Bluetooth::AudioHfpManager::SetActiveHfpDevice(macAddress),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set active hfp device failed");
 }
 
 int32_t AudioPolicyServer::IsIntelligentNoiseReductionEnabledForCurrentDevice(int32_t sourceType, bool &ret)
@@ -5720,15 +6609,24 @@ int32_t AudioPolicyServer::IsIntelligentNoiseReductionEnabledForCurrentDevice(in
 
 int32_t AudioPolicyServer::RestoreDistributedDeviceInfo()
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "uid permission denied");
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "uid permission denied"),
+        "uid permission denied");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
 
     AUDIO_INFO_LOG("start to restore device info");
     std::unique_lock<std::mutex> lock(distributeDeviceMutex_);
     bool canRestore = isFirstAudioServiceStart_.load() ||
         distributeDeviceCond_.wait_for(lock, std::chrono::milliseconds(RESTORE_INFO_LOCK_TIMEOUT_MS),
         [this]() { return isFirstAudioServiceStart_.load(); });
-    CHECK_AND_RETURN_RET_LOG(canRestore, ERROR, "restore device info timeout");
+    CHECK_AND_RETURN_RET_LOG(canRestore,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "restore device info timeout"),
+        "restore device info timeout");
     coreService_->RestoreDistributedDeviceInfo();
     return SUCCESS;
 }
@@ -5737,19 +6635,26 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
     int32_t uid)
 {
     AudioStreamType streamType = static_cast<AudioStreamType>(streamTypeIn);
-    CHECK_AND_RETURN_RET_LOG(VerifyPermission(MANAGE_AUDIO_CONFIG), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(VerifyPermission(MANAGE_AUDIO_CONFIG),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "MANAGE_AUDIO_CONFIG_PERMISSION permission check failed"),
         "MANAGE_AUDIO_CONFIG_PERMISSION permission check failed");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "no system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "no system permission");
 
     int32_t volumeDegreeMin = -1;
     GetMinVolumeDegree(streamTypeIn, static_cast<int32_t>(DEVICE_TYPE_NONE), volumeDegreeMin);
-    CHECK_AND_RETURN_RET_LOG(volumeDegree >= volumeDegreeMin && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(volumeDegree >= volumeDegreeMin && volumeDegree <= MAX_VOLUME_DEGREE,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "volumeDegree out of range"),
         "volumeDegree:%{public}d not in range:[%{public}d, %{public}d]",
         volumeDegree, volumeDegreeMin, MAX_VOLUME_DEGREE);
 
     if (!AudioVolumeUtils::GetInstance().IsVolumeTypeValid(streamType)) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid volume type");
     }
 
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
@@ -5760,8 +6665,9 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
     GetMaxVolumeLevel(streamTypeIn, volumeLevelMax);
     int32_t volumeLevel = VolumeUtils::VolumeDegreeToLevel(volumeDegree, volumeLevelMax);
     VolumeUpdateOption info = { flag, false, uid, volumeDegree };
-    int32_t ret = audioVolumeManager_.SetSystemVolumeLevelWithOption(streamType, volumeLevel, zoneId, info);
-    return ret;
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetSystemVolumeLevelWithOption(
+        streamType, volumeLevel, zoneId, info), AudioFaultCode::CTRL_VOLUME_SET_FAIL, __FUNCTION__,
+        "Set system volume degree failed");
 }
 
 int32_t AudioPolicyServer::GetSystemVolumeDegree(int32_t streamType, int32_t uid, int32_t &volumeDegree)
@@ -5789,9 +6695,12 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
 
 int32_t AudioPolicyServer::UpdateSafeVolumeByStrMode()
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "UpdateSafeVolumeByStrMode: No system permission");
-    return audioVolumeManager_.UpdateSafeVolumeByStrMode();
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.UpdateSafeVolumeByStrMode(),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Update safe volume by str mode failed");
 }
 
 bool AudioPolicyServer::IsPublishCalled() const
@@ -5801,7 +6710,13 @@ bool AudioPolicyServer::IsPublishCalled() const
 
 int32_t AudioPolicyServer::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes)
 {
-    return AudioPipeSelector::GetPipeSelector()->SetCustomAudioMix(zoneName, audioMixes);
+    auto pipeSelector = AudioPipeSelector::GetPipeSelector();
+    CHECK_AND_RETURN_RET_LOG(pipeSelector != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "Audio pipe selector is nullptr"),
+        "Audio pipe selector is nullptr");
+    return ReturnPolicyStatusOrFault(pipeSelector->SetCustomAudioMix(zoneName, audioMixes),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set custom audio mix failed");
 }
 
 int32_t AudioPolicyServer::GetAudioSceneFromAllZones(int32_t &audioScene)
@@ -5818,28 +6733,36 @@ int32_t AudioPolicyServer::NotifyStreamSilentChange(uint32_t streamId)
 
 int32_t AudioPolicyServer::SetAudioSessionBehavior(const uint32_t behavior)
 {
-    if (interruptService_ == nullptr) {
-        AUDIO_ERR_LOG("interruptService_ is nullptr!");
-        return ERR_UNKNOWN;
-    }
+    CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "interruptService_ is nullptr"),
+        "interruptService_ is nullptr");
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    return interruptService_->SetAudioSessionBehavior(callerPid, behavior);
+    return ReturnPolicyStatusOrFault(interruptService_->SetAudioSessionBehavior(callerPid, behavior),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio session behavior failed");
 }
 
 int32_t AudioPolicyServer::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
 {
     AUDIO_INFO_LOG("enter");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
+        "No system permission");
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_NULL_POINTER, "coreService is nullptr");
-    return coreService_->GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnPolicyFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "coreService is nullptr"),
+        "coreService is nullptr");
+    return ReturnPolicyStatusOrFault(coreService_->GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo),
+        AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, __FUNCTION__, "Get active streams volume info failed");
 }
 
 int32_t AudioPolicyServer::SetAudioZoneVolumeConfig(const std::string &zoneName,
     const std::vector<AudioZoneVolumeConfig> &configs)
 {
-    return audioVolumeManager_.SetAudioZoneVolumeConfig(zoneName, configs);
+    return ReturnPolicyStatusOrFault(audioVolumeManager_.SetAudioZoneVolumeConfig(zoneName, configs),
+        AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Set audio zone volume config failed");
 }
 
 int32_t AudioPolicyServer::TriggerAudioZoneVolumeSync()

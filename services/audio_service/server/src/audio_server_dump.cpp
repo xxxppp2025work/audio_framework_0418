@@ -17,17 +17,29 @@
 #endif
 
 #include "audio_server_dump.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_service.h"
 #include "pa_adapter_tools.h"
 #include "audio_dump_pcm.h"
 #include "audio_performance_monitor.h"
 #include "manager/hdi_adapter_manager.h"
+#include "server_fault_reporter.h"
 
 using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnAudioServerDumpFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioServerDump");
+}
+}
 
 AudioServerDump::AudioServerDump() : mainLoop(nullptr),
     api(nullptr),
@@ -88,19 +100,22 @@ int32_t AudioServerDump::Initialize()
 {
     mainLoop = pa_threaded_mainloop_new();
     if (mainLoop == nullptr) {
-        return AUDIO_DUMP_INIT_ERR;
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+            __FUNCTION__, "pa_threaded_mainloop_new failed");
     }
 
     api = pa_threaded_mainloop_get_api(mainLoop);
     if (api == nullptr) {
         ResetPAAudioDump();
-        return AUDIO_DUMP_INIT_ERR;
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+            __FUNCTION__, "pa_threaded_mainloop_get_api failed");
     }
 
     context = pa_context_new(api, "AudioServerDump");
     if (context == nullptr) {
         ResetPAAudioDump();
-        return AUDIO_DUMP_INIT_ERR;
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+            __FUNCTION__, "pa_context_new failed");
     }
 
     pa_context_set_state_callback(context, PAContextStateCb, mainLoop);
@@ -109,7 +124,8 @@ int32_t AudioServerDump::Initialize()
         int error = pa_context_errno(context);
         AUDIO_ERR_LOG("context connect error: %{public}s", pa_strerror(error));
         ResetPAAudioDump();
-        return AUDIO_DUMP_INIT_ERR;
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, AUDIO_DUMP_INIT_ERR,
+            __FUNCTION__, "pa_context_connect failed");
     }
 
     isContextConnected_ = true;
@@ -118,7 +134,8 @@ int32_t AudioServerDump::Initialize()
     if (pa_threaded_mainloop_start(mainLoop) < 0) {
         AUDIO_ERR_LOG("Audio Service not started");
         ResetPAAudioDump();
-        return AUDIO_DUMP_INIT_ERR;
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, AUDIO_DUMP_INIT_ERR,
+            __FUNCTION__, "pa_threaded_mainloop_start failed");
     }
 
     isMainLoopStarted_ = true;
@@ -132,7 +149,8 @@ int32_t AudioServerDump::Initialize()
             int error = pa_context_errno(context);
             AUDIO_ERR_LOG("context bad state error: %{public}s", pa_strerror(error));
             ResetPAAudioDump();
-            return AUDIO_DUMP_INIT_ERR;
+            return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, AUDIO_DUMP_INIT_ERR,
+                __FUNCTION__, "context state is not good");
         }
 
         pa_threaded_mainloop_wait(mainLoop);

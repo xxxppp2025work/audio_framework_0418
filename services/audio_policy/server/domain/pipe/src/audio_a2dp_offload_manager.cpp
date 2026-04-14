@@ -18,17 +18,29 @@
 
 #include "audio_a2dp_offload_manager.h"
 
+#include "audio_fault_code.h"
 #include "audio_stream_collector.h"
 #include "audio_spatialization_manager.h"
 #include "audio_spatialization_service.h"
 #include "audio_policy_utils.h"
 #include "audio_server_proxy.h"
 #include "i_hpae_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnA2dpOffloadFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioA2dpOffloadManager");
+}
+} // namespace
+
 const int32_t A2DP_PLAYING = 2;
 const int32_t A2DP_STOPPED = 1;
 const int32_t DATA_LINK_CONNECTING = 10;
@@ -339,7 +351,8 @@ int32_t AudioA2dpOffloadManager::HandleA2dpDeviceOutOffload(BluetoothOffloadStat
 
     return SUCCESS;
 #else
-    return ERROR;
+    return ReturnA2dpOffloadFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR, __FUNCTION__,
+        "bluetooth offload is not enabled");
 #endif
 }
 
@@ -360,7 +373,8 @@ int32_t AudioA2dpOffloadManager::HandleA2dpDeviceInOffload(BluetoothOffloadState
 
     return SUCCESS;
 #else
-    return ERROR;
+    return ReturnA2dpOffloadFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR, __FUNCTION__,
+        "bluetooth offload is not enabled");
 #endif
 }
 

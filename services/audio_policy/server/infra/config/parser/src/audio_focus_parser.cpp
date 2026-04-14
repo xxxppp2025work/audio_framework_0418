@@ -17,15 +17,27 @@
 #endif
 
 #include "audio_focus_parser.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #ifdef USE_CONFIG_POLICY
 #include "config_policy_utils.h"
 #endif
 
 #include "media_monitor_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnFocusParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioFocusParser");
+}
+}
 
 // Initialize stream map with string vs AudioStreamType
 std::map<std::string, AudioFocusType> AudioFocusParser::audioFocusMap = {
@@ -156,24 +168,35 @@ int32_t AudioFocusParser::LoadConfig(std::map<std::pair<AudioFocusType, AudioFoc
 #else
     const char *path = AUDIO_FOCUS_CONFIG_FILE;
 #endif
-    CHECK_AND_RETURN_RET_LOG(path != nullptr && *path != '\0', ERROR, "invalid path!");
+    if (path == nullptr || *path == '\0') {
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "invalid path");
+    }
     if (curNode_->Config(path, nullptr, 0) != SUCCESS) {
         AUDIO_ERR_LOG("load path: %{public}s fail!", path);
         LoadDefaultConfig(focusMap);
         WriteConfigErrorEvent();
-        return ERROR;
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "load path failed:" + std::string(path));
     }
-    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "root element is null");
+    if (!curNode_->IsNodeValid()) {
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "root element is null");
+    }
 
     if (!curNode_->CompareName("audio_focus_policy")) {
         AUDIO_ERR_LOG("Missing tag - focus_policy in : %s", AUDIO_FOCUS_CONFIG_FILE);
         WriteConfigErrorEvent();
         curNode_ = nullptr;
-        return ERROR;
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing tag - focus_policy");
     }
 
     curNode_->MoveToChildren();
-    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "Missing child: %s", AUDIO_FOCUS_CONFIG_FILE);
+    if (!curNode_->IsNodeValid()) {
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing child");
+    }
 
     while (curNode_->IsNodeValid()) {
         if (curNode_->CompareName("focus_type")) {

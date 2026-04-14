@@ -19,11 +19,13 @@
 #include "volume_data_maintainer.h"
 #include "system_ability_definition.h"
 #include "audio_policy_manager_factory.h"
+#include "audio_fault_code.h"
 #include "media_monitor_manager.h"
 #include "audio_connected_device.h"
 #include "audio_bundle_manager.h"
 #include <nlohmann/json.hpp>
 #include "audio_zone_service.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -47,6 +49,26 @@ constexpr int32_t MAX_SAFE_STATUS = 2;
 constexpr int32_t DEFAULT_SYSTEM_VOLUME_FOR_EFFECT = 5;
 static constexpr int32_t DEFAULT_VOLUME_LEVEL = 7;
 static constexpr int32_t DEFAULT_VOLUME_DEGREE = 50;
+
+namespace {
+inline int32_t ReturnVolumeDataFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "VolumeDataMaintainer");
+}
+
+template<typename T>
+inline T ReturnVolumeDataFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "VolumeDataMaintainer");
+}
+}
 
 static const std::vector<VolumeDataMaintainer::VolumeDataMaintainerStreamType> VOLUME_MUTE_STREAM_TYPE = {
     // all volume types except STREAM_ALL
@@ -413,7 +435,10 @@ bool VolumeDataMaintainer::SaveLegacyHighVolumeTime(int64_t time)
 {
     AudioSettingProvider& settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = settingProvider.PutLongValue(LEGACY_HIGH_VOLUME_CHECK_TIME_S, time, "secure");
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "save legacy high volume to db error");
+    if (ret != SUCCESS) {
+        return ReturnVolumeDataFaultDefault<bool>(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__, false,
+            "save legacy high volume to db error");
+    }
     return true;
 }
 
@@ -421,7 +446,10 @@ bool VolumeDataMaintainer::GetLegacyHighVolumeTime(int64_t &time)
 {
     AudioSettingProvider& settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = settingProvider.GetLongValue(LEGACY_HIGH_VOLUME_CHECK_TIME_S, time, "secure");
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "get legacy high volume from db failed");
+    if (ret != SUCCESS) {
+        return ReturnVolumeDataFaultDefault<bool>(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ret, __FUNCTION__, false,
+            "get legacy high volume from db failed");
+    }
     return true;
 }
 
@@ -821,7 +849,10 @@ int32_t VolumeDataMaintainer::GetSystemVolumeForEffect(DeviceType deviceType, Au
 std::string VolumeDataMaintainer::GetVolumeKey(const std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioStreamType streamType, VolumeKeyType keyType)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, "", "GetVolumeKey device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR,
+            __FUNCTION__, "", "GetVolumeKey device is null");
+    }
     std::string ret;
     do {
         if (Util::IsDualToneStreamType(streamType)) {
@@ -851,7 +882,10 @@ std::string VolumeDataMaintainer::GetZoneKey(int32_t zoneId)
 
 std::string VolumeDataMaintainer::GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, "", "GetMuteKey device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR,
+            __FUNCTION__, "", "GetMuteKey device is null");
+    }
     if (Util::IsDualToneStreamType(streamType)) {
         return GetMuteKeyForDataShare(DEVICE_TYPE_SPEAKER, streamType, LOCAL_NETWORK_ID);
     }
@@ -981,15 +1015,20 @@ int32_t VolumeDataMaintainer::SaveVolumeToDb(std::shared_ptr<AudioDeviceDescript
 {
     int32_t volumeLevel = volume.VolumeLevel();
     int32_t volumeDegree = volume.VolumeDegree();
-    CHECK_AND_RETURN_RET_LOG(volumeLevel >= 0 && volumeDegree >= 0, ERR_INVALID_PARAM,
-        "invalid input, volumeLevel: %{public}d, volumeDegree: %{public}d", volumeLevel, volumeDegree);
+    if (volumeLevel < 0 || volumeDegree < 0) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid volume input");
+    }
     return SaveVolumeToDbInner(device, streamType, volume, zoneId);
 }
 
 int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDescriptor> device,
     AudioStreamType streamType, const VolumeScale &volume, int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "SaveVolumeToDb device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "SaveVolumeToDb device is null");
+    }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     if (AudioVolumeUtils::GetInstance().IsDistributedDevice(device)) {
         if (!device->volumeBehavior_.isReady) {
@@ -1012,7 +1051,8 @@ int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDes
             ERR_READ_FAILED);
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported for datashare",
             device->GetName().c_str(), streamType);
-        return ERROR;
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            "volume key is empty");
     }
 
     {
@@ -1026,7 +1066,8 @@ int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDes
             AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] Save volume to datashare failed, " \
                 "ret %{public}d, ret2 %{public}d",
                 device->GetName().c_str(), streamType, ret, ret2);
-            return ERROR;
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+                "Save volume to datashare failed");
         }
         AUDIO_INFO_LOG("[device %{public}s, streamType %{public}d]"\
             "Save volume to datashare success, volumeLevel %{public}d, volumeDegree %{public}d",
@@ -1176,7 +1217,10 @@ void VolumeDataMaintainer::LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDe
 int32_t VolumeDataMaintainer::SaveMuteToDb(std::shared_ptr<AudioDeviceDescriptor> device,
     AudioStreamType streamType, bool muteStatus, int32_t zoneId)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "device is null");
+    }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     if (AudioVolumeUtils::GetInstance().IsDistributedDevice(device)) {
         if (!device->volumeBehavior_.isReady) {
@@ -1196,7 +1240,8 @@ int32_t VolumeDataMaintainer::SaveMuteToDb(std::shared_ptr<AudioDeviceDescriptor
             VolumeDbAccessExceptionFuncId::SAVE_MUTE_STATUS_INTERNAL), ERR_READ_FAILED);
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported for datashare",
             device->GetName().c_str(), streamType);
-        return ERROR;
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            "mute key is empty");
     }
 
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
@@ -1204,6 +1249,10 @@ int32_t VolumeDataMaintainer::SaveMuteToDb(std::shared_ptr<AudioDeviceDescriptor
     ErrCode ret = audioSettingProvider.PutBoolValue(muteKey, muteStatus, "system");
     AUDIO_INFO_LOG("muteKey:%{public}s, muteStatus:%{public}d, res: %{public}d",
         muteKey.c_str(), muteStatus, ret);
+    if (ret != SUCCESS) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "Save mute to datashare failed");
+    }
     return ret;
 }
 
@@ -1255,7 +1304,10 @@ int32_t VolumeDataMaintainer::LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescri
     AudioStreamType streamType)
 {
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "device is null");
+    }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     int32_t volumeLevel = 0;
     std::string volumeKey = GetVolumeKey(device, volumeType);
@@ -1265,7 +1317,8 @@ int32_t VolumeDataMaintainer::LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescri
             ERR_READ_FAILED);
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported for "\
             "datashare", device->GetName().c_str(), streamType);
-        return volumeLevel;
+        return ReturnVolumeDataFaultDefault<int32_t>(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            volumeLevel, "volume key is empty");
     }
 
     AudioSettingProvider& audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
@@ -1275,7 +1328,8 @@ int32_t VolumeDataMaintainer::LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescri
             static_cast<int32_t>(VolumeDbAccessExceptionFuncId::GET_VOLUME_INTERNAL_B),
             static_cast<int32_t>(ret));
         AUDIO_ERR_LOG("Get volumeLevel From DataBase failed");
-        return 0;
+        return ReturnVolumeDataFaultDefault<int32_t>(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ret, __FUNCTION__, 0,
+            "Get volumeLevel From DataBase failed");
     } else {
         AUDIO_INFO_LOG("Get volumeLevel From DataBase volumeLevel from datashare %{public}d", volumeLevel);
     }
@@ -1316,20 +1370,25 @@ int32_t VolumeDataMaintainer::LoadVolumeDegreeFromDb(std::shared_ptr<AudioDevice
     AudioStreamType streamType)
 {
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "device is null");
+    }
     int32_t volumeDegree = 0;
     std::string volumeKey = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE);
     if (!volumeKey.compare("")) {
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported",
             device->GetName().c_str(), streamType);
-        return volumeDegree;
+        return ReturnVolumeDataFaultDefault<int32_t>(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            volumeDegree, "volume degree key is empty");
     }
 
     AudioSettingProvider& audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     ErrCode ret = audioSettingProvider.GetIntValue(volumeKey, volumeDegree, "system");
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Get volumeDegree From DataBase failed");
-        return 0;
+        return ReturnVolumeDataFaultDefault<int32_t>(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ret, __FUNCTION__, 0,
+            "Get volumeDegree From DataBase failed");
     } else {
         AUDIO_DEBUG_LOG("Get volumeDegree From DataBase, volumeDegree:%{public}d", volumeDegree);
     }
@@ -1339,25 +1398,47 @@ int32_t VolumeDataMaintainer::LoadVolumeDegreeFromDb(std::shared_ptr<AudioDevice
 int32_t VolumeDataMaintainer::CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device,
     AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "device is null");
+    }
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
     std::string volumeKey = GetVolumeKey(device, streamType);
-    CHECK_AND_RETURN_RET_LOG(volumeKey != "", ERROR, "volumeKey is empty");
+    if (volumeKey.empty()) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            "volumeKey is empty");
+    }
     AudioSettingProvider& audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     int32_t volumeState = 0;
-    return audioSettingProvider.GetIntValue(volumeKey, volumeState, "system");
+    int32_t ret = audioSettingProvider.GetIntValue(volumeKey, volumeState, "system");
+    if (ret != SUCCESS) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ret, __FUNCTION__,
+            "GetIntValue for volume state failed");
+    }
+    return ret;
 }
 
 int32_t VolumeDataMaintainer::CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device,
     AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+    if (device == nullptr) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "device is null");
+    }
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
     std::string muteKey = GetMuteKey(device, streamType);
-    CHECK_AND_RETURN_RET_LOG(muteKey != "", ERROR, "muteKey is empty");
+    if (muteKey.empty()) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERROR, __FUNCTION__,
+            "muteKey is empty");
+    }
     AudioSettingProvider& audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     bool muteState = false;
-    return audioSettingProvider.GetBoolValue(muteKey, muteState, "system");
+    int32_t ret = audioSettingProvider.GetBoolValue(muteKey, muteState, "system");
+    if (ret != SUCCESS) {
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ret, __FUNCTION__,
+            "GetBoolValue for mute state failed");
+    }
+    return ret;
 }
 
 void VolumeDataMaintainer::SaveVolumeUpdateStateToMap(std::shared_ptr<AudioDeviceDescriptor> device,
@@ -1412,7 +1493,10 @@ int32_t VolumeDataMaintainer::SaveSystemAppVolumeLevelToDb()
         std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
         AudioSettingProvider &audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
         ErrCode ret = audioSettingProvider.PutStringValue(key, jsonStr, "system");
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Save system app volume level failed");
+        if (ret != SUCCESS) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+                "Save system app volume level failed");
+        }
     }
     return SUCCESS;
 }
@@ -1426,11 +1510,17 @@ int32_t VolumeDataMaintainer::LoadSystemAppVolumeLevelFromDb(
         std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
         AudioSettingProvider &audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
         ErrCode ret = audioSettingProvider.GetStringValue(key, jsonStr, "system");
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_READ_FAILED, "Get system app volume level failed");
+        if (ret != SUCCESS) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERR_READ_FAILED, __FUNCTION__,
+                "Get system app volume level failed");
+        }
     }
     if (!jsonStr.empty()) {
         nlohmann::json j = nlohmann::json::parse(jsonStr, nullptr, false);
-        CHECK_AND_RETURN_RET_LOG(!j.is_discarded() && j.is_object(), ERROR, "Invalid json string");
+        if (j.is_discarded() || !j.is_object()) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+                "Invalid json string for system app volume level");
+        }
         for (auto &[key, value] : j.items()) {
             if (value.is_number_integer()) {
                 systemAppVolumeLevelMap.emplace(key, value.get<int32_t>());
@@ -1461,7 +1551,10 @@ int32_t VolumeDataMaintainer::SaveSystemAppVolumeMuteStatusToDb()
         std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
         AudioSettingProvider &audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
         ErrCode ret = audioSettingProvider.PutStringValue(key, jsonStr, "system");
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Save system app volume mute status failed");
+        if (ret != SUCCESS) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ret, __FUNCTION__,
+                "Save system app volume mute status failed");
+        }
     }
     return SUCCESS;
 }
@@ -1475,11 +1568,17 @@ int32_t VolumeDataMaintainer::LoadSystemAppVolumeMuteStatusFromDb(
         std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
         AudioSettingProvider &audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
         ErrCode ret = audioSettingProvider.GetStringValue(key, jsonStr, "system");
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_READ_FAILED, "Get system app volume mute status failed");
+        if (ret != SUCCESS) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERR_READ_FAILED, __FUNCTION__,
+                "Get system app volume mute status failed");
+        }
     }
     if (!jsonStr.empty()) {
         nlohmann::json j = nlohmann::json::parse(jsonStr, nullptr, false);
-        CHECK_AND_RETURN_RET_LOG(!j.is_discarded() && j.is_object(), ERROR, "Invalid json string");
+        if (j.is_discarded() || !j.is_object()) {
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+                "Invalid json string for system app volume mute status");
+        }
         for (const auto &[key, value] : j.items()) {
             if (value.is_boolean()) {
                 systemAppVolumeMuteStatusMap.emplace(key, value.get<bool>());

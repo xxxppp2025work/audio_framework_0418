@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_core_service.h"
+#include "audio_fault_code.h"
 #include "audio_device_factory.h"
 #include "system_ability.h"
 #include "audio_server_proxy.h"
@@ -35,6 +36,7 @@
 #include "audio_select_interface_service.h"
 #include "audio_router_select_strategy.h"
 #include "audio_router_infra.h"
+#include "server_fault_reporter.h"
 
 namespace {
     #include "v6_0/iaudio_manager.h"
@@ -58,6 +60,24 @@ static constexpr int32_t MAX_TRY = 100;
 static constexpr int32_t DELAY_MS = 100;
 static constexpr int32_t MS_PER_S = 1000;
 static constexpr uint64_t ROUNDING_HALF_DIVISOR = 2ULL;
+
+inline int32_t ReturnCoreServiceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioCoreService");
+}
+
+template<typename T>
+inline T ReturnCoreServiceFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "AudioCoreService");
+}
 static const std::string PIPE_PRIMARY_INPUT_VOICE_RECOGNITION = "primary_input_voice_recognition";
 
 static const std::vector<DeviceType> MIC_REF_DEVICES = {
@@ -511,7 +531,10 @@ void AudioCoreService::SetOpenedNormalSourceSessionId(uint64_t sessionId)
 int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     uint32_t &audioFlag, uint32_t &sessionId, std::string &networkId)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "stream desc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "stream desc is nullptr"),
+        "stream desc is nullptr");
     if (sessionId == 0) {
         streamDesc->sessionId_ = GenerateSessionId();
         sessionId = streamDesc->sessionId_;
@@ -535,19 +558,26 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
         return SUCCESS;
     }
     CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0
-        && streamDesc->newDeviceDescs_.front() != nullptr, ERR_NULL_POINTER, "Invalid deviceDesc");
+        && streamDesc->newDeviceDescs_.front() != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_NULL_POINTER, __FUNCTION__,
+            "Invalid renderer device descriptor"),
+        "Invalid deviceDesc");
 
     // Bluetooth may be inactive (paused ringtone stream at Speaker switches to A2dp)
     if (streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
         auto ret = ActivateOutputDevice(streamDesc, AudioStreamDeviceChangeReason::UNKNOWN);
-        CHECK_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL,
+            ERR_OPERATION_FAILED, __FUNCTION__, "ActivateOutputDevice failed"));
     }
 
     // Fetch pipe
     audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
     int32_t ret = FetchRendererPipeAndExecute(streamDesc, sessionId, audioFlag);
     networkId = streamDesc->newDeviceDescs_.front()->networkId_;
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    if (ret != SUCCESS) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ret, __FUNCTION__,
+            "FetchRendererPipeAndExecute failed");
+    }
     AddSessionId(sessionId);
 
     pipeManager_->RemoveSwitchStream(sessionId);
@@ -559,11 +589,18 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
 int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "streamDesc is nullptr"),
+        "streamDesc is nullptr");
     if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
-        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+            ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "No system permission for voice recognition mic-in ec"),
             "micin/ec capture denied: no system permission");
-        CHECK_AND_RETURN_RET_LOG(IsVoiceRecognitionIndependentRouteSupported(), ERR_NOT_SUPPORTED,
+        CHECK_AND_RETURN_RET_LOG(IsVoiceRecognitionIndependentRouteSupported(),
+            ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+                "Voice recognition independent route not supported"),
             "micin/ec capture denied: voice recognition independent route not supported");
     }
     if (sessionId == 0) {
@@ -576,7 +613,10 @@ int32_t AudioCoreService::CreateCapturerClient(
     SetPreferredInputDeviceIfValid(streamDesc);
     streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
     std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
-    CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "inputDeviceDesc is nullptr"),
+        "inputDeviceDesc is nullptr");
     pipeManager_->UpdateNewDeviceDesc(streamDesc, {inputDeviceDesc});
     HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
         streamDesc->GetNewDevicesTypeString().c_str(), sessionId);
@@ -587,7 +627,10 @@ int32_t AudioCoreService::CreateCapturerClient(
 
     // Fetch pipe
     int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    if (ret != SUCCESS) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ret, __FUNCTION__,
+            "FetchCapturerPipeAndExecute failed");
+    }
     AddSessionId(sessionId);
     pipeManager_->RemoveSwitchStream(sessionId);
     streamDesc->SetFutureRoute(AUDIO_FLAG_NONE);
@@ -631,7 +674,10 @@ void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStrea
 
 std::string AudioCoreService::ParsePreferredInputDeviceHistory(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, "", "streamDesc is nullptr");
+    if (streamDesc == nullptr) {
+        return ReturnCoreServiceFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERROR,
+            __FUNCTION__, "", "streamDesc is nullptr");
+    }
     std::string preferredHistoryItem =
         GetTime() + "|Uid:" + std::to_string(IPCSkeleton::GetCallingUid()) +
         " Pid: " + std::to_string(IPCSkeleton::GetCallingPid()) +
@@ -1055,15 +1101,22 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     CHECK_AND_CALL_FUNC_RETURN_RET(!pipeManager_->IsModemCommunicationIdExist(sessionId), SUCCESS,
         HILOG_COMM_ERROR("[StartClient]Modem communication ring, directly return"));
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
-    CHECK_AND_CALL_FUNC_RETURN_RET(streamDesc != nullptr, ERR_NULL_POINTER,
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "Cannot find session for StartClient"),
         HILOG_COMM_ERROR("[StartClient]Cannot find session %{public}u", sessionId));
     CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
     pipeManager_->StartClient(sessionId);
-    CHECK_AND_CALL_FUNC_RETURN_RET(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM,
+    CHECK_AND_CALL_FUNC_RETURN_RET(!streamDesc->newDeviceDescs_.empty(),
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "newDeviceDescs_ is empty"),
         HILOG_COMM_ERROR("[StartClient]newDeviceDescs_ is empty"));
     // [Capturer NOTE 1.0] be careful device may be changed.
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
-    CHECK_AND_CALL_FUNC_RETURN_RET(deviceDesc, ERR_NULL_POINTER, HILOG_COMM_ERROR("deviceDesc is nullptr"));
+    CHECK_AND_CALL_FUNC_RETURN_RET(deviceDesc,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr"),
+        HILOG_COMM_ERROR("deviceDesc is nullptr"));
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
     // will reset a2dp device to none.
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForStartStream(static_cast<int32_t>(sessionId));
@@ -1073,7 +1126,10 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
             streamDesc->rendererInfo_.streamUsage, StreamState::STARTED);
         FetchDeviceForSessionUseDefault(sessionId, streamDesc);
         int32_t ret = FetchAndActivateOutputDevice(deviceDesc, streamDesc);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchAndActivateOutputDevice fail!");
+        if (ret != SUCCESS) {
+            return ReturnCoreServiceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ret, __FUNCTION__,
+                "FetchAndActivateOutputDevice failed");
+        }
         CheckAndSetCurrentOutputDevice(deviceDesc, streamDesc->sessionId_);
         audioVolumeManager_.SetVolumeForSwitchDevice(deviceDesc, true, streamDesc);
         if (pipeManager_->GetUpdateRouteSupport()) {
@@ -1092,10 +1148,16 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         // device force selection is related to the START status of streams,
         // As a result, the device selection result may change compared with that before the START status.
         deviceDesc = streamDesc->GetMainNewDeviceDesc();
-        CHECK_AND_RETURN_RET_LOG(deviceDesc, ERR_NULL_POINTER, "Capturer deviceDesc is nullptr");
+        CHECK_AND_RETURN_RET_LOG(deviceDesc,
+            ReturnCoreServiceFault(AudioFaultCode::CTRL_START_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+                "Capturer deviceDesc is nullptr"),
+            "Capturer deviceDesc is nullptr");
         int32_t inputRet = ActivateInputDevice(streamDesc);
         CHECK_AND_RETURN_RET_LOG(inputRet != REFETCH_DEVICE, SUCCESS, "Activate input device failed, refetch device");
-        CHECK_AND_RETURN_RET_LOG(inputRet == SUCCESS, inputRet, "Activate input device failed");
+        if (inputRet != SUCCESS) {
+            return ReturnCoreServiceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, inputRet, __FUNCTION__,
+                "Activate input device failed");
+        }
         CheckAndSetCurrentInputDevice(deviceDesc, GetRealUid(streamDesc));
         audioActiveDevice_.UpdateActiveDeviceRoute(deviceDesc->deviceType_, DeviceFlag::INPUT_DEVICES_FLAG,
             deviceDesc->deviceName_, deviceDesc->networkId_);
@@ -1227,7 +1289,10 @@ int32_t AudioCoreService::SetAudioScene(AudioScene audioScene, const int32_t uid
     AudioScene lastAudioScene = audioSceneManager_.GetLastAudioScene();
     bool isSameScene = audioSceneManager_.IsSameAudioScene();
     int32_t result = audioSceneManager_.SetAudioSceneAfter(audioScene, audioA2dpOffloadFlag_.GetA2dpOffloadFlag());
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED, "failed [%{public}d]", result);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "SetAudioSceneAfter failed"),
+        "failed [%{public}d]", result);
 
     bool isDealStreamsWhenRingDual = HandleRingToNonRingSceneChange(lastAudioScene, audioScene);
     FetchDeviceAndRoute("SetAudioScene", AudioStreamDeviceChangeReasonExt::ExtEnum::SET_AUDIO_SCENE);
@@ -1389,7 +1454,9 @@ int32_t AudioCoreService::SetSessionDefaultOutputDevice(
     const int32_t callerPid, const DeviceType &deviceType, bool skipForce)
 {
     vector<uint32_t> sessionIDList = pipeManager_->GetStreamIdsByPid(callerPid);
-    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetHasEarpiece(), ERR_NOT_SUPPORTED,
+    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetHasEarpiece(),
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "the device has no earpiece"),
         "the device has no earpiece");
     vector<shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
     streamCollector_.GetCurrentRendererChangeInfos(audioRendererChangeInfos);
@@ -1478,7 +1545,10 @@ uint32_t AudioCoreService::GetPaIndexByPortName(const std::string &portName)
 int32_t AudioCoreService::SetCallDeviceActive(InternalDeviceType deviceType, bool active, std::string address,
     const int32_t uid)
 {
-    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
+    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_DEVICE_NOT_SUPPORTED, __FUNCTION__,
+            "Invalid device"),
+        "Invalid device");
 
     int32_t ret = AudioSelectInterfaceService::GetInstance().SetDeviceActive(deviceType, active, address, uid);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetCallDeviceActive failed");
@@ -1624,10 +1694,16 @@ int32_t AudioCoreService::RegisterTracker(AudioMode &mode, AudioStreamChangeInfo
         audioMicrophoneDescriptor_.AddAudioCapturerMicrophoneDescriptor(
             streamChangeInfo.audioCapturerChangeInfo.sessionId, DEVICE_TYPE_NONE);
         if (apiVersion > 0 && apiVersion < API_11) {
-            CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is nullptr");
+            CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr,
+                ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+                    "pipeManager_ is nullptr"),
+                "pipeManager_ is nullptr");
             std::shared_ptr<AudioStreamDescriptor> streamDesc =
                 pipeManager_->GetStreamDescById(streamChangeInfo.audioCapturerChangeInfo.sessionId);
-            CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "streamDesc is nullptr");
+            CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+                ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+                    "streamDesc is nullptr"),
+                "streamDesc is nullptr");
             int32_t uid = GetRealUid(streamDesc);
             audioDeviceCommon_.UpdateDeviceInfo(streamChangeInfo.audioCapturerChangeInfo.inputDeviceInfo,
                 std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentInputDevice(uid)), false, false);
@@ -2001,7 +2077,10 @@ bool AudioCoreService::IsNoRunningStream(std::vector<std::shared_ptr<AudioStream
 
 int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "pipeManager_ is nullptr"),
+        "pipeManager_ is nullptr");
     std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs = pipeManager_->GetAllOutputStreamDescs();
     HILOG_COMM_INFO("[DeviceFetchStart] by %{public}s for %{public}zu output streams, in devices %{public}s",
         caller.c_str(), outputStreamDescs.size(), audioDeviceManager_.GetConnDevicesStr().c_str());
@@ -2085,7 +2164,10 @@ int32_t AudioCoreService::FetchInputDeviceAndRoute(std::string caller, const Aud
         std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc =
             audioRouterCenter_.FetchInputDevice(streamDesc->capturerInfo_.sourceType, GetRealUid(streamDesc),
                 streamDesc->sessionId_);
-        CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+        CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr,
+            ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "inputDeviceDesc is nullptr"),
+            "inputDeviceDesc is nullptr");
         pipeManager_->UpdateNewDeviceDesc(streamDesc, {inputDeviceDesc});
         AUDIO_INFO_LOG("[DeviceFetchInfo] device %{public}s for stream %{public}d with status %{public}u",
             streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->sessionId_, streamDesc->streamStatus_);
@@ -2193,15 +2275,20 @@ uint32_t AudioCoreService::GetStreamPropInfoSize(const std::string &adapterName,
 int32_t AudioCoreService::CaptureConcurrentCheck(uint32_t sessionId)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "streamDesc is null");
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+            "streamDesc is null"),
+        "streamDesc is null");
     if (streamDesc->audioMode_ != AUDIO_MODE_RECORD) {
-        return ERR_NOT_SUPPORTED;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "CaptureConcurrentCheck is only supported for capturer");
     }
 
     streamDesc->stateStartTimeStamp_ = ClockTime::GetCurNano();
     auto dfxResult = std::make_unique<struct ConcurrentCaptureDfxResult>();
     if (!WriteCapturerConcurrentMsg(streamDesc, dfxResult)) {
-        return ERR_INVALID_HANDLE;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "WriteCapturerConcurrentMsg failed");
     }
     LogCapturerConcurrentResult(dfxResult);
     WriteCapturerConcurrentEvent(dfxResult);
@@ -2218,9 +2305,13 @@ int32_t AudioCoreService::SetCapturerMuteHint(uint32_t sessionId, bool mute)
         [sessionId](const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) {
             return capturerInfo != nullptr && capturerInfo->sessionId == static_cast<int32_t>(sessionId);
         });
-    CHECK_AND_RETURN_RET_LOG(iter != currentCapturerInfos.end(), ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(iter != currentCapturerInfos.end(),
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "sessionId not found"),
         "sessionId %{public}u not found", sessionId);
-    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING, ERROR_ILLEGAL_STATE,
+    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR_ILLEGAL_STATE, __FUNCTION__,
+            "capturer is not running"),
         "sessionId %{public}u is not running", sessionId);
 
     audioEffectService_.SetAppConfiguredCapturerMuteHint(sessionId, mute);
@@ -2268,19 +2359,32 @@ int32_t AudioCoreService::SetRendererTarget(RenderTarget target, RenderTarget la
 int32_t AudioCoreService::StartInjection(uint32_t streamId)
 {
     bool isConnected = audioInjectorPolicy_.GetIsConnected();
-    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERR_NULL_POINTER, "Injector::pipeManager_ is null");
+    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERR_NULL_POINTER, __FUNCTION__,
+            "Injector pipeManager_ is null"),
+        "Injector::pipeManager_ is null");
     if (!isConnected && pipeManager_->IsCaptureVoipCall() == NO_VOIP) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "No connected injector and no voip capture");
     }
     int32_t ret = ERROR;
     ret = audioInjectorPolicy_.AddCaptureInjector();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::AddCaptureInjector failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "AddCaptureInjector failed"),
+        "Injector::AddCaptureInjector failed");
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(streamId);
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "Injector::get streamDesc failed");
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "Failed to get streamDesc for injection"),
+        "Injector::get streamDesc failed");
     streamDesc->rendererTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
     ret = FetchOutputDeviceAndRoute("OnForcedDeviceSelected",
         AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::move stream in failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "FetchOutputDeviceAndRoute failed for injection"),
+        "Injector::move stream in failed");
     audioInjectorPolicy_.AddStreamDescriptor(streamId, streamDesc);
     return SUCCESS;
 }
@@ -2365,7 +2469,9 @@ bool AudioCoreService::InVideoCommFastBlockList(const std::string& bundleName)
 int32_t AudioCoreService::SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object)
 {
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
-    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, ERR_CALLBACK_NOT_REGISTERED,
+    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED, __FUNCTION__,
+            "Query bundle name list callback is null"),
         "Query bundle name list callback is null");
     return SUCCESS;
 }
@@ -2664,14 +2770,20 @@ int32_t AudioCoreService::ReloadCapturerSessionForInputPipe(uint32_t sessionId, 
         pipeInfo = AudioPipeManager::GetPipeManager()->GetPipeinfoByNameAndFlag(adapterName,
             sessionWithInputPipeRouteFlag_[sessionId]);
     }
-    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, ERROR, "pipe is null");
+    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "pipe is null"),
+        "pipe is null");
 
     AUDIO_INFO_LOG("reload input pipe:%{public}s flag:%{public}u Id:%{public}u with opt:%{public}d",
         pipeInfo->name_.c_str(), pipeInfo->routeFlag_, sessionId, operation);
 
     uint32_t targetSessionId = sessionId;
     bool needReload = GetTargetSessionIdForInputPipe(pipeInfo, sessionId, targetSessionId, operation);
-    CHECK_AND_RETURN_RET_LOG(needReload, ERROR, "need not reload");
+    CHECK_AND_RETURN_RET_LOG(needReload,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "need not reload"),
+        "need not reload");
     return ReloadSourceForInputPipe(pipeInfo, targetSessionId);
 }
 
@@ -2801,7 +2913,8 @@ int32_t AudioCoreService::SetWakeUpAudioCapturer(InternalAudioCapturerOptions op
     AudioModuleInfo moduleInfo = {};
     if (!ConstructWakeupAudioModuleInfo(options.streamInfo, moduleInfo)) {
         AUDIO_ERR_LOG("failed to construct wakeup audio module info");
-        return ERROR;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERROR, __FUNCTION__,
+            "failed to construct wakeup audio module info");
     }
     audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
 
@@ -2927,7 +3040,9 @@ int32_t AudioCoreService::OnCapturerSessionAdded(uint64_t sessionID, SessionInfo
     AudioStreamInfo streamInfo)
 {
     AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " source: %{public}d", sessionID, sessionInfo.sourceType);
-    CHECK_AND_RETURN_RET_LOG(isPolicyConfigParsered_ && audioVolumeManager_.GetLoadFlag(), ERROR,
+    CHECK_AND_RETURN_RET_LOG(isPolicyConfigParsered_ && audioVolumeManager_.GetLoadFlag(),
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "policyConfig not loaded"),
         "policyConfig not loaded");
 
     if (capturerSessionIdisRemovedSet_.count(sessionID) > 0) {
@@ -2979,12 +3094,18 @@ int32_t AudioCoreService::ReloadCaptureSessionSoftLink()
 {
     hearingAidReloadFlag_ = false;
     const std::vector<std::shared_ptr<AudioPipeInfo>> pipes = pipeManager_->GetPipeList();
-    CHECK_AND_RETURN_RET_LOG(!pipes.empty(), ERR_INVALID_OPERATION, "pipes invalid");
+    CHECK_AND_RETURN_RET_LOG(!pipes.empty(),
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION, __FUNCTION__,
+            "pipes invalid"),
+        "pipes invalid");
     AudioStreamDescriptor targetStream = {};
     bool hasSession = false;
     hasSession = HandleNormalInputPipes(pipes, SESSION_ID_INVALID, targetStream, hasSession);
 
-    CHECK_AND_RETURN_RET_LOG(hasSession, SUCCESS, "no need to reload session");
+    CHECK_AND_RETURN_RET_LOG(hasSession,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, SUCCESS, __FUNCTION__,
+            "no need to reload session"),
+        "no need to reload session");
     AUDIO_INFO_LOG("start reload session: %{public}u", targetStream.sessionId_);
 
     SessionInfo targetSession = ConstructSessionByStream(targetStream);
@@ -3084,7 +3205,10 @@ int32_t AudioCoreService::ReloadCaptureSoftLink(std::shared_ptr<AudioPipeInfo> &
     const AudioModuleInfo &moduleInfo)
 {
     int32_t ret = ReloadSourceSoftLink(pipeInfo, moduleInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "reload softLink failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "reload softLink failed"),
+        "reload softLink failed");
     hearingAidReloadFlag_ = true;
     return SUCCESS;
 }
@@ -3104,7 +3228,8 @@ int32_t AudioCoreService::ReloadCaptureSession(uint32_t sessionId, SessionOperat
     std::shared_ptr<AudioStreamDescriptor> newStreamDesc = pipeManager_->GetStreamDescById(sessionId);
     if (newStreamDesc == nullptr || specialSourceTypeSet_.count(newStreamDesc->capturerInfo_.sourceType) != 0) {
         AUDIO_ERR_LOG("The session of %{public}u is special or no stream, no need reload.", sessionId);
-        return ERROR;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "The session is special or no stream, no need reload");
     }
 
     SessionInfo targetSession = ConstructSessionByStream(newStreamDesc);
@@ -3112,7 +3237,9 @@ int32_t AudioCoreService::ReloadCaptureSession(uint32_t sessionId, SessionOperat
     bool findRunningSessionRet = FindRunningNormalSession(targetSessionId, runningStreamDesc);
     CHECK_AND_RETURN_RET_LOG(!(runningStreamDesc.capturerInfo_.sourceType == SOURCE_TYPE_MIC &&
                                IsVirtualAudioRecognitionSession(sessionId)),
-                             ERROR, "skipping reload: va recognition stream detected");
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERROR, __FUNCTION__,
+            "skipping reload: va recognition stream detected"),
+        "skipping reload: va recognition stream detected");
 
     bool needReload = false;
     switch (operation) {
@@ -3137,7 +3264,10 @@ int32_t AudioCoreService::ReloadCaptureSession(uint32_t sessionId, SessionOperat
             break;
     }
 
-    CHECK_AND_RETURN_RET_LOG(needReload, ERROR, "no need to reload session");
+    CHECK_AND_RETURN_RET_LOG(needReload,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "no need to reload session"),
+        "no need to reload session");
     AUDIO_INFO_LOG("start reload session: %{public}u", targetSessionId);
     ReloadSourceForSession(targetSession, targetSessionId);
     SetOpenedNormalSourceSessionId(targetSessionId);
@@ -3374,12 +3504,15 @@ int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo session
     if (ret) {
         pipeInfoPtr = adapterInfo->GetPipeInfoByName(PIPE_PRIMARY_INPUT);
     }
-    CHECK_AND_RETURN_RET_LOG(pipeInfoPtr != nullptr, ERROR, "pipeInfoPtr is null");
+    if (pipeInfoPtr == nullptr) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "pipeInfoPtr is null");
+    }
 
     const auto &streamPropInfoList = pipeInfoPtr->streamPropInfos_;
     if (streamPropInfoList.empty()) {
-        AUDIO_ERR_LOG("supportedRate or supportedChannels is empty");
-        return ERROR;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "supportedRate or supportedChannels is empty");
     }
 
     // use first profile as default
@@ -3678,7 +3811,10 @@ int32_t AudioCoreService::ReloadNormalSource(SessionInfo &sessionInfo,
     PipeStreamPropInfo &targetInfo, SourceType targetSource, const int32_t uid)
 {
     std::shared_ptr<AudioPipeInfo> pipeInfo = pipeManager_->GetNormalSourceInfo(isEcFeatureEnable_);
-    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, ERROR, "Get normal source info failed");
+    if (pipeInfo == nullptr) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Get normal source info failed");
+    }
 
     AudioModuleInfo moduleInfo;
     // coreService
@@ -3717,10 +3853,15 @@ int32_t AudioCoreService::ReloadNormalSource(SessionInfo &sessionInfo,
 
 int32_t AudioCoreService::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> &pipeInfo, uint32_t targetSessionId)
 {
-    CHECK_AND_RETURN_RET_LOG((pipeInfo != nullptr && pipeInfo->streamDescMap_.count(targetSessionId) > 0), ERROR,
-        "pipe is null or can not find stream");
+    if (pipeInfo == nullptr || pipeInfo->streamDescMap_.count(targetSessionId) == 0) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "pipe is null or can not find stream");
+    }
     auto streamDesc = pipeInfo->streamDescMap_[targetSessionId];
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "streamDesc is null");
+    if (streamDesc == nullptr) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "streamDesc is null");
+    }
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
     pipeManager_->GetStreamPropInfo(streamDesc, streamPropInfo);
     PipeStreamPropInfo targetInfo = *streamPropInfo;
@@ -3779,7 +3920,10 @@ int32_t AudioCoreService::ReloadSourceSoftLink(std::shared_ptr<AudioPipeInfo> &p
     const AudioModuleInfo &moduleInfo)
 {
     int32_t ret = audioIOHandleMap_.ReloadPortAndUpdateIOHandle(pipeInfo, moduleInfo, true);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "reload softLink failed");
+    if (ret != SUCCESS) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "reload softLink failed");
+    }
     normalSourceOpened_ = SOURCE_TYPE_VOICE_CALL;
     AUDIO_INFO_LOG("reload hearingAid");
     return SUCCESS;
@@ -3921,14 +4065,15 @@ int32_t AudioCoreService::GetPipeInfoByDeviceTypeForEc(const std::string &role, 
     std::shared_ptr<PolicyAdapterInfo> info;
     bool ret = pipeManager_->GetAdapterInfoByType(static_cast<AudioAdapterType>(
         AudioPolicyUtils::portStrToEnum[portName]), info);
-    CHECK_AND_RETURN_RET_LOG(ret && info != nullptr, ERR_NOT_SUPPORTED,
-        "no adapter found for deviceType: %{public}d, portName: %{public}s", deviceType, portName.c_str());
+    if (!ret || info == nullptr) {
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "no adapter found for ec device");
+    }
     std::string pipeName = GetPipeNameByDeviceForEc(role, deviceType);
     pipeInfo = info->GetPipeInfoByName(pipeName);
     if (pipeInfo == nullptr) {
-        AUDIO_ERR_LOG("no pipe info found for pipeName: %{public}s, deviceType: %{public}d, portName: %{public}s",
-            pipeName.c_str(), deviceType, portName.c_str());
-        return ERROR;
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "no pipe info found for ec device");
     }
     AUDIO_INFO_LOG("pipe name: %{public}s, moduleName: %{public}s found for device: %{public}d",
         pipeInfo->name_.c_str(), pipeInfo->paProp_.moduleName_.c_str(), deviceType);

@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_device_common.h"
+#include "audio_fault_code.h"
 #include "parameter.h"
 #include "parameters.h"
 #include "audio_inner_call.h"
@@ -33,11 +34,21 @@
 #include "audio_bundle_manager.h"
 #include "audio_volume.h"
 #include "audio_router_select_strategy.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnDeviceCommonFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioDeviceCommon");
+}
+} // namespace
 
 static const int64_t WAIT_MODEM_CALL_SET_VOLUME_TIME_US = 120000; // 120ms
 static const int64_t OLD_DEVICE_UNAVALIABLE_MUTE_MS = 1000000; // 1s
@@ -342,8 +353,10 @@ int32_t AudioDeviceCommon::DeviceParamsCheck(DeviceRole targetRole,
     CheckAndWriteDeviceChangeExceptionEvent(targetSize == 1,
         AudioStreamDeviceChangeReason::OVERRODE, audioDeviceDescriptors[0]->deviceType_,
         audioDeviceDescriptors[0]->deviceRole_, ERR_INVALID_OPERATION, "device params check: size error");
-    CHECK_AND_RETURN_RET_LOG(targetSize == 1, ERR_INVALID_OPERATION,
-        "Device error: size[%{public}zu]", targetSize);
+    if (targetSize != 1) {
+        return ReturnDeviceCommonFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION,
+            __FUNCTION__, "device params size error: " + std::to_string(targetSize));
+    }
 
     bool isDeviceTypeCorrect = false;
     if (targetRole == DeviceRole::OUTPUT_DEVICE) {
@@ -357,9 +370,10 @@ int32_t AudioDeviceCommon::DeviceParamsCheck(DeviceRole targetRole,
     CheckAndWriteDeviceChangeExceptionEvent(audioDeviceDescriptors[0]->deviceRole_ == targetRole &&
         isDeviceTypeCorrect, AudioStreamDeviceChangeReason::OVERRODE, audioDeviceDescriptors[0]->deviceType_,
         audioDeviceDescriptors[0]->deviceRole_, ERR_INVALID_OPERATION, "device params check: role error");
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == targetRole && isDeviceTypeCorrect,
-        ERR_INVALID_OPERATION, "Device error: size[%{public}zu] deviceRole[%{public}d] isDeviceCorrect[%{public}d]",
-        targetSize, static_cast<int32_t>(audioDeviceDescriptors[0]->deviceRole_), isDeviceTypeCorrect);
+    if (audioDeviceDescriptors[0]->deviceRole_ != targetRole || !isDeviceTypeCorrect) {
+        return ReturnDeviceCommonFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_OPERATION,
+            __FUNCTION__, "device params role/type invalid");
+    }
     return SUCCESS;
 }
 
@@ -741,8 +755,10 @@ int32_t AudioDeviceCommon::MoveToLocalOutputDevice(std::vector<SinkInput> sinkIn
         AUDIO_INFO_LOG("move for session [%{public}d], portName %{public}s pipeType %{public}d",
             sinkInputIds[i].streamId, sinkName.c_str(), pipeType);
         int32_t ret = audioPolicyManager_.MoveSinkInputByIndexOrName(sinkInputIds[i].paStreamId, sinkId, sinkName);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
-            "move [%{public}d] to local failed", sinkInputIds[i].streamId);
+        if (ret != SUCCESS) {
+            return ReturnDeviceCommonFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "move to local failed, sessionId: " + std::to_string(sinkInputIds[i].streamId));
+        }
         audioRouteMap_.AddRouteMapInfo(sinkInputIds[i].uid, LOCAL_NETWORK_ID, sinkInputIds[i].pid);
     }
 

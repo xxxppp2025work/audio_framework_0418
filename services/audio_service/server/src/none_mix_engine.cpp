@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_common_converter.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_utils.h"
@@ -28,9 +29,29 @@
 #include "audio_volume.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_sink_latency_fetcher.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnNoneMixFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "NoneMixEngine");
+}
+
+template<typename T>
+inline T ReturnNoneMixDefaultFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault(faultCode, errCode, funcName, defaultValue, extraInfo, "NoneMixEngine");
+}
+} // namespace
+
 constexpr int32_t DELTA_TIME = 4000000; // 4ms
 constexpr int32_t PERIOD_NS = 20000000; // 20ms
 constexpr int32_t AUDIO_DEFAULT_LATENCY_US = 160000;
@@ -111,8 +132,14 @@ int32_t NoneMixEngine::Start()
     AUDIO_INFO_LOG("Enter in");
     int32_t ret = SUCCESS;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_HANDLE, "null sink.");
-    CHECK_AND_RETURN_RET_LOG(sink->IsInited(), ERR_NOT_STARTED, "sink Not Inited! Init the sink first.");
+    if (sink == nullptr) {
+        return ReturnNoneMixFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "render sink is null");
+    }
+    if (!sink->IsInited()) {
+        return ReturnNoneMixFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_NOT_STARTED, __FUNCTION__,
+            "render sink is not initialized");
+    }
     fwkSyncTime_ = static_cast<uint64_t>(ClockTime::GetCurNano());
     writeCount_ = 0;
     if (!playbackThread_) {
@@ -506,7 +533,8 @@ int32_t NoneMixEngine::InitSink(uint32_t channel, AudioSampleFormat format, uint
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ERR_INVALID_HANDLE;
+        return ReturnNoneMixFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "failed to get render sink");
     }
     IAudioSinkAttr attr = {};
     attr.adapterName = SINK_ADAPTER_NAME;
@@ -556,7 +584,10 @@ uint64_t NoneMixEngine::GetLatency() noexcept
     }
     uint32_t latency = 0;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET(sink != nullptr, 0);
+    if (sink == nullptr) {
+        return ReturnNoneMixDefaultFault<uint64_t>(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_INVALID_HANDLE,
+            __FUNCTION__, 0, "render sink is null");
+    }
     if (sink->GetLatency(latency) == 0) {
         latency_ = latency * AUDIO_US_PER_MS + AUDIO_FRAME_WORK_LATENCY_US;
     } else {
@@ -574,11 +605,16 @@ void NoneMixEngine::RegisterSinkLatencyFetcher(uint32_t renderId)
         latency = DEFAULT_SINK_LATENCY_MS; // preset default latency in ms from hdi provider
         std::shared_ptr<IAudioRenderSink> audioRendererSink =
             HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
-            "audioRendererSink is null, renderId %{public}u", renderId);
+        if (audioRendererSink == nullptr) {
+            return ReturnNoneMixFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_INVALID_OPERATION, __FUNCTION__,
+                "audioRendererSink is null, renderId " + std::to_string(renderId));
+        }
         int32_t ret = audioRendererSink->GetLatency(latency);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_LATENCY_DEFAULT_VALUE,
-            "GetLatency failed, renderId %{public}u ret %{public}d, use default", renderId, ret);
+        if (ret != SUCCESS) {
+            return ReturnNoneMixFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_LATENCY_DEFAULT_VALUE,
+                __FUNCTION__, "GetLatency failed, renderId " + std::to_string(renderId) + ", ret " +
+                std::to_string(ret));
+        }
         return SUCCESS;
     });
     auto fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);

@@ -18,9 +18,11 @@
 
 #include "audio_core_service.h"
 
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "audio_server_proxy.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -30,6 +32,14 @@ static constexpr int32_t RETRY_TIMES = 25;
 static constexpr uint32_t TIMEOUT_CORE_ENTRY_S = 20;
 static constexpr int64_t SERVICE_READY_TIMEOUT_MS = 5000; // 5s
 static constexpr int32_t SERVICE_READY_WAIT_LIMIT = 5;
+
+inline int32_t ReturnCoreEntryFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioCoreServiceEntry");
+}
 }
 
 static const char *SessionOperationToString(SessionOperation operation)
@@ -83,13 +93,18 @@ int32_t AudioCoreService::EventEntry::WaitForServiceReady()
     CHECK_AND_RETURN_RET(!serviceReady_.load(), SUCCESS);
     std::unique_lock<std::mutex> readyLock(serviceReadyMutex_);
     CHECK_AND_RETURN_RET_LOG(serviceReadyWaitCount_ < SERVICE_READY_WAIT_LIMIT,
-        ERR_RETRY_IN_CLIENT, "let client retry");
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_RETRY_IN_CLIENT, __FUNCTION__,
+            "Too many waiters, let client retry"),
+        "let client retry");
     serviceReadyWaitCount_++;
     bool isReady = serviceReadyCV_.wait_for(readyLock,
         std::chrono::milliseconds(SERVICE_READY_TIMEOUT_MS),
         [this]() { return serviceReady_.load(); });
     serviceReadyWaitCount_--;
-    CHECK_AND_RETURN_RET_LOG(isReady, ERR_OPERATION_FAILED, "timeout waiting for service connected");
+    CHECK_AND_RETURN_RET_LOG(isReady,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "timeout waiting for service connected"),
+        "timeout waiting for service connected");
     return SUCCESS;
 }
 
@@ -195,7 +210,10 @@ int32_t AudioCoreService::EventEntry::SetDefaultOutputDevice(const DeviceType de
 int32_t AudioCoreService::EventEntry::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     return coreService_->SetOffloadAllowedForUid(uid, allowed);
 }
 
@@ -357,7 +375,8 @@ int32_t AudioCoreService::EventEntry::FetchOutputDeviceAndRoute(std::string call
     const AudioStreamDeviceChangeReasonExt reason)
 {
     if (coreService_ == nullptr) {
-        return ERR_UNKNOWN;
+        return ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr");
     }
 
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
@@ -367,7 +386,9 @@ int32_t AudioCoreService::EventEntry::FetchOutputDeviceAndRoute(std::string call
 int32_t AudioCoreService::EventEntry::FetchInputDeviceAndRoute(std::string caller,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET(coreService_ != nullptr, ERR_UNKNOWN);
+    CHECK_AND_RETURN_RET(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_UNKNOWN, __FUNCTION__,
+            "coreService_ is nullptr"));
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     return coreService_->FetchInputDeviceAndRoute(caller, reason);
 }
@@ -631,17 +652,24 @@ uint32_t AudioCoreService::EventEntry::GetPaIndexByPortName(const std::string &p
 
 int32_t AudioCoreService::EventEntry::ReleaseOffloadPipe(AudioIOHandle id, uint32_t paIndex, OffloadType type)
 {
-    CHECK_AND_RETURN_RET_LOG(coreService_, ERR_INVALID_PARAM, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERR_INVALID_PARAM, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     AUDIO_INFO_LOG("After wait, isOffloadOpened_: %{public}d", coreService_->isOffloadOpened_[type].load());
     if (coreService_->isOffloadOpened_[type].load()) {
         coreService_->isOffloadInRelease_[type].store(false);
         AUDIO_INFO_LOG("offload restart");
-        return ERROR;
+        return ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "offload restart");
     }
     AUDIO_INFO_LOG("Close hdi port id: %{public}u, index %{public}u", id, paIndex);
     coreService_->audioPolicyManager_.CloseAudioPort(id, paIndex);
-    CHECK_AND_RETURN_RET_LOG(coreService_->pipeManager_, ERROR, "pipeManager_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_->pipeManager_,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "pipeManager_ is nullptr"),
+        "pipeManager_ is nullptr");
     coreService_->pipeManager_->RemoveAudioPipeInfo(id);
     coreService_->audioIOHandleMap_.DelIOHandleInfo(OFFLOAD_PRIMARY_SPEAKER);
     coreService_->isOffloadInRelease_[type].store(false);
@@ -652,14 +680,20 @@ int32_t AudioCoreService::EventEntry::SetRendererTarget(RenderTarget target, Ren
     uint32_t sessionId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "Injector::coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Injector::coreService_ is nullptr"),
+        "Injector::coreService_ is nullptr");
     return coreService_->SetRendererTarget(target, lastTarget, sessionId);
 }
 
 int32_t AudioCoreService::EventEntry::StartInjection(uint32_t sessionId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "Injector::coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Injector::coreService_ is nullptr"),
+        "Injector::coreService_ is nullptr");
     return coreService_->StartInjection(sessionId);
 }
 
@@ -688,26 +722,40 @@ int32_t AudioCoreService::EventEntry::A2dpOffloadGetRenderPosition(uint32_t &del
                                                                    uint32_t &timeStamp)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     return coreService_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
 }
 
 void AudioCoreService::EventEntry::OnCheckActiveMusicTime(const std::string &reason)
 {
+    if (coreService_ == nullptr) {
+        ReportServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr", "AudioCoreServiceEntry");
+        return;
+    }
     coreService_->OnCheckActiveMusicTime(reason);
 }
 
 int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t sessionId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     return coreService_->CaptureConcurrentCheck(sessionId);
 }
 
 int32_t AudioCoreService::EventEntry::SetCapturerMuteHint(uint32_t sessionId, bool mute)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr,
+        ReturnCoreEntryFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "coreService_ is nullptr"),
+        "coreService_ is nullptr");
     return coreService_->SetCapturerMuteHint(sessionId, mute);
 }
 
@@ -715,7 +763,11 @@ void AudioCoreService::EventEntry::HandleDeviceConfigChanged(const std::shared_p
     &selectedAudioDevice)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    CHECK_AND_RETURN_LOG(coreService_ != nullptr, "Injector::coreService_ is nullptr");
+    if (coreService_ == nullptr) {
+        ReportServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Injector::coreService_ is nullptr", "AudioCoreServiceEntry");
+        return;
+    }
     coreService_->HandleDeviceConfigChanged(selectedAudioDevice);
 }
 

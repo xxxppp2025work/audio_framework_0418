@@ -18,14 +18,26 @@
 #endif
 
 #include "audio_workgroup.h"
+#include "audio_fault_code.h"
 #include "rtg_interface.h"
 #include "audio_common_log.h"
 #include "audio_utils.h"
 #include "concurrent_task_client.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
 constexpr unsigned int MS_PER_SECOND = 1000;
+
+namespace {
+inline int32_t ReturnAudioWorkgroupFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioWorkgroup");
+}
+}
 
 AudioWorkgroup::AudioWorkgroup(int32_t id) : workgroupId(id)
 {
@@ -53,8 +65,8 @@ int32_t AudioWorkgroup::AddThread(int32_t tid)
     OHOS::ConcurrentTask::ConcurrentTaskClient::GetInstance().SetAudioDeadline(
         ConcurrentTask::AUDIO_DDL_ADD_THREAD, tid, workgroupId, reply);
     if (reply.paramA < 0) {
-        AUDIO_INFO_LOG("[WorkgroupInServer] AudioWorkgroup AddThread Failed\n");
-        return AUDIO_ERR;
+        return ReturnAudioWorkgroupFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, AUDIO_ERR, __FUNCTION__,
+            "AudioWorkgroup AddThread failed");
     }
     threads[tid] = true;
     return AUDIO_OK;
@@ -70,8 +82,8 @@ int32_t AudioWorkgroup::RemoveThread(int32_t tid)
     OHOS::ConcurrentTask::ConcurrentTaskClient::GetInstance().SetAudioDeadline(
         ConcurrentTask::AUDIO_DDL_REMOVE_THREAD, tid, workgroupId, reply);
     if (reply.paramA < 0) {
-        AUDIO_INFO_LOG("[WorkgroupInServer] AudioWorkgroup RemoveThread Failed\n");
-        return AUDIO_ERR;
+        return ReturnAudioWorkgroupFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, AUDIO_ERR, __FUNCTION__,
+            "AudioWorkgroup RemoveThread failed");
     }
     threads.erase(tid);
     return AUDIO_OK;
@@ -82,13 +94,13 @@ int32_t AudioWorkgroup::Start(uint64_t startTime, uint64_t deadlineTime)
     Trace trace("[WorkgroupInServer] Start workgroupId:" + std::to_string(workgroupId) +
         " startTime:" + std::to_string(startTime) + " deadlineTime:" + std::to_string(deadlineTime));
     if (deadlineTime <= startTime) {
-        AUDIO_ERR_LOG("[WorkgroupInServer] Invalid params When Start.");
-        return AUDIO_ERR;
+        return ReturnAudioWorkgroupFault(AudioFaultCode::CTRL_START_INVALID_PARAM, AUDIO_ERR, __FUNCTION__,
+            "Invalid params when start");
     }
     RME::SetFrameRateAndPrioType(workgroupId, MS_PER_SECOND/(deadlineTime - startTime), 0);
     if (RME::BeginFrameFreq(deadlineTime - startTime) != 0) {
-        AUDIO_ERR_LOG("[WorkgroupInServer] Audio Deadline BeginFrame failed");
-        return AUDIO_ERR;
+        return ReturnAudioWorkgroupFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, AUDIO_ERR, __FUNCTION__,
+            "Audio Deadline BeginFrame failed");
     }
     return AUDIO_OK;
 }
@@ -97,8 +109,8 @@ int32_t AudioWorkgroup::Stop()
 {
     Trace trace("[WorkgroupInServer] Stop workgroupId:" + std::to_string(workgroupId));
     if (RME::EndFrameFreq(0) != 0) {
-        AUDIO_ERR_LOG("[WorkgroupInServer] Audio Deadline EndFrame failed");
-        return AUDIO_ERR;
+        return ReturnAudioWorkgroupFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, AUDIO_ERR, __FUNCTION__,
+            "Audio Deadline EndFrame failed");
     }
     return AUDIO_OK;
 }

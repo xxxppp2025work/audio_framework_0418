@@ -17,11 +17,32 @@
 
 #include "audio_info.h"
 #include "audio_zone.h"
+#include "audio_fault_code.h"
 #include "audio_log.h"
 #include "audio_errors.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnAudioZoneFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioZone");
+}
+
+template<typename T>
+inline T ReturnAudioZoneFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo, "AudioZone");
+}
+}
+
 static int32_t GenerateZoneId()
 {
     static int32_t genId = 1;
@@ -233,7 +254,10 @@ const std::string AudioZone::GetName()
 const std::shared_ptr<AudioZoneDescriptor> AudioZone::GetDescriptorNoLock()
 {
     std::shared_ptr<AudioZoneDescriptor> descriptor = std::make_shared<AudioZoneDescriptor>();
-    CHECK_AND_RETURN_RET_LOG(descriptor != nullptr, nullptr, "descriptor is nullptr");
+    if (descriptor == nullptr) {
+        return ReturnAudioZoneFaultDefault<std::shared_ptr<AudioZoneDescriptor>>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL,
+            ERROR, __FUNCTION__, nullptr, "descriptor is nullptr");
+    }
 
     descriptor->zoneId_ = zoneId_;
     descriptor->name_ = name_;
@@ -299,7 +323,10 @@ int32_t AudioZone::AddDeviceDescriptor(const std::vector<std::shared_ptr<AudioDe
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     for (const auto &device : devices) {
-        CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
+        if (device == nullptr) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "device is nullptr");
+        }
         auto findDevice = [&device] (const std::pair<std::shared_ptr<AudioDeviceDescriptor>, bool> &item) {
             return device->IsSameDeviceDesc(*(item.first));
         };
@@ -326,7 +353,10 @@ int32_t AudioZone::RemoveDeviceDescriptor(const std::vector<std::shared_ptr<Audi
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     for (const auto &device : devices) {
-        CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
+        if (device == nullptr) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+                "device is nullptr");
+        }
         auto findDevice = [device] (const std::pair<std::shared_ptr<AudioDeviceDescriptor>, bool> &item) {
             return device->IsSameDeviceDesc(*(item.first));
         };
@@ -344,14 +374,18 @@ int32_t AudioZone::RemoveDeviceDescriptor(const std::vector<std::shared_ptr<Audi
 int32_t AudioZone::UpdateDeviceDescriptor(const std::shared_ptr<AudioDeviceDescriptor> device)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is nullptr");
+    if (device == nullptr) {
+        return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "device is nullptr");
+    }
     auto findDevice = [&device] (const std::pair<std::shared_ptr<AudioDeviceDescriptor>, bool> &item) {
         return device->IsSameDeviceDesc(*(item.first));
     };
     auto itDev = std::find_if(devices_.begin(), devices_.end(), findDevice);
-    CHECK_AND_RETURN_RET_LOG(itDev != devices_.end(), ERROR,
-        "update device %{public}d,%{public}d,%{public}s not exist for zone %{public}d",
-        device->deviceType_, device->deviceId_, device->deviceName_.c_str(), zoneId_);
+    if (itDev == devices_.end()) {
+        return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "update device not exist in zone");
+    }
 
     devices_.erase(itDev);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> connectDevices;
@@ -376,15 +410,19 @@ int32_t AudioZone::DisableDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor
 int32_t AudioZone::SetDeviceDescriptorState(const std::shared_ptr<AudioDeviceDescriptor> device, const bool enable)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is nullptr");
+    if (device == nullptr) {
+        return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "device is nullptr");
+    }
     auto findDevice = [device] (const std::pair<std::shared_ptr<AudioDeviceDescriptor>, bool> &item) {
         return device->IsSameDeviceDesc(*(item.first));
     };
 
     auto itDev = std::find_if(devices_.begin(), devices_.end(), findDevice);
-    CHECK_AND_RETURN_RET_LOG(itDev != devices_.end(), ERROR,
-        "device %{public}d,%{public}d,%{public}s not exist for zone %{public}d",
-        device->deviceType_, device->deviceId_, device->deviceName_.c_str(), zoneId_);
+    if (itDev == devices_.end()) {
+        return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "device not exist in zone");
+    }
 
     itDev->second = enable;
     AUDIO_INFO_LOG("%{public}s device %{public}d,%{public}d,%{public}s of zone %{public}d",
@@ -395,7 +433,10 @@ int32_t AudioZone::SetDeviceDescriptorState(const std::shared_ptr<AudioDeviceDes
 bool AudioZone::IsDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    CHECK_AND_RETURN_RET_LOG(device != nullptr, false, "device is nullptr");
+    if (device == nullptr) {
+        return ReturnAudioZoneFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            false, "device is nullptr");
+    }
     auto findDevice = [device] (const std::pair<std::shared_ptr<AudioDeviceDescriptor>, bool> &item) {
         return device->IsSameDeviceDesc(*(item.first));
     };
@@ -495,8 +536,10 @@ int32_t AudioZone::EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceTyp
             volumeProxyDeviceTypes_.insert(deviceType);
         } else {
             size_t count = volumeProxyDeviceTypes_.erase(deviceType);
-            CHECK_AND_RETURN_RET_LOG(count > 0, ERROR,
-                "zone %{public}d volume proxy device type %{public}d is not enabled", zoneId_, deviceType);
+            if (count == 0) {
+                return ReturnAudioZoneFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+                    "volume proxy device type is not enabled");
+            }
         }
     }
     AUDIO_INFO_LOG("device type %{public}d volume proxy is %{public}s by %{public}d",
@@ -510,8 +553,14 @@ int32_t AudioZone::SetSystemVolumeLevel(DeviceType deviceType, AudioVolumeType v
     std::shared_ptr<AudioZoneClientManager> mgr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_RETURN_RET_LOG(clientManager_ != nullptr, ERROR, "clientManager is nullptr");
-        CHECK_AND_RETURN_RET_LOG(volumeProxyDeviceTypes_.count(deviceType), ERROR, "volume proxy is not enable");
+        if (clientManager_ == nullptr) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+                "clientManager is nullptr");
+        }
+        if (!volumeProxyDeviceTypes_.count(deviceType)) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_VOLUME_SET_FAIL, ERROR, __FUNCTION__,
+                "volume proxy is not enable");
+        }
 
         mgr = clientManager_;
     }
@@ -524,8 +573,14 @@ int32_t AudioZone::GetSystemVolumeLevel(DeviceType deviceType, AudioVolumeType v
     std::shared_ptr<AudioZoneClientManager> mgr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_RETURN_RET_LOG(clientManager_ != nullptr, ERROR, "clientManager is nullptr");
-        CHECK_AND_RETURN_RET_LOG(volumeProxyDeviceTypes_.count(deviceType), ERROR, "volume proxy is not enable");
+        if (clientManager_ == nullptr) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+                "clientManager is nullptr");
+        }
+        if (!volumeProxyDeviceTypes_.count(deviceType)) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERROR, __FUNCTION__,
+                "volume proxy is not enable");
+        }
 
         mgr = clientManager_;
     }
@@ -537,8 +592,14 @@ int32_t AudioZone::GetSystemVolumeDegree(DeviceType deviceType, AudioVolumeType 
     std::shared_ptr<AudioZoneClientManager> mgr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_RETURN_RET_LOG(clientManager_ != nullptr, ERROR, "clientManager is nullptr");
-        CHECK_AND_RETURN_RET_LOG(volumeProxyDeviceTypes_.count(deviceType), ERROR, "volume proxy is not enable");
+        if (clientManager_ == nullptr) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+                "clientManager is nullptr");
+        }
+        if (!volumeProxyDeviceTypes_.count(deviceType)) {
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_VOLUME_GET_FAIL, ERROR, __FUNCTION__,
+                "volume proxy is not enable");
+        }
 
         mgr = clientManager_;
     }

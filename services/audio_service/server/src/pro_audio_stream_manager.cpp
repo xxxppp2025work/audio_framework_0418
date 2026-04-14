@@ -18,6 +18,7 @@
 
 #include <sstream>
 #include <atomic>
+#include "audio_fault_code.h"
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "direct_playback_engine.h"
@@ -28,6 +29,7 @@
 #include "audio_utils.h"
 #include "core_service_handler.h"
 #include "pro_audio_stream_manager.h"
+#include "server_fault_reporter.h"
 #ifdef SUPPORT_3DA
 #include "cabin_playback_engine.h"
 #endif
@@ -35,6 +37,26 @@
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
+
+namespace {
+inline int32_t ReturnProAudioFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "ProAudioStreamManager");
+}
+
+template<typename T>
+inline T ReturnProAudioFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "ProAudioStreamManager");
+}
+}
 
 ProAudioStreamManager::ProAudioStreamManager(ManagerType type)
     : managerType_(type)
@@ -69,12 +91,16 @@ int32_t ProAudioStreamManager::CreateRender(AudioProcessConfig processConfig, st
         sessionId = processConfig.originalSessionId;
     }
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig);
-    CHECK_AND_RETURN_RET_LOG(rendererStream != nullptr, ERR_DEVICE_INIT, "Failed to init rendererStream");
+    if (rendererStream == nullptr) {
+        return ReturnProAudioFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+            "Failed to init rendererStream");
+    }
     int32_t ret = CreatePlayBackEngine(rendererStream);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Create play back engine failed. ret:%{public}d", ret);
         rendererStream = nullptr;
-        return ret;
+        return ReturnProAudioFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ret, __FUNCTION__,
+            "Create play back engine failed");
     }
     rendererStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
@@ -160,7 +186,8 @@ int32_t ProAudioStreamManager::ReleaseRender(uint32_t streamIndex)
     }
     if (currentRender->Release() < 0) {
         AUDIO_WARNING_LOG("Release stream %{public}d failed", streamIndex);
-        return ERR_OPERATION_FAILED;
+        return ReturnProAudioFault(AudioFaultCode::PLAY_GENERAL_SYSTEM_ERROR, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Release stream failed:" + std::to_string(streamIndex));
     }
     AUDIO_INFO_LOG("rendererStreamMap_.size() : %{public}zu", rendererStreamMap_.size());
     if (rendererStreamMap_.size() == 0) {
@@ -190,8 +217,14 @@ int32_t ProAudioStreamManager::CreatePlayBackEngine(const std::shared_ptr<IRende
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioProcessConfig config = stream->GetAudioProcessConfig();
     bool result = PolicyHandler::GetInstance().GetProcessDeviceInfo(config, true, deviceInfo);
-    CHECK_AND_RETURN_RET_LOG(result, ERR_DEVICE_INIT, "GetProcessDeviceInfo failed.");
-    CHECK_AND_RETURN_RET_LOG(playbackEngine_ != nullptr, ERR_NOT_SUPPORTED, "engine not init!");
+    if (!result) {
+        return ReturnProAudioFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERR_DEVICE_INIT, __FUNCTION__,
+            "GetProcessDeviceInfo failed");
+    }
+    if (playbackEngine_ == nullptr) {
+        return ReturnProAudioFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "playbackEngine_ is nullptr");
+    }
     playbackEngine_->Init(deviceInfo, managerType_ == VOIP_PLAYBACK);
     ret = playbackEngine_->AddRenderer(stream);
     return ret;
@@ -238,7 +271,10 @@ int32_t ProAudioStreamManager::GetSessionIdAndRemove(uint32_t paIndex, uint32_t 
 
 uint64_t ProAudioStreamManager::GetLatency() noexcept
 {
-    CHECK_AND_RETURN_RET_LOG(playbackEngine_ != nullptr, 0, "engine not init!");
+    if (playbackEngine_ == nullptr) {
+        return ReturnProAudioFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_NOT_SUPPORTED,
+            __FUNCTION__, 0, "engine not init");
+    }
     return playbackEngine_->GetLatency();
 }
 

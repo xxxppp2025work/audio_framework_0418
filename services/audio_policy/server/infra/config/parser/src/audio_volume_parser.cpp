@@ -20,11 +20,25 @@
 #ifdef USE_CONFIG_POLICY
 #include "config_policy_utils.h"
 #endif
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "media_monitor_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+constexpr int32_t VOLUME_PARSER_SKIP_ITEM = ERR_NOT_SUPPORTED;
+
+inline int32_t ReturnVolumeParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioVolumeParser");
+}
+}
+
 AudioVolumeParser::AudioVolumeParser()
 {
     AUDIO_INFO_LOG("AudioVolumeParser ctor");
@@ -69,21 +83,24 @@ int32_t AudioVolumeParser::ParseVolumeConfig(const char *path, StreamVolumeInfoM
     int32_t ret = curNode->Config(path, nullptr, 0);
     if (ret != SUCCESS) {
         WriteVolumeConfigErrorEvent();
-        return ERROR;
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "parse volume config file failed");
     }
 
     if (!curNode->CompareName("audio_volume_config")) {
         AUDIO_ERR_LOG("Missing tag - audio_volume_config in : %s", path);
         WriteVolumeConfigErrorEvent();
         curNode = nullptr;
-        return ERROR;
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "missing audio_volume_config tag");
     }
     curNode->MoveToChildren();
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("empty volume config in : %s", path);
         WriteVolumeConfigErrorEvent();
         curNode = nullptr;
-        return ERROR;
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "empty volume config");
     }
 
     while (curNode->IsNodeValid()) {
@@ -104,8 +121,8 @@ int32_t AudioVolumeParser::UseVoiceAssistantFixedVolumeConfig(StreamVolumeInfoMa
 {
     if (streamVolumeInfoMap.find(STREAM_VOICE_ASSISTANT) == streamVolumeInfoMap.end() ||
         streamVolumeInfoMap[STREAM_VOICE_ASSISTANT] == nullptr) {
-        AUDIO_ERR_LOG("Failed to find the volume config of STREAM_VOICE_ASSISTANT!");
-        return ERROR;
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "missing STREAM_VOICE_ASSISTANT volume config");
     }
 
     // Allow to set voice assistant volume to 0.
@@ -163,7 +180,8 @@ int32_t AudioVolumeParser::LoadConfig(StreamVolumeInfoMap &streamVolumeInfoMap)
             Media::MediaMonitor::FAULT_EVENT);
         bean->Add("CATEGORY", Media::MediaMonitor::AUDIO_VOLUME_CONFIG);
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
-        return ERROR;
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "audio_volume_config.xml not found");
     }
 
     for (int32_t i = MAX_CFG_POLICY_DIRS_CNT - 1; i >= 0; i--) {
@@ -208,33 +226,47 @@ int32_t AudioVolumeParser::ParseStreamVolumeInfoAttr(std::shared_ptr<AudioXmlNod
 {
     AUDIO_DEBUG_LOG("AudioVolumeParser::ParseStreamVolumeInfoAttr");
     std::string pValueStr;
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("type", pValueStr) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid type parameter");
+    if (curNode->GetProp("type", pValueStr) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid type parameter");
+    }
 
     if (pValueStr == "VOICE_PC") {
         VolumeUtils::SetPCVolumeEnable(true);
         AUDIO_INFO_LOG("PC Volume is Enable");
         // only read PC volume flag
-        return ERR_NOT_SUPPORTED;
+        return VOLUME_PARSER_SKIP_ITEM;
     }
     streamVolInfo->streamType = audioStreamMap_[pValueStr];
 
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("minidx", pValueStr) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid minidx parameter");
-    CHECK_AND_RETURN_RET_LOG(StringConverter<int32_t>(pValueStr, streamVolInfo->minLevel), ERROR,
-        "convert streamVolInfo->minLevel fail!");
+    if (curNode->GetProp("minidx", pValueStr) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid minidx parameter");
+    }
+    if (!StringConverter<int32_t>(pValueStr, streamVolInfo->minLevel)) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "convert streamVolInfo->minLevel fail");
+    }
     AUDIO_DEBUG_LOG("minidx: %{public}d", streamVolInfo->minLevel);
 
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("maxidx", pValueStr) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid maxidx parameter");
-    CHECK_AND_RETURN_RET_LOG(StringConverter<int32_t>(pValueStr, streamVolInfo->maxLevel), ERROR,
-        "convert streamVolInfo->maxLevel fail!");
+    if (curNode->GetProp("maxidx", pValueStr) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid maxidx parameter");
+    }
+    if (!StringConverter<int32_t>(pValueStr, streamVolInfo->maxLevel)) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "convert streamVolInfo->maxLevel fail");
+    }
     AUDIO_DEBUG_LOG("maxidx: %{public}d", streamVolInfo->maxLevel);
 
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("defaultidx", pValueStr) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid defaultidx parameter");
-    CHECK_AND_RETURN_RET_LOG(StringConverter<int32_t>(pValueStr, streamVolInfo->defaultLevel), ERROR,
-        "convert streamVolInfo->defaultLevel fail!");
+    if (curNode->GetProp("defaultidx", pValueStr) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid defaultidx parameter");
+    }
+    if (!StringConverter<int32_t>(pValueStr, streamVolInfo->defaultLevel)) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            "convert streamVolInfo->defaultLevel fail");
+    }
     AUDIO_DEBUG_LOG("defaultidx: %{public}d", streamVolInfo->defaultLevel);
 
     return AUDIO_OK;
@@ -244,21 +276,27 @@ int32_t AudioVolumeParser::ParseVolumeFixInfo(std::shared_ptr<AudioXmlNode> curN
 {
     AUDIO_DEBUG_LOG("AudioVolumeParse::ParseVolumeFixInfo");
     std::string pValueStr;
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("type", pValueStr) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid type parameter");
+    if (curNode->GetProp("type", pValueStr) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid type parameter");
+    }
     std::string volumeFix;
-    CHECK_AND_RETURN_RET_LOG(curNode->GetProp("enable", volumeFix) == SUCCESS,
-        ERR_INVALID_PARAM, "invalid enable parameter");
+    if (curNode->GetProp("enable", volumeFix) != SUCCESS) {
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid enable parameter");
+    }
     if (pValueStr == "VOLUME_FIX_ENABLE" && volumeFix == "1") {
         VolumeUtils::SetVolumeFixEnable(true);
         AUDIO_INFO_LOG("VolumeFix is enable");
         // volumeFixEnable for volume 0 return 1, not mute
-        return ERR_NOT_SUPPORTED;
+        return VOLUME_PARSER_SKIP_ITEM;
     }
     if (pValueStr == "LEGACY_HIGH_VOLUME_LEVEL_TO_NOTIFY") {
         int32_t volumeLevel = -1;
-        CHECK_AND_RETURN_RET_LOG(StringConverter<int32_t>(volumeFix, volumeLevel), ERR_INVALID_PARAM,
-            "conver volumeLevel failed");
+        if (!StringConverter<int32_t>(volumeFix, volumeLevel)) {
+            return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM,
+                __FUNCTION__, "convert volumeLevel failed");
+        }
         VolumeUtils::SetLegacyVolumeNotificationLevel(volumeLevel);
         return AUDIO_OK;
     }

@@ -17,10 +17,22 @@
 #endif
 
 #include "audio_tone_parser.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnToneParserFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioToneParser");
+}
+}
+
 AudioToneParser::AudioToneParser()
 {
     AUDIO_INFO_LOG("AudioToneParser ctor");
@@ -71,19 +83,23 @@ int32_t AudioToneParser::LoadNewConfig(const std::string &configPath, ToneInfoMa
 {
     AUDIO_INFO_LOG("Enter");
     std::shared_ptr<AudioXmlNode> curNode = AudioXmlNode::Create();
-    CHECK_AND_RETURN_RET_LOG(curNode->Config(configPath.c_str(), nullptr, 0) == SUCCESS, ERROR,
-        "error: could not parse file %{public}s", configPath.c_str());
+    if (curNode->Config(configPath.c_str(), nullptr, 0) != SUCCESS) {
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "could not parse file:" + configPath);
+    }
 
     if (!curNode->CompareName("DTMF")) {
         AUDIO_ERR_LOG("Missing tag - DTMF: %{public}s", configPath.c_str());
         curNode = nullptr;
-        return ERROR;
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing tag - DTMF");
     }
     curNode->MoveToChildren();
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("Missing child - DTMF: %{public}s", configPath.c_str());
         curNode = nullptr;
-        return ERROR;
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing child - DTMF");
     }
 
     while (curNode->IsNodeValid()) {
@@ -139,19 +155,23 @@ int32_t AudioToneParser::LoadConfig(std::unordered_map<int32_t, std::shared_ptr<
     std::shared_ptr<AudioXmlNode> curNode = AudioXmlNode::Create();
     AUDIO_ERR_LOG("AudioToneParser::LoadConfig");
 
-    CHECK_AND_RETURN_RET_LOG(curNode->Config(AUDIO_TONE_CONFIG_FILE, nullptr, 0) == SUCCESS, ERROR,
-        "error: could not parse file %s", AUDIO_TONE_CONFIG_FILE);
+    if (curNode->Config(AUDIO_TONE_CONFIG_FILE, nullptr, 0) != SUCCESS) {
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "could not parse file:" + std::string(AUDIO_TONE_CONFIG_FILE));
+    }
 
     if (!curNode->CompareName("DTMF")) {
         AUDIO_ERR_LOG("Missing tag - DTMF: %s", AUDIO_TONE_CONFIG_FILE);
         curNode = nullptr;
-        return ERROR;
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing tag - DTMF");
     }
     curNode->MoveToChildren();
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("Missing child - DTMF: %s", AUDIO_TONE_CONFIG_FILE);
         curNode = nullptr;
-        return ERROR;
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            "Missing child - DTMF");
     }
     while (curNode->IsNodeValid()) {
         if (curNode->CompareName("Tones")) {

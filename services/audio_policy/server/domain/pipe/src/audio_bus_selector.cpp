@@ -16,9 +16,11 @@
 
 #include "audio_bus_selector.h"
 #include <numeric>
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_module_info.h"
 #include "audio_policy_utils.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_TAG
 #define LOG_TAG "AudioBusSelector"
@@ -31,6 +33,14 @@ namespace AudioStandard {
 
 namespace {
 constexpr std::string_view PRIMARY_DEFAULT_BUS = "bus0_media_out";
+
+inline int32_t ReturnBusSelectorFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioBusSelector");
+}
 }
 AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 {
@@ -43,8 +53,10 @@ int32_t AudioBusSelector::SetCustomAudioMix(const std::string &zoneName, const s
     std::lock_guard<std::mutex> lock(audioMixMutex_);
     AUDIO_INFO_LOG("Entered %{public}s, zoneName: %{public}s, audioMix size: %{public}zu", __func__, zoneName.c_str(),
                    audioMixes.size());
-    CHECK_AND_RETURN_RET_LOG(zoneName != "" && audioMixes.size() > 0, ERR_INVALID_PARAM,
-                             "zoneName is empty or audioMix is empty.");
+    if (zoneName.empty() || audioMixes.empty()) {
+        return ReturnBusSelectorFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "zoneName is empty or audioMix is empty");
+    }
     audioMixMap_[zoneName] = audioMixes;
     return SUCCESS;
 }

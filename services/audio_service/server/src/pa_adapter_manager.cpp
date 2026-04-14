@@ -20,6 +20,7 @@
 #include <sstream>
 #include <atomic>
 #include "audio_common_log.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_schedule.h"
 #include "pa_adapter_tools.h"
@@ -28,6 +29,7 @@
 #include "audio_utils.h"
 #include "policy_handler.h"
 #include "core_service_handler.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -74,6 +76,65 @@ static const std::unordered_map<AudioStreamType, std::string> STREAM_TYPE_ENUM_S
 #endif
 };
 
+namespace {
+inline void LogPaAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+}
+
+inline void ReportPaAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    LogPaAdapterFault(faultCode, errCode, funcName, extraInfo);
+    ReportServerFault(faultCode, errCode, funcName, extraInfo, "PaAdapterManager");
+}
+
+inline int32_t ReturnPaAdapterFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    LogPaAdapterFault(faultCode, errCode, funcName, extraInfo);
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "PaAdapterManager");
+}
+
+inline uint32_t GetCreateStreamFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_STREAM_FAIL : AudioFaultCode::PLAY_CREATE_STREAM_FAIL;
+}
+
+inline uint32_t GetCreateInvalidParamFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_INVALID_PARAM : AudioFaultCode::PLAY_CREATE_INVALID_PARAM;
+}
+
+inline uint32_t GetCreatePolicyFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_POLICY_FAIL : AudioFaultCode::PLAY_CREATE_POLICY_FAIL;
+}
+
+inline uint32_t GetCreateBufferFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_BUFFER_FAIL : AudioFaultCode::PLAY_CREATE_BUFFER_FAIL;
+}
+
+inline uint32_t GetCreateInstanceFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_INSTANCE_NULL : AudioFaultCode::PLAY_CREATE_INSTANCE_NULL;
+}
+
+inline uint32_t GetReleaseFaultCode(ManagerType type)
+{
+    return type == RECORDER ? AudioFaultCode::CAP_RELEASE_STREAM_FAIL : AudioFaultCode::PLAY_RELEASE_STREAM_FAIL;
+}
+
+inline uint32_t GetCreateChannelFaultCode(AudioMode mode)
+{
+    return mode == AUDIO_MODE_RECORD ? AudioFaultCode::CAP_CREATE_CHANNEL_INFO_INVALID
+                                     : AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID;
+}
+}
+
 static int32_t CheckReturnIfinvalid(bool expr, const int32_t retVal)
 {
     do {
@@ -100,7 +161,10 @@ int32_t PaAdapterManager::CreateRender(AudioProcessConfig processConfig, std::sh
 {
     AUDIO_DEBUG_LOG("Create renderer start");
     int32_t ret = InitPaContext();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to init pa context");
+    if (ret != SUCCESS) {
+        return ReturnPaAdapterFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "InitPaContext failed");
+    }
     uint32_t sessionId = 0;
     if (managerType_ == DUP_PLAYBACK || managerType_ == DUAL_PLAYBACK ||
         processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
@@ -113,10 +177,15 @@ int32_t PaAdapterManager::CreateRender(AudioProcessConfig processConfig, std::sh
     // PaAdapterManager is solely responsible for creating paStream objects
     // while the PaRendererStreamImpl has full authority over the subsequent management of the paStream
     pa_stream *paStream = InitPaStream(processConfig, sessionId, false);
-    CHECK_AND_RETURN_RET_LOG(paStream != nullptr, ERR_OPERATION_FAILED, "Failed to init render!");
+    if (paStream == nullptr) {
+        return ReturnPaAdapterFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "InitPaStream failed for renderer");
+    }
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig, paStream);
-    CHECK_AND_CALL_FUNC_RETURN_RET(rendererStream != nullptr, ERR_DEVICE_INIT,
-        HILOG_COMM_ERROR("[CreateRender]Failed to init pa stream!"));
+    if (rendererStream == nullptr) {
+        return ReturnPaAdapterFault(GetCreateInstanceFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "CreateRendererStream failed");
+    }
     rendererStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     rendererStreamMap_[sessionId] = rendererStream;
@@ -149,7 +218,8 @@ int32_t PaAdapterManager::ReleaseRender(uint32_t streamIndex)
 
     if (currentRender->Release() < 0) {
         AUDIO_WARNING_LOG("Release stream %{public}d failed", streamIndex);
-        return ERR_OPERATION_FAILED;
+        return ReturnPaAdapterFault(GetReleaseFaultCode(managerType_), ERR_OPERATION_FAILED, __FUNCTION__,
+            "Release renderer stream " + std::to_string(streamIndex) + " failed");
     }
 
     if (isHighResolutionExist_ == true && highResolutionIndex_ == streamIndex) {
@@ -227,9 +297,15 @@ int32_t PaAdapterManager::GetStreamCount() const noexcept
 int32_t PaAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std::shared_ptr<ICapturerStream> &stream)
 {
     AUDIO_DEBUG_LOG("Create capturer start");
-    CHECK_AND_RETURN_RET_LOG(managerType_ == RECORDER, ERROR, "Invalid managerType:%{public}d", managerType_);
+    if (managerType_ != RECORDER) {
+        return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_INVALID_PARAM, ERROR, __FUNCTION__,
+            "Invalid managerType:" + std::to_string(managerType_));
+    }
     int32_t ret = InitPaContext();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to init pa context");
+    if (ret != SUCCESS) {
+        return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "InitPaContext failed");
+    }
     uint32_t sessionId = 0;
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
         sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
@@ -240,10 +316,15 @@ int32_t PaAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std::
     // PaAdapterManager is solely responsible for creating paStream objects
     // while the PaCapturerStreamImpl has full authority over the subsequent management of the paStream
     pa_stream *paStream = InitPaStream(processConfig, sessionId, true);
-    CHECK_AND_RETURN_RET_LOG(paStream != nullptr, ERR_OPERATION_FAILED, "Failed to init capture");
+    if (paStream == nullptr) {
+        return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "InitPaStream failed for capturer");
+    }
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, paStream);
-    CHECK_AND_CALL_FUNC_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
-        HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream"));
+    if (capturerStream == nullptr) {
+        return ReturnPaAdapterFault(GetCreateInstanceFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "CreateCapturerStream failed");
+    }
     capturerStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     capturerStreamMap_[sessionId] = capturerStream;
@@ -267,7 +348,8 @@ int32_t PaAdapterManager::ReleaseCapturer(uint32_t streamIndex)
 
     if (currentCapturer != nullptr && currentCapturer->Release() < 0) {
         AUDIO_WARNING_LOG("Release stream %{public}d failed", streamIndex);
-        return ERR_OPERATION_FAILED;
+        return ReturnPaAdapterFault(GetReleaseFaultCode(managerType_), ERR_OPERATION_FAILED, __FUNCTION__,
+            "Release capturer stream " + std::to_string(streamIndex) + " failed");
     }
 
     if (capturerStreamMap_.size() == 0) {
@@ -315,7 +397,10 @@ int32_t PaAdapterManager::InitPaContext()
         return SUCCESS;
     }
     mainLoop_ = pa_threaded_mainloop_new();
-    CHECK_AND_RETURN_RET_LOG(mainLoop_ != nullptr, ERR_DEVICE_INIT, "Failed to init pa mainLoop");
+    if (mainLoop_ == nullptr) {
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "Failed to init pa mainLoop");
+    }
     api_ = pa_threaded_mainloop_get_api(mainLoop_);
     if (managerType_ == PLAYBACK) {
         pa_threaded_mainloop_set_name(mainLoop_, "OS_RendererML");
@@ -331,7 +416,8 @@ int32_t PaAdapterManager::InitPaContext()
     if (api_ == nullptr) {
         AUDIO_ERR_LOG("Get api from mainLoop failed");
         pa_threaded_mainloop_free(mainLoop_);
-        return ERR_DEVICE_INIT;
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "Get api from mainLoop failed");
     }
 
     std::stringstream ss;
@@ -343,17 +429,22 @@ int32_t PaAdapterManager::InitPaContext()
     if (context_ == nullptr) {
         AUDIO_ERR_LOG("New context failed");
         pa_threaded_mainloop_free(mainLoop_);
-        return ERR_DEVICE_INIT;
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "New context failed");
     }
 
     pa_context_set_state_callback(context_, PAContextStateCb, mainLoop_);
     if (pa_context_connect(context_, nullptr, PA_CONTEXT_NOFAIL, nullptr) < 0) {
         int error = pa_context_errno(context_);
         AUDIO_ERR_LOG("Context connect error: %{public}s", pa_strerror(error));
-        return ERR_DEVICE_INIT;
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "Context connect failed");
     }
     isContextConnected_ = true;
-    CHECK_AND_RETURN_RET_LOG(HandleMainLoopStart() == SUCCESS, ERR_DEVICE_INIT, "Failed to start pa mainLoop");
+    if (HandleMainLoopStart() != SUCCESS) {
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "Failed to start pa mainLoop");
+    }
 
     return SUCCESS;
 }
@@ -361,7 +452,8 @@ int32_t PaAdapterManager::InitPaContext()
 int32_t PaAdapterManager::HandleMainLoopStart()
 {
     if (pa_threaded_mainloop_start(mainLoop_) < 0) {
-        return ERR_DEVICE_INIT;
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+            "pa_threaded_mainloop_start failed");
     }
 
     PaLockGuard lock(mainLoop_);
@@ -379,7 +471,8 @@ int32_t PaAdapterManager::HandleMainLoopStart()
             AUDIO_ERR_LOG("Context bad state error: %{public}s", pa_strerror(error));
             lock.Unlock();
             ResetPaContext();
-            return ERR_DEVICE_INIT;
+            return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_DEVICE_INIT, __FUNCTION__,
+                "Context entered bad state");
         }
         pa_threaded_mainloop_wait(mainLoop_);
     }
@@ -394,8 +487,8 @@ int32_t PaAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConf
         if (processConfig.isWakeupCapturer) {
             int32_t ret = CoreServiceHandler::GetInstance().SetWakeUpAudioCapturerFromAudioServer(processConfig);
             if (ret < 0) {
-                AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-                return ERROR;
+                return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_POLICY_FAIL, ERROR, __FUNCTION__,
+                    "SetWakeUpAudioCapturerFromAudioServer failed");
             }
             deviceName = PRIMARY_WAKEUP;
         }
@@ -411,8 +504,13 @@ int32_t PaAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConf
             const char* monitorSourceSuffix = ".monitor";
             deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME) + std::string(monitorSourceSuffix);
         }
-        return PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
+        int32_t ret = PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
             processConfig.streamInfo, sessionId);
+        if (ret != SUCCESS) {
+            return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_POLICY_FAIL, ret, __FUNCTION__,
+                "NotifyCapturerAdded failed");
+        }
+        return SUCCESS;
     }
     return SUCCESS;
 }
@@ -427,19 +525,25 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
     std::lock_guard<std::mutex> lock(paElementsMutex_);
     PaLockGuard palock(mainLoop_);
     if (CheckReturnIfinvalid(mainLoop_ && context_, ERR_ILLEGAL_STATE) < 0) {
-        AUDIO_ERR_LOG("CheckReturnIfinvalid failed");
+        ReportPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_ILLEGAL_STATE, __FUNCTION__,
+            "mainLoop or context is invalid");
         return nullptr;
     }
 
     // Use struct to save spec size
     pa_sample_spec sampleSpec = ConvertToPAAudioParams(processConfig);
     pa_proplist *propList = pa_proplist_new();
-    CHECK_AND_RETURN_RET_LOG(propList != nullptr, nullptr, "pa_proplist_new failed");
+    if (propList == nullptr) {
+        ReportPaAdapterFault(GetCreateBufferFaultCode(managerType_), ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_proplist_new failed");
+        return nullptr;
+    }
     const std::string streamName = GetStreamName(processConfig.streamType);
     pa_channel_map map;
     if (SetPaProplist(propList, map, processConfig, streamName, sessionId) != 0) {
-        AUDIO_ERR_LOG("set pa proplist failed");
         pa_proplist_free(propList);
+        ReportPaAdapterFault(GetCreateInvalidParamFaultCode(managerType_), ERR_INVALID_PARAM, __FUNCTION__,
+            "SetPaProplist failed");
         return nullptr;
     }
 
@@ -449,6 +553,8 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
         int32_t error = pa_context_errno(context_);
         AUDIO_ERR_LOG("pa_stream_new_with_proplist failed, error: %{public}d", error);
         pa_proplist_free(propList);
+        ReportPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_OPERATION_FAILED, __FUNCTION__,
+            "pa_stream_new_with_proplist failed");
         return nullptr;
     }
 
@@ -461,6 +567,8 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
     if (errorCode != SUCCESS) {
         AUDIO_ERR_LOG("getdevicename err: %{public}d", errorCode);
         ReleasePaStream(paStream);
+        ReportPaAdapterFault(GetCreatePolicyFaultCode(managerType_), errorCode, __FUNCTION__,
+            "GetDeviceNameForConnect failed");
         return nullptr;
     }
 
@@ -470,6 +578,8 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
         AUDIO_ERR_LOG("ConnectStreamToPA failed!");
         ReleasePaStream(paStream);
         PolicyHandler::GetInstance().NotifyCapturerRemoved(sessionId);
+        ReportPaAdapterFault(GetCreateStreamFaultCode(managerType_), ret, __FUNCTION__,
+            "ConnectStreamToPA failed");
         return nullptr;
     }
     return paStream;
@@ -606,8 +716,10 @@ int32_t PaAdapterManager::SetPaProplist(pa_proplist *propList, pa_channel_map &m
     pa_channel_map_init(&map);
     map.channels = processConfig.streamInfo.channels;
     uint32_t channelsInLayout = ConvertChLayoutToPaChMap(processConfig.streamInfo.channelLayout, map);
-    CHECK_AND_RETURN_RET_LOG(channelsInLayout == processConfig.streamInfo.channels && channelsInLayout != 0,
-        ERR_INVALID_PARAM, "Invalid channel Layout!");
+    if (channelsInLayout != processConfig.streamInfo.channels || channelsInLayout == 0) {
+        return ReturnPaAdapterFault(GetCreateChannelFaultCode(processConfig.audioMode), ERR_INVALID_PARAM,
+            __FUNCTION__, "Invalid channel layout");
+    }
     return SUCCESS;
 }
 
@@ -617,9 +729,12 @@ std::shared_ptr<IRendererStream> PaAdapterManager::CreateRendererStream(AudioPro
     std::lock_guard<std::mutex> lock(paElementsMutex_);
     std::shared_ptr<PaRendererStreamImpl> rendererStream =
         std::make_shared<PaRendererStreamImpl>(paStream, processConfig, mainLoop_);
-    if (rendererStream->InitParams() != SUCCESS) {
+    int32_t ret = rendererStream->InitParams();
+    if (ret != SUCCESS) {
         int32_t error = pa_context_errno(context_);
         AUDIO_ERR_LOG("Create rendererStream Failed, error: %{public}d", error);
+        ReportPaAdapterFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "PaRendererStreamImpl::InitParams failed");
         return nullptr;
     }
     return rendererStream;
@@ -631,9 +746,12 @@ std::shared_ptr<ICapturerStream> PaAdapterManager::CreateCapturerStream(AudioPro
     std::lock_guard<std::mutex> lock(paElementsMutex_);
     std::shared_ptr<PaCapturerStreamImpl> capturerStream =
         std::make_shared<PaCapturerStreamImpl>(paStream, processConfig, mainLoop_);
-    if (capturerStream->InitParams() != SUCCESS) {
+    int32_t ret = capturerStream->InitParams();
+    if (ret != SUCCESS) {
         int32_t error = pa_context_errno(context_);
         AUDIO_ERR_LOG("Create capturerStream Failed, error: %{public}d", error);
+        ReportPaAdapterFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "PaCapturerStreamImpl::InitParams failed");
         return nullptr;
     }
     return capturerStream;
@@ -644,17 +762,24 @@ int32_t PaAdapterManager::ConnectStreamToPA(pa_stream *paStream, pa_sample_spec 
 {
     AUDIO_INFO_LOG("In");
     if (CheckReturnIfinvalid(mainLoop_ && context_ && paStream, ERROR) < 0) {
-        return ERR_ILLEGAL_STATE;
+        return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_ILLEGAL_STATE, __FUNCTION__,
+            "mainLoop/context/paStream is invalid");
     }
 
     PaLockGuard lock(mainLoop_);
     if (managerType_ == PLAYBACK || managerType_ == DUP_PLAYBACK || managerType_ == DUAL_PLAYBACK) {
         int32_t rendererRet = ConnectRendererStreamToPA(paStream, sampleSpec, adapterName, innerCapId);
-        CHECK_AND_RETURN_RET_LOG(rendererRet == SUCCESS, rendererRet, "ConnectRendererStreamToPA failed");
+        if (rendererRet != SUCCESS) {
+            return ReturnPaAdapterFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, rendererRet, __FUNCTION__,
+                "ConnectRendererStreamToPA failed");
+        }
     }
     if (managerType_ == RECORDER) {
         int32_t capturerRet = ConnectCapturerStreamToPA(paStream, sampleSpec, adapterName, source, deviceName);
-        CHECK_AND_RETURN_RET_LOG(capturerRet == SUCCESS, capturerRet, "ConnectCapturerStreamToPA failed");
+        if (capturerRet != SUCCESS) {
+            return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, capturerRet, __FUNCTION__,
+                "ConnectCapturerStreamToPA failed");
+        }
     }
     while (waitConnect_) {
         pa_stream_state_t state = pa_stream_get_state(paStream);
@@ -665,7 +790,8 @@ int32_t PaAdapterManager::ConnectStreamToPA(pa_stream *paStream, pa_sample_spec 
         if (!PA_STREAM_IS_GOOD(state)) {
             int32_t error = pa_context_errno(context_);
             AUDIO_ERR_LOG("connection to stream error: %{public}s, state: %{public}d", pa_strerror(error), state);
-            return ERR_INVALID_OPERATION;
+            return ReturnPaAdapterFault(GetCreateStreamFaultCode(managerType_), ERR_INVALID_OPERATION, __FUNCTION__,
+                "PaStream state is not good while connecting");
         }
         AudioXCollie audioXCollie("PaAdapterManager::ConnectStreamToPA", CONNECT_STREAM_TIMEOUT_IN_SEC,
             [this](void *) {
@@ -723,7 +849,8 @@ int32_t PaAdapterManager::ConnectRendererStreamToPA(
         int32_t error = pa_context_errno(context_);
         AUDIO_ERR_LOG("connection to stream error: %{public}d -- %{public}s,result:%{public}d", error,
             pa_strerror(error), result);
-        return ERR_INVALID_OPERATION;
+        return ReturnPaAdapterFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "pa_stream_connect_playback failed");
     }
     return SUCCESS;
 }
@@ -758,7 +885,8 @@ int32_t PaAdapterManager::ConnectCapturerStreamToPA(pa_stream *paStream, pa_samp
         int32_t error = pa_context_errno(context_);
         AUDIO_ERR_LOG("connection to stream error: %{public}d -- %{public}s,result:%{public}d", error,
             pa_strerror(error), result);
-        return ERR_INVALID_OPERATION;
+        return ReturnPaAdapterFault(AudioFaultCode::CAP_CREATE_STREAM_FAIL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "pa_stream_connect_record failed");
     }
     return SUCCESS;
 }

@@ -20,14 +20,26 @@
 
 #include "audio_arm_device_behavior.h"
 #include "audio_a2dp_device_behavior.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_hearing_aid_device_behavior.h"
 #include "audio_log.h"
 #include "audio_sco_device_behavior.h"
 #include "audio_sle_device_behavior.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnDeviceFactoryFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioDeviceFactory");
+}
+}
+
 std::shared_ptr<IDeviceBehaviorBase> AudioDeviceFactory::CreateDeviceBehavior(DeviceType deviceType)
 {
     switch (deviceType) {
@@ -50,10 +62,19 @@ std::shared_ptr<IDeviceBehaviorBase> AudioDeviceFactory::CreateDeviceBehavior(De
 int32_t AudioDeviceFactory::ActivateDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const AudioStreamDeviceChangeReasonExt reason)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "streamDesc is nullptr");
-    CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM, "newDeviceDescs_ is empty");
+    if (streamDesc == nullptr) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "streamDesc is nullptr");
+    }
+    if (streamDesc->newDeviceDescs_.empty()) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "newDeviceDescs_ is empty");
+    }
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    if (deviceDesc == nullptr) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_START_INVALID_PARAM, ERR_NULL_POINTER, __FUNCTION__,
+            "deviceDesc is nullptr");
+    }
     DeviceType deviceType = deviceDesc->deviceType_;
 
     std::lock_guard<std::mutex> lock(cacheMutex_);
@@ -75,7 +96,10 @@ int32_t AudioDeviceFactory::ActivateDevice(const std::shared_ptr<AudioStreamDesc
         HandleDeviceConflictLocked(deviceType);
     }
     auto result = deviceBehavior->ActivateDevice(streamDesc, reason);
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "ActivateDevice failed");
+    if (result != SUCCESS) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_START_EXECUTE_FAIL, result, __FUNCTION__,
+            "ActivateDevice failed");
+    }
 
     activatedDevices_[deviceDesc->deviceId_] = deviceDesc;
     return result;
@@ -99,7 +123,10 @@ int32_t AudioDeviceFactory::DeactivateDeviceLocked(DeviceType deviceType)
     }
 
     auto result = it->second->DeactivateDevice();
-    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "DeactivateDevice failed");
+    if (result != SUCCESS) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, result, __FUNCTION__,
+            "DeactivateDevice failed");
+    }
 
     for (auto devIt = activatedDevices_.begin(); devIt != activatedDevices_.end();) {
         if (devIt->second->deviceType_ == deviceType) {
@@ -119,7 +146,10 @@ int32_t AudioDeviceFactory::DeactivateDevice(DeviceType deviceType)
 
 int32_t AudioDeviceFactory::DeactivateDevice(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
 {
-    CHECK_AND_RETURN_RET_LOG(!deviceDescs.empty(), ERR_INVALID_PARAM, "deviceDescs is empty");
+    if (deviceDescs.empty()) {
+        return ReturnDeviceFactoryFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "deviceDescs is empty");
+    }
     std::lock_guard<std::mutex> lock(cacheMutex_);
     for (const auto &deviceDesc : deviceDescs) {
         auto it = deviceBehaviorCache_.find(deviceDesc->deviceType_);

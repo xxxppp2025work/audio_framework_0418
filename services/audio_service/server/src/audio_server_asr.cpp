@@ -21,6 +21,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "audio_fault_code.h"
+#include "server_fault_reporter.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_asr.h"
@@ -34,6 +36,25 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
+
+namespace {
+inline int32_t ReturnServerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioServerAsr");
+}
+
+inline int32_t ReturnServerStatusOrFault(int32_t status, uint32_t faultCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    if (status == 0) {
+        return status;
+    }
+    return ReturnServerFault(faultCode, status, funcName, extraInfo);
+}
+} // namespace
 
 static const std::map<std::string, AsrAecMode> AEC_MODE_MAP = {
     {"BYPASS", AsrAecMode::BYPASS},
@@ -161,7 +182,9 @@ std::vector<std::string> splitString(const std::string& str, const std::string& 
 
 int32_t AudioServer::SetAsrAecMode(int32_t asrAecMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_aec_mode";
@@ -179,29 +202,38 @@ int32_t AudioServer::SetAsrAecMode(int32_t asrAecMode)
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR AEC mode");
     }
     AudioServer::audioParameters[key] = value;
     AudioServer::audioParameters[keyAec] = valueAec;
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", parmKey, "", value);
     deviceManager->SetAudioParameter("primary", parmKey, "", valueAec);
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_aec_mode";
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     std::string asrAecModeSink = deviceManager->GetAudioParameter("primary", parmKey, key);
     auto it = AudioServer::audioParameters.find(key);
     if (it != AudioServer::audioParameters.end()) {
@@ -211,6 +243,10 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
         // if asr_aec_mode null and ASR_AEC null, return err.
         std::string keyAec = "ASR_AEC";
         auto itAec = AudioServer::audioParameters.find(keyAec);
+        CHECK_AND_RETURN_RET_LOG(itAec != AudioServer::audioParameters.end(),
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "ASR_AEC parameter missing"),
+            "ASR_AEC parameter missing");
         std::string asrAecSink = itAec->second;
         if (asrAecSink == "ASR_AEC=ON") {
             asrAecMode = static_cast<int>(AsrAecMode::STANDARD);
@@ -218,9 +254,10 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
             asrAecMode = static_cast<int>(AsrAecMode::BYPASS);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ERR_INVALID_PARAM;
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid ASR_AEC value");
         }
-        return 0;
+        return SUCCESS;
     }
 
     std::vector<std::string> resMode = splitString(asrAecModeSink, "=");
@@ -233,18 +270,22 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
             asrAecMode = static_cast<int>(itAecMode->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ERR_INVALID_PARAM;
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid ASR AEC mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR AEC mode format");
     }
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::SetAsrNoiseSuppressionMode(int32_t asrNoiseSuppressionMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_ns_mode";
@@ -255,34 +296,44 @@ int32_t AudioServer::SetAsrNoiseSuppressionMode(int32_t asrNoiseSuppressionMode)
         value = key + "=" + it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR noise suppression mode");
     }
     AudioServer::audioParameters[key] = value;
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", parmKey, "", value);
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::GetAsrNoiseSuppressionMode(int32_t &asrNoiseSuppressionMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_ns_mode";
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     std::string asrNoiseSuppressionModeSink = deviceManager->GetAudioParameter("primary", parmKey, key);
     auto it = AudioServer::audioParameters.find(key);
     if (it != AudioServer::audioParameters.end()) {
         asrNoiseSuppressionModeSink = it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "ASR noise suppression mode missing");
     }
 
     std::vector<std::string> resMode = splitString(asrNoiseSuppressionModeSink, "=");
@@ -295,18 +346,22 @@ int32_t AudioServer::GetAsrNoiseSuppressionMode(int32_t &asrNoiseSuppressionMode
             asrNoiseSuppressionMode = static_cast<int>(itNsMode->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ERR_INVALID_PARAM;
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid ASR noise suppression mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR noise suppression mode format");
     }
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::SetAsrWhisperDetectionMode(int32_t asrWhisperDetectionMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_wd_mode";
@@ -317,34 +372,44 @@ int32_t AudioServer::SetAsrWhisperDetectionMode(int32_t asrWhisperDetectionMode)
         value = key + "=" + it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR whisper detection mode");
     }
     AudioServer::audioParameters[key] = value;
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", parmKey, "", value);
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::GetAsrWhisperDetectionMode(int32_t &asrWhisperDetectionMode)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_wd_mode";
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     std::string asrWhisperDetectionModeSink = deviceManager->GetAudioParameter("primary", parmKey, key);
     auto it = AudioServer::audioParameters.find(key);
     if (it != AudioServer::audioParameters.end()) {
         asrWhisperDetectionModeSink = it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "ASR whisper detection mode missing");
     }
 
     std::vector<std::string> resMode = splitString(asrWhisperDetectionModeSink, "=");
@@ -357,13 +422,15 @@ int32_t AudioServer::GetAsrWhisperDetectionMode(int32_t &asrWhisperDetectionMode
             asrWhisperDetectionMode = static_cast<int>(itWhisper->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ERR_INVALID_PARAM;
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+                "Invalid ASR whisper detection mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR whisper detection mode format");
     }
-    return 0;
+    return SUCCESS;
 }
 // LCOV_EXCL_STOP
 
@@ -373,7 +440,10 @@ int32_t AudioServer::SetAsrVoiceSuppressionControlMode(
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     std::vector<std::string> modes = VOICE_CALL_ASSISTANT_SUPPRESSION.at(asrVoiceControlMode);
     std::set<std::string> needSuppression = VOICE_CALL_ASSISTANT_NEED_SUPPRESSION.at(asrVoiceControlMode);
     for (size_t i = 0; i < modes.size(); i++) {
@@ -388,12 +458,14 @@ int32_t AudioServer::SetAsrVoiceSuppressionControlMode(
         deviceManager->SetAudioParameter("primary", paramKey, "", modes[i] + "=" + std::to_string(modifyVolume));
     }
 
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::SetAsrVoiceControlMode(int32_t asrVoiceControlMode, bool on)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "avcm";
@@ -405,18 +477,22 @@ int32_t AudioServer::SetAsrVoiceControlMode(int32_t asrVoiceControlMode, bool on
     auto res = RES_MAP_VERSE.find(on);
     if (itVerse == VC_MODE_MAP_VERSE.end() && itCallAssistant == VOICE_CALL_ASSISTANT_SUPPRESSION.end()) {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR voice control mode");
     }
 
     AudioParamKey paramKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     if (itVerse != VC_MODE_MAP_VERSE.end()) {
         value = itVerse->second + "=" + res->second;
         AudioServer::audioParameters[key] = value;
         deviceManager->SetAudioParameter("primary", paramKey, "", value);
-        return 0;
+        return SUCCESS;
     }
     DeviceType deviceType = PolicyHandler::GetInstance().GetActiveOutPutDevice();
     Volume vol = {false, 0.0f, 0};
@@ -426,15 +502,19 @@ int32_t AudioServer::SetAsrVoiceControlMode(int32_t asrVoiceControlMode, bool on
     int32_t modifyVolume = std::floor(systemVol * VOICE_CALL_MAX_VOLUME);
     modifyVolume = modifyVolume < VOICE_CALL_MIN_VOLUME ? VOICE_CALL_MIN_VOLUME : modifyVolume;
     if ((itCallAssistant != VOICE_CALL_ASSISTANT_SUPPRESSION.end()) && (res != RES_MAP_VERSE.end())) {
-        return SetAsrVoiceSuppressionControlMode(paramKey, asrVoiceControlModeTmp, on, modifyVolume);
+        return ReturnServerStatusOrFault(
+            SetAsrVoiceSuppressionControlMode(paramKey, asrVoiceControlModeTmp, on, modifyVolume),
+            AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, __FUNCTION__, "Failed to set ASR voice control mode");
     }
 
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AudioServer::SetAsrVoiceMuteMode(int32_t asrVoiceMuteMode, bool on)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "avmm";
@@ -446,13 +526,17 @@ int32_t AudioServer::SetAsrVoiceMuteMode(int32_t asrVoiceMuteMode, bool on)
         value = it->second + "=" + res->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ERR_INVALID_PARAM;
+        return ReturnServerFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid ASR voice mute mode");
     }
     AudioServer::audioParameters[key] = value;
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     deviceManager->SetAudioParameter("primary", parmKey, "", value);
     return SUCCESS;
 }
@@ -460,14 +544,19 @@ int32_t AudioServer::SetAsrVoiceMuteMode(int32_t asrVoiceMuteMode, bool on)
 int32_t AudioServer::IsWhispering(int32_t &whisperRes)
 {
     whisperRes = 0;
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_SYSTEM_PERMISSION_DENIED,
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED, __FUNCTION__,
+            "No system permission"),
         "Check playback permission failed, no system permission");
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     std::string key = "asr_is_whisper";
     AudioParamKey parmKey = AudioParamKey::NONE;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr,
+        ReturnServerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "Local device manager is nullptr"),
+        "local device manager is nullptr");
     std::string isWhisperSink = deviceManager->GetAudioParameter("primary", parmKey, key);
     if (isWhisperSink == "TRUE") {
         whisperRes = 1;

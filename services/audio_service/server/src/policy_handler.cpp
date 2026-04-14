@@ -21,16 +21,35 @@
 #include <iomanip>
 #include <thread>
 
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_utils.h"
 #include "audio_mute_factor_manager.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
 namespace {
+inline int32_t ReturnPolicyHandlerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "PolicyHandler");
+}
+
+template<typename T>
+inline T ReturnPolicyHandlerFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "PolicyHandler");
+}
 }
 
 PolicyHandler& PolicyHandler::GetInstance()
@@ -89,7 +108,10 @@ void PolicyHandler::Dump(std::string &dumpString)
 
 bool PolicyHandler::ConfigPolicyProvider(const sptr<IPolicyProviderIpc> policyProvider)
 {
-    CHECK_AND_RETURN_RET_LOG(policyProvider != nullptr, false, "ConfigPolicyProvider failed with null provider.");
+    if (policyProvider == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+            false, "ConfigPolicyProvider failed with null provider");
+    }
     if (iPolicyProvider_ == nullptr) {
         iPolicyProvider_ = policyProvider;
     } else {
@@ -105,29 +127,48 @@ bool PolicyHandler::GetProcessDeviceInfo(const AudioProcessConfig &config, bool 
     AudioDeviceDescriptor &deviceInfo)
 {
     // send the config to AudioPolicyServer and get the device info.
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, false, "GetProcessDeviceInfo failed with null provider!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "GetProcessDeviceInfo failed with null provider");
+    }
     int32_t ret = iPolicyProvider_->GetProcessDeviceInfo(config, lockFlag, deviceInfo);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetProcessDeviceInfo failed:%{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            false, "GetProcessDeviceInfo failed");
+    }
     return true;
 }
 
 bool PolicyHandler::GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, false, "GetRemoteDeviceName failed with null provider!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "GetRemoteDeviceName failed with null provider");
+    }
     int32_t ret = iPolicyProvider_->GetRemoteDeviceName(deviceId, deviceName);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetRemoteDeviceName failed:%{public}d", ret);
+    if (ret != SUCCESS) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
+            false, "GetRemoteDeviceName failed");
+    }
     return true;
 }
 
 bool PolicyHandler::InitVolumeMap()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, false, "InitVolumeMap failed with null provider!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "InitVolumeMap failed with null provider");
+    }
     iPolicyProvider_->InitSharedVolume(policyVolumeMap_);
-    CHECK_AND_RETURN_RET_LOG((policyVolumeMap_ != nullptr && policyVolumeMap_->GetBase() != nullptr), false,
-        "InitSharedVolume failed.");
+    if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+            false, "InitSharedVolume failed");
+    }
     size_t mapSize = IPolicyProvider::GetVolumeVectorSize() * sizeof(Volume) + sizeof(bool) + sizeof(bool);
-    CHECK_AND_RETURN_RET_LOG(policyVolumeMap_->GetSize() == mapSize, false,
-        "InitSharedVolume get error size:%{public}zu, target:%{public}zu", policyVolumeMap_->GetSize(), mapSize);
+    if (policyVolumeMap_->GetSize() != mapSize) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            false, "InitSharedVolume size mismatch");
+    }
     volumeVector_ = reinterpret_cast<Volume *>(policyVolumeMap_->GetBase());
     sharedAbsVolumeScene_ = reinterpret_cast<bool *>(policyVolumeMap_->GetBase()) +
         IPolicyProvider::GetVolumeVectorSize() * sizeof(Volume);
@@ -139,8 +180,10 @@ bool PolicyHandler::InitVolumeMap()
 
 bool PolicyHandler::GetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume &vol)
 {
-    CHECK_AND_RETURN_RET_LOG((iPolicyProvider_ != nullptr && volumeVector_ != nullptr), false,
-        "GetSharedVolume failed not configed");
+    if (iPolicyProvider_ == nullptr || volumeVector_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "GetSharedVolume failed not configed");
+    }
     size_t index = 0;
     if (!IPolicyProvider::GetVolumeIndex(streamType, GetVolumeGroupForDevice(deviceType), index) ||
         index >= IPolicyProvider::GetVolumeVectorSize()) {
@@ -167,35 +210,48 @@ DeviceType PolicyHandler::GetActiveOutPutDevice()
 int32_t PolicyHandler::NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
     uint32_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
 }
 
 int32_t PolicyHandler::NotifyWakeUpCapturerRemoved()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->NotifyWakeUpCapturerRemoved();
 }
 
 bool PolicyHandler::IsAbsVolumeSupported()
 {
-    CHECK_AND_RETURN_RET_LOG((iPolicyProvider_ != nullptr && sharedAbsVolumeScene_ != nullptr), false,
-        "abs volume scene failed not configed");
+    if (iPolicyProvider_ == nullptr || sharedAbsVolumeScene_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "abs volume scene failed not configed");
+    }
 
     return *sharedAbsVolumeScene_;
 }
 
 bool PolicyHandler::IsSleAbsVolumeSupported()
 {
-    CHECK_AND_RETURN_RET_LOG((iPolicyProvider_ != nullptr && sharedSleAbsVolumeScene_ != nullptr), false,
-        "sle abs volume scene failed not configed");
+    if (iPolicyProvider_ == nullptr || sharedSleAbsVolumeScene_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "sle abs volume scene failed not configed");
+    }
 
     return *sharedSleAbsVolumeScene_;
 }
 
 int32_t PolicyHandler::NearlinkGetRenderPosition(uint32_t &delayValue)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->NearlinkGetRenderPosition(delayValue);
 }
 
@@ -211,13 +267,19 @@ void PolicyHandler::SetHighResolutionExist(bool isHighResExist)
 
 int32_t PolicyHandler::GetAndSaveClientType(uint32_t uid, const std::string &bundleName)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->GetAndSaveClientType(uid, bundleName);
 }
 
 int32_t PolicyHandler::GetMaxRendererInstances()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     int32_t ret = ERROR;
     iPolicyProvider_->GetMaxRendererInstances(ret);
     return ret;
@@ -225,7 +287,10 @@ int32_t PolicyHandler::GetMaxRendererInstances()
 
 bool PolicyHandler::IsSupportInnerCaptureOffload()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE, ERROR,
+            __FUNCTION__, false, "iPolicyProvider_ is nullptr");
+    }
     bool ret = false;
     iPolicyProvider_->IsSupportInnerCaptureOffload(ret);
     return ret;
@@ -233,39 +298,57 @@ bool PolicyHandler::IsSupportInnerCaptureOffload()
 
 int32_t PolicyHandler::NotifyCapturerRemoved(uint64_t sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->NotifyCapturerRemoved(sessionId);
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
 int32_t PolicyHandler::LoadModernInnerCapSink(int32_t innerCapId)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->LoadModernInnerCapSink(innerCapId);
 }
 
 int32_t PolicyHandler::UnloadModernInnerCapSink(int32_t innerCapId)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->UnloadModernInnerCapSink(innerCapId);
 }
 
 int32_t PolicyHandler::LoadModernOffloadCapSource()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->LoadModernOffloadCapSource();
 }
 
 int32_t PolicyHandler::UnloadModernOffloadCapSource()
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->UnloadModernOffloadCapSource();
 }
 #endif
 
 int32_t PolicyHandler::ClearAudioFocusBySessionID(const int32_t &sessionID)
 {
-    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    if (iPolicyProvider_ == nullptr) {
+        return ReturnPolicyHandlerFault(AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE, ERROR, __FUNCTION__,
+            "iPolicyProvider_ is nullptr");
+    }
     return iPolicyProvider_->ClearAudioFocusBySessionID(sessionID);
 }
 } // namespace AudioStandard

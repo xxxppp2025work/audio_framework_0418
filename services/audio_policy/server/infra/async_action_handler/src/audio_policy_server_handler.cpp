@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_policy_server_handler.h"
+#include "audio_fault_code.h"
 #include "audio_policy_service.h"
 #include "audio_core_service.h"
 #include "istandard_audio_routing_manager_listener.h"
@@ -26,12 +27,31 @@
 #include "audio_bundle_manager.h"
 #include "audio_active_device.h"
 #include "audio_zone_service.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
 constexpr int32_t RSS_UID = 1096;
+
+namespace {
+inline int32_t ReturnPolicyServerHandlerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioPolicyServerHandler");
+}
+
+inline bool ReturnPolicyServerHandlerFaultBool(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioPolicyServerHandler");
+}
+}
 
 static std::string GeneratePidsStrForPrinting(
     const std::unordered_map<int32_t, std::shared_ptr<AudioPolicyClientHolder>> &unorderedMap)
@@ -101,7 +121,8 @@ int32_t AudioPolicyServerHandler::RemoveExternInterruptCbsMap(int32_t clientId)
     std::lock_guard<std::mutex> lock(handleMapMutex_);
     if (amInterruptCbsMap_.erase(clientId) == 0) {
         AUDIO_ERR_LOG("RemoveExternInterruptCbsMap client %{public}d not present", clientId);
-        return ERR_INVALID_OPERATION;
+        return ReturnPolicyServerHandlerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERR_INVALID_OPERATION,
+            __FUNCTION__, "extern interrupt callback not present");
     }
     return SUCCESS;
 }
@@ -150,7 +171,8 @@ int32_t AudioPolicyServerHandler::RemoveDistributedRoutingRoleChangeCbsMap(int32
     std::lock_guard<std::mutex> lock(handleMapMutex_);
     if (distributedRoutingRoleChangeCbsMap_.erase(clientId) == 0) {
         AUDIO_ERR_LOG("RemoveDistributedRoutingRoleChangeCbsMap clientPid %{public}d not present", clientId);
-        return ERR_INVALID_OPERATION;
+        return ReturnPolicyServerHandlerFault(AudioFaultCode::CTRL_CALLBACK_NOT_FOUND, ERR_INVALID_OPERATION,
+            __FUNCTION__, "distributed routing role callback not present");
     }
 
     AUDIO_DEBUG_LOG("UnsetDistributedRoutingRoleCallback: distributedRoutingRoleChangeCbsMap_ size: %{public}zu",
@@ -933,7 +955,10 @@ void AudioPolicyServerHandler::SetAudioClientInfoMgrCallback(sptr<IStandardAudio
 bool AudioPolicyServerHandler::IsForceGetDevByVolumeType(int32_t uid)
 {
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
-    CHECK_AND_RETURN_RET_LOG(audioClientInfoMgrCallback_ != nullptr, false, "callback is nullptr");
+    if (audioClientInfoMgrCallback_ == nullptr) {
+        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NO_INIT,
+            __FUNCTION__, "audioClientInfoMgrCallback_ is nullptr");
+    }
     bool ret = false;
     audioClientInfoMgrCallback_->OnQueryIsForceGetDevByVolumeType(bundleName, ret);
     return ret;
@@ -942,7 +967,10 @@ bool AudioPolicyServerHandler::IsForceGetDevByVolumeType(int32_t uid)
 bool AudioPolicyServerHandler::IsForceGetZoneDevice(int32_t uid)
 {
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
-    CHECK_AND_RETURN_RET_LOG(audioClientInfoMgrCallback_ != nullptr, false, "callback is nullptr");
+    if (audioClientInfoMgrCallback_ == nullptr) {
+        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE, ERR_NO_INIT,
+            __FUNCTION__, "audioClientInfoMgrCallback_ is nullptr");
+    }
     bool ret = false;
     audioClientInfoMgrCallback_->OnQueryIsForceGetZoneDevice(bundleName, ret);
     return ret;
@@ -2120,7 +2148,8 @@ int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange 
 {
     if (callbackchange <= CALLBACK_UNKNOWN || callbackchange >= CALLBACK_MAX) {
         AUDIO_ERR_LOG("Illegal parameter");
-        return AUDIO_ERR;
+        return ReturnPolicyServerHandlerFault(AudioFaultCode::CTRL_CALLBACK_INVALID_PARAM, AUDIO_ERR, __FUNCTION__,
+            "Illegal callback change parameter");
     }
 
     int32_t clientId = IPCSkeleton::GetCallingPid();
@@ -2199,13 +2228,19 @@ void AudioPolicyServerHandler::SetAudioZoneEventDispatcher(const std::shared_ptr
 bool AudioPolicyServerHandler::SendAudioZoneEvent(std::shared_ptr<AudioZoneEvent> event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
-    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    if (eventContextObj == nullptr) {
+        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+            ERR_MEMORY_ALLOC_FAILED, __FUNCTION__, "EventContextObj get nullptr");
+    }
     eventContextObj->audioZoneEvent = event;
     AUDIO_INFO_LOG("send audio zone event");
     lock_guard<mutex> runnerlock(runnerMutex_);
     bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::AUDIO_ZONE_EVENT,
         eventContextObj));
-    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send audio zone event failed");
+    if (!ret) {
+        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_EXECUTE_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "Send audio zone event failed");
+    }
     return ret;
 }
 

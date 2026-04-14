@@ -21,6 +21,7 @@
 #include <cinttypes>
 #include "securec.h"
 #include <format>
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_renderer_log.h"
 #include "audio_utils.h"
@@ -49,6 +50,7 @@
 #include "audio_effect_chain_manager.h"
 #include "app_bundle_manager.h"
 #include "audio_resource_service.h"
+#include "server_fault_reporter.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -83,6 +85,14 @@ namespace {
     constexpr int32_t MAX_CACHED_BUFFER_COUNT = 5;
     constexpr int32_t MAX_CAHCED_COUNT = 6;
     static const int32_t THREE_DA_BYTES_PER_FRAME = 1;
+
+    inline int32_t ReturnRendererFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+        const std::string &extraInfo = "")
+    {
+        AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+            GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+        return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "RendererInServer");
+    }
 }
 
 RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
@@ -127,11 +137,17 @@ int32_t RendererInServer::ConfigFixedSizeBuffer()
 {
     stream_->GetByteSizePerFrame(byteSizePerFrame_);
     stream_->GetSpanSizePerFrame(spanSizeInFrame_);
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0, ERR_OPERATION_FAILED, "falied: byteSizePerFrame is 0");
+    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0,
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "byteSizePerFrame is 0"),
+        "falied: byteSizePerFrame is 0");
     bufferTotalSizeInFrame_ = FIXED_BUFFER_SIZE / byteSizePerFrame_;
     engineTotalSizeInFrame_ = bufferTotalSizeInFrame_;
     audioServerBuffer_ = OHAudioBufferBase::CreateFromLocal(bufferTotalSizeInFrame_, byteSizePerFrame_);
-    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create oh audio buffer failed");
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Create oh audio buffer failed"),
+        "Create oh audio buffer failed");
 
     // we need to clear data buffer to avoid dirty data.
     memset_s(audioServerBuffer_->GetDataBase(), audioServerBuffer_->GetDataSize(), 0,
@@ -154,8 +170,8 @@ int32_t RendererInServer::ConfigServerBuffer()
     engineTotalSizeInFrame_ = spanSizeInFrame_ * DEFAULT_SPAN_SIZE;
     
     if (engineTotalSizeInFrame_ == 0 || spanSizeInFrame_ == 0 || engineTotalSizeInFrame_ % spanSizeInFrame_ != 0) {
-        AUDIO_ERR_LOG("ConfigProcessBuffer: ERR_INVALID_PARAM");
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid renderer server buffer size");
     }
 
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
@@ -178,7 +194,10 @@ int32_t RendererInServer::ConfigServerBuffer()
         "spanSizeInByte_: %{public}zu, bufferTotalSizeInFrame_: %{public}zu", engineTotalSizeInFrame_,
         spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, bufferTotalSizeInFrame_);
 
-    CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS, ERR_OPERATION_FAILED, "CreateServerBuffer failed");
+    CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "CreateServerBuffer failed"),
+        "CreateServerBuffer failed");
 
     uint32_t spanTime = spanSizeInFrame_ * AUDIO_MS_PER_SECOND /
         (processConfig_.streamInfo.customSampleRate == 0 ? processConfig_.streamInfo.samplingRate :
@@ -193,8 +212,8 @@ int32_t RendererInServer::ConfigServerBuffer()
 int32_t RendererInServer::InitBufferStatus()
 {
     if (audioServerBuffer_ == nullptr) {
-        AUDIO_ERR_LOG("InitBufferStatus failed, null buffer!");
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "audioServerBuffer is null");
     }
     return SUCCESS;
 }
@@ -795,7 +814,9 @@ int32_t RendererInServer::Write3DAModeData(uint64_t currentReadFrame, uint64_t c
     // 3DA: Each block = PCM + Metadata = 36208 bytes
     size_t blockSize = spanSizeInByte_ + AVS3METADATA_SIZE;
     uint8_t *dataBase = audioServerBuffer_->GetDataBase();
-    CHECK_AND_RETURN_RET_LOG(dataBase != nullptr, ERR_OPERATION_FAILED,
+    CHECK_AND_RETURN_RET_LOG(dataBase != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_DATA_BASE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "3DA GetDataBase returned null"),
         "3DA: GetDataBase returned NULL! currentReadFrame=%{public}" PRIu64, currentReadFrame);
 
     // Calculate offset in circular buffer
@@ -803,7 +824,9 @@ int32_t RendererInServer::Write3DAModeData(uint64_t currentReadFrame, uint64_t c
 
     // Check boundaries
     CHECK_AND_RETURN_RET_LOG(pcmOffset + spanSizeInByte_ <= audioServerBuffer_->GetDataSize(),
-        ERR_OPERATION_FAILED, "3DA: PCM out of bounds! offset=%{public}zu, size=%{public}zu, total=%{public}zu",
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_PCM_OUT_OF_BOUNDS, ERR_OPERATION_FAILED, __FUNCTION__,
+            "3DA PCM out of bounds"),
+        "3DA: PCM out of bounds! offset=%{public}zu, size=%{public}zu, total=%{public}zu",
         pcmOffset, spanSizeInByte_, audioServerBuffer_->GetDataSize());
 
     // Prepare buffer descriptor with PCM data
@@ -816,7 +839,9 @@ int32_t RendererInServer::Write3DAModeData(uint64_t currentReadFrame, uint64_t c
     // Fill metadata (after PCM data)
     size_t metaOffset = pcmOffset + spanSizeInByte_;
     CHECK_AND_RETURN_RET_LOG(metaOffset + AVS3METADATA_SIZE <= audioServerBuffer_->GetDataSize(),
-        ERR_OPERATION_FAILED, "3DA: Metadata out of bounds! metaOffset=%{public}zu, total=%{public}zu",
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_META_OUT_OF_BOUNDS, ERR_OPERATION_FAILED, __FUNCTION__,
+            "3DA metadata out of bounds"),
+        "3DA: Metadata out of bounds! metaOffset=%{public}zu, total=%{public}zu",
         metaOffset, audioServerBuffer_->GetDataSize());
 
     bufferDesc.metaBuffer = dataBase + metaOffset;
@@ -859,13 +884,17 @@ int32_t RendererInServer::WriteData()
     if (CheckIsUnderrun(currentReadFrame, currentWriteFrame)) {
         Trace trace2(traceTag_ + " near underrun"); // RendererInServer::sessionid:100001 near underrun
         if (!offloadEnable_) {
-            CHECK_AND_CALL_FUNC_RETURN_RET(currentWriteFrame >= currentReadFrame, ERR_OPERATION_FAILED,
-                HILOG_COMM_ERROR("[WriteData]invalid write and read position."));
+            if (currentWriteFrame < currentReadFrame) {
+                HILOG_COMM_ERROR("[WriteData]invalid write and read position.");
+                return ReturnRendererFault(AudioFaultCode::PLAY_SEND_POS_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+                    "currentWriteFrame is smaller than currentReadFrame");
+            }
             uint64_t dataSize = currentWriteFrame - currentReadFrame;
             HILOG_COMM_INFO("[WriteData]sessionId: %{public}u OHAudioBuffer %{public}" PRIu64 "size is not enough",
                 streamIndex_, dataSize);
         }
-        return ERR_OPERATION_FAILED;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Renderer underrun because readable data is not enough");
     }
 
     if ((processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
@@ -881,8 +910,8 @@ int32_t RendererInServer::WriteData()
     if (audioServerBuffer_->GetAllReadableBufferFromPosFrame(currentReadFrame, ringBufferDesc) == SUCCESS) {
         ringBufferDesc.dataLength = std::min(ringBufferDesc.dataLength, spanSizeInByte_);
         if (ringBufferDesc.dataLength == 0) {
-            AUDIO_ERR_LOG("not enough data!");
-            return ERR_INVALID_PARAM;
+            return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+                "Readable buffer dataLength is 0");
         }
         uint64_t durationMs = ((byteSizePerFrame_ * processConfig_.streamInfo.samplingRate) == 0) ? 0
             : ((MSEC_PER_SEC * processConfig_.rendererInfo.expectedPlaybackDurationBytes) /
@@ -922,7 +951,8 @@ int32_t RendererInServer::GetAvailableSize(size_t &length)
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
     if (currentWriteFrame < currentReadFrame) {
-        return ERROR;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_POS_INVALID, ERROR, __FUNCTION__,
+            "currentWriteFrame is smaller than currentReadFrame");
     }
 
     length = static_cast<size_t>((currentWriteFrame - currentReadFrame) * byteSizePerFrame_);
@@ -988,28 +1018,41 @@ int32_t RendererInServer::WriteData(int8_t *inputData, size_t requestDataLen)
     std::lock_guard lock(writeLock_);
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
-    CHECK_AND_CALL_FUNC_RETURN_RET(spanSizeInFrame_ != 0, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[WriteData]invalid span size"));
+    if (spanSizeInFrame_ == 0) {
+        HILOG_COMM_ERROR("[WriteData]invalid span size");
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_INVALID_FRAME_SIZE, ERR_OPERATION_FAILED, __FUNCTION__,
+            "spanSizeInFrame_ is 0");
+    }
     int64_t cacheCount = audioServerBuffer_->GetReadableDataFrames() / static_cast<int64_t>(spanSizeInFrame_);
     Trace trace1(traceTag_ + " OnWriteData cacheCount:" + std::to_string(cacheCount));
     if (requestDataLen == 0 || currentReadFrame + requestDataInFrame > currentWriteFrame) {
         Trace trace2(traceTag_ + " near underrun"); // RendererInServer::sessionid:100001 near underrun
         if (!offloadEnable_) {
-            CHECK_AND_CALL_FUNC_RETURN_RET(currentWriteFrame >= currentReadFrame, ERR_OPERATION_FAILED,
-                HILOG_COMM_ERROR("[WriteData]invalid write and read position."));
+            if (currentWriteFrame < currentReadFrame) {
+                HILOG_COMM_ERROR("[WriteData]invalid write and read position.");
+                return ReturnRendererFault(AudioFaultCode::PLAY_SEND_POS_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+                    "currentWriteFrame is smaller than currentReadFrame");
+            }
             uint64_t dataSize = currentWriteFrame - currentReadFrame;
             AUDIO_INFO_LOG("sessionId: %{public}u OHAudioBuffer %{public}" PRIu64 "size is not enough",
                 streamIndex_, dataSize);
         }
-        return ERR_OPERATION_FAILED;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+            "requestDataLen is 0 or readable data is not enough");
     }
 
     RingBufferWrapper ringBufferDesc; // will be changed in GetReadbuffer
     int32_t ret = audioServerBuffer_->GetAllReadableBufferFromPosFrame(currentReadFrame, ringBufferDesc);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[WriteData]WriteData GetReadbuffer failed"));
-    CHECK_AND_CALL_FUNC_RETURN_RET(ringBufferDesc.dataLength >= requestDataLen, ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[WriteData]data not enouth"));
+    if (ret != SUCCESS) {
+        HILOG_COMM_ERROR("[WriteData]WriteData GetReadbuffer failed");
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ERR_OPERATION_FAILED,
+            __FUNCTION__, "GetAllReadableBufferFromPosFrame failed");
+    }
+    if (ringBufferDesc.dataLength < requestDataLen) {
+        HILOG_COMM_ERROR("[WriteData]data not enouth");
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
+            "ringBufferDesc.dataLength is smaller than requestDataLen");
+    }
 
     ringBufferDesc.dataLength = requestDataLen;
     ProcessFadeOutIfNeeded(ringBufferDesc, currentReadFrame, currentWriteFrame, requestDataInFrame);
@@ -1023,12 +1066,22 @@ int32_t RendererInServer::WriteData(int8_t *inputData, size_t requestDataLen)
 
 int32_t RendererInServer::WriteDataInStaticMode(int8_t *inputData, size_t requestDataLen)
 {
-    CHECK_AND_RETURN_RET_LOG(requestDataLen != 0, ERR_OPERATION_FAILED, "requestDataLen is 0.");
+    CHECK_AND_RETURN_RET_LOG(requestDataLen != 0,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_INVALID_PARAM, ERR_OPERATION_FAILED, __FUNCTION__,
+            "requestDataLen is 0"),
+        "requestDataLen is 0.");
     size_t requestDataInFrame = requestDataLen / byteSizePerFrame_;
     Trace trace1(traceTag_ + " WriteDataInStaticMode requestDataInFrame:" + std::to_string(requestDataInFrame));
 
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "staticBufferProvider_ is nullptr"),
+        "staticBufferProvider_ is nullptr");
     int32_t ret = staticBufferProvider_->GetDataFromStaticBuffer(inputData, requestDataLen);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetWritableStaticData failed!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetWritableStaticData failed"),
+        "GetWritableStaticData failed!");
     return SUCCESS;
 }
 
@@ -1122,7 +1175,8 @@ int32_t RendererInServer::OnWriteData(size_t length)
     if (lock.try_lock()) {
         // length unit is bytes, using spanSizeInByte_
         if (spanSizeInByte_ <= 0) {
-            return ERR_WRITE_FAILED;
+            return ReturnRendererFault(AudioFaultCode::PLAY_SEND_INVALID_FRAME_SIZE, ERR_WRITE_FAILED, __FUNCTION__,
+                "spanSizeInByte_ is invalid");
         }
         for (size_t i = 0; i < length / spanSizeInByte_; i++) {
             mayNeedForceWrite = WriteData() != SUCCESS || mayNeedForceWrite;
@@ -1144,7 +1198,8 @@ int32_t RendererInServer::OnWriteData(size_t length)
     audioServerBuffer_->SetHandleInfo(currentReadFrame, ClockTime::GetCurNano() + MOCK_LATENCY);
 
     if (mayNeedForceWrite) {
-        return ERR_RENDERER_IN_SERVER_UNDERRUN;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERR_RENDERER_IN_SERVER_UNDERRUN,
+            __FUNCTION__, "Renderer server underrun");
     }
 
     UpdateStreamInfo();
@@ -1158,10 +1213,16 @@ int32_t RendererInServer::RequestHandleData(uint64_t syncFramePts, uint32_t size
         std::to_string(size));
     RETURN_RET_IF(managerType_ != HWDECODING_PLAYBACK, SUCCESS);
 
-    CHECK_AND_RETURN_RET_LOG(size <= FIXED_BUFFER_SIZE, ERR_INVALID_PARAM, "invalid size:%{public}d", size);
+    CHECK_AND_RETURN_RET_LOG(size <= FIXED_BUFFER_SIZE,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "RequestHandleData size exceeds fixed buffer size"),
+        "invalid size:%{public}d", size);
     BufferDesc bufferDesc = {};
     int32_t ret = audioServerBuffer_->GetRawBuffer(size, bufferDesc);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed to get raw buffer");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ret, __FUNCTION__,
+            "failed to get raw buffer"),
+        "failed to get raw buffer");
     bufferDesc.dataLength = size;
     bufferDesc.syncFramePts = syncFramePts;
 
@@ -1220,9 +1281,15 @@ int32_t RendererInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<
 
 int32_t RendererInServer::GetSessionId(uint32_t &sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr, ERR_OPERATION_FAILED, "GetSessionId failed, stream_ is null");
+    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "stream_ is null"),
+        "GetSessionId failed, stream_ is null");
     sessionId = streamIndex_;
-    CHECK_AND_RETURN_RET_LOG(sessionId < INT32_MAX, ERR_OPERATION_FAILED, "GetSessionId failed, sessionId:%{public}d",
+    CHECK_AND_RETURN_RET_LOG(sessionId < INT32_MAX,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_SESSION_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "sessionId exceeds int32 range"),
+        "GetSessionId failed, sessionId:%{public}d",
         sessionId);
 
     return SUCCESS;
@@ -1258,7 +1325,10 @@ int32_t RendererInServer::StartInnerDuringStandby()
 {
     int32_t ret = 0;
     AUDIO_INFO_LOG("sessionId: %{public}u call to exit stand by!", streamIndex_);
-    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr, ERR_OPERATION_FAILED, "null stream");
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audioServerBuffer stream status is null"),
+        "null stream");
     standByCounter_ = 0;
     startedTime_ = ClockTime::GetCurNano();
     audioServerBuffer_->GetStreamStatus()->store(STREAM_STARTING);
@@ -1277,7 +1347,10 @@ int32_t RendererInServer::StartInner()
     int32_t ret = 0;
     if (lastTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
         ret = CoreServiceHandler::GetInstance().StartInjection(streamIndex_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "StartInjection failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_START_INTERRUPT_FAIL, ret, __FUNCTION__,
+                "StartInjection failed"),
+            "StartInjection failed");
     }
     if (standByEnable_) {
         return StartInnerDuringStandby();
@@ -1287,8 +1360,8 @@ int32_t RendererInServer::StartInner()
     needForceWrite_ = 0;
     std::unique_lock<std::mutex> lock(statusLock_);
     if (status_ != I_STATUS_IDLE && status_ != I_STATUS_PAUSED && status_ != I_STATUS_STOPPED) {
-        AUDIO_ERR_LOG("RendererInServer::Start failed, Illegal state: %{public}u", status_.load());
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer start state is illegal");
     }
     status_ = I_STATUS_STARTING;
     std::unique_lock<std::mutex> fadeLock(fadeoutLock_);
@@ -1297,7 +1370,9 @@ int32_t RendererInServer::StartInner()
     fadeLock.unlock();
 
     CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr && audioServerBuffer_->GetStreamStatus() != nullptr,
-        ERR_OPERATION_FAILED, "null stream");
+        ReturnRendererFault(AudioFaultCode::PLAY_START_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "audioServerBuffer or stream status is null"),
+        "null stream");
 
     MarkStaticFadeIn(audioServerBuffer_->GetStreamStatus()->load() == STREAM_STOPPED);
     audioServerBuffer_->GetStreamStatus()->store(STREAM_STARTING);
@@ -1391,13 +1466,16 @@ int32_t RendererInServer::Pause()
             AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     std::unique_lock<std::mutex> lock(statusLock_);
     if (status_ != I_STATUS_STARTED) {
-        AUDIO_ERR_LOG("RendererInServer::Pause failed, Illegal state: %{public}u", status_.load());
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_PAUSE_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer pause state is illegal");
     }
     status_ = I_STATUS_PAUSING;
     bool isStandbyTmp = false;
     if (standByEnable_) {
-        CHECK_AND_RETURN_RET_LOG(PauseDuringStandby() == SUCCESS, ERR_OPERATION_FAILED, "PauseDuringStandby Fail");
+        CHECK_AND_RETURN_RET_LOG(PauseDuringStandby() == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "PauseDuringStandby failed"),
+            "PauseDuringStandby Fail");
         isStandbyTmp = true;
     }
     standByCounter_ = 0;
@@ -1431,7 +1509,9 @@ int32_t RendererInServer::Pause()
             dualToneStream_->Pause();
         }
     }
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Pause stream failed, reason: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ret, __FUNCTION__, "Pause stream failed"),
+        "Pause stream failed, reason: %{public}d", ret);
     CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_PAUSE);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_PAUSE, isStandbyTmp);
@@ -1447,13 +1527,14 @@ int32_t RendererInServer::FlushOhAudioBuffer()
     uint64_t writeFrame = audioServerBuffer_->GetCurWriteFrame();
     uint64_t readFrame = audioServerBuffer_->GetCurReadFrame();
     if (readFrame >= writeFrame) {
-        AUDIO_ERR_LOG("readFrame: %{public}" PRIu64 " writeFrame: %{public}" PRIu64 "", readFrame, writeFrame);
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_FLUSH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "readFrame is greater than or equal to writeFrame");
     }
     RingBufferWrapper buffer;
     int32_t readResult = audioServerBuffer_->GetAllReadableBuffer(buffer);
     if (readResult != 0) {
-        return ERR_OPERATION_FAILED;
+        return ReturnRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetAllReadableBuffer failed");
     }
     buffer.SetBuffersValueWithSpecifyDataLen(0);
     AUDIO_INFO_LOG("On flush, read frame: %{public}" PRIu64 ", nextReadFrame: %{public}zu,"
@@ -1478,15 +1559,17 @@ int32_t RendererInServer::Flush()
     } else if (status_ == I_STATUS_STOPPED) {
         status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
     } else {
-        AUDIO_ERR_LOG("RendererInServer::Flush failed, Illegal state: %{public}u", status_.load());
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_FLUSH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer flush state is illegal");
     }
 
     FlushOhAudioBuffer();
 
     flushedTime_ = ClockTime::GetCurNano();
     int ret = stream_->Flush();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Flush stream failed, reason: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_FLUSH_STREAM_FAIL, ret, __FUNCTION__, "Flush stream failed"),
+        "Flush stream failed, reason: %{public}d", ret);
     {
         std::lock_guard<std::mutex> dupLock(dupMutex_);
         for (auto &capInfo : captureInfos_) {
@@ -1528,8 +1611,8 @@ int32_t RendererInServer::Drain(bool stopFlag)
     {
         std::unique_lock<std::mutex> lock(statusLock_);
         if (status_ != I_STATUS_STARTED) {
-            AUDIO_ERR_LOG("RendererInServer::Drain failed, Illegal state: %{public}u", status_.load());
-            return ERR_ILLEGAL_STATE;
+            return ReturnRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "Renderer drain state is illegal");
         }
         status_ = I_STATUS_DRAINING;
     }
@@ -1544,7 +1627,9 @@ int32_t RendererInServer::Drain(bool stopFlag)
     AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamIndex_,
         processConfig_.appInfo.appTokenId, processConfig_.appInfo.appPid);
     int ret = stream_->Drain(stopFlag);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Drain stream failed, reason: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ret, __FUNCTION__, "Drain stream failed"),
+        "Drain stream failed, reason: %{public}d", ret);
     {
         std::lock_guard<std::mutex> lock(dupMutex_);
         for (auto &capInfo : captureInfos_) {
@@ -1572,8 +1657,8 @@ int32_t RendererInServer::Stop()
         std::unique_lock<std::mutex> lock(statusLock_);
         if (status_ != I_STATUS_STARTED && status_ != I_STATUS_PAUSED && status_ != I_STATUS_DRAINING &&
             status_ != I_STATUS_STARTING) {
-            AUDIO_ERR_LOG("RendererInServer::Stop failed, Illegal state: %{public}u", status_.load());
-            return ERR_ILLEGAL_STATE;
+            return ReturnRendererFault(AudioFaultCode::PLAY_STOP_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+                "Renderer stop state is illegal");
         }
         status_ = I_STATUS_STOPPING;
     }
@@ -1592,7 +1677,9 @@ int32_t RendererInServer::StopInner()
     if (standByEnable_) {
         AUDIO_INFO_LOG("sessionId: %{public}u call Stop while stand by", streamIndex_);
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr,
-            ERR_OPERATION_FAILED, "stream status is nullptr");
+            ReturnRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "stream status is nullptr"),
+            "stream status is nullptr");
         standByEnable_ = false;
         enterStandbyTime_ = 0;
         audioServerBuffer_->GetStreamStatus()->store(STREAM_STOPPED);
@@ -1635,7 +1722,9 @@ int32_t RendererInServer::StopInner()
             dualToneStream_->Stop();
         }
     }
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Stop stream failed, reason: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_STOP_STREAM_FAIL, ret, __FUNCTION__, "Stop stream failed"),
+        "Stop stream failed, reason: %{public}d", ret);
     CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_STOP);
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_STOP, false);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
@@ -1731,10 +1820,13 @@ int32_t RendererInServer::DisableAllInnerCap()
 
 int32_t RendererInServer::GetAudioTime(uint64_t &framePos, uint64_t &timestamp)
 {
-    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.");
+    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer is in injection mode"),
+        "Now in injection mode.");
     if (status_ == I_STATUS_STOPPED) {
-        AUDIO_WARNING_LOG("Current status is stopped");
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer status is stopped");
     }
     stream_->GetStreamFramesWritten(framePos);
     stream_->GetCurrentTimeStamp(timestamp);
@@ -1747,10 +1839,13 @@ int32_t RendererInServer::GetAudioTime(uint64_t &framePos, uint64_t &timestamp)
 
 int32_t RendererInServer::GetAudioPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base)
 {
-    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.");
+    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer is in injection mode"),
+        "Now in injection mode.");
     if (status_ == I_STATUS_STOPPED) {
-        AUDIO_PRERELEASE_LOGW("Current status is stopped");
-        return ERR_ILLEGAL_STATE;
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer status is stopped");
     }
     stream_->GetCurrentPosition(framePos, timestamp, latency, base);
     return SUCCESS;
@@ -1758,7 +1853,10 @@ int32_t RendererInServer::GetAudioPosition(uint64_t &framePos, uint64_t &timesta
 
 int32_t RendererInServer::GetSpeedPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base)
 {
-    CHECK_AND_RETURN_RET_LOG(status_ != I_STATUS_STOPPED, ERR_ILLEGAL_STATE, "Current status is stopped");
+    CHECK_AND_RETURN_RET_LOG(status_ != I_STATUS_STOPPED,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STATE_RELEASED, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Renderer status is stopped"),
+        "Current status is stopped");
     return stream_->GetSpeedPosition(framePos, timestamp, latency, base);
 }
 
@@ -1777,7 +1875,9 @@ int32_t RendererInServer::SetRate(int32_t rate)
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET(audioRenderRate_ != static_cast<AudioRendererRate>(rate), SUCCESS);
         audioRenderRate_ = static_cast<AudioRendererRate>(rate);
-        CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS, ERR_OPERATION_FAILED,
+        CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "ProcessAndSetStaticBuffer failed"),
             "ProcessAndSetStaticBuffer fail!");
     }
     return stream_->SetRate(rate);
@@ -1786,8 +1886,8 @@ int32_t RendererInServer::SetRate(int32_t rate)
 int32_t RendererInServer::SetLowPowerVolume(float volume)
 {
     if (volume < MIN_FLOAT_VOLUME || volume > MAX_FLOAT_VOLUME) {
-        AUDIO_ERR_LOG("invalid volume:%{public}f", volume);
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Low power volume is out of range");
     }
     std::string currentTime = GetTime();
     AUDIO_INFO_LOG("SetLowPowerVolumeInfo volume: %{public}f, sessionID: %{public}d, adjustTime: %{public}s",
@@ -1852,10 +1952,16 @@ int32_t RendererInServer::EnableInnerCap(int32_t innerCapId)
     AUDIO_INFO_LOG("EnableInnerCap start:");
     if (IsMovieOffloadStream()) {
         int32_t ret = InitSoftLink(innerCapId);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Init softLink failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Init softLink failed"),
+            "Init softLink failed");
     } else {
         int32_t ret = InitDupStream(innerCapId);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Init dup stream failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Init dup stream failed"),
+            "Init dup stream failed");
     }
 
     return SUCCESS;
@@ -1867,11 +1973,17 @@ int32_t RendererInServer::DisableInnerCap(int32_t innerCapId)
     if (IsMovieOffloadStream()) {
         std::lock_guard<std::mutex> lock(dupMutex_);
         int32_t ret = DestroySoftLink(innerCapId);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Destory softLink failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Destroy softLink failed"),
+            "Destory softLink failed");
     } else {
         std::lock_guard<std::mutex> lock(dupMutex_);
         int32_t ret = DisableInnerCapHandle(innerCapId);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Destory dup stream failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Destroy dup stream failed"),
+            "Destory dup stream failed");
     }
     return SUCCESS;
 }
@@ -1880,7 +1992,8 @@ int32_t RendererInServer::DisableInnerCapHandle(int32_t innerCapId)
 {
     if (!captureInfos_.count(innerCapId) || !captureInfos_[innerCapId].isInnerCapEnabled) {
         AUDIO_WARNING_LOG("InnerCap is already disabled.capId:%{public}d", innerCapId);
-        return ERR_INVALID_OPERATION;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "InnerCap is already disabled");
     }
     captureInfos_[innerCapId].isInnerCapEnabled = false;
     AUDIO_INFO_LOG("Disable dup renderer %{public}u with status: %{public}d", streamIndex_, status_.load());
@@ -1900,7 +2013,9 @@ int32_t RendererInServer::DisableInnerCapHandle(int32_t innerCapId)
 
 int32_t RendererInServer::InitDupStream(int32_t innerCapId)
 {
-    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.rendererFlags != AUDIO_FLAG_3DA_DIRECT, ERR_NOT_SUPPORTED,
+    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.rendererFlags != AUDIO_FLAG_3DA_DIRECT,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_USAGE_UNSUPPORTED, ERR_NOT_SUPPORTED, __FUNCTION__,
+            "innerCap is not supported in 3DA mode"),
         "InitDupStream failed: innerCap is not supported in 3DA mode, id:%{public}d", innerCapId);
     AUDIO_INFO_LOG("InitDupStream for innerCapId:%{public}d", innerCapId);
     Trace trace(traceTag_ + "InitDupStream innerCapId:" + std::to_string(innerCapId));
@@ -1914,7 +2029,9 @@ int32_t RendererInServer::InitDupStream(int32_t innerCapId)
     dupConfig.innerCapId = innerCapId;
     int32_t ret = IStreamManager::GetDupPlaybackManager().CreateRender(dupConfig, capInfo.dupStream);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && capInfo.dupStream != nullptr,
-        ERR_OPERATION_FAILED, "Failed: %{public}d", ret);
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Create dup render failed"),
+        "Failed: %{public}d", ret);
     uint32_t dupStreamIndex = capInfo.dupStream->GetStreamIndex();
     bool isSystemApp = CheckoutSystemAppUtil::CheckoutSystemApp(processConfig_.appInfo.appUid);
     StreamVolumeParams streamVolumeParams = { dupStreamIndex, processConfig_.streamType,
@@ -1928,7 +2045,10 @@ int32_t RendererInServer::InitDupStream(int32_t innerCapId)
         ret = CreateDupBufferInner(innerCapId);
         dumpDupInFileName_ = std::to_string(dupStreamIndex) + "_dup_in_" + ".pcm";
         DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpDupInFileName_, &dumpDupIn_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Config dup buffer failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERROR, __FUNCTION__,
+                "Config dup buffer failed"),
+            "Config dup buffer failed");
     }
     // todo check index
     capInfo.dupStream->RegisterStatusCallback(innerCapIdToDupStreamCallbackMap_[innerCapId]);
@@ -1976,7 +2096,8 @@ int32_t RendererInServer::DisableDualToneInner()
     AudioVolume::GetInstance()->RemoveStreamVolume(dualToneStreamIndex_);
     dualToneStream_ = nullptr;
 
-    return ERROR;
+    return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+        "DisableDualToneInner completed with legacy error");
 }
 
 int32_t RendererInServer::DisableDualTone()
@@ -1984,7 +2105,8 @@ int32_t RendererInServer::DisableDualTone()
     std::lock_guard<std::mutex> lock(dualToneMutex_);
     if (!isDualToneEnabled_) {
         AUDIO_WARNING_LOG("DualTone is already disabled.");
-        return ERR_INVALID_OPERATION;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "DualTone is already disabled");
     }
 
     return DisableDualToneInner();
@@ -2018,7 +2140,9 @@ int32_t RendererInServer::EnableDualTone(const std::string &dupSinkName)
         int32_t ret = IStreamManager::GetDualPlaybackManager().CreateRender(processConfig_, dualToneStream_,
             dupSinkName);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && dualToneStream_ != nullptr,
-            ERR_OPERATION_FAILED, "Failed: %{public}d", ret);
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Create dual tone render failed"),
+            "Failed: %{public}d", ret);
         dualToneStreamIndex_ = dualToneStream_->GetStreamIndex();
         AUDIO_INFO_LOG("init dual tone renderer:[%{public}u]", dualToneStreamIndex_);
         bool isSystemApp = CheckoutSystemAppUtil::CheckoutSystemApp(processConfig_.appInfo.appUid);
@@ -2094,8 +2218,14 @@ int32_t StreamCallbacks::OnWriteData(int8_t *inputData, size_t requestDataLen)
     Trace trace("DupStream::OnWriteData length " + std::to_string(requestDataLen) +
         "isFirstWriteDataFlag: " + std::to_string(isFirstWriteDataFlag_));
     std::lock_guard<std::mutex> lock(dupMutex_);
-    CHECK_AND_RETURN_RET_LOG(isFirstWriteDataFlag_ == false, ERROR, "audioStream is firstdata, overlap OnWriteData");
-    CHECK_AND_RETURN_RET_LOG(!CheckIsWriteFirst(), ERROR, "audioStream is flush, overlap OnWriteData");
+    CHECK_AND_RETURN_RET_LOG(isFirstWriteDataFlag_ == false,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "audioStream is firstdata, overlap OnWriteData"),
+        "audioStream is firstdata, overlap OnWriteData");
+    CHECK_AND_RETURN_RET_LOG(!CheckIsWriteFirst(),
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERROR, __FUNCTION__,
+            "audioStream is flush, overlap OnWriteData"),
+        "audioStream is flush, overlap OnWriteData");
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1 && dupRingBuffer_ != nullptr) {
         std::unique_ptr<AudioRingCache> &dupBuffer = dupRingBuffer_;
@@ -2103,23 +2233,30 @@ int32_t StreamCallbacks::OnWriteData(int8_t *inputData, size_t requestDataLen)
         // todo wait readable
         AUDIO_INFO_LOG("running");
         OptResult result = dupBuffer->GetReadableSize();
-        CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
+        CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERROR, __FUNCTION__,
+                "dupBuffer get readable size failed"),
             "dupBuffer get readable size failed, size is:%{public}zu", result.size);
         if (result.size == 0 || result.size < requestDataLen) {
             recoveryAntiShakeBufferCount_ = DUP_RECOVERY_AUTISHAKE_BUFFER_COUNT;
             AUDIO_INFO_LOG("Readable size is invaild, result.size:%{public}zu, requstDataLen:%{public}zu",
                 result.size, requestDataLen);
-            return ERROR;
+            return ReturnRendererFault(AudioFaultCode::PLAY_SEND_BUFFER_INVALID, ERROR, __FUNCTION__,
+                "dupBuffer readable size is invalid");
         }
         if (recoveryAntiShakeBufferCount_ > 0) {
             recoveryAntiShakeBufferCount_--;
             AUDIO_INFO_LOG("need recovery data anti-shake, no onWriteData, recoveryAntiShakeBufferCount_: %{public}d",
                 recoveryAntiShakeBufferCount_);
-            return ERROR;
+            return ReturnRendererFault(AudioFaultCode::PLAY_SEND_STATE_ILLEGAL, ERROR, __FUNCTION__,
+                "need recovery data anti-shake");
         }
         AUDIO_DEBUG_LOG("requstDataLen is:%{public}zu readSize is:%{public}zu", requestDataLen, result.size);
         result = dupBuffer->Dequeue({reinterpret_cast<uint8_t *>(inputData), requestDataLen});
-        CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "dupBuffer dequeue failed");
+        CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SEND_COPY_FAIL, ERROR, __FUNCTION__,
+                "dupBuffer dequeue failed"),
+            "dupBuffer dequeue failed");
         DumpFileUtil::WriteDumpFile(dumpDupOut_, static_cast<void *>(inputData), requestDataLen);
     }
     return SUCCESS;
@@ -2144,11 +2281,14 @@ int32_t StreamCallbacks::GetAvailableSize(size_t &length)
     std::lock_guard<std::mutex> lock(dupMutex_);
     if (dupRingBuffer_ == nullptr) {
         AUDIO_ERR_LOG("nullptr");
-        return ERROR;
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "dupRingBuffer_ is nullptr");
     }
 
     OptResult result = dupRingBuffer_->GetReadableSize();
-    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
+    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_KEEP_RUNNING_FAIL, ERROR, __FUNCTION__,
+            "get readable size failed"),
         "get readable size failed, size is:%{public}zu", result.size);
 
     length = result.size;
@@ -2313,7 +2453,8 @@ int32_t RendererInServer::SetClientVolume()
 {
     if (audioServerBuffer_ == nullptr || playerDfx_ == nullptr) {
         AUDIO_WARNING_LOG("buffer in not inited");
-        return ERROR;
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+            "audioServerBuffer_ or playerDfx_ is not initialized");
     }
     float clientVolume = audioServerBuffer_->GetStreamVolume();
     std::string currentTime = GetTime();
@@ -2351,7 +2492,10 @@ int32_t RendererInServer::SetLoudnessGain(float loudnessGain)
 {
     loudnessGain_ = loudnessGain;
     int32_t ret = stream_->SetLoudnessGain(loudnessGain);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "setloudnessGain failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "SetLoudnessGain failed"),
+        "setloudnessGain failed");
     {
         std::lock_guard<std::mutex> lock(dupMutex_);
         for (auto &capInfo : captureInfos_) {
@@ -2367,7 +2511,10 @@ int32_t RendererInServer::SetLoudnessGain(float loudnessGain)
         }
     }
 
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "setloudnessGain failed during capture, error: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+            "SetLoudnessGain failed during inner capture"),
+        "setloudnessGain failed during capture, error: %{public}d", ret);
     return SUCCESS;
 }
 
@@ -2399,8 +2546,8 @@ int32_t RendererInServer::SetMute(bool isMute)
 int32_t RendererInServer::SetDuckFactor(float duckFactor, uint32_t durationMs)
 {
     if (duckFactor < MIN_FLOAT_VOLUME || duckFactor > MAX_FLOAT_VOLUME) {
-        AUDIO_ERR_LOG("invalid duck volume:%{public}f", duckFactor);
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "invalid duck volume");
     }
 
     std::string currentTime = GetTime();
@@ -2435,12 +2582,23 @@ int32_t RendererInServer::SetStreamVolumeInfoForEnhanceChain()
     float streamVolume = audioServerBuffer_->GetStreamVolume();
     int32_t engineFlag = GetEngineFlag();
     if (engineFlag == 1) {
-        return HPAE::IHpaeManager::GetHpaeManager().SetStreamVolumeInfo(sessionId, streamVolume);
+        int32_t ret = HPAE::IHpaeManager::GetHpaeManager().SetStreamVolumeInfo(sessionId, streamVolume);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ret, __FUNCTION__,
+                "HPAE SetStreamVolumeInfo failed"),
+            "HPAE SetStreamVolumeInfo failed");
+        return ret;
     } else {
         AudioEnhanceChainManager *audioEnhanceChainManager = AudioEnhanceChainManager::GetInstance();
-        CHECK_AND_RETURN_RET_LOG(audioEnhanceChainManager != nullptr, ERROR, "audioEnhanceChainManager is nullptr");
+        CHECK_AND_RETURN_RET_LOG(audioEnhanceChainManager != nullptr,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ERROR, __FUNCTION__,
+                "audioEnhanceChainManager is nullptr"),
+            "audioEnhanceChainManager is nullptr");
         int32_t ret = audioEnhanceChainManager->SetStreamVolumeInfo(sessionId, streamVolume);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetStreamVolumeInfo failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ret, __FUNCTION__,
+                "SetStreamVolumeInfo failed"),
+            "SetStreamVolumeInfo failed");
         return ret;
     }
 }
@@ -2632,7 +2790,10 @@ RestoreStatus RendererInServer::RestoreSession(RestoreInfo restoreInfo)
 
 int32_t RendererInServer::SetDefaultOutputDevice(const DeviceType defaultOutputDevice, bool skipForce)
 {
-    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK, ERR_ILLEGAL_STATE, "Now in injection mode.");
+    CHECK_AND_RETURN_RET_LOG(lastTarget_ == NORMAL_PLAYBACK,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL, ERR_ILLEGAL_STATE, __FUNCTION__,
+            "Now in injection mode"),
+        "Now in injection mode.");
     return CoreServiceHandler::GetInstance().SetDefaultOutputDevice(defaultOutputDevice, streamIndex_,
         processConfig_.rendererInfo.streamUsage, status_ == I_STATUS_STARTED, skipForce);
 }
@@ -2669,11 +2830,14 @@ int32_t RendererInServer::CreateDupBufferInner(int32_t innerCapId)
 
     capInfo.dupStream->GetByteSizePerFrame(dupByteSizePerFrame_);
     if (dupSpanSizeInFrame_ == 0 || dupByteSizePerFrame_ == 0) {
-        AUDIO_ERR_LOG("ERR_INVALID_PARAM");
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "dup span size or byte size per frame is 0");
     }
     dupSpanSizeInByte_ = dupSpanSizeInFrame_ * dupByteSizePerFrame_;
-    CHECK_AND_RETURN_RET_LOG(dupSpanSizeInByte_ != 0, ERR_OPERATION_FAILED, "Config dup buffer failed");
+    CHECK_AND_RETURN_RET_LOG(dupSpanSizeInByte_ != 0,
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Config dup buffer failed"),
+        "Config dup buffer failed");
     if (dupTotalSizeInFrame_ * dupByteSizePerFrame_ > MAX_INNERCAP_BUFFER_SIZE) {
         dupTotalSizeInFrame_ = MAX_INNERCAP_BUFFER_SIZE / dupByteSizePerFrame_;
     }
@@ -2685,7 +2849,9 @@ int32_t RendererInServer::CreateDupBufferInner(int32_t innerCapId)
     innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() =
         AudioRingCache::Create(dupTotalSizeInFrame_ * dupByteSizePerFrame_);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() != nullptr,
-        ERR_OPERATION_FAILED, "Create dup buffer failed");
+        ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "Create dup buffer failed"),
+        "Create dup buffer failed");
     return SUCCESS;
 }
  
@@ -2693,15 +2859,23 @@ int32_t RendererInServer::WriteDupBufferInner(const BufferDesc &bufferDesc, int3
 {
     size_t targetSize = bufferDesc.bufLength;
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_.find(innerCapId) !=
-        innerCapIdToDupStreamCallbackMap_.end(), ERROR,
+        innerCapIdToDupStreamCallbackMap_.end(),
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "innerCapIdToDupStreamCallbackMap_ can not find innerCapId"),
         "innerCapIdToDupStreamCallbackMap_ is no find innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId] != nullptr,
-        ERROR, "innerCapIdToDupStreamCallbackMap_ is null, innerCapId: %{public}d", innerCapId);
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "innerCapIdToDupStreamCallbackMap_ is null"),
+        "innerCapIdToDupStreamCallbackMap_ is null, innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() != nullptr,
-        ERROR, "DupRingBuffe is null, innerCapId: %{public}d", innerCapId);
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "DupRingBuffer is null"),
+        "DupRingBuffe is null, innerCapId: %{public}d", innerCapId);
     OptResult result = innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer()->GetWritableSize();
     // todo get writeable size failed
-    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
+    CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_WRITABLE_BUFFER_FAIL, ERROR, __FUNCTION__,
+            "DupRingBuffer get writable size failed"),
         "DupRingBuffer write invalid size is:%{public}zu", result.size);
     size_t writableSize = result.size;
     AUDIO_DEBUG_LOG("targetSize: %{public}zu, writableSize: %{public}zu", targetSize, writableSize);
@@ -2734,7 +2908,10 @@ void RendererInServer::WriteSilenceDupBuffer(const BufferDesc &bufferDesc, Buffe
 
 int32_t RendererInServer::SetSpeed(float speed)
 {
-    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr, ERR_OPERATION_FAILED, "stream_ is null");
+    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_STREAM_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "stream_ is null"),
+        "stream_ is null");
     return stream_->SetSpeed(speed);
 }
 
@@ -2745,7 +2922,10 @@ int32_t RendererInServer::SetOffloadDataCallbackState(int32_t state)
 
 int32_t RendererInServer::StopSession()
 {
-    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_INVALID_PARAM, "audioServerBuffer_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_STOP_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+            "audioServerBuffer_ is nullptr"),
+        "audioServerBuffer_ is nullptr");
     audioServerBuffer_->SetStopFlag(true);
     return SUCCESS;
 }
@@ -2825,13 +3005,22 @@ int32_t RendererInServer::InitSoftLink(int32_t innerCapId)
 
     uint32_t renderIdx = CoreServiceHandler::GetInstance().GetPaIndexByPortName(sinkName);
     uint32_t captureIdx = CoreServiceHandler::GetInstance().GetPaIndexByPortName(sourceName);
-    CHECK_AND_RETURN_RET_LOG(renderIdx != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED, "OpenRender Failed");
-    CHECK_AND_RETURN_RET_LOG(captureIdx != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED, "OpenCapture Failed");
+    CHECK_AND_RETURN_RET_LOG(renderIdx != OPEN_PORT_FAILURE,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "OpenRender failed"),
+        "OpenRender Failed");
+    CHECK_AND_RETURN_RET_LOG(captureIdx != OPEN_PORT_FAILURE,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "OpenCapture failed"),
+        "OpenCapture Failed");
     AUDIO_INFO_LOG("InitSoftLink:renderIdx%{public}u captureIdx%{public}u", renderIdx, captureIdx);
 
     std::shared_ptr<HPAE::IHpaeSoftLink> ptrSoftLink =
         HPAE::IHpaeSoftLink::CreateSoftLink(renderIdx, captureIdx, HPAE::SoftLinkMode::OFFLOADINNERCAP_AID);
-    CHECK_AND_RETURN_RET_LOG(ptrSoftLink != nullptr, ERR_OPERATION_FAILED, "CreateSoftLink Failed");
+    CHECK_AND_RETURN_RET_LOG(ptrSoftLink != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "CreateSoftLink failed"),
+        "CreateSoftLink Failed");
     auto &softLinkInfo = softLinkInfos_[innerCapId];
     softLinkInfo.softLink = ptrSoftLink;
     softLinkInfo.isSoftLinkEnabled = true;
@@ -2854,7 +3043,8 @@ int32_t RendererInServer::DestroySoftLink(int32_t innerCapId)
 {
     if (!softLinkInfos_.count(innerCapId) || !softLinkInfos_[innerCapId].isSoftLinkEnabled) {
         AUDIO_WARNING_LOG("soft Link is already Destroy.capId:%{public}d", innerCapId);
-        return ERR_INVALID_OPERATION;
+        return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL, ERR_INVALID_OPERATION, __FUNCTION__,
+            "softLink is already destroyed");
     }
 
     softLinkInfos_[innerCapId].isSoftLinkEnabled = false;
@@ -2864,7 +3054,8 @@ int32_t RendererInServer::DestroySoftLink(int32_t innerCapId)
         int32_t ret = softLinkInfos_[innerCapId].softLink->Release();
         if (ret < 0) {
             AUDIO_WARNING_LOG("Release softLink failed!");
-            return ERR_OPERATION_FAILED;
+            return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Release softLink failed");
         }
         softLinkInfos_[innerCapId].softLink = nullptr;
     }
@@ -2926,7 +3117,9 @@ bool RendererInServer::IsMovieStream()
 int32_t RendererInServer::SetTarget(RenderTarget target, int32_t &ret)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_SYSTEM_PERMISSION_DENIED, "verify system permission failed");
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_PERMISSION_DENIED, ERR_SYSTEM_PERMISSION_DENIED,
+            __FUNCTION__, "verify system permission failed"),
+        "verify system permission failed");
     if (target == lastTarget_) {
         ret = SUCCESS;
         return ret;
@@ -2934,11 +3127,16 @@ int32_t RendererInServer::SetTarget(RenderTarget target, int32_t &ret)
     if (target == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
         auto tokenId = IPCSkeleton::GetCallingTokenID();
         CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(INJECT_PLAYBACK_TO_AUDIO_CAPTURE_PERMISSION, tokenId),
-            ERR_PERMISSION_DENIED, "verify permission failed");
+            ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_PERMISSION_DENIED, ERR_PERMISSION_DENIED, __FUNCTION__,
+                "verify permission failed"),
+            "verify permission failed");
     }
     if (status_ == I_STATUS_IDLE || status_ == I_STATUS_PAUSED || status_ == I_STATUS_STOPPED) {
         ret = CoreServiceHandler::GetInstance().SetRendererTarget(target, lastTarget_, streamIndex_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::SetRendererTarget failed");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+            ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERROR, __FUNCTION__,
+                "Injector::SetRendererTarget failed"),
+            "Injector::SetRendererTarget failed");
         lastTarget_ = target;
         ClearInnerCapBufferForInject();
         return ret;
@@ -3000,7 +3198,10 @@ int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
 
 int32_t RendererInServer::SetLoopTimes(int64_t bufferLoopTimes)
 {
-    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "bufferProvider_ is nullptr"),
+        "bufferProvider_ is nullptr!");
     staticBufferProvider_->SetLoopTimes(bufferLoopTimes);
     return SUCCESS;
 }
@@ -3008,14 +3209,22 @@ int32_t RendererInServer::SetLoopTimes(int64_t bufferLoopTimes)
 int32_t RendererInServer::ProcessAndSetStaticBuffer()
 {
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr && staticBufferProcessor_ != nullptr,
-        ERR_OPERATION_FAILED, "staticBuffer not inited");
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "staticBuffer not inited"),
+        "staticBuffer not inited");
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "ProcessStaticBuffer fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "ProcessStaticBuffer fail"),
+        "ProcessStaticBuffer fail!");
 
     uint8_t *bufferBase = nullptr;
     size_t bufferSize = 0;
     ret = staticBufferProcessor_->GetProcessedBuffer(&bufferBase, bufferSize);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetProcessedBuffer fail!");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "GetProcessedBuffer fail"),
+        "GetProcessedBuffer fail!");
     staticBufferProvider_->SetProcessedBuffer(&bufferBase, bufferSize);
     staticBufferProcessor_->SaveProcessBuffer();
     return SUCCESS;
@@ -3034,28 +3243,40 @@ int32_t RendererInServer::CreateServerBuffer()
 {
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(processConfig_.staticBufferInfo.sharedMemory_ != nullptr,
-            ERR_OPERATION_FAILED, "sharedMemory is nullptr");
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_SHARED_MEMORY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "sharedMemory is nullptr"),
+            "sharedMemory is nullptr");
         uint32_t totalSizeInFrame = processConfig_.staticBufferInfo.sharedMemory_->GetSize() / byteSizePerFrame_;
         audioServerBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame_,
             AudioBufferHolder::AUDIO_APP_SHARED, processConfig_.staticBufferInfo.sharedMemory_->GetFd());
-        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
+        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr,
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERROR, __FUNCTION__,
+                "SetStaticClientBuffer failed"),
+            "SetStaticClientBuffer failed!");
         AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
 
         staticBufferProvider_ =
             AudioStaticBufferProvider::CreateInstance(processConfig_.streamInfo, audioServerBuffer_);
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
-            ERR_OPERATION_FAILED, "staticBufferProvider_ is nullptr!");
+            ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "staticBufferProvider_ is nullptr"),
+            "staticBufferProvider_ is nullptr!");
         staticBufferProvider_->SetStaticBufferInfo(processConfig_.staticBufferInfo);
 
         staticBufferProcessor_ =
             AudioStaticBufferProcessor::CreateInstance(processConfig_.streamInfo, audioServerBuffer_);
         CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr,
-            ERR_OPERATION_FAILED, "staticBufferProcessor_ is nullptr!");
+            ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "staticBufferProcessor_ is nullptr"),
+            "staticBufferProcessor_ is nullptr!");
         ProcessAndSetStaticBuffer();
     } else {
         // create OHAudioBuffer in server
         audioServerBuffer_ = OHAudioBufferBase::CreateFromLocal(bufferTotalSizeInFrame_, byteSizePerFrame_);
-        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create oh audio buffer failed");
+        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr,
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_BUFFER_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+                "Create oh audio buffer failed"),
+            "Create oh audio buffer failed");
 
         // we need to clear data buffer to avoid dirty data.
         memset_s(audioServerBuffer_->GetDataBase(), audioServerBuffer_->GetDataSize(), 0,
@@ -3075,11 +3296,16 @@ int32_t RendererInServer::PauseDuringStandby()
 {
     AUDIO_INFO_LOG("sessionId: %{public}u call Pause while stand by", streamIndex_);
     CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr,
-        ERR_OPERATION_FAILED, "stream status is nullptr");
+        ReturnRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "stream status is nullptr"),
+        "stream status is nullptr");
     standByEnable_ = false;
     enterStandbyTime_ = 0;
     audioServerBuffer_->GetStreamStatus()->store(STREAM_PAUSED);
-    CHECK_AND_RETURN_RET_LOG(playerDfx_ != nullptr, ERR_OPERATION_FAILED, "playerDfx_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(playerDfx_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_PAUSE_STREAM_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "playerDfx_ is nullptr"),
+        "playerDfx_ is nullptr");
     playerDfx_->WriteDfxActionMsg(streamIndex_, RENDERER_STAGE_STANDBY_END);
     return SUCCESS;
 }
@@ -3117,8 +3343,14 @@ bool RendererInServer::IsWriteFirst() const noexcept
 
 int32_t RendererInServer::ResetStaticPlayPosition()
 {
-    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.isStatic, ERR_OPERATION_FAILED, "not in static mode");
-    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.isStatic,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
+            "not in static mode"),
+        "not in static mode");
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
+        ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "bufferProvider_ is nullptr"),
+        "bufferProvider_ is nullptr!");
 
     staticBufferProvider_->NeedProcessFadeOut();
     staticBufferProvider_->ResetStaticPlayPosition();
@@ -3129,12 +3361,12 @@ int32_t RendererInServer::ResetStaticPlayPosition()
 int32_t RendererInServer::CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_t &cacheCount)
 {
     if (!isBufferConfiged_) {
-        AUDIO_ERR_LOG("CalculateCacheSize failed: buffer not configured");
-        return ERR_OPERATION_FAILED;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "buffer not configured");
     }
     if (spanSizeInFrame_ == 0) {
-        AUDIO_ERR_LOG("CalculateCacheCount failed: spanSizeInFrame is 0");
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "spanSizeInFrame is 0");
     }
     if (cacheSizeInFrame > spanSizeInFrame_ * MAX_CACHED_BUFFER_COUNT) {
         cacheSizeInFrame = spanSizeInFrame_ * MAX_CACHED_BUFFER_COUNT;
@@ -3143,8 +3375,8 @@ int32_t RendererInServer::CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_
     uint64_t numerator = static_cast<uint64_t>(cacheSizeInFrame) + spanSizeInFrame_ - 1;
     cacheCount = static_cast<uint32_t>(numerator / spanSizeInFrame_) + 1;
     if (cacheCount == 0) {
-        AUDIO_ERR_LOG("CalculateCacheSize failed: calculated count = 0");
-        return ERR_INVALID_PARAM;
+        return ReturnRendererFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "calculated cacheCount is 0");
     }
     // 音效上移情况下缓存+1，因为底层缓存不足
     if (!AudioEffectChainManager::GetInstance()->GetOffloadEnabled()) {

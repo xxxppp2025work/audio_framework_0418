@@ -22,12 +22,24 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_policy_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
+namespace {
+inline int32_t ReturnAudioInputThreadFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInputThread");
+}
+} // namespace
+
 int32_t g_inputDevCnt = 0;
 pollfd g_fdSets[INPUT_EVT_MAX_CNT];
 
@@ -54,7 +66,8 @@ int32_t AudioInputThread::AudioAnalogHeadsetDeviceCheck(input_event evt)
             break;
         default: // SW_JACK_PHYSICAL_INSERT = 0x7, SW_LINEIN_INSERT = 0xd and other.
             AUDIO_ERR_LOG("not surpport code = 0x%{public}x\n", evt.code);
-            return ERROR;
+            return ReturnAudioInputThreadFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+                "unsupported switch code: " + std::to_string(evt.code));
     }
     return SUCCESS;
 }
@@ -69,14 +82,16 @@ int32_t AudioInputThread::AudioPnpInputPollAndRead()
     ret = poll(g_fdSets, (nfds_t)inputNum, -1);
     if (ret < 0) {
         AUDIO_ERR_LOG("[poll] failed, %{public}d", errno);
-        return ERROR;
+        return ReturnAudioInputThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+            "poll failed, errno: " + std::to_string(errno));
     }
 
     for (num = 0; num < inputNum; num++) {
         if ((uint32_t)g_fdSets[num].revents & POLLIN) {
             if (read(g_fdSets[num].fd, (void *)&evt, sizeof(evt)) < 0) {
                 AUDIO_ERR_LOG("[read] failed, %{public}d", errno);
-                return ERROR;
+                return ReturnAudioInputThreadFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
+                    "read failed, errno: " + std::to_string(errno));
             }
             switch (evt.type) {
                 case EV_SYN:
@@ -127,7 +142,11 @@ int32_t AudioInputThread::AudioPnpInputOpen()
     }
     g_inputDevCnt = fdNum;
 
-    return (fdNum == 0) ? ERROR : SUCCESS;
+    if (fdNum == 0) {
+        return ReturnAudioInputThreadFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "failed to open any input event device");
+    }
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

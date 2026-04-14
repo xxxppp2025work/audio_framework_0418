@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_source_strategy_parser.h"
+#include "audio_fault_code.h"
 #include "audio_utils.h"
 #include "audio_definition_adapter_info.h"
 #ifdef USE_CONFIG_POLICY
@@ -24,9 +25,28 @@
 #endif
 
 #include "media_monitor_manager.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline bool ReturnSourceStrategyFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    ReportServerFault(faultCode, errCode, funcName, extraInfo, "AudioSourceStrategyParser");
+    return static_cast<bool>(errCode);
+}
+
+inline bool ReturnSourceStrategyFalseFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnBool(faultCode, errCode, funcName, extraInfo, "AudioSourceStrategyParser");
+}
+} // namespace
 
 const std::unordered_map<std::string, SourceType> AudioSourceStrategyParser::sourceTypeMap = {
     {"SOURCE_TYPE_MIC", SOURCE_TYPE_MIC},
@@ -70,26 +90,37 @@ bool AudioSourceStrategyParser::LoadConfig()
 #else
     const char *path = AUDIO_SOURCE_STRATEGY_CONFIG_FILE;
 #endif
-    CHECK_AND_RETURN_RET_LOG(path != nullptr && *path != '\0', ERROR, "invalid path!");
+    if (path == nullptr || *path == '\0') {
+        return ReturnSourceStrategyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "invalid config path");
+    }
     if (curNode_->Config(path, nullptr, 0) != SUCCESS) {
         AUDIO_ERR_LOG("load path: %{public}s fail!", path);
         curNode_->FreeDoc();
         curNode_ = nullptr;
-        return false;
+        return ReturnSourceStrategyFalseFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "failed to load source strategy config");
     }
 
     AUDIO_INFO_LOG("LoadConfig enter success");
-    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "root element is null");
+    if (!curNode_->IsNodeValid()) {
+        return ReturnSourceStrategyFault(AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL, ERROR, __FUNCTION__,
+            "root element is null");
+    }
     if (!curNode_->CompareName("audio_source_strategy")) {
         AUDIO_ERR_LOG("Missing tag - audio_source_strategy in : %s", AUDIO_SOURCE_STRATEGY_CONFIG_FILE);
         curNode_->FreeDoc();
         curNode_ = nullptr;
-        return false;
+        return ReturnSourceStrategyFalseFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "missing tag audio_source_strategy");
     }
 
     AUDIO_INFO_LOG("LoadConfig audio_source_strategy success");
     curNode_->MoveToChildren();
-    CHECK_AND_RETURN_RET_LOG(curNode_->IsNodeValid(), ERROR, "Missing child: %s", AUDIO_SOURCE_STRATEGY_CONFIG_FILE);
+    if (!curNode_->IsNodeValid()) {
+        return ReturnSourceStrategyFault(AudioFaultCode::CTRL_CONFIG_INVALID_PARAM, ERROR, __FUNCTION__,
+            "missing child in source strategy config");
+    }
 
     std::shared_ptr<std::map<SourceType, AudioSourceStrategyType>> sourceStrategyMap =
         std::make_shared<std::map<SourceType, AudioSourceStrategyType>>();

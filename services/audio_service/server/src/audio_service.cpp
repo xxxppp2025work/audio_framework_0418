@@ -22,6 +22,7 @@
 #include <thread>
 
 #include "ipc_skeleton.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
 #include "audio_utils.h"
@@ -39,6 +40,7 @@
 #include "playback_capturer_manager.h"
 #endif
 #include "audio_resource_service.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -73,6 +75,32 @@ static inline const std::unordered_set<AudioStreamType> workgroupSupportStreamTy
     STREAM_VOICE_COMMUNICATION,
 };
 const size_t MAX_FG_LIST_SIZE = 10;
+
+inline int32_t ReturnAudioServiceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioService");
+}
+
+inline RestoreStatus ReturnAudioServiceRestoreFault(uint32_t faultCode, RestoreStatus errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return static_cast<RestoreStatus>(ReportServerFaultAndReturnLegacy(
+        faultCode, errCode, funcName, extraInfo, "AudioService"));
+}
+
+template<typename T>
+inline T ReturnAudioServiceDefaultFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault(faultCode, errCode, funcName, defaultValue, extraInfo, "AudioService");
+}
 }
 
 AudioService *AudioService::GetInstance()
@@ -96,7 +124,9 @@ AudioService::~AudioService()
 int32_t AudioService::OnProcessRelease(IAudioProcessStream *process, bool isSwitchStream)
 {
     std::lock_guard<std::mutex> processListLock(processListMutex_);
-    CHECK_AND_RETURN_RET_LOG(process != nullptr, ERROR, "process is nullptr");
+    CHECK_AND_RETURN_RET_LOG(process != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::ERR_NULL_POINTER, ERROR, __FUNCTION__, "process is nullptr"),
+        "process is nullptr");
     bool isFind = false;
     int32_t ret = ERROR;
     auto paired = linkedPairedList_.begin();
@@ -431,7 +461,8 @@ int32_t AudioService::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int6
     if (allRendererMap_.count(sessionId)) {
         std::shared_ptr<RendererInServer> render = allRendererMap_[sessionId].lock();
         if (render == nullptr) {
-            return ERR_INVALID_PARAM;
+            return ReturnAudioServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+                "RendererInServer is nullptr when querying standby status");
         }
         return render->GetStandbyStatus(isStandby, enterStandbyTime);
     }
@@ -448,7 +479,8 @@ int32_t AudioService::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int6
     }
 #endif
     // not found target sessionId
-    return ERR_INVALID_PARAM;
+    return ReturnAudioServiceFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+        "SessionId not found when querying standby status");
 }
 
 void AudioService::RemoveRenderer(uint32_t sessionId, bool isSwitchStream)
@@ -749,11 +781,16 @@ int32_t AudioService::EnableDualStreamForNormalStream(const uint32_t sessionId, 
     AUDIO_INFO_LOG("sessionId is %{public}d", sessionId);
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
 
-    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0, ERR_OPERATION_FAILED);
+    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0,
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "renderer sessionId not found"));
     auto weakRenderer = allRendererMap_[sessionId];
     auto renderer = weakRenderer.lock();
 
-    CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_OPERATION_FAILED, "renderer is null");
+    CHECK_AND_RETURN_RET_LOG(renderer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "renderer is null"),
+        "renderer is null");
     CHECK_AND_RETURN_RET(ShouldBeDualTone(renderer->processConfig_, dupSinkName), SUCCESS);
 
     renderer->EnableDualTone(dupSinkName);
@@ -765,11 +802,16 @@ int32_t AudioService::DisableDualStreamForNormalStream(const uint32_t sessionId)
     AUDIO_INFO_LOG("disable dual tone, sessionId is %{public}d", sessionId);
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
 
-    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0, ERR_OPERATION_FAILED);
+    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0,
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "renderer sessionId not found"));
     auto weakRenderer = allRendererMap_[sessionId];
     auto renderer = weakRenderer.lock();
 
-    CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_OPERATION_FAILED, "renderer is null");
+    CHECK_AND_RETURN_RET_LOG(renderer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "renderer is null"),
+        "renderer is null");
     renderer->DisableDualTone();
     return SUCCESS;
 }
@@ -800,7 +842,8 @@ int32_t AudioService::OnCapturerFilterChange(uint32_t sessionId, const AudioPlay
         return OnInitInnerCapList(innerCapId);
     }
     AUDIO_WARNING_LOG("%{public}u is working, comming %{public}u will not work!", innerCapId, sessionId);
-    return ERR_OPERATION_FAILED;
+    return ReturnAudioServiceFault(AudioFaultCode::CAP_STATE_INCONSISTENT, ERR_OPERATION_FAILED, __FUNCTION__,
+        "capturer filter already exists");
 #endif
     return SUCCESS;
 }
@@ -945,14 +988,19 @@ int32_t AudioService::LinkProcessToEndpoint(sptr<AudioProcessInServer> process,
         std::string endpointToErase = endpoint->GetEndpointName();
         endpointList_.erase(endpoint->GetEndpointName());
         AUDIO_ERR_LOG("LinkProcessStream failed, erase endpoint %{public}s", endpointToErase.c_str());
-        return ERR_OPERATION_FAILED;
+        return ReturnAudioServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "LinkProcessStream failed and endpoint erased");
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS,
+        ReturnAudioServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "LinkProcessStream failed"),
         HILOG_COMM_ERROR("[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed",
         endpoint->GetEndpointName().c_str()));
 
     ret = process->AddProcessStatusListener(endpoint);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS,
+        ReturnAudioServiceFault(AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "AddProcessStatusListener failed"),
         HILOG_COMM_ERROR("[LinkProcessToEndpoint]AddProcessStatusListener failed"));
 
     std::unique_lock<std::mutex> lock(releaseEndpointMutex_);
@@ -968,10 +1016,16 @@ int32_t AudioService::UnlinkProcessToEndpoint(sptr<AudioProcessInServer> process
     std::shared_ptr<AudioEndpoint> endpoint)
 {
     int32_t ret = endpoint->UnlinkProcessStream(process);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "UnlinkProcessStream failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnAudioServiceFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "UnlinkProcessStream failed"),
+        "UnlinkProcessStream failed");
 
     ret = process->RemoveProcessStatusListener(endpoint);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "RemoveProcessStatusListener failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
+        ReturnAudioServiceFault(AudioFaultCode::CTRL_STOP_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "RemoveProcessStatusListener failed"),
+        "RemoveProcessStatusListener failed");
 
     return SUCCESS;
 }
@@ -1097,14 +1151,21 @@ std::shared_ptr<AudioEndpoint> AudioService::GetAudioEndpointForDevice(const Aud
         case ReuseEndpointType::CREATE_ENDPOINT: {
             CheckBeforeVoipEndpointCreate(isVoipStream, endpointConfig.audioMode == AudioMode::AUDIO_MODE_RECORD);
             endpoint = AudioEndpoint::CreateEndpoint(isVoipStream, endpointConfig);
-            CHECK_AND_RETURN_RET_LOG(endpoint != nullptr, nullptr, "Create mmap AudioEndpoint failed.");
+            CHECK_AND_RETURN_RET_LOG(endpoint != nullptr,
+                ReturnAudioServiceDefaultFault<std::shared_ptr<AudioEndpoint>>(
+                    endpointConfig.audioMode == AUDIO_MODE_PLAYBACK ?
+                        AudioFaultCode::PLAY_CREATE_INSTANCE_NULL : AudioFaultCode::CAP_CREATE_INSTANCE_NULL,
+                    ERROR, __FUNCTION__, nullptr, "Create mmap AudioEndpoint failed"),
+                "Create mmap AudioEndpoint failed.");
             AUDIO_INFO_LOG("Add endpoint %{public}s to endpointList_", deviceKey.c_str());
             endpointList_[deviceKey] = endpoint;
             break;
         }
         default:
             HILOG_COMM_ERROR("[GetAudioEndpointForDevice]Create mmap AudioEndpoint failed.");
-            break;
+            return ReturnAudioServiceDefaultFault<std::shared_ptr<AudioEndpoint>>(
+                AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+                "Unknown reuse endpoint type");
     }
 
     return endpoint;
@@ -1311,14 +1372,16 @@ int32_t AudioService::SetOffloadMode(uint32_t sessionId, int32_t state, bool isA
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
     if (!allRendererMap_.count(sessionId)) {
         AUDIO_WARNING_LOG("Renderer %{public}u is not in map", sessionId);
-        return ERR_INVALID_INDEX;
+        return ReturnAudioServiceFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_INDEX, __FUNCTION__,
+            "Renderer not found when setting offload mode");
     }
     AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", sessionId);
     std::shared_ptr<RendererInServer> renderer = allRendererMap_[sessionId].lock();
     if (renderer == nullptr) {
         AUDIO_WARNING_LOG("RendererInServer is nullptr");
         lock.unlock();
-        return ERROR;
+        return ReturnAudioServiceFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "RendererInServer is nullptr when setting offload mode");
     }
     lock.unlock();
     int32_t ret = renderer->SetOffloadMode(state, isAppBack);
@@ -1330,14 +1393,16 @@ int32_t AudioService::UnsetOffloadMode(uint32_t sessionId)
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
     if (!allRendererMap_.count(sessionId)) {
         AUDIO_WARNING_LOG("Renderer %{public}u is not in map", sessionId);
-        return ERR_INVALID_INDEX;
+        return ReturnAudioServiceFault(AudioFaultCode::PLAY_CONFIG_INVALID_PARAM, ERR_INVALID_INDEX, __FUNCTION__,
+            "Renderer not found when unsetting offload mode");
     }
     AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", sessionId);
     std::shared_ptr<RendererInServer> renderer = allRendererMap_[sessionId].lock();
     if (renderer == nullptr) {
         AUDIO_WARNING_LOG("RendererInServer is nullptr");
         lock.unlock();
-        return ERROR;
+        return ReturnAudioServiceFault(AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "RendererInServer is nullptr when unsetting offload mode");
     }
     lock.unlock();
     int32_t ret = renderer->UnsetOffloadMode();
@@ -1407,7 +1472,9 @@ int32_t AudioService::UpdateSourceType(SourceType sourceType)
 
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY);
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(id);
-    CHECK_AND_RETURN_RET_LOG(source != nullptr, ERROR, "source is null");
+    CHECK_AND_RETURN_RET_LOG(source != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::CAP_CONFIG_INSTANCE_NULL, ERROR, __FUNCTION__, "source is null"),
+        "source is null");
 
     return source->UpdateSourceType(sourceType);
 }
@@ -1551,7 +1618,9 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
         std::lock_guard<std::mutex> lock(rendererMapMutex_);
         if (allRendererMap_.find(sessionId) != allRendererMap_.end()) {
             std::shared_ptr<RendererInServer> rendererInServer = allRendererMap_[sessionId].lock();
-            CHECK_AND_RETURN_RET_LOG(rendererInServer != nullptr, RESTORE_ERROR,
+            CHECK_AND_RETURN_RET_LOG(rendererInServer != nullptr,
+                ReturnAudioServiceRestoreFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, RESTORE_ERROR, __FUNCTION__,
+                    "RendererInServer is nullptr when restoring session"),
                 "Session could be released, restore failed");
             return rendererInServer->RestoreSession(restoreInfo);
         }
@@ -1560,7 +1629,9 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
         std::lock_guard<std::mutex> lock(capturerMapMutex_);
         if (allCapturerMap_.find(sessionId) != allCapturerMap_.end()) {
             std::shared_ptr<CapturerInServer> capturerInServer = allCapturerMap_[sessionId].lock();
-            CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, RESTORE_ERROR,
+            CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr,
+                ReturnAudioServiceRestoreFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, RESTORE_ERROR, __FUNCTION__,
+                    "CapturerInServer is nullptr when restoring session"),
                 "Session could be released, restore failed");
             return capturerInServer->RestoreSession(restoreInfo);
         }
@@ -1573,14 +1644,17 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
                 continue;
             }
             auto audioProcessInServer = processEndpointPair.first;
-            CHECK_AND_RETURN_RET_LOG(audioProcessInServer != nullptr, RESTORE_ERROR,
+            CHECK_AND_RETURN_RET_LOG(audioProcessInServer != nullptr,
+                ReturnAudioServiceRestoreFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, RESTORE_ERROR, __FUNCTION__,
+                    "AudioProcessInServer is nullptr when restoring session"),
                 "Session could be released, restore failed");
             return audioProcessInServer->RestoreSession(restoreInfo);
         }
     }
 #endif
     AUDIO_WARNING_LOG("Session not exists, restore failed");
-    return RESTORE_ERROR;
+    return ReturnAudioServiceRestoreFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, RESTORE_ERROR, __FUNCTION__,
+        "Session not found when restoring session");
 }
 
 void AudioService::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
@@ -1622,7 +1696,10 @@ void AudioService::SetLatestMuteState(const uint32_t sessionId, const bool muteF
 
 int32_t AudioService::ForceStopAudioStream(StopAudioType audioType)
 {
-    CHECK_AND_RETURN_RET_LOG(audioType >= STOP_ALL && audioType <= STOP_RECORD, ERR_INVALID_PARAM, "Invalid audioType");
+    CHECK_AND_RETURN_RET_LOG(audioType >= STOP_ALL && audioType <= STOP_RECORD,
+        ReturnAudioServiceFault(AudioFaultCode::CTRL_STOP_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "Invalid audioType"),
+        "Invalid audioType");
     AUDIO_INFO_LOG("stop audio stream, type:%{public}d", audioType);
     if (audioType == StopAudioType::STOP_ALL || audioType == StopAudioType::STOP_RENDER) {
         std::lock_guard<std::mutex> lock(rendererMapMutex_);
@@ -1764,7 +1841,9 @@ sptr<AudioProcessInServer> AudioService::GetProcessInServerBySessionId(const uin
 int32_t AudioService::GetPrivacyTypeForFastStream(const uint32_t sessionId, AudioPrivacyType &privacyType)
 {
     auto processInServer = GetProcessInServerBySessionId(sessionId);
-    CHECK_AND_RETURN_RET(processInServer != nullptr, ERROR);
+    CHECK_AND_RETURN_RET(processInServer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::ERR_NULL_POINTER, ERROR, __FUNCTION__,
+            "processInServer is nullptr"));
     privacyType = processInServer->processConfig_.privacyType;
     return SUCCESS;
 }
@@ -1780,7 +1859,9 @@ std::shared_ptr<RendererInServer> AudioService::GetRendererInServerBySessionId(c
 int32_t AudioService::GetPrivacyTypeForNormalStream(const uint32_t sessionId, AudioPrivacyType &privacyType)
 {
     auto rendererInServer = GetRendererInServerBySessionId(sessionId);
-    CHECK_AND_RETURN_RET(rendererInServer != nullptr, ERROR);
+    CHECK_AND_RETURN_RET(rendererInServer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "rendererInServer is nullptr"));
     privacyType = rendererInServer->processConfig_.privacyType;
     return SUCCESS;
 }
@@ -1796,7 +1877,7 @@ int32_t AudioService::GetPrivacyType(const uint32_t sessionId, AudioPrivacyType 
 #endif
 
     AUDIO_ERR_LOG("%{public}u not found", sessionId);
-    return ERROR;
+    return ReturnAudioServiceFault(AudioFaultCode::ERR_GENERAL, ERROR, __FUNCTION__, "sessionId not found");
 }
 
 #ifdef SUPPORT_LOW_LATENCY
@@ -1831,7 +1912,10 @@ int32_t AudioService::EnableDualStreamForFastStream(const uint32_t sessionId, co
 {
     std::lock_guard<std::mutex> lock(processListMutex_);
     auto linkedPairs = GetLinkedPairInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", sessionId);
+    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(),
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "linked fast stream pair not found"),
+        "%{public}u not found", sessionId);
 
     for (const auto &[processInServer, endpoint] : linkedPairs) {
         processInServer->SetInnerCapState(true, FAST_DUAL_CAP_ID);
@@ -1845,7 +1929,10 @@ int32_t AudioService::DisableDualStreamForFastStream(const uint32_t sessionId)
 {
     std::lock_guard<std::mutex> lock(processListMutex_);
     auto linkedPairs = GetLinkedPairInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", sessionId);
+    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(),
+        ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            "linked fast stream pair not found"),
+        "%{public}u not found", sessionId);
 
     for (const auto &[processInServer, endpoint] : linkedPairs) {
         processInServer->SetInnerCapState(false, FAST_DUAL_CAP_ID);
@@ -1880,7 +1967,8 @@ int32_t AudioService::EnableDualStream(const uint32_t sessionId, const std::stri
 #endif
 
     AUDIO_ERR_LOG("%{public}u failed", sessionId);
-    return ERR_OPERATION_FAILED;
+    return ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "EnableDualStream failed");
 }
 
 int32_t AudioService::DisableDualStream(const uint32_t sessionId)
@@ -1895,7 +1983,8 @@ int32_t AudioService::DisableDualStream(const uint32_t sessionId)
 #endif
 
     AUDIO_ERR_LOG("%{public}u failed", sessionId);
-    return ERR_OPERATION_FAILED;
+    return ReturnAudioServiceFault(AudioFaultCode::PLAY_SWITCH_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        "DisableDualStream failed");
 }
 
 int32_t AudioService::RequestUserPrivacyAuthority(uint32_t sessionId)
@@ -1906,7 +1995,10 @@ int32_t AudioService::RequestUserPrivacyAuthority(uint32_t sessionId)
         capturerInServer = allCapturerMap_[sessionId].lock();
     }
     lock.unlock();
-    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "sessionid not in allCapturerMap");
+    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::CAP_GENERAL_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "sessionId not in allCapturerMap"),
+        "sessionid not in allCapturerMap");
 
     return capturerInServer->RequestUserPrivacyAuthority(sessionId);
 }
@@ -1919,7 +2011,10 @@ int32_t AudioService::ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool c
         capturerInServer = allCapturerMap_[sessionId].lock();
     }
     lock.unlock();
-    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "sessionid not in allCapturerMap");
+    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr,
+        ReturnAudioServiceFault(AudioFaultCode::CAP_GENERAL_INSTANCE_NULL, ERROR, __FUNCTION__,
+            "sessionId not in allCapturerMap"),
+        "sessionid not in allCapturerMap");
     return capturerInServer->ReportPlaybackCaptureUserChoice(sessionId, choice);
 }
 } // namespace AudioStandard

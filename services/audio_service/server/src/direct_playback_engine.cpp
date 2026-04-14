@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_common_converter.h"
+#include "audio_fault_code.h"
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_utils.h"
@@ -28,9 +29,30 @@
 #include "audio_volume.h"
 #include "format_converter.h"
 #include "audio_service.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnDirectPlaybackFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "DirectPlayBackEngine");
+}
+
+template<typename T>
+inline T ReturnDirectPlaybackFaultDefault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const T &defaultValue, const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnDefault<T>(faultCode, errCode, funcName, defaultValue, extraInfo,
+        "DirectPlayBackEngine");
+}
+}
+
 static constexpr int32_t DIRECT_STOP_TIMEOUT_IN_SEC = 8; // 8S
 static const std::string EAC3_SINK_NAME = "eac3";
 static const char *PRIMARY_ADAPTER_TYPE = "primary";
@@ -81,8 +103,14 @@ int32_t DirectPlayBackEngine::Start()
     AUDIO_INFO_LOG("Enter in");
     int32_t ret = SUCCESS;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_HANDLE, "null sink");
-    CHECK_AND_RETURN_RET_LOG(sink->IsInited(), ERR_NOT_STARTED, "sink Not Inited! Init the sink first");
+    if (sink == nullptr) {
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "sink is nullptr");
+    }
+    if (!sink->IsInited()) {
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_NOT_STARTED, __FUNCTION__,
+            "sink not inited");
+    }
     latency_ = 0;
     if (!isStart_) {
         ret = sink->Start();
@@ -162,8 +190,14 @@ void DirectPlayBackEngine::DirectCallback(const RenderCallbackType type)
 int32_t DirectPlayBackEngine::RegisterWriteCallback()
 {
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
-    CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_HANDLE, "null sink");
-    CHECK_AND_RETURN_RET_LOG(sink->IsInited(), ERR_NOT_STARTED, "sink Not Inited! Init the sink first");
+    if (sink == nullptr) {
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "sink is nullptr");
+    }
+    if (!sink->IsInited()) {
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_STATE_ILLEGAL, ERR_NOT_STARTED, __FUNCTION__,
+            "sink not inited");
+    }
 
     std::function<void(const RenderCallbackType type)> callback =
         std::bind(&DirectPlayBackEngine::DirectCallback, this, std::placeholders::_1);
@@ -204,7 +238,10 @@ void DirectPlayBackEngine::MixStreams()
 int32_t DirectPlayBackEngine::AddRenderer(const std::shared_ptr<IRendererStream> &stream)
 {
     AUDIO_INFO_LOG("Enter add");
-    CHECK_AND_RETURN_RET_LOG(stream != nullptr, ERR_INVALID_PARAM, "stream is null");
+    if (stream == nullptr) {
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_CREATE_INVALID_PARAM, ERR_INVALID_PARAM, __FUNCTION__,
+            "stream is null");
+    }
     if (!stream_) {
         AudioProcessConfig config = stream->GetAudioProcessConfig();
         int32_t result = InitSink(config.streamInfo);
@@ -283,7 +320,8 @@ int32_t DirectPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat forma
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ERR_INVALID_HANDLE;
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+            "GetRenderSink failed");
     }
     IAudioSinkAttr attr = {};
     attr.adapterName = PRIMARY_ADAPTER_TYPE;
@@ -299,7 +337,8 @@ int32_t DirectPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat forma
     int32_t ret = sink->Init(attr);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("init sink fail, sinkName: %{public}s", sinkName.c_str());
-        return ret;
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_CREATE_STREAM_FAIL, ret, __FUNCTION__,
+            "sink init failed");
     }
     float volume = 1.0f;
     ret = sink->SetVolume(volume, volume);

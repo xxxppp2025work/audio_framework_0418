@@ -17,12 +17,24 @@
 #endif
 
 #include "audio_injector_service.h"
+#include "audio_fault_code.h"
 #include "i_hpae_manager.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnInjectorServiceFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo, "AudioInjectorService");
+}
+} // namespace
+
 AudioInjectorService& AudioInjectorService::GetInstance()
 {
     static AudioInjectorService instance;
@@ -37,7 +49,10 @@ AudioInjectorService::AudioInjectorService()
 int32_t AudioInjectorService::PeekAudioData(const uint32_t sinkPortIndex, uint8_t *buffer, const size_t bufferSize,
     AudioStreamInfo &streamInfo)
 {
-    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERROR, "buffer is null");
+    if (buffer == nullptr) {
+        return ReturnInjectorServiceFault(AudioFaultCode::CTRL_QUERY_INVALID_PARAM, ERROR, __FUNCTION__,
+            "buffer is null");
+    }
     return HPAE::IHpaeManager::GetHpaeManager().PeekAudioData(sinkPortIndex, buffer, bufferSize, streamInfo);
 }
 

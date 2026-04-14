@@ -15,10 +15,22 @@
 
 
 #include "audio_spatialization_state_change_listener.h"
+#include "audio_fault_code.h"
 #include "audio_policy_log.h"
+#include "server_fault_reporter.h"
 
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+inline int32_t ReturnSpatializationStateListenerFault(uint32_t faultCode, int32_t errCode, const char *funcName,
+    const std::string &extraInfo = "")
+{
+    AUDIO_ERR_LOG("%{public}s, errCode:%{public}d, func:%{public}s, %{public}s",
+        GetFaultDescription(faultCode).c_str(), errCode, funcName, extraInfo.c_str());
+    return ReportServerFaultAndReturnLegacy(faultCode, errCode, funcName, extraInfo,
+        "AudioSpatializationStateChangeListener");
+}
+} // namespace
 
 AudioSpatializationStateChangeListener::AudioSpatializationStateChangeListener()
 {
@@ -38,7 +50,8 @@ int32_t AudioSpatializationStateChangeListener::OnSpatializationStateChange(
     std::shared_ptr<AudioSpatializationStateChangeCallback> cb = callback_.lock();
     if (cb == nullptr) {
         AUDIO_ERR_LOG("callback_ is nullptr");
-        return AUDIO_ERR;
+        return ReturnSpatializationStateListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, AUDIO_ERR,
+            __FUNCTION__, "callback_ is nullptr");
     }
 
     cb->OnSpatializationStateChange(spatializationState);
