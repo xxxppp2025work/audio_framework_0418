@@ -6965,9 +6965,9 @@ HWTEST_F(AudioCoreServiceUnitTest, ReloadNormalSource_007, TestSize.Level4)
 * @tc.number: ReleaseClient_001
 * @tc.desc  : Test ReleaseClient - Verify switch stream behavior for both true/false needRemoveFromMap.
 */
-HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_001, TestSize.Level1)	 
-{	 
-    auto pipeManager = AudioPipeManager::GetPipeManager();	 
+HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_001, TestSize.Level1)
+{
+    auto pipeManager = AudioPipeManager::GetPipeManager();
     pipeManager->curPipeList_.clear();
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
@@ -7020,13 +7020,13 @@ HWTEST_F(AudioCoreServiceUnitTest, ReleaseClient_001, TestSize.Level1)
 */
 HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Level1)
 {
-	AUDIO_INFO_LOG("AudioCoreServiceUnitTest HasNormalTypeCapturerSession_001 start");
-	auto coreService = GetServerPtr()->coreService_;
-	ASSERT_NE(coreService, nullptr);
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest HasNormalTypeCapturerSession_001 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
 
-	std::vector<std::shared_ptr<AudioPipeInfo>> emptyPipeList;
-	bool result = coreService->HasNormalTypeCapturerSession(emptyPipeList);
-	EXPECT_EQ(result, false);
+    std::vector<std::shared_ptr<AudioPipeInfo>> emptyPipeList;
+    bool result = coreService->HasNormalTypeCapturerSession(emptyPipeList);
+    EXPECT_EQ(result, false);
 }
 
 /**
@@ -7036,17 +7036,17 @@ HWTEST_F(AudioCoreServiceUnitTest, HasNormalTypeCapturerSession_001, TestSize.Le
 */
 HWTEST_F(AudioCoreServiceUnitTest, OnCapturerSessionRemoved_002, TestSize.Level1)
 {
-	AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_002 start");
-	auto coreService = GetServerPtr()->coreService_;
-	ASSERT_NE(coreService, nullptr);
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest OnCapturerSessionRemoved_002 start");
+    auto coreService = GetServerPtr()->coreService_;
+    ASSERT_NE(coreService, nullptr);
 
-	uint64_t sessionId = 500001;
-	coreService->sessionWithInputPipeRouteFlag_[sessionId] = AUDIO_INPUT_FLAG_NORMAL;
-	coreService->OnCapturerSessionRemoved(sessionId);
-	EXPECT_EQ(coreService->sessionWithInputPipeRouteFlag_.count(sessionId), 0);
-	coreService->sessionSourceTypeMap_.clear();
-	coreService->capturerSessionIdisRemovedSet_.clear();
-	coreService->sessionWithInputPipeRouteFlag_.clear();
+    uint64_t sessionId = 500001;
+    coreService->sessionWithInputPipeRouteFlag_[sessionId] = AUDIO_INPUT_FLAG_NORMAL;
+    coreService->OnCapturerSessionRemoved(sessionId);
+    EXPECT_EQ(coreService->sessionWithInputPipeRouteFlag_.count(sessionId), 0);
+    coreService->sessionSourceTypeMap_.clear();
+    coreService->capturerSessionIdisRemovedSet_.clear();
+    coreService->sessionWithInputPipeRouteFlag_.clear();
 }
 
 /**
