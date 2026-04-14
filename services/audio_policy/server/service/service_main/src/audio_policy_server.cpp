@@ -151,7 +151,6 @@ std::map<PolicyType, uint32_t> POLICY_TYPE_MAP = {
 AudioPolicyServer::AudioPolicyServer(int32_t systemAbilityId, bool runOnCreate)
     : SystemAbility(systemAbilityId, runOnCreate),
       audioEffectService_(AudioEffectService::GetAudioEffectService()),
-      audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
       audioStateManager_(AudioStateManager::GetAudioStateManager()),
       audioToneManager_(AudioToneManager::GetInstance()),
       audioMicrophoneDescriptor_(AudioMicrophoneDescriptor::GetInstance()),
@@ -2872,6 +2871,21 @@ std::set<int32_t> AudioPolicyServer::GetStreamIdsForAudioSessionByStreamUsage(
     return streamIds;
 }
 
+int32_t AudioPolicyServer::VerifyUidAndPid(const int32_t uid, const int32_t pid)
+{
+    if (PermissionUtil::VerifySystemPermission()) {
+        return SUCCESS;
+    }
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(uid == callerUid,
+        ERR_UNKNOWN, "The callingUid is not equal to clientUid");
+    auto callerPid = IPCSkeleton::GetCallingPid();
+    CHECK_AND_RETURN_RET_LOG(pid == callerPid,
+        ERR_UNKNOWN, "The callingPid is not equal to callerPid");
+ 
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::ActivateAudioInterrupt(
     const AudioInterrupt &audioInterruptIn, int32_t zoneID, bool isUpdatedAudioStrategy)
 {
@@ -2881,6 +2895,8 @@ int32_t AudioPolicyServer::ActivateAudioInterrupt(
         HILOG_COMM_ERROR("[ActivateAudioInterrupt]The interruptService_ is nullptr");
         return ERR_UNKNOWN;
     }
+    CHECK_AND_RETURN_RET_LOG(VerifyUidAndPid(audioInterrupt.uid, audioInterrupt.pid) == SUCCESS,
+        ERR_UNKNOWN, "VerifyUidAndPid failed");
 
     auto it = std::find(CAN_MIX_MUTED_STREAM.begin(), CAN_MIX_MUTED_STREAM.end(),
         audioInterrupt.audioFocusType.streamType);
@@ -2949,6 +2965,9 @@ int32_t AudioPolicyServer::SetAppSilentOnDisplay(const int32_t displayId)
 int32_t AudioPolicyServer::DeactivateAudioInterrupt(const AudioInterrupt &audioInterrupt, int32_t zoneID)
 {
     if (interruptService_ != nullptr) {
+        CHECK_AND_RETURN_RET_LOG(VerifyUidAndPid(audioInterrupt.uid, audioInterrupt.pid) == SUCCESS,
+            ERR_UNKNOWN, "VerifyUidAndPid failed");
+
         int32_t zoneId = interruptService_->FindAudioZoneByStreamId(audioInterrupt.streamId);
         StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(audioInterrupt.uid,
             audioInterrupt.streamId);
@@ -3409,8 +3428,6 @@ void AudioPolicyServer::RegisterClientDeathRecipient(const sptr<IRemoteObject> &
 void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
 {
     AUDIO_INFO_LOG("RegisteredTrackerClient died: remove entry, pid %{public}d uid %{public}d", pid, uid);
-    audioAffinityManager_.DelSelectCapturerDevice(uid);
-    audioAffinityManager_.DelSelectRendererDevice(uid);
     AudioBundleManager::RemoveBundleNameByUid(uid);
     AudioBundleManager::RemoveBundleInfoByUid(uid);
     AudioRouterInfra::GetInstance().OnAppDied(uid);
@@ -3438,8 +3455,6 @@ void AudioPolicyServer::RegisteredTrackerClientDied(pid_t pid, pid_t uid)
 void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)
 {
     AUDIO_INFO_LOG("RegisteredStreamListenerClient died: remove entry, pid %{public}d uid %{public}d", pid, uid);
-    audioAffinityManager_.DelSelectCapturerDevice(uid);
-    audioAffinityManager_.DelSelectRendererDevice(uid);
     AudioBundleManager::RemoveBundleNameByUid(uid);
     AudioBundleManager::RemoveBundleInfoByUid(uid);
     StandaloneModeManager::GetInstance().ResumeAllStandaloneApp(pid);
@@ -4914,15 +4929,14 @@ int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId,
         AUDIO_ERR_LOG("No permission");
         return ERR_PERMISSION_DENIED;
     }
-
-    auto mediaDeviceList = audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
-        "SetDeviceVolumeBehavior_1", ROUTER_TYPE_USER_SELECT);
+    FetchDeviceInfo info = { STREAM_USAGE_MEDIA, "SetDeviceVolumeBehavior_1", ROUTER_TYPE_USER_SELECT};
+    auto mediaDeviceList = audioRouterCenter_.FetchOutputDevices(info);
     CHECK_AND_RETURN_RET_LOG(!mediaDeviceList.empty(), ERROR, "mediaDeviceList is empty");
     std::shared_ptr<AudioDeviceDescriptor> newMediaDescriptor = mediaDeviceList.front();
     CHECK_AND_RETURN_RET_LOG(newMediaDescriptor != nullptr, ERROR, "newMediaDescriptor is nullptr");
 
-    auto callDeviceList = audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_VOICE_COMMUNICATION, -1,
-        "SetDeviceVolumeBehavior_2", ROUTER_TYPE_USER_SELECT);
+    info = { STREAM_USAGE_VOICE_COMMUNICATION, "SetDeviceVolumeBehavior_2", ROUTER_TYPE_USER_SELECT};
+    auto callDeviceList = audioRouterCenter_.FetchOutputDevices(info);
     CHECK_AND_RETURN_RET_LOG(!callDeviceList.empty(), ERROR, "callDeviceList is empty");
     std::shared_ptr<AudioDeviceDescriptor> newCallDescriptor = callDeviceList.front();
     CHECK_AND_RETURN_RET_LOG(newCallDescriptor != nullptr, ERROR, "newCallDescriptor is nullptr");
@@ -5207,7 +5221,7 @@ int32_t AudioPolicyServer::ActivateAudioSession(int32_t strategyIn)
 
     bool isStandalone = StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(
         IPCSkeleton::GetCallingUid(), true);
-    int32_t ret = UpdateAudioSceneAfterActivateSession(zoneId, callerPid, strategy, isStandalone);
+    int32_t ret = UpdateAudioSceneAfterActivateSession(zoneId, callerPid, strategy, isStandalone, callerUid);
     if ((ret == SUCCESS) && (sessionService_.IsSessionNeedToFetchOutputDevice(callerPid)) &&
         (eventEntry_ != nullptr)) {
         eventEntry_->FetchOutputDeviceAndRoute("ActivateAudioSession",
@@ -5223,10 +5237,11 @@ int32_t AudioPolicyServer::ActivateAudioSession(int32_t strategyIn)
 }
 
 int32_t AudioPolicyServer::UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
-    const AudioSessionStrategy &strategy, const bool isStandalone)
+    const AudioSessionStrategy &strategy, const bool isStandalone, int32_t callerUid)
 {
     std::lock_guard<std::mutex> lock(focusUpdateMutex_);
-    AudioInterruptResult result = interruptService_->ActivateAudioSession(zoneId, callerPid, strategy, isStandalone);
+    AudioInterruptResult result = interruptService_->ActivateAudioSession(zoneId, callerPid, strategy,
+        isStandalone, callerUid);
     CHECK_AND_RETURN_RET(result.needSetAudioScene, result.retCode);
     SetAudioSceneInternal(result.targetAudioScene, result.ownerUid, result.ownerPid);
     return result.retCode;
@@ -5278,7 +5293,9 @@ int32_t AudioPolicyServer::SetAudioSessionScene(int32_t audioSessionScene)
         return ERR_UNKNOWN;
     }
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    return interruptService_->SetAudioSessionScene(callerPid, static_cast<AudioSessionScene>(audioSessionScene));
+    int32_t callerUid = IPCSkeleton::GetCallingUid();
+    return interruptService_->SetAudioSessionScene(callerPid,
+        static_cast<AudioSessionScene>(audioSessionScene), callerUid);
 }
 
 int32_t AudioPolicyServer::EnableMuteSuggestionWhenMixWithOthers(bool enable)
@@ -5319,7 +5336,9 @@ int32_t AudioPolicyServer::SetDefaultOutputDevice(int32_t deviceType)
     }
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    int32_t ret = eventEntry_->SetSessionDefaultOutputDevice(callerPid, static_cast<DeviceType>(deviceType));
+    int32_t callerUid = IPCSkeleton::GetCallingUid();
+    int32_t ret = eventEntry_->SetSessionDefaultOutputDevice(callerPid,
+        static_cast<DeviceType>(deviceType), callerUid);
     if ((ret == SUCCESS) && (sessionService_.IsSessionNeedToFetchOutputDevice(callerPid))) {
         eventEntry_->FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
             AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);
@@ -5630,18 +5649,6 @@ int32_t AudioPolicyServer::SetSourceOutputStreamMute(int32_t uid, bool mute)
     return audioPolicyService_.SetSourceOutputStreamMute(uid, mute);
 }
 
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
-{
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(sessionID);
-    TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
-}
-
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID)
-{
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(sessionID);
-    TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
-}
-
 int32_t AudioPolicyServer::IsAcousticEchoCancelerSupported(int32_t sourceType, bool &ret)
 {
     ret = AudioServerProxy::GetInstance().IsAcousticEchoCancelerSupported(static_cast<SourceType>(sourceType));
@@ -5910,7 +5917,8 @@ int32_t AudioPolicyServer::SetAudioSessionBehavior(const uint32_t behavior)
         return ERR_UNKNOWN;
     }
     int32_t callerPid = IPCSkeleton::GetCallingPid();
-    return interruptService_->SetAudioSessionBehavior(callerPid, behavior);
+    int32_t callerUid = IPCSkeleton::GetCallingUid();
+    return interruptService_->SetAudioSessionBehavior(callerPid, behavior, callerUid);
 }
 
 int32_t AudioPolicyServer::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
