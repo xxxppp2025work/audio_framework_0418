@@ -36,6 +36,7 @@
 
 #include "iipc_stream.h"
 #include "audio_capturer_log.h"
+#include "audio_dump_pcm.h"
 #include "audio_errors.h"
 #include "volume_tools.h"
 #include "audio_ring_cache.h"
@@ -102,6 +103,7 @@ CapturerInClientInner::CapturerInClientInner(AudioStreamType eStreamType, int32_
 CapturerInClientInner::~CapturerInClientInner()
 {
     AUDIO_INFO_LOG("~CapturerInClientInner()");
+    DumpFileUtil::CloseDumpFile(&dumpInFd_);
     CapturerInClientInner::ReleaseAudioStream(true);
     AUDIO_INFO_LOG("[%{public}s] volume data counts: %{public}" PRId64, logUtilsTag_.c_str(), volumeDataCount_);
 }
@@ -549,6 +551,16 @@ int32_t CapturerInClientInner::InitCacheBuffer(size_t targetSize)
     return SUCCESS;
 }
 
+void CapturerInClientInner::InitDfxOperation()
+{
+    DumpFileUtil::CloseDumpFile(&dumpInFd_);
+    dumpInFile_ = std::to_string(sessionId_) + "_" + std::to_string(clientConfig_.streamInfo.customSampleRate == 0 ?
+        clientConfig_.streamInfo.samplingRate : clientConfig_.streamInfo.customSampleRate) + "_" +
+        std::to_string(clientConfig_.streamInfo.channels) + "_" + std::to_string(clientConfig_.streamInfo.format) +
+        "_capturer_client_in.pcm";
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpInFile_, &dumpInFd_);
+}
+
 int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &filterConfig)
 {
     AUDIO_INFO_LOG("Init Ipc stream");
@@ -584,6 +596,7 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     ret = ipcStream_->GetAudioSessionID(sessionId_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioSessionID failed:%{public}d", ret);
 
+    InitDfxOperation();
     InitCallbackHandler();
     return SUCCESS;
 }
@@ -1583,8 +1596,11 @@ int32_t CapturerInClientInner::Read(uint8_t &buffer, size_t userSize, bool isBlo
     size_t readSize = 0;
     int32_t res = HandleCapturerRead(readSize, userSize, buffer, isBlockingRead);
     CHECK_AND_RETURN_RET_LOG(res >= 0, ERROR, "HandleCapturerRead err : %{public}d", res);
-    BufferDesc tmpBuffer = {reinterpret_cast<uint8_t *>(&buffer), userSize, userSize};
-    VolumeTools::DfxOperation(tmpBuffer, clientConfig_.streamInfo, logUtilsTag_, volumeDataCount_);
+    if (readSize > 0) {
+        BufferDesc tmpBuffer = {reinterpret_cast<uint8_t *>(&buffer), readSize, readSize};
+        VolumeTools::DfxOperation(tmpBuffer, clientConfig_.streamInfo, logUtilsTag_, volumeDataCount_);
+        DumpFileUtil::WriteDumpFile(dumpInFd_, static_cast<void *>(&buffer), readSize);
+    }
     HandleCapturerPositionChanges(readSize);
     return readSize;
 }

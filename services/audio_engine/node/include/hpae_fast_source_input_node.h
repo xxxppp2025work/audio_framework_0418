@@ -24,12 +24,14 @@
 #include "common/hdi_adapter_info.h"
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
+#include "hpae_pcm_dumper.h"
 #include "manager/hdi_adapter_manager.h"
 #include "oh_audio_buffer.h"
 #include "source/i_audio_capture_source.h"
 
 namespace OHOS {
 namespace AudioStandard {
+struct SignalDetectAgent;
 namespace HPAE {
 
 class HpaeFastSourceInputNode : public OutputNode<HpaePcmBuffer *> {
@@ -71,6 +73,11 @@ private:
     void ResetReadPosition();
     bool GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime);
     bool TryReadOneSpan(uint64_t handlePos);
+    AudioStreamInfo GetDfxStreamInfo() const;
+    void InitDumpFile();
+    void InitLatencyMeasurement();
+    void DeinitLatencyMeasurement();
+    void CheckRecordSignal(uint8_t *buffer, size_t bufferSize);
 
     OutputPort<HpaePcmBuffer *> outputStream_;
     PcmBufferInfo pcmBufferInfo_;
@@ -90,6 +97,13 @@ private:
     bool needReSyncPosition_ = true;
 
     std::vector<char> historyData_;
+    mutable int64_t volumeDataCount_ = 0;
+    std::string logUtilsTag_ = "";
+    std::unique_ptr<HpaePcmDumper> dumpHdi_ = nullptr;
+    std::string dumpHdiName_ = "";
+    bool latencyMeasEnabled_ = false;
+    bool signalDetected_ = false;
+    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

@@ -25,6 +25,7 @@
 #include "audio_utils.h"
 #include "hpae_format_convert.h"
 #include "hpae_node_common.h"
+#include "volume_tools.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -40,6 +41,8 @@ HpaeFastSourceInputNode::HpaeFastSourceInputNode(HpaeNodeInfo &nodeInfo)
       inputAudioBuffer_(pcmBufferInfo_)
 {
     inputAudioBuffer_.SetSourceBufferType(nodeInfo.sourceBufferType);
+    logUtilsTag_ = "HpaeFastSourceInputNode::" +
+        (nodeInfo.deviceClass.empty() ? std::string("Fast") : nodeInfo.deviceClass);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeFastSourceInputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
@@ -50,6 +53,7 @@ HpaeFastSourceInputNode::HpaeFastSourceInputNode(HpaeNodeInfo &nodeInfo)
 
 HpaeFastSourceInputNode::~HpaeFastSourceInputNode()
 {
+    DeinitLatencyMeasurement();
     (void)CapturerSourceDeInit();
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.", GetNodeId(), GetNodeName().c_str());
@@ -165,6 +169,8 @@ int32_t HpaeFastSourceInputNode::CapturerSourceInit(IAudioSourceAttr &attr)
     }
     int32_t ret = PrepareDeviceBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "PrepareDeviceBuffer failed");
+    InitDumpFile();
+    InitLatencyMeasurement();
     SetSourceState(STREAM_MANAGER_IDLE);
     return SUCCESS;
 }
@@ -189,6 +195,8 @@ int32_t HpaeFastSourceInputNode::CapturerSourceDeInit()
     historyData_.clear();
     curReadPos_ = 0;
     state_ = STREAM_MANAGER_RELEASED;
+    dumpHdi_.reset();
+    DeinitLatencyMeasurement();
     return SUCCESS;
 }
 
@@ -364,11 +372,77 @@ bool HpaeFastSourceInputNode::TryReadOneSpan(uint64_t handlePos)
     BufferDesc readBuf = {};
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_->GetReadbuffer(curReadPos_, readBuf) == SUCCESS, false,
         "GetReadbuffer failed, curReadPos:%{public}" PRIu64, curReadPos_);
+    CheckRecordSignal(readBuf.buffer, readBuf.bufLength);
+    VolumeTools::DfxOperation(readBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
+    if (dumpHdi_ != nullptr) {
+        dumpHdi_->Dump(reinterpret_cast<int8_t *>(readBuf.buffer), static_cast<int32_t>(readBuf.bufLength));
+    }
     historyData_.insert(historyData_.end(), readBuf.buffer, readBuf.buffer + readBuf.bufLength);
     curReadPos_ += srcSpanSizeInframe_;
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_->SetCurReadFrame(curReadPos_, false) == SUCCESS, false,
         "SetCurReadFrame failed");
     return true;
+}
+
+AudioStreamInfo HpaeFastSourceInputNode::GetDfxStreamInfo() const
+{
+    AudioStreamInfo streamInfo = {};
+    const auto &nodeInfo = GetNodeInfo();
+    streamInfo.samplingRate = nodeInfo.samplingRate;
+    streamInfo.customSampleRate = nodeInfo.customSampleRate;
+    streamInfo.format = nodeInfo.format;
+    streamInfo.channels = nodeInfo.channels;
+    streamInfo.channelLayout = nodeInfo.channelLayout;
+    return streamInfo;
+}
+
+void HpaeFastSourceInputNode::InitDumpFile()
+{
+    dumpHdiName_ = "hpae_fast_source_hdi_audio_" + std::to_string(audioSourceAttr_.deviceType) + "_" +
+        GetDeviceClass() + "_" + GetTime() + "_" + std::to_string(audioSourceAttr_.sampleRate) + "_" +
+        std::to_string(audioSourceAttr_.channel) + "_" + std::to_string(audioSourceAttr_.format) + ".pcm";
+    dumpHdi_ = std::make_unique<HpaePcmDumper>(dumpHdiName_);
+}
+
+void HpaeFastSourceInputNode::InitLatencyMeasurement()
+{
+    if (latencyMeasEnabled_ || !AudioLatencyMeasurement::CheckIfEnabled()) {
+        return;
+    }
+    signalDetectAgent_ = std::make_shared<SignalDetectAgent>();
+    CHECK_AND_RETURN_LOG(signalDetectAgent_ != nullptr, "LatencyMeas signalDetectAgent_ is nullptr");
+    signalDetectAgent_->sampleRate_ = static_cast<int32_t>(audioSourceAttr_.sampleRate);
+    signalDetectAgent_->channels_ = audioSourceAttr_.channel;
+    signalDetectAgent_->sampleFormat_ = audioSourceAttr_.format;
+    signalDetectAgent_->formatByteSize_ = GetFormatByteSize(static_cast<AudioSampleFormat>(audioSourceAttr_.format));
+    latencyMeasEnabled_ = true;
+    signalDetected_ = false;
+}
+
+void HpaeFastSourceInputNode::DeinitLatencyMeasurement()
+{
+    signalDetectAgent_ = nullptr;
+    latencyMeasEnabled_ = false;
+    signalDetected_ = false;
+}
+
+void HpaeFastSourceInputNode::CheckRecordSignal(uint8_t *buffer, size_t bufferSize)
+{
+    if (!latencyMeasEnabled_) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(signalDetectAgent_ != nullptr, "LatencyMeas signalDetectAgent_ is nullptr");
+    CHECK_AND_RETURN_LOG(audioCapturerSource_ != nullptr, "audioCapturerSource_ is nullptr");
+    signalDetected_ = signalDetectAgent_->CheckAudioData(buffer, bufferSize);
+    if (signalDetected_) {
+        AudioParamKey key = NONE;
+        std::string condition = "debug_audio_latency_measurement";
+        std::string dspTime = audioCapturerSource_->GetAudioParameter(key, condition);
+        LatencyMonitor::GetInstance().UpdateSinkOrSourceTime(false, signalDetectAgent_->lastPeakBufferTime_);
+        LatencyMonitor::GetInstance().UpdateDspTime(dspTime);
+        AUDIO_INFO_LOG("LatencyMeas hpae fast source signal detected");
+        signalDetected_ = false;
+    }
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
