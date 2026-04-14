@@ -659,17 +659,16 @@ int32_t AudioVolumeManager::SaveSpecifiedDeviceVolume(AudioStreamType streamType
         VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeLevel, deviceType);
 }
 
-int32_t AudioVolumeManager::SelectDealSafeVolume(AudioStreamType streamType, int32_t volumeLevel,
-    DeviceType deviceType)
+int32_t AudioVolumeManager::SelectDealSafeVolume(AudioStreamType streamType, int32_t volumeLevel)
 {
     int32_t sVolumeLevel = volumeLevel;
     if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) != STREAM_MUSIC) {
         // Safe Volume only applying to  STREAM_MUSIC
         return sVolumeLevel;
     }
-    DeviceType curOutputDeviceType = (deviceType == DEVICE_TYPE_NONE) ?
-        audioActiveDevice_.GetDeviceForVolume(streamType)->deviceType_ : deviceType;
-    DeviceCategory curOutputDeviceCategory = audioPolicyManager_.GetCurrentOutputDeviceCategory();
+    auto targetDevice = audioActiveDevice_.GetDeviceForVolume(streamType);
+    DeviceType curOutputDeviceType = targetDevice->deviceType_;
+    DeviceCategory curOutputDeviceCategory = targetDevice->deviceCategory_;
     if (sVolumeLevel > audioPolicyManager_.GetSafeVolumeLevel()) {
         switch (curOutputDeviceType) {
             case DEVICE_TYPE_BLUETOOTH_A2DP:

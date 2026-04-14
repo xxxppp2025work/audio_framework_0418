@@ -227,8 +227,7 @@ private:
     void SetSafeVolumeCallback(AudioStreamType streamType, bool updateUi = true);
     void SetDeviceSafeVolumeStatus();
     void SetAbsVolumeSceneAsync(const std::string &macAddress, const bool support, int32_t volume);
-    int32_t SelectDealSafeVolume(AudioStreamType streamType, int32_t volumeLevel,
-        DeviceType deviceType = DEVICE_TYPE_NONE);
+    int32_t SelectDealSafeVolume(AudioStreamType streamType, int32_t volumeLevel);
     void PublishSafeVolumeNotification(int32_t notificationId);
     void CancelSafeVolumeNotification(int32_t notificationId);
     bool IsWiredHeadSet(const DeviceType &deviceType);
