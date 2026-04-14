@@ -511,7 +511,9 @@ public:
 
     int32_t ReleaseAudioZone(int32_t zoneId) override;
 
-    int32_t UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context) override;
+    void UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context) override;
+
+    int32_t GetAudioZoneForApp(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds) override;
 
     int32_t GetAllAudioZone(std::vector<std::shared_ptr<AudioZoneDescriptor>> &descs) override;
 

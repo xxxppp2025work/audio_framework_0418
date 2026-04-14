@@ -3706,12 +3706,10 @@ HWTEST(AudioPolicyUnitTest, UpdateContextForAudioZone_001, TestSize.Level1)
     AudioZoneContext context = {};
 
     // Test zoneId = 0
-    int32_t ret = server->UpdateContextForAudioZone(0, context);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    server->UpdateContextForAudioZone(0, context);
 
-    // Test zoneId < 0
-    ret = server->UpdateContextForAudioZone(-1, context);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    // Test zoneId < 0 - should not crash
+    server->UpdateContextForAudioZone(-1, context);
 }
 
 /**
@@ -3730,11 +3728,30 @@ HWTEST(AudioPolicyUnitTest, UpdateContextForAudioZone_003, TestSize.Level1)
     AudioZoneContext context = {};
     context.focusStrategy_ = AudioZoneFocusStrategy::LOCAL_FOCUS_STRATEGY;
     context.backStrategy_ = MediaBackStrategy::STOP;
+    context.userId_ = 100;
 
     int32_t zoneId = 1;
 
-    int32_t ret = server->UpdateContextForAudioZone(zoneId, context);
-    EXPECT_EQ(ret, SUCCESS);
+    server->UpdateContextForAudioZone(zoneId, context);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer::GetAudioZoneForApp.
+* @tc.number: GetAudioZoneForApp_001
+* @tc.desc  : Test GetAudioZoneForApp rejects system service caller.
+*/
+HWTEST(AudioPolicyUnitTest, GetAudioZoneForApp_001, TestSize.Level1)
+{
+    int32_t systemAbilityId = 3009;
+    bool runOnCreate = false;
+    auto server = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
+    ASSERT_TRUE(server != nullptr);
+
+    std::vector<int32_t> userIds = {100, 101};
+    std::vector<int32_t> retUserIds;
+    int32_t ret = server->GetAudioZoneForApp(userIds, retUserIds);
+    EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
+    EXPECT_TRUE(retUserIds.empty());
 }
 
 /**
