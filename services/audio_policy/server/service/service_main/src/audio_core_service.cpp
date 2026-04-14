@@ -2989,7 +2989,7 @@ void AudioCoreService::OnCapturerSessionRemoved(uint64_t sessionID)
             CHECK_AND_RETURN_LOG(!HasNormalTypeCapturerSession(pipeList), "Has normal type capturer session");
             CloseNormalSource();
             return;
-        }   
+        }
     }
     if (sessionWithInputPipeRouteFlag_.count(sessionID) > 0) {
         sessionWithInputPipeRouteFlag_.erase(sessionID);
