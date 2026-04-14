@@ -217,6 +217,7 @@ int32_t AudioLoopbackPrivate::SetVolume(float volume)
     if (currentState_ == LOOPBACK_STATE_RUNNING) {
         std::string parameters = "Karaoke_volume=" + karaokeParams_["Karaoke_volume"];
         CHECK_AND_RETURN_RET_LOG(SetKaraokeParameters(parameters), ERROR, "SetVolume failed");
+        AudioPolicyManager::GetInstance().SetLoopbackVolume(volume);
     }
     return SUCCESS;
 }
@@ -224,9 +225,7 @@ int32_t AudioLoopbackPrivate::SetVolume(float volume)
 float AudioLoopbackPrivate::GetVolume()
 {
     std::lock_guard<std::mutex> lock(loopbackMutex_);
-    std::string volumeStr = karaokeParams_["Karaoke_volume"];
-    int volumeInt = std::stoi(volumeStr);
-    return static_cast<float>(volumeInt) / VALUE_HUNDRED;
+    return AudioPolicyManager::GetInstance().GetLoopbackVolume();
 }
 
 bool AudioLoopbackPrivate::SetReverbPreset(AudioLoopbackReverbPreset preset)

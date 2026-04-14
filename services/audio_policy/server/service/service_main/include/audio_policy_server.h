@@ -16,6 +16,7 @@
 #ifndef ST_AUDIO_POLICY_SERVER_H
 #define ST_AUDIO_POLICY_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <pthread.h>
 
@@ -381,6 +382,8 @@ public:
  	    std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret) override;
     int32_t IsIntelligentNoiseReductionEnabledForCurrentDevice(int32_t sourceType, bool &ret) override;
     int32_t SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret) override;
+    int32_t SetLoopbackVolume(float volume, bool &ret) override;
+    int32_t GetLoopbackVolume(float &volume, bool &ret) override;
 
     int32_t GetNetworkIdByGroupId(int32_t groupId, std::string &networkId) override;
 
@@ -978,6 +981,7 @@ private:
     int32_t loudVolumeSupportMode_ = 0;
 #endif
     bool isHighResolutionExist_ = false;
+    std::atomic<float> loopbackVolume_ = 0.0f;
     std::mutex descLock_;
 
     using DumpFunc = void(AudioPolicyServer::*)(std::string &dumpString);

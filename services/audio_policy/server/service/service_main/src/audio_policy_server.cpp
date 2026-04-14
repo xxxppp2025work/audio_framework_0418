@@ -153,7 +153,7 @@ const std::set<DeviceType> g_maySupportedDeviceTypeSet = {
 
 const std::set<std::pair<DeviceType, DeviceType>> g_maySupportedDevicePairSet = {
     {DEVICE_TYPE_USB_ARM_HEADSET, DEVICE_TYPE_USB_ARM_HEADSET},
-    {DEVICE_TYPE_USB_HEADSET, DEVICE_TYPE_USB_ARM_HEADSET},
+    {DEVICE_TYPE_USB_HEADSET, DEVICE_TYPE_USB_HEADSET},
     {DEVICE_TYPE_USB_HEADSET, DEVICE_TYPE_NEARLINK},
     {DEVICE_TYPE_MIC, DEVICE_TYPE_NEARLINK},
 };
@@ -5606,6 +5606,26 @@ int32_t AudioPolicyServer::IsAcousticEchoCancelerSupported(int32_t sourceType, b
 int32_t AudioPolicyServer::SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret)
 {
     ret = AudioServerProxy::GetInstance().SetKaraokeParameters(static_cast<DeviceType>(deviceType), parameters);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::SetLoopbackVolume(float volume, bool &ret)
+{
+    ret = false;
+    CHECK_AND_RETURN_RET_LOG(volume >= 0.0f && volume <= 1.0f, SUCCESS,
+        "SetLoopbackVolume invalid volume %{public}f", volume);
+
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    AUDIO_INFO_LOG("SetLoopbackVolume callingPid %{public}d, volume %{public}f", callerPid, volume);
+    loopbackVolume_.store(volume, std::memory_order_relaxed);
+    ret = true;
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::GetLoopbackVolume(float &volume, bool &ret)
+{
+    volume = loopbackVolume_.load(std::memory_order_relaxed);
+    ret = true;
     return SUCCESS;
 }
 
