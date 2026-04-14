@@ -795,7 +795,7 @@ HWTEST_F(AudioRouterFollowStrategyUnitTest, AudioRouterFollowStrategyUnitTest_01
 
     strategy.SetMediaOutputDevice(TEST_APP_UID_10001, INVALID_STREAM_ID, speaker);
     AudioRouterInfra::GetInstance().UpdateOutputStreamState(
-        TEST_APP_UID_10001, 100000, STREAM_USAGE_MEDIA, StreamState::STARTED);
+        TEST_APP_UID_10001, 100000, STREAM_USAGE_MEDIA, RendererState::RENDERER_RUNNING);
     AudioRouterInfra::GetInstance().UpdateAppForegroundState(TEST_APP_UID_10001, true);
     auto appResult = strategy.GetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID);
     ASSERT_NE(appResult, nullptr);
