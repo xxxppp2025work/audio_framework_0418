@@ -307,8 +307,15 @@ void *LocalDeviceManager::CreateRender(const std::string &adapterName, void *par
     localDeviceDesc->portId = GetPortId(adapterName, PORT_OUT);
 
     struct IAudioRender *render = nullptr;
-    int32_t ret = wrapper->adapter_->CreateRender(wrapper->adapter_, localDeviceDesc, localParam, &render,
-        &hdiRenderId);
+    int32_t ret = SUCCESS;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
+        ret = wrapper->adapter_->CreateRender(wrapper->adapter_, localDeviceDesc, localParam, &render,
+            &hdiRenderId);
+        if (ret == SUCCESS && render != nullptr) {
+            wrapper->hdiRenderIds_.insert(hdiRenderId);
+        }
+    }
     if (ret != SUCCESS || render == nullptr) {
         AUDIO_ERR_LOG("create render fail");
         HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
@@ -318,9 +325,6 @@ void *LocalDeviceManager::CreateRender(const std::string &adapterName, void *par
     }
     AUDIO_INFO_LOG("create render success, hdiRenderId: %{public}u, desc: %{public}s", hdiRenderId,
         localDeviceDesc->desc);
-
-    std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
-    wrapper->hdiRenderIds_.insert(hdiRenderId);
     return render;
 }
 
@@ -331,10 +335,9 @@ void LocalDeviceManager::DestroyRender(const std::string &adapterName, uint32_t 
     std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         adapterName.c_str());
+    std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
     CHECK_AND_RETURN_LOG(wrapper->hdiRenderIds_.count(hdiRenderId) != 0, "render not exist");
     wrapper->adapter_->DestroyRender(wrapper->adapter_, hdiRenderId);
-
-    std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
     wrapper->hdiRenderIds_.erase(hdiRenderId);
 }
 
@@ -351,8 +354,15 @@ void *LocalDeviceManager::CreateCapture(const std::string &adapterName, void *pa
     localDeviceDesc->portId = GetPortId(adapterName, PORT_IN);
 
     struct IAudioCapture *capture = nullptr;
-    int32_t ret = wrapper->adapter_->CreateCapture(wrapper->adapter_, localDeviceDesc, localParam, &capture,
-        &hdiCaptureId);
+    int32_t ret = SUCCESS;
+    {
+        std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
+        ret = wrapper->adapter_->CreateCapture(wrapper->adapter_, localDeviceDesc, localParam, &capture,
+            &hdiCaptureId);
+        if (ret == SUCCESS && capture != nullptr) {
+            wrapper->hdiCaptureIds_.insert(hdiCaptureId);
+        }
+    }
     if (ret != SUCCESS || capture == nullptr) {
         AUDIO_ERR_LOG("create capture fail");
         HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret, (adapterName +
@@ -361,9 +371,6 @@ void *LocalDeviceManager::CreateCapture(const std::string &adapterName, void *pa
         return nullptr;
     }
     AUDIO_INFO_LOG("create capture success, hdiCaptureId: %{public}u", hdiCaptureId);
-
-    std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
-    wrapper->hdiCaptureIds_.insert(hdiCaptureId);
     return capture;
 }
 
@@ -374,10 +381,9 @@ void LocalDeviceManager::DestroyCapture(const std::string &adapterName, uint32_t
     std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         adapterName.c_str());
+    std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
     CHECK_AND_RETURN_LOG(wrapper->hdiCaptureIds_.count(hdiCaptureId) != 0, "capture not exist");
     wrapper->adapter_->DestroyCapture(wrapper->adapter_, hdiCaptureId);
-
-    std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
     wrapper->hdiCaptureIds_.erase(hdiCaptureId);
 }
 
