@@ -239,3 +239,44 @@ int main(int argc, char* argv[])
     AUDIO_INFO_LOG("音频唤醒追踪测试结束.");
     return 0;
 }
+
+
+@echo off
+chcp 65001 >nul
+setlocal
+set EXECUTABLE_NAME=audio_wakeup_track_test
+set LOCAL_PATH=%EXECUTABLE_NAME%
+set DEVICE_PATH=/data/local/tmp/%EXECUTABLE_NAME%
+echo ========================================
+echo 音频唤醒追踪测试脚本
+echo ========================================
+echo [1] 检查设备连接...
+adb devices | findstr "device" >nul
+if errorlevel 1 (
+    echo 未检测到设备,请确保手机已连接并开启USB调试
+    pause
+    exit /b 1
+)
+echo 设备已连接
+echo [2] 推送可执行文件到设备...
+adb push %LOCAL_PATH% %DEVICE_PATH%
+if errorlevel 1 (
+    echo 推送失败
+    pause
+    exit /b 1
+)
+echo 推送成功
+echo [3] 设置执行权限...
+adb shell chmod 755 %DEVICE_PATH%
+echo 权限设置完成
+echo [4] 执行测试...
+echo ----------------------------------------
+adb shell %DEVICE_PATH%
+echo ----------------------------------------
+echo [5] 清理设备上的测试文件...
+adb shell rm %DEVICE_PATH%
+echo 清理完成
+echo ========================================
+echo 测试完成
+echo ========================================
+pause
