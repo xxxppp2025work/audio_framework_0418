@@ -1116,6 +1116,8 @@ void OHAudioBufferBase::InitBasicBufferInfo()
 void OHAudioBufferBase::WakeFutexIfNeed(uint32_t wakeVal)
 {
     if (basicBufferInfo_) {
+        Trace::Count("OHAudioBufferBase::WakeFutexVal", static_cast<int64_t>(wakeVal));
+        Trace::Count("OHAudioBufferBase::FutexBeforeWake", static_cast<int64_t>(basicBufferInfo_->futexObj.load()));
         FutexTool::FutexWake(&(basicBufferInfo_->futexObj), wakeVal);
     }
 }

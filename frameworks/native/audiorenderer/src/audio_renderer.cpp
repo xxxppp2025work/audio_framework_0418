@@ -35,6 +35,7 @@
 #include "app_bundle_manager.h"
 #include "audio_stream_types.h"
 #include "audio_performance_monitor.h"
+#include "audio_device_info.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -66,7 +67,6 @@ static constexpr float MIN_LOUDNESS_GAIN = -90.0;
 static constexpr float MAX_LOUDNESS_GAIN = 24.0;
 static constexpr int32_t UID_MEDIA = 1013;
 static constexpr int32_t SWITCH_WAIT_TIME_MS = 20; //20ms
-static constexpr int32_t APP_SELECT_INDEPENDENT = 1;
 
 static const std::map<AudioStreamType, StreamUsage> STREAM_TYPE_USAGE_MAP = {
     {STREAM_MUSIC, STREAM_USAGE_MUSIC},
@@ -404,6 +404,7 @@ void AudioRendererPrivate::HandleSetRendererInfoByOptions(const AudioRendererOpt
     rendererInfo_.loopbackMode = rendererOptions.rendererInfo.loopbackMode;
 
     rendererInfo_.privacyType = rendererOptions.privacyType;
+    rendererInfo_.voipNoPrivacyFlag = rendererOptions.rendererInfo.voipNoPrivacyFlag;
     strategy_ = rendererOptions.strategy;
     originalStrategy_ = rendererOptions.strategy;
 }
@@ -2114,7 +2115,7 @@ int32_t AudioRendererPrivate::SelectOutputDeviceInner(const std::shared_ptr<Audi
     audioRendererFilter->streamId = static_cast<int32_t>(sessionID_);
     audioRendererFilter->rendererInfo = rendererInfo_;
     return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
-        APP_SELECT_INDEPENDENT);
+        SELECT_STRATEGY_STREAM);
 }
 
 int32_t AudioRendererPrivate::SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
@@ -2620,7 +2621,8 @@ void AudioRendererPrivate::WriteSwitchStreamLogMsg()
 }
 
 void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
-    const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason)
+    const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason,
+    const AudioDeviceDescriptor &preDeviceInfo)
 {
     AUDIO_INFO_LOG("OnRendererStateChange");
     std::vector<std::shared_ptr<AudioRendererOutputDeviceChangeCallback>> callbacks;
@@ -2633,11 +2635,14 @@ void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
     for (auto &cb : callbacks) {
         if (cb != nullptr) {
             cb->OnOutputDeviceChange(deviceInfo, reason);
+            CHECK_AND_CONTINUE_LOG(cb != nullptr, "cb is nullptr");
+            cb->OnOutputDeviceChangeWithPreDevice(deviceInfo, reason, preDeviceInfo);
         }
     }
 
-    AUDIO_INFO_LOG("sessionId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu",
-        sessionId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason), callbacks.size());
+    AUDIO_INFO_LOG("sessionId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu\
+        preDeviceType: %{public}d", sessionId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason),
+        callbacks.size(), static_cast<int>(preDeviceInfo.deviceType_));
 }
 
 // NOTIFY: Possible audioRendererPrivate destruction here.
@@ -3314,6 +3319,11 @@ int32_t AudioRendererPrivate::SetIndependentAudioSessionStrategy(
     if ((behavior & static_cast<uint32_t>(AudioSessionBehaviorFlags::VOIP_PRIVACY_TYPE_PUBLIC)) &&
         (audioInterrupt_.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION)) {
         audioInterrupt_.behaviorFlags_.voipNoPrivacyFlag = true;
+        rendererInfo_.voipNoPrivacyFlag = true;
+        if (audioStream_ != nullptr) {
+            audioStream_->SetRendererInfo(rendererInfo_);
+            audioStream_->CheckInnerCapVoIP();
+        }
         AUDIO_INFO_LOG("Renderer id: %{public}d activated VOIP_PRIVACY_TYPE_PUBLIC success", sessionID_);
     }
     if (behavior & static_cast<uint32_t>(AudioSessionBehaviorFlags::MUTE_WHEN_INTERRUPTED)) {
@@ -3332,7 +3342,7 @@ int32_t AudioRendererPrivate::SetMainUseArk(bool isMainUseArk)
     if (!isFirstSetMainUseArk_) {
         return ERROR_ILLEGAL_STATE;
     }
-    AudioPerformanceMonitor::GetInstance().UpdateIsUseArk(sessionID_, isMainUseArk);
+    audioStream_->UpdateUnderrunInfo(UNDERRUN_TYPE_ISUSEARK, isMainUseArk);
     isFirstSetMainUseArk_ = false;
     return SUCCESS;
 }

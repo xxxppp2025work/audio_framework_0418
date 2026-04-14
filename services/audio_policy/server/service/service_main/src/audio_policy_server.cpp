@@ -53,6 +53,8 @@
 #include "audio_volume_utils.h"
 #include "audio_select_interface_service.h"
 #include "audio_router_infra.h"
+#include "audio_device_info.h"
+
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -1233,6 +1235,7 @@ int32_t AudioPolicyServer::SetSystemAppVolumeMutedForUidInternal(int32_t appUid,
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = LOCAL_NETWORK_ID;
     volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
+    volumeEvent.appUid = appUid;
     CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
     audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
     return ret;
@@ -1267,6 +1270,7 @@ int32_t AudioPolicyServer::SetSystemAppVolumePercentageForUidInternal(int32_t ap
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = LOCAL_NETWORK_ID;
     volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
+    volumeEvent.appUid = appUid;
     CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
     audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
     return ret;
@@ -1875,6 +1879,10 @@ int32_t AudioPolicyServer::SelectOutputDevice(const sptr<AudioRendererFilter> &a
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors,
     const int32_t audioDeviceSelectMode)
 {
+    if (!IsEnhancedRoutingAvailableForSelectMode(audioDeviceSelectMode)) {
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+            "SelectInputDevice: No system permission");
+    }
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
         "SelectOutputDevice: No system permission");
     CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && !audioDeviceDescriptors.empty() &&
@@ -1916,12 +1924,23 @@ int32_t AudioPolicyServer::SetMediaOutputDevice(int32_t deviceTypeIn)
     return eventEntry_->SetMediaOutputDeviceByUid(static_cast<DeviceType>(deviceTypeIn), callerUid);
 }
 
+bool AudioPolicyServer::IsEnhancedRoutingAvailableForSelectMode(int32_t audioDeviceSelectMode)
+{
+    bool isAppMode = audioDeviceSelectMode == SELECT_STRATEGY_STREAM ||
+        audioDeviceSelectMode == SELECT_STRATEGY_INDEPENDENT;
+    return audioPolicyService_.IsEnhancedRoutingSupported() && isAppMode;
+}
+
 int32_t AudioPolicyServer::SelectInputDevice(const sptr<AudioCapturerFilter> &audioCapturerFilter,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
-        "SelectInputDevice: No system permission");
-    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !audioDeviceDescriptors.empty() &&
+    CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr, ERROR, "SelectInputDevice: ptr exception");
+    if (!IsEnhancedRoutingAvailableForSelectMode(audioCapturerFilter->audioDeviceSelectMode)) {
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+            "SelectInputDevice: No system permission");
+    }
+
+    CHECK_AND_RETURN_RET_LOG(!audioDeviceDescriptors.empty() &&
         audioDeviceDescriptors[0] != nullptr, ERROR, "SelectInputDevice: ptr exception");
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> targetInputDevice;
@@ -2311,8 +2330,10 @@ int32_t AudioPolicyServer::SetInputDevice(int32_t deviceType, uint32_t sessionID
         AUDIO_ERR_LOG("SetInputDevice: No system permission");
         return ERR_PERMISSION_DENIED;
     }
-    return eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), sessionID,
-        static_cast<SourceType>(sourceType), isRunning);
+    AUDIO_INFO_LOG("stream %{public}u run %{public}d with usage %{public}d selects input device %{public}d",
+        sessionID, isRunning, sourceType, deviceType);
+    int32_t callerUid = static_cast<int32_t>(IPCSkeleton::GetCallingUid());
+    return eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), sessionID, callerUid);
 }
 // LCOV_EXCL_STOP
 
@@ -5266,6 +5287,15 @@ int32_t AudioPolicyServer::SetDefaultOutputDevice(int32_t deviceType)
     return ret;
 }
 
+int32_t AudioPolicyServer::SetSplitModeReady()
+{
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(eventEntry_ != nullptr, ERR_UNKNOWN, "eventEntry_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(callerUid == UID_CAR_DISTRIBUTED_ENGINE_SA, ERR_PERMISSION_DENIED,
+        "callerUid %{public}d is not allow SetSplitModeReady", callerUid);
+    return eventEntry_->SetSplitModeReady();
+}
+
 int32_t AudioPolicyServer::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
@@ -5586,7 +5616,16 @@ int32_t AudioPolicyServer::SetKaraokeParameters(int32_t deviceType, const std::s
 int32_t AudioPolicyServer::IsAudioLoopbackSupported(int32_t modeIn, int32_t deviceType, bool &ret)
 {
     AudioLoopbackMode mode = static_cast<AudioLoopbackMode>(modeIn);
-    ret = AudioServerProxy::GetInstance().IsAudioLoopbackSupported(mode, static_cast<DeviceType>(deviceType));
+    DeviceType type = static_cast<DeviceType>(deviceType);
+    ret = AudioServerProxy::GetInstance().IsAudioLoopbackSupported(mode, type);
+    if (ret && type == DEVICE_TYPE_NEARLINK) {
+        if (type != audioActiveDevice_.GetCurrentOutputDeviceType()) {
+            ret = false;
+            return SUCCESS;
+        }
+        std::string remoteAddr = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+        ret = SleAudioDeviceManager::GetInstance().IsAudioLoopbackSupported(remoteAddr);
+    }
     return SUCCESS;
 }
 

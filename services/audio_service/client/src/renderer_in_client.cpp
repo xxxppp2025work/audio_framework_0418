@@ -70,6 +70,7 @@ static const size_t MAX_WRITE_SIZE = 20 * 1024 * 1024; // 20M
 static const int32_t OPERATION_TIMEOUT_IN_MS = 1000; // 1000ms
 static const int32_t OFFLOAD_OPERATION_TIMEOUT_IN_MS = 8000; // 8000ms for offload
 static const int32_t WRITE_CACHE_TIMEOUT_IN_MS = 1500; // 1500ms
+static const int32_t FAST_WRITE_CACHE_TIMEOUT_IN_MS = 40; // 40ms, align with legacy AudioProcessInClient
 static const int32_t WRITE_BUFFER_TIMEOUT_IN_MS = 20; // ms
 static const uint32_t WAIT_FOR_NEXT_CB = 10000; // 10ms
 static constexpr int32_t ONE_MINUTE = 60;
@@ -270,6 +271,41 @@ int32_t RendererInClientInner::InitSharedBuffer()
     return SUCCESS;
 }
 
+bool RendererInClientInner::IsLowLatencyRenderer() const
+{
+    return rendererInfo_.rendererFlags == AUDIO_FLAG_MMAP || rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_FAST;
+}
+
+uint64_t RendererInClientInner::GetDefaultCallbackBufferDurationInUs() const
+{
+    if (!IsLowLatencyRenderer()) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    uint32_t sampleRate = curStreamParams_.customSampleRate == 0 ? curStreamParams_.samplingRate :
+        curStreamParams_.customSampleRate;
+    if (sampleRate == 0) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    // For low-latency callback mode, the callback quantum should follow one server span.
+    // cacheSizeInFrame_ comes from server engine size, which is typically span * 2.
+    uint32_t frameCount = spanSizeInFrame_ > 0 ? spanSizeInFrame_ : cacheSizeInFrame_.load();
+    if (frameCount == 0) {
+        return OLD_BUF_DURATION_IN_USEC;
+    }
+    uint64_t durationInUs = static_cast<uint64_t>(frameCount) * AUDIO_US_PER_S / sampleRate;
+    AUDIO_INFO_LOG("GetDefaultCallbackBufferDurationInUs low latency, frameCount:%{public}u sampleRate:%{public}u "
+        "durationInUs:%{public}" PRIu64, frameCount, sampleRate, durationInUs);
+    return durationInUs;
+}
+
+int32_t RendererInClientInner::GetBufferWaitTimeoutInMs() const
+{
+    if (offloadEnable_) {
+        return OFFLOAD_OPERATION_TIMEOUT_IN_MS;
+    }
+    return IsLowLatencyRenderer() ? FAST_WRITE_CACHE_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
+}
+
 int32_t RendererInClientInner::InitIpcStream()
 {
     Trace trace("RendererInClientInner::InitIpcStream");
@@ -350,7 +386,7 @@ void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
     if (bufferDurationInUs > MAX_BUF_DURATION_IN_USEC) {
         AUDIO_ERR_LOG("InitCallbackBuffer with invalid duration %{public}" PRIu64", use default instead.",
             bufferDurationInUs);
-        bufferDurationInUs = OLD_BUF_DURATION_IN_USEC;
+        bufferDurationInUs = GetDefaultCallbackBufferDurationInUs();
     }
     // Calculate buffer size based on duration.
 
@@ -586,7 +622,7 @@ void RendererInClientInner::WaitForBufferNeedOperate()
 {
     Trace trace("WaitForBufferNeedOperate");
     CheckFrozenStateInStaticMode();
-    int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
+    int32_t timeout = GetBufferWaitTimeoutInMs();
     FutexCode futexRes = clientBuffer_->WaitFor(
         (rendererInfo_.isStatic ? STATIC_HEARTBEAT_INTERVAL_IN_MS : static_cast<int64_t>(timeout)) *
         AUDIO_US_PER_SECOND,
@@ -601,7 +637,26 @@ void RendererInClientInner::WaitForBufferNeedOperate()
 
             return CheckStaticAndOperate();
         });
-    if (futexRes != SUCCESS) {
+    if (futexRes == FUTEX_TIMEOUT && clientBuffer_ != nullptr) {
+        uint32_t totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
+        int32_t writableInFrame = clientBuffer_->GetWritableDataFrames();
+        int32_t readableFrames = clientBuffer_->GetReadableDataFrames();
+        size_t totalSizeInByte = static_cast<size_t>(totalSizeInFrame) * sizePerFrameInByte_;
+        size_t writableSizeInByte = writableInFrame > 0 ?
+            static_cast<size_t>(writableInFrame) * sizePerFrameInByte_ : 0;
+        bool condWritable = writableInFrame > 0;
+        bool condCbFit = cbBufferSize_ <= totalSizeInByte;
+        bool condWritableEnough = writableSizeInByte >= cbBufferSize_;
+        bool condReadableLow = readableFrames <= static_cast<int32_t>(cacheSizeInFrame_.load());
+        AUDIO_INFO_LOG("WaitForBufferNeedOperate timeout, sessionId:%{public}u state:%{public}d "
+            "timeoutMs:%{public}d lowLatency:%{public}d writable:%{public}d readable:%{public}d cache:%{public}u cbBytes:%{public}zu "
+            "totalFrames:%{public}u totalBytes:%{public}zu writableBytes:%{public}zu "
+            "condWritable:%{public}d condCbFit:%{public}d condWritableEnough:%{public}d condReadableLow:%{public}d",
+            sessionId_, state_.load(), timeout, IsLowLatencyRenderer(), writableInFrame, readableFrames,
+            cacheSizeInFrame_.load(), cbBufferSize_,
+            totalSizeInFrame, totalSizeInByte, writableSizeInByte, condWritable, condCbFit, condWritableEnough,
+            condReadableLow);
+    } else if (futexRes != SUCCESS) {
         AUDIO_ERR_LOG("futex err: %{public}d", futexRes);
     }
 }
@@ -624,7 +679,7 @@ void RendererInClientInner::CallClientHandle()
         auto endRunning = ClockTime::GetCurNano();
         auto duration = endRunning - startRunning;
         if (duration >= ONWRITEDATA_TIMEOUT_NS) {
-            AudioPerformanceMonitor::GetInstance().UpdateIsTimeoutCB(sessionId_, true);
+            ipcStream_->UpdateUnderrunInfo(UNDERRUN_TYPE_ISTIMEOUT, true);
         }
         guard.CheckCurrTimeout();
     }
@@ -777,7 +832,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
 
     while (remainSize >= sizePerFrameInByte_) {
         FutexCode futexRes = FUTEX_OPERATION_FAILED;
-        int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
+        int32_t timeout = GetBufferWaitTimeoutInMs();
         futexRes = clientBuffer_->WaitFor(static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
             [this] () { return (state_ != RUNNING) || CheckBufferNeedWrite(); });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());
@@ -1191,6 +1246,13 @@ int32_t RendererInClientInner::SetSpeedInner(float speed)
     return SUCCESS;
 }
 
+int32_t RendererInClientInner::Standby()
+{
+    std::unique_lock<std::mutex> stateLock(statusMutex_);
+    CHECK_AND_RETURN_RET(state_ == RUNNING, SUCCESS);
+    return ipcStream_->Standby();
+}
+
 int32_t RendererInClientInner::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
 {
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
@@ -1209,6 +1271,12 @@ int32_t RendererInClientInner::SetStaticTriggerRecreateCallback(std::function<vo
     std::lock_guard<std::mutex> lock(staticBufferMutex_);
     sendStaticRecreateFunc_ = sendStaticRecreateFunc;
     return SUCCESS;
+}
+
+void RendererInClientInner::UpdateUnderrunInfo(UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal)
+{
+    CHECK_AND_RETURN_LOG(ipcStream_ != nullptr, "ipcStream_ is nullptr");
+    ipcStream_->UpdateUnderrunInfo(underrunInfoKey, underrunInfoVal);
 }
 
 int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)

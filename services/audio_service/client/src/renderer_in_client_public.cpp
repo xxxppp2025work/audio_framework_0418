@@ -49,6 +49,7 @@
 
 #include "media_monitor_manager.h"
 #include "parameters.h"
+#include "app_bundle_manager.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -124,8 +125,12 @@ int32_t RendererInClientInner::OnOperationHandled(Operation operation, int64_t r
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
             "InitSharedBuffer for UPDATE_SPANSIZE failed:%{public}d", ret);
         if (renderMode_ == RENDER_MODE_CALLBACK) {
-            uint64_t bufferDurationInUs = bufferSizeInMsec_ == 0 ?
-                OLD_BUF_DURATION_IN_USEC : static_cast<uint64_t>(bufferSizeInMsec_) * AUDIO_US_PER_MS;
+            cbBufferQueue_.Clear();
+            uint64_t bufferDurationInUs = isBufferSizeInMsecSet_ ?
+                static_cast<uint64_t>(bufferSizeInMsec_) * AUDIO_US_PER_MS : GetDefaultCallbackBufferDurationInUs();
+            AUDIO_INFO_LOG("UPDATE_SPANSIZE rebuild callback buffer, sessionId:%{public}u durationInUs:%{public}" PRIu64
+                " spanSizeInFrame:%{public}u cacheSizeInFrame:%{public}u", sessionId_, bufferDurationInUs,
+                spanSizeInFrame_, cacheSizeInFrame_.load());
             InitCallbackBuffer(bufferDurationInUs);
         }
     }
@@ -155,6 +160,9 @@ void RendererInClientInner::HandleStatusChangeOperation(Operation operation)
             break;
         case STOP_STREAM :
             state_ = STOPPED;
+            break;
+        case STANDBY:
+            Standby();
             break;
         default :
             break;
@@ -199,6 +207,14 @@ int32_t RendererInClientInner::SetInMainThreadState(bool isInMainThread)
     return ERR_NOT_SUPPORTED;
 }
 
+void RendererInClientInner::CheckInnerCapVoIP()
+{
+    sptr<IStandardAudioService> gasp = RendererInClientInner::GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gasp != nullptr,
+        "[CheckInnerCapVoIP]failed, can not get service.");
+    gasp->CheckInnerCapVoIP(sessionId_);
+}
+
 void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInfo)
 {
     rendererInfo_ = rendererInfo;
@@ -220,6 +236,10 @@ void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInf
     rendererInfo_.headTrackingEnabled = spatializationState.headTrackingEnabled;
     rendererInfo_.encodingType = curStreamParams_.encoding;
     rendererInfo_.channelLayout = curStreamParams_.channelLayout;
+    if (ipcStream_ != nullptr) {
+        int32_t ret = ipcStream_->SetVoipNoPrivacyFlag(rendererInfo_.voipNoPrivacyFlag);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "SetVoipNoPrivacyFlag failed");
+    }
     UpdateTracker("UPDATE");
 }
 
@@ -848,7 +868,7 @@ int32_t RendererInClientInner::SetRenderMode(AudioRenderMode renderMode)
         AUDIO_WARNING_LOG("Init OS_AudioWriteCB thread time out");
     }
 
-    InitCallbackBuffer(OLD_BUF_DURATION_IN_USEC);
+    InitCallbackBuffer(GetDefaultCallbackBufferDurationInUs());
     return SUCCESS;
 }
 
@@ -1187,14 +1207,15 @@ bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 
 void RendererInClientInner::ReportExceptionForInterval()
 {
+    std::string appName = AppBundleManager::GetSelfBundleName();
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
         Media::MediaMonitor::FAULT_EVENT);
-    bean->Add("APP_NAME", GetBundleName());
+    bean->Add("APP_NAME", appName);
     bean->Add("STREAM_TYPE", eStreamType_);
     bean->Add("TYPE", TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     AUDIO_ERR_LOG("ReportExceptionForInterval: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
-        GetBundleName().c_str(), eStreamType_, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
+        appName.c_str(), eStreamType_, TYPE_GET_TIMESTAMP_TOO_FREQUENTLY);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
@@ -1562,6 +1583,7 @@ int32_t RendererInClientInner::SetBufferSizeInMsec(int32_t bufferSizeInMsec)
 {
     // bufferSizeInMsec is checked between 5ms and 20ms.
     bufferSizeInMsec_ = static_cast<uint32_t>(bufferSizeInMsec);
+    isBufferSizeInMsecSet_ = true;
     AUDIO_INFO_LOG("to %{public}d", bufferSizeInMsec_);
     if (renderMode_ == RENDER_MODE_CALLBACK) {
         uint64_t bufferDurationInUs = bufferSizeInMsec_ * AUDIO_US_PER_MS;

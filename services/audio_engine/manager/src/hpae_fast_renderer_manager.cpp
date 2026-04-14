@@ -232,10 +232,11 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
     sinkInputNodeMap_[sessionId] = node;
     TriggerCallback(UPDATE_SPAN_SIZE, sessionId, static_cast<uint32_t>(nodeInfo.frameLen),
         HPAE_STREAM_CLASS_TYPE_PLAY);
-    
+
 #ifdef ENABLE_HIDUMP_DFX
     OnNotifyDfxNodeAdmin(true, nodeInfo);
 #endif
+    CreateFastNodes(node->GetNodeInfo());
     if (!isConnect || node->GetState() != HPAE_SESSION_RUNNING) {
         AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", sessionId);
         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId,
@@ -243,7 +244,6 @@ void HpaeFastRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSink
         return;
     }
 
-    CreateFastNodes(node->GetNodeInfo());
     ConnectInputSession(sessionId);
     NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId,
         ConvertHpaeToRendererState(node->GetState()), node->GetAppUid());
@@ -283,14 +283,19 @@ void HpaeFastRendererManager::MoveAllStreamToNewSink(const std::string &sinkName
 void HpaeFastRendererManager::UpdateAppsUid()
 {
     appsUid_.clear();
+    bool needCheckZeroVolume = true;
     for (auto &[sessionId, node] : sinkInputNodeMap_) {
         if (node->GetState() == HPAE_SESSION_RUNNING) {
             appsUid_.emplace_back(node->GetAppUid());
+            needCheckZeroVolume = node->GetKeepRunning() ? false : needCheckZeroVolume;
         }
     }
     if (sinkOutputNode_ != nullptr) {
         sinkOutputNode_->UpdateAppsUid(appsUid_);
+        sinkOutputNode_->SetNeedCheckZeroVolume(needCheckZeroVolume);
     }
+    AUDIO_DEBUG_LOG("UpdateAppsUid size:%{public}zu needCheckZeroVolume:%{public}d", appsUid_.size(),
+        needCheckZeroVolume);
 }
 
 void HpaeFastRendererManager::NotifyStreamChangeToSink(
@@ -315,7 +320,6 @@ void HpaeFastRendererManager::StopOutputNode()
         sinkOutputNode_->ResetAll();
         sinkOutputNode_ = nullptr;
     }
-    mixerNode_ = nullptr;
 }
 
 int32_t HpaeFastRendererManager::StartRenderSink()
@@ -361,6 +365,9 @@ int32_t HpaeFastRendererManager::InitSinkInner(bool isReload)
     attr.filePath = sinkInfo_.filePath.c_str();
     attr.aux = sinkInfo_.splitMode.c_str();
     attr.audioStreamFlag = sinkInfo_.deviceClass == "primary_mmap_voip" ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
+    AUDIO_INFO_LOG("InitSinkInner attr, deviceClass:%{public}s deviceType:%{public}d flag:%{public}u "
+        "channelLayout:%{public}" PRIu64, sinkInfo_.deviceClass.c_str(), sinkInfo_.deviceType,
+        attr.audioStreamFlag, sinkInfo_.channelLayout);
     int32_t ret = sinkOutputNode_->RenderSinkInit(attr);
     isInit_.store(ret == SUCCESS);
     TriggerCallback(isReload ? RELOAD_AUDIO_SINK_RESULT : INIT_DEVICE_RESULT, sinkInfo_.deviceName, ret);
@@ -439,6 +446,8 @@ void HpaeFastRendererManager::Process()
             int64_t now = ClockTime::GetCurNano();
             noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
             if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
+                AUDIO_INFO_LOG("Process auto stop sink by empty apps, device:%{public}s timeout:%{public}f",
+                    sinkInfo_.deviceName.c_str(), SUSPEND_TIME_OUT_S);
                 sinkOutputNode_->RenderSinkStop();
                 return;
             }
@@ -891,6 +900,11 @@ std::string HpaeFastRendererManager::GetDeviceHDFDumpInfo()
     std::string config;
     TransDeviceInfoToString(sinkInfo_, config);
     return config;
+}
+
+float HpaeFastRendererManager::GetMaxAmplitude()
+{
+    return sinkOutputNode_ != nullptr ? sinkOutputNode_->GetMaxAmplitude() : 0.0f;
 }
 
 int32_t HpaeFastRendererManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload)

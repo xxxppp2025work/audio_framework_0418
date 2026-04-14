@@ -31,6 +31,8 @@
 - 策略层低时延 routeFlag 进入 `OpenPaAudioPort`
 - `OpenPaAudioPort` 在 `engineFlag == 1` 下继续进入 `ProAudioServiceAdapterImpl -> HpaeManager::OpenAudioPort`
 - HPAE 在 sink class 为 `primary_mmap` / `primary_mmap_voip` / `a2dp_fast` 时，选择 `HpaeFastRendererManager`
+- move-stream 后通过 `OPERATION_UPDATE_SPANSIZE / UPDATE_SPANSIZE` 同步 server/client spanSize
+- 客户端 callback buffer 默认时长跟随低时延 span，而不是继续沿用普通播放时长
 
 ## 3. 客户端设计
 
@@ -81,6 +83,15 @@ flowchart LR
   - `AUDIO_FLAG_3DA_DIRECT`
 
 因此新路由打开后，低时延 `AUDIO_FLAG_MMAP / AUDIO_FLAG_VOIP_FAST` 可以继续进入 `CreateAudioProcess`。
+
+客户端 buffer 适配补充：
+
+- `RendererInClientInner::GetDefaultCallbackBufferDurationInUs()` 对低时延 renderer 单独计算默认时长
+- 默认 callback quantum 以一个 server span 为主，不再完全沿用普通播放默认 bufferDuration
+- 收到 `UPDATE_SPANSIZE` 后，`RendererInClientInner` 会重新 `InitSharedBuffer()`，callback 模式下继续
+  `InitCallbackBuffer()`
+- `WaitForBufferNeedOperate()` / `WriteCacheData()` 的等待超时也需要同步沿用低时延客户端口径；
+  当前已从普通 `1500ms` 改为低时延专用 `40ms`，与 legacy `AudioProcessInClient` 对齐
 
 ## 4. 服务端前半段设计
 
@@ -307,6 +318,8 @@ flowchart LR
 7. 读取上游 `HpaePcmBuffer`
 8. 转换后写入 MMAP buffer
 9. 根据超时和上游连接数判断是否 suspend
+10. move-stream 后刷新自身 spanSize
+11. 承接零音量停流/恢复、绑核、最终输出 PCM dump、最大振幅统计
 
 ### 7.2 初始化流程
 
@@ -317,11 +330,20 @@ flowchart LR
 3. `PrepareDeviceBuffer()` 内部继续：
    - `GetAdapterBufferInfo()`
    - 设置 `frameLen` / `spanCount`
+   - 按 `AudioEndpointInner::PrepareDeviceBuffer()` 的方式计算 `spanDuration` 和 `serverAheadReadTime`
    - `OHAudioBuffer::CreateFromRemote(...)`
    - `InitAudiobuffer(true)`
    - `InitTransBuffer()`
 
 这里 `InitTransBuffer()` 不仅初始化 `transBuffer_`，也会按目标输出侧 `dstSpanSizeInByte_` 重置 `renderFrameData_`。因此 `renderFrameData_` 的大小现在是“目标 MMAP/DSP span 大小”，而不是构造时输入节点 frame 的大小。
+
+这里还要注意：
+
+- `RenderSinkInit()` 后会同步做 sink volume 初始化
+- 当前输出设备类型会在 node 内缓存，并通过 sink callback 更新
+- 这样 `ZeroVolumeCheck()` 不需要每轮跨模块查询设备
+- 固定 `-1ms` 提前量在共享内存会被 DSP 读空并清零的场景下不够安全，当前已改成和
+  `AudioEndpoint` 一致的动态 ahead 时间计算
 
 ### 7.3 DoProcess 流程
 
@@ -336,6 +358,7 @@ flowchart LR
 7. `CheckJank(curWritePos)`
 8. `PrepareNextLoop(curWritePos, wakeUpTime)`
    - 更新 `dstAudioBuffer_` 的 `CurWriteFrame/CurReadFrame`
+   - `wakeUpTime = nextHdiReadTime - serverAheadReadTime_`
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
@@ -346,6 +369,37 @@ flowchart LR
 - 这与迁移前 `AudioEndpoint` 的方式保持一致：
   - trace 中可看到数据数值
   - 日志中可看到连续有声音/无声音及对应帧段信息
+- 同时已接入 `DumpFileUtil` 的 PCM dump，能够直接保留写给 DSP 的实际 PCM 数据
+- 当前还在最终输出侧补齐了静音状态检测：
+  - `UpdateSilentState()` 针对最终写 DSP 的 buffer 做持续静音判断
+  - server 侧 `ResSched` 上报仍保留在 `RendererInServer`
+
+重构注意点补充：
+
+- 低时延从 `AudioEndpoint` 迁移到 `HpaeFastSinkOutputNode` 时，不能只迁移数据同步和时序控制
+- `ConfigOutputPoint()` 里对 sink 的属性初始化也要同步迁移
+- 当前已经补齐 sink volume 初始化：
+  - `AUDIO_FLAG_VOIP_FAST` 使用共享 `STREAM_VOICE_CALL` 音量
+  - 其他 fast sink 显式初始化为 `1.0`
+- 当前已经补齐播放线程 bind-core 逻辑：
+  - `AudioEndpointInner::BindCore` -> `HpaeFastSinkOutputNode::BindCore`
+- 当前已经补齐零音量检测停流逻辑：
+  - `ZeroVolumeCheck` / `HandleZeroVolumeStopEvent` / `HandleZeroVolumeStartEvent`
+  - `keepRunning` 已从 stream 透传到 sink output，用于避免保活流被误停
+  - 零音量停流只停止底层 sink，不打断 HPAE 主循环，便于后续非零数据恢复
+  - 当前设备类型在 `RenderSinkInit()` 时缓存，`ZeroVolumeCheck()` 直接使用缓存值，不再每次跨模块查询
+- 当前已经补齐 playback latency measurement：
+  - `InitLatencyMeasurement` / `CheckPlaySignal`
+- 当前已经补齐 `GetMaxAmplitude` 查询链：
+  - `HpaeFastSinkOutputNode` 统计
+  - `HpaeFastRendererManager` / `HpaeManager` 聚合
+  - `AudioService::GetMaxAmplitude()` 已补 HPAE fast path fallback
+- 当前实现里，如果本轮输入数据小于目标 span，写设备前需要按最终 span 维度处理尾部数据，
+  避免 `renderFrameData_` 与最终 `writeBuf.buffer` 在听感上出现不一致
+- 另一个已经踩到的坑是：`writeBuf.buffer` 对应 DSP 共享内存，DSP 读走数据后会清空共享内存；
+  如果写线程只按固定 `-1ms` 提前量唤醒，发生调度抖动时会与 DSP 形成并发读写，导致 dump 听感卡顿。
+  当前已改成按 `spanDuration` 动态计算 `serverAheadReadTime_`
+- 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
 
 时序如下：
 
