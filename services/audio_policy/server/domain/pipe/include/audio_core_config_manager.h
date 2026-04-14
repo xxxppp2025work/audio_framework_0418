@@ -156,7 +156,9 @@ private:
         std::shared_ptr<PipeStreamPropInfo> &info);
     std::shared_ptr<PipeStreamPropInfo> GetDynamicStreamPropInfoFromPipeForViVid(
         std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo streamInfo);
-
+    std::shared_ptr<PipeStreamPropInfo> GetAvailableStreamPropInfo(
+        std::shared_ptr<AudioStreamDescriptor> desc,
+        std::shared_ptr<AdapterPipeInfo> adapterPipeInfo);
     bool xmlHasLoaded_ = false;
     bool ecEnableState_ = false;
 
