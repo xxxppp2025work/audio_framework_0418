@@ -823,9 +823,9 @@ void HpaeFastRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &lat
     if (mixerNode_) {
         processLatency += mixerNode_->GetLatency(sessionId);
     }
-    if (sinkOutputNode_) {
-        processLatency += sinkOutputNode_->GetLatency();
-    }
+    // Align with legacy AudioEndpoint behavior:
+    // fast playback data path should not query HDI sink latency on each process cycle.
+    // Sink/device latency is fetched on explicit latency/position query path in HpaeRendererStreamImpl.
     latency += processLatency;
 }
 

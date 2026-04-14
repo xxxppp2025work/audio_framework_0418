@@ -63,6 +63,9 @@
   - `PrepareNextLoop()` 已调用 `SetCurWriteFrame()` / `SetCurReadFrame()`
   - 提前唤醒时间已不再使用固定 `-1ms`，而是按 `spanDuration` 计算 `serverAheadReadTime_`
   - `WriteToDeviceBuffer()` 已接入 DFX、PCM dump、静音检测、最大振幅统计
+- `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
+  - `OnRequestLatency()` 已不再在每轮 fast 数据处理中调用 `sinkOutputNode_->GetLatency()`
+  - HDI sink latency 改为只在 `HpaeRendererStreamImpl` 的显式查询路径中获取，与 `AudioEndpoint` 行为对齐
 - `services/audio_service/server/src/renderer_in_server.cpp` /
   `services/audio_service/common/src/futex_tool.cpp`
   - 已补 client/server 共享 buffer `readFrame` 推进与 futex wake 链路的 trace，便于定位 wake 丢失或 timeout 边界竞争

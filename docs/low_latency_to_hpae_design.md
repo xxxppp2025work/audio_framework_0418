@@ -399,6 +399,12 @@ flowchart LR
 - 另一个已经踩到的坑是：`writeBuf.buffer` 对应 DSP 共享内存，DSP 读走数据后会清空共享内存；
   如果写线程只按固定 `-1ms` 提前量唤醒，发生调度抖动时会与 DSP 形成并发读写，导致 dump 听感卡顿。
   当前已改成按 `spanDuration` 动态计算 `serverAheadReadTime_`
+- 另一个已经踩到的坑是：`HpaeSinkInputNode::OnStreamInfoChange()` 每轮都会调用 `OnRequestLatency()`；
+  如果 fast manager 在这里继续向下调用 `sinkOutputNode_->GetLatency()`，就会让 `FastAudioRenderSink::GetLatency()`
+  跟随 low-latency span 周期高频执行。参考 `AudioEndpoint`，数据线程只需要高频获取
+  `GetMmapHandlePosition()`，不需要每轮获取 sink latency。当前 fast path 已改成：
+  `OnRequestLatency()` 只统计 HPAE 软件链路 latency，sink/device latency 仅在
+  `HpaeRendererStreamImpl::GetLatency()/GetCurrentPosition()` 查询路径中获取
 - 这类属性如果漏迁，容易出现“DSP 入参正常但实际设备无声”的问题，应作为后续重构校验项
 
 时序如下：
