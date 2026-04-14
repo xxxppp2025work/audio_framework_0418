@@ -241,50 +241,11 @@ int main(int argc, char* argv[])
 }
 
 
-@echo off
-chcp 65001 >nul
-setlocal
+文件路径：foundation/multimedia/audio_framework/services/audio_service/server/src/audio_server.cpp
 
-set EXECUTABLE_NAME=audio_wakeup_track_test
-set LOCAL_PATH=%EXECUTABLE_NAME%
-set DEVICE_PATH=/data/local/tmp/%EXECUTABLE_NAME%
+告警描述：function stoi must use try catch block
 
-echo ========================================
-echo 音频唤醒追踪测试脚本
-echo ========================================
+文件路径：foundation/multimedia/audio_framework/services/audio_service/server/src/audio_server.cpp
 
-echo [1] 检查设备连接...
-hdc list targets | findstr "device" >nul
-if errorlevel 1 (
-    echo 未检测到设备,请确保手机已连接并开启USB调试
-    pause
-    exit /b 1
-)
-echo 设备已连接
-
-echo [2] 推送可执行文件到设备...
-hdc file send %LOCAL_PATH% %DEVICE_PATH%
-if errorlevel 1 (
-    echo 推送失败
-    pause
-    exit /b 1
-)
-echo 推送成功
-
-echo [3] 设置执行权限...
-hdc shell chmod 755 %DEVICE_PATH%
-echo 权限设置完成
-
-echo [4] 执行测试...
-echo ----------------------------------------
-hdc shell %DEVICE_PATH%
-echo ----------------------------------------
-
-echo [5] 清理设备上的测试文件...
-hdc shell rm %DEVICE_PATH%
-echo 清理完成
-
-echo ========================================
-echo 测试完成
-echo ========================================
-pause
+告警描述：Please use type check function check the field "stage" right type before getting it
+{"stage":"0x0200","result":"0","errCode":"0x2000"}
