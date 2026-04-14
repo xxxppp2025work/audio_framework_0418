@@ -39,7 +39,9 @@ public:
     
     int32_t CreateAudioZone(const std::string &name, const AudioZoneContext &context, pid_t clientPid);
     void ReleaseAudioZone(int32_t zoneId);
-    void UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context);
+    int32_t UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context);
+    int32_t GetAudioZoneForApp(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds,
+        bool checkCaller = true);
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> GetAllAudioZone();
     const std::shared_ptr<AudioZoneDescriptor> GetAudioZone(int32_t zoneId);
     int32_t GetAudioZoneByName(std::string name);
@@ -124,6 +126,7 @@ private:
     std::shared_ptr<AudioInterruptService> interruptService_;
     std::shared_ptr<AudioZoneClientManager> zoneClientManager_;
     std::unordered_map<int32_t, std::shared_ptr<AudioZone>> zoneMaps_;
+    AudioZoneContext mainZoneContext_;
     std::set<pid_t> zoneReportClientList_;
     std::mutex zoneMutex_;
     bool zoneDeviceVisible_ = true;
@@ -137,6 +140,8 @@ private:
     int32_t FindAudioZoneByKey(int32_t uid, const std::string &deviceTag, const std::string &streamTag,
         const StreamUsage &usage);
     bool CheckIsZoneValid(int32_t zoneId);
+    bool CheckCallerNotSystemService() const;
+    bool IsUserIdDuplicated(int32_t zoneId, int32_t userId) const;
     void RemoveDeviceFromGlobal(std::shared_ptr<AudioDeviceDescriptor> device);
 };
 } // namespace AudioStandard

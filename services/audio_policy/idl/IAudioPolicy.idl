@@ -323,11 +323,11 @@ interface IAudioPolicy {
     void GetVirtualCall([out] boolean isVirtualCall);
     void AddUidUsagesToAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
     void RemoveUidUsagesFromAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
+    void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
     void EnableMuteSuggestionWhenMixWithOthers([in] boolean enable);
     void SetAudioSessionCapturerMuteHint([in] boolean mute);
     void IsOtherMediaPlaying([out] boolean retIsExistence);
     void GetAudioSceneFromAllZones([out] int audioScene);
-    void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
     void SetCustomAudioMix([in] String zoneName, [in] List<AudioZoneMix> audioMixes);
     void NotifyStreamSilentChange([in] unsigned int streamId);
     void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
@@ -339,4 +339,5 @@ interface IAudioPolicy {
     void SetAudioZoneVolumeConfig([in] String zoneName, [in] List<AudioZoneVolumeConfig> configs);
     void TriggerAudioZoneVolumeSync();
     void SetMediaOutputDevice([in] int deviceType /* deviceType */);
+    void GetAudioZoneForApp([in] List<int> userIds, [out] List<int> retUserIds);
 }
