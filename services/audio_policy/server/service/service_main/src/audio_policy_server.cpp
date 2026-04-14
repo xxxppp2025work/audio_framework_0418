@@ -5697,7 +5697,7 @@ int32_t AudioPolicyServer::GetLoopbackSupportedDevicePairs(
 }
  	 
 int32_t AudioPolicyServer::GetLoopbackPreferredDevicePair(std::shared_ptr<AudioDeviceDescriptor> &inputDevice,
- 	std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret)
+    std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret)
 {
     ret = ERR_DEVICE_NOT_SUPPORTED;
 

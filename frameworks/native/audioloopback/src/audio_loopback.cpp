@@ -277,7 +277,7 @@ std::vector<AudioDevicePair> AudioLoopbackPrivate::GetSupportedDevicePairs()
 
 AudioDevicePair AudioLoopbackPrivate::GetPreferredDevicePair()
 {
- 	return AudioPolicyManager::GetInstance().GetLoopbackPreferredDevicePair();
+    return AudioPolicyManager::GetInstance().GetLoopbackPreferredDevicePair();
 }
 
 bool AudioLoopbackPrivate::SetKaraokeParameters(const std::string &parameters)

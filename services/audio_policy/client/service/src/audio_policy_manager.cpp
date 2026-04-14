@@ -3231,10 +3231,10 @@ std::vector<AudioDevicePair> AudioPolicyManager::GetLoopbackSupportedDevicePairs
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
- 	int32_t ret = 0;
- 	gsp->GetLoopbackSupportedDevicePairs(inputDevices, outputDevices, ret);
+    int32_t ret = 0;
+    gsp->GetLoopbackSupportedDevicePairs(inputDevices, outputDevices, ret);
 
- 	std::vector<AudioDevicePair> devicePairs;
+    std::vector<AudioDevicePair> devicePairs;
     CHECK_AND_RETURN_RET(ret == SUCCESS && !inputDevices.empty() && !outputDevices.empty(), devicePairs);
  	 
     CHECK_AND_RETURN_RET_LOG(inputDevices.size() == outputDevices.size(),
