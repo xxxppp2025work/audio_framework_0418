@@ -28,6 +28,8 @@
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
 #include "audio_volume_manager.h"
+#include "accesstoken_kit.h"
+#include "ipc_skeleton.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -56,6 +58,7 @@ void AudioZoneService::DeInit()
     std::lock_guard<std::mutex> lock(zoneMutex_);
     zoneMaps_.clear();
     zoneReportClientList_.clear();
+    mainZoneContext_ = {};
     AudioZoneInterruptReporter::DisableAllInterruptReport();
     zoneClientManager_ = nullptr;
     interruptService_ = nullptr;
@@ -71,6 +74,8 @@ int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZo
         std::lock_guard<std::mutex> lock(zoneMutex_);
         CHECK_AND_RETURN_RET_LOG(zoneMaps_.find(zoneId) == zoneMaps_.end(),
             ERROR, "zone id %{public}d is duplicate", zoneId);
+        CHECK_AND_RETURN_RET_LOG(!IsUserIdDuplicated(zoneId, context.userId_), ERR_INVALID_PARAM,
+            "audio zone userId %{public}d is duplicate", context.userId_);
 
         zoneMaps_[zoneId] = zone;
 
@@ -85,6 +90,39 @@ int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZo
     tmp->CreateAudioInterruptZone(zoneId, context);
     AUDIO_INFO_LOG("create zone id %{public}d, name %{public}s", zoneId, name.c_str());
     return zoneId;
+}
+
+int32_t AudioZoneService::GetAudioZoneForApp(const std::vector<int32_t> &userIds, std::vector<int32_t> &retUserIds,
+    bool checkCaller)
+{
+    retUserIds.clear();
+    if (userIds.empty()) {
+        return SUCCESS;
+    }
+    CHECK_AND_RETURN_RET_LOG(!checkCaller || CheckCallerNotSystemService(), ERR_PERMISSION_DENIED,
+        "system service is not allowed to query audio zone");
+
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    CHECK_AND_RETURN_RET_LOG(mainZoneContext_.userId_ != AudioZoneContext::INVALID_USER_ID, ERR_INVALID_PARAM,
+        "main zone userId is invalid");
+
+    retUserIds.reserve(userIds.size());
+    for (const auto &userId : userIds) {
+        bool isFound = false;
+        for (const auto &it : zoneMaps_) {
+            CHECK_AND_CONTINUE(it.second != nullptr);
+            int32_t zoneUserId = it.second->GetUserId();
+            if (zoneUserId != AudioZoneContext::INVALID_USER_ID && zoneUserId == userId) {
+                retUserIds.emplace_back(userId);
+                isFound = true;
+                break;
+            }
+        }
+        if (!isFound) {
+            retUserIds.emplace_back(mainZoneContext_.userId_);
+        }
+    }
+    return SUCCESS;
 }
 
 void AudioZoneService::ReleaseAudioZone(int32_t zoneId)
@@ -926,15 +964,61 @@ AudioScene AudioZoneService::GetAudioSceneFromAllZones()
     return tmp->GetHighestPriorityAudioSceneFromAllZones();
 }
 
-void AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
+int32_t AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZoneContext &context)
 {
+    AudioZoneContext newContext = context;
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
+        if (zoneId == DEFAULT_ZONEID) {
+            if (newContext.userId_ == AudioZoneContext::INVALID_USER_ID) {
+                newContext.userId_ = mainZoneContext_.userId_;
+            }
+            CHECK_AND_RETURN_RET_LOG(!IsUserIdDuplicated(zoneId, newContext.userId_), ERR_INVALID_PARAM,
+                "audio zone userId %{public}d is duplicate", newContext.userId_);
+            mainZoneContext_ = newContext;
+        } else {
+            auto zone = FindZone(zoneId);
+            CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERR_INVALID_PARAM, "zone id %{public}d is not found", zoneId);
+            if (newContext.userId_ == AudioZoneContext::INVALID_USER_ID) {
+                newContext.userId_ = zone->GetUserId();
+            }
+            CHECK_AND_RETURN_RET_LOG(!IsUserIdDuplicated(zoneId, newContext.userId_), ERR_INVALID_PARAM,
+                "audio zone userId %{public}d is duplicate", newContext.userId_);
+            zone->UpdateContext(newContext);
+        }
         tmp = interruptService_;
     }
-    CHECK_AND_RETURN_LOG(tmp != nullptr, "interruptService_ tmp is nullptr");
-    tmp->UpdateContextForAudioZone(zoneId, context);
+    CHECK_AND_RETURN_RET_LOG(tmp != nullptr || zoneId == DEFAULT_ZONEID, SUCCESS, "interruptService_ tmp is nullptr");
+    if (tmp != nullptr && zoneId != DEFAULT_ZONEID) {
+        tmp->UpdateContextForAudioZone(zoneId, newContext);
+    }
+    return SUCCESS;
+}
+
+bool AudioZoneService::CheckCallerNotSystemService() const
+{
+    auto tokenId = IPCSkeleton::GetCallingTokenID();
+    auto tokenTypeFlag = Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId);
+    return tokenTypeFlag != Security::AccessToken::TOKEN_NATIVE;
+}
+
+bool AudioZoneService::IsUserIdDuplicated(int32_t zoneId, int32_t userId) const
+{
+    if (userId == AudioZoneContext::INVALID_USER_ID) {
+        return false;
+    }
+    if (zoneId != DEFAULT_ZONEID && mainZoneContext_.userId_ == userId) {
+        return true;
+    }
+    for (const auto &it : zoneMaps_) {
+        CHECK_AND_CONTINUE(it.second != nullptr);
+        CHECK_AND_CONTINUE(it.first != zoneId);
+        if (it.second->GetUserId() == userId) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void AudioZoneService::NotifyStreamSilentChange(uint32_t streamId)

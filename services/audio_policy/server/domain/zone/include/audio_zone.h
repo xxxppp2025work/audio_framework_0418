@@ -72,6 +72,8 @@ public:
     const std::shared_ptr<AudioZoneDescriptor> GetDescriptor();
     const std::string GetStringDescriptor();
     const std::string GetName();
+    int32_t GetUserId();
+    void UpdateContext(const AudioZoneContext &context);
 
     void BindByKey(const AudioZoneBindKey &key);
     void RemoveKey(const AudioZoneBindKey &key);

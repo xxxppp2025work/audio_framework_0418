@@ -182,6 +182,8 @@ interface IAudioPolicy {
     void RegisterAudioZoneClient([in] IRemoteObject object);
     void CreateAudioZone([in] String name, [in] AudioZoneContext context, [out] int zoneId, [in] int clientPid);
     void ReleaseAudioZone([in] int zoneId);
+    void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
+    void GetAudioZoneForApp([in] List<int> userIds, [out] List<int> retUserIds);
     void GetAllAudioZone([out] List<sharedptr<AudioZoneDescriptor>> retZoneDesc);
     void GetAudioZone([in] int zoneId, [out] sharedptr<AudioZoneDescriptor> desc);
     void BindDeviceToAudioZone([in] int zoneId, [in] List<sharedptr<AudioDeviceDescriptor>> devices);
@@ -327,7 +329,6 @@ interface IAudioPolicy {
     void SetAudioSessionCapturerMuteHint([in] boolean mute);
     void IsOtherMediaPlaying([out] boolean retIsExistence);
     void GetAudioSceneFromAllZones([out] int audioScene);
-    void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
     void SetCustomAudioMix([in] String zoneName, [in] List<AudioZoneMix> audioMixes);
     void NotifyStreamSilentChange([in] unsigned int streamId);
     void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
