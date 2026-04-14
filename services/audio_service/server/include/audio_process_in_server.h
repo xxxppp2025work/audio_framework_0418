@@ -128,6 +128,7 @@ public:
     SourceType GetSource() override;
     AudioProcessConfig GetAudioProcessConfig() override;
     void EnableStandby() override;
+    int32_t NotifyStandbyState() override;
     bool GetVoipNoPrivacyFlag() const;
 
     int Dump(int fd, const std::vector<std::u16string> &args) override;
@@ -222,6 +223,7 @@ private:
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
     void NotifyXperfOnPlayback(AudioMode audioMode, XperfEventId eventId);
     void RemoveStreamInfo();
+    void NotifyStandbyChange();
 
     int32_t HandleCapturerDataParams(RingBufferWrapper &writeBuf, AudioCaptureDataProcParams &procParams);
     void SetCaptureStreamInfo(AudioStreamInfo &srcInfo, AudioCaptureDataProcParams &procParams);
