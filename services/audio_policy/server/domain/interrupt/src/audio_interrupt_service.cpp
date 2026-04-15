@@ -2113,6 +2113,7 @@ void AudioInterruptService::UpdateAudioFocusStrategy(const AudioInterrupt &curre
     if (interruptCustom_ != nullptr) {
         interruptCustom_->UpdateCustomFocusStrategy(currentInterrupt, incomingInterrupt, focusEntry);
     }
+    UpdateInterPhoneStrategy(currentInterrupt, incomingInterrupt, focusEntry);
 }
 
 void AudioInterruptService::UpdateMapFocusStrategy(const std::string &bundleName,
