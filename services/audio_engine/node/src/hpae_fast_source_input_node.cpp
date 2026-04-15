@@ -32,6 +32,7 @@ namespace AudioStandard {
 namespace HPAE {
 namespace {
 constexpr size_t MAX_HISTORY_BUFFER_SIZE = 1 * 1024 * 1024;
+constexpr int32_t VOLUME_SHIFT_NUMBER = 16;
 }
 
 HpaeFastSourceInputNode::HpaeFastSourceInputNode(HpaeNodeInfo &nodeInfo)
@@ -208,7 +209,7 @@ int32_t HpaeFastSourceInputNode::CapturerSourceDeInit()
     historyData_.clear();
     curReadPos_ = 0;
     state_ = STREAM_MANAGER_RELEASED;
-    dumpHdi_.reset();
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
     DeinitLatencyMeasurement();
     return SUCCESS;
 }
@@ -349,11 +350,35 @@ int32_t HpaeFastSourceInputNode::PrepareDeviceBuffer()
     srcAudioBuffer_ = OHAudioBuffer::CreateFromRemote(srcTotalSizeInframe_, srcSpanSizeInframe_, srcByteSizePerFrame_,
         holder, srcBufferFd_, INVALID_BUFFER_FD);
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "CreateFromRemote failed");
+    InitAudiobuffer(true);
     historyData_.clear();
     historyData_.reserve(std::min(MAX_HISTORY_BUFFER_SIZE, static_cast<size_t>(srcSpanSizeInframe_) *
         srcByteSizePerFrame_ * 4));
     needReSyncPosition_ = true;
     return SUCCESS;
+}
+
+void HpaeFastSourceInputNode::InitAudiobuffer(bool resetReadWritePos)
+{
+    CHECK_AND_RETURN_LOG(srcAudioBuffer_ != nullptr, "src audio buffer is null.");
+    if (resetReadWritePos) {
+        srcAudioBuffer_->ResetCurReadWritePos(0, 0, false);
+    }
+
+    uint32_t spanCount = srcAudioBuffer_->GetSpanCount();
+    for (uint32_t i = 0; i < spanCount; i++) {
+        SpanInfo *spanInfo = srcAudioBuffer_->GetSpanInfoByIndex(i);
+        CHECK_AND_RETURN_LOG(spanInfo != nullptr, "InitAudiobuffer failed.");
+        spanInfo->spanStatus = SPAN_WRITE_DONE;
+        spanInfo->offsetInFrame = 0;
+        spanInfo->readStartTime = 0;
+        spanInfo->readDoneTime = 0;
+        spanInfo->writeStartTime = 0;
+        spanInfo->writeDoneTime = 0;
+        spanInfo->volumeStart = 1 << VOLUME_SHIFT_NUMBER;
+        spanInfo->volumeEnd = 1 << VOLUME_SHIFT_NUMBER;
+        spanInfo->isMute = false;
+    }
 }
 
 void HpaeFastSourceInputNode::ResetReadPosition()
@@ -366,8 +391,13 @@ void HpaeFastSourceInputNode::ResetReadPosition()
     historyData_.clear();
     srcAudioBuffer_->SetHandleInfo(handlePos, handleTime);
     writeTimeModel_.ResetFrameStamp(handlePos, handleTime);
+    InitAudiobuffer(false);
     CHECK_AND_RETURN_LOG(srcAudioBuffer_->ResetCurReadWritePos(handlePos, handlePos, false) == SUCCESS,
         "ResetCurReadWritePos failed");
+    SpanInfo *nextReadSapn = srcAudioBuffer_->GetSpanInfo(handlePos);
+    CHECK_AND_RETURN_LOG(nextReadSapn != nullptr, "GetSpanInfo failed.");
+    nextReadSapn->offsetInFrame = handlePos;
+    nextReadSapn->spanStatus = SpanStatus::SPAN_WRITE_DONE;
 }
 
 bool HpaeFastSourceInputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime)
@@ -424,6 +454,14 @@ void HpaeFastSourceInputNode::CheckWakeUpTime(int64_t &wakeUpTime)
     }
 }
 
+void HpaeFastSourceInputNode::RecordCheckSyncInfo(uint64_t curReadPos)
+{
+    CHECK_AND_RETURN(srcAudioBuffer_ != nullptr);
+    CHECK_AND_RETURN(srcSpanSizeInframe_ != 0);
+    uint32_t curReadFrame = curReadPos / srcSpanSizeInframe_;
+    (void)srcAudioBuffer_->SetSyncReadFrame(curReadFrame);
+}
+
 bool HpaeFastSourceInputNode::IsVoipFast() const
 {
     return (GetNodeInfo().routeFlag & AUDIO_INPUT_FLAG_VOIP_FAST) != 0 ||
@@ -443,15 +481,14 @@ bool HpaeFastSourceInputNode::TryReadOneSpan(uint64_t handlePos)
     readBuf.dataLength = readBuf.bufLength;
     CheckRecordSignal(readBuf.buffer, readBuf.bufLength);
     VolumeTools::DfxOperation(readBuf, GetDfxStreamInfo(), logUtilsTag_, volumeDataCount_);
-    if (dumpHdi_ != nullptr) {
-        dumpHdi_->Dump(reinterpret_cast<int8_t *>(readBuf.buffer), static_cast<int32_t>(readBuf.bufLength));
-    }
+    DumpFileUtil::WriteDumpFile(dumpHdi_, static_cast<void *>(readBuf.buffer), readBuf.dataLength);
     if (!hasLoggedFirstRead_) {
         AUDIO_INFO_LOG("Fast source first mmap read, tag:%{public}s captureId:%{public}u readBytes:%{public}zu "
             "curReadPos:%{public}" PRIu64 " handlePos:%{public}" PRIu64,
             logUtilsTag_.c_str(), captureId_, readBuf.bufLength, curReadPos_, handlePos);
         hasLoggedFirstRead_ = true;
     }
+    RecordCheckSyncInfo(curReadPos_);
     historyData_.insert(historyData_.end(), readBuf.buffer, readBuf.buffer + readBuf.bufLength);
     curReadPos_ += srcSpanSizeInframe_;
     return true;
@@ -471,10 +508,11 @@ AudioStreamInfo HpaeFastSourceInputNode::GetDfxStreamInfo() const
 
 void HpaeFastSourceInputNode::InitDumpFile()
 {
+    DumpFileUtil::CloseDumpFile(&dumpHdi_);
     dumpHdiName_ = "hpae_fast_source_hdi_audio_" + std::to_string(audioSourceAttr_.deviceType) + "_" +
         GetDeviceClass() + "_" + GetTime() + "_" + std::to_string(audioSourceAttr_.sampleRate) + "_" +
         std::to_string(audioSourceAttr_.channel) + "_" + std::to_string(audioSourceAttr_.format) + ".pcm";
-    dumpHdi_ = std::make_unique<HpaePcmDumper>(dumpHdiName_);
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpHdiName_, &dumpHdi_);
 }
 
 void HpaeFastSourceInputNode::InitLatencyMeasurement()

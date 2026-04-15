@@ -20,11 +20,11 @@
 #include <string>
 #include <vector>
 
+#include "audio_dump_pcm.h"
 #include "capturer_clock_manager.h"
 #include "common/hdi_adapter_info.h"
 #include "hpae_node.h"
 #include "hpae_pcm_buffer.h"
-#include "hpae_pcm_dumper.h"
 #include "linear_pos_time_model.h"
 #include "manager/hdi_adapter_manager.h"
 #include "oh_audio_buffer.h"
@@ -77,11 +77,13 @@ private:
         const std::string &deviceClass, const SourceType &sourceType, const std::string &info);
     int32_t PrepareDeviceBuffer();
     int32_t GetAdapterBufferInfo();
+    void InitAudiobuffer(bool resetReadWritePos);
     void ResetReadPosition();
     bool GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime);
     bool PrepareNextLoop(int64_t &wakeUpTime);
     int64_t GetPredictNextWriteTime(uint64_t posInFrame);
     void CheckWakeUpTime(int64_t &wakeUpTime);
+    void RecordCheckSyncInfo(uint64_t curReadPos);
     bool IsVoipFast() const;
     bool TryReadOneSpan(uint64_t handlePos);
     AudioStreamInfo GetDfxStreamInfo() const;
@@ -112,7 +114,7 @@ private:
     std::vector<char> historyData_;
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
-    std::unique_ptr<HpaePcmDumper> dumpHdi_ = nullptr;
+    FILE *dumpHdi_ = nullptr;
     std::string dumpHdiName_ = "";
     bool latencyMeasEnabled_ = false;
     bool signalDetected_ = false;
