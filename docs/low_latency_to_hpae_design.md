@@ -632,3 +632,48 @@ sequenceDiagram
    - output side -> `HpaeFastSinkOutputNode`
 
 这份文档应作为当前版本的主设计文档，后续如果 `HpaeFastOutputCluster`、更深层 MMAP 同步逻辑继续合入，应在此基础上继续增量更新。
+
+## 12. Trace 点位设计
+
+### 12.1 播放端 Trace 点位
+
+`HpaeFastSinkOutputNode` 的 trace 点位参照 `AudioEndpoint` 设计，用于性能分析和时序调试：
+
+| Trace 点位 | 描述 | 位置 |
+| --- | --- | --- |
+| `loop_trace wakeT: curT:` | 主循环 trace，包含 wakeUpTime 和 curTime | `DoProcess()` |
+| `ReSyncPosition` | 位置重同步 trace | `DoProcess()` 内 |
+| `WriteDstBuffer=>curWritePos` | 写入目标 buffer trace | `DoProcess()` 内 |
+| `GetMmapHandlePosition` | 获取 mmap handle 位置 trace | `GetDeviceHandleInfo()` |
+| `GetDeviceHandleInfo frames=> nanoTime at curNano` | handle 信息 trace（帧位置和时间） | `GetDeviceHandleInfo()` |
+| `PrepareNextLoop nextHandlePos` | 准备下一轮循环 trace | `PrepareNextLoop()` |
+| `GetPredictNextRead` | 预测下次读取时间 trace | `PrepareNextLoop()` 内 |
+| `Sync: writeIndex: readIndex:` | 同步信息 trace（写入/读取索引） | `CheckSyncInfo()` |
+| `HandleZeroVolumeStartEvent sessionId` | 零音量恢复事件 trace | `HandleZeroVolumeStartEvent()` |
+| `HandleZeroVolumeStopEvent sessionId` | 零音量停流事件 trace | `HandleZeroVolumeStopEvent()` |
+
+### 12.2 录音端 Trace 点位
+
+`HpaeFastSourceInputNode` 的 trace 点位参照 `AudioEndpoint` 录音逻辑设计：
+
+| Trace 点位 | 描述 | 位置 |
+| --- | --- | --- |
+| `DoProcess nodeId` | 主处理 trace | `DoProcess()` |
+| `ReSyncPosition` | 位置重同步 trace | `DoProcess()` 内 |
+| `ReadSrcBuffer=<curReadPos` | 读取源 buffer trace | `DoProcess()` 内 |
+| `record_loop_trace wakeT: curT:` | 录音主循环 trace | `DoProcess()` 内 |
+| `GetMmapHandlePosition` | 获取 mmap handle 位置 trace | `GetDeviceHandleInfo()` |
+| `GetDeviceHandleInfo frames=> nanoTime at curNano` | handle 信息 trace | `GetDeviceHandleInfo()` |
+| `PrepareNextLoop curReadPos` | 准备下一轮循环 trace | `PrepareNextLoop()` |
+| `GetPredictNextWrite` | 预测下次写入时间 trace | `PrepareNextLoop()` 内 |
+
+### 12.3 Trace 使用规范
+
+1. **命名规范**：trace 名称应包含类名和方法名，便于在 trace 分析工具中定位
+2. **关键参数**：重要的帧位置、时间戳应包含在 trace 名称中，如 `frames=>xxx nanoTime xxx at xxx`
+3. **嵌套处理**：使用 `Trace::End()` 手动结束 trace，用于标记 HDI IPC 调用等耗时操作
+4. **调试用途**：trace 主要用于：
+   - 分析唤醒时间偏差（wakeUpTime vs curTime）
+   - 定位 buffer 同步问题（writeIndex vs readIndex）
+   - 分析 HDI GetMmapHandlePosition 调用耗时
+   - 定位零音量停流/恢复事件时序

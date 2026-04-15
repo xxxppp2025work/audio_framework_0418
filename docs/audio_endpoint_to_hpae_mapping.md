@@ -280,3 +280,42 @@
 
 - `播放低时延输出核心链路已迁移`
 - `AudioEndpoint 全量代码未迁完`
+
+## 10. Trace 点位迁移对照
+
+### 10.1 播放端 Trace 点位
+
+`AudioEndpoint` 中的关键 trace 点位已迁移到 `HpaeFastSinkOutputNode`：
+
+| AudioEndpoint Trace | HPAE Trace | 状态 |
+| --- | --- | --- |
+| `AudioEndpoint::loop_trace wakeT: curT:` | `HpaeFastSinkOutputNode::loop_trace wakeT: curT:` | 已迁移 |
+| `AudioEndpoint::ReSyncPosition` | `HpaeFastSinkOutputNode::ReSyncPosition` | 已迁移 |
+| `AudioEndpoint::WriteDstBuffer=>curWritePos` | `HpaeFastSinkOutputNode::WriteDstBuffer=>curWritePos` | 已迁移 |
+| `AudioEndpoint::GetMmapHandlePosition` | `HpaeFastSinkOutputNode::GetMmapHandlePosition` | 已迁移 |
+| `AudioEndpoint::GetDeviceHandleInfo frames=>` | `HpaeFastSinkOutputNode::GetDeviceHandleInfo frames=>` | 已迁移 |
+| `AudioEndpoint::PrepareNextLoop nextHandlePos` | `HpaeFastSinkOutputNode::PrepareNextLoop nextHandlePos` | 已迁移 |
+| `AudioEndpoint::GetPredictNextRead` | `HpaeFastSinkOutputNode::GetPredictNextRead` | 已迁移 |
+| `AudioEndpoint::ProcessData` | `HpaeFastSinkOutputNode::DoProcess` | 已迁移 |
+| `Sync: writeIndex: readIndex:` | `Sync: writeIndex: readIndex:` | 已迁移 |
+
+### 10.2 录音端 Trace 点位
+
+`AudioEndpoint` 录音侧 trace 点位已迁移到 `HpaeFastSourceInputNode`：
+
+| AudioEndpoint Trace | HPAE Trace | 状态 |
+| --- | --- | --- |
+| `AudioEndpoint::ReadDstBuffer=<curReadPos` | `HpaeFastSourceInputNode::ReadSrcBuffer=<curReadPos` | 已迁移 |
+| `AudioEndpoint::record_loop_trace wakeT: curT:` | `HpaeFastSourceInputNode::record_loop_trace wakeT: curT:` | 已迁移 |
+| 录音 GetMmapHandlePosition | `HpaeFastSourceInputNode::GetMmapHandlePosition` | 已迁移 |
+| 录音 GetDeviceHandleInfo | `HpaeFastSourceInputNode::GetDeviceHandleInfo frames=>` | 已迁移 |
+| 录音 PrepareNextLoop | `HpaeFastSourceInputNode::PrepareNextLoop curReadPos` | 已迁移 |
+| 录音 GetPredictNextWrite | `HpaeFastSourceInputNode::GetPredictNextWrite` | 已迁移 |
+| 录音 ReSyncPosition | `HpaeFastSourceInputNode::ReSyncPosition` | 已迁移 |
+
+### 10.3 Trace 使用说明
+
+- HPAE trace 点位遵循 AudioEndpoint 的命名风格
+- trace 名称包含类名和方法名，便于在 trace 分析工具中定位
+- 关键帧位置和时间戳包含在 trace 名称中
+- 使用 `Trace::End()` 手动结束 trace，标记 HDI IPC 调用等耗时操作

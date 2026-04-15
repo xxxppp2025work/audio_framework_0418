@@ -74,7 +74,9 @@ void HpaeFastSourceInputNode::DoProcess()
     CHECK_AND_RETURN(GetSourceState() == STREAM_MANAGER_RUNNING);
 
     if (needReSyncPosition_) {
+        Trace reSyncTrace("HpaeFastSourceInputNode::ReSyncPosition");
         ResetReadPosition();
+        reSyncTrace.End();
         needReSyncPosition_ = false;
     }
 
@@ -83,6 +85,7 @@ void HpaeFastSourceInputNode::DoProcess()
     CHECK_AND_RETURN_LOG(GetDeviceHandleInfo(handlePos, handleTime), "GetDeviceHandleInfo failed");
     CHECK_AND_RETURN_LOG(srcAudioBuffer_->SetCurWriteFrame(handlePos, false) == SUCCESS, "SetCurWriteFrame failed");
 
+    Trace readTrace("HpaeFastSourceInputNode::ReadSrcBuffer=<" + std::to_string(curReadPos_));
     while (!TryReadOneSpan(handlePos)) {
         int64_t wakeUpTime = ClockTime::GetCurNano();
         CHECK_AND_RETURN_LOG(PrepareNextLoop(wakeUpTime), "PrepareNextLoop failed");
@@ -91,6 +94,7 @@ void HpaeFastSourceInputNode::DoProcess()
         CHECK_AND_RETURN_LOG(srcAudioBuffer_->SetCurWriteFrame(handlePos, false) == SUCCESS,
             "SetCurWriteFrame failed after sleep");
     }
+    readTrace.End();
     inputAudioBuffer_.SetBufferValid(true);
     outputStream_.WriteDataToOutput(&inputAudioBuffer_);
 
@@ -390,12 +394,16 @@ void HpaeFastSourceInputNode::ResetReadPosition()
 
 bool HpaeFastSourceInputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime)
 {
+    Trace trace("HpaeFastSourceInputNode::GetMmapHandlePosition");
     CHECK_AND_RETURN_RET_LOG(audioCapturerSource_ != nullptr, false, "audioCapturerSource_ is nullptr");
     int64_t timeSec = 0;
     int64_t timeNanoSec = 0;
     int32_t ret = audioCapturerSource_->GetMmapHandlePosition(frames, timeSec, timeNanoSec);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetMmapHandlePosition failed");
+    trace.End();
     nanoTime = timeSec * AUDIO_NS_PER_SECOND + timeNanoSec;
+    Trace infoTrace("HpaeFastSourceInputNode::GetDeviceHandleInfo frames=>" + std::to_string(frames) + " " +
+        std::to_string(nanoTime) + " at " + std::to_string(ClockTime::GetCurNano()));
     auto result = writeTimeModel_.UpdataFrameStamp(frames, nanoTime);
     if (result != CHECK_SUCCESS) {
         writeTimeModel_.ResetFrameStamp(frames, nanoTime);
@@ -409,7 +417,10 @@ bool HpaeFastSourceInputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nan
 bool HpaeFastSourceInputNode::PrepareNextLoop(int64_t &wakeUpTime)
 {
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_ != nullptr, false, "srcAudioBuffer_ is nullptr");
+    Trace prepareTrace("HpaeFastSourceInputNode::PrepareNextLoop curReadPos:" + std::to_string(curReadPos_));
+    Trace predictTrace("HpaeFastSourceInputNode::GetPredictNextWrite");
     int64_t nextHdiWriteTime = GetPredictNextWriteTime(curReadPos_);
+    predictTrace.End();
     wakeUpTime = nextHdiWriteTime + (IsVoipFast() ? RECORD_VOIP_DELAY_TIME_NS : RECORD_DELAY_TIME_NS);
     if (wakeUpTime <= ClockTime::GetCurNano()) {
         wakeUpTime = ClockTime::GetCurNano() + ONE_MILLISECOND_DURATION_NS;

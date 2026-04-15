@@ -73,7 +73,6 @@ HpaeFastSinkOutputNode::~HpaeFastSinkOutputNode()
 
 void HpaeFastSinkOutputNode::DoProcess()
 {
-    Trace trace("HpaeFastSinkOutputNode::DoProcess " + GetTraceInfo());
     BindCore();
     CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
     CHECK_AND_RETURN_LOG(dstAudioBuffer_ != nullptr, "dstAudioBuffer_ is nullptr");
@@ -81,10 +80,14 @@ void HpaeFastSinkOutputNode::DoProcess()
 
     int64_t wakeUpTime = ClockTime::GetCurNano();
     int64_t curTime = wakeUpTime;
+    Trace loopTrace("HpaeFastSinkOutputNode::loop_trace wakeT:" + std::to_string(wakeUpTime) +
+        " curT:" + std::to_string(curTime));
     uint64_t curWritePos = dstAudioBuffer_->GetCurWriteFrame();
 
     if (needReSyncPosition_) {
+        Trace reSyncTrace("HpaeFastSinkOutputNode::ReSyncPosition");
         ReSyncPosition();
+        reSyncTrace.End();
         needReSyncPosition_ = false;
         wakeUpTime = ClockTime::GetCurNano();
     }
@@ -92,9 +95,12 @@ void HpaeFastSinkOutputNode::DoProcess()
     CheckTimeAndBufferReady(curWritePos, wakeUpTime, curTime);
     HpaePcmBuffer *pcmBuffer = nullptr;
     CHECK_AND_RETURN_LOG(GetRenderFrameDataInner(pcmBuffer), "GetRenderFrameDataInner failed");
+    Trace writeTrace("HpaeFastSinkOutputNode::WriteDstBuffer=>" + std::to_string(curWritePos));
     CHECK_AND_RETURN_LOG(WriteToDeviceBuffer(pcmBuffer, curWritePos) == SUCCESS, "WriteToDeviceBuffer failed");
+    writeTrace.End();
     CheckJank(curWritePos);
     CHECK_AND_RETURN_LOG(PrepareNextLoop(curWritePos, wakeUpTime), "PrepareNextLoop failed");
+    loopTrace.End();
     CheckWakeUpTime(wakeUpTime);
     ClockTime::AbsoluteSleep(wakeUpTime);
 }
@@ -608,13 +614,16 @@ void HpaeFastSinkOutputNode::ReSyncPosition()
 
 bool HpaeFastSinkOutputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime)
 {
-    Trace trace("HpaeFastSinkOutputNode::GetDeviceHandleInfo " + GetTraceInfo());
+    Trace trace("HpaeFastSinkOutputNode::GetMmapHandlePosition");
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, false, "audioRendererSink_ is nullptr");
     int64_t timeSec = 0;
     int64_t timeNanoSec = 0;
     int32_t ret = audioRendererSink_->GetMmapHandlePosition(frames, timeSec, timeNanoSec);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "GetMmapHandlePosition failed");
+    trace.End();
     nanoTime = timeSec * AUDIO_NS_PER_SECOND + timeNanoSec;
+    Trace infoTrace("HpaeFastSinkOutputNode::GetDeviceHandleInfo frames=>" + std::to_string(frames) + " " +
+        std::to_string(nanoTime) + " at " + std::to_string(ClockTime::GetCurNano()));
     auto result = readTimeModel_.UpdataFrameStamp(frames, nanoTime);
     if (result == NEED_MODIFY) {
         readTimeModel_.ResetFrameStamp(frames, nanoTime);
@@ -652,7 +661,10 @@ bool HpaeFastSinkOutputNode::PrepareNextLoop(uint64_t curWritePos, int64_t &wake
     CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr, false, "dstAudioBuffer_ is nullptr");
     CheckSyncInfo(curWritePos);
     uint64_t nextHandlePos = curWritePos + dstSpanSizeInframe_;
+    Trace prepareTrace("HpaeFastSinkOutputNode::PrepareNextLoop " + std::to_string(nextHandlePos));
+    Trace predictTrace("HpaeFastSinkOutputNode::GetPredictNextRead");
     int64_t nextHdiReadTime = GetPredictNextReadTime(nextHandlePos);
+    predictTrace.End();
     wakeUpTime = nextHdiReadTime - serverAheadReadTime_;
     int32_t ret1 = dstAudioBuffer_->SetCurWriteFrame(nextHandlePos, false);
     int32_t ret2 = dstAudioBuffer_->SetCurReadFrame(nextHandlePos, false);
