@@ -74,9 +74,7 @@ static void RegisterAudioLoopbackDebugManager(const std::shared_ptr<AudioLoopbac
         return;
     }
     auto debugCallback = std::make_shared<AudioLoopbackDebugCallbackImpl>(std::weak_ptr<AudioLoopback>(audioLoopback));
-    if (debugCallback == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create loopback debug callback failed");
     int32_t ret = AudioDebugManager::GetInstance().RegisterAudioLoopback(debugKey, debugCallback);
     if (ret != SUCCESS || debugKey == 0) {
         AUDIO_WARNING_LOG("Register loopback debug manager failed, ret:%{public}d, debugKey:%{public}u", ret, debugKey);

@@ -161,9 +161,7 @@ static void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendere
         return;
     }
     auto debugCallback = std::make_shared<AudioRendererDebugCallbackImpl>(std::weak_ptr<AudioRenderer>(audioRenderer));
-    if (debugCallback == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create renderer debug callback failed");
     int32_t ret = AudioDebugManager::GetInstance().RegisterAudioRenderer(debugKey, debugCallback);
     if (ret != SUCCESS || debugKey == 0) {
         AUDIO_WARNING_LOG("Register renderer debug manager failed, ret:%{public}d, debugKey:%{public}u", ret, debugKey);

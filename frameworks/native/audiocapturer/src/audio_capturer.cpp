@@ -98,9 +98,7 @@ static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapture
         return;
     }
     auto debugCallback = std::make_shared<AudioCapturerDebugCallbackImpl>(std::weak_ptr<AudioCapturer>(audioCapturer));
-    if (debugCallback == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create capturer debug callback failed");
     int32_t ret = AudioDebugManager::GetInstance().RegisterAudioCapturer(debugKey, debugCallback);
     if (ret != SUCCESS || debugKey == 0) {
         AUDIO_WARNING_LOG("Register capturer debug manager failed, ret:%{public}d, debugKey:%{public}u", ret, debugKey);
