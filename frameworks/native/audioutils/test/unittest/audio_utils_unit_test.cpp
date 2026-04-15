@@ -3547,5 +3547,25 @@ HWTEST(AudioUtilsUnitTest, ConvertAudioRenderRateToSpeed_001, TestSize.Level1)
     EXPECT_FLOAT_EQ(ret, 1.0f);
 }
 
+/**
+* @tc.name  : Test metadata dump file name helpers
+* @tc.type  : FUNC
+* @tc.number: MetadataDumpFileName_001
+* @tc.desc  : Test metadata dump file name rules for server and client.
+*/
+HWTEST(AudioUtilsUnitTest, MetadataDumpFileName_001, TestSize.Level1)
+{
+    constexpr int64_t TEST_TIMESTAMP = 123456789;
+    constexpr uint32_t TEST_SESSION_ID = 100001;
+
+    std::string serverFileName = DumpFileUtil::GetMetadataServerDumpFileName("primary", SOURCE_TYPE_CAMCORDER,
+        TEST_TIMESTAMP);
+    std::string clientFileName = DumpFileUtil::GetMetadataClientDumpFileName(TEST_SESSION_ID);
+
+    EXPECT_EQ(serverFileName, "primary_metadata_" + std::to_string(static_cast<int32_t>(SOURCE_TYPE_CAMCORDER)) + "_" +
+        std::to_string(TEST_TIMESTAMP) + ".bin");
+    EXPECT_EQ(clientFileName, std::to_string(TEST_SESSION_ID) + "_cap_client_metadata.bin");
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

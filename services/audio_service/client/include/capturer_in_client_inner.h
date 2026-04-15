@@ -270,6 +270,7 @@ private:
     int32_t UnregisterCapturerInClientPolicyServerDiedCb();
     void ResetCallbackLoopTid();
     bool GetAudioTimeInner(Timestamp &timestamp, Timestamp::Timestampbase base, int64_t latency);
+    void DumpMetadata(const std::vector<uint8_t> &metaData);
 
 private:
     AudioStreamType eStreamType_;
@@ -317,6 +318,8 @@ private:
     // callbacks
     std::mutex streamCbMutex_;
     std::weak_ptr<AudioStreamCallback> streamCallback_;
+    FILE *dumpMetaDataFile_ = nullptr;
+    std::string dumpMetaDataFileName_ = "";
 
     size_t cacheSizeInByte_ = 0;
     uint32_t spanSizeInFrame_ = 0;

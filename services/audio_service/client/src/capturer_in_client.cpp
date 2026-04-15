@@ -96,6 +96,7 @@ CapturerInClientInner::~CapturerInClientInner()
 {
     AUDIO_INFO_LOG("~CapturerInClientInner()");
     CapturerInClientInner::ReleaseAudioStream(true);
+    DumpFileUtil::CloseDumpFile(&dumpMetaDataFile_);
     AUDIO_INFO_LOG("[%{public}s] volume data counts: %{public}" PRId64, logUtilsTag_.c_str(), volumeDataCount_);
 }
 
@@ -130,6 +131,7 @@ int32_t CapturerInClientInner::OnOperationHandled(Operation operation, int64_t r
 int32_t CapturerInClientInner::OnMetaData(const std::vector<uint8_t> &metaData)
 {
     CHECK_AND_RETURN_RET_LOG(!metaData.empty(), ERR_INVALID_PARAM, "metaData is empty");
+    DumpMetadata(metaData);
     std::shared_ptr<AudioStreamCallback> streamCb;
     {
         std::lock_guard<std::mutex> lock(streamCbMutex_);
@@ -139,6 +141,17 @@ int32_t CapturerInClientInner::OnMetaData(const std::vector<uint8_t> &metaData)
     AUDIO_DEBUG_LOG("OnMetaData() recv metaData size:%{public}zu.", metaData.size());
     streamCb->OnMetaData(metaData);
     return SUCCESS;
+}
+
+void CapturerInClientInner::DumpMetadata(const std::vector<uint8_t> &metaData)
+{
+    CHECK_AND_RETURN_LOG(!metaData.empty(), "metaData is empty");
+    if (dumpMetaDataFileName_.empty()) {
+        dumpMetaDataFileName_ = DumpFileUtil::GetMetadataClientDumpFileName(sessionId_);
+    }
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpMetaDataFileName_, &dumpMetaDataFile_,
+        OTHER_NATIVE_SERVICE);
+    DumpFileUtil::WriteDumpFile(dumpMetaDataFile_, const_cast<uint8_t *>(metaData.data()), metaData.size());
 }
 
 void CapturerInClientInner::SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId)
@@ -1344,6 +1357,8 @@ bool CapturerInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
 {
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ == RELEASED) {
+        DumpFileUtil::CloseDumpFile(&dumpMetaDataFile_);
+        dumpMetaDataFileName_.clear();
         AUDIO_WARNING_LOG("Already release, do nothing");
         return true;
     }
@@ -1391,6 +1406,8 @@ bool CapturerInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     lock.unlock();
 
     UpdateTracker("RELEASED");
+    DumpFileUtil::CloseDumpFile(&dumpMetaDataFile_);
+    dumpMetaDataFileName_.clear();
     AUDIO_INFO_LOG("Release end, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
     return true;
 }

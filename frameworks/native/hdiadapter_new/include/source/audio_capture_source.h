@@ -135,6 +135,7 @@ private:
     int32_t RegisterCamcorderMetadataCallback();
     static int32_t CamcorderMetadataCallbackEntry(struct IAudioCaptureCallback *self,
         enum AudioCaptureCallbackType type, uint8_t data[], uint32_t *dataLen);
+    void DumpCamcorderMetadata(const uint8_t *data, uint32_t dataLen);
     void HandleCamcorderMetadataCallback(enum CaptureCallbackType type, const unsigned char data[]);
     void ResetCamcorderMetadataCallbackState();
 

@@ -1276,8 +1276,28 @@ int32_t AudioCaptureSource::CamcorderMetadataCallbackEntry(struct IAudioCaptureC
     }
     CHECK_AND_RETURN_RET_LOG(impl->serviceCallback_ != nullptr, ERR_OPERATION_FAILED, "service callback is nullptr");
 
+    if (dataLen == nullptr || *dataLen == 0 || *dataLen > MAX_CAMCORDER_METADATA_SIZE) {
+        AUDIO_WARNING_LOG("invalid camcorder metadata size: %{public}u",
+            dataLen == nullptr ? 0 : *dataLen);
+    } else {
+        source->DumpCamcorderMetadata(data, *dataLen);
+    }
     impl->serviceCallback_(static_cast<CaptureCallbackType>(type), data);
     return SUCCESS;
+}
+
+void AudioCaptureSource::DumpCamcorderMetadata(const uint8_t *data, uint32_t dataLen)
+{
+    CHECK_AND_RETURN_LOG(data != nullptr, "camcorder metadata payload is nullptr");
+    CHECK_AND_RETURN_LOG(dataLen > 0 && dataLen <= MAX_CAMCORDER_METADATA_SIZE,
+        "invalid camcorder metadata size: %{public}u", dataLen);
+
+    FILE *dumpFile = nullptr;
+    std::string dumpFileName = DumpFileUtil::GetMetadataServerDumpFileName(halName_, attr_.sourceType,
+        ClockTime::GetRealNano());
+    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName, &dumpFile, OTHER_NATIVE_SERVICE);
+    DumpFileUtil::WriteDumpFile(dumpFile, const_cast<uint8_t *>(data), dataLen);
+    DumpFileUtil::CloseDumpFile(&dumpFile);
 }
 
 void AudioCaptureSource::HandleCamcorderMetadataCallback(enum CaptureCallbackType type,

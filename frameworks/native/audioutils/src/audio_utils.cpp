@@ -1325,6 +1325,19 @@ template bool GetSysPara(const char *key, std::string &value);
 
 std::map<std::string, std::string> DumpFileUtil::g_lastPara = {};
 
+bool DumpFileUtil::GetDumpParameterValue(const std::string &para, std::string &dumpPara)
+{
+    bool res = GetSysPara(para.c_str(), dumpPara);
+    if (res && !dumpPara.empty()) {
+        return true;
+    }
+    if (para != DUMP_CLIENT_PARA) {
+        return res;
+    }
+    dumpPara.clear();
+    return GetSysPara(DUMP_CLIENT_PARA_COMPAT, dumpPara);
+}
+
 FILE *DumpFileUtil::OpenDumpFileInner(std::string para, std::string fileName, AudioDumpFileType fileType)
 {
     std::string filePath;
@@ -1344,7 +1357,7 @@ FILE *DumpFileUtil::OpenDumpFileInner(std::string para, std::string fileName, Au
     }
     std::string dumpPara;
     FILE *dumpFile = nullptr;
-    bool res = GetSysPara(para.c_str(), dumpPara);
+    bool res = GetDumpParameterValue(para, dumpPara);
     if (!res || dumpPara.empty()) {
         AUDIO_INFO_LOG("%{public}s is not set, dump audio is not required", para.c_str());
         g_lastPara[para] = dumpPara;
@@ -1390,7 +1403,7 @@ void DumpFileUtil::ChangeDumpFileState(std::string para, FILE **dumpFile, std::s
     CHECK_AND_RETURN_LOG(*dumpFile != nullptr, "Invalid file para");
     CHECK_AND_RETURN_LOG(g_lastPara[para] == "w" || g_lastPara[para] == "a", "Invalid input para");
     std::string dumpPara;
-    bool res = GetSysPara(para.c_str(), dumpPara);
+    bool res = GetDumpParameterValue(para, dumpPara);
     if (!res || dumpPara.empty()) {
         AUDIO_WARNING_LOG("get %{public}s fail", para.c_str());
     }
@@ -1399,6 +1412,23 @@ void DumpFileUtil::ChangeDumpFileState(std::string para, FILE **dumpFile, std::s
     }
     CloseDumpFile(dumpFile);
     OpenDumpFile(para, filePath, dumpFile);
+}
+
+void DumpFileUtil::ChangeDumpFileState(std::string para, FILE **dumpFile, std::string filePath,
+    AudioDumpFileType fileType)
+{
+    CHECK_AND_RETURN_LOG(*dumpFile != nullptr, "Invalid file para");
+    CHECK_AND_RETURN_LOG(g_lastPara[para] == "w" || g_lastPara[para] == "a", "Invalid input para");
+    std::string dumpPara;
+    bool res = GetDumpParameterValue(para, dumpPara);
+    if (!res || dumpPara.empty()) {
+        AUDIO_WARNING_LOG("get %{public}s fail", para.c_str());
+    }
+    if (g_lastPara[para] == "w" && dumpPara == "w") {
+        return;
+    }
+    CloseDumpFile(dumpFile);
+    OpenDumpFile(para, filePath, dumpFile, fileType);
 }
 
 void DumpFileUtil::OpenDumpFile(std::string para, std::string fileName, FILE **file)
@@ -1416,6 +1446,27 @@ void DumpFileUtil::OpenDumpFile(std::string para, std::string fileName, FILE **f
             *file = DumpFileUtil::OpenDumpFileInner(para, fileName, OTHER_NATIVE_SERVICE);
         }
     }
+}
+
+void DumpFileUtil::OpenDumpFile(std::string para, std::string fileName, FILE **file, AudioDumpFileType fileType)
+{
+    if (*file != nullptr) {
+        DumpFileUtil::ChangeDumpFileState(para, file, fileName, fileType);
+        return;
+    }
+    *file = DumpFileUtil::OpenDumpFileInner(para, fileName, fileType);
+}
+
+std::string DumpFileUtil::GetMetadataServerDumpFileName(const std::string &halName, SourceType sourceType,
+    int64_t timestamp)
+{
+    return halName + "_metadata_" + std::to_string(static_cast<int32_t>(sourceType)) + "_" +
+        std::to_string(timestamp) + ".bin";
+}
+
+std::string DumpFileUtil::GetMetadataClientDumpFileName(uint32_t sessionId)
+{
+    return std::to_string(sessionId) + "_cap_client_metadata.bin";
 }
 
 void CloseFd(int fd)

@@ -277,15 +277,23 @@ class DumpFileUtil {
 public:
     static constexpr char DUMP_SERVER_PARA[] = "sys.audio.dump.writeserver.enable";
     static constexpr char DUMP_CLIENT_PARA[] = "sys.audio.dump.writeclient.enable";
+    static constexpr char DUMP_CLIENT_PARA_COMPAT[] = "sys.audio.dump.writecloent.enable";
     static constexpr uint32_t PARAM_VALUE_LENTH = 150;
     static constexpr char BETA_VERSION[] = "beta";
     static void WriteDumpFile(FILE *dumpFile, void *buffer, size_t bufferSize);
     static void CloseDumpFile(FILE **dumpFile);
     static std::map<std::string, std::string> g_lastPara;
     static void OpenDumpFile(std::string para, std::string fileName, FILE **file);
+    static void OpenDumpFile(std::string para, std::string fileName, FILE **file, AudioDumpFileType fileType);
+    static std::string GetMetadataServerDumpFileName(const std::string &halName, SourceType sourceType,
+        int64_t timestamp);
+    static std::string GetMetadataClientDumpFileName(uint32_t sessionId);
 private:
     static FILE *OpenDumpFileInner(std::string para, std::string fileName, AudioDumpFileType fileType);
     static void ChangeDumpFileState(std::string para, FILE **dumpFile, std::string fileName);
+    static void ChangeDumpFileState(std::string para, FILE **dumpFile, std::string fileName,
+        AudioDumpFileType fileType);
+    static bool GetDumpParameterValue(const std::string &para, std::string &dumpPara);
 };
 
 template <typename...Args>

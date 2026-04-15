@@ -91,6 +91,14 @@ public:
      * For details, refer InterruptEvent struct in audio_info.h
      */
     virtual void OnStateChange(const State state, const StateChangeCmdType cmdType = CMD_FROM_CLIENT) {};
+    void OnMetaData(const std::vector<uint8_t> &metaData) override
+    {
+        metadataCalled_ = true;
+        metaData_ = metaData;
+    }
+
+    bool metadataCalled_ = false;
+    std::vector<uint8_t> metaData_ = {};
 };
 
 class CapturerPositionCallbackTest : public CapturerPositionCallback {
@@ -2181,6 +2189,55 @@ HWTEST(CapturerInClientUnitTest, IsRestoreNeeded_001, TestSize.Level4)
     testCapturerClient->clientBuffer_->
         ohAudioBufferBase_.basicBufferInfo_->restoreStatus.store(NEED_RESTORE_TO_NORMAL);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), true);
+}
+
+/**
+ * @tc.name  : Test OnMetaData API
+ * @tc.type  : FUNC
+ * @tc.number: OnMetaData_001
+ * @tc.desc  : Test OnMetaData returns invalid param when metadata is empty.
+ */
+HWTEST(CapturerInClientUnitTest, OnMetaData_001, TestSize.Level1)
+{
+    auto capturerInClientInner = std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    std::vector<uint8_t> metaData;
+
+    int32_t ret = capturerInClientInner->OnMetaData(metaData);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test OnMetaData API
+ * @tc.type  : FUNC
+ * @tc.number: OnMetaData_002
+ * @tc.desc  : Test OnMetaData returns illegal state when stream callback is not set.
+ */
+HWTEST(CapturerInClientUnitTest, OnMetaData_002, TestSize.Level1)
+{
+    auto capturerInClientInner = std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    std::vector<uint8_t> metaData = {1, 2, 3};
+
+    int32_t ret = capturerInClientInner->OnMetaData(metaData);
+    EXPECT_EQ(ret, ERR_ILLEGAL_STATE);
+}
+
+/**
+ * @tc.name  : Test OnMetaData API
+ * @tc.type  : FUNC
+ * @tc.number: OnMetaData_003
+ * @tc.desc  : Test OnMetaData forwards metadata to stream callback.
+ */
+HWTEST(CapturerInClientUnitTest, OnMetaData_003, TestSize.Level1)
+{
+    auto capturerInClientInner = std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    auto audioStreamCallback = std::make_shared<AudioStreamCallbackTest>();
+    capturerInClientInner->streamCallback_ = audioStreamCallback;
+    std::vector<uint8_t> metaData = {4, 5, 6};
+
+    int32_t ret = capturerInClientInner->OnMetaData(metaData);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(audioStreamCallback->metadataCalled_, true);
+    EXPECT_EQ(audioStreamCallback->metaData_, metaData);
 }
 } // namespace AudioStandard
 } // namespace OHOS
