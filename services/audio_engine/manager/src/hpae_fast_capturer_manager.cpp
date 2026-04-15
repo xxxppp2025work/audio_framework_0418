@@ -34,7 +34,6 @@ namespace AudioStandard {
 namespace HPAE {
 namespace {
 constexpr size_t FAST_CAPTURE_REQUEST_COUNT = 5000;
-constexpr uint32_t FRAME_LEN_10MS = 10;
 }
 
 HpaeFastCapturerManager::HpaeFastCapturerManager(HpaeSourceInfo &sourceInfo)
@@ -198,7 +197,7 @@ int32_t HpaeFastCapturerManager::InitCapturerManager()
     nodeInfo.channels = sourceInfo_.channels;
     nodeInfo.channelLayout = static_cast<AudioChannelLayout>(sourceInfo_.channelLayout);
     nodeInfo.format = sourceInfo_.format;
-    nodeInfo.frameLen = FRAME_LEN_10MS * sourceInfo_.samplingRate / MILLISECOND_PER_SECOND;
+    nodeInfo.frameLen = sourceInfo_.frameLen;
     nodeInfo.samplingRate = sourceInfo_.samplingRate;
     nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
     nodeInfo.statusCallback = weak_from_this();

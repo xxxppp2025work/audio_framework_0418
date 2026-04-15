@@ -111,7 +111,6 @@ private:
     uint64_t curReadPos_ = 0;
     bool needReSyncPosition_ = true;
 
-    std::vector<char> historyData_;
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
     FILE *dumpHdi_ = nullptr;

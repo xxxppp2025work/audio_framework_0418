@@ -26,12 +26,12 @@
 #include "hpae_format_convert.h"
 #include "hpae_node_common.h"
 #include "volume_tools.h"
+#include "audio_stream_enum.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 namespace {
-constexpr size_t MAX_HISTORY_BUFFER_SIZE = 1 * 1024 * 1024;
 constexpr int32_t VOLUME_SHIFT_NUMBER = 16;
 }
 
@@ -41,7 +41,8 @@ HpaeFastSourceInputNode::HpaeFastSourceInputNode(HpaeNodeInfo &nodeInfo)
       pcmBufferInfo_(nodeInfo.channels, nodeInfo.frameLen, nodeInfo.samplingRate, nodeInfo.channelLayout),
       inputAudioBuffer_(pcmBufferInfo_)
 {
-    writeTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
+    writeTimeModel_.ConfigSampleRate(nodeInfo.customSampleRate == 0 ?
+        nodeInfo.samplingRate : nodeInfo.customSampleRate);
     inputAudioBuffer_.SetSourceBufferType(nodeInfo.sourceBufferType);
     logUtilsTag_ = "HpaeFastSourceInputNode::" +
         (nodeInfo.deviceClass.empty() ? std::string("Fast") : nodeInfo.deviceClass);
@@ -82,25 +83,16 @@ void HpaeFastSourceInputNode::DoProcess()
     CHECK_AND_RETURN_LOG(GetDeviceHandleInfo(handlePos, handleTime), "GetDeviceHandleInfo failed");
     CHECK_AND_RETURN_LOG(srcAudioBuffer_->SetCurWriteFrame(handlePos, false) == SUCCESS, "SetCurWriteFrame failed");
 
-    const size_t requestBytes = static_cast<size_t>(GetFrameLen()) * GetChannelCount() * GetSizeFromFormat(GetBitWidth());
-    CHECK_AND_RETURN_LOG(requestBytes > 0, "requestBytes is invalid");
-    while (historyData_.size() < requestBytes) {
-        if (!TryReadOneSpan(handlePos)) {
-            int64_t wakeUpTime = ClockTime::GetCurNano();
-            CHECK_AND_RETURN_LOG(PrepareNextLoop(wakeUpTime), "PrepareNextLoop failed");
-            ClockTime::AbsoluteSleep(wakeUpTime);
-            CHECK_AND_RETURN_LOG(GetDeviceHandleInfo(handlePos, handleTime), "GetDeviceHandleInfo failed after sleep");
-            CHECK_AND_RETURN_LOG(srcAudioBuffer_->SetCurWriteFrame(handlePos, false) == SUCCESS,
-                "SetCurWriteFrame failed after sleep");
-        }
+    while (!TryReadOneSpan(handlePos)) {
+        int64_t wakeUpTime = ClockTime::GetCurNano();
+        CHECK_AND_RETURN_LOG(PrepareNextLoop(wakeUpTime), "PrepareNextLoop failed");
+        ClockTime::AbsoluteSleep(wakeUpTime);
+        CHECK_AND_RETURN_LOG(GetDeviceHandleInfo(handlePos, handleTime), "GetDeviceHandleInfo failed after sleep");
+        CHECK_AND_RETURN_LOG(srcAudioBuffer_->SetCurWriteFrame(handlePos, false) == SUCCESS,
+            "SetCurWriteFrame failed after sleep");
     }
-
-    ConvertToFloat(GetBitWidth(), GetChannelCount() * GetFrameLen(),
-        historyData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
     inputAudioBuffer_.SetBufferValid(true);
     outputStream_.WriteDataToOutput(&inputAudioBuffer_);
-    historyData_.erase(historyData_.begin(),
-        historyData_.begin() + static_cast<std::vector<char>::difference_type>(requestBytes));
 
     int64_t wakeUpTime = ClockTime::GetCurNano();
     CHECK_AND_RETURN_LOG(PrepareNextLoop(wakeUpTime), "PrepareNextLoop failed");
@@ -183,7 +175,8 @@ int32_t HpaeFastSourceInputNode::CapturerSourceInit(IAudioSourceAttr &attr)
     InitLatencyMeasurement();
     AUDIO_INFO_LOG("Fast source DFX init, tag:%{public}s captureId:%{public}u deviceClass:%{public}s "
         "sampleRate:%{public}u channels:%{public}u format:%{public}u spanFrame:%{public}u spanBytes:%{public}u",
-        logUtilsTag_.c_str(), captureId_, GetDeviceClass().c_str(), audioSourceAttr_.sampleRate, audioSourceAttr_.channel,
+        logUtilsTag_.c_str(), captureId_, GetDeviceClass().c_str(),
+        audioSourceAttr_.sampleRate, audioSourceAttr_.channel,
         audioSourceAttr_.format, srcSpanSizeInframe_, srcByteSizePerFrame_ * srcSpanSizeInframe_);
     SetSourceState(STREAM_MANAGER_IDLE);
     return SUCCESS;
@@ -206,7 +199,6 @@ int32_t HpaeFastSourceInputNode::CapturerSourceDeInit()
     srcSpanSizeInframe_ = 0;
     srcByteSizePerFrame_ = 0;
     syncInfoSize_ = 0;
-    historyData_.clear();
     curReadPos_ = 0;
     state_ = STREAM_MANAGER_RELEASED;
     DumpFileUtil::CloseDumpFile(&dumpHdi_);
@@ -221,7 +213,6 @@ int32_t HpaeFastSourceInputNode::CapturerSourceFlush(void)
     CHECK_AND_RETURN_RET_LOG(audioCapturerSource_->IsInited(), ERROR, "invalid source state");
     int32_t ret = audioCapturerSource_->Flush();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Source flush fail");
-    historyData_.clear();
     needReSyncPosition_ = true;
     return SUCCESS;
 }
@@ -240,7 +231,6 @@ int32_t HpaeFastSourceInputNode::CapturerSourceReset(void)
 {
     CHECK_AND_RETURN_RET_LOG(audioCapturerSource_ != nullptr && captureId_ != HDI_INVALID_ID,
         ERROR, "invalid audioCapturerSource");
-    historyData_.clear();
     needReSyncPosition_ = true;
     return audioCapturerSource_->Reset();
 }
@@ -273,7 +263,6 @@ int32_t HpaeFastSourceInputNode::CapturerSourceStop(void)
         return SUCCESS;
     }
     CHECK_AND_RETURN_RET_LOG(audioCapturerSource_->IsInited(), ERROR, "invalid source state");
-    historyData_.clear();
     needReSyncPosition_ = true;
     if (audioCapturerSource_->Stop() != SUCCESS) {
         AUDIO_ERR_LOG("stop error");
@@ -342,6 +331,7 @@ int32_t HpaeFastSourceInputNode::PrepareDeviceBuffer()
 {
     int32_t ret = GetAdapterBufferInfo();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAdapterBufferInfo failed");
+    GetNodeInfo().frameLen = srcSpanSizeInframe_;
     writeTimeModel_.SetSpanCount(srcSpanSizeInframe_);
     uint32_t sampleRate = audioSourceAttr_.sampleRate == 0 ? GetNodeInfo().samplingRate : audioSourceAttr_.sampleRate;
     CHECK_AND_RETURN_RET_LOG(sampleRate > 0, ERR_INVALID_PARAM, "sampleRate is invalid");
@@ -351,9 +341,8 @@ int32_t HpaeFastSourceInputNode::PrepareDeviceBuffer()
         holder, srcBufferFd_, INVALID_BUFFER_FD);
     CHECK_AND_RETURN_RET_LOG(srcAudioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "CreateFromRemote failed");
     InitAudiobuffer(true);
-    historyData_.clear();
-    historyData_.reserve(std::min(MAX_HISTORY_BUFFER_SIZE, static_cast<size_t>(srcSpanSizeInframe_) *
-        srcByteSizePerFrame_ * 4));
+    pcmBufferInfo_.frameLen = srcSpanSizeInframe_;
+    inputAudioBuffer_.ReConfig(pcmBufferInfo_);
     needReSyncPosition_ = true;
     return SUCCESS;
 }
@@ -388,7 +377,6 @@ void HpaeFastSourceInputNode::ResetReadPosition()
     int64_t handleTime = 0;
     CHECK_AND_RETURN_LOG(GetDeviceHandleInfo(handlePos, handleTime), "GetDeviceHandleInfo failed");
     curReadPos_ = handlePos;
-    historyData_.clear();
     srcAudioBuffer_->SetHandleInfo(handlePos, handleTime);
     writeTimeModel_.ResetFrameStamp(handlePos, handleTime);
     InitAudiobuffer(false);
@@ -488,8 +476,10 @@ bool HpaeFastSourceInputNode::TryReadOneSpan(uint64_t handlePos)
             logUtilsTag_.c_str(), captureId_, readBuf.bufLength, curReadPos_, handlePos);
         hasLoggedFirstRead_ = true;
     }
+    uint32_t convertSampleCount = static_cast<uint32_t>(readBuf.dataLength / GetSizeFromFormat(GetBitWidth()));
+    CHECK_AND_RETURN_RET_LOG(convertSampleCount > 0, false, "convertSampleCount is invalid");
+    ConvertToFloat(GetBitWidth(), convertSampleCount, readBuf.buffer, inputAudioBuffer_.GetPcmDataBuffer());
     RecordCheckSyncInfo(curReadPos_);
-    historyData_.insert(historyData_.end(), readBuf.buffer, readBuf.buffer + readBuf.bufLength);
     curReadPos_ += srcSpanSizeInframe_;
     return true;
 }
