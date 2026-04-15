@@ -63,6 +63,9 @@
   - `PrepareNextLoop()` 已调用 `SetCurWriteFrame()` / `SetCurReadFrame()`
   - 提前唤醒时间已不再使用固定 `-1ms`，而是按 `spanDuration` 计算 `serverAheadReadTime_`
   - `WriteToDeviceBuffer()` 已接入 DFX、PCM dump、静音检测、最大振幅统计
+  - `RenderSinkStart()` 后会重新触发 `needReSyncPosition_`
+  - `ReSyncPosition()` 已补齐 `ResetCurReadWritePos(nextWritePos, nextWritePos, false)`，
+    用于修正 stop 后再次 start 时的 `writeIndex/readIndex` 不一致
 - `services/audio_engine/manager/src/hpae_fast_renderer_manager.cpp`
   - `OnRequestLatency()` 已不再在每轮 fast 数据处理中调用 `sinkOutputNode_->GetLatency()`
   - HDI sink latency 改为只在 `HpaeRendererStreamImpl` 的显式查询路径中获取，与 `AudioEndpoint` 行为对齐

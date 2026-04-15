@@ -215,6 +215,7 @@ int32_t HpaeFastSinkOutputNode::RenderSinkStart()
     stopUpdateThread_.store(false);
     InitLatencyMeasurement();
     AsyncGetPosTime();
+    needReSyncPosition_ = true;
     AUDIO_INFO_LOG("RenderSinkStart success, sessionId:%{public}u device:%{public}d adapterType:%{public}d",
         GetSessionId(), currentOutputDevice_, adapterType_);
     return SUCCESS;
@@ -593,6 +594,15 @@ void HpaeFastSinkOutputNode::ReSyncPosition()
     timeInNano_.store(nanoTime);
     if (dstAudioBuffer_ != nullptr) {
         dstAudioBuffer_->SetHandleInfo(frame, nanoTime);
+        uint64_t nextWritePos = frame + dstSpanSizeInframe_;
+        InitAudiobuffer(false);
+        int32_t ret = dstAudioBuffer_->ResetCurReadWritePos(nextWritePos, nextWritePos, false);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS, "ResetCurReadWritePos failed.");
+        SpanInfo *nextWriteSpan = dstAudioBuffer_->GetSpanInfo(nextWritePos);
+        CHECK_AND_RETURN_LOG(nextWriteSpan != nullptr, "GetSpanInfo failed.");
+        nextWriteSpan->offsetInFrame = nextWritePos;
+        nextWriteSpan->spanStatus = SpanStatus::SPAN_READ_DONE;
+        curWritePos_ = nextWritePos;
     }
 }
 

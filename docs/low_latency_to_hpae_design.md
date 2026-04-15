@@ -362,6 +362,14 @@ flowchart LR
 9. `CheckWakeUpTime(wakeUpTime)`
 10. `ClockTime::AbsoluteSleep(wakeUpTime)`
 
+stop/start 重入修正：
+
+- `RenderSinkStart()` 后会重新置 `needReSyncPosition_ = true`
+- `ReSyncPosition()` 不再只重置时间模型，还会像 `AudioEndpoint::ReSyncPosition()` 一样同步
+  `ResetCurReadWritePos(nextWritePos, nextWritePos, false)`
+- 这样 stop 后再次 start 时，fast sink output 的 `writeIndex/readIndex` 会一起对齐到新的设备 handle，
+  不再出现“writeIndex 沿用旧值、readIndex 回到 0”的差异
+
 维测补充：
 
 - `HpaeFastSinkOutputNode::WriteToDeviceBuffer()` 已接入 `VolumeTools::DfxOperation()`
