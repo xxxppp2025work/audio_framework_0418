@@ -75,6 +75,7 @@ static const int64_t MIN_INTERVAL_IN_NS = 150000000;
 inline void ReportRendererFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     const std::string &extraInfo = "")
 {
+    errCode = ResolveReportedAudioError(faultCode, errCode);
     AUDIO_ERR_LOG("%{public}s, %{public}s", GetFaultDescription(faultCode).c_str(), extraInfo.c_str());
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_CREATE_ERROR_STATS,
@@ -90,8 +91,9 @@ inline void ReportRendererFault(uint32_t faultCode, int32_t errCode, const std::
 inline int32_t ReturnRendererFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     const std::string &extraInfo = "")
 {
-    ReportRendererFault(faultCode, errCode, funcName, extraInfo);
-    return static_cast<int32_t>(faultCode);
+    int32_t returnCode = ResolveReturnedAudioError(faultCode, errCode);
+    ReportRendererFault(faultCode, returnCode, funcName, extraInfo);
+    return HasMappedPublicAudioError(faultCode) ? returnCode : static_cast<int32_t>(faultCode);
 }
 
 inline bool ReturnRendererFaultBool(uint32_t faultCode, int32_t errCode, const std::string &funcName,
@@ -338,7 +340,7 @@ int32_t RendererInClientInner::GetAudioStreamInfo(AudioStreamParams &info)
 {
     if (paramsIsSet_ != true) {
         AUDIO_ERR_LOG("Params is not set");
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_INFO_FAIL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "Params not set");
     }
     info = streamParams_;
@@ -349,7 +351,7 @@ int32_t RendererInClientInner::GetAudioSessionID(uint32_t &sessionID)
 {
     if ((state_ == RELEASED) || (state_ == NEW)) {
         AUDIO_ERR_LOG("State error %{public}d", state_.load());
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_SESSION_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "State is RELEASED or NEW");
     }
     sessionID = sessionId_;
@@ -375,21 +377,21 @@ bool RendererInClientInner::GetAudioTime(Timestamp &timestamp, Timestamp::Timest
 {
     CheckAndReportTimestamp();
     if (paramsIsSet_ != true) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "Params not set");
     }
     if (state_ == STOPPED) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "Renderer state is STOPPED");
     }
     if (renderTarget_ != NORMAL_PLAYBACK) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "Now in injection mode");
     }
     uint64_t readPos = 0;
     int64_t handleTime = 0;
     if (clientBuffer_ == nullptr) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "clientBuffer is null");
     }
     clientBuffer_->GetHandleInfo(readPos, handleTime);
@@ -451,7 +453,7 @@ void RendererInClientInner::SetSwitchInfoTimestamp(
 bool RendererInClientInner::GetHWDecodingTime(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     uint64_t readIdx = 0;
@@ -459,7 +461,7 @@ bool RendererInClientInner::GetHWDecodingTime(Timestamp &timestamp, Timestamp::T
     uint64_t latency = 0;
     int32_t ret = ipcStream_->GetAudioPosition(readIdx, timestampVal, latency, base);
     if (ret != SUCCESS) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ret,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret,
             __FUNCTION__, "GetAudioPosition failed");
     }
 
@@ -474,7 +476,7 @@ bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Ti
 {
     CheckAndReportTimestamp();
     if (state_ != RUNNING) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "Renderer stream state is not RUNNING");
     }
     if (base < 0 || base >= Timestamp::Timestampbase::BASESIZE) {
@@ -483,7 +485,7 @@ bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Ti
     }
     RETURN_RET_IF(isHWDecodingType_, GetHWDecodingTime(timestamp, base));
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     uint64_t readIdx = 0;
@@ -523,7 +525,7 @@ bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Ti
     timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
     if (ret != SUCCESS) {
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ret,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret,
             __FUNCTION__, "GetSpeedPosition failed");
     }
     return true;
@@ -542,7 +544,7 @@ int32_t RendererInClientInner::GetBufferSize(size_t &bufferSize)
 
     if (curStreamParams_.encoding == ENCODING_AUDIOVIVID) {
         if (converter_ == nullptr || !converter_->GetInputBufferSize(bufferSize)) {
-            return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL, ERR_OPERATION_FAILED,
+            return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
                 __FUNCTION__, "AudioVivid converter is invalid");
         }
     }
@@ -559,7 +561,7 @@ int32_t RendererInClientInner::GetFrameCount(uint32_t &frameCount)
             __FUNCTION__, "Renderer stream is released");
     }
     if (sizePerFrameInByte_ == 0) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "sizePerFrameInByte_ is 0");
     }
     frameCount = spanSizeInFrame_;
@@ -577,12 +579,12 @@ int32_t RendererInClientInner::GetFrameCount(uint32_t &frameCount)
 int32_t RendererInClientInner::GetLatency(uint64_t &latency)
 {
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->GetLatency(latency);
     if (ret != SUCCESS) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret,
             __FUNCTION__, "GetLatency failed");
     }
     return SUCCESS;
@@ -591,12 +593,12 @@ int32_t RendererInClientInner::GetLatency(uint64_t &latency)
 int32_t RendererInClientInner::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
 {
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->GetLatencyWithFlag(latency, flag);
     if (ret != SUCCESS) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret,
             __FUNCTION__, "GetLatencyWithFlag failed");
     }
     return SUCCESS;
@@ -656,12 +658,12 @@ int32_t RendererInClientInner::SetLoudnessGain(float loudnessGain)
     loudnessGain_ = loudnessGain;
 
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->SetLoudnessGain(loudnessGain);
     if (ret != SUCCESS) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, "SetLoudnessGain failed");
     }
     return SUCCESS;
@@ -684,18 +686,18 @@ int32_t RendererInClientInner::SetDuckVolume(float volume)
     }
     duckVolume_ = volume;
     if (clientBuffer_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_BUFFER_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "clientBuffer is null");
     }
     clientBuffer_->SetDuckFactor(volume, DUCK_UNDUCK_DURATION_MS);
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->SetDuckFactor(volume, DUCK_UNDUCK_DURATION_MS);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Set Duck failed:%{public}u", ret);
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, "SetDuckFactor failed");
     }
     return SUCCESS;
@@ -719,18 +721,18 @@ int32_t RendererInClientInner::SetMute(bool mute, StateChangeCmdType cmdType)
     muteCmd_ = cmdType;
     muteVolume_ = mute ? 0.0f : 1.0f;
     if (clientBuffer_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_BUFFER_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "clientBuffer is null");
     }
     clientBuffer_->SetMuteFactor(muteVolume_);
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->SetMute(mute);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Set Mute failed:%{public}u", ret);
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, "SetMute failed");
     }
     return SUCCESS;
@@ -1174,12 +1176,12 @@ int32_t RendererInClientInner::SetLowPowerVolume(float volume)
     lowPowerVolume_ = volume;
 
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_IPC_STREAM_NULL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->SetLowPowerVolume(lowPowerVolume_);
     if (ret != SUCCESS) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, "SetLowPowerVolume failed");
     }
     return SUCCESS;
@@ -1308,7 +1310,7 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
     hasFirstFrameWrited_ = false;
     if (ipcStream_ == nullptr) {
         HILOG_COMM_ERROR("[StartAudioStream]ipcStream is not inited!");
-        return ReturnRendererFaultBool(AudioFaultCode::PLAY_START_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnRendererFaultBool(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->Start();
@@ -1679,7 +1681,7 @@ int32_t RendererInClientInner::Read(uint8_t &buffer, size_t userSize, bool isBlo
 uint32_t RendererInClientInner::GetUnderflowCount()
 {
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ReportRendererFaultAndReturnDefault<uint32_t>(
-        AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__, 0,
+        AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, 0,
         "clientBuffer is not inited"), "buffer is not inited");
 
     return clientBuffer_->GetUnderrunCount();
@@ -2178,7 +2180,7 @@ bool RendererInClientInner::GetSilentModeAndMixWithOthers()
 bool RendererInClientInner::RestoreAudioStream(bool needStoreState)
 {
     CHECK_AND_RETURN_RET_LOG(proxyObj_ != nullptr, ReturnRendererFaultBool(
-        AudioFaultCode::PLAY_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, "proxyObj_ is null"),
+        AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, "proxyObj_ is null"),
         "proxyObj_ is null");
     CHECK_AND_RETURN_RET_LOG(state_ != NEW && state_ != INVALID && state_ != RELEASED, true,
         "state_ is %{public}d, no need for restore", state_.load());
@@ -2235,7 +2237,7 @@ int32_t RendererInClientInner::SetDefaultOutputDevice(const DeviceType defaultOu
             __FUNCTION__, "Now in injection mode");
     }
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "ipcStream is null");
     }
     int32_t ret = ipcStream_->SetDefaultOutputDevice(defaultOutputDevice, skipForce);
@@ -2272,11 +2274,11 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
 {
     CheckAndReportTimestamp();
     if (renderTarget_ != NORMAL_PLAYBACK) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "Now in injection mode");
     }
     if (state_ != RUNNING) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "Renderer stream state is not RUNNING");
     }
     if (base < 0 || base >= Timestamp::Timestampbase::BASESIZE) {
@@ -2284,7 +2286,7 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
             __FUNCTION__, "Timestampbase is not allowed");
     }
     if (ipcStream_ == nullptr) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERR_ILLEGAL_STATE,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "ipcStream is null");
     }
     uint64_t readIdx = 0;
@@ -2339,7 +2341,7 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
     timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
     timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
     if (ret != SUCCESS) {
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ret,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret,
             __FUNCTION__, "GetAudioPosition failed");
     }
     return SUCCESS;
@@ -2375,7 +2377,7 @@ void RendererInClientInner::SetRestoreInfo(RestoreInfo &restoreInfo)
 RestoreStatus RendererInClientInner::CheckRestoreStatus()
 {
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ReportRendererFaultAndReturnDefault<RestoreStatus>(
-        AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__, RESTORE_ERROR,
+        AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, RESTORE_ERROR,
         "Client OHAudioBuffer is nullptr"), "Client OHAudioBuffer is nullptr");
     return clientBuffer_->CheckRestoreStatus();
 }
@@ -2440,7 +2442,7 @@ int32_t RendererInClientInner::SetOffloadDataCallbackState(int cbState)
 bool RendererInClientInner::GetStopFlag() const
 {
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ReturnRendererFaultBool(
-        AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
         "Client OHAudioBuffer is nullptr"), "Client OHAudioBuffer is nullptr");
     return clientBuffer_->GetStopFlag();
 }

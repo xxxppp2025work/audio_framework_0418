@@ -80,20 +80,20 @@ inline uint32_t GetNapiCapturerCreateFaultCode(NapiCapturerCreateStep step)
 {
     switch (step) {
         case NapiCapturerCreateStep::DEFINE_CLASS:
-            return AudioFaultCode::CAP_CREATE_NAPI_CLASS_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::CREATE_REF:
-            return AudioFaultCode::CAP_CREATE_NAPI_REF_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::EXPORT_CLASS:
-            return AudioFaultCode::CAP_CREATE_NAPI_EXPORT_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::DEFINE_STATIC:
-            return AudioFaultCode::CAP_CREATE_NAPI_PROPERTY_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::GET_CB_INFO:
-            return AudioFaultCode::CAP_CREATE_CB_INFO_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::WRAP_OBJECT:
-            return AudioFaultCode::CAP_CREATE_WRAP_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
         case NapiCapturerCreateStep::JS_INSTANCE:
         default:
-            return AudioFaultCode::CAP_CREATE_JS_INSTANCE_FAIL;
+            return AudioFaultCode::CAP_CREATE_NAPI_BINDING_FAIL;
     }
 }
 
@@ -219,7 +219,7 @@ unique_ptr<NapiAudioCapturer> NapiAudioCapturer::CreateAudioCapturerNativeObject
 {
     unique_ptr<NapiAudioCapturer> napiCapturer = make_unique<NapiAudioCapturer>();
     if (!(napiCapturer != nullptr)) {
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "No memory");
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__, "No memory");
         return nullptr;
     };
 
@@ -250,7 +250,7 @@ unique_ptr<NapiAudioCapturer> NapiAudioCapturer::CreateAudioCapturerNativeObject
     if (napiCapturer->audioCapturer_ != nullptr && napiCapturer->callbackNapi_ == nullptr) {
         napiCapturer->callbackNapi_ = std::make_shared<NapiAudioCapturerCallback>(env);
         if (!(napiCapturer->callbackNapi_ != nullptr)) {
-            ReportCapturerFault(AudioFaultCode::CAP_CREATE_CALLBACK_NULL, -1, __FUNCTION__, "No memory");
+            ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__, "No memory");
             return napiCapturer;
         };
         int32_t ret = napiCapturer->audioCapturer_->SetCapturerCallback(napiCapturer->callbackNapi_);
@@ -354,7 +354,7 @@ napi_value NapiAudioCapturer::Construct(napi_env env, napi_callback_info info)
 
     unique_ptr<NapiAudioCapturer> napiCapturer = CreateAudioCapturerNativeObject(env);
     if (!(napiCapturer != nullptr)) {
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, -1, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__,
             "failed to CreateAudioCapturerNativeObject");
         return result;
     };
@@ -436,7 +436,7 @@ napi_value NapiAudioCapturer::CreateAudioCapturerWrapper(napi_env env, const Aud
     }
     sCapturerOptions_ = make_unique<AudioCapturerOptions>();
     if (!(sCapturerOptions_ != nullptr)) {
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, -1, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__,
             "sCapturerOptions create failed");
         return result;
     };
@@ -582,7 +582,7 @@ napi_value NapiAudioCapturer::GetCapturerInfoSync(napi_env env, napi_callback_in
 
     auto *napiAudioCapturer = GetParamWithSync(env, info, argc, nullptr);
     if (!(argc == PARAM0)) {
-        ReportCapturerFault(AudioFaultCode::CAP_QUERY_ARG_COUNT_INVALID, NAPI_ERR_INPUT_INVALID, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_QUERY_INVALID_PARAM, NAPI_ERR_INPUT_INVALID, __FUNCTION__,
             "argsCount invaild");
     }
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
@@ -593,7 +593,7 @@ napi_value NapiAudioCapturer::GetCapturerInfoSync(napi_env env, napi_callback_in
     if (!(napiAudioCapturer->audioCapturer_ != nullptr)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioCapturer_ is nullptr"); return result; };
     int32_t ret = napiAudioCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
 
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_CAPTURER_INFO_FAIL, -1, __FUNCTION__, "GetCapturerInfoSync failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetCapturerInfoSync failure!"); return result; };
     NapiParamUtils::SetCapturerInfo(env, capturerInfo, result);
 
     return result;
@@ -642,7 +642,7 @@ napi_value NapiAudioCapturer::GetStreamInfoSync(napi_env env, napi_callback_info
 
     AudioStreamInfo streamInfo;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetStreamInfo(streamInfo);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_STREAM_INFO_FAIL, -1, __FUNCTION__, "GetStreamInfo failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetStreamInfo failure!"); return result; };
 
     NapiParamUtils::SetStreamInfo(env, streamInfo, result);
     return result;
@@ -691,7 +691,7 @@ napi_status NapiAudioCapturer::ReadFromNative(shared_ptr<AudioCapturerAsyncConte
     if (!(CheckAudioCapturerStatus(napiAudioCapturer, context))) { ReportCapturerFault(AudioFaultCode::CAP_SEND_CONTEXT_INVALID, napi_generic_failure, __FUNCTION__, "context object state is error."); return napi_generic_failure; };
     uint32_t userSize = context->userSize;
     uint8_t *buffer = new uint8_t[userSize];
-    if (!(buffer != nullptr)) { ReportCapturerFault(AudioFaultCode::CAP_SEND_BUFFER_ALLOC_FAIL, status, __FUNCTION__, "buffer malloc failed,no memery"); return status; };
+    if (!(buffer != nullptr)) { ReportCapturerFault(AudioFaultCode::CAP_SEND_EXECUTE_FAIL, status, __FUNCTION__, "buffer malloc failed,no memery"); return status; };
     int32_t bytesRead = 0;
     while (static_cast<uint32_t>(bytesRead) < context->userSize) {
         int32_t len = napiAudioCapturer->audioCapturer_->Read(*(buffer + bytesRead),
@@ -837,7 +837,7 @@ napi_value NapiAudioCapturer::GetAudioTimeSync(napi_env env, napi_callback_info 
 
     auto *napiAudioCapturer = GetParamWithSync(env, info, argc, nullptr);
     if (!(argc == PARAM0)) {
-        ReportCapturerFault(AudioFaultCode::CAP_QUERY_ARG_COUNT_INVALID, NAPI_ERR_INPUT_INVALID, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_QUERY_INVALID_PARAM, NAPI_ERR_INPUT_INVALID, __FUNCTION__,
             "invaild param");
     }
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0,
@@ -848,7 +848,7 @@ napi_value NapiAudioCapturer::GetAudioTimeSync(napi_env env, napi_callback_info 
 
     Timestamp timestamp;
     bool ret = napiAudioCapturer->audioCapturer_->GetAudioTime(timestamp, Timestamp::Timestampbase::MONOTONIC);
-    if (!(ret)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, -1, __FUNCTION__, "GetAudioTime failure!"); return result; };
+    if (!(ret)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioTime failure!"); return result; };
     const uint64_t secToNanosecond = 1000000000;
     uint64_t time = static_cast<uint64_t>(timestamp.time.tv_nsec) +
         static_cast<uint64_t>(timestamp.time.tv_sec) * secToNanosecond;
@@ -958,7 +958,7 @@ napi_value NapiAudioCapturer::GetBufferSizeSync(napi_env env, napi_callback_info
 
     size_t bufferSize = 0;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetBufferSize(bufferSize);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_BUFFER_SIZE_FAIL, -1, __FUNCTION__, "GetBufferSize failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetBufferSize failure!"); return result; };
 
     NapiParamUtils::SetValueUInt32(env, bufferSize, result);
     return result;
@@ -1009,7 +1009,7 @@ napi_value NapiAudioCapturer::GetAudioStreamIdSync(napi_env env, napi_callback_i
 
     uint32_t audioStreamId;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetAudioStreamId(audioStreamId);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL, -1, __FUNCTION__, "GetAudioStreamId failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioStreamId failure!"); return result; };
 
     NapiParamUtils::SetValueUInt32(env, audioStreamId, result);
     return result;
@@ -1029,7 +1029,7 @@ napi_value NapiAudioCapturer::GetCurrentInputDevices(napi_env env, napi_callback
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     int32_t ret = napiAudioCapturer->audioCapturer_->GetCurrentInputDevices(deviceInfo);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_DEVICE_INFO_FAIL, -1, __FUNCTION__, "GetCurrentInputDevices failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetCurrentInputDevices failure!"); return result; };
 
     NapiParamUtils::SetValueDeviceInfo(env, deviceInfo, result);
     return result;
@@ -1049,7 +1049,7 @@ napi_value NapiAudioCapturer::GetCurrentAudioCapturerChangeInfo(napi_env env, na
 
     AudioCapturerChangeInfo capturerInfo;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetCurrentCapturerChangeInfo(capturerInfo);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_DEVICE_INFO_FAIL, -1, __FUNCTION__, "GetCurrentCapturerChangeInfo failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetCurrentCapturerChangeInfo failure!"); return result; };
 
     NapiParamUtils::SetAudioCapturerChangeInfoDescriptors(env, capturerInfo, result);
     return result;
@@ -1092,7 +1092,7 @@ napi_value NapiAudioCapturer::GetState(napi_env env, napi_callback_info info)
     int32_t capturerState = napiAudioCapturer->audioCapturer_->GetStatus();
 
     napi_status status = NapiParamUtils::SetValueInt32(env, capturerState, result);
-    if (!(status == napi_ok)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_RESULT_ENCODE_FAIL, -1, __FUNCTION__, "SetValueInt32 capturerState fail"); return result; };
+    if (!(status == napi_ok)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_RESULT_INVALID, -1, __FUNCTION__, "SetValueInt32 capturerState fail"); return result; };
     return result;
 }
 
@@ -1264,7 +1264,7 @@ napi_value NapiAudioCapturer::GetAudioTimestampInfoSync(napi_env env, napi_callb
     Timestamp timeStamp;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetAudioTimestampInfo(timeStamp,
         Timestamp::Timestampbase::MONOTONIC);
-    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, -1, __FUNCTION__, "GetAudioTimestampInfo failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioTimestampInfo failure!"); return result; };
     NapiParamUtils::SetTimeStampInfo(env, timeStamp, result);
     return result;
 }
@@ -1771,7 +1771,7 @@ napi_value NapiAudioCapturer::SetIndependentAudioSessionStrategy(napi_env env, n
         "param2 verification failed: behavior wrong value"),
         "valueType invalid");
     if ((behavior & ~static_cast<uint32_t>(AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) != 0) {
-        ReportCapturerFault(AudioFaultCode::CAP_CONFIG_BEHAVIOR_INVALID, NAPI_ERR_INVALID_PARAM, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_CONFIG_INVALID_PARAM, NAPI_ERR_INVALID_PARAM, __FUNCTION__,
             "behavior param is out of range");
     }
     CHECK_AND_RETURN_RET_LOG(

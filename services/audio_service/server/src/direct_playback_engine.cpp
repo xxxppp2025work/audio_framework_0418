@@ -104,7 +104,7 @@ int32_t DirectPlayBackEngine::Start()
     int32_t ret = SUCCESS;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
     if (sink == nullptr) {
-        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is nullptr");
     }
     if (!sink->IsInited()) {
@@ -191,7 +191,7 @@ int32_t DirectPlayBackEngine::RegisterWriteCallback()
 {
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
     if (sink == nullptr) {
-        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is nullptr");
     }
     if (!sink->IsInited()) {
@@ -320,7 +320,7 @@ int32_t DirectPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat forma
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnDirectPlaybackFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "GetRenderSink failed");
     }
     IAudioSinkAttr attr = {};

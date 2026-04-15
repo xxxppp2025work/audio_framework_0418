@@ -479,7 +479,7 @@ int32_t PaRendererStreamImpl::Release()
 int32_t PaRendererStreamImpl::GetStreamFramesWritten(uint64_t &framesWritten)
 {
     CHECK_AND_RETURN_RET_LOG(byteSizePerFrame_ != 0,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
             "byteSizePerFrame_ is 0"),
         "Error frame size");
     framesWritten = totalBytesWritten_ / byteSizePerFrame_;
@@ -507,7 +507,7 @@ int32_t PaRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_ERR_LOG("pa_stream_get_timing_info failed");
-        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "pa_stream_get_timing_info failed");
     }
 
@@ -542,7 +542,7 @@ int32_t PaRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint64
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     CHECK_AND_RETURN_RET_LOG(info != nullptr,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_get_timing_info failed"),
         "pa_stream_get_timing_info failed");
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
@@ -610,7 +610,7 @@ int32_t PaRendererStreamImpl::GetLatency(uint64_t &latency)
     UpdatePaTimingInfo();
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     CHECK_AND_RETURN_RET_LOG(info != nullptr,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_get_timing_info failed"),
         "pa_stream_get_timing_info failed");
     const pa_sample_spec *sampleSpec = pa_stream_get_sample_spec(paStream_);
@@ -662,7 +662,7 @@ uint32_t PaRendererStreamImpl::GetA2dpOffloadLatency()
         a2dpOffloadLatency, a2dpOffloadSendDataSize, a2dpOffloadTimestamp);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("A2dpOffloadGetRenderPosition failed");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "A2dpOffloadGetRenderPosition failed", "PaRendererStreamImpl");
     }
     return a2dpOffloadLatency;
@@ -676,7 +676,7 @@ uint32_t PaRendererStreamImpl::GetNearlinkLatency()
     int32_t ret = handler.NearlinkGetRenderPosition(nearlinkLatency);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("NearlinkGetRenderPosition failed");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "NearlinkGetRenderPosition failed", "PaRendererStreamImpl");
         return 0;
     }
@@ -839,7 +839,7 @@ int32_t PaRendererStreamImpl::EnqueueBuffer(const BufferDesc &bufferDesc)
 
     if (paStream_ == nullptr) {
         AUDIO_ERR_LOG("paStream is nullptr!");
-        return ReturnPaRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERR_ILLEGAL_STATE, __FUNCTION__,
             "paStream is nullptr");
     }
 
@@ -1129,12 +1129,12 @@ int32_t PaRendererStreamImpl::OffloadSetVolume()
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "offload render sink is null"),
         "Renderer is null.");
     int32_t ret = sink->SetVolume(volume, volume);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
             "offload sink set volume failed"),
         "offload sink set volume failed");
     return ret;
@@ -1197,12 +1197,12 @@ int32_t PaRendererStreamImpl::OffloadGetPresentationPosition(uint64_t& frames, i
     uint32_t id = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(id);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "offload render sink is null"),
         "Renderer is null.");
     int32_t ret = sink->GetPresentationPosition(frames, timeSec, timeNanoSec);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ret, __FUNCTION__,
+        ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "GetPresentationPosition failed"),
         "GetPresentationPosition failed");
     return ret;
@@ -1229,7 +1229,7 @@ int32_t PaRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &timesta
     uint64_t &cacheTimeDsp, uint64_t &cacheTimePa)
 {
     if (!offloadEnable_) {
-        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "offload is disabled");
     }
     PaLockGuard lock(mainloop_);
@@ -1243,14 +1243,14 @@ int32_t PaRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &timesta
         pa_operation_unref(operation);
     } else {
         AUDIO_ERR_LOG("pa_stream_update_timing_info failed");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_update_timing_info failed", "PaRendererStreamImpl");
     }
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_WARNING_LOG("pa_stream_get_timing_info failed");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_get_timing_info failed", "PaRendererStreamImpl");
         return SUCCESS;
     }
@@ -1531,7 +1531,7 @@ void PaRendererStreamImpl::UpdatePaTimingInfo()
 int32_t PaRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
 {
     AUDIO_WARNING_LOG("not support");
-    return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_NOT_SUPPORTED, __FUNCTION__,
+    return ReturnPaRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_NOT_SUPPORTED, __FUNCTION__,
         "GetLatencyWithFlag is not supported");
 }
 } // namespace AudioStandard

@@ -95,12 +95,12 @@ void AudioServer::InputChangeCallbackAction::Exec()
 int32_t AudioServer::RegisterCallbackHandle(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Remote object is nullptr"),
         "remote object invalid");
     sptr<IAudioEngineCallbackHandle> handle = iface_cast<IAudioEngineCallbackHandle>(object);
     CHECK_AND_RETURN_RET_LOG(handle != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Remote object cast failed"),
         "remote object invalid when cast interface");
     pid_t pid = IPCSkeleton::GetCallingPid();
@@ -113,7 +113,7 @@ int32_t AudioServer::RegisterCallbackHandle(const sptr<IRemoteObject> &object)
             "do not allow register twice");
         sptr<CallbackHandle> cbHandle = new CallbackHandle(this, handle, pid, uid);
         CHECK_AND_RETURN_RET_LOG(cbHandle != nullptr,
-            ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+            ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
                 "Create callback handle failed"),
             "create handle failed");
         cbHandles_[pid] = cbHandle;

@@ -52,11 +52,11 @@ bool StrToInt(const std::string &str, int32_t &value)
     errno = 0;
     int64_t result = std::strtoll(str.c_str(), &end, 10);
     if (!(result >= INT32_MIN && result <= INT32_MAX)) {
-        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "out of int32 range: " + str);
     }
     if (!(end != str.c_str() && end[0] == '\0' && errno != ERANGE)) {
-        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnPolicyConfigParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "invalid int string: " + str);
     }
     value = static_cast<int32_t>(result);

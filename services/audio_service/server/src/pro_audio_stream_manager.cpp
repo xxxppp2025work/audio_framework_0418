@@ -92,7 +92,7 @@ int32_t ProAudioStreamManager::CreateRender(AudioProcessConfig processConfig, st
     }
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig);
     if (rendererStream == nullptr) {
-        return ReturnProAudioFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+        return ReturnProAudioFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_DEVICE_INIT, __FUNCTION__,
             "Failed to init rendererStream");
     }
     int32_t ret = CreatePlayBackEngine(rendererStream);
@@ -272,7 +272,7 @@ int32_t ProAudioStreamManager::GetSessionIdAndRemove(uint32_t paIndex, uint32_t 
 uint64_t ProAudioStreamManager::GetLatency() noexcept
 {
     if (playbackEngine_ == nullptr) {
-        return ReturnProAudioFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_NOT_SUPPORTED,
+        return ReturnProAudioFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_NOT_SUPPORTED,
             __FUNCTION__, 0, "engine not init");
     }
     return playbackEngine_->GetLatency();

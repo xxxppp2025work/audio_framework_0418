@@ -53,7 +53,7 @@ sptr<OfflineStreamInServer> OfflineStreamInServer::GetOfflineStream(int32_t &err
 {
     sptr<OfflineStreamInServer> streamInServer = sptr<OfflineStreamInServer>::MakeSptr();
     if (!streamInServer) {
-        return ReturnOfflineStreamFaultDefault<sptr<OfflineStreamInServer>>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+        return ReturnOfflineStreamFaultDefault<sptr<OfflineStreamInServer>>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
             errCode, __FUNCTION__, nullptr, "Create OfflineStream failed");
     }
     return streamInServer;

@@ -43,7 +43,7 @@ static sptr<IStandardAudioService> GetAudioServiceProxy()
     // Use block mode to handle server not starting case
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
-        AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_IPC, __FUNCTION__,
+        AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_IPC, __FUNCTION__,
         nullptr, "get audio sa remote object failed"), "get audio sa remote object failed");
 
     sptr<IStandardAudioService> proxy = iface_cast<IStandardAudioService>(object);
@@ -124,7 +124,7 @@ int32_t AudioEngineClientManager::RegisterOutputPipeChangeCallback(std::shared_p
         ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     sptr<CallbackHandle> handle = gCallbackHandle;
-    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERR_INIT_FAILED, __FUNCTION__, "callback handle invalid"));
     bool needUpdate = false;
     int32_t ret = handle->AddOutputPipeChangeCallback(callback, needUpdate);
@@ -144,7 +144,7 @@ int32_t AudioEngineClientManager::UnregisterOutputPipeChangeCallback(std::shared
         ERR_IPC, __FUNCTION__, "can not get audio proxy"));
 
     sptr<CallbackHandle> handle = gCallbackHandle;
-    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERR_INIT_FAILED, __FUNCTION__, "callback handle invalid"));
     bool needUpdate = false;
     int32_t ret = handle->RemoveOutputPipeChangeCallback(callback, needUpdate);
@@ -179,7 +179,7 @@ int32_t AudioEngineClientManager::RegisterInputPipeChangeCallback(std::shared_pt
         ERR_INVALID_PARAM, __FUNCTION__, "callback is null"));
 
     sptr<CallbackHandle> handle = gCallbackHandle;
-    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERR_INIT_FAILED, __FUNCTION__, "callback handle invalid"));
     bool needUpdate = false;
     int32_t ret = handle->AddInputPipeChangeCallback(callback, needUpdate);
@@ -199,7 +199,7 @@ int32_t AudioEngineClientManager::UnregisterInputPipeChangeCallback(std::shared_
         ERR_IPC, __FUNCTION__, "can not get audio proxy"));
 
     sptr<CallbackHandle> handle = gCallbackHandle;
-    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(handle != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERR_INIT_FAILED, __FUNCTION__, "callback handle invalid"));
     bool needUpdate = false;
     int32_t ret = handle->RemoveInputPipeChangeCallback(callback, needUpdate);

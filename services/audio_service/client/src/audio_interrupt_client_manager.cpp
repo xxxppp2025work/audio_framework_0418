@@ -97,7 +97,7 @@ int32_t AudioInterruptClientManager::RegisterFocusInfoChangeCallback(
     if (audioFocusInfoCallback_ == nullptr) {
         audioFocusInfoCallback_ = std::make_shared<AudioFocusInfoChangeCallbackImpl>();
         CHECK_AND_RETURN_RET(audioFocusInfoCallback_ != nullptr, ReturnClientFault(
-            AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+            AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Failed to allocate memory for audioInterruptCallback"));
         int32_t ret = AudioPolicyManager::GetInstance().RegisterFocusInfoChangeCallback(clientId,
             audioFocusInfoCallback_);
@@ -107,7 +107,7 @@ int32_t AudioInterruptClientManager::RegisterFocusInfoChangeCallback(
 
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
-    CHECK_AND_RETURN_RET(cbFocusInfo != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(cbFocusInfo != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "cbFocusInfo is nullptr"));
     cbFocusInfo->SaveCallback(callback);
 
@@ -129,7 +129,7 @@ int32_t AudioInterruptClientManager::UnregisterFocusInfoChangeCallback(
         return ret;
     }
     CHECK_AND_RETURN_RET(audioFocusInfoCallback_ != nullptr, ReturnClientFault(
-        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
         "audioFocusInfoCallback_ is nullptr"));
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
@@ -208,7 +208,7 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
 
     audioInterruptCallback_ = std::make_shared<AudioManagerInterruptCallbackImpl>();
     CHECK_AND_RETURN_RET(audioInterruptCallback_ != nullptr, ReturnClientFault(
-        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
         "Failed to allocate memory for audioInterruptCallback"));
 
     int32_t ret =
@@ -218,7 +218,7 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
 
     std::shared_ptr<AudioManagerInterruptCallbackImpl> cbInterrupt =
         std::static_pointer_cast<AudioManagerInterruptCallbackImpl>(audioInterruptCallback_);
-    CHECK_AND_RETURN_RET(cbInterrupt != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(cbInterrupt != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "cbInterrupt is nullptr"));
     cbInterrupt->SaveCallback(callback);
 

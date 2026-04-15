@@ -80,7 +80,7 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     // HpaeAdapterManager is solely responsible for creating paStream objects
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig, deviceName);
     if (rendererStream == nullptr) {
-        return ReturnHpaeAdapterFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+        return ReturnHpaeAdapterFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_DEVICE_INIT, __FUNCTION__,
             "Failed to init renderer stream");
     }
     SetHighResolution(processConfig, sessionId);
@@ -257,7 +257,7 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
     if (capturerStream == nullptr) {
         HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream");
-        return ReturnHpaeAdapterFault(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, ERR_DEVICE_INIT, __FUNCTION__,
+        return ReturnHpaeAdapterFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_DEVICE_INIT, __FUNCTION__,
             "Failed to init capturer stream");
     }
     capturerStream->SetStreamIndex(sessionId);

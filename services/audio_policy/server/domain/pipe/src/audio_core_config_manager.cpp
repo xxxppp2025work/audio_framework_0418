@@ -96,7 +96,7 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
     }
     std::unique_ptr<AudioPolicyConfigParser> audioPolicyConfigParser = make_unique<AudioPolicyConfigParser>(*this);
     CHECK_AND_RETURN_RET_LOG(audioPolicyConfigParser != nullptr,
-        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "AudioPolicyConfigParser create failed"),
         "AudioPolicyConfigParser create failed");
     hasEarpiece_ = audioPolicyConfigParser->GetHasEarpiece();
@@ -110,7 +110,7 @@ bool AudioCoreConfigManager::Init(bool isRefresh)
 
     std::unique_ptr<AudioSourceStrategyParser> audioSourceStrategyParser = make_unique<AudioSourceStrategyParser>();
     CHECK_AND_RETURN_RET_LOG(audioSourceStrategyParser != nullptr,
-        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnCoreConfigFaultBool(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "AudioSourceStrategyParser create failed"),
         "AudioSourceStrategyParser create failed");
     ret = audioSourceStrategyParser->LoadConfig();

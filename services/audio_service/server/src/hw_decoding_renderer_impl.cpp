@@ -108,7 +108,7 @@ int32_t HWDecodingRendererStream::IsSinkInitted(IAudioSinkAttr &attr)
     if (sink_ == nullptr) {
         AUDIO_ERR_LOG("sink is null or sink init failed!");
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is nullptr");
     }
     if (sink_->Init(attr) != SUCCESS) {
@@ -149,7 +149,7 @@ int32_t HWDecodingRendererStream::Start()
 
     std::unique_lock<std::mutex> lock(sinkMutex_);
     if (sink_ == nullptr) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_START_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is not inited");
     }
     int32_t ret = sink_->Start();
@@ -275,14 +275,14 @@ int32_t HWDecodingRendererStream::GetCurrentPosition(uint64_t &framePosition, ui
 {
     std::unique_lock<std::mutex> lock(sinkMutex_);
     if (sink_ == nullptr) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is not inited");
     }
     int64_t timeSec = 0;
     int64_t timeNanoSec = 0;
     int32_t ret = sink_->GetPresentationPosition(framePosition, timeSec, timeNanoSec);
     if (ret != SUCCESS) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ret, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "GetPresentationPosition failed");
     }
     timestamp = timeSec * SECOND_TO_NANOSECOND + timeNanoSec;
@@ -391,7 +391,7 @@ int32_t HWDecodingRendererStream::EnqueueBuffer(const BufferDesc &bufferDesc)
     WatchTimeout guard("call write hdi RenderFrame", AUDIO_NS_PER_SECOND); // timeout: 1s
     std::unique_lock<std::mutex> lock(sinkMutex_);
     if (sink_ == nullptr) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is not inited");
     }
     uint64_t written = 0;
@@ -536,13 +536,13 @@ int32_t HWDecodingRendererStream::GetLatencyWithFlag(uint64_t &latency, LatencyF
         fetcher = sinkLatencyFetcher_;
     }
     if (!fetcher) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "sinkLatencyFetcher is null");
     }
     uint32_t latencyMs = 0;
     int32_t ret = fetcher(latencyMs);
     if (ret != SUCCESS) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "fetcher get latency failed");
     }
     latency = static_cast<uint64_t>(latencyMs * AUDIO_US_PER_MS);

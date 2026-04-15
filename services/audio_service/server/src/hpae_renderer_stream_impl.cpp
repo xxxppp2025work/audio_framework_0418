@@ -319,7 +319,7 @@ uint32_t HpaeRendererStreamImpl::GetA2dpOffloadLatency()
         a2dpOffloadLatency, a2dpOffloadSendDataSize, a2dpOffloadTimestamp);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("A2dpOffloadGetRenderPosition failed!");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "A2dpOffloadGetRenderPosition failed", "HpaeRendererStreamImpl");
     }
     return a2dpOffloadLatency;
@@ -333,7 +333,7 @@ uint32_t HpaeRendererStreamImpl::GetNearlinkLatency()
     int32_t ret = handler.NearlinkGetRenderPosition(nearlinkLatency);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("NearlinkGetRenderPosition failed");
-        ReportServerFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "NearlinkGetRenderPosition failed", "HpaeRendererStreamImpl");
         return 0;
     }
@@ -375,12 +375,12 @@ int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(const std::string &deviceCla
     sinkLatency = 0;
     std::shared_ptr<IAudioRenderSink> audioRendererSink = GetRenderSinkInstance(deviceClass, deviceNetId);
     CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
             "audioRendererSink is null"),
         "audioRendererSink is null, deviceClass %{public}s", deviceClass.c_str());
     int32_t ret = audioRendererSink->GetLatency(sinkLatency);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "audioRendererSink GetLatency failed"),
         "audioRendererSink GetLatency failed");
     auto compensation = (deviceClass == DEVICE_CLASS_A2DP) * FIXED_LATENCY_IN_MS;
@@ -400,7 +400,7 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
 
     std::shared_ptr<IAudioRenderSink> sink = GetRenderSinkInstance(deviceClass_, deviceNetId_);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
             "audioRendererSink is null"),
         "audioRendererSink is null");
     uint64_t framesUS;
@@ -408,14 +408,14 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     int64_t timeNSec;
     int32_t ret = sink->GetHdiPresentationPosition(framesUS, timeSec, timeNSec);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "get position fail"),
         "get position fail");
 
     uint32_t curLatencyUS = 0;
     ret = sink->GetHdiLatency(curLatencyUS);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "get latency fail"),
         "get latency fail");
 
@@ -536,7 +536,7 @@ int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFla
     if (needHardware || needEngine) {
         bool ready = WaitFirstStreamData();
         CHECK_AND_RETURN_RET_LOG(ready,
-            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
                 "WaitFirstStreamData timeout"),
             "GetLatencyWithFlag wait latency timeout, stream %{public}u", streamIndex_);
     }
@@ -545,7 +545,7 @@ int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFla
         uint32_t sinkLatency = 0;
         int32_t ret = FetchSinkLatency(sinkLatency);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
                 "FetchSinkLatency failed"),
             "FetchSinkLatency failed");
         uint32_t a2dpOffloadLatency = GetA2dpOffloadLatency();
@@ -742,7 +742,7 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
         auto requestDataLen = callBackStreamInfo.requestDataLen;
         auto writeCallback = writeCallback_.lock();
         CHECK_AND_RETURN_RET(writeCallback != nullptr,
-            ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__,
+            ReturnHpaeRendererFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "writeCallback is nullptr"));
         writeCallback->GetAvailableSize(requestDataLen);
         requestDataLen = std::min(requestDataLen, callBackStreamInfo.requestDataLen);
@@ -922,7 +922,7 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     std::shared_ptr<IAudioRenderSink> audioRendererSinkInstance = GetRenderSinkInstance(deviceClass, deviceNetId);
     if (audioRendererSinkInstance == nullptr) {
         AUDIO_ERR_LOG("Renderer is null.");
-        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "audioRendererSinkInstance is null");
     }
     int32_t result = SUCCESS;
@@ -932,7 +932,7 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
         result = audioRendererSinkInstance->SetVolume(volume, volume);
     }
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, result, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, result, __FUNCTION__,
             "offload set volume failed"),
         "offload set volume failed");
     return result;
@@ -963,7 +963,7 @@ int32_t HpaeRendererStreamImpl::GetOffloadApproximatelyCacheTime(uint64_t &times
     uint64_t &cacheTimeDsp, uint64_t &cacheTimePa)
 {
     if (!offloadEnable_) {
-        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "offload is disabled");
     }
     cacheTimePa = 0;
@@ -1073,7 +1073,7 @@ int32_t HpaeRendererStreamImpl::SetClientVolume(float clientVolume)
     IHpaeManager::GetHpaeManager().AddStreamVolumeToEffect(tempStringSessionId, clientVolume);
     if (ret != 0) {
         AUDIO_ERR_LOG("ErrorCode: %{public}d", ret);
-        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
             "SetClientVolume failed");
     }
     clientVolume_ = clientVolume;
@@ -1085,7 +1085,7 @@ int32_t HpaeRendererStreamImpl::SetLoudnessGain(float loudnessGain)
     AUDIO_INFO_LOG("loudnessGain: %{public}f", loudnessGain);
     int32_t ret = IHpaeManager::GetHpaeManager().SetLoudnessGain(processConfig_.originalSessionId, loudnessGain);
     CHECK_AND_RETURN_RET_LOG(ret == 0,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
             "SetLoudnessGain failed"),
         "ErrorCode: %{public}d", ret);
     return SUCCESS;
@@ -1220,7 +1220,7 @@ int32_t HpaeRendererStreamImpl::FetchSinkLatency(uint32_t &sinkLatency)
         fetcher = sinkLatencyFetcher_;
     }
     CHECK_AND_RETURN_RET_LOG(fetcher,
-        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnHpaeRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "sinkLatencyFetcher is null"),
         "sinkLatencyFetcher is null");
     return fetcher(sinkLatency);

@@ -123,7 +123,7 @@ int32_t AudioSystemClientPolicyManager::SetDistributedRoutingRoleCallback(
     if (audioDistributedRoutingRoleCallback_ == nullptr) {
         audioDistributedRoutingRoleCallback_ = std::make_shared<AudioDistributedRoutingRoleCallbackImpl>();
         if (audioDistributedRoutingRoleCallback_ == nullptr) {
-            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "failed to allocate memory for distributedRoutingRole callback");
         }
         int32_t ret = AudioPolicyManager::GetInstance().
@@ -137,7 +137,7 @@ int32_t AudioSystemClientPolicyManager::SetDistributedRoutingRoleCallback(
     std::shared_ptr<AudioDistributedRoutingRoleCallbackImpl> cbImpl =
         std::static_pointer_cast<AudioDistributedRoutingRoleCallbackImpl>(audioDistributedRoutingRoleCallback_);
     if (cbImpl == nullptr) {
-        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "AudioSystemManger cbImpl is nullptr");
     }
     cbImpl->SaveCallback(callback);
@@ -149,7 +149,7 @@ int32_t AudioSystemClientPolicyManager::UnsetDistributedRoutingRoleCallback(
 {
     std::shared_ptr<AudioDistributedRoutingRoleCallbackImpl> cbImpl =
         std::static_pointer_cast<AudioDistributedRoutingRoleCallbackImpl>(audioDistributedRoutingRoleCallback_);
-    CHECK_AND_RETURN_RET(cbImpl != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(cbImpl != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "AudioSystemManger cbImpl is nullptr"));
     cbImpl->RemoveCallback(callback);
 

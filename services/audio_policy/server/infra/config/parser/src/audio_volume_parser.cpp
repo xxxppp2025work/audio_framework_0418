@@ -244,7 +244,7 @@ int32_t AudioVolumeParser::ParseStreamVolumeInfoAttr(std::shared_ptr<AudioXmlNod
             "invalid minidx parameter");
     }
     if (!StringConverter<int32_t>(pValueStr, streamVolInfo->minLevel)) {
-        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "convert streamVolInfo->minLevel fail");
     }
     AUDIO_DEBUG_LOG("minidx: %{public}d", streamVolInfo->minLevel);
@@ -254,7 +254,7 @@ int32_t AudioVolumeParser::ParseStreamVolumeInfoAttr(std::shared_ptr<AudioXmlNod
             "invalid maxidx parameter");
     }
     if (!StringConverter<int32_t>(pValueStr, streamVolInfo->maxLevel)) {
-        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "convert streamVolInfo->maxLevel fail");
     }
     AUDIO_DEBUG_LOG("maxidx: %{public}d", streamVolInfo->maxLevel);
@@ -264,7 +264,7 @@ int32_t AudioVolumeParser::ParseStreamVolumeInfoAttr(std::shared_ptr<AudioXmlNod
             "invalid defaultidx parameter");
     }
     if (!StringConverter<int32_t>(pValueStr, streamVolInfo->defaultLevel)) {
-        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "convert streamVolInfo->defaultLevel fail");
     }
     AUDIO_DEBUG_LOG("defaultidx: %{public}d", streamVolInfo->defaultLevel);
@@ -294,7 +294,7 @@ int32_t AudioVolumeParser::ParseVolumeFixInfo(std::shared_ptr<AudioXmlNode> curN
     if (pValueStr == "LEGACY_HIGH_VOLUME_LEVEL_TO_NOTIFY") {
         int32_t volumeLevel = -1;
         if (!StringConverter<int32_t>(volumeFix, volumeLevel)) {
-            return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM,
+            return ReturnVolumeParserFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM,
                 __FUNCTION__, "convert volumeLevel failed");
         }
         VolumeUtils::SetLegacyVolumeNotificationLevel(volumeLevel);

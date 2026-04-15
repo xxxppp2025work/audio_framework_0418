@@ -49,7 +49,7 @@ int32_t AudioWorkgroupCallbackImpl::OnWorkgroupChange(
     const AudioWorkgroupChangeInfoIpc &info)
 {
     if (workgroupCb_ == nullptr) {
-        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "workgroup callback is null");
     }
     workgroupCb_->OnWorkgroupChange(info.changeInfo);

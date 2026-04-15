@@ -124,7 +124,7 @@ int32_t CabinPlayBackEngine::Start()
     int32_t ret = SUCCESS;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
     if (sink == nullptr) {
-        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "sink is nullptr");
     }
     if (!sink->IsInited()) {
@@ -362,7 +362,7 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
+        return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__,
             "GetRenderSink failed");
     }
     IAudioSinkAttr attr = {};
@@ -410,7 +410,7 @@ uint64_t CabinPlayBackEngine::GetLatency() noexcept
     uint32_t latency = 0;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
     if (sink == nullptr) {
-        return ReturnCabinPlaybackFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_HANDLE,
+        return ReturnCabinPlaybackFaultDefault<uint64_t>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_INVALID_HANDLE,
             __FUNCTION__, 0, "sink is nullptr");
     }
     if (sink->GetLatency(latency) == 0) {
@@ -431,12 +431,12 @@ void CabinPlayBackEngine::RegisterSinkLatencyFetcher(uint32_t renderId)
         std::shared_ptr<IAudioRenderSink> audioRendererSink =
             HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
         if (audioRendererSink == nullptr) {
-            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_INVALID_OPERATION,
+            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_INVALID_OPERATION,
                 __FUNCTION__, "audioRendererSink is null, renderId " + std::to_string(renderId));
         }
         int32_t ret = audioRendererSink->GetLatency(latency);
         if (ret != SUCCESS) {
-            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ERR_LATENCY_DEFAULT_VALUE,
+            return ReturnCabinPlaybackFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_LATENCY_DEFAULT_VALUE,
                 __FUNCTION__, "GetLatency failed, renderId " + std::to_string(renderId) + ", ret " +
                 std::to_string(ret));
         }

@@ -438,7 +438,7 @@ int32_t AudioVolumeClientManager::SetVoiceRingtoneMute(bool isMute)
 bool AudioVolumeClientManager::IsMicrophoneMute()
 {
     std::shared_ptr<AudioGroupManager> groupManager = GetGroupManager(DEFAULT_VOLUME_GROUP_ID);
-    CHECK_AND_RETURN_RET(groupManager != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(groupManager != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "failed, groupManager is null"));
     return groupManager->IsMicrophoneMuteLegacy();
 }

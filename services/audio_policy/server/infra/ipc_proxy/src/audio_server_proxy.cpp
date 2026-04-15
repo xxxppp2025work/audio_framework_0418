@@ -80,13 +80,13 @@ const sptr<IStandardAudioService> AudioServerProxy::GetAudioServerProxy()
 
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerProxyFaultDefault<sptr<IStandardAudioService>>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL,
+        ReturnServerProxyFaultDefault<sptr<IStandardAudioService>>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "audio service remote object is null"),
         "[Policy Service] audio service remote object is NULL.");
 
     const sptr<IStandardAudioService> gsp = iface_cast<IStandardAudioService>(object);
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr,
-        ReturnServerProxyFaultDefault<sptr<IStandardAudioService>>(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+        ReturnServerProxyFaultDefault<sptr<IStandardAudioService>>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "iface_cast audio service failed"),
         "[Policy Service] init gsp is NULL.");
     return gsp;

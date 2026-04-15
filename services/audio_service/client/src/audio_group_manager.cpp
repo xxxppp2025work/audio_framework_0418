@@ -124,7 +124,7 @@ int32_t AudioGroupManager::GetVolume(AudioVolumeType volumeType, int32_t uid)
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
         CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
-            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
+            AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
@@ -175,7 +175,7 @@ int32_t AudioGroupManager::GetMaxVolume(AudioVolumeType volumeType)
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
         CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
-            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
+            AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
@@ -210,7 +210,7 @@ int32_t AudioGroupManager::GetMinVolume(AudioVolumeType volumeType)
         g_sProxy->GetAudioParameter(netWorkId_, AudioParamKey::VOLUME, condition, value);
         int32_t convertValue = 0;
         CHECK_AND_RETURN_RET(StringConverter(value, convertValue), ReportClientFaultAndReturnDefault<int32_t>(
-            AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__, 0, "convert invalid value"));
+            AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__, 0, "convert invalid value"));
         return convertValue;
     }
 
@@ -341,7 +341,7 @@ int32_t AudioGroupManager::Init()
         ERROR, __FUNCTION__, "AudioSystemManager::init failed"));
 
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
-    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL,
+    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "AudioSystemManager::object is NULL."));
     g_sProxy = iface_cast<IStandardAudioService>(object);
     if (g_sProxy == nullptr) {

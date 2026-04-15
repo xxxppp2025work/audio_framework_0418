@@ -76,7 +76,7 @@ int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZo
 {
     std::shared_ptr<AudioZone> zone = std::make_shared<AudioZone>(zoneClientManager_, name, context, clientPid);
     CHECK_AND_RETURN_RET_LOG(zone != nullptr,
-        ReturnZoneFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__, "zone is nullptr"),
+        ReturnZoneFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__, "zone is nullptr"),
         "zone is nullptr");
     int32_t zoneId = zone->GetId();
     std::shared_ptr<AudioInterruptService> tmp = nullptr;

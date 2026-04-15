@@ -180,7 +180,7 @@ int32_t AudioFocusParser::LoadConfig(std::map<std::pair<AudioFocusType, AudioFoc
             "load path failed:" + std::string(path));
     }
     if (!curNode_->IsNodeValid()) {
-        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "root element is null");
     }
 
@@ -188,13 +188,13 @@ int32_t AudioFocusParser::LoadConfig(std::map<std::pair<AudioFocusType, AudioFoc
         AUDIO_ERR_LOG("Missing tag - focus_policy in : %s", AUDIO_FOCUS_CONFIG_FILE);
         WriteConfigErrorEvent();
         curNode_ = nullptr;
-        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing tag - focus_policy");
     }
 
     curNode_->MoveToChildren();
     if (!curNode_->IsNodeValid()) {
-        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnFocusParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing child");
     }
 

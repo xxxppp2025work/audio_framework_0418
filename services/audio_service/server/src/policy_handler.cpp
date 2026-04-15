@@ -109,7 +109,7 @@ void PolicyHandler::Dump(std::string &dumpString)
 bool PolicyHandler::ConfigPolicyProvider(const sptr<IPolicyProviderIpc> policyProvider)
 {
     if (policyProvider == nullptr) {
-        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             false, "ConfigPolicyProvider failed with null provider");
     }
     if (iPolicyProvider_ == nullptr) {
@@ -161,7 +161,7 @@ bool PolicyHandler::InitVolumeMap()
     }
     iPolicyProvider_->InitSharedVolume(policyVolumeMap_);
     if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
-        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnPolicyHandlerFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             false, "InitSharedVolume failed");
     }
     size_t mapSize = IPolicyProvider::GetVolumeVectorSize() * sizeof(Volume) + sizeof(bool) + sizeof(bool);

@@ -173,7 +173,7 @@ int32_t IpcStreamInServer::ConfigRenderer()
 {
     rendererInServer_ = std::make_shared<RendererInServer>(config_, streamListenerHolder_);
     CHECK_AND_CALL_FUNC_RETURN_RET(rendererInServer_ != nullptr,
-        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_CREATE_INSTANCE_NULL,
+        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL,
             AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
             "Create RendererInServer failed"),
         HILOG_COMM_ERROR("[ConfigRenderer]Create RendererInServer failed"));
@@ -190,7 +190,7 @@ int32_t IpcStreamInServer::ConfigCapturer()
 {
     capturerInServer_ = std::make_shared<CapturerInServer>(config_, streamListenerHolder_);
     CHECK_AND_RETURN_RET_LOG(capturerInServer_ != nullptr,
-        ReturnIpcCaptureFault(mode_, AudioFaultCode::CAP_CREATE_INSTANCE_NULL,
+        ReturnIpcCaptureFault(mode_, AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL,
             AudioFaultCode::CTRL_CREATE_RESULT_INVALID, ERR_OPERATION_FAILED, __FUNCTION__,
             "create CapturerInServer failed"),
         "create CapturerInServer failed!");
@@ -206,12 +206,12 @@ int32_t IpcStreamInServer::ConfigCapturer()
 int32_t IpcStreamInServer::RegisterStreamListener(const sptr<IRemoteObject>& object)
 {
     CHECK_AND_RETURN_RET_LOG(streamListenerHolder_ != nullptr,
-        ReturnIpcControlFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnIpcControlFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "streamListenerHolder_ is nullptr"),
         "RegisterStreamListener failed!");
     sptr<IIpcStreamListener> listener = iface_cast<IIpcStreamListener>(object);
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnIpcControlFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnIpcControlFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "RegisterStreamListener object cast failed"),
         "RegisterStreamListener obj cast failed!");
     streamListenerHolder_->RegisterStreamListener(listener);
@@ -230,7 +230,7 @@ int32_t IpcStreamInServer::ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->ResolveBuffer(buffer);
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "ResolveBuffer failed because mode is invalid or stream instance is null");
 }
@@ -243,7 +243,7 @@ int32_t IpcStreamInServer::UpdatePosition()
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->UpdateReadIndex();
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "UpdatePosition failed because mode is invalid or stream instance is null");
 }
@@ -256,7 +256,7 @@ int32_t IpcStreamInServer::GetAudioSessionID(uint32_t &sessionId)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->GetSessionId(sessionId);
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_STREAM_ID_FAIL, AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, AudioFaultCode::CAP_QUERY_EXECUTE_FAIL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetAudioSessionID failed because mode is invalid or stream instance is null");
 }
@@ -385,15 +385,15 @@ int32_t IpcStreamInServer::GetAudioTime(uint64_t &framePos, uint64_t &timestamp)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->GetAudioTime(framePos, timestamp);
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL,
-        AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL,
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED,
         __FUNCTION__, "GetAudioTime failed because mode is invalid or stream instance is null");
 }
 
 int32_t IpcStreamInServer::GetAudioPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base)
 {
     if (mode_ != AUDIO_MODE_PLAYBACK || rendererInServer_ == nullptr) {
-        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL,
+        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL,
             AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
             "unsupported mode or rendererInServer_ is nullptr");
     }
@@ -403,7 +403,7 @@ int32_t IpcStreamInServer::GetAudioPosition(uint64_t &framePos, uint64_t &timest
 int32_t IpcStreamInServer::GetSpeedPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base)
 {
     CHECK_AND_RETURN_RET_LOG(rendererInServer_ != nullptr && mode_ == AUDIO_MODE_PLAYBACK,
-        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL,
+        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL,
             AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
             "unsupported mode or rendererInServer_ is nullptr"),
         "unsupported mode: %{public}d or renderer obj is nullptr", static_cast<int32_t>(mode_));
@@ -418,7 +418,7 @@ int32_t IpcStreamInServer::GetLatency(uint64_t &latency)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->GetLatency(latency);
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, AudioFaultCode::CAP_QUERY_LATENCY_FAIL,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, AudioFaultCode::CAP_QUERY_EXECUTE_FAIL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetLatency failed because mode is invalid or stream instance is null");
 }
@@ -436,7 +436,7 @@ int32_t IpcStreamInServer::SetRate(int32_t rate)
 int32_t IpcStreamInServer::GetRate(int32_t &rate)
 {
     // In plan
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetRate is not implemented");
 }
@@ -447,7 +447,7 @@ int32_t IpcStreamInServer::GetRate(int32_t &rate)
         rendererInServer_->SetTarget(static_cast<RenderTarget>(target), ret);
         return SUCCESS;
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_SWITCH_STREAM_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "SetTarget failed because mode is invalid or rendererInServer_ is null");
 }
@@ -468,7 +468,7 @@ int32_t IpcStreamInServer::SetLowPowerVolume(float volume)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->SetLowPowerVolume(volume);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_STREAM_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "SetLowPowerVolume failed because mode is invalid or rendererInServer_ is null");
 }
@@ -478,7 +478,7 @@ int32_t IpcStreamInServer::GetLowPowerVolume(float &volume)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->GetLowPowerVolume(volume);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_STREAM_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetLowPowerVolume failed because mode is invalid or rendererInServer_ is null");
 }
@@ -498,7 +498,7 @@ int32_t IpcStreamInServer::GetAudioEffectMode(int32_t &effectMode)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->GetAudioEffectMode(effectMode);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetAudioEffectMode failed because mode is invalid or rendererInServer_ is null");
 }
@@ -518,7 +518,7 @@ int32_t IpcStreamInServer::GetPrivacyType(int32_t &privacyType)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->GetPrivacyType(privacyType);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "GetPrivacyType failed because mode is invalid or rendererInServer_ is null");
 }
@@ -547,7 +547,7 @@ int32_t IpcStreamInServer::GetOffloadApproximatelyCacheTime(uint64_t &timestamp,
     uint64_t &cacheTimeDsp, uint64_t &cacheTimePa)
 {
     if (mode_ != AUDIO_MODE_PLAYBACK || rendererInServer_ == nullptr) {
-        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_LATENCY_FAIL,
+        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL,
             AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
             "invalid mode or rendererInServer_ is null");
     }
@@ -569,7 +569,7 @@ int32_t IpcStreamInServer::GetStreamManagerType()
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->GetStreamManagerType();
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "mode is not playback or rendererInServer_ is null");
 }
@@ -589,7 +589,7 @@ int32_t IpcStreamInServer::SetClientVolume()
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->SetClientVolume();
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_STREAM_NULL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "mode is not playback or rendererInServer_ is null");
 }
@@ -599,7 +599,7 @@ int32_t IpcStreamInServer::SetLoudnessGain(float loudnessGain)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->SetLoudnessGain(loudnessGain);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_SET_FAIL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "mode is not playback or rendererInServer_ is null");
 }
@@ -609,7 +609,7 @@ int32_t IpcStreamInServer::SetMute(bool isMute)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->SetMute(isMute);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_SET_FAIL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "mode is not playback or rendererInServer_ is null");
 }
@@ -629,7 +629,7 @@ int32_t IpcStreamInServer::SetDuckFactor(float duckFactor, uint32_t durationMs)
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
         return rendererInServer_->SetDuckFactor(duckFactor, durationMs);
     }
-    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_SET_FAIL,
+    return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL,
         AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "mode is not playback or rendererInServer_ is null");
 }
@@ -651,7 +651,7 @@ int32_t IpcStreamInServer::RegisterThreadPriority(int32_t tid, const std::string
 int32_t IpcStreamInServer::SetDefaultOutputDevice(int32_t defaultOutputDevice, bool skipForce)
 {
     if ((mode_ != AUDIO_MODE_PLAYBACK) || (rendererInServer_ == nullptr)) {
-        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_SWITCH_STREAM_NULL,
+        return ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL,
             AudioFaultCode::CTRL_CONFIG_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
             "mode is not playback or rendererInServer_ is null");
     }
@@ -700,7 +700,7 @@ int32_t IpcStreamInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr
         return capturerInServer_->ResolveBufferBaseAndGetServerSpanSize(buffer, spanSizeInFrame,
             engineTotalSizeInFrame);
     }
-    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
+    return ReturnIpcModeFault(mode_, AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, AudioFaultCode::CAP_QUERY_INSTANCE_NULL,
         AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
         "ResolveBufferBaseAndGetServerSpanSize failed because mode is invalid or stream instance is null");
 }
@@ -728,7 +728,7 @@ int32_t IpcStreamInServer::SetLoopTimes(int64_t bufferLoopTimes)
 int32_t IpcStreamInServer::GetLatencyWithFlag(uint64_t &latency, uint32_t flag)
 {
     CHECK_AND_RETURN_RET_LOG(mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr,
-        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_LATENCY_FAIL,
+        ReturnIpcPlaybackFault(mode_, AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL,
             AudioFaultCode::CTRL_QUERY_UNSUPPORTED, ERR_OPERATION_FAILED, __FUNCTION__,
             "GetLatencyWithFlag failed because mode is invalid or rendererInServer_ is null"),
         "GetLatencyWithFlag failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));

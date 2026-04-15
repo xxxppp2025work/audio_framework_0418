@@ -51,7 +51,7 @@ int32_t AudioWakeupClientManager::RegisterWakeupSourceCallback()
     remoteWakeUpCallback_ = std::make_shared<WakeUpCallbackImpl>();
 
     sptr<AudioManagerListenerStubImpl> wakeupCloseCbStub = new(std::nothrow) AudioManagerListenerStubImpl();
-    CHECK_AND_RETURN_RET(wakeupCloseCbStub != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(wakeupCloseCbStub != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "wakeupCloseCbStub is null"));
     wakeupCloseCbStub->SetWakeupSourceCallback(remoteWakeUpCallback_);
 
@@ -60,7 +60,7 @@ int32_t AudioWakeupClientManager::RegisterWakeupSourceCallback()
         ERROR, __FUNCTION__, "Audio service unavailable."));
 
     sptr<IRemoteObject> object = wakeupCloseCbStub->AsObject();
-    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL,
+    CHECK_AND_RETURN_RET(object != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR, __FUNCTION__, "listenerStub object is nullptr"));
 
     int32_t ret = gasp->SetWakeupSourceCallback(object);

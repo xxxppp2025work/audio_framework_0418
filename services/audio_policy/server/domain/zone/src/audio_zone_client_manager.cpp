@@ -48,7 +48,7 @@ AudioZoneClientManager::AudioZoneClientManager(std::shared_ptr<AudioPolicyServer
 int32_t AudioZoneClientManager::RegisterAudioZoneClient(pid_t clientPid, sptr<IStandardAudioZoneClient> client)
 {
     if (client == nullptr) {
-        return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnZoneClientManagerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "client is null");
     }
     AUDIO_INFO_LOG("register audio zone client %{public}d", clientPid);

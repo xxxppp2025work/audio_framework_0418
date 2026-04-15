@@ -92,7 +92,7 @@ inline uint32_t GetSleSwitchFaultCode(const std::shared_ptr<AudioStreamDescripto
 int32_t SleAudioDeviceManager::SetSleAudioOperationCallback(const sptr<IStandardSleAudioOperationCallback> &callback)
 {
     if (callback == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     callback_ = callback;
@@ -114,7 +114,7 @@ void SleAudioDeviceManager::GetSleVirtualAudioDeviceList(std::vector<AudioDevice
 bool SleAudioDeviceManager::IsInBandRingOpen(const std::string &device) const
 {
     if (callback_ == nullptr) {
-        return ReturnSleFaultDefault<bool>(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+        return ReturnSleFaultDefault<bool>(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, false, "callback is nullptr");
     }
     bool ret = false;
@@ -125,7 +125,7 @@ bool SleAudioDeviceManager::IsInBandRingOpen(const std::string &device) const
 uint32_t SleAudioDeviceManager::GetSupportStreamType(const std::string &device) const
 {
     if (callback_ == nullptr) {
-        return ReturnSleFaultDefault<uint32_t>(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+        return ReturnSleFaultDefault<uint32_t>(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, ERR_INVALID_PARAM, "callback is nullptr");
     }
     uint32_t retType = static_cast<uint32_t>(ERROR);
@@ -136,7 +136,7 @@ uint32_t SleAudioDeviceManager::GetSupportStreamType(const std::string &device) 
 int32_t SleAudioDeviceManager::SetActiveSinkDevice(const std::string &device, uint32_t streamType)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     int32_t ret = ERROR;
@@ -151,7 +151,7 @@ int32_t SleAudioDeviceManager::SetActiveSinkDevice(const std::string &device, ui
 int32_t SleAudioDeviceManager::StartPlaying(const std::string &device, uint32_t streamType, int32_t timeoutMs)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
 
@@ -175,7 +175,7 @@ int32_t SleAudioDeviceManager::StartPlaying(const std::string &device, uint32_t 
 int32_t SleAudioDeviceManager::StopPlaying(const std::string &device, uint32_t streamType)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
 
@@ -192,7 +192,7 @@ int32_t SleAudioDeviceManager::StopPlaying(const std::string &device, uint32_t s
 int32_t SleAudioDeviceManager::ConnectAllowedProfiles(const std::string &remoteAddr) const
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     int32_t ret = ERROR;
@@ -207,13 +207,13 @@ int32_t SleAudioDeviceManager::ConnectAllowedProfiles(const std::string &remoteA
 int32_t SleAudioDeviceManager::SetDeviceAbsVolume(const std::string &remoteAddr, uint32_t volume, uint32_t streamType)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     int32_t ret = ERROR;
     callback_->SetDeviceAbsVolume(remoteAddr, volume, streamType, ret);
     if (ret != SUCCESS) {
-        return ReturnSleFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
             "SetDeviceAbsVolume failed");
     }
     return SUCCESS;
@@ -223,7 +223,7 @@ int32_t SleAudioDeviceManager::SendUserSelection(const std::string &device,
     uint32_t streamType, int32_t eventType)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     int32_t ret = ERROR;
@@ -238,7 +238,7 @@ int32_t SleAudioDeviceManager::SendUserSelection(const std::string &device,
 int32_t SleAudioDeviceManager::GetRenderPosition(const std::string &device, uint32_t &delayValue)
 {
     if (callback_ == nullptr) {
-        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "callback is nullptr");
     }
     int32_t ret = callback_->GetRenderPosition(device, delayValue);
@@ -400,7 +400,7 @@ int32_t SleAudioDeviceManager::SetDeviceAbsVolume(const std::string &device, Aud
         ret = SetDeviceAbsVolume(device, static_cast<uint32_t>(volume), SLE_AUDIO_STREAM_VOICE_CALL);
     }
     if (ret != SUCCESS) {
-        return ReturnSleFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+        return ReturnSleFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
             "set device to nearlink failed");
     }
 

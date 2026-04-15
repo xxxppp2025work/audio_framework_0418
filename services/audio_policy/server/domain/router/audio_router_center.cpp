@@ -470,7 +470,7 @@ int32_t AudioRouterCenter::SetAudioDeviceRefinerCallback(const sptr<IRemoteObjec
         }
         return SUCCESS;
     } else {
-        return ReturnRouterCenterFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnRouterCenterFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "audio device refiner callback is null");
     }
 }
@@ -490,7 +490,7 @@ int32_t AudioRouterCenter::GetSplitInfo(std::string &splitInfo)
 {
     if (audioDeviceRefinerCb_ == nullptr) {
         AUDIO_INFO_LOG("nullptr");
-        return ReturnRouterCenterFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnRouterCenterFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "audioDeviceRefinerCb_ is nullptr");
     }
 

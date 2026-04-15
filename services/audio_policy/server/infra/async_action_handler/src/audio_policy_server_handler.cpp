@@ -2229,7 +2229,7 @@ bool AudioPolicyServerHandler::SendAudioZoneEvent(std::shared_ptr<AudioZoneEvent
 {
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
     if (eventContextObj == nullptr) {
-        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        return ReturnPolicyServerHandlerFaultBool(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
             ERR_MEMORY_ALLOC_FAILED, __FUNCTION__, "EventContextObj get nullptr");
     }
     eventContextObj->audioZoneEvent = event;

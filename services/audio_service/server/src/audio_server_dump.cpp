@@ -100,21 +100,21 @@ int32_t AudioServerDump::Initialize()
 {
     mainLoop = pa_threaded_mainloop_new();
     if (mainLoop == nullptr) {
-        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, AUDIO_DUMP_INIT_ERR,
             __FUNCTION__, "pa_threaded_mainloop_new failed");
     }
 
     api = pa_threaded_mainloop_get_api(mainLoop);
     if (api == nullptr) {
         ResetPAAudioDump();
-        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, AUDIO_DUMP_INIT_ERR,
             __FUNCTION__, "pa_threaded_mainloop_get_api failed");
     }
 
     context = pa_context_new(api, "AudioServerDump");
     if (context == nullptr) {
         ResetPAAudioDump();
-        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, AUDIO_DUMP_INIT_ERR,
+        return ReturnAudioServerDumpFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, AUDIO_DUMP_INIT_ERR,
             __FUNCTION__, "pa_context_new failed");
     }
 

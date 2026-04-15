@@ -320,7 +320,7 @@ int32_t DeviceStatusListener::RegisterDeviceStatusListener()
 
     listener_ = HdiServiceStatusListenerNewInstance();
     if (listener_ == nullptr) {
-        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_ILLEGAL_STATE,
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_ILLEGAL_STATE,
             __FUNCTION__, "status listener failed");
     }
     listener_->callback = OnServiceStatusReceived;
@@ -512,7 +512,7 @@ int32_t DeviceStatusListener::SetAudioDeviceAnahsCallback(const sptr<IRemoteObje
         audioDeviceAnahsCb_ = listener;
         return SUCCESS;
     } else {
-        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnDeviceStatusListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Audio device anahs callback cast failed");
     }
 }

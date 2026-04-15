@@ -306,7 +306,7 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
 
     // Update a2dp offload flag here because UpdateActiveRoute() need actual flag.
     if (audioA2dpOffloadManager_ == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "audioA2dpOffloadManager_ is nullptr");
     }
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream();
@@ -791,7 +791,7 @@ int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStrea
     uint32_t &sessionId, uint32_t &audioFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "stream desc is nullptr");
     }
     UpdatePlaybackStreamFlag(streamDesc, true);
@@ -1183,7 +1183,7 @@ void AudioCoreService::MoveStreamSink(std::shared_ptr<AudioStreamDescriptor> str
 bool AudioCoreService::IsNewDevicePlaybackSupported(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     if (streamDesc == nullptr || streamDesc->newDeviceDescs_.empty()) {
-        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER,
             __FUNCTION__, false, "invalid streamDesc");
     }
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = streamDesc->newDeviceDescs_.front();
@@ -1579,7 +1579,7 @@ void AudioCoreService::UpdateRingerOrAlarmerDualDeviceOutputRouter(
 bool AudioCoreService::IsDupDeviceChange(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER,
             __FUNCTION__, false, "streamDesc is nullptr");
     }
 
@@ -1739,7 +1739,7 @@ bool AudioCoreService::GetRingerOrAlarmerDualDevices(std::shared_ptr<AudioStream
 bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+        return ReturnCorePrivateFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER,
             __FUNCTION__, false, "streamDesc is nullptr");
     }
     if (streamDesc->newDeviceDescs_.empty() ||
@@ -1938,7 +1938,7 @@ void AudioCoreService::TriggerRecreateCapturerStreamCallback(shared_ptr<AudioStr
 uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex)
 {
     uint32_t id = OPEN_PORT_FAILURE;
-    uint32_t pipeFaultCode = AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL;
+    uint32_t pipeFaultCode = AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL;
     uint32_t deviceFaultCode = AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID;
     if (pipeInfo != nullptr && pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
         pipeFaultCode = AudioFaultCode::CAP_SWITCH_INSTANCE_NULL;
@@ -2179,7 +2179,7 @@ int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, co
             "the device has no earpiece");
     }
     if (pipeManager_->GetStreamDescById(sessionID) == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NOT_SUPPORTED, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NOT_SUPPORTED, __FUNCTION__,
             "sessionId is not exist");
     }
 
@@ -2790,7 +2790,7 @@ int32_t AudioCoreService::ActivateOutputDevice(std::shared_ptr<AudioStreamDescri
     const AudioStreamDeviceChangeReasonExt reason)
 {
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "Stream desc is nullptr");
     }
 
@@ -2966,7 +2966,7 @@ bool AudioCoreService::IsFastAllowed(std::string &bundleName)
 int32_t AudioCoreService::ForceRemoveSleStreamType(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Stream desc is nullptr");
     }
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, true);
@@ -3179,12 +3179,12 @@ int32_t AudioCoreService::InjectionToPlayBack(uint32_t sessionId)
 {
     int32_t ret = ERROR;
     if (pipeManager_ == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "pipeManager_ is null");
     }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     if (streamDesc == nullptr) {
-        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERROR, __FUNCTION__,
+        return ReturnCorePrivateFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "get streamDesc failed");
     }
     streamDesc->rendererTarget_ = NORMAL_PLAYBACK;

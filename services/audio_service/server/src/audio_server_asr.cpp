@@ -244,7 +244,7 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
         std::string keyAec = "ASR_AEC";
         auto itAec = AudioServer::audioParameters.find(keyAec);
         CHECK_AND_RETURN_RET_LOG(itAec != AudioServer::audioParameters.end(),
-            ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
                 "ASR_AEC parameter missing"),
             "ASR_AEC parameter missing");
         std::string asrAecSink = itAec->second;
@@ -254,7 +254,7 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
             asrAecMode = static_cast<int>(AsrAecMode::BYPASS);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
                 "Invalid ASR_AEC value");
         }
         return SUCCESS;
@@ -270,12 +270,12 @@ int32_t AudioServer::GetAsrAecMode(int32_t &asrAecMode)
             asrAecMode = static_cast<int>(itAecMode->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
                 "Invalid ASR AEC mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "Invalid ASR AEC mode format");
     }
     return SUCCESS;
@@ -332,7 +332,7 @@ int32_t AudioServer::GetAsrNoiseSuppressionMode(int32_t &asrNoiseSuppressionMode
         asrNoiseSuppressionModeSink = it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "ASR noise suppression mode missing");
     }
 
@@ -346,12 +346,12 @@ int32_t AudioServer::GetAsrNoiseSuppressionMode(int32_t &asrNoiseSuppressionMode
             asrNoiseSuppressionMode = static_cast<int>(itNsMode->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
                 "Invalid ASR noise suppression mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "Invalid ASR noise suppression mode format");
     }
     return SUCCESS;
@@ -408,7 +408,7 @@ int32_t AudioServer::GetAsrWhisperDetectionMode(int32_t &asrWhisperDetectionMode
         asrWhisperDetectionModeSink = it->second;
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "ASR whisper detection mode missing");
     }
 
@@ -422,12 +422,12 @@ int32_t AudioServer::GetAsrWhisperDetectionMode(int32_t &asrWhisperDetectionMode
             asrWhisperDetectionMode = static_cast<int>(itWhisper->second);
         } else {
             AUDIO_ERR_LOG("get value failed.");
-            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+            return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
                 "Invalid ASR whisper detection mode value");
         }
     } else {
         AUDIO_ERR_LOG("get value failed.");
-        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnServerFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "Invalid ASR whisper detection mode format");
     }
     return SUCCESS;

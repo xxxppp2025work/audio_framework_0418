@@ -16,6 +16,8 @@
 #ifndef AUDIO_FAULT_CODE_H
 #define AUDIO_FAULT_CODE_H
 
+#include "audio_errors.h"
+
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
@@ -134,6 +136,11 @@ constexpr uint8_t GetBusinessCode(uint32_t faultCode)
 
 namespace AudioFaultCode {
 
+// Canonical names for merged groups intentionally use a small shared vocabulary
+// such as DEPENDENCY_NULL / EXECUTE_FAIL / INVALID_PARAM / RESULT_INVALID.
+// Legacy names are retained as compatibility aliases and should not be used in
+// new code.
+
 constexpr uint32_t SUCCESS = MakeFaultCode(FaultType::FAULT_GENERAL,
     ModuleType::MODULE_GENERAL, OperationType::OP_GENERAL, 0x00);
 constexpr uint32_t ERR_GENERAL = MakeFaultCode(FaultType::FAULT_GENERAL,
@@ -159,56 +166,41 @@ constexpr uint32_t PLAY_CREATE_STREAM_FAIL = MakeFaultCode(FaultType::FAULT_NO_S
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x02);
 constexpr uint32_t PLAY_CREATE_POLICY_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x03);
-constexpr uint32_t PLAY_CREATE_SERVER_PROXY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x04);
-constexpr uint32_t PLAY_CREATE_IPC_PROXY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x05);
-constexpr uint32_t PLAY_CREATE_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x06);
+constexpr uint32_t PLAY_CREATE_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0A);
+constexpr uint32_t PLAY_CREATE_INSTANCE_NULL = PLAY_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_CREATE_SERVER_PROXY_NULL = PLAY_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_CREATE_IPC_PROXY_NULL = PLAY_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_CREATE_IPC_STREAM_NULL = PLAY_CREATE_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_CREATE_REGISTER_LISTENER_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x07);
 constexpr uint32_t PLAY_CREATE_BUFFER_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x08);
 constexpr uint32_t PLAY_CREATE_SESSION_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x09);
-constexpr uint32_t PLAY_CREATE_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0A);
-constexpr uint32_t PLAY_CREATE_SHARED_MEMORY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0B);
-constexpr uint32_t PLAY_CREATE_CALLBACK_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0C);
+constexpr uint32_t PLAY_CREATE_SHARED_MEMORY_NULL = PLAY_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_CREATE_CALLBACK_NULL = PLAY_CREATE_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_CREATE_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0D);
 constexpr uint32_t PLAY_CREATE_CALLBACK_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0E);
-constexpr uint32_t PLAY_CREATE_NAPI_CLASS_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+constexpr uint32_t PLAY_CREATE_NAPI_BINDING_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x0F);
-constexpr uint32_t PLAY_CREATE_NAPI_REF_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x10);
-constexpr uint32_t PLAY_CREATE_NAPI_EXPORT_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x11);
-constexpr uint32_t PLAY_CREATE_NAPI_PROPERTY_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x12);
-constexpr uint32_t PLAY_CREATE_CB_INFO_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x13);
-constexpr uint32_t PLAY_CREATE_WRAP_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x14);
-constexpr uint32_t PLAY_CREATE_JS_INSTANCE_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x15);
-constexpr uint32_t PLAY_CREATE_FORMAT_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x16);
-constexpr uint32_t PLAY_CREATE_ENCODING_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x17);
-constexpr uint32_t PLAY_CREATE_SAMPLE_RATE_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x18);
-constexpr uint32_t PLAY_CREATE_CHANNEL_INFO_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x19);
-constexpr uint32_t PLAY_CREATE_RENDERER_FLAGS_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x1A);
+constexpr uint32_t PLAY_CREATE_NAPI_CLASS_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_NAPI_REF_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_NAPI_EXPORT_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_NAPI_PROPERTY_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_CB_INFO_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_WRAP_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_JS_INSTANCE_FAIL = PLAY_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t PLAY_CREATE_FORMAT_INVALID = PLAY_CREATE_INVALID_PARAM;
+constexpr uint32_t PLAY_CREATE_ENCODING_INVALID = PLAY_CREATE_INVALID_PARAM;
+constexpr uint32_t PLAY_CREATE_SAMPLE_RATE_INVALID = PLAY_CREATE_INVALID_PARAM;
+constexpr uint32_t PLAY_CREATE_CHANNEL_INFO_INVALID = PLAY_CREATE_INVALID_PARAM;
+constexpr uint32_t PLAY_CREATE_RENDERER_FLAGS_INVALID = PLAY_CREATE_INVALID_PARAM;
 constexpr uint32_t PLAY_CREATE_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x1B);
-constexpr uint32_t PLAY_CREATE_INTERRUPT_MODE_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CREATE, 0x1C);
+constexpr uint32_t PLAY_CREATE_INTERRUPT_MODE_INVALID = PLAY_CREATE_INVALID_PARAM;
 
 constexpr uint32_t PLAY_START_NO_SOUND = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x01);
@@ -216,18 +208,17 @@ constexpr uint32_t PLAY_START_STREAM_FAIL = MakeFaultCode(FaultType::FAULT_NO_SO
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x02);
 constexpr uint32_t PLAY_START_RENDER_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x03);
-constexpr uint32_t PLAY_START_OUTPUT_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x04);
+constexpr uint32_t PLAY_START_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x09);
+constexpr uint32_t PLAY_START_OUTPUT_NULL = PLAY_START_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_START_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x05);
 constexpr uint32_t PLAY_START_INTERRUPT_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x06);
 constexpr uint32_t PLAY_START_TIMEOUT = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x07);
-constexpr uint32_t PLAY_START_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x08);
-constexpr uint32_t PLAY_START_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_START, 0x09);
+constexpr uint32_t PLAY_START_IPC_STREAM_NULL = PLAY_START_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_START_INSTANCE_NULL = PLAY_START_DEPENDENCY_NULL;
 
 constexpr uint32_t PLAY_SEND_NO_SOUND = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x01);
@@ -235,28 +226,20 @@ constexpr uint32_t PLAY_SEND_UNDERFLOW = MakeFaultCode(FaultType::FAULT_NO_SOUND
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x02);
 constexpr uint32_t PLAY_SEND_SILENCE = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x03);
-constexpr uint32_t PLAY_SEND_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x04);
-constexpr uint32_t PLAY_SEND_DATA_BASE_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x05);
-constexpr uint32_t PLAY_SEND_PCM_OUT_OF_BOUNDS = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x06);
-constexpr uint32_t PLAY_SEND_META_OUT_OF_BOUNDS = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x07);
-constexpr uint32_t PLAY_SEND_STREAM_STATUS_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x08);
-constexpr uint32_t PLAY_SEND_INVALID_FRAME_SIZE = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x09);
+constexpr uint32_t PLAY_SEND_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0D);
+constexpr uint32_t PLAY_SEND_STREAM_NULL = PLAY_SEND_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_SEND_IPC_STREAM_NULL = PLAY_SEND_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_SEND_DATA_BASE_NULL = PLAY_SEND_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_SEND_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0A);
-constexpr uint32_t PLAY_SEND_BUFFER_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0B);
-constexpr uint32_t PLAY_SEND_FORMAT_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0C);
-constexpr uint32_t PLAY_SEND_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0D);
-constexpr uint32_t PLAY_SEND_CONTEXT_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0E);
+constexpr uint32_t PLAY_SEND_PCM_OUT_OF_BOUNDS = PLAY_SEND_INVALID_PARAM;
+constexpr uint32_t PLAY_SEND_META_OUT_OF_BOUNDS = PLAY_SEND_INVALID_PARAM;
+constexpr uint32_t PLAY_SEND_STREAM_STATUS_NULL = PLAY_SEND_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_SEND_INVALID_FRAME_SIZE = PLAY_SEND_INVALID_PARAM;
+constexpr uint32_t PLAY_SEND_BUFFER_INVALID = PLAY_SEND_INVALID_PARAM;
+constexpr uint32_t PLAY_SEND_FORMAT_INVALID = PLAY_SEND_INVALID_PARAM;
+constexpr uint32_t PLAY_SEND_CONTEXT_INVALID = PLAY_SEND_INVALID_PARAM;
 constexpr uint32_t PLAY_SEND_BUFFER_ALLOC_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x0F);
 constexpr uint32_t PLAY_SEND_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
@@ -268,12 +251,12 @@ constexpr uint32_t CAP_CREATE_STREAM_FAIL = MakeFaultCode(FaultType::FAULT_NO_SO
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x02);
 constexpr uint32_t CAP_CREATE_POLICY_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x03);
-constexpr uint32_t CAP_CREATE_SERVER_PROXY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x04);
-constexpr uint32_t CAP_CREATE_IPC_PROXY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x05);
-constexpr uint32_t CAP_CREATE_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x06);
+constexpr uint32_t CAP_CREATE_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0C);
+constexpr uint32_t CAP_CREATE_INSTANCE_NULL = CAP_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t CAP_CREATE_SERVER_PROXY_NULL = CAP_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t CAP_CREATE_IPC_PROXY_NULL = CAP_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t CAP_CREATE_IPC_STREAM_NULL = CAP_CREATE_DEPENDENCY_NULL;
 constexpr uint32_t CAP_CREATE_REGISTER_LISTENER_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x07);
 constexpr uint32_t CAP_CREATE_BUFFER_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
@@ -284,43 +267,31 @@ constexpr uint32_t CAP_CREATE_SESSION_FAIL = MakeFaultCode(FaultType::FAULT_NO_S
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0A);
 constexpr uint32_t CAP_CREATE_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0B);
-constexpr uint32_t CAP_CREATE_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0C);
-constexpr uint32_t CAP_CREATE_PARAM_MISSING = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0D);
-constexpr uint32_t CAP_CREATE_OPTIONS_TYPE_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0E);
-constexpr uint32_t CAP_CREATE_NAPI_CLASS_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+constexpr uint32_t CAP_CREATE_PARAM_MISSING = CAP_CREATE_INVALID_PARAM;
+constexpr uint32_t CAP_CREATE_OPTIONS_TYPE_INVALID = CAP_CREATE_INVALID_PARAM;
+constexpr uint32_t CAP_CREATE_NAPI_BINDING_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x0F);
-constexpr uint32_t CAP_CREATE_NAPI_REF_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x10);
-constexpr uint32_t CAP_CREATE_NAPI_EXPORT_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x11);
-constexpr uint32_t CAP_CREATE_NAPI_PROPERTY_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x12);
-constexpr uint32_t CAP_CREATE_CB_INFO_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x13);
-constexpr uint32_t CAP_CREATE_WRAP_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x14);
-constexpr uint32_t CAP_CREATE_JS_INSTANCE_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x15);
-constexpr uint32_t CAP_CREATE_CALLBACK_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x16);
+constexpr uint32_t CAP_CREATE_NAPI_CLASS_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_NAPI_REF_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_NAPI_EXPORT_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_NAPI_PROPERTY_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_CB_INFO_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_WRAP_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_JS_INSTANCE_FAIL = CAP_CREATE_NAPI_BINDING_FAIL;
+constexpr uint32_t CAP_CREATE_CALLBACK_NULL = CAP_CREATE_DEPENDENCY_NULL;
 constexpr uint32_t CAP_CREATE_CALLBACK_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x17);
-constexpr uint32_t CAP_CREATE_FORMAT_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x18);
-constexpr uint32_t CAP_CREATE_ENCODING_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x19);
-constexpr uint32_t CAP_CREATE_SAMPLE_RATE_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x1A);
-constexpr uint32_t CAP_CREATE_CHANNEL_INFO_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CREATE, 0x1B);
+constexpr uint32_t CAP_CREATE_FORMAT_INVALID = CAP_CREATE_INVALID_PARAM;
+constexpr uint32_t CAP_CREATE_ENCODING_INVALID = CAP_CREATE_INVALID_PARAM;
+constexpr uint32_t CAP_CREATE_SAMPLE_RATE_INVALID = CAP_CREATE_INVALID_PARAM;
+constexpr uint32_t CAP_CREATE_CHANNEL_INFO_INVALID = CAP_CREATE_INVALID_PARAM;
 
 constexpr uint32_t CAP_START_NO_SOUND = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x01);
-constexpr uint32_t CAP_START_INPUT_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x02);
+constexpr uint32_t CAP_START_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x08);
+constexpr uint32_t CAP_START_INSTANCE_NULL = CAP_START_DEPENDENCY_NULL;
+constexpr uint32_t CAP_START_INPUT_NULL = CAP_START_DEPENDENCY_NULL;
 constexpr uint32_t CAP_START_STREAM_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x03);
 constexpr uint32_t CAP_START_INTERRUPT_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
@@ -329,47 +300,36 @@ constexpr uint32_t CAP_START_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_NO_S
     ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x05);
 constexpr uint32_t CAP_START_TIMEOUT = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x06);
-constexpr uint32_t CAP_START_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x07);
-constexpr uint32_t CAP_START_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x08);
-constexpr uint32_t CAP_START_CALLBACK_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x09);
-constexpr uint32_t CAP_START_SERVER_PROXY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x0A);
+constexpr uint32_t CAP_START_IPC_STREAM_NULL = CAP_START_DEPENDENCY_NULL;
+constexpr uint32_t CAP_START_CALLBACK_NULL = CAP_START_DEPENDENCY_NULL;
+constexpr uint32_t CAP_START_SERVER_PROXY_NULL = CAP_START_DEPENDENCY_NULL;
 constexpr uint32_t CAP_START_PRIVACY_AUTH_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_START, 0x0B);
 
 constexpr uint32_t CAP_SEND_NO_SOUND = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x01);
-constexpr uint32_t CAP_SEND_READ_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+constexpr uint32_t CAP_SEND_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x02);
+constexpr uint32_t CAP_SEND_READ_FAIL = CAP_SEND_EXECUTE_FAIL;
 constexpr uint32_t CAP_SEND_OVERFLOW = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x03);
-constexpr uint32_t CAP_SEND_BUFFER_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x04);
-constexpr uint32_t CAP_SEND_IPC_ERROR = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x05);
-constexpr uint32_t CAP_SEND_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x06);
-constexpr uint32_t CAP_SEND_READABLE_SIZE_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x07);
-constexpr uint32_t CAP_SEND_DEQUEUE_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x08);
+constexpr uint32_t CAP_SEND_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
+    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0D);
+constexpr uint32_t CAP_SEND_STREAM_NULL = CAP_SEND_DEPENDENCY_NULL;
+constexpr uint32_t CAP_SEND_BUFFER_NULL = CAP_SEND_DEPENDENCY_NULL;
+constexpr uint32_t CAP_SEND_IPC_ERROR = CAP_SEND_EXECUTE_FAIL;
+constexpr uint32_t CAP_SEND_IPC_STREAM_NULL = CAP_SEND_DEPENDENCY_NULL;
+constexpr uint32_t CAP_SEND_READABLE_SIZE_FAIL = CAP_SEND_EXECUTE_FAIL;
+constexpr uint32_t CAP_SEND_DEQUEUE_FAIL = CAP_SEND_EXECUTE_FAIL;
 constexpr uint32_t CAP_SEND_WAIT_TIMEOUT = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x09);
 constexpr uint32_t CAP_SEND_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0A);
 constexpr uint32_t CAP_SEND_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_NO_SOUND,
     ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0B);
-constexpr uint32_t CAP_SEND_COPY_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0C);
-constexpr uint32_t CAP_SEND_STREAM_NULL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0D);
-constexpr uint32_t CAP_SEND_CONTEXT_INVALID = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0E);
-constexpr uint32_t CAP_SEND_BUFFER_ALLOC_FAIL = MakeFaultCode(FaultType::FAULT_NO_SOUND,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_SEND_DATA, 0x0F);
+constexpr uint32_t CAP_SEND_COPY_FAIL = CAP_SEND_EXECUTE_FAIL;
+constexpr uint32_t CAP_SEND_CONTEXT_INVALID = CAP_SEND_INVALID_PARAM;
+constexpr uint32_t CAP_SEND_BUFFER_ALLOC_FAIL = CAP_SEND_EXECUTE_FAIL;
 
 constexpr uint32_t PLAY_SEND_LOW_VOLUME = MakeFaultCode(FaultType::FAULT_LOW_VOLUME,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_SEND_DATA, 0x01);
@@ -418,41 +378,38 @@ constexpr uint32_t PLAY_VOLUME_NOT_MATCH = MakeFaultCode(FaultType::FAULT_VOLUME
     ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x02);
 constexpr uint32_t PLAY_VOLUME_LIMITED = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x03);
-constexpr uint32_t PLAY_VOLUME_BUFFER_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x04);
-constexpr uint32_t PLAY_VOLUME_IPC_STREAM_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x05);
-constexpr uint32_t PLAY_VOLUME_SET_FAIL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x06);
-constexpr uint32_t PLAY_VOLUME_PROCESS_FAIL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x07);
-constexpr uint32_t PLAY_VOLUME_STREAM_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
+constexpr uint32_t PLAY_VOLUME_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x08);
+constexpr uint32_t PLAY_VOLUME_BUFFER_NULL = PLAY_VOLUME_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_VOLUME_IPC_STREAM_NULL = PLAY_VOLUME_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_VOLUME_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x06);
+constexpr uint32_t PLAY_VOLUME_SET_FAIL = PLAY_VOLUME_EXECUTE_FAIL;
+constexpr uint32_t PLAY_VOLUME_PROCESS_FAIL = PLAY_VOLUME_EXECUTE_FAIL;
+constexpr uint32_t PLAY_VOLUME_STREAM_NULL = PLAY_VOLUME_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_VOLUME_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x09);
-constexpr uint32_t PLAY_VOLUME_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x0A);
-constexpr uint32_t PLAY_VOLUME_OUTPUT_PARAM_NULL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x0B);
+constexpr uint32_t PLAY_VOLUME_INSTANCE_NULL = PLAY_VOLUME_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_VOLUME_OUTPUT_PARAM_NULL = PLAY_VOLUME_INVALID_PARAM;
 constexpr uint32_t PLAY_VOLUME_USAGE_UNSUPPORTED = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x0C);
-constexpr uint32_t PLAY_VOLUME_VALUE_INVALID = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x0D);
-constexpr uint32_t PLAY_VOLUME_LOUDNESS_GAIN_INVALID = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_GENERAL, 0x0E);
+constexpr uint32_t PLAY_VOLUME_VALUE_INVALID = PLAY_VOLUME_INVALID_PARAM;
+constexpr uint32_t PLAY_VOLUME_LOUDNESS_GAIN_INVALID = PLAY_VOLUME_INVALID_PARAM;
 constexpr uint32_t CTRL_VOLUME_SET_FAIL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_CONTROL, OperationType::OP_GENERAL, 0x01);
 constexpr uint32_t CTRL_VOLUME_GET_FAIL = MakeFaultCode(FaultType::FAULT_VOLUME_ABNORMAL,
     ModuleType::MODULE_CONTROL, OperationType::OP_GENERAL, 0x02);
 
-constexpr uint32_t PLAY_DEVICE_WRONG = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
+constexpr uint32_t PLAY_DEVICE_MISMATCH = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x01);
+constexpr uint32_t PLAY_DEVICE_WRONG = PLAY_DEVICE_MISMATCH;
 constexpr uint32_t PLAY_DEVICE_NOT_FOUND = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x02);
 constexpr uint32_t PLAY_DEVICE_NO_OUTPUT = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x03);
-constexpr uint32_t CAP_DEVICE_WRONG = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
+constexpr uint32_t CAP_DEVICE_MISMATCH = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
     ModuleType::MODULE_CAPTURE, OperationType::OP_DEVICE_SWITCH, 0x01);
+constexpr uint32_t CAP_DEVICE_WRONG = CAP_DEVICE_MISMATCH;
 constexpr uint32_t CAP_DEVICE_NOT_FOUND = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
     ModuleType::MODULE_CAPTURE, OperationType::OP_DEVICE_SWITCH, 0x02);
 constexpr uint32_t CAP_DEVICE_NO_INPUT = MakeFaultCode(FaultType::FAULT_WRONG_DEVICE,
@@ -467,16 +424,14 @@ constexpr uint32_t PLAY_SWITCH_FAIL = MakeFaultCode(FaultType::FAULT_DEVICE_SWIT
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x01);
 constexpr uint32_t PLAY_SWITCH_TIMEOUT = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x02);
-constexpr uint32_t PLAY_SWITCH_ROUTE_FAIL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x03);
-constexpr uint32_t PLAY_SWITCH_STREAM_NULL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x04);
-constexpr uint32_t PLAY_SWITCH_FILTER_NULL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x05);
+constexpr uint32_t PLAY_SWITCH_ROUTE_FAIL = PLAY_SWITCH_FAIL;
+constexpr uint32_t PLAY_SWITCH_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x07);
+constexpr uint32_t PLAY_SWITCH_STREAM_NULL = PLAY_SWITCH_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_SWITCH_FILTER_NULL = PLAY_SWITCH_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_SWITCH_USAGE_UNSUPPORTED = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x06);
-constexpr uint32_t PLAY_SWITCH_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x07);
+constexpr uint32_t PLAY_SWITCH_INSTANCE_NULL = PLAY_SWITCH_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_SWITCH_DEVICE_PARAM_INVALID = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_DEVICE_SWITCH, 0x08);
 constexpr uint32_t PLAY_SWITCH_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_DEVICE_SWITCH_FAIL,
@@ -559,10 +514,10 @@ constexpr uint32_t CTRL_RENDERER_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_
 constexpr uint32_t CTRL_RENDERER_MODE_INCORRECT = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_GENERAL, 0x0A);
 
-constexpr uint32_t CTRL_CREATE_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x01);
-constexpr uint32_t CTRL_CREATE_OBJECT_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t CTRL_CREATE_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x02);
+constexpr uint32_t CTRL_CREATE_INSTANCE_NULL = CTRL_CREATE_DEPENDENCY_NULL;
+constexpr uint32_t CTRL_CREATE_OBJECT_NULL = CTRL_CREATE_DEPENDENCY_NULL;
 constexpr uint32_t CTRL_CREATE_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CREATE, 0x03);
 constexpr uint32_t CTRL_CREATE_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
@@ -596,117 +551,92 @@ constexpr uint32_t CTRL_STOP_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAUL
 constexpr uint32_t CTRL_STOP_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_STOP, 0x04);
 
-constexpr uint32_t PLAY_QUERY_STREAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x01);
-constexpr uint32_t PLAY_QUERY_SESSION_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t PLAY_QUERY_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x05);
+constexpr uint32_t PLAY_QUERY_STREAM_NULL = PLAY_QUERY_DEPENDENCY_NULL;
+constexpr uint32_t PLAY_QUERY_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x02);
-constexpr uint32_t PLAY_QUERY_DEVICE_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x03);
+constexpr uint32_t PLAY_QUERY_SESSION_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_DEVICE_INFO_FAIL = PLAY_QUERY_EXECUTE_FAIL;
 constexpr uint32_t PLAY_QUERY_STATE_RELEASED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x04);
-constexpr uint32_t PLAY_QUERY_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x05);
-constexpr uint32_t PLAY_QUERY_OUTPUT_PARAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x06);
+constexpr uint32_t PLAY_QUERY_INSTANCE_NULL = PLAY_QUERY_DEPENDENCY_NULL;
 constexpr uint32_t PLAY_QUERY_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x07);
-constexpr uint32_t PLAY_QUERY_CLOCK_ID_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x08);
-constexpr uint32_t PLAY_QUERY_LATENCY_TYPE_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x09);
-constexpr uint32_t PLAY_QUERY_AUDIO_TIME_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0A);
-constexpr uint32_t PLAY_QUERY_TIMESTAMP_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0B);
-constexpr uint32_t PLAY_QUERY_BUFFER_SIZE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0C);
-constexpr uint32_t PLAY_QUERY_STREAM_ID_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0D);
-constexpr uint32_t PLAY_QUERY_RENDERER_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0E);
-constexpr uint32_t PLAY_QUERY_STREAM_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x0F);
-constexpr uint32_t PLAY_QUERY_RESULT_ENCODE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t PLAY_QUERY_OUTPUT_PARAM_NULL = PLAY_QUERY_INVALID_PARAM;
+constexpr uint32_t PLAY_QUERY_CLOCK_ID_INVALID = PLAY_QUERY_INVALID_PARAM;
+constexpr uint32_t PLAY_QUERY_LATENCY_TYPE_INVALID = PLAY_QUERY_INVALID_PARAM;
+constexpr uint32_t PLAY_QUERY_AUDIO_TIME_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_TIMESTAMP_INFO_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_BUFFER_SIZE_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_STREAM_ID_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_RENDERER_INFO_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_STREAM_INFO_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_RESULT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x10);
-constexpr uint32_t PLAY_QUERY_KEEP_RUNNING_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x11);
-constexpr uint32_t PLAY_QUERY_LATENCY_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x12);
-constexpr uint32_t PLAY_QUERY_LATENCY_OVERFLOW = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_QUERY, 0x13);
+constexpr uint32_t PLAY_QUERY_RESULT_ENCODE_FAIL = PLAY_QUERY_RESULT_INVALID;
+constexpr uint32_t PLAY_QUERY_KEEP_RUNNING_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_LATENCY_FAIL = PLAY_QUERY_EXECUTE_FAIL;
+constexpr uint32_t PLAY_QUERY_LATENCY_OVERFLOW = PLAY_QUERY_RESULT_INVALID;
 
 constexpr uint32_t CAP_QUERY_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x01);
-constexpr uint32_t CAP_QUERY_OUTPUT_PARAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x02);
 constexpr uint32_t CAP_QUERY_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x03);
-constexpr uint32_t CAP_QUERY_ARG_COUNT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x04);
-constexpr uint32_t CAP_QUERY_CLOCK_ID_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x05);
-constexpr uint32_t CAP_QUERY_AUDIO_TIME_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t CAP_QUERY_OUTPUT_PARAM_NULL = CAP_QUERY_INVALID_PARAM;
+constexpr uint32_t CAP_QUERY_ARG_COUNT_INVALID = CAP_QUERY_INVALID_PARAM;
+constexpr uint32_t CAP_QUERY_CLOCK_ID_INVALID = CAP_QUERY_INVALID_PARAM;
+constexpr uint32_t CAP_QUERY_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x06);
-constexpr uint32_t CAP_QUERY_TIMESTAMP_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x07);
-constexpr uint32_t CAP_QUERY_BUFFER_SIZE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x08);
-constexpr uint32_t CAP_QUERY_STREAM_ID_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x09);
-constexpr uint32_t CAP_QUERY_CAPTURER_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x0A);
-constexpr uint32_t CAP_QUERY_STREAM_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x0B);
-constexpr uint32_t CAP_QUERY_DEVICE_INFO_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x0C);
-constexpr uint32_t CAP_QUERY_RESULT_ENCODE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t CAP_QUERY_AUDIO_TIME_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_TIMESTAMP_INFO_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_BUFFER_SIZE_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_STREAM_ID_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_CAPTURER_INFO_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_STREAM_INFO_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_DEVICE_INFO_FAIL = CAP_QUERY_EXECUTE_FAIL;
+constexpr uint32_t CAP_QUERY_RESULT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x0D);
-constexpr uint32_t CAP_QUERY_LATENCY_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_QUERY, 0x0E);
+constexpr uint32_t CAP_QUERY_RESULT_ENCODE_FAIL = CAP_QUERY_RESULT_INVALID;
+constexpr uint32_t CAP_QUERY_LATENCY_FAIL = CAP_QUERY_EXECUTE_FAIL;
 
 constexpr uint32_t CTRL_QUERY_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x01);
-constexpr uint32_t CTRL_QUERY_OUTPUT_PARAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x02);
 constexpr uint32_t CTRL_QUERY_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x03);
-constexpr uint32_t CTRL_QUERY_VALUE_PARSE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x04);
+constexpr uint32_t CTRL_QUERY_OUTPUT_PARAM_NULL = CTRL_QUERY_INVALID_PARAM;
+constexpr uint32_t CTRL_QUERY_RESULT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x0A);
+constexpr uint32_t CTRL_QUERY_VALUE_PARSE_FAIL = CTRL_QUERY_RESULT_INVALID;
 constexpr uint32_t CTRL_QUERY_UNSUPPORTED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x05);
-constexpr uint32_t CTRL_QUERY_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x06);
+constexpr uint32_t CTRL_QUERY_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x09);
+constexpr uint32_t CTRL_QUERY_INSTANCE_NULL = CTRL_QUERY_DEPENDENCY_NULL;
 constexpr uint32_t CTRL_QUERY_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x07);
 constexpr uint32_t CTRL_QUERY_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x08);
-constexpr uint32_t CTRL_QUERY_OBJECT_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x09);
-constexpr uint32_t CTRL_QUERY_RESULT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_QUERY, 0x0A);
+constexpr uint32_t CTRL_QUERY_OBJECT_NULL = CTRL_QUERY_DEPENDENCY_NULL;
 
-constexpr uint32_t CTRL_RENDERER_CALLBACK_PARAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x01);
-constexpr uint32_t CTRL_RENDERER_CALLBACK_STREAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x02);
-constexpr uint32_t CTRL_RENDERER_CALLBACK_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x03);
-constexpr uint32_t CTRL_RENDERER_CALLBACK_REGISTER_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x04);
 constexpr uint32_t CTRL_CALLBACK_PARAM_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x05);
-constexpr uint32_t CTRL_CALLBACK_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x06);
-constexpr uint32_t CTRL_CALLBACK_OBJECT_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
+constexpr uint32_t CTRL_RENDERER_CALLBACK_PARAM_NULL = CTRL_CALLBACK_PARAM_NULL;
+constexpr uint32_t CTRL_CALLBACK_DEPENDENCY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x07);
+constexpr uint32_t CTRL_RENDERER_CALLBACK_STREAM_NULL = CTRL_CALLBACK_DEPENDENCY_NULL;
+constexpr uint32_t CTRL_CALLBACK_INSTANCE_NULL = CTRL_CALLBACK_DEPENDENCY_NULL;
+constexpr uint32_t CTRL_CALLBACK_OBJECT_NULL = CTRL_CALLBACK_DEPENDENCY_NULL;
 constexpr uint32_t CTRL_CALLBACK_REGISTER_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x08);
+constexpr uint32_t CTRL_RENDERER_CALLBACK_REGISTER_FAIL = CTRL_CALLBACK_REGISTER_FAIL;
 constexpr uint32_t CTRL_CALLBACK_UNREGISTER_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x09);
 constexpr uint32_t CTRL_CALLBACK_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x0A);
 constexpr uint32_t CTRL_CALLBACK_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x0B);
+constexpr uint32_t CTRL_RENDERER_CALLBACK_STATE_ILLEGAL = CTRL_CALLBACK_STATE_ILLEGAL;
 constexpr uint32_t CTRL_CALLBACK_PERMISSION_DENIED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CALLBACK, 0x0C);
 constexpr uint32_t CTRL_CALLBACK_ALREADY_REGISTERED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
@@ -741,37 +671,25 @@ constexpr uint32_t PLAY_CONFIG_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_ST
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x05);
 constexpr uint32_t PLAY_CONFIG_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x06);
-constexpr uint32_t PLAY_CONFIG_CALLBACK_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x07);
-constexpr uint32_t PLAY_CONFIG_STRATEGY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x08);
-constexpr uint32_t PLAY_CONFIG_BEHAVIOR_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x09);
-constexpr uint32_t PLAY_CONFIG_CONCURRENCY_MODE_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x0A);
-constexpr uint32_t PLAY_CONFIG_MARK_POSITION_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x0B);
-constexpr uint32_t PLAY_CONFIG_BUFFER_DURATION_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x0C);
-constexpr uint32_t PLAY_CONFIG_SPEED_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x0D);
-constexpr uint32_t PLAY_CONFIG_PITCH_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_PLAYBACK, OperationType::OP_CONFIG, 0x0E);
+constexpr uint32_t PLAY_CONFIG_CALLBACK_NULL = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_STRATEGY_NULL = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_BEHAVIOR_INVALID = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_CONCURRENCY_MODE_INVALID = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_MARK_POSITION_INVALID = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_BUFFER_DURATION_INVALID = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_SPEED_INVALID = PLAY_CONFIG_INVALID_PARAM;
+constexpr uint32_t PLAY_CONFIG_PITCH_INVALID = PLAY_CONFIG_INVALID_PARAM;
 
 constexpr uint32_t CAP_CONFIG_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x01);
-constexpr uint32_t CAP_CONFIG_STRATEGY_NULL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x02);
-constexpr uint32_t CAP_CONFIG_BEHAVIOR_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x03);
-constexpr uint32_t CAP_CONFIG_CONCURRENCY_MODE_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x04);
 constexpr uint32_t CAP_CONFIG_INVALID_PARAM = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x05);
+constexpr uint32_t CAP_CONFIG_STRATEGY_NULL = CAP_CONFIG_INVALID_PARAM;
+constexpr uint32_t CAP_CONFIG_BEHAVIOR_INVALID = CAP_CONFIG_INVALID_PARAM;
+constexpr uint32_t CAP_CONFIG_CONCURRENCY_MODE_INVALID = CAP_CONFIG_INVALID_PARAM;
 constexpr uint32_t CAP_CONFIG_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x06);
-constexpr uint32_t CAP_CONFIG_MUTE_HINT_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x07);
+constexpr uint32_t CAP_CONFIG_MUTE_HINT_INVALID = CAP_CONFIG_INVALID_PARAM;
 constexpr uint32_t CAP_CONFIG_UNSUPPORTED = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CAPTURE, OperationType::OP_CONFIG, 0x08);
 
@@ -783,10 +701,9 @@ constexpr uint32_t CTRL_CONFIG_INSTANCE_NULL = MakeFaultCode(FaultType::FAULT_ST
     ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x03);
 constexpr uint32_t CTRL_CONFIG_SERVICE_UNAVAILABLE = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x04);
-constexpr uint32_t CTRL_CONFIG_DEVICE_ROLE_INVALID = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x05);
+constexpr uint32_t CTRL_CONFIG_DEVICE_ROLE_INVALID = CTRL_CONFIG_INVALID_PARAM;
 constexpr uint32_t CTRL_CONFIG_FILTER_CREATE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
-    ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x06);
+    ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x08);
 constexpr uint32_t CTRL_CONFIG_STATE_ILLEGAL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
     ModuleType::MODULE_CONTROL, OperationType::OP_CONFIG, 0x07);
 constexpr uint32_t CTRL_CONFIG_EXECUTE_FAIL = MakeFaultCode(FaultType::FAULT_STATE_INCONSISTENT,
@@ -966,114 +883,58 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::PLAY_CREATE_NO_SOUND: return "播放创建后无声";
         case AudioFaultCode::PLAY_CREATE_STREAM_FAIL: return "播放流创建失败";
         case AudioFaultCode::PLAY_CREATE_POLICY_FAIL: return "播放策略初始化失败";
-        case AudioFaultCode::PLAY_CREATE_SERVER_PROXY_NULL: return "播放创建时服务代理为空";
-        case AudioFaultCode::PLAY_CREATE_IPC_PROXY_NULL: return "播放创建时IPC代理为空";
-        case AudioFaultCode::PLAY_CREATE_IPC_STREAM_NULL: return "播放创建时IPC流为空";
         case AudioFaultCode::PLAY_CREATE_REGISTER_LISTENER_FAIL: return "播放创建时注册监听失败";
         case AudioFaultCode::PLAY_CREATE_BUFFER_FAIL: return "播放创建时共享缓冲区初始化失败";
         case AudioFaultCode::PLAY_CREATE_SESSION_FAIL: return "播放创建时获取会话ID失败";
-        case AudioFaultCode::PLAY_CREATE_INSTANCE_NULL: return "播放创建时渲染实例为空";
-        case AudioFaultCode::PLAY_CREATE_SHARED_MEMORY_NULL: return "播放静态创建时共享内存为空";
-        case AudioFaultCode::PLAY_CREATE_CALLBACK_NULL: return "播放静态创建时回调对象为空";
+        case AudioFaultCode::PLAY_CREATE_INSTANCE_NULL: return "播放创建阶段依赖对象为空";
         case AudioFaultCode::PLAY_CREATE_INVALID_PARAM: return "播放创建参数非法";
         case AudioFaultCode::PLAY_CREATE_CALLBACK_FAIL: return "播放创建时回调初始化失败";
-        case AudioFaultCode::PLAY_CREATE_NAPI_CLASS_FAIL: return "播放创建时定义NAPI类失败";
-        case AudioFaultCode::PLAY_CREATE_NAPI_REF_FAIL: return "播放创建时创建NAPI引用失败";
-        case AudioFaultCode::PLAY_CREATE_NAPI_EXPORT_FAIL: return "播放创建时导出NAPI构造函数失败";
-        case AudioFaultCode::PLAY_CREATE_NAPI_PROPERTY_FAIL: return "播放创建时导出NAPI静态属性失败";
-        case AudioFaultCode::PLAY_CREATE_CB_INFO_FAIL: return "播放创建时获取NAPI回调信息失败";
-        case AudioFaultCode::PLAY_CREATE_WRAP_FAIL: return "播放创建时绑定NAPI对象失败";
-        case AudioFaultCode::PLAY_CREATE_JS_INSTANCE_FAIL: return "播放创建时实例化JS对象失败";
-        case AudioFaultCode::PLAY_CREATE_FORMAT_INVALID: return "播放创建音频格式非法";
-        case AudioFaultCode::PLAY_CREATE_ENCODING_INVALID: return "播放创建编码格式非法";
-        case AudioFaultCode::PLAY_CREATE_SAMPLE_RATE_INVALID: return "播放创建采样率非法";
-        case AudioFaultCode::PLAY_CREATE_CHANNEL_INFO_INVALID: return "播放创建声道信息非法";
-        case AudioFaultCode::PLAY_CREATE_RENDERER_FLAGS_INVALID: return "播放创建rendererFlags非法";
+        case AudioFaultCode::PLAY_CREATE_NAPI_CLASS_FAIL: return "播放创建绑定层初始化失败";
         case AudioFaultCode::PLAY_CREATE_PERMISSION_DENIED: return "播放创建权限不足";
-        case AudioFaultCode::PLAY_CREATE_INTERRUPT_MODE_INVALID: return "播放创建中断模式非法";
 
         case AudioFaultCode::PLAY_START_NO_SOUND: return "播放启动后无声";
         case AudioFaultCode::PLAY_START_STREAM_FAIL: return "播放启动流失败";
         case AudioFaultCode::PLAY_START_RENDER_FAIL: return "播放渲染启动失败";
-        case AudioFaultCode::PLAY_START_OUTPUT_NULL: return "播放启动时输出设备为空";
+        case AudioFaultCode::PLAY_START_OUTPUT_NULL: return "播放启动阶段依赖对象为空";
         case AudioFaultCode::PLAY_START_STATE_ILLEGAL: return "播放启动状态非法";
         case AudioFaultCode::PLAY_START_INTERRUPT_FAIL: return "播放启动焦点激活失败";
         case AudioFaultCode::PLAY_START_TIMEOUT: return "播放启动超时";
-        case AudioFaultCode::PLAY_START_IPC_STREAM_NULL: return "播放启动时IPC流为空";
-        case AudioFaultCode::PLAY_START_INSTANCE_NULL: return "播放启动接口实例为空";
 
         case AudioFaultCode::PLAY_SEND_NO_SOUND: return "播放送数据后无声";
         case AudioFaultCode::PLAY_SEND_UNDERFLOW: return "播放送数据下溢";
         case AudioFaultCode::PLAY_SEND_SILENCE: return "播放送入静音数据";
-        case AudioFaultCode::PLAY_SEND_IPC_STREAM_NULL: return "播放送数据时IPC流为空";
-        case AudioFaultCode::PLAY_SEND_DATA_BASE_NULL: return "播放送数据时共享内存基址为空";
-        case AudioFaultCode::PLAY_SEND_PCM_OUT_OF_BOUNDS: return "播放送数据时PCM写越界";
-        case AudioFaultCode::PLAY_SEND_META_OUT_OF_BOUNDS: return "播放送数据时元数据写越界";
-        case AudioFaultCode::PLAY_SEND_STREAM_STATUS_NULL: return "播放送数据时流状态为空";
-        case AudioFaultCode::PLAY_SEND_INVALID_FRAME_SIZE: return "播放送数据时帧大小非法";
-        case AudioFaultCode::PLAY_SEND_INVALID_PARAM: return "播放送数据时入参非法";
-        case AudioFaultCode::PLAY_SEND_BUFFER_INVALID: return "播放送数据时缓冲区参数非法";
-        case AudioFaultCode::PLAY_SEND_FORMAT_INVALID: return "播放送数据时音频格式非法";
-        case AudioFaultCode::PLAY_SEND_STREAM_NULL: return "播放送数据时流对象为空";
-        case AudioFaultCode::PLAY_SEND_CONTEXT_INVALID: return "播放送数据上下文非法";
+        case AudioFaultCode::PLAY_SEND_INVALID_PARAM: return "播放送数据参数或上下文非法";
+        case AudioFaultCode::PLAY_SEND_STREAM_NULL: return "播放送数据阶段依赖对象为空";
         case AudioFaultCode::PLAY_SEND_BUFFER_ALLOC_FAIL: return "播放送数据时缓冲区分配失败";
         case AudioFaultCode::PLAY_SEND_STATE_ILLEGAL: return "播放送数据状态非法";
 
         case AudioFaultCode::CAP_CREATE_NO_SOUND: return "录音创建后无声";
         case AudioFaultCode::CAP_CREATE_STREAM_FAIL: return "录音流创建失败";
         case AudioFaultCode::CAP_CREATE_POLICY_FAIL: return "录音策略初始化失败";
-        case AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL: return "录音创建时服务代理为空";
-        case AudioFaultCode::CAP_CREATE_IPC_PROXY_NULL: return "录音创建时IPC代理为空";
-        case AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL: return "录音创建时IPC流为空";
         case AudioFaultCode::CAP_CREATE_REGISTER_LISTENER_FAIL: return "录音创建时注册监听失败";
         case AudioFaultCode::CAP_CREATE_BUFFER_FAIL: return "录音创建时共享缓冲区初始化失败";
         case AudioFaultCode::CAP_CREATE_CACHE_FAIL: return "录音创建时环形缓存初始化失败";
         case AudioFaultCode::CAP_CREATE_SESSION_FAIL: return "录音创建时获取会话ID失败";
         case AudioFaultCode::CAP_CREATE_INVALID_PARAM: return "录音创建参数非法";
-        case AudioFaultCode::CAP_CREATE_INSTANCE_NULL: return "录音创建时采集实例为空";
-        case AudioFaultCode::CAP_CREATE_PARAM_MISSING: return "录音创建缺少必选参数";
-        case AudioFaultCode::CAP_CREATE_OPTIONS_TYPE_INVALID: return "录音创建参数类型非法";
-        case AudioFaultCode::CAP_CREATE_NAPI_CLASS_FAIL: return "录音创建时定义NAPI类失败";
-        case AudioFaultCode::CAP_CREATE_NAPI_REF_FAIL: return "录音创建时创建NAPI引用失败";
-        case AudioFaultCode::CAP_CREATE_NAPI_EXPORT_FAIL: return "录音创建时导出NAPI构造函数失败";
-        case AudioFaultCode::CAP_CREATE_NAPI_PROPERTY_FAIL: return "录音创建时导出NAPI静态属性失败";
-        case AudioFaultCode::CAP_CREATE_CB_INFO_FAIL: return "录音创建时获取NAPI回调信息失败";
-        case AudioFaultCode::CAP_CREATE_WRAP_FAIL: return "录音创建时绑定NAPI对象失败";
-        case AudioFaultCode::CAP_CREATE_JS_INSTANCE_FAIL: return "录音创建时实例化JS对象失败";
-        case AudioFaultCode::CAP_CREATE_CALLBACK_NULL: return "录音创建时回调对象为空";
+        case AudioFaultCode::CAP_CREATE_INSTANCE_NULL: return "录音创建阶段依赖对象为空";
+        case AudioFaultCode::CAP_CREATE_NAPI_CLASS_FAIL: return "录音创建绑定层初始化失败";
         case AudioFaultCode::CAP_CREATE_CALLBACK_FAIL: return "录音创建时回调初始化失败";
-        case AudioFaultCode::CAP_CREATE_FORMAT_INVALID: return "录音创建音频格式非法";
-        case AudioFaultCode::CAP_CREATE_ENCODING_INVALID: return "录音创建编码格式非法";
-        case AudioFaultCode::CAP_CREATE_SAMPLE_RATE_INVALID: return "录音创建采样率非法";
-        case AudioFaultCode::CAP_CREATE_CHANNEL_INFO_INVALID: return "录音创建声道信息非法";
 
         case AudioFaultCode::CAP_START_NO_SOUND: return "录音启动后无声";
-        case AudioFaultCode::CAP_START_INPUT_NULL: return "录音启动时输入设备为空";
         case AudioFaultCode::CAP_START_STREAM_FAIL: return "录音启动流失败";
         case AudioFaultCode::CAP_START_INTERRUPT_FAIL: return "录音启动焦点激活失败";
         case AudioFaultCode::CAP_START_STATE_ILLEGAL: return "录音启动状态非法";
         case AudioFaultCode::CAP_START_TIMEOUT: return "录音启动超时";
-        case AudioFaultCode::CAP_START_IPC_STREAM_NULL: return "录音启动时IPC流为空";
-        case AudioFaultCode::CAP_START_INSTANCE_NULL: return "录音启动接口实例为空";
-        case AudioFaultCode::CAP_START_CALLBACK_NULL: return "录音启动回调为空";
-        case AudioFaultCode::CAP_START_SERVER_PROXY_NULL: return "录音启动时服务代理为空";
+        case AudioFaultCode::CAP_START_INSTANCE_NULL: return "录音启动阶段依赖对象为空";
         case AudioFaultCode::CAP_START_PRIVACY_AUTH_FAIL: return "录音启动隐私授权失败";
 
         case AudioFaultCode::CAP_SEND_NO_SOUND: return "录音送数据后无声";
-        case AudioFaultCode::CAP_SEND_READ_FAIL: return "录音读取数据失败";
+        case AudioFaultCode::CAP_SEND_READ_FAIL: return "录音读数据执行失败";
         case AudioFaultCode::CAP_SEND_OVERFLOW: return "录音数据溢出";
-        case AudioFaultCode::CAP_SEND_BUFFER_NULL: return "录音送数据时缓冲区为空";
-        case AudioFaultCode::CAP_SEND_IPC_ERROR: return "录音送数据时IPC异常";
-        case AudioFaultCode::CAP_SEND_IPC_STREAM_NULL: return "录音送数据时IPC流为空";
-        case AudioFaultCode::CAP_SEND_READABLE_SIZE_FAIL: return "录音读取可读长度失败";
-        case AudioFaultCode::CAP_SEND_DEQUEUE_FAIL: return "录音缓存出队失败";
         case AudioFaultCode::CAP_SEND_WAIT_TIMEOUT: return "录音等数超时";
         case AudioFaultCode::CAP_SEND_STATE_ILLEGAL: return "录音送数据状态非法";
-        case AudioFaultCode::CAP_SEND_INVALID_PARAM: return "录音读数据入参非法";
-        case AudioFaultCode::CAP_SEND_COPY_FAIL: return "录音读数据拷贝失败";
-        case AudioFaultCode::CAP_SEND_STREAM_NULL: return "录音送数据时流对象为空";
-        case AudioFaultCode::CAP_SEND_CONTEXT_INVALID: return "录音送数据上下文非法";
-        case AudioFaultCode::CAP_SEND_BUFFER_ALLOC_FAIL: return "录音送数据时缓冲区分配失败";
+        case AudioFaultCode::CAP_SEND_INVALID_PARAM: return "录音读数据参数或上下文非法";
+        case AudioFaultCode::CAP_SEND_STREAM_NULL: return "录音读数据阶段依赖对象为空";
 
         case AudioFaultCode::PLAY_SEND_LOW_VOLUME: return "播放音量过小";
         case AudioFaultCode::PLAY_SEND_VOLUME_ZERO: return "播放音量为零";
@@ -1100,17 +961,10 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::PLAY_VOLUME_ABNORMAL: return "播放音量异常";
         case AudioFaultCode::PLAY_VOLUME_NOT_MATCH: return "播放音量设置与实际不一致";
         case AudioFaultCode::PLAY_VOLUME_LIMITED: return "播放音量被限制";
-        case AudioFaultCode::PLAY_VOLUME_BUFFER_NULL: return "播放音量处理时缓冲区为空";
-        case AudioFaultCode::PLAY_VOLUME_IPC_STREAM_NULL: return "播放音量处理时IPC流为空";
-        case AudioFaultCode::PLAY_VOLUME_SET_FAIL: return "设置播放音量失败";
-        case AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL: return "播放数据音量处理失败";
-        case AudioFaultCode::PLAY_VOLUME_STREAM_NULL: return "播放音量控制时流对象为空";
+        case AudioFaultCode::PLAY_VOLUME_SET_FAIL: return "播放音量处理失败";
+        case AudioFaultCode::PLAY_VOLUME_STREAM_NULL: return "播放音量处理阶段依赖对象为空";
         case AudioFaultCode::PLAY_VOLUME_INVALID_PARAM: return "播放音量控制参数非法";
-        case AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL: return "播放音量接口实例为空";
-        case AudioFaultCode::PLAY_VOLUME_OUTPUT_PARAM_NULL: return "播放音量查询输出参数为空";
         case AudioFaultCode::PLAY_VOLUME_USAGE_UNSUPPORTED: return "播放音量能力在当前流类型下不支持";
-        case AudioFaultCode::PLAY_VOLUME_VALUE_INVALID: return "播放音量值非法";
-        case AudioFaultCode::PLAY_VOLUME_LOUDNESS_GAIN_INVALID: return "播放响度增益值非法";
         case AudioFaultCode::CTRL_VOLUME_SET_FAIL: return "播控设置音量失败";
         case AudioFaultCode::CTRL_VOLUME_GET_FAIL: return "播控获取音量失败";
 
@@ -1124,13 +978,10 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::PLAY_AUTO_PLAY_UNEXPECTED: return "播放发生异常自动播放";
         case AudioFaultCode::PLAY_AUTO_PLAY_AFTER_STOP: return "播放停止后异常自动播放";
 
-        case AudioFaultCode::PLAY_SWITCH_FAIL: return "播放切换设备失败";
+        case AudioFaultCode::PLAY_SWITCH_FAIL: return "播放切换设备执行失败";
         case AudioFaultCode::PLAY_SWITCH_TIMEOUT: return "播放切换设备超时";
-        case AudioFaultCode::PLAY_SWITCH_ROUTE_FAIL: return "播放切换路由失败";
-        case AudioFaultCode::PLAY_SWITCH_STREAM_NULL: return "播放切换设备时流对象为空";
-        case AudioFaultCode::PLAY_SWITCH_FILTER_NULL: return "播放切换设备时渲染过滤器创建失败";
+        case AudioFaultCode::PLAY_SWITCH_STREAM_NULL: return "播放切换设备阶段依赖对象为空";
         case AudioFaultCode::PLAY_SWITCH_USAGE_UNSUPPORTED: return "播放切换默认输出设备时流类型不支持";
-        case AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL: return "播放切换设备接口实例为空";
         case AudioFaultCode::PLAY_SWITCH_DEVICE_PARAM_INVALID: return "播放切换设备参数非法";
         case AudioFaultCode::PLAY_SWITCH_PERMISSION_DENIED: return "播放切换设备权限不足";
         case AudioFaultCode::PLAY_SWITCH_STATE_ILLEGAL: return "播放切换设备状态非法";
@@ -1172,8 +1023,7 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::CTRL_RENDERER_EVENT_LISTENER_FAIL: return "播控注册或注销播放事件监听失败";
         case AudioFaultCode::CTRL_RENDERER_STATE_ILLEGAL: return "播控操作播放状态非法";
         case AudioFaultCode::CTRL_RENDERER_MODE_INCORRECT: return "播控操作播放模式不匹配";
-        case AudioFaultCode::CTRL_CREATE_INSTANCE_NULL: return "播控创建时实例为空";
-        case AudioFaultCode::CTRL_CREATE_OBJECT_NULL: return "播控创建时远端对象为空";
+        case AudioFaultCode::CTRL_CREATE_OBJECT_NULL: return "播控创建时依赖对象为空";
         case AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE: return "播控创建时服务不可用";
         case AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL: return "播控创建执行失败";
         case AudioFaultCode::CTRL_CREATE_RESULT_INVALID: return "播控创建结果非法";
@@ -1189,56 +1039,24 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::CTRL_STOP_INVALID_PARAM: return "播控停止参数非法";
         case AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE: return "播控停止时服务不可用";
         case AudioFaultCode::CTRL_STOP_PERMISSION_DENIED: return "播控停止权限不足";
-        case AudioFaultCode::PLAY_QUERY_STREAM_NULL: return "播放查询时流对象为空";
-        case AudioFaultCode::PLAY_QUERY_SESSION_FAIL: return "播放查询时获取会话ID失败";
-        case AudioFaultCode::PLAY_QUERY_DEVICE_INFO_FAIL: return "播放查询设备或状态信息失败";
+        case AudioFaultCode::PLAY_QUERY_SESSION_FAIL: return "播放查询执行失败";
         case AudioFaultCode::PLAY_QUERY_STATE_RELEASED: return "播放查询时对象已释放";
-        case AudioFaultCode::PLAY_QUERY_INSTANCE_NULL: return "播放查询接口实例为空";
-        case AudioFaultCode::PLAY_QUERY_OUTPUT_PARAM_NULL: return "播放查询输出参数为空";
+        case AudioFaultCode::PLAY_QUERY_INSTANCE_NULL: return "播放查询阶段依赖对象为空";
         case AudioFaultCode::PLAY_QUERY_INVALID_PARAM: return "播放查询参数非法";
-        case AudioFaultCode::PLAY_QUERY_CLOCK_ID_INVALID: return "播放查询时间戳时clockId非法";
-        case AudioFaultCode::PLAY_QUERY_LATENCY_TYPE_INVALID: return "播放查询时延类型非法";
-        case AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL: return "播放查询音频时间失败";
-        case AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL: return "播放查询时间戳信息失败";
-        case AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL: return "播放查询缓冲区大小失败";
-        case AudioFaultCode::PLAY_QUERY_STREAM_ID_FAIL: return "播放查询流ID失败";
-        case AudioFaultCode::PLAY_QUERY_RENDERER_INFO_FAIL: return "播放查询渲染信息失败";
-        case AudioFaultCode::PLAY_QUERY_STREAM_INFO_FAIL: return "播放查询流信息失败";
-        case AudioFaultCode::PLAY_QUERY_RESULT_ENCODE_FAIL: return "播放查询结果封装失败";
-        case AudioFaultCode::PLAY_QUERY_KEEP_RUNNING_FAIL: return "播放查询保活状态失败";
-        case AudioFaultCode::PLAY_QUERY_LATENCY_FAIL: return "播放查询时延失败";
-        case AudioFaultCode::PLAY_QUERY_LATENCY_OVERFLOW: return "播放查询时延结果越界";
+        case AudioFaultCode::PLAY_QUERY_RESULT_ENCODE_FAIL: return "播放查询结果非法";
         case AudioFaultCode::CAP_QUERY_INSTANCE_NULL: return "录音查询接口实例为空";
-        case AudioFaultCode::CAP_QUERY_OUTPUT_PARAM_NULL: return "录音查询输出参数为空";
         case AudioFaultCode::CAP_QUERY_INVALID_PARAM: return "录音查询参数非法";
-        case AudioFaultCode::CAP_QUERY_ARG_COUNT_INVALID: return "录音查询参数个数非法";
-        case AudioFaultCode::CAP_QUERY_CLOCK_ID_INVALID: return "录音查询时间戳时clockId非法";
-        case AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL: return "录音查询音频时间失败";
-        case AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL: return "录音查询时间戳信息失败";
-        case AudioFaultCode::CAP_QUERY_BUFFER_SIZE_FAIL: return "录音查询缓冲区大小失败";
-        case AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL: return "录音查询流ID失败";
-        case AudioFaultCode::CAP_QUERY_CAPTURER_INFO_FAIL: return "录音查询采集信息失败";
-        case AudioFaultCode::CAP_QUERY_STREAM_INFO_FAIL: return "录音查询流信息失败";
-        case AudioFaultCode::CAP_QUERY_DEVICE_INFO_FAIL: return "录音查询设备信息失败";
-        case AudioFaultCode::CAP_QUERY_RESULT_ENCODE_FAIL: return "录音查询结果封装失败";
-        case AudioFaultCode::CAP_QUERY_LATENCY_FAIL: return "录音查询时延失败";
+        case AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL: return "录音查询执行失败";
+        case AudioFaultCode::CAP_QUERY_RESULT_ENCODE_FAIL: return "录音查询结果非法";
         case AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE: return "播控查询时服务不可用";
-        case AudioFaultCode::CTRL_QUERY_OUTPUT_PARAM_NULL: return "播控查询输出参数为空";
         case AudioFaultCode::CTRL_QUERY_INVALID_PARAM: return "播控查询参数非法";
-        case AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL: return "播控查询结果解析失败";
         case AudioFaultCode::CTRL_QUERY_UNSUPPORTED: return "播控查询场景不支持";
-        case AudioFaultCode::CTRL_QUERY_INSTANCE_NULL: return "播控查询实例为空";
+        case AudioFaultCode::CTRL_QUERY_INSTANCE_NULL: return "播控查询依赖对象为空";
         case AudioFaultCode::CTRL_QUERY_PERMISSION_DENIED: return "播控查询权限不足";
         case AudioFaultCode::CTRL_QUERY_EXECUTE_FAIL: return "播控查询执行失败";
-        case AudioFaultCode::CTRL_QUERY_OBJECT_NULL: return "播控查询远端对象为空";
         case AudioFaultCode::CTRL_QUERY_RESULT_INVALID: return "播控查询结果非法";
-        case AudioFaultCode::CTRL_RENDERER_CALLBACK_PARAM_NULL: return "播控注册播放回调时回调参数为空";
-        case AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL: return "播控注册播放回调时流对象为空";
-        case AudioFaultCode::CTRL_RENDERER_CALLBACK_STATE_ILLEGAL: return "播控注册播放回调时状态非法";
-        case AudioFaultCode::CTRL_RENDERER_CALLBACK_REGISTER_FAIL: return "播控注册播放回调失败";
         case AudioFaultCode::CTRL_CALLBACK_PARAM_NULL: return "播控回调参数为空";
-        case AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL: return "播控回调实例为空";
-        case AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL: return "播控回调远端对象为空";
+        case AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL: return "播控回调依赖对象为空";
         case AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL: return "播控回调注册失败";
         case AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL: return "播控回调注销失败";
         case AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE: return "播控回调处理时服务不可用";
@@ -1259,28 +1077,14 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::PLAY_CONFIG_OFFLOAD_UNSET_FAIL: return "播放取消offload配置失败";
         case AudioFaultCode::PLAY_CONFIG_STATE_ILLEGAL: return "播放配置时状态非法";
         case AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL: return "播放配置接口实例为空";
-        case AudioFaultCode::PLAY_CONFIG_CALLBACK_NULL: return "播放配置回调参数为空";
-        case AudioFaultCode::PLAY_CONFIG_STRATEGY_NULL: return "播放配置音频会话策略为空";
-        case AudioFaultCode::PLAY_CONFIG_BEHAVIOR_INVALID: return "播放配置行为参数非法";
-        case AudioFaultCode::PLAY_CONFIG_CONCURRENCY_MODE_INVALID: return "播放配置并发模式非法";
-        case AudioFaultCode::PLAY_CONFIG_MARK_POSITION_INVALID: return "播放配置标记位置非法";
-        case AudioFaultCode::PLAY_CONFIG_BUFFER_DURATION_INVALID: return "播放配置缓冲时长非法";
-        case AudioFaultCode::PLAY_CONFIG_SPEED_INVALID: return "播放配置倍速值非法";
-        case AudioFaultCode::PLAY_CONFIG_PITCH_INVALID: return "播放配置音高值非法";
         case AudioFaultCode::CAP_CONFIG_INSTANCE_NULL: return "录音配置接口实例为空";
-        case AudioFaultCode::CAP_CONFIG_STRATEGY_NULL: return "录音配置音频会话策略为空";
-        case AudioFaultCode::CAP_CONFIG_BEHAVIOR_INVALID: return "录音配置行为参数非法";
-        case AudioFaultCode::CAP_CONFIG_CONCURRENCY_MODE_INVALID: return "录音配置并发模式非法";
         case AudioFaultCode::CAP_CONFIG_INVALID_PARAM: return "录音配置参数非法";
         case AudioFaultCode::CAP_CONFIG_STATE_ILLEGAL: return "录音配置状态非法";
-        case AudioFaultCode::CAP_CONFIG_MUTE_HINT_INVALID: return "录音配置静音提示参数非法";
         case AudioFaultCode::CAP_CONFIG_UNSUPPORTED: return "录音配置项当前场景不支持";
         case AudioFaultCode::CTRL_CONFIG_INVALID_PARAM: return "播控配置参数非法";
         case AudioFaultCode::CTRL_CONFIG_UNSUPPORTED: return "播控配置项当前场景不支持";
         case AudioFaultCode::CTRL_CONFIG_INSTANCE_NULL: return "播控配置实例为空";
         case AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE: return "播控配置时服务不可用";
-        case AudioFaultCode::CTRL_CONFIG_DEVICE_ROLE_INVALID: return "播控配置设备角色非法";
-        case AudioFaultCode::CTRL_CONFIG_FILTER_CREATE_FAIL: return "播控配置过滤器创建失败";
         case AudioFaultCode::CTRL_CONFIG_STATE_ILLEGAL: return "播控配置状态非法";
         case AudioFaultCode::CTRL_CONFIG_EXECUTE_FAIL: return "播控配置执行失败";
         case AudioFaultCode::CTRL_CONFIG_PERMISSION_DENIED: return "播控配置权限不足";
@@ -1338,6 +1142,121 @@ inline const char *GetFaultBusinessDescription(uint32_t faultCode)
         case AudioFaultCode::CAP_RELEASE_INSTANCE_NULL: return "录音释放接口实例为空";
         default: return "未定义业务故障";
     }
+}
+
+constexpr bool HasMappedPublicAudioError(uint32_t faultCode)
+{
+    switch (faultCode) {
+        case AudioFaultCode::ERR_TIMEOUT:
+        case AudioFaultCode::PLAY_START_TIMEOUT:
+        case AudioFaultCode::CAP_START_TIMEOUT:
+        case AudioFaultCode::CAP_SEND_WAIT_TIMEOUT:
+        case AudioFaultCode::PLAY_SEND_WRITE_TIMEOUT:
+        case AudioFaultCode::PLAY_SWITCH_TIMEOUT:
+        case AudioFaultCode::CAP_PAUSE_TIMEOUT:
+        case AudioFaultCode::CAP_STOP_TIMEOUT:
+        case AudioFaultCode::CAP_FLUSH_TIMEOUT:
+        case AudioFaultCode::PLAY_PAUSE_TIMEOUT:
+        case AudioFaultCode::PLAY_STOP_TIMEOUT:
+        case AudioFaultCode::PLAY_FLUSH_TIMEOUT:
+        case AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_CREATE_RESULT_INVALID:
+        case AudioFaultCode::PLAY_QUERY_RESULT_INVALID:
+        case AudioFaultCode::CAP_QUERY_RESULT_INVALID:
+        case AudioFaultCode::CTRL_QUERY_RESULT_INVALID:
+        case AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL:
+        case AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL:
+        case AudioFaultCode::CTRL_CALLBACK_ALREADY_REGISTERED:
+        case AudioFaultCode::CTRL_CALLBACK_NOT_FOUND:
+        case AudioFaultCode::PLAY_DEVICE_NOT_FOUND:
+        case AudioFaultCode::CAP_DEVICE_NOT_FOUND:
+        case AudioFaultCode::PLAY_DEVICE_MISMATCH:
+        case AudioFaultCode::CAP_DEVICE_MISMATCH:
+        case AudioFaultCode::PLAY_DEVICE_NO_OUTPUT:
+        case AudioFaultCode::CAP_DEVICE_NO_INPUT:
+        case AudioFaultCode::CAP_START_PRIVACY_AUTH_FAIL:
+        case AudioFaultCode::CAP_STATE_SESSION_UNAVAILABLE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+constexpr ErrCode GetMappedPublicAudioError(uint32_t faultCode)
+{
+    switch (faultCode) {
+        case AudioFaultCode::ERR_TIMEOUT:
+        case AudioFaultCode::PLAY_START_TIMEOUT:
+        case AudioFaultCode::CAP_START_TIMEOUT:
+        case AudioFaultCode::CAP_SEND_WAIT_TIMEOUT:
+        case AudioFaultCode::PLAY_SEND_WRITE_TIMEOUT:
+        case AudioFaultCode::PLAY_SWITCH_TIMEOUT:
+        case AudioFaultCode::CAP_PAUSE_TIMEOUT:
+        case AudioFaultCode::CAP_STOP_TIMEOUT:
+        case AudioFaultCode::CAP_FLUSH_TIMEOUT:
+        case AudioFaultCode::PLAY_PAUSE_TIMEOUT:
+        case AudioFaultCode::PLAY_STOP_TIMEOUT:
+        case AudioFaultCode::PLAY_FLUSH_TIMEOUT:
+            return ERR_TIMEOUT;
+        case AudioFaultCode::CTRL_CREATE_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_START_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_STOP_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_QUERY_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_CALLBACK_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_CONFIG_SERVICE_UNAVAILABLE:
+        case AudioFaultCode::CTRL_RELEASE_SERVICE_UNAVAILABLE:
+            return ERR_SERVICE_UNAVAILABLE;
+        case AudioFaultCode::CTRL_CREATE_RESULT_INVALID:
+        case AudioFaultCode::PLAY_QUERY_RESULT_INVALID:
+        case AudioFaultCode::CAP_QUERY_RESULT_INVALID:
+        case AudioFaultCode::CTRL_QUERY_RESULT_INVALID:
+            return ERR_RESULT_INVALID;
+        case AudioFaultCode::CTRL_CALLBACK_REGISTER_FAIL:
+            return ERR_CALLBACK_REGISTER_FAILED;
+        case AudioFaultCode::CTRL_CALLBACK_UNREGISTER_FAIL:
+            return ERR_CALLBACK_UNREGISTER_FAILED;
+        case AudioFaultCode::CTRL_CALLBACK_ALREADY_REGISTERED:
+            return ERR_CALLBACK_ALREADY_REGISTERED;
+        case AudioFaultCode::CTRL_CALLBACK_NOT_FOUND:
+            return ERR_CALLBACK_NOT_FOUND;
+        case AudioFaultCode::PLAY_DEVICE_NOT_FOUND:
+        case AudioFaultCode::CAP_DEVICE_NOT_FOUND:
+            return ERR_DEVICE_NOT_FOUND;
+        case AudioFaultCode::PLAY_DEVICE_MISMATCH:
+        case AudioFaultCode::CAP_DEVICE_MISMATCH:
+            return ERR_DEVICE_MISMATCH;
+        case AudioFaultCode::PLAY_DEVICE_NO_OUTPUT:
+        case AudioFaultCode::CAP_DEVICE_NO_INPUT:
+            return ERR_DEVICE_UNAVAILABLE;
+        case AudioFaultCode::CAP_START_PRIVACY_AUTH_FAIL:
+            return ERR_PRIVACY_AUTH_FAILED;
+        case AudioFaultCode::CAP_STATE_SESSION_UNAVAILABLE:
+            return ERR_SESSION_UNAVAILABLE;
+        default:
+            return ERROR;
+    }
+}
+
+inline ErrCode ResolveReportedAudioError(uint32_t faultCode, ErrCode fallbackError)
+{
+    if (fallbackError < SUCCESS && HasMappedPublicAudioError(faultCode)) {
+        return GetMappedPublicAudioError(faultCode);
+    }
+    return fallbackError;
+}
+
+inline ErrCode ResolveReturnedAudioError(uint32_t faultCode, ErrCode fallbackError)
+{
+    if (HasMappedPublicAudioError(faultCode)) {
+        return GetMappedPublicAudioError(faultCode);
+    }
+    return fallbackError;
 }
 
 inline std::string GetFaultDescription(uint32_t faultCode)

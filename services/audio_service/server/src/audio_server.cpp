@@ -604,7 +604,7 @@ int32_t AudioServer::RegisterDataTransferCallback(const sptr<IRemoteObject> &obj
             "No system permission"),
         "No system permission");
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "AudioServer:set listener object is nullptr");
 
@@ -613,14 +613,14 @@ int32_t AudioServer::RegisterDataTransferCallback(const sptr<IRemoteObject> &obj
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "AudioServer: listener obj cast failed");
 
     std::shared_ptr<DataTransferStateChangeCallbackInner> callback =
     std::make_shared<AudioManagerListenerCallback>(listener);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "Failed to create callback object"),
         "AudioPolicyServer: failed to  create cb obj");
 
@@ -2318,7 +2318,7 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
     std::shared_ptr<PipeInfoGuard> &pipeInfoGuard)
 {
     CHECK_AND_RETURN_RET_LOG(pipeInfoGuard != nullptr,
-        ReturnServerDefaultFault<sptr<IRemoteObject>>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_INVALID_PARAM,
+        ReturnServerDefaultFault<sptr<IRemoteObject>>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, nullptr, "PipeInfoGuard is nullptr"),
         "PipeInfoGuard is nullptr");
     AudioXCollie audioXCollie(
@@ -2338,8 +2338,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
             }
             HILOG_COMM_ERROR("[CreateAudioStream]GetIpcStream failed.");
             return ReturnServerDefaultFault<sptr<IRemoteObject>>(
-                SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_IPC_STREAM_NULL,
-                    AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL),
+                SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL,
+                    AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL),
                 ret == SUCCESS ? ERR_OPERATION_FAILED : ret, __FUNCTION__, nullptr, "GetIpcStream failed");
         }
         AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
@@ -2356,8 +2356,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
         }
         HILOG_COMM_ERROR("[CreateAudioStream]GetAudioProcess failed.");
         return ReturnServerDefaultFault<sptr<IRemoteObject>>(
-            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_INSTANCE_NULL,
-                AudioFaultCode::CAP_CREATE_INSTANCE_NULL),
+            SelectServerFaultCode(config.audioMode, AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL,
+                AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL),
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "GetAudioProcess failed");
     }
     AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
@@ -2675,20 +2675,20 @@ int32_t AudioServer::SetParameterCallback(const sptr<IRemoteObject>& object)
         "refused for %{public}d", callingUid);
     std::lock_guard<std::mutex> lock(audioParamCbMtx_);
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "AudioServer:set listener object is nullptr");
 
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "AudioServer: listener obj cast failed");
 
     std::shared_ptr<AudioParameterCallback> callback = std::make_shared<AudioManagerListenerCallback>(listener);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "Failed to create callback object"),
         "AudioPolicyServer: failed to  create cb obj");
 
@@ -2707,21 +2707,21 @@ int32_t AudioServer::SetWakeupSourceCallback(const sptr<IRemoteObject>& object)
         "SetWakeupSourceCallback refused for %{public}d", callingUid);
 
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "SetWakeupCloseCallback set listener object is nullptr");
 
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
 
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "SetWakeupCloseCallback listener obj cast failed");
 
     std::shared_ptr<AudioManagerListenerCallback> wakeupCallback
         = std::make_shared<AudioManagerListenerCallback>(listener);
     CHECK_AND_RETURN_RET_LOG(wakeupCallback != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "Failed to create callback object"),
         "SetWakeupCloseCallback failed to create cb obj");
 
@@ -3707,7 +3707,7 @@ void AudioServer::RegisterSinkLatencyFetcher(uint32_t renderId)
         std::shared_ptr<IAudioRenderSink> audioRendererSink =
             HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
         CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr,
-            ReturnServerFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
+            ReturnServerFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_INVALID_OPERATION, __FUNCTION__,
                 "audioRendererSink is null"),
             "audioRendererSink is null, renderId %{public}u", renderId);
         int32_t ret = audioRendererSink->GetLatency(latency);
@@ -3983,19 +3983,19 @@ int32_t AudioServer::RegistAdapterManagerCallback(const sptr<IRemoteObject>& obj
 
     std::lock_guard<std::mutex> lock(audioAdapterCbMutex_);
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "listener object is nullptr");
     sptr<IStandardAudioServerManagerListener> listener = iface_cast<IStandardAudioServerManagerListener>(object);
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "AudioServer: listener obj cast failed");
 
     std::shared_ptr<AudioParameterCallback> callback =
         std::make_shared<AudioManagerListenerCallback>(listener);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
-        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnServerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Failed to create callback object"),
         "AudioPolicyServer: failed to  create cb obj");
 

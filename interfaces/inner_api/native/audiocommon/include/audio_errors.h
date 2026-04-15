@@ -212,6 +212,42 @@ const int32_t ERR_NO_MEMORY = BASE_AUDIO_ERR_OFFSET - 48;
 /** object init failed */
 const int32_t ERR_INIT_FAILED = BASE_AUDIO_ERR_OFFSET - 49;
 
+/** operation timed out */
+const int32_t ERR_TIMEOUT = BASE_AUDIO_ERR_OFFSET - 50;
+
+/** dependent service unavailable */
+const int32_t ERR_SERVICE_UNAVAILABLE = BASE_AUDIO_ERR_OFFSET - 51;
+
+/** returned result invalid */
+const int32_t ERR_RESULT_INVALID = BASE_AUDIO_ERR_OFFSET - 52;
+
+/** callback register failed */
+const int32_t ERR_CALLBACK_REGISTER_FAILED = BASE_AUDIO_ERR_OFFSET - 53;
+
+/** callback unregister failed */
+const int32_t ERR_CALLBACK_UNREGISTER_FAILED = BASE_AUDIO_ERR_OFFSET - 54;
+
+/** callback already registered */
+const int32_t ERR_CALLBACK_ALREADY_REGISTERED = BASE_AUDIO_ERR_OFFSET - 55;
+
+/** callback not found */
+const int32_t ERR_CALLBACK_NOT_FOUND = BASE_AUDIO_ERR_OFFSET - 56;
+
+/** device not found */
+const int32_t ERR_DEVICE_NOT_FOUND = BASE_AUDIO_ERR_OFFSET - 57;
+
+/** device mismatch */
+const int32_t ERR_DEVICE_MISMATCH = BASE_AUDIO_ERR_OFFSET - 58;
+
+/** device unavailable */
+const int32_t ERR_DEVICE_UNAVAILABLE = BASE_AUDIO_ERR_OFFSET - 59;
+
+/** privacy authorization failed */
+const int32_t ERR_PRIVACY_AUTH_FAILED = BASE_AUDIO_ERR_OFFSET - 60;
+
+/** session unavailable */
+const int32_t ERR_SESSION_UNAVAILABLE = BASE_AUDIO_ERR_OFFSET - 61;
+
 /** Ipc related error */
 const int32_t ERR_IPC = BASE_AUDIO_ERR_OFFSET - 100;
 
@@ -227,6 +263,18 @@ const std::unordered_map<int32_t, std::string> ErrCode2ErrMessage = {
     {ERR_ILLEGAL_STATE, "illegal state"},
     {ERR_INVALID_PARAM, "invalid parameter"},
     {ERR_PERMISSION_DENIED, "permission denied"},
+    {ERR_TIMEOUT, "operation timed out"},
+    {ERR_SERVICE_UNAVAILABLE, "service unavailable"},
+    {ERR_RESULT_INVALID, "invalid result"},
+    {ERR_CALLBACK_REGISTER_FAILED, "callback register failed"},
+    {ERR_CALLBACK_UNREGISTER_FAILED, "callback unregister failed"},
+    {ERR_CALLBACK_ALREADY_REGISTERED, "callback already registered"},
+    {ERR_CALLBACK_NOT_FOUND, "callback not found"},
+    {ERR_DEVICE_NOT_FOUND, "device not found"},
+    {ERR_DEVICE_MISMATCH, "device mismatch"},
+    {ERR_DEVICE_UNAVAILABLE, "device unavailable"},
+    {ERR_PRIVACY_AUTH_FAILED, "privacy authorization failed"},
+    {ERR_SESSION_UNAVAILABLE, "session unavailable"},
 };
 
 inline std::string ErrMessage(int32_t ec)

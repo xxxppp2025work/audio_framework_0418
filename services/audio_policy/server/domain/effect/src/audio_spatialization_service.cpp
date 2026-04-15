@@ -147,7 +147,7 @@ const sptr<IStandardAudioService> AudioSpatializationService::GetAudioServerProx
         g_adProxy = iface_cast<IStandardAudioService>(object);
         if (g_adProxy == nullptr) {
             return ReturnSpatializationFaultDefault<sptr<IStandardAudioService>>(
-                AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
+                AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__, nullptr,
                 "init g_adProxy is NULL");
         }
     }
@@ -527,14 +527,14 @@ int32_t AudioSpatializationService::RegisterSpatializationStateEventListener(con
     sptr<IStandardSpatializationStateChangeListener> listener =
         iface_cast<IStandardSpatializationStateChangeListener>(object);
     if (listener == nullptr) {
-        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "spatialization state obj cast failed");
     }
 
     std::shared_ptr<AudioSpatializationStateChangeCallback> callback =
         std::make_shared<AudioSpatializationStateChangeListenerCallback>(listener);
     if (callback == nullptr) {
-        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnSpatializationFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "failed to create spatialization state cb obj");
     }
 

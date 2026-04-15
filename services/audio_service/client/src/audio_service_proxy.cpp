@@ -50,7 +50,7 @@ const sptr<IStandardAudioService> AudioServiceProxy::GetAudioSystemManagerProxy(
         AudioXCollie xcollieGetSystemAbility("GetSystemAbility", XCOLLIE_TIME_OUT_SECONDS);
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
         CHECK_AND_RETURN_RET_LOG(object != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
-            AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_IPC, __FUNCTION__, nullptr,
+            AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_IPC, __FUNCTION__, nullptr,
             "get audio service remote object failed"), "get audio service remote object failed");
         g_asProxy = iface_cast<IStandardAudioService>(object);
         CHECK_AND_RETURN_RET_LOG(g_asProxy != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(

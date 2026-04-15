@@ -36,6 +36,7 @@ namespace {
 inline void ReportFastStreamFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     AudioMode mode, const std::string &extraInfo = "")
 {
+    errCode = ResolveReportedAudioError(faultCode, errCode);
     AUDIO_ERR_LOG("%{public}s, %{public}s", GetFaultDescription(faultCode).c_str(), extraInfo.c_str());
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_CREATE_ERROR_STATS,
@@ -51,8 +52,9 @@ inline void ReportFastStreamFault(uint32_t faultCode, int32_t errCode, const std
 inline int32_t ReturnFastStreamFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     AudioMode mode, const std::string &extraInfo = "")
 {
-    ReportFastStreamFault(faultCode, errCode, funcName, mode, extraInfo);
-    return static_cast<int32_t>(faultCode);
+    int32_t returnCode = ResolveReturnedAudioError(faultCode, errCode);
+    ReportFastStreamFault(faultCode, returnCode, funcName, mode, extraInfo);
+    return HasMappedPublicAudioError(faultCode) ? returnCode : static_cast<int32_t>(faultCode);
 }
 
 inline bool ReturnFastStreamFaultBool(uint32_t faultCode, int32_t errCode, const std::string &funcName,
@@ -84,44 +86,44 @@ inline uint32_t GetConfigInstanceNullFaultCode(AudioMode mode)
 
 inline uint32_t GetQueryInstanceNullFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_STREAM_NULL :
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL :
         AudioFaultCode::CAP_QUERY_INSTANCE_NULL;
 }
 
 inline uint32_t GetQueryStreamIdFailFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_STREAM_ID_FAIL :
-        AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL :
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL;
 }
 
 inline uint32_t GetQueryBufferSizeFailFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL :
-        AudioFaultCode::CAP_QUERY_BUFFER_SIZE_FAIL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL :
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL;
 }
 
 inline uint32_t GetQueryClockInvalidFaultCode(AudioMode mode)
 {
     return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_CLOCK_ID_INVALID :
-        AudioFaultCode::CAP_QUERY_CLOCK_ID_INVALID;
+        AudioFaultCode::CAP_QUERY_INVALID_PARAM;
 }
 
 inline uint32_t GetQueryAudioTimeFailFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL :
-        AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL :
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL;
 }
 
 inline uint32_t GetQueryTimestampInfoFailFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL :
-        AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL :
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL;
 }
 
 inline uint32_t GetQueryLatencyFailFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_LATENCY_FAIL :
-        AudioFaultCode::CAP_QUERY_LATENCY_FAIL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL :
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL;
 }
 
 inline uint32_t GetCreateInvalidParamFaultCode(AudioMode mode)
@@ -138,8 +140,8 @@ inline uint32_t GetCreateStreamFailFaultCode(AudioMode mode)
 
 inline uint32_t GetCreateServerProxyNullFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_CREATE_SERVER_PROXY_NULL :
-        AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL :
+        AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
 }
 
 inline uint32_t GetStartStateIllegalFaultCode(AudioMode mode)
@@ -150,8 +152,8 @@ inline uint32_t GetStartStateIllegalFaultCode(AudioMode mode)
 
 inline uint32_t GetStartInstanceNullFaultCode(AudioMode mode)
 {
-    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_START_INSTANCE_NULL :
-        AudioFaultCode::CAP_START_INSTANCE_NULL;
+    return mode == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_START_DEPENDENCY_NULL :
+        AudioFaultCode::CAP_START_DEPENDENCY_NULL;
 }
 
 inline uint32_t GetStartStreamFailFaultCode(AudioMode mode)
@@ -619,13 +621,13 @@ int32_t FastAudioStream::SetVolume(float volume)
             __FUNCTION__, eMode_, "SetVolume is only supported for playback");
     }
     if (processClient_ == nullptr) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, eMode_, "processClient_ is null");
     }
     int32_t ret = SUCCESS;
     ret = processClient_->SetVolume(volume);
     if (ret != SUCCESS) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, eMode_, "SetVolume failed");
     }
     return SUCCESS;
@@ -662,12 +664,12 @@ int32_t FastAudioStream::SetMute(bool mute, StateChangeCmdType cmdType)
             __FUNCTION__, eMode_, "SetMute is only supported for playback");
     }
     if (processClient_ == nullptr) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, eMode_, "processClient_ is null");
     }
     int32_t ret = processClient_->SetMute(mute);
     if (ret != SUCCESS) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, eMode_, "SetMute failed");
     }
     return SUCCESS;
@@ -728,12 +730,12 @@ int32_t FastAudioStream::SetDuckVolume(float volume)
             __FUNCTION__, eMode_, "SetDuckVolume is only supported for playback");
     }
     if (processClient_ == nullptr) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, eMode_, "processClient_ is null");
     }
     int32_t ret = processClient_->SetDuckVolume(volume);
     if (ret != SUCCESS) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret,
             __FUNCTION__, eMode_, "SetDuckVolume failed");
     }
     return SUCCESS;
@@ -825,7 +827,7 @@ int32_t FastAudioStream::SetRendererWriteCallback(const std::shared_ptr<AudioRen
             __FUNCTION__, eMode_, "callback is null");
     }
     if (processClient_ == nullptr) {
-        return ReturnFastStreamFault(AudioFaultCode::CTRL_RENDERER_CALLBACK_STREAM_NULL, ERR_OPERATION_FAILED,
+        return ReturnFastStreamFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, eMode_, "processClient_ is null");
     }
     spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>(callback, *this);
@@ -911,8 +913,8 @@ int32_t FastAudioStream::GetBufferDesc(BufferDesc &bufDesc)
 {
     AUDIO_DEBUG_LOG("%{public}s in.", logTag_.c_str());
     if (!processClient_) {
-        return ReturnFastStreamFault(eMode_ == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_SEND_STREAM_NULL :
-            AudioFaultCode::CAP_SEND_STREAM_NULL, ERR_OPERATION_FAILED, __FUNCTION__, eMode_,
+        return ReturnFastStreamFault(eMode_ == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL :
+            AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, eMode_,
             "processClient_ is null");
     }
     int32_t ret = processClient_->GetBufferDesc(bufDesc);
@@ -935,8 +937,8 @@ int32_t FastAudioStream::Enqueue(const BufferDesc &bufDesc)
 {
     AUDIO_INFO_LOG("%{public}s: in.", logTag_.c_str());
     if (!processClient_) {
-        return ReturnFastStreamFault(eMode_ == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_SEND_STREAM_NULL :
-            AudioFaultCode::CAP_SEND_STREAM_NULL, ERR_OPERATION_FAILED, __FUNCTION__, eMode_,
+        return ReturnFastStreamFault(eMode_ == AUDIO_MODE_PLAYBACK ? AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL :
+            AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, eMode_,
             "processClient_ is null");
     }
     int32_t ret = processClient_->Enqueue(bufDesc);
@@ -1642,7 +1644,7 @@ int32_t FastAudioStream::SetDefaultOutputDevice(const DeviceType defaultOutputDe
             __FUNCTION__, eMode_, "SetDefaultOutputDevice is only supported for playback");
     }
     if (processClient_ == nullptr) {
-        return ReturnFastStreamFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_OPERATION_FAILED,
+        return ReturnFastStreamFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, eMode_, "processClient_ is null");
     }
     int32_t ret = processClient_->SetDefaultOutputDevice(defaultOutputDevice, skipForce);

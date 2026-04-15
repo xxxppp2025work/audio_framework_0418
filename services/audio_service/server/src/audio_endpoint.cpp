@@ -123,7 +123,7 @@ std::shared_ptr<AudioEndpoint> AudioEndpoint::CreateEndpoint(const bool isVoipSt
     EndpointType type = isVoipStream ? TYPE_VOIP_MMAP : TYPE_MMAP;
     int32_t id = isVoipStream ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
     uint32_t createFaultCode = endpointConfig.audioMode == AUDIO_MODE_PLAYBACK ?
-        AudioFaultCode::PLAY_CREATE_INSTANCE_NULL : AudioFaultCode::CAP_CREATE_INSTANCE_NULL;
+        AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL : AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
     std::shared_ptr<AudioEndpoint> audioEndpoint =
         std::make_shared<AudioEndpointInner>(type, id, endpointConfig.audioMode);
     CHECK_AND_RETURN_RET_LOG(audioEndpoint != nullptr,
@@ -536,7 +536,7 @@ bool AudioEndpointInner::ConfigInputPoint(const AudioDeviceDescriptor &deviceInf
     if (source == nullptr) {
         AUDIO_ERR_LOG("ConfigInputPoint GetInstance failed.");
         HdiAdapterManager::GetInstance().ReleaseId(fastCaptureId_);
-        return ReturnEndpointFaultBool(AudioFaultCode::CAP_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnEndpointFaultBool(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "GetFastSource returned nullptr");
     }
     if (source->IsInited()) {
@@ -661,7 +661,7 @@ bool AudioEndpointInner::ConfigOutputPoint(const AudioEndpointConfig &endpointCo
 {
     std::shared_ptr<IAudioRenderSink> sink = GetFastSink(deviceInfo_, endpointType_);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr,
-        ReturnEndpointFaultBool(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReturnEndpointFaultBool(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "GetFastSink returned nullptr"),
         "sink is null, get fast sink fail");
 
@@ -802,16 +802,16 @@ int32_t AudioEndpointInner::GetAdapterBufferInfo(const AudioDeviceDescriptor &de
     if (deviceInfo.deviceRole_ == INPUT_DEVICE) {
         std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
         CHECK_AND_RETURN_RET_LOG(source != nullptr,
-            ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_CREATE_INSTANCE_NULL,
-                AudioFaultCode::CAP_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "fast source is null"),
+            ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL,
+                AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "fast source is null"),
             "fast source is null.");
         ret = source->GetMmapBufferInfo(dstBufferFd_, dstTotalSizeInframe_, dstSpanSizeInframe_,
         dstByteSizePerFrame_, syncInfoSize_);
     } else {
         std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
         CHECK_AND_RETURN_RET_LOG(sink != nullptr,
-            ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_CREATE_INSTANCE_NULL,
-                AudioFaultCode::CAP_CREATE_INSTANCE_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "fast sink is null"),
+            ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL,
+                AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "fast sink is null"),
             "fast sink is null.");
         ret = sink->GetMmapBufferInfo(dstBufferFd_, dstTotalSizeInframe_, dstSpanSizeInframe_,
         dstByteSizePerFrame_, syncInfoSize_);
@@ -1036,7 +1036,7 @@ bool AudioEndpointInner::StartDevice(EndpointStatus preferredState, int64_t dela
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
     if (deviceInfo_.deviceRole_ == INPUT_DEVICE && source == nullptr) {
         HandleStartDeviceFailed();
-        return ReturnEndpointFaultBool(AudioFaultCode::CAP_START_INPUT_NULL, ERROR, __FUNCTION__,
+        return ReturnEndpointFaultBool(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Capture source is nullptr");
     }
     if (deviceInfo_.deviceRole_ == INPUT_DEVICE && source->Start() != SUCCESS) {
@@ -1046,7 +1046,7 @@ bool AudioEndpointInner::StartDevice(EndpointStatus preferredState, int64_t dela
     }
     if (deviceInfo_.deviceRole_ == OUTPUT_DEVICE && sink == nullptr) {
         HandleStartDeviceFailed();
-        return ReturnEndpointFaultBool(AudioFaultCode::PLAY_START_OUTPUT_NULL, ERROR, __FUNCTION__,
+        return ReturnEndpointFaultBool(AudioFaultCode::PLAY_START_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Render sink is nullptr");
     }
     if (deviceInfo_.deviceRole_ == OUTPUT_DEVICE && sink->Start() != SUCCESS) {
@@ -1257,8 +1257,8 @@ void AudioEndpointInner::AddProcessStreamToList(IAudioProcessStream *processStre
 int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking)
 {
     CHECK_AND_RETURN_RET_LOG(processStream != nullptr,
-        ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_START_INSTANCE_NULL,
-            AudioFaultCode::CAP_START_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_START_DEPENDENCY_NULL,
+            AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "IAudioProcessStream is null"),
         "IAudioProcessStream is null");
     std::shared_ptr<OHAudioBufferBase> processBuffer = processStream->GetStreamBuffer();
@@ -2184,7 +2184,7 @@ int32_t AudioEndpointInner::CreateAndCfgLimiter(const size_t bufLength, const Au
     limiter_ = std::make_shared<AudioLimiter>(fastCaptureId_);
     CHECK_AND_RETURN_RET_LOG(limiter_ != nullptr,
         ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_SEND_BUFFER_ALLOC_FAIL,
-            AudioFaultCode::CAP_SEND_BUFFER_ALLOC_FAIL, ERROR, __FUNCTION__, "limiter make fail"),
+            AudioFaultCode::CAP_SEND_EXECUTE_FAIL, ERROR, __FUNCTION__, "limiter make fail"),
         "limiter make fail.");
     
     // config limiter
@@ -2248,13 +2248,13 @@ int32_t AudioEndpointInner::ReadFromEndpoint(uint64_t curReadPos)
     Trace trace("AudioEndpoint::ReadDstBuffer=<" + std::to_string(curReadPos));
     AUDIO_DEBUG_LOG("ReadFromEndpoint enter, dstAudioBuffer curReadPos %{public}" PRIu64".", curReadPos);
     CHECK_AND_RETURN_RET_LOG(dstAudioBuffer_ != nullptr,
-        ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_SEND_STREAM_NULL,
-            AudioFaultCode::CAP_SEND_BUFFER_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "dst audio buffer is null"),
+        ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL,
+            AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERR_INVALID_HANDLE, __FUNCTION__, "dst audio buffer is null"),
         "dst audio buffer is null.");
     SpanInfo *curReadSpan = dstAudioBuffer_->GetSpanInfo(curReadPos);
     CHECK_AND_RETURN_RET_LOG(curReadSpan != nullptr,
         ReturnEndpointFault(audioMode_, AudioFaultCode::PLAY_SEND_BUFFER_INVALID,
-            AudioFaultCode::CAP_SEND_READ_FAIL, ERR_INVALID_HANDLE, __FUNCTION__,
+            AudioFaultCode::CAP_SEND_EXECUTE_FAIL, ERR_INVALID_HANDLE, __FUNCTION__,
             "get source read span info of source adapter fail"),
         "get source read span info of source adapter fail.");
     curReadSpan->readStartTime = ClockTime::GetCurNano();
@@ -2584,11 +2584,11 @@ int32_t AudioEndpointInner::WriteDupBufferInnerForCallbackModeInner(const Buffer
 
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_.find(innerCapId) !=
         innerCapIdToDupStreamCallbackMap_.end(),
-        ReturnEndpointFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__,
+        ReturnEndpointFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "innerCapIdToDupStreamCallbackMap_ does not contain innerCapId"),
         "innerCapIdToDupStreamCallbackMap_ is no find innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId] != nullptr,
-        ReturnEndpointFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__,
+        ReturnEndpointFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "innerCapIdToDupStreamCallbackMap_ entry is null"),
         "innerCapIdToDupStreamCallbackMap_ is null, innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() != nullptr,

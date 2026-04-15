@@ -49,7 +49,7 @@ bool AudioSpatializationManager::IsSpatializationEnabled()
 bool AudioSpatializationManager::IsSpatializationEnabled(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsSpatializationEnabled(selectedAudioDevice->macAddress_);
 }
@@ -92,7 +92,7 @@ int32_t AudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(
 bool AudioSpatializationManager::IsAdaptiveSpatialRenderingEnabled(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(selectedAudioDevice->macAddress_);
 }
@@ -105,7 +105,7 @@ bool AudioSpatializationManager::IsHeadTrackingEnabled()
 bool AudioSpatializationManager::IsHeadTrackingEnabled(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsHeadTrackingEnabled(selectedAudioDevice->macAddress_);
 }
@@ -233,7 +233,7 @@ bool AudioSpatializationManager::IsSpatializationSupported()
 bool AudioSpatializationManager::IsSpatializationSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsSpatializationSupportedForDevice(selectedAudioDevice->macAddress_);
 }
@@ -246,7 +246,7 @@ bool AudioSpatializationManager::IsHeadTrackingSupported()
 bool AudioSpatializationManager::IsHeadTrackingSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsHeadTrackingSupportedForDevice(selectedAudioDevice->macAddress_);
 }

@@ -959,7 +959,7 @@ int32_t AudioPolicyUtils::SetQueryBundleNameListCallback(const sptr<IRemoteObjec
     }
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
     if (queryBundleNameListCallback_ == nullptr) {
-        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED,
+        return ReturnPolicyUtilsFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_CALLBACK_NOT_REGISTERED,
             __FUNCTION__, "queryBundleNameListCallback_ is nullptr");
     }
     return SUCCESS;
@@ -972,7 +972,7 @@ bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, DeviceT
     CHECK_AND_RETURN_RET(it != SUPPORTED_LIST.end(), false);
     std::string listType = it->second;
     if (queryBundleNameListCallback_ == nullptr) {
-        return ReturnPolicyUtilsFaultDefault<bool>(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnPolicyUtilsFaultDefault<bool>(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             false, "queryBundleNameListCallback_ is nullptr");
     }
     queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, listType, isBundleNameExist);

@@ -57,7 +57,7 @@ int32_t HWDecodingStreamManager::CreateRender(AudioProcessConfig processConfig,
 
     auto rendererStream = std::make_shared<HWDecodingRendererStream>(processConfig);
     if (rendererStream == nullptr) {
-        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnHwDecodingFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "Failed to init HW decoding stream");
     }
 

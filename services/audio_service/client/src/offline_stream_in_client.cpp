@@ -44,7 +44,7 @@ static const sptr<IStandardAudioService> GetAudioServerProxy()
 
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ReportClientFaultAndReturnDefault<sptr<IStandardAudioService>>(
-        AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__, nullptr,
+        AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, nullptr,
         "[Policy Service] audio service remote object is NULL"),
         "[Policy Service] audio service remote object is NULL.");
 
@@ -70,7 +70,7 @@ shared_ptr<OfflineStreamInClient> OfflineStreamInClient::Create()
         AudioFaultCode::CTRL_CREATE_EXECUTE_FAIL, errCode, __FUNCTION__, nullptr, "Create offline stream failed"));
     CHECK_AND_RETURN_RET(ipcProxy != nullptr,
         ReportClientFaultAndReturnDefault<std::shared_ptr<OfflineStreamInClient>>(
-            AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__, nullptr,
+            AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, nullptr,
             "Create failed with null ipcProxy"));
     sptr<IIpcOfflineStream> iOfflineStreamProxy = iface_cast<IIpcOfflineStream>(ipcProxy);
     CHECK_AND_RETURN_RET(iOfflineStreamProxy != nullptr,
@@ -97,7 +97,7 @@ OfflineStreamInClient::OfflineStreamInClient(const sptr<IIpcOfflineStream> &ipcP
 #ifdef FEATURE_OFFLINE_EFFECT
 int32_t OfflineStreamInClient::CreateOfflineEffectChain(const std::string &effectName)
 {
-    CHECK_AND_RETURN_RET(streamProxy_ != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(streamProxy_ != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
         ERR_OPERATION_FAILED, __FUNCTION__, "Create failed with null ipcProxy."));
     return streamProxy_->CreateOfflineEffectChain(effectName);
 }
@@ -120,7 +120,7 @@ int32_t OfflineStreamInClient::SetParamOfflineEffectChain(const std::vector<uint
 int32_t OfflineStreamInClient::PrepareOfflineEffectChain(std::shared_ptr<AudioSharedMemory> &clientInBuffer,
     std::shared_ptr<AudioSharedMemory> &clientOutBuffer)
 {
-    CHECK_AND_RETURN_RET(streamProxy_ != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(streamProxy_ != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
         ERR_OPERATION_FAILED, __FUNCTION__, "Prepare failed with null ipcProxy."));
     return streamProxy_->PrepareOfflineEffectChain(clientInBuffer, clientOutBuffer);
 }

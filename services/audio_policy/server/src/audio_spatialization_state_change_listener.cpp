@@ -50,7 +50,7 @@ int32_t AudioSpatializationStateChangeListener::OnSpatializationStateChange(
     std::shared_ptr<AudioSpatializationStateChangeCallback> cb = callback_.lock();
     if (cb == nullptr) {
         AUDIO_ERR_LOG("callback_ is nullptr");
-        return ReturnSpatializationStateListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, AUDIO_ERR,
+        return ReturnSpatializationStateListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, AUDIO_ERR,
             __FUNCTION__, "callback_ is nullptr");
     }
 

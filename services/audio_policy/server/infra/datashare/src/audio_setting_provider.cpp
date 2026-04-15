@@ -138,7 +138,7 @@ ErrCode AudioSettingProvider::GetFloatValue(const std::string &key, float &value
         return ret;
     }
     CHECK_AND_RETURN_RET_LOG(StringConverterFloat(valueStr, value),
-        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_PARAM, __FUNCTION__,
             "StringConverterFloat failed"),
         "GetFloatValue error! invalid valueStr = %{public}s", valueStr.c_str());
     return ERR_OK;
@@ -398,7 +398,7 @@ ErrCode AudioSettingProvider::GetStringValue(const std::string &key,
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         IPCSkeleton::SetCallingIdentity(callingIdentity);
         resultSet->Close();
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_VALUE,
             __FUNCTION__, "resultSet->GetString failed");
     } else {
         AUDIO_INFO_LOG("Read audio_info_database with key: %{public}s value: %{public}s in uri=%{public}s ",
@@ -581,7 +581,7 @@ void AudioSettingProvider::TrimLeft(std::string &str)
 int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &result)
 {
     if (str.empty()) {
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "input string is empty");
     }
     int32_t oldValue = result;
@@ -589,7 +589,7 @@ int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &res
     std::string s = str;
     TrimLeft(s);
     if (s.empty()) {
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "input string becomes empty after trim");
     }
 
@@ -600,7 +600,7 @@ int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &res
         return SUCCESS;
     } else {
         result = oldValue;
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "from_chars failed to parse int32");
     }
 }
@@ -608,7 +608,7 @@ int32_t AudioSettingProvider::StringToInt32(const std::string &str, int32_t &res
 int64_t AudioSettingProvider::StringToInt64(const std::string &str, int64_t &result)
 {
     if (str.empty()) {
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "input string is empty");
     }
     int64_t oldValue = result;
@@ -616,7 +616,7 @@ int64_t AudioSettingProvider::StringToInt64(const std::string &str, int64_t &res
     std::string s = str;
     TrimLeft(s);
     if (s.empty()) {
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "input string becomes empty after trim");
     }
 
@@ -627,7 +627,7 @@ int64_t AudioSettingProvider::StringToInt64(const std::string &str, int64_t &res
         return SUCCESS;
     } else {
         result = oldValue;
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
             "from_chars failed to parse int64");
     }
 }
@@ -689,7 +689,7 @@ ErrCode AudioSettingProvider::GetIntValueInner(std::shared_ptr<DataShare::DataSh
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         resultSet->Close();
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_VALUE,
             __FUNCTION__, "resultSet->GetString failed");
     }
 
@@ -804,7 +804,7 @@ ErrCode AudioSettingProvider::GetBoolValueInner(std::shared_ptr<DataShare::DataS
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("resultSet->GetString return not ok, ret=%{public}d", ret);
         resultSet->Close();
-        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_INVALID_VALUE,
+        return ReturnSettingProviderFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_INVALID_VALUE,
             __FUNCTION__, "resultSet->GetString failed");
     }
 

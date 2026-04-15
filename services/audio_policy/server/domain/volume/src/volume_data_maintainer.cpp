@@ -850,7 +850,7 @@ std::string VolumeDataMaintainer::GetVolumeKey(const std::shared_ptr<AudioDevice
     AudioStreamType streamType, VolumeKeyType keyType)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR,
+        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR,
             __FUNCTION__, "", "GetVolumeKey device is null");
     }
     std::string ret;
@@ -883,7 +883,7 @@ std::string VolumeDataMaintainer::GetZoneKey(int32_t zoneId)
 std::string VolumeDataMaintainer::GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR,
+        return ReturnVolumeDataFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR,
             __FUNCTION__, "", "GetMuteKey device is null");
     }
     if (Util::IsDualToneStreamType(streamType)) {
@@ -1026,7 +1026,7 @@ int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDes
     AudioStreamType streamType, const VolumeScale &volume, int32_t zoneId)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "SaveVolumeToDb device is null");
     }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -1218,7 +1218,7 @@ int32_t VolumeDataMaintainer::SaveMuteToDb(std::shared_ptr<AudioDeviceDescriptor
     AudioStreamType streamType, bool muteStatus, int32_t zoneId)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "device is null");
     }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -1305,7 +1305,7 @@ int32_t VolumeDataMaintainer::LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescri
 {
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "device is null");
     }
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -1371,7 +1371,7 @@ int32_t VolumeDataMaintainer::LoadVolumeDegreeFromDb(std::shared_ptr<AudioDevice
 {
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "device is null");
     }
     int32_t volumeDegree = 0;
@@ -1399,7 +1399,7 @@ int32_t VolumeDataMaintainer::CheckVolumeState(std::shared_ptr<AudioDeviceDescri
     AudioStreamType streamType)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "device is null");
     }
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
@@ -1422,7 +1422,7 @@ int32_t VolumeDataMaintainer::CheckMuteState(std::shared_ptr<AudioDeviceDescript
     AudioStreamType streamType)
 {
     if (device == nullptr) {
-        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "device is null");
     }
     std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
@@ -1518,7 +1518,7 @@ int32_t VolumeDataMaintainer::LoadSystemAppVolumeLevelFromDb(
     if (!jsonStr.empty()) {
         nlohmann::json j = nlohmann::json::parse(jsonStr, nullptr, false);
         if (j.is_discarded() || !j.is_object()) {
-            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
                 "Invalid json string for system app volume level");
         }
         for (auto &[key, value] : j.items()) {
@@ -1576,7 +1576,7 @@ int32_t VolumeDataMaintainer::LoadSystemAppVolumeMuteStatusFromDb(
     if (!jsonStr.empty()) {
         nlohmann::json j = nlohmann::json::parse(jsonStr, nullptr, false);
         if (j.is_discarded() || !j.is_object()) {
-            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERROR, __FUNCTION__,
+            return ReturnVolumeDataFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERROR, __FUNCTION__,
                 "Invalid json string for system app volume mute status");
         }
         for (const auto &[key, value] : j.items()) {

@@ -443,7 +443,7 @@ int32_t AudioDeviceStatus::HandleAccessoryDevice(DeviceType deviceType, const st
         auto rate_begin = defaulyAccessoryInfo.find("rate=");
         auto rate_end = defaulyAccessoryInfo.find_first_of(" ", rate_begin);
         if (rate_end <= rate_begin) {
-            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+            return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_OPERATION_FAILED,
                 __FUNCTION__, "get rate failed");
         }
         defaulyAccessoryInfo.replace(rate_begin + std::strlen("rate="),
@@ -452,7 +452,7 @@ int32_t AudioDeviceStatus::HandleAccessoryDevice(DeviceType deviceType, const st
             auto size_begin = defaulyAccessoryInfo.find("buffer_size=");
             auto size_end = defaulyAccessoryInfo.find_first_of(" ", size_begin);
             if (size_end <= size_begin) {
-                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_OPERATION_FAILED,
                     __FUNCTION__, "get size failed");
             }
             defaulyAccessoryInfo.replace(size_begin + std::strlen("buffer_size="),
@@ -667,7 +667,7 @@ int32_t AudioDeviceStatus::LoadAccessoryModule(std::string deviceInfo)
             auto size_begin = deviceInfo.find("buffer_size=");
             auto size_end = deviceInfo.find_first_of(" ", size_begin);
             if (size_end <= size_begin) {
-                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_VALUE_PARSE_FAIL, ERR_OPERATION_FAILED,
+                return ReturnDeviceStatusFault(AudioFaultCode::CTRL_QUERY_RESULT_INVALID, ERR_OPERATION_FAILED,
                     __FUNCTION__, "get size failed");
             }
             string bufferSize = deviceInfo.substr(size_begin + std::strlen("buffer_size="),
@@ -1850,7 +1850,7 @@ uint32_t AudioDeviceStatus::GetPaIndexByPortName(const std::string &portName)
 {
     AudioIOHandle ioHandle;
     if (!audioIOHandleMap_.GetModuleIdByKey(portName, ioHandle)) {
-        return ReturnDeviceStatusFaultDefault<uint32_t>(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER,
+        return ReturnDeviceStatusFaultDefault<uint32_t>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_NULL_POINTER,
             __FUNCTION__, OPEN_PORT_FAILURE, "can not find port in io map");
     }
     std::shared_ptr<AudioPipeManager> pipeManager = AudioPipeManager::GetPipeManager();
@@ -1906,7 +1906,7 @@ bool AudioDeviceStatus::CheckIsIndexValidAndHandleErr(std::vector<std::shared_pt
     audioPolicyManager_.SuspendAudioDevice(currentActivePort, false);
     AUDIO_ERR_LOG("AudioPort failed, ioHandle: %{public}u, paIndex: %{public}u", ioHandle, paIndex);
     if (streamDescs.begin() == streamDescs.end() || (*streamDescs.begin())->newDeviceDescs_.empty()) {
-        return ReturnDeviceStatusFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_STREAM_NULL, ERR_NULL_POINTER,
+        return ReturnDeviceStatusFaultDefault<bool>(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_NULL_POINTER,
             __FUNCTION__, false, "a2dpAudioPort streamDescs is nullptr");
     }
     shared_ptr<AudioDeviceDescriptor> desc = (*streamDescs.begin())->newDeviceDescs_[0];

@@ -37,7 +37,7 @@ int32_t AudioRoutingClientManager::SetMicStateChangeCallback(
     const std::shared_ptr<AudioManagerMicStateChangeCallback> &callback)
 {
     auto groupManager = AudioVolumeClientManager::GetInstance().GetGroupManager(DEFAULT_VOLUME_GROUP_ID);
-    CHECK_AND_RETURN_RET(groupManager != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(groupManager != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "setMicrophoneMuteCallback falied, groupManager is null"));
     return groupManager->SetMicStateChangeCallback(callback);
 }

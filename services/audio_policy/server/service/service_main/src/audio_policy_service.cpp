@@ -453,7 +453,7 @@ int32_t AudioPolicyService::SetAvailableDeviceChangeCallback(const int32_t clien
     if (callback != nullptr) {
         auto cb = std::make_shared<AudioPolicyManagerListenerCallback>(callback);
         CHECK_AND_RETURN_RET_LOG(cb != nullptr,
-            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, SUCCESS, __FUNCTION__,
                 "AudioPolicyManagerListenerCallback create failed"),
             "AudioPolicyManagerListenerCallback create failed");
         cb->hasBTPermission_ = hasBTPermission;
@@ -474,7 +474,7 @@ int32_t AudioPolicyService::SetQueryClientTypeCallback(const sptr<IRemoteObject>
     if (callback != nullptr) {
         ClientTypeManager::GetInstance()->SetQueryClientTypeCallback(callback);
     } else {
-        return ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Client type callback is null");
     }
 #endif
@@ -517,7 +517,7 @@ int32_t AudioPolicyService::GetCurrentCapturerChangeInfos(vector<shared_ptr<Audi
         std::shared_ptr<AudioStreamDescriptor> streamDesc =
             pipeManager_->GetStreamDescById(audioCapturerChangeInfos[i]->sessionId);
         CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
-            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, status, __FUNCTION__,
+            ReturnPolicyServiceFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, status, __FUNCTION__,
                 "streamDesc is nullptr"),
             "streamDesc is nullptr");
         DeviceType activeDeviceType = audioActiveDevice_.GetCurrentInputDeviceType(streamDesc->GetRealUid());
@@ -1170,7 +1170,7 @@ int32_t AudioPolicyService::SetSleAudioOperationCallback(const sptr<IRemoteObjec
     sptr<IStandardSleAudioOperationCallback> sleAudioOperationCallback =
         iface_cast<IStandardSleAudioOperationCallback>(object);
     CHECK_AND_RETURN_RET_LOG(sleAudioOperationCallback != nullptr,
-        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+        ReturnPolicyServiceFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "sleAudioOperationCallback is nullptr"),
         "sleAudioOperationCallback_ is nullptr");
 

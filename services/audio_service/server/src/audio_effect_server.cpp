@@ -146,7 +146,7 @@ static bool LoadEffect(const Effect &effect, const std::vector<std::shared_ptr<A
     if (currentLibEntry == nullptr) {
         AUDIO_ERR_LOG("<log error> could not find library %{public}s to load effect %{public}s",
                       effect.libraryName.c_str(), effect.name.c_str());
-        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnEffectServerFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "could not find library " + effect.libraryName + " to load effect " + effect.name);
     }
     // check effect

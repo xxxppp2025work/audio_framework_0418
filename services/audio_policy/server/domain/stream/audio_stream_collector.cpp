@@ -171,7 +171,7 @@ int32_t AudioStreamCollector::AddRendererStream(AudioStreamChangeInfo &streamCha
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     if (!rendererChangeInfo) {
         AUDIO_ERR_LOG("AddRendererStream Memory Allocation Failed");
-        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_MEMORY_ALLOC_FAILED,
+        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_MEMORY_ALLOC_FAILED,
             __FUNCTION__, "AddRendererStream Memory Allocation Failed");
     }
     rendererChangeInfo->createrUID = streamChangeInfo.audioRendererChangeInfo.createrUID;
@@ -279,7 +279,7 @@ int32_t AudioStreamCollector::AddCapturerStream(AudioStreamChangeInfo &streamCha
     shared_ptr<AudioCapturerChangeInfo> capturerChangeInfo = make_shared<AudioCapturerChangeInfo>();
     if (!capturerChangeInfo) {
         AUDIO_ERR_LOG("AddCapturerStream Memory Allocation Failed");
-        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_MEMORY_ALLOC_FAILED,
+        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_MEMORY_ALLOC_FAILED,
             __FUNCTION__, "AddCapturerStream Memory Allocation Failed");
     }
     capturerChangeInfo->createrUID = streamChangeInfo.audioCapturerChangeInfo.createrUID;
@@ -360,12 +360,12 @@ int32_t AudioStreamCollector::RegisterTracker(AudioMode &mode, AudioStreamChange
 
     sptr<IStandardClientTracker> listener = iface_cast<IStandardClientTracker>(object);
     if (listener == nullptr) {
-        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "client tracker obj cast failed");
     }
     std::shared_ptr<AudioClientTracker> callback = std::make_shared<ClientTrackerCallbackListener>(listener);
     if (callback == nullptr) {
-        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "failed to create tracker cb obj");
     }
     clientTracker_[clientId] = callback;
@@ -493,7 +493,7 @@ int32_t AudioStreamCollector::UpdateRendererStream(AudioStreamChangeInfo &stream
                 audioRendererChangeInfo.sessionId);
             shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
             if (rendererChangeInfo == nullptr) {
-                return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+                return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
                     ERR_MEMORY_ALLOC_FAILED, __FUNCTION__, "Memory Allocation Failed");
             }
             SetRendererStreamParam(streamChangeInfo, rendererChangeInfo);
@@ -609,7 +609,7 @@ int32_t AudioStreamCollector::UpdateCapturerStream(AudioStreamChangeInfo &stream
 
             shared_ptr<AudioCapturerChangeInfo> capturerChangeInfo = make_shared<AudioCapturerChangeInfo>();
             if (capturerChangeInfo == nullptr) {
-                return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+                return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
                     ERR_MEMORY_ALLOC_FAILED, __FUNCTION__, "CapturerChangeInfo Memory Allocation Failed");
             }
             SetCapturerStreamParam(streamChangeInfo, capturerChangeInfo);
@@ -1569,7 +1569,7 @@ int32_t AudioStreamCollector::SetLowPowerVolume(int32_t streamId, float volume)
     }
     std::shared_ptr<AudioClientTracker> callback = clientTracker_[streamId];
     if (callback == nullptr) {
-        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+        return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "SetLowPowerVolume callback failed");
     }
     callback->SetLowPowerVolumeImpl(volume);
@@ -1587,7 +1587,7 @@ float AudioStreamCollector::GetLowPowerVolume(int32_t streamId)
     float volume;
     std::shared_ptr<AudioClientTracker> callback = clientTracker_[streamId];
     if (callback == nullptr) {
-        return ReturnAudioStreamCollectorFaultDefault<float>(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+        return ReturnAudioStreamCollectorFaultDefault<float>(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
             ERR_INVALID_PARAM, __FUNCTION__, ret, "GetLowPowerVolume callback failed");
     }
     lock.unlock();
@@ -1606,7 +1606,7 @@ int32_t AudioStreamCollector::SetOffloadMode(int32_t streamId, int32_t state, bo
         }
         callback = clientTracker_[streamId];
         if (callback == nullptr) {
-            return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+            return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
                 __FUNCTION__, "callback failed");
         }
     }
@@ -1625,7 +1625,7 @@ int32_t AudioStreamCollector::UnsetOffloadMode(int32_t streamId)
         }
         callback = clientTracker_[streamId];
         if (callback == nullptr) {
-            return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM,
+            return ReturnAudioStreamCollectorFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
                 __FUNCTION__, "callback failed");
         }
     }
@@ -1645,7 +1645,7 @@ float AudioStreamCollector::GetSingleStreamVolume(int32_t streamId)
         }
         callback = clientTracker_[streamId];
         if (callback == nullptr) {
-            return ReturnAudioStreamCollectorFaultDefault<float>(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+            return ReturnAudioStreamCollectorFaultDefault<float>(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
                 ERR_INVALID_PARAM, __FUNCTION__, ret, "GetSingleStreamVolume callback failed");
         }
     }

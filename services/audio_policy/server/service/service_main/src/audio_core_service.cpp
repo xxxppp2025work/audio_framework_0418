@@ -532,7 +532,7 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
     uint32_t &audioFlag, uint32_t &sessionId, std::string &networkId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
-        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "stream desc is nullptr"),
         "stream desc is nullptr");
     if (sessionId == 0) {
@@ -590,7 +590,7 @@ int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
-        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "streamDesc is nullptr"),
         "streamDesc is nullptr");
     if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
@@ -675,7 +675,7 @@ void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStrea
 std::string AudioCoreService::ParsePreferredInputDeviceHistory(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     if (streamDesc == nullptr) {
-        return ReturnCoreServiceFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERROR,
+        return ReturnCoreServiceFaultDefault<std::string>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR,
             __FUNCTION__, "", "streamDesc is nullptr");
     }
     std::string preferredHistoryItem =
@@ -1701,7 +1701,7 @@ int32_t AudioCoreService::RegisterTracker(AudioMode &mode, AudioStreamChangeInfo
             std::shared_ptr<AudioStreamDescriptor> streamDesc =
                 pipeManager_->GetStreamDescById(streamChangeInfo.audioCapturerChangeInfo.sessionId);
             CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
-                ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+                ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                     "streamDesc is nullptr"),
                 "streamDesc is nullptr");
             int32_t uid = GetRealUid(streamDesc);
@@ -2276,7 +2276,7 @@ int32_t AudioCoreService::CaptureConcurrentCheck(uint32_t sessionId)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr,
-        ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "streamDesc is null"),
         "streamDesc is null");
     if (streamDesc->audioMode_ != AUDIO_MODE_RECORD) {
@@ -2470,7 +2470,7 @@ int32_t AudioCoreService::SetQueryBundleNameListCallback(const sptr<IRemoteObjec
 {
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
     CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr,
-        ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED, __FUNCTION__,
+        ReturnCoreServiceFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_CALLBACK_NOT_REGISTERED, __FUNCTION__,
             "Query bundle name list callback is null"),
         "Query bundle name list callback is null");
     return SUCCESS;
@@ -3505,7 +3505,7 @@ int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo session
         pipeInfoPtr = adapterInfo->GetPipeInfoByName(PIPE_PRIMARY_INPUT);
     }
     if (pipeInfoPtr == nullptr) {
-        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "pipeInfoPtr is null");
     }
 
@@ -3812,7 +3812,7 @@ int32_t AudioCoreService::ReloadNormalSource(SessionInfo &sessionInfo,
 {
     std::shared_ptr<AudioPipeInfo> pipeInfo = pipeManager_->GetNormalSourceInfo(isEcFeatureEnable_);
     if (pipeInfo == nullptr) {
-        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Get normal source info failed");
     }
 
@@ -3859,7 +3859,7 @@ int32_t AudioCoreService::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo
     }
     auto streamDesc = pipeInfo->streamDescMap_[targetSessionId];
     if (streamDesc == nullptr) {
-        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnCoreServiceFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "streamDesc is null");
     }
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();

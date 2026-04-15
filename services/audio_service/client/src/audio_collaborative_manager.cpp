@@ -51,7 +51,7 @@ bool AudioCollaborativeManager::IsCollaborativePlaybackSupported()
 bool AudioCollaborativeManager::IsCollaborativePlaybackSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice);
 }
@@ -59,7 +59,7 @@ bool AudioCollaborativeManager::IsCollaborativePlaybackSupportedForDevice(
 bool AudioCollaborativeManager::IsCollaborativePlaybackEnabledForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
-    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(selectedAudioDevice != nullptr, ReturnClientFaultBool(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
         ERR_INVALID_PARAM, __FUNCTION__, "selectedAudioDevice is nullptr"));
     return AudioPolicyManager::GetInstance().IsCollaborativePlaybackEnabledForDevice(selectedAudioDevice);
 }

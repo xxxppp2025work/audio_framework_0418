@@ -88,7 +88,7 @@ int32_t AudioResourceService::CreateAudioWorkgroup(int32_t pid, const sptr<IRemo
         "CreateAudioWorkgroup failed, err pid:%{public}d", pid);
     if (!object) {
         AUDIO_ERR_LOG("[AudioResourceService] object is nullptr");
-        return ReturnResourceFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnResourceFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "object is nullptr");
     }
 

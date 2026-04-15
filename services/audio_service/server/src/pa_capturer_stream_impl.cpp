@@ -182,7 +182,7 @@ int32_t PaCapturerStreamImpl::GetStreamFramesRead(uint64_t &framesRead)
 {
     if (byteSizePerFrame_ == 0) {
         AUDIO_ERR_LOG("Error frame size!");
-        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_BUFFER_SIZE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "byteSizePerFrame_ is 0");
     }
     framesRead = totalBytesRead_ / byteSizePerFrame_;
@@ -205,20 +205,20 @@ int32_t PaCapturerStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
         pa_operation_unref(operation);
     } else {
         AUDIO_ERR_LOG("pa_stream_update_timing_info failed!");
-        ReportServerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReportServerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_update_timing_info failed", "PaCapturerStreamImpl");
     }
 
     const pa_timing_info *info = pa_stream_get_timing_info(paStream_);
     if (info == nullptr) {
         AUDIO_ERR_LOG("pa_stream_get_timing_info failed!");
-        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "pa_stream_get_timing_info failed");
     }
 
     if (pa_stream_get_time(paStream_, &timestamp)) {
         AUDIO_ERR_LOG("GetCurrentTimeStamp failed for AUDIO_SERVICE_CLIENT_RECORD");
-        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "pa_stream_get_time failed");
     }
     int32_t uid = static_cast<int32_t>(getuid());
@@ -250,13 +250,13 @@ int32_t PaCapturerStreamImpl::GetLatency(uint64_t &latency)
             pa_operation_unref(operation);
         } else {
             AUDIO_ERR_LOG("pa_stream_update_timing_info failed!");
-            ReportServerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+            ReportServerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
                 "pa_stream_update_timing_info failed", "PaCapturerStreamImpl");
         }
         if (pa_stream_get_latency(paStream_, &paLatency, &negative) >= 0) {
             if (negative) {
                 latency = 0;
-                return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED,
+                return ReturnPaCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
                     __FUNCTION__, "pa_stream_get_latency returned negative latency");
             }
             break;

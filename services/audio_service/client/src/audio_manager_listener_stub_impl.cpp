@@ -55,7 +55,7 @@ int32_t AudioManagerListenerStubImpl::OnHdiRouteStateChange(const std::string &n
 {
     std::shared_ptr<AudioParameterCallback> cb = callback_.lock();
     CHECK_AND_RETURN_RET_LOG(cb != nullptr, ReportClientFaultAndReturnLegacy(
-        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__,
+        AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, SUCCESS, __FUNCTION__,
         "AudioParameterCallback is null"), "OnHdiRouteStateChange error");
     cb->OnHdiRouteStateChange(networkId, enable);
     return SUCCESS;
@@ -109,7 +109,7 @@ int32_t AudioManagerListenerStubImpl::OnMuteStateChange(int32_t callbackId, int3
     callback = stateChangeCallbackMap_[callbackId].second;
     lock.unlock();
     CHECK_AND_RETURN_RET(callback != nullptr, ReportClientFaultAndReturnLegacy(
-        AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, SUCCESS, __FUNCTION__, "callback is null"));
+        AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, SUCCESS, __FUNCTION__, "callback is null"));
     callback->OnMuteStateChange(uid, sessionId, isMuted);
 
     return SUCCESS;

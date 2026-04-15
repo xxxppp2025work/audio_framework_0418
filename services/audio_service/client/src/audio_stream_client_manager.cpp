@@ -75,7 +75,7 @@ int32_t AudioStreamClientManager::RegisterRendererDataTransferCallback(const Dat
         g_audioListener = new(std::nothrow) AudioManagerListenerStubImpl();
         if (g_audioListener == nullptr) {
             AUDIO_ERR_LOG("g_audioListener is null");
-            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERROR, __FUNCTION__,
+            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "g_audioListener is null");
         }
 
@@ -83,7 +83,7 @@ int32_t AudioStreamClientManager::RegisterRendererDataTransferCallback(const Dat
         if (object == nullptr) {
             AUDIO_ERR_LOG("as object result is null");
             g_audioListener = nullptr;
-            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERROR, __FUNCTION__,
+            return ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "as object result is null");
         }
 
@@ -126,7 +126,7 @@ int32_t AudioStreamClientManager::UnregisterRendererDataTransferCallback(
         ERROR, __FUNCTION__, "Audio service unavailable."));
 
     std::lock_guard<std::mutex> lock(g_audioListenerMutex);
-    CHECK_AND_RETURN_RET(g_audioListener != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL,
+    CHECK_AND_RETURN_RET(g_audioListener != nullptr, ReturnClientFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL,
         ERROR_INVALID_PARAM, __FUNCTION__, "audio listener is null"));
     auto callbackIds = g_audioListener->RemoveDataTransferStateChangeCallback(callback);
 

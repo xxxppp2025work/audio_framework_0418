@@ -83,6 +83,7 @@ inline bool IsVoiceRecognitionMicInEcRequest(const AudioCapturerInfo &capturerIn
 inline void ReportCapturerFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     const std::string &extraInfo = "")
 {
+    errCode = ResolveReportedAudioError(faultCode, errCode);
     AUDIO_ERR_LOG("%{public}s, %{public}s", GetFaultDescription(faultCode).c_str(), extraInfo.c_str());
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_CREATE_ERROR_STATS,
@@ -98,8 +99,9 @@ inline void ReportCapturerFault(uint32_t faultCode, int32_t errCode, const std::
 inline int32_t ReturnCapturerFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     const std::string &extraInfo = "")
 {
-    ReportCapturerFault(faultCode, errCode, funcName, extraInfo);
-    return static_cast<int32_t>(faultCode);
+    int32_t returnCode = ResolveReturnedAudioError(faultCode, errCode);
+    ReportCapturerFault(faultCode, returnCode, funcName, extraInfo);
+    return HasMappedPublicAudioError(faultCode) ? returnCode : static_cast<int32_t>(faultCode);
 }
 
 inline bool ReturnCapturerFaultBool(uint32_t faultCode, int32_t errCode, const std::string &funcName,
@@ -112,8 +114,9 @@ inline bool ReturnCapturerFaultBool(uint32_t faultCode, int32_t errCode, const s
 inline int32_t ReportCapturerFaultAndReturnLegacy(uint32_t faultCode, int32_t legacyCode,
     const std::string &funcName, const std::string &extraInfo = "")
 {
-    ReportCapturerFault(faultCode, legacyCode, funcName, extraInfo);
-    return legacyCode;
+    int32_t returnCode = ResolveReportedAudioError(faultCode, legacyCode);
+    ReportCapturerFault(faultCode, returnCode, funcName, extraInfo);
+    return returnCode;
 }
 
 template<typename T>
@@ -309,21 +312,21 @@ const sptr<IStandardAudioService> CapturerInClientInner::GetAudioServerProxy()
         auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
         if (samgr == nullptr) {
             AUDIO_ERR_LOG("GetAudioServerProxy: get sa manager failed");
-            ReportCapturerFault(AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED,
+            ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
                 "GetAudioServerProxy", "SAMgr is null");
             return nullptr;
         }
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
         if (object == nullptr) {
             AUDIO_ERR_LOG("GetAudioServerProxy: get audio service remote object failed");
-            ReportCapturerFault(AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED,
+            ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
                 "GetAudioServerProxy", "Audio service remote object is null");
             return nullptr;
         }
         g_ServerProxy = iface_cast<IStandardAudioService>(object);
         if (g_ServerProxy == nullptr) {
             AUDIO_ERR_LOG("GetAudioServerProxy: get audio service proxy failed");
-            ReportCapturerFault(AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED,
+            ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
                 "GetAudioServerProxy", "Service proxy cast failed");
             return nullptr;
         }
@@ -545,9 +548,9 @@ int32_t CapturerInClientInner::InitSharedBuffer()
 {
     if (ipcStream_ == nullptr) {
         AUDIO_ERR_LOG("InitSharedBuffer failed, null ipcStream_.");
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             "InitSharedBuffer", "IPC stream is null");
-        return AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL;
+        return AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
     }
     int32_t ret = ipcStream_->ResolveBuffer(clientBuffer_);
     if (ret != SUCCESS || clientBuffer_ == nullptr) {
@@ -613,9 +616,9 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
     if (gasp == nullptr) {
         AUDIO_ERR_LOG("[InitIpcStream]Create failed, can not get service.");
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             "InitIpcStream", "Service proxy is null");
-        return AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL;
+        return AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
     }
     int32_t errorCode = 0;
     ipcProxy_ = nullptr;
@@ -633,16 +636,16 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     }
     if (ipcProxy_ == nullptr) {
         AUDIO_ERR_LOG("InitIpcStream failed with null ipcProxy");
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_IPC_PROXY_NULL, ERR_OPERATION_FAILED,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             "InitIpcStream", "IPC proxy is null");
-        return AudioFaultCode::CAP_CREATE_IPC_PROXY_NULL;
+        return AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
     }
     ipcStream_ = iface_cast<IIpcStream>(ipcProxy_);
     if (ipcStream_ == nullptr) {
         AUDIO_ERR_LOG("InitIpcStream failed when iface_cast");
-        ReportCapturerFault(AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        ReportCapturerFault(AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             "InitIpcStream", "IPC stream cast failed");
-        return AudioFaultCode::CAP_CREATE_IPC_STREAM_NULL;
+        return AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL;
     }
 
     // in plan: old listener_ is destoried here, will server receive dieth notify?
@@ -712,9 +715,9 @@ State CapturerInClientInner::GetState()
 bool CapturerInClientInner::GetAudioTimeInner(
     Timestamp &timestamp, Timestamp::Timestampbase base, int64_t latency)
 {
-    CHECK_AND_RETURN_RET_LOG(paramsIsSet_ == true, ReturnCapturerFaultBool(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL,
+    CHECK_AND_RETURN_RET_LOG(paramsIsSet_ == true, ReturnCapturerFaultBool(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL,
         ERR_OPERATION_FAILED, __FUNCTION__, "Params not set"), "Params is not set");
-    CHECK_AND_RETURN_RET_LOG(state_ != STOPPED, ReturnCapturerFaultBool(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL,
+    CHECK_AND_RETURN_RET_LOG(state_ != STOPPED, ReturnCapturerFaultBool(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL,
         ERR_ILLEGAL_STATE, __FUNCTION__, "Capturer state is STOPPED"), "Invalid status:%{public}d", state_.load());
     uint64_t currentReadPos = totalBytesRead_ / sizePerFrameInByte_;
     timestamp.framePosition = currentReadPos;
@@ -722,7 +725,7 @@ bool CapturerInClientInner::GetAudioTimeInner(
     uint64_t writePos = 0;
     int64_t handleTime = 0;
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "clientBuffer is null"),
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "clientBuffer is null"),
         "invalid buffer status");
     clientBuffer_->GetHandleInfo(writePos, handleTime);
     if (writePos == 0 || handleTime == 0) {
@@ -749,13 +752,13 @@ bool CapturerInClientInner::GetAudioTime(Timestamp &timestamp, Timestamp::Timest
 bool CapturerInClientInner::GetTimeStampInfo(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     CHECK_AND_RETURN_RET_LOG(paramsIsSet_ == true, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "Params not set"),
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "Params not set"),
         "Params is not set");
     CHECK_AND_RETURN_RET_LOG(state_ != STOPPED, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
         "Capturer state is STOPPED"), "Invalid status:%{public}d", state_.load());
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "clientBuffer is null"),
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__, "clientBuffer is null"),
         "invalid buffer status");
 
     if (capturerInfo_.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
@@ -766,7 +769,7 @@ bool CapturerInClientInner::GetTimeStampInfo(Timestamp &timestamp, Timestamp::Ti
     uint64_t writeTimeStamp = 0;
     clientBuffer_->GetTimeStampInfo(writePos, writeTimeStamp);
     CHECK_AND_RETURN_RET_LOG(writeTimeStamp != 0, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
         "writeTimeStamp is zero"), "writeTimeStamp is zero");
     AUDIO_DEBUG_LOG("pos:%{public}" PRIu64 " ts:%{public}" PRIu64, writePos, writeTimeStamp);
 
@@ -829,7 +832,7 @@ int32_t CapturerInClientInner::GetLatency(uint64_t &latency)
 {
     // GetLatency is never called in audio_capturer.cpp
     latency = 150000; // unit is us, 150000 is 150ms
-    return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_NOT_SUPPORTED,
+    return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_NOT_SUPPORTED,
         __FUNCTION__, "GetLatency is not supported for capturer");
 }
 
@@ -1351,7 +1354,7 @@ bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioSt
 
     if (ipcStream_ == nullptr) {
         AUDIO_ERR_LOG("Start failed, ipcStream is not inited!");
-        ReportCapturerFault(AudioFaultCode::CAP_START_IPC_STREAM_NULL, ERR_OPERATION_FAILED,
+        ReportCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             "StartAudioStream", "IPC stream is null");
         return false;
     }
@@ -1407,7 +1410,7 @@ int32_t CapturerInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
 {
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
     if (gasp == nullptr) {
-        return ReturnCapturerFault(AudioFaultCode::CAP_START_SERVER_PROXY_NULL, ERR_OPERATION_FAILED,
+        return ReturnCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "AudioServerProxy is null");
     }
     gasp->RequestUserPrivacyAuthority(sessionId);
@@ -1422,7 +1425,7 @@ int32_t CapturerInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
  
     std::unique_lock<std::mutex> lock(playbackCaptureStartCallbackMutex_);
     if (playbackCaptureStartCallback_ == nullptr) {
-        return ReturnCapturerFault(AudioFaultCode::CAP_START_CALLBACK_NULL, ERR_OPERATION_FAILED,
+        return ReturnCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, "playbackCaptureStartCallback_ is null");
     }
     if (operation != USER_PRIVACY_AUTHORITY) {
@@ -1750,7 +1753,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
         OptResult result = ringCache_->GetReadableSize();
         if (result.ret != OPERATION_SUCCESS) {
             AUDIO_ERR_LOG("GetReadableSize err %{public}d", result.ret);
-            return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_READABLE_SIZE_FAIL,
+            return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_EXECUTE_FAIL,
                 ERROR, __FUNCTION__, "GetReadableSize failed");
         }
         size_t readableSize = std::min(result.size, userSize - readSize);
@@ -1758,7 +1761,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             result = ringCache_->Dequeue({&buffer + (readSize), readableSize});
             if (result.ret != OPERATION_SUCCESS) {
                 AUDIO_ERR_LOG("DequeueCache err %{public}d", result.ret);
-                return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_DEQUEUE_FAIL,
+                return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_EXECUTE_FAIL,
                     ERROR, __FUNCTION__, "DequeueCache failed");
             }
             readSize += readableSize;
@@ -1768,7 +1771,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             result = ringCache_->Dequeue({&buffer + readSize, result.size});
             if (result.ret != OPERATION_SUCCESS) {
                 AUDIO_ERR_LOG("Dequeue failed %{public}d", result.ret);
-                return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_DEQUEUE_FAIL,
+                return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_EXECUTE_FAIL,
                     ERROR, __FUNCTION__, "Dequeue failed");
             }
             readSize += result.size;
@@ -1839,7 +1842,7 @@ int32_t CapturerInClientInner::Read(uint8_t &buffer, size_t userSize, bool isBlo
     if (needSetThreadPriority_) {
         if (ipcStream_ == nullptr) {
             AUDIO_ERR_LOG("ipcStream_ is null");
-            return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_IPC_STREAM_NULL,
+            return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_DEPENDENCY_NULL,
                 ERR_OPERATION_FAILED, __FUNCTION__, "IPC stream is null");
         }
         ipcStream_->RegisterThreadPriority(gettid(),
@@ -1852,7 +1855,7 @@ int32_t CapturerInClientInner::Read(uint8_t &buffer, size_t userSize, bool isBlo
     int32_t res = HandleCapturerRead(readSize, userSize, buffer, isBlockingRead);
     if (res < 0) {
         AUDIO_ERR_LOG("HandleCapturerRead err : %{public}d", res);
-        return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_READ_FAIL,
+        return ReportCapturerFaultAndReturnLegacy(AudioFaultCode::CAP_SEND_EXECUTE_FAIL,
             res, __FUNCTION__, "HandleCapturerRead failed");
     }
     BufferDesc tmpBuffer = {reinterpret_cast<uint8_t *>(&buffer), userSize, userSize};
@@ -2134,7 +2137,7 @@ bool CapturerInClientInner::GetSilentModeAndMixWithOthers()
 bool CapturerInClientInner::RestoreAudioStream(bool needStoreState)
 {
     CHECK_AND_RETURN_RET_LOG(proxyObj_ != nullptr, ReturnCapturerFaultBool(
-        AudioFaultCode::CAP_CREATE_SERVER_PROXY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, "proxyObj_ is null"),
+        AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__, "proxyObj_ is null"),
         "proxyObj_ is null");
     CHECK_AND_RETURN_RET_LOG(state_ != NEW && state_ != INVALID && state_ != RELEASED, true,
         "state_ is %{public}d, no need for restore", state_.load());
@@ -2210,7 +2213,7 @@ DeviceType CapturerInClientInner::GetDefaultOutputDevice()
 int32_t CapturerInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     if (!GetAudioTime(timestamp, base)) {
-        return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_TIMESTAMP_INFO_FAIL, ERR_OPERATION_FAILED,
+        return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED,
             __FUNCTION__, "GetAudioTime failed");
     }
     return SUCCESS;
@@ -2311,7 +2314,7 @@ int32_t CapturerInClientInner::GetLatencyWithFlag(uint64_t &latency, LatencyFlag
 {
     (void)latency;
     (void)flag;
-    return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_NOT_SUPPORTED,
+    return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_NOT_SUPPORTED,
         __FUNCTION__, "GetLatencyWithFlag is not supported for capturer");
 }
 

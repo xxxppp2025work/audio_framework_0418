@@ -255,7 +255,7 @@ const std::shared_ptr<AudioZoneDescriptor> AudioZone::GetDescriptorNoLock()
 {
     std::shared_ptr<AudioZoneDescriptor> descriptor = std::make_shared<AudioZoneDescriptor>();
     if (descriptor == nullptr) {
-        return ReturnAudioZoneFaultDefault<std::shared_ptr<AudioZoneDescriptor>>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL,
+        return ReturnAudioZoneFaultDefault<std::shared_ptr<AudioZoneDescriptor>>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
             ERROR, __FUNCTION__, nullptr, "descriptor is nullptr");
     }
 
@@ -554,7 +554,7 @@ int32_t AudioZone::SetSystemVolumeLevel(DeviceType deviceType, AudioVolumeType v
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         if (clientManager_ == nullptr) {
-            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "clientManager is nullptr");
         }
         if (!volumeProxyDeviceTypes_.count(deviceType)) {
@@ -574,7 +574,7 @@ int32_t AudioZone::GetSystemVolumeLevel(DeviceType deviceType, AudioVolumeType v
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         if (clientManager_ == nullptr) {
-            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "clientManager is nullptr");
         }
         if (!volumeProxyDeviceTypes_.count(deviceType)) {
@@ -593,7 +593,7 @@ int32_t AudioZone::GetSystemVolumeDegree(DeviceType deviceType, AudioVolumeType 
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
         if (clientManager_ == nullptr) {
-            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+            return ReturnAudioZoneFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
                 "clientManager is nullptr");
         }
         if (!volumeProxyDeviceTypes_.count(deviceType)) {

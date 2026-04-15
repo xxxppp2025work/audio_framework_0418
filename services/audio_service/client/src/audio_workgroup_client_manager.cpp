@@ -179,14 +179,14 @@ int32_t WorkgroupPrioRecorderManager::CreateAudioWorkgroup()
     sptr<AudioWorkgroupCallbackImpl> workgroup = new(std::nothrow) AudioWorkgroupCallbackImpl();
     if (workgroup == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient] workgroup is null");
-        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, AUDIO_ERR,
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, AUDIO_ERR,
             __FUNCTION__, "workgroup is null");
     }
 
     auto callback = std::make_shared<AudioWorkgroupChangeCallbackImpl>();
     if (callback == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient]workgroupChangeCallback_ Allocation Failed");
-        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, AUDIO_ERR,
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, AUDIO_ERR,
             __FUNCTION__, "workgroupChangeCallback allocation failed");
     }
     workgroup->AddWorkgroupChangeCallback(callback);
@@ -194,7 +194,7 @@ int32_t WorkgroupPrioRecorderManager::CreateAudioWorkgroup()
     sptr<IRemoteObject> object = workgroup->AsObject();
     if (object == nullptr) {
         AUDIO_ERR_LOG("[WorkgroupInClient] object is null");
-        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, AUDIO_ERR,
+        return ReportClientFaultAndReturnLegacy(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, AUDIO_ERR,
             __FUNCTION__, "object is null");
     }
 

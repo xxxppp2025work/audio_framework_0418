@@ -305,7 +305,7 @@ int32_t AudioStreamManager::GetHardwareOutputSamplingRate(std::shared_ptr<AudioD
 
     if (desc == nullptr) {
         desc = std::make_shared<AudioDeviceDescriptor>();
-        CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_INSTANCE_NULL,
+        CHECK_AND_RETURN_RET(desc != nullptr, ReturnClientFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL,
             ERR_INVALID_PARAM, __FUNCTION__, "GetHardwareOutputSamplingRate fail"));
         desc->deviceType_ = DEVICE_TYPE_SPEAKER;
         desc->deviceRole_ = OUTPUT_DEVICE;

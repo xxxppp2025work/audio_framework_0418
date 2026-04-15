@@ -81,7 +81,7 @@ MicrophoneDescriptor *MicrophoneDescriptor::Unmarshalling(Parcel &parcel)
 {
     auto microphoneDescriptor = new(std::nothrow) MicrophoneDescriptor();
     CHECK_AND_RETURN_RET(microphoneDescriptor != nullptr,
-        ReportClientFaultAndReturnDefault<MicrophoneDescriptor *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+        ReportClientFaultAndReturnDefault<MicrophoneDescriptor *>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "MicrophoneDescriptor alloc failed"));
 
     microphoneDescriptor->micId_ = parcel.ReadInt32();

@@ -570,7 +570,7 @@ int32_t AudioPolicyServer::RegisterVolumeKeyEvents(const int32_t keyType)
     std::set<int32_t> preKeys;
     std::shared_ptr<OHOS::MMI::KeyOption> keyOption = std::make_shared<OHOS::MMI::KeyOption>();
     CHECK_AND_RETURN_RET_LOG(keyOption != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "Volume key option is null"),
         "Invalid key option");
     WatchTimeout guard("keyOption->SetPreKeys:RegisterVolumeKeyEvents");
@@ -786,7 +786,7 @@ int32_t AudioPolicyServer::RegisterVolumeKeyMuteEvents()
 
     std::shared_ptr<OHOS::MMI::KeyOption> keyOptionMute = std::make_shared<OHOS::MMI::KeyOption>();
     CHECK_AND_RETURN_RET_LOG(keyOptionMute != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__,
             "Mute key option is null"),
         "keyOptionMute: Invalid key option");
     std::set<int32_t> preKeys;
@@ -2911,7 +2911,7 @@ int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t sessionId, const sptr<
             "coreService_ is nullptr"),
         "coreService_ is nullptr");
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_UNKNOWN, __FUNCTION__,
             "object is nullptr"),
         "object is nullptr");
     CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, clientUid),
@@ -2980,7 +2980,7 @@ int32_t AudioPolicyServer::SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemo
 {
     if (object == nullptr) {
         AUDIO_ERR_LOG("callback is nullptr!");
-        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Callback is nullptr");
     }
     if (!PermissionUtil::VerifyIsAudio()) {
@@ -3017,7 +3017,7 @@ int32_t AudioPolicyServer::SetAudioClientInfoMgrCallback(const sptr<IRemoteObjec
     } else {
         AUDIO_ERR_LOG("Client info manager callback is null");
     }
-    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
         "Client info manager callback is null");
 }
 
@@ -3059,7 +3059,7 @@ int32_t AudioPolicyServer::SetAudioVKBInfoMgrCallback(const sptr<IRemoteObject> 
     } else {
         AUDIO_ERR_LOG("VKB info manager callback is null");
     }
-    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+    return ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
         "VKB info manager callback is null");
 }
 
@@ -4371,7 +4371,7 @@ int32_t AudioPolicyServer::SetAvailableDeviceChangeCallback(int32_t /*clientId*/
 {
     AudioDeviceUsage usage = static_cast<AudioDeviceUsage>(usageIn);
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "listener object is nullptr"),
         "SetAvailableDeviceChangeCallback set listener object is nullptr");
     switch (usage) {
@@ -4433,14 +4433,14 @@ int32_t AudioPolicyServer::ConfigDistributedRoutingRole(
 int32_t AudioPolicyServer::SetDistributedRoutingRoleCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "listener object is nullptr"),
         "SetDistributedRoutingRoleCallback set listener object is nullptr");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
     AUDIO_INFO_LOG("Entered %{public}s", __func__);
     sptr<IStandardAudioRoutingManagerListener> listener = iface_cast<IStandardAudioRoutingManagerListener>(object);
     CHECK_AND_RETURN_RET_LOG(listener != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "listener is nullptr"),
         "listener is nullptr");
     CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr,
@@ -4799,7 +4799,7 @@ int32_t AudioPolicyServer::RegisterSpatializationStateEventListener(uint32_t ses
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Object is null"),
         "obj is null");
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
@@ -4836,19 +4836,19 @@ int32_t AudioPolicyServer::UnregisterSpatializationStateEventListener(uint32_t s
 int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject> &object, const int32_t zoneID)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "RegisterPolicyCallbackClient listener object is nullptr");
 
     sptr<IAudioPolicyClient> audioPolicyClient = iface_cast<IAudioPolicyClient>(object);
     CHECK_AND_RETURN_RET_LOG(audioPolicyClient != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "RegisterPolicyCallbackClient listener obj cast failed");
 
     auto callback = std::make_shared<AudioPolicyClientHolder>(audioPolicyClient);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "Create AudioPolicyClientHolder failed"),
         "Create AudioPolicyClientHolder failed");
 
@@ -4877,13 +4877,13 @@ int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject
 int32_t AudioPolicyServer::RegisterAudioZoneClient(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object is nullptr"),
         "RegisterAudioZoneClient listener object is nullptr");
 
     sptr<IStandardAudioZoneClient> client = iface_cast<IStandardAudioZoneClient>(object);
     CHECK_AND_RETURN_RET_LOG(client != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "Listener object cast failed"),
         "RegisterAudioZoneClient listener obj cast failed");
 
@@ -5434,7 +5434,7 @@ int32_t AudioPolicyServer::IsHeadTrackingDataRequested(const std::string &macAdd
 int32_t AudioPolicyServer::SetAudioDeviceRefinerCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "SetAudioDeviceRefinerCallback object is nullptr"),
         "SetAudioDeviceRefinerCallback object is nullptr");
     auto callerUid = IPCSkeleton::GetCallingUid();
@@ -5539,7 +5539,7 @@ int32_t AudioPolicyServer::SetDeviceVolumeBehavior(const std::string &networkId,
 int32_t AudioPolicyServer::SetAudioDeviceAnahsCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "SetAudioDeviceAnahsCallback object is nullptr"),
         "SetAudioDeviceAnahsCallback object is nullptr");
     auto callerUid = IPCSkeleton::GetCallingUid();
@@ -6161,7 +6161,7 @@ int32_t AudioPolicyServer::SetDeviceConnectionStatus(const std::shared_ptr<Audio
 int32_t AudioPolicyServer::SetQueryAllowedPlaybackCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_NULL_OBJECT, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NULL_OBJECT, __FUNCTION__,
             "object is null"),
         "object is null");
     auto callerUid = IPCSkeleton::GetCallingUid();
@@ -6177,7 +6177,7 @@ int32_t AudioPolicyServer::SetQueryAllowedPlaybackCallback(const sptr<IRemoteObj
 int32_t AudioPolicyServer::SetBackgroundMuteCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_NULL_OBJECT, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_NULL_OBJECT, __FUNCTION__,
             "object is null"),
         "object is null");
     auto callerUid = IPCSkeleton::GetCallingUid();
@@ -6464,7 +6464,7 @@ int32_t AudioPolicyServer::UpdateDeviceInfo(const std::shared_ptr<AudioDeviceDes
 int32_t AudioPolicyServer::SetSleAudioOperationCallback(const sptr<IRemoteObject> &object)
 {
     CHECK_AND_RETURN_RET_LOG(object != nullptr,
-        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReturnPolicyFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "object is nullptr"),
         "object is nullptr");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(),

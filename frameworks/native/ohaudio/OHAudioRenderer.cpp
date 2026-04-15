@@ -78,7 +78,7 @@ inline uint32_t GetRendererInstanceNullFaultCode(RendererApiScene scene)
 {
     switch (scene) {
         case RendererApiScene::START:
-            return AudioFaultCode::PLAY_START_INSTANCE_NULL;
+            return AudioFaultCode::PLAY_START_DEPENDENCY_NULL;
         case RendererApiScene::PAUSE:
             return AudioFaultCode::PLAY_PAUSE_INSTANCE_NULL;
         case RendererApiScene::STOP:
@@ -88,21 +88,21 @@ inline uint32_t GetRendererInstanceNullFaultCode(RendererApiScene scene)
         case RendererApiScene::RELEASE:
             return AudioFaultCode::PLAY_RELEASE_INSTANCE_NULL;
         case RendererApiScene::SWITCH_DEVICE:
-            return AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL;
+            return AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL;
         case RendererApiScene::VOLUME:
-            return AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL;
+            return AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL;
         case RendererApiScene::CONFIG:
             return AudioFaultCode::PLAY_CONFIG_INSTANCE_NULL;
         case RendererApiScene::QUERY:
         default:
-            return AudioFaultCode::PLAY_QUERY_INSTANCE_NULL;
+            return AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL;
     }
 }
 
 inline uint32_t GetRendererOutputParamNullFaultCode(RendererApiScene scene)
 {
     return scene == RendererApiScene::VOLUME ? AudioFaultCode::PLAY_VOLUME_OUTPUT_PARAM_NULL :
-        AudioFaultCode::PLAY_QUERY_OUTPUT_PARAM_NULL;
+        AudioFaultCode::PLAY_QUERY_INVALID_PARAM;
 }
 
 inline OH_AudioStream_Result ReturnRendererInstanceNull(RendererApiScene scene, const char *funcName,
@@ -681,7 +681,7 @@ OH_AudioStream_Result OH_AudioRenderer_GetKeepRunning(OH_AudioRenderer* renderer
     }
     int32_t ret = audioRenderer->GetKeepRunning(*keepRunning);
     if (!(ret == OHOS::AudioStandard::SUCCESS)) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_KEEP_RUNNING_FAIL, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
             "GetKeepRunning failed");
         return AUDIOSTREAM_ERROR_SYSTEM;
     }
@@ -722,14 +722,14 @@ OH_AudioStream_Result OH_AudioRenderer_GetLatency(OH_AudioRenderer* renderer,
     uint64_t latencyUs = 0;
     int32_t ret = audioRenderer->GetLatencyWithFlag(latencyUs, flag);
     if (!(ret == OHOS::AudioStandard::SUCCESS)) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
             "GetLatencyWithFlag failed");
         return AUDIOSTREAM_ERROR_SYSTEM;
     }
 
     int64_t latencyInMs = static_cast<int64_t>(latencyUs / OHOS::AudioStandard::AUDIO_US_PER_MS);
     if (!(latencyInMs <= std::numeric_limits<int32_t>::max())) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_OVERFLOW, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_RESULT_INVALID, AUDIOSTREAM_ERROR_SYSTEM, __FUNCTION__,
             "latency exceeds int32 range");
         return AUDIOSTREAM_ERROR_SYSTEM;
     }
@@ -861,7 +861,7 @@ bool OHAudioRenderer::Release()
 RendererState OHAudioRenderer::GetCurrentState()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, RENDERER_INVALID, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, RENDERER_INVALID, __FUNCTION__,
             "renderer client is nullptr");
         return RENDERER_INVALID;
     }
@@ -893,7 +893,7 @@ int32_t OHAudioRenderer::GetSamplingRate()
 AudioSampleFormat OHAudioRenderer::GetSampleFormat()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, INVALID_WIDTH, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, INVALID_WIDTH, __FUNCTION__,
             "renderer client is nullptr");
         return INVALID_WIDTH;
     }
@@ -911,7 +911,7 @@ void OHAudioRenderer::GetRendererInfo(AudioRendererInfo& rendererInfo)
 AudioEncodingType OHAudioRenderer::GetEncodingType()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ENCODING_INVALID, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ENCODING_INVALID, __FUNCTION__,
             "renderer client is nullptr");
         return ENCODING_INVALID;
     }
@@ -923,7 +923,7 @@ AudioEncodingType OHAudioRenderer::GetEncodingType()
 int64_t OHAudioRenderer::GetFramesWritten()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -939,7 +939,7 @@ bool OHAudioRenderer::GetTimestamp(Timestamp &timestamp, Timestamp::Timestampbas
 int32_t OHAudioRenderer::GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -949,7 +949,7 @@ int32_t OHAudioRenderer::GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::
 int32_t OHAudioRenderer::GetFrameSizeInCallback()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -961,7 +961,7 @@ int32_t OHAudioRenderer::GetFrameSizeInCallback()
 int32_t OHAudioRenderer::GetBufferDesc(BufferDesc &bufDesc) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__, "renderer client is nullptr");
+        ReportRendererFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__, "renderer client is nullptr");
         return ERROR;
     }
     return audioRenderer_->GetBufferDesc(bufDesc);
@@ -970,7 +970,7 @@ int32_t OHAudioRenderer::GetBufferDesc(BufferDesc &bufDesc) const
 int32_t OHAudioRenderer::Enqueue(const BufferDesc &bufDesc) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_SEND_STREAM_NULL, ERROR, __FUNCTION__, "renderer client is nullptr");
+        ReportRendererFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__, "renderer client is nullptr");
         return ERROR;
     }
     return audioRenderer_->Enqueue(bufDesc);
@@ -989,7 +989,7 @@ int32_t OHAudioRenderer::SetSpeed(float speed)
 float OHAudioRenderer::GetSpeed()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -999,7 +999,7 @@ float OHAudioRenderer::GetSpeed()
 int32_t OHAudioRenderer::SetVolume(float volume) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1009,7 +1009,7 @@ int32_t OHAudioRenderer::SetVolume(float volume) const
 float OHAudioRenderer::GetVolume() const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1019,7 +1019,7 @@ float OHAudioRenderer::GetVolume() const
 int32_t OHAudioRenderer::SetVolumeWithRamp(float volume, int32_t duration)
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1029,7 +1029,7 @@ int32_t OHAudioRenderer::SetVolumeWithRamp(float volume, int32_t duration)
 int32_t OHAudioRenderer::SetLoudnessGain(float loudnessGain) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1039,7 +1039,7 @@ int32_t OHAudioRenderer::SetLoudnessGain(float loudnessGain) const
 float OHAudioRenderer::GetLoudnessGain() const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1079,7 +1079,7 @@ void OHRendererPositionCallback::OnMarkReached(const int64_t &framePosition)
 AudioChannelLayout OHAudioRenderer::GetChannelLayout()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, CH_LAYOUT_UNKNOWN, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, CH_LAYOUT_UNKNOWN, __FUNCTION__,
             "renderer client is nullptr");
         return CH_LAYOUT_UNKNOWN;
     }
@@ -1091,7 +1091,7 @@ AudioChannelLayout OHAudioRenderer::GetChannelLayout()
 AudioPrivacyType OHAudioRenderer::GetRendererPrivacy()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, PRIVACY_TYPE_PUBLIC, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, PRIVACY_TYPE_PUBLIC, __FUNCTION__,
             "renderer client is nullptr for privacy");
         return PRIVACY_TYPE_PUBLIC;
     }
@@ -1101,7 +1101,7 @@ AudioPrivacyType OHAudioRenderer::GetRendererPrivacy()
 AudioEffectMode OHAudioRenderer::GetEffectMode()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, EFFECT_NONE, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, EFFECT_NONE, __FUNCTION__,
             "renderer client is nullptr");
         return EFFECT_NONE;
     }
@@ -1244,7 +1244,7 @@ bool OHAudioRenderer::IsFastRenderer()
 uint32_t OHAudioRenderer::GetUnderflowCount()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1439,7 +1439,7 @@ bool OHAudioRenderer::GetSilentModeAndMixWithOthers()
 int32_t OHAudioRenderer::GetKeepRunning(bool &keepRunning)
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1449,7 +1449,7 @@ int32_t OHAudioRenderer::GetKeepRunning(bool &keepRunning)
 int32_t OHAudioRenderer::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1459,7 +1459,7 @@ int32_t OHAudioRenderer::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
 int32_t OHAudioRenderer::SelectOutputDevice(OH_AudioDeviceDescriptor *desc) const
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "renderer client is nullptr");
         return ERR_INVALID_PARAM;
     }
@@ -1474,7 +1474,7 @@ int32_t OHAudioRenderer::SelectOutputDevice(OH_AudioDeviceDescriptor *desc) cons
 int32_t OHAudioRenderer::SetDefaultOutputDevice(DeviceType deviceType)
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "renderer client is nullptr");
         return ERROR;
     }
@@ -1484,7 +1484,7 @@ int32_t OHAudioRenderer::SetDefaultOutputDevice(DeviceType deviceType)
 FastStatus OHAudioRenderer::GetFastStatus()
 {
     if (audioRenderer_ == nullptr) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, FASTSTATUS_INVALID, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, FASTSTATUS_INVALID, __FUNCTION__,
             "renderer client is nullptr");
         return FASTSTATUS_INVALID;
     }

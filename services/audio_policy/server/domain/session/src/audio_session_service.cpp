@@ -104,7 +104,7 @@ int32_t AudioSessionService::ActivateAudioSession(const int32_t callerPid, const
 
     auto audioSession = CreateAudioSession(callerPid, strategy);
     if (audioSession == nullptr) {
-        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Create audio session fail");
     }
 
@@ -210,7 +210,7 @@ std::shared_ptr<AudioSession> AudioSessionService::CreateAudioSession(
     } else {
         audioSession = std::make_shared<AudioSession>(callerPid, strategy, *this);
         if (audioSession == nullptr) {
-            return ReturnAudioSessionFaultDefault<std::shared_ptr<AudioSession>>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+            return ReturnAudioSessionFaultDefault<std::shared_ptr<AudioSession>>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
                 ERROR, __FUNCTION__, nullptr, "Create AudioSession fail");
         }
         sessionMap_[callerPid] = audioSession;
@@ -224,7 +224,7 @@ int32_t AudioSessionService::SetAudioSessionScene(int32_t callerPid, AudioSessio
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Create audio session fail");
     }
 
@@ -510,7 +510,7 @@ int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerP
 
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Create audio session fail");
     }
 
@@ -744,7 +744,7 @@ int32_t AudioSessionService::SetAudioSessionBehavior(const int32_t callerPid, co
     // check session is active
     auto audioSession = CreateAudioSession(callerPid);
     if (audioSession == nullptr) {
-        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnAudioSessionFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Create audio session fail");
     }
 

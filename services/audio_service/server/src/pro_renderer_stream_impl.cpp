@@ -329,7 +329,7 @@ int32_t ProRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
     uint64_t framePosition;
     bool ret = GetAudioTime(framePosition, timeSec, timeNsec);
     if (!ret) {
-        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERROR, __FUNCTION__,
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
             "GetAudioTime error");
     }
     timestamp = static_cast<uint64_t>(timeSec * AUDIO_NS_PER_S + timeNsec);
@@ -343,7 +343,7 @@ int32_t ProRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint6
     int64_t timeNsec = 0;
     bool ret = GetAudioTime(framePosition, timeSec, timeNsec);
     if (!ret) {
-        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, ERROR, __FUNCTION__,
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
             "GetAudioTime error");
     }
     int64_t stamp = 0;
@@ -830,13 +830,13 @@ int32_t ProRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag
         fetcher = sinkLatencyFetcher_;
     }
     if (!fetcher) {
-        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "sinkLatencyFetcher is null");
     }
     uint32_t latencyMs = 0;
     int32_t ret = fetcher(latencyMs);
     if (ret != SUCCESS) {
-        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__,
+        return ReturnProRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__,
             "fetcher get latency failed");
     }
     latency = static_cast<uint64_t>(latencyMs * AUDIO_US_PER_MS);

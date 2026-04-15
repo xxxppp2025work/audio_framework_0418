@@ -74,20 +74,20 @@ inline uint32_t GetNapiRendererCreateFaultCode(NapiRendererCreateStep step)
 {
     switch (step) {
         case NapiRendererCreateStep::DEFINE_CLASS:
-            return AudioFaultCode::PLAY_CREATE_NAPI_CLASS_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::CREATE_REF:
-            return AudioFaultCode::PLAY_CREATE_NAPI_REF_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::EXPORT_CLASS:
-            return AudioFaultCode::PLAY_CREATE_NAPI_EXPORT_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::DEFINE_STATIC:
-            return AudioFaultCode::PLAY_CREATE_NAPI_PROPERTY_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::GET_CB_INFO:
-            return AudioFaultCode::PLAY_CREATE_CB_INFO_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::WRAP_OBJECT:
-            return AudioFaultCode::PLAY_CREATE_WRAP_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
         case NapiRendererCreateStep::JS_INSTANCE:
         default:
-            return AudioFaultCode::PLAY_CREATE_JS_INSTANCE_FAIL;
+            return AudioFaultCode::PLAY_CREATE_NAPI_BINDING_FAIL;
     }
 }
 
@@ -298,7 +298,7 @@ unique_ptr<NapiAudioRenderer> NapiAudioRenderer::CreateAudioRendererNativeObject
 {
     unique_ptr<NapiAudioRenderer> rendererNapi = make_unique<NapiAudioRenderer>();
     if (!(rendererNapi != nullptr)) {
-        ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__, "No memory");
+        ReportRendererFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__, "No memory");
         return nullptr;
     };
 
@@ -333,7 +333,7 @@ unique_ptr<NapiAudioRenderer> NapiAudioRenderer::CreateAudioRendererNativeObject
     if (rendererNapi->audioRenderer_ != nullptr && rendererNapi->callbackNapi_ == nullptr) {
         rendererNapi->callbackNapi_ = std::make_shared<NapiAudioRendererCallback>(env);
         if (!(rendererNapi->callbackNapi_ != nullptr)) {
-            ReportRendererFault(AudioFaultCode::PLAY_CREATE_CALLBACK_NULL, -1, __FUNCTION__, "No memory");
+            ReportRendererFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__, "No memory");
             return nullptr;
         };
         int32_t ret = rendererNapi->audioRenderer_->SetRendererCallback(rendererNapi->callbackNapi_);
@@ -363,7 +363,7 @@ napi_value NapiAudioRenderer::Construct(napi_env env, napi_callback_info info)
 
     unique_ptr<NapiAudioRenderer> rendererNapi = CreateAudioRendererNativeObject(env);
     if (!(rendererNapi != nullptr)) {
-        ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__,
             "failed to CreateAudioRendererNativeObject");
         return result;
     };
@@ -453,7 +453,7 @@ napi_value NapiAudioRenderer::CreateAudioRendererWrapper(napi_env env, const Aud
 
     sRendererOptions_ = make_unique<AudioRendererOptions>();
     if (!(sRendererOptions_ != nullptr)) {
-        ReportRendererFault(AudioFaultCode::PLAY_CREATE_INSTANCE_NULL, -1, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, -1, __FUNCTION__,
             "sRendererOptions_ create failed");
         return result;
     };
@@ -615,8 +615,8 @@ napi_value NapiAudioRenderer::GetRenderRateSync(napi_env env, napi_callback_info
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     AudioRendererRate rendererRate = napiAudioRenderer->audioRenderer_->GetRenderRate();
     NapiParamUtils::SetValueInt32(env, static_cast<int32_t>(rendererRate), result);
     return result;
@@ -751,8 +751,8 @@ napi_value NapiAudioRenderer::GetTarget(napi_env env, napi_callback_info info)
     napi_value result = nullptr;
     size_t argc = PARAM0;
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, nullptr);
-    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     int32_t target = napiAudioRenderer->audioRenderer_->GetTarget();
     NapiParamUtils::SetValueInt32(env, target, result);
@@ -919,11 +919,11 @@ napi_value NapiAudioRenderer::GetAudioTimeSync(napi_env env, napi_callback_info 
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     Timestamp timestamp;
     bool ret = napiAudioRenderer->audioRenderer_->GetAudioTime(timestamp, Timestamp::Timestampbase::MONOTONIC);
-    if (!(ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_AUDIO_TIME_FAIL, -1, __FUNCTION__, "GetAudioTime failure!"); return result; };
+    if (!(ret)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioTime failure!"); return result; };
 
     const uint64_t secToNanosecond = 1000000000;
     uint64_t time = static_cast<uint64_t>(timestamp.time.tv_nsec) +
@@ -973,13 +973,13 @@ napi_value NapiAudioRenderer::GetAudioTimestampInfoSync(napi_env env, napi_callb
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     Timestamp timeStamp;
     int32_t ret = napiAudioRenderer->audioRenderer_->GetAudioTimestampInfo(timeStamp,
         Timestamp::Timestampbase::MONOTONIC);
-    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_TIMESTAMP_INFO_FAIL, -1, __FUNCTION__, "GetAudioTimeStamp failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioTimeStamp failure!"); return result; };
 
     NapiParamUtils::SetTimeStampInfo(env, timeStamp, result);
     return result;
@@ -993,8 +993,8 @@ napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
     CHECK_AND_RETURN_RET_LOG(argc == ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID, "mandatory parameters are left unspecified"), "argcCount invaild");
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     napi_valuetype valueType = napi_undefined;
     napi_typeof(env, argv[PARAM0], &valueType);
@@ -1017,7 +1017,7 @@ napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
     uint64_t latencyUs = 0;
     int32_t ret = napiAudioRenderer->audioRenderer_->GetLatencyWithFlag(latencyUs, flag);
     if (ret != SUCCESS && ret != ERR_ILLEGAL_STATE) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_FAIL, ret, __FUNCTION__, "GetLatencyWithFlag failed");
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ret, __FUNCTION__, "GetLatencyWithFlag failed");
     }
     CHECK_AND_RETURN_RET_LOG(ret != ERR_ILLEGAL_STATE, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_ILLEGAL_STATE, "GetLatencyWithFlag illegal state"), "err illegal state");
@@ -1026,7 +1026,7 @@ napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
 
     int64_t latencyMs = static_cast<int64_t>(latencyUs / AUDIO_US_PER_MS);
     if (latencyMs > std::numeric_limits<int32_t>::max()) {
-        ReportRendererFault(AudioFaultCode::PLAY_QUERY_LATENCY_OVERFLOW, NAPI_ERR_SYSTEM, __FUNCTION__,
+        ReportRendererFault(AudioFaultCode::PLAY_QUERY_RESULT_INVALID, NAPI_ERR_SYSTEM, __FUNCTION__,
             "latency exceeds int32 range");
     }
     CHECK_AND_RETURN_RET_LOG(latencyMs <= std::numeric_limits<int32_t>::max(), NapiAudioError::ThrowErrorAndReturn(
@@ -1221,11 +1221,11 @@ napi_value NapiAudioRenderer::GetBufferSizeSync(napi_env env, napi_callback_info
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     size_t bufferSize = 0;
     int32_t ret = napiAudioRenderer->audioRenderer_->GetBufferSize(bufferSize);
-    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_BUFFER_SIZE_FAIL, -1, __FUNCTION__, "GetBufferSize failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetBufferSize failure!"); return result; };
 
     NapiParamUtils::SetValueUInt32(env, bufferSize, result);
     return result;
@@ -1270,11 +1270,11 @@ napi_value NapiAudioRenderer::GetAudioStreamIdSync(napi_env env, napi_callback_i
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     uint32_t audioStreamId;
     int32_t streamIdStatus = napiAudioRenderer->audioRenderer_->GetAudioStreamId(audioStreamId);
-    if (!(streamIdStatus == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_ID_FAIL, -1, __FUNCTION__, "GetAudioStreamId failure!"); return result; };
+    if (!(streamIdStatus == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetAudioStreamId failure!"); return result; };
 
     NapiParamUtils::SetValueUInt32(env, audioStreamId, result);
     return result;
@@ -1329,8 +1329,8 @@ napi_value NapiAudioRenderer::GetVolume(napi_env env, napi_callback_info info)
     napi_value result = nullptr;
     size_t argc = PARAM0;
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, nullptr);
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     double volLevel = napiAudioRenderer->audioRenderer_->GetVolume();
     NapiParamUtils::SetValueDouble(env, volLevel, result);
@@ -1402,8 +1402,8 @@ napi_value NapiAudioRenderer::GetLoudnessGain(napi_env env, napi_callback_info i
     napi_value result = nullptr;
     size_t argc = PARAM0;
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, nullptr);
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     double loudnessGain = napiAudioRenderer->audioRenderer_->GetLoudnessGain();
     NapiParamUtils::SetValueDouble(env, loudnessGain, result);
@@ -1448,11 +1448,11 @@ napi_value NapiAudioRenderer::GetRendererInfoSync(napi_env env, napi_callback_in
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     AudioRendererInfo rendererInfo = {};
     int32_t ret = napiAudioRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
-    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_RENDERER_INFO_FAIL, -1, __FUNCTION__, "GetRendererInfo failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetRendererInfo failure!"); return result; };
     NapiParamUtils::SetRendererInfo(env, rendererInfo, result);
     return result;
 }
@@ -1495,12 +1495,12 @@ napi_value NapiAudioRenderer::GetStreamInfoSync(napi_env env, napi_callback_info
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     AudioStreamInfo streamInfo;
     int32_t ret = napiAudioRenderer->audioRenderer_->GetStreamInfo(streamInfo);
-    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_INFO_FAIL, -1, __FUNCTION__, "GetStreamInfo failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetStreamInfo failure!"); return result; };
     NapiParamUtils::SetStreamInfo(env, streamInfo, result);
     return result;
 }
@@ -1606,8 +1606,8 @@ napi_value NapiAudioRenderer::GetMinStreamVolumeSync(napi_env env, napi_callback
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     double volLevel = napiAudioRenderer->audioRenderer_->GetMinStreamVolume();
     NapiParamUtils::SetValueDouble(env, volLevel, result);
@@ -1649,8 +1649,8 @@ napi_value NapiAudioRenderer::GetMaxStreamVolumeSync(napi_env env, napi_callback
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     double volLevel = napiAudioRenderer->audioRenderer_->GetMaxStreamVolume();
     NapiParamUtils::SetValueDouble(env, volLevel, result);
@@ -1699,12 +1699,12 @@ napi_value NapiAudioRenderer::GetCurrentOutputDevicesSync(napi_env env, napi_cal
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     int32_t ret = napiAudioRenderer->audioRenderer_->GetCurrentOutputDevices(deviceInfo);
-    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEVICE_INFO_FAIL, -1, __FUNCTION__, "GetCurrentOutputDevices failure!"); return result; };
+    if (!(ret == SUCCESS)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, -1, __FUNCTION__, "GetCurrentOutputDevices failure!"); return result; };
 
     NapiParamUtils::SetValueDeviceInfo(env, deviceInfo, result);
     return result;
@@ -1745,8 +1745,8 @@ napi_value NapiAudioRenderer::GetUnderflowCountSync(napi_env env, napi_callback_
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "argcCount invaild");
 
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     uint32_t underflowCount = napiAudioRenderer->audioRenderer_->GetUnderflowCount();
     NapiParamUtils::SetValueUInt32(env, underflowCount, result);
@@ -1888,8 +1888,8 @@ napi_value NapiAudioRenderer::SetVolumeWithRamp(napi_env env, napi_callback_info
 
     int32_t duration;
     NapiParamUtils::GetValueInt32(env, duration, argv[PARAM1]);
-    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
     int32_t ret =
         napiAudioRenderer->audioRenderer_->SetVolumeWithRamp(static_cast<float>(volume), duration);
     CHECK_AND_RETURN_RET_LOG(ret != ERR_ILLEGAL_STATE,
@@ -1938,8 +1938,8 @@ napi_value NapiAudioRenderer::GetSpeed(napi_env env, napi_callback_info info)
     size_t argc = ARGS_ONE;
     napi_value argv[ARGS_ONE] = {};
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
-    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     double ret = napiAudioRenderer->audioRenderer_->GetSpeed();
     napi_create_double(env, ret, &result);
@@ -1954,12 +1954,12 @@ napi_value NapiAudioRenderer::GetState(napi_env env, napi_callback_info info)
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INPUT_INVALID), "invaild params");
 
-    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer!= nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     uint32_t rendererState = napiAudioRenderer->audioRenderer_->GetStatus();
     napi_status status = NapiParamUtils::SetValueInt32(env, rendererState, result);
-    if (!(status == napi_ok)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_RESULT_ENCODE_FAIL, -1, __FUNCTION__, "SetValueInt32 failed"); return result; };
+    if (!(status == napi_ok)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_RESULT_INVALID, -1, __FUNCTION__, "SetValueInt32 failed"); return result; };
     return result;
 }
 
@@ -2063,8 +2063,8 @@ napi_value NapiAudioRenderer::GetSilentModeAndMixWithOthers(napi_env env, napi_c
     size_t argc = ARGS_ONE;
     napi_value argv[ARGS_ONE] = {};
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
-    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
-    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
+    if (!(napiAudioRenderer != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "napiAudioRenderer is nullptr"); return result; };
+    if (!(napiAudioRenderer->audioRenderer_ != nullptr)) { ReportRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, -1, __FUNCTION__, "audioRenderer_ is nullptr"); return result; };
 
     bool on = napiAudioRenderer->audioRenderer_->GetSilentModeAndMixWithOthers();
     napi_get_boolean(env, on, &result);

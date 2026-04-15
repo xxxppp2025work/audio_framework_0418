@@ -62,7 +62,7 @@ void AudioPolicyManagerListenerCallback::OnAvailableDeviceChange(const AudioDevi
 bool AudioPolicyManagerListenerCallback::OnQueryClientType(const std::string &bundleName, uint32_t uid)
 {
     if (listener_ == nullptr) {
-        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "listener_ is nullptr");
     }
     bool ret = false;
@@ -73,7 +73,7 @@ bool AudioPolicyManagerListenerCallback::OnQueryClientType(const std::string &bu
 bool AudioPolicyManagerListenerCallback::OnCheckClientInfo(const std::string &bundleName, int32_t &uid, int32_t pid)
 {
     if (listener_ == nullptr) {
-        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "listener_ is nullptr");
     }
     bool ret = false;
@@ -84,7 +84,7 @@ bool AudioPolicyManagerListenerCallback::OnCheckClientInfo(const std::string &bu
 bool AudioPolicyManagerListenerCallback::OnQueryAllowedPlayback(int32_t uid, int32_t pid)
 {
     if (listener_ == nullptr) {
-        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "listener_ is nullptr");
     }
     bool ret = false;
@@ -102,7 +102,7 @@ bool AudioPolicyManagerListenerCallback::OnQueryBundleNameIsInList(const std::st
     const std::string &listType)
 {
     if (listener_ == nullptr) {
-        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "listener_ is nullptr");
     }
     bool ret = false;
@@ -113,7 +113,7 @@ bool AudioPolicyManagerListenerCallback::OnQueryBundleNameIsInList(const std::st
 bool AudioPolicyManagerListenerCallback::OnQueryIsForceGetDevByVolumeType(const std::string &bundleName)
 {
     if (listener_ == nullptr) {
-        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM,
+        return ReturnPolicyMgrListenerFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM,
             __FUNCTION__, "listener_ is nullptr");
     }
     bool ret = false;

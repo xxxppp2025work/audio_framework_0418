@@ -120,7 +120,7 @@ inline uint32_t GetCreateBufferFaultCode(ManagerType type)
 
 inline uint32_t GetCreateInstanceFaultCode(ManagerType type)
 {
-    return type == RECORDER ? AudioFaultCode::CAP_CREATE_INSTANCE_NULL : AudioFaultCode::PLAY_CREATE_INSTANCE_NULL;
+    return type == RECORDER ? AudioFaultCode::CAP_CREATE_DEPENDENCY_NULL : AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL;
 }
 
 inline uint32_t GetReleaseFaultCode(ManagerType type)

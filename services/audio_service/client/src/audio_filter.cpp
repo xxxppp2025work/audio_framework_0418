@@ -40,7 +40,7 @@ AudioRendererFilter *AudioRendererFilter::Unmarshalling(Parcel &parcel)
 {
     auto info = new(std::nothrow) AudioRendererFilter();
     if (info == nullptr) {
-        return ReportClientFaultAndReturnDefault<AudioRendererFilter *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+        return ReportClientFaultAndReturnDefault<AudioRendererFilter *>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "AudioRendererFilter alloc failed");
     }
     info->uid = parcel.ReadInt32();
@@ -71,7 +71,7 @@ AudioCapturerFilter *AudioCapturerFilter::Unmarshalling(Parcel &in)
 {
     auto audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
     CHECK_AND_RETURN_RET(audioCapturerFilter != nullptr,
-        ReportClientFaultAndReturnDefault<AudioCapturerFilter *>(AudioFaultCode::CTRL_CREATE_INSTANCE_NULL,
+        ReportClientFaultAndReturnDefault<AudioCapturerFilter *>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL,
             ERR_OPERATION_FAILED, __FUNCTION__, nullptr, "AudioCapturerFilter alloc failed"));
 
     audioCapturerFilter->uid = in.ReadInt32();

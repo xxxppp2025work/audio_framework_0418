@@ -91,14 +91,14 @@ int32_t AudioToneParser::LoadNewConfig(const std::string &configPath, ToneInfoMa
     if (!curNode->CompareName("DTMF")) {
         AUDIO_ERR_LOG("Missing tag - DTMF: %{public}s", configPath.c_str());
         curNode = nullptr;
-        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing tag - DTMF");
     }
     curNode->MoveToChildren();
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("Missing child - DTMF: %{public}s", configPath.c_str());
         curNode = nullptr;
-        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing child - DTMF");
     }
 
@@ -163,14 +163,14 @@ int32_t AudioToneParser::LoadConfig(std::unordered_map<int32_t, std::shared_ptr<
     if (!curNode->CompareName("DTMF")) {
         AUDIO_ERR_LOG("Missing tag - DTMF: %s", AUDIO_TONE_CONFIG_FILE);
         curNode = nullptr;
-        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing tag - DTMF");
     }
     curNode->MoveToChildren();
     if (!curNode->IsNodeValid()) {
         AUDIO_ERR_LOG("Missing child - DTMF: %s", AUDIO_TONE_CONFIG_FILE);
         curNode = nullptr;
-        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnToneParserFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "Missing child - DTMF");
     }
     while (curNode->IsNodeValid()) {

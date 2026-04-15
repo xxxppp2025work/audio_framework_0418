@@ -122,7 +122,7 @@ int32_t AudioInterruptZoneManager::CreateAudioInterruptZone(const int32_t zoneId
 
     std::shared_ptr<AudioInterruptZone> zone = std::make_shared<AudioInterruptZone>();
     if (zone == nullptr) {
-        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR, __FUNCTION__,
+        return ReturnInterruptZoneFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "create interrupt zone failed");
     }
 

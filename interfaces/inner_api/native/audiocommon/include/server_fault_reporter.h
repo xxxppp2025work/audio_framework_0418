@@ -125,6 +125,7 @@ inline int32_t GetServerFaultPlaybackFlag(uint32_t faultCode)
 inline void ReportServerFault(uint32_t faultCode, int32_t errCode, const std::string &funcName,
     const std::string &extraInfo = "", const std::string &serverScope = "", int32_t clientUid = -1)
 {
+    errCode = ResolveReportedAudioError(faultCode, errCode);
     NotifyServerFaultRecord(BuildServerFaultRecord(faultCode, errCode, funcName, extraInfo, serverScope));
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_STREAM_CREATE_ERROR_STATS,
@@ -148,8 +149,9 @@ inline void ReportServerFault(uint32_t faultCode, int32_t errCode, const std::st
 inline int32_t ReportServerFaultAndReturnLegacy(uint32_t faultCode, int32_t legacyCode, const std::string &funcName,
     const std::string &extraInfo = "", const std::string &serverScope = "", int32_t clientUid = -1)
 {
-    ReportServerFault(faultCode, legacyCode, funcName, extraInfo, serverScope, clientUid);
-    return legacyCode;
+    int32_t returnCode = ResolveReportedAudioError(faultCode, legacyCode);
+    ReportServerFault(faultCode, returnCode, funcName, extraInfo, serverScope, clientUid);
+    return returnCode;
 }
 
 inline bool ReportServerFaultAndReturnBool(uint32_t faultCode, int32_t errCode, const std::string &funcName,

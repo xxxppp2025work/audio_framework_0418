@@ -65,7 +65,7 @@ inline uint32_t GetCapturerInstanceNullFaultCode(CapturerApiScene scene)
 {
     switch (scene) {
         case CapturerApiScene::START:
-            return AudioFaultCode::CAP_START_INSTANCE_NULL;
+            return AudioFaultCode::CAP_START_DEPENDENCY_NULL;
         case CapturerApiScene::PAUSE:
             return AudioFaultCode::CAP_PAUSE_INSTANCE_NULL;
         case CapturerApiScene::STOP:
@@ -94,7 +94,7 @@ inline OH_AudioStream_Result ReturnCapturerInstanceNull(CapturerApiScene scene, 
 
 inline OH_AudioStream_Result ReturnCapturerOutputParamNull(const char *funcName, const char *extraInfo)
 {
-    ReportCapturerFault(AudioFaultCode::CAP_QUERY_OUTPUT_PARAM_NULL, AUDIOSTREAM_ERROR_INVALID_PARAM, funcName,
+    ReportCapturerFault(AudioFaultCode::CAP_QUERY_INVALID_PARAM, AUDIOSTREAM_ERROR_INVALID_PARAM, funcName,
         extraInfo);
     return AUDIOSTREAM_ERROR_INVALID_PARAM;
 }
@@ -219,7 +219,7 @@ OH_AudioStream_Result OH_AudioCapturer_SetMuteHint(OH_AudioCapturer* capturer, b
     }
     if (ret == OHOS::AudioStandard::ERROR_INVALID_PARAM || ret == OHOS::AudioStandard::ERR_INVALID_PARAM ||
         ret == static_cast<int32_t>(AudioFaultCode::CAP_CONFIG_INVALID_PARAM)) {
-        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_MUTE_HINT_INVALID, __FUNCTION__,
+        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_INVALID_PARAM, __FUNCTION__,
             "mute hint parameter is invalid");
     }
     return ret == OHOS::AudioStandard::SUCCESS ? AUDIOSTREAM_SUCCESS : AUDIOSTREAM_ERROR_SYSTEM;
@@ -397,7 +397,7 @@ OH_AudioStream_Result OH_AudioCapturer_GetTimestamp(OH_AudioCapturer* capturer,
         return ReturnCapturerInstanceNull(CapturerApiScene::QUERY, __FUNCTION__, "convert capturer failed");
     }
     if (clockId != CLOCK_MONOTONIC) {
-        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_QUERY_CLOCK_ID_INVALID, __FUNCTION__,
+        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_QUERY_INVALID_PARAM, __FUNCTION__,
             "error clockId value");
     }
     if (framePosition == nullptr) {
@@ -412,7 +412,7 @@ OH_AudioStream_Result OH_AudioCapturer_GetTimestamp(OH_AudioCapturer* capturer,
     bool ret = audioCapturer->GetAudioTime(stamp, base);
     if (!ret) {
         AUDIO_ERR_LOG("GetAudioTime error!");
-        ReportCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, AUDIOSTREAM_ERROR_ILLEGAL_STATE, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, AUDIOSTREAM_ERROR_ILLEGAL_STATE, __FUNCTION__,
             "GetAudioTime failed");
         return AUDIOSTREAM_ERROR_ILLEGAL_STATE;
     }
@@ -443,12 +443,12 @@ OH_AudioStream_Result OH_AudioCapturer_SetIndependentAudioSessionStrategy(
         return ReturnCapturerInstanceNull(CapturerApiScene::CONFIG, __FUNCTION__, "convert capturer failed");
     }
     if (strategy == nullptr) {
-        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_STRATEGY_NULL, __FUNCTION__,
+        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_INVALID_PARAM, __FUNCTION__,
             "strategy is nullptr");
     }
     if ((behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR))
         != 0) {
-        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_BEHAVIOR_INVALID, __FUNCTION__,
+        return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_INVALID_PARAM, __FUNCTION__,
             "param behavior is invalid");
     }
 
@@ -463,7 +463,7 @@ OH_AudioStream_Result OH_AudioCapturer_SetIndependentAudioSessionStrategy(
             break;
         default:
             AUDIO_ERR_LOG("concurrencyMode is invalid");
-            return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_CONCURRENCY_MODE_INVALID, __FUNCTION__,
+            return ReturnCapturerInvalidParam(AudioFaultCode::CAP_CONFIG_INVALID_PARAM, __FUNCTION__,
                 "concurrencyMode is invalid");
     }
     int32_t ret = audioCapturer->SetIndependentAudioSessionStrategy(audioStrategy, behavior);
@@ -694,7 +694,7 @@ FastStatus OHAudioCapturer::GetFastStatus()
 int32_t OHAudioCapturer::GetBufferDesc(BufferDesc &bufDesc) const
 {
     if (audioCapturer_ == nullptr) {
-        ReportCapturerFault(AudioFaultCode::CAP_SEND_STREAM_NULL, ERROR, __FUNCTION__, "capturer client is nullptr");
+        ReportCapturerFault(AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__, "capturer client is nullptr");
         return ERROR;
     }
     return audioCapturer_->GetBufferDesc(bufDesc);
@@ -703,7 +703,7 @@ int32_t OHAudioCapturer::GetBufferDesc(BufferDesc &bufDesc) const
 int32_t OHAudioCapturer::Enqueue(const BufferDesc &bufDesc) const
 {
     if (audioCapturer_ == nullptr) {
-        ReportCapturerFault(AudioFaultCode::CAP_SEND_STREAM_NULL, ERROR, __FUNCTION__, "capturer client is nullptr");
+        ReportCapturerFault(AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERROR, __FUNCTION__, "capturer client is nullptr");
         return ERROR;
     }
     return audioCapturer_->Enqueue(bufDesc);
@@ -1042,12 +1042,12 @@ int32_t OHAudioCapturer::StartPlaybackCapture(OH_AudioCapturer* capturer,
     OH_AudioCapturer_OnPlaybackCaptureStartCallback callback, void* userData)
 {
     if (audioCapturer_ == nullptr) {
-        ReportCapturerFault(AudioFaultCode::CAP_START_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReportCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "capturer client is nullptr");
         return ERROR;
     }
     if (callback == nullptr) {
-        ReportCapturerFault(AudioFaultCode::CAP_START_CALLBACK_NULL, ERROR, __FUNCTION__, "callback is nullptr");
+        ReportCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERROR, __FUNCTION__, "callback is nullptr");
         return ERROR;
     }
     capturerOnPlaybackCaptureStartCallback_ = std::make_shared<OHAudioCapturerOnPlaybackCaptureStartCallback> (callback,

@@ -144,7 +144,7 @@ bool AudioVolumeManager::Init(std::shared_ptr<AudioPolicyServerHandler> audioPol
         AUDIO_INFO_LOG("InitSharedVolume create shared volume map with size %{public}zu", mapSize);
         policyVolumeMap_ = AudioSharedMemory::CreateFromLocal(mapSize, "PolicyVolumeMap");
         if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
-            return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED,
+            return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
                 __FUNCTION__, false, "Get shared memory failed");
         }
         volumeVector_ = reinterpret_cast<Volume *>(policyVolumeMap_->GetBase());
@@ -237,7 +237,7 @@ int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, Device
 bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol)
 {
     if (volumeVector_ == nullptr) {
-        return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_OPERATION_FAILED,
+        return ReturnAudioVolumeFaultDefault<bool>(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED,
             __FUNCTION__, false, "Set shared memory failed");
     }
     size_t index = 0;
@@ -270,7 +270,7 @@ int32_t AudioVolumeManager::InitSharedVolume(std::shared_ptr<AudioSharedMemory> 
 {
     AUDIO_INFO_LOG("InitSharedVolume start");
     if (policyVolumeMap_ == nullptr || policyVolumeMap_->GetBase() == nullptr) {
-        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "Get shared memory failed");
     }
 
@@ -1170,7 +1170,7 @@ std::string AudioVolumeManager::DoLoopCheck(const std::string &reason)
         std::shared_ptr<CheckActiveMusicTimeAction> action =
             std::make_shared<CheckActiveMusicTimeAction>(reason);
         if (action == nullptr) {
-            return ReturnAudioVolumeFaultDefault<std::string>(AudioFaultCode::CTRL_CREATE_OBJECT_NULL, ERROR,
+            return ReturnAudioVolumeFaultDefault<std::string>(AudioFaultCode::CTRL_CREATE_DEPENDENCY_NULL, ERROR,
                 __FUNCTION__, "", "action is nullptr");
         }
         AsyncActionHandler::AsyncActionDesc desc;
@@ -1955,7 +1955,7 @@ int32_t AudioVolumeManager::ForceVolumeKeyControlType(AudioVolumeType volumeType
             "invalid duration");
     }
     if (forceControlVolumeTypeMonitor_ == nullptr) {
-        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_UNKNOWN, __FUNCTION__,
             "forceControlVolumeTypeMonitor_ is nullptr");
     }
     std::lock_guard<std::mutex> lock(forceControlVolumeTypeMutex_);
@@ -2142,7 +2142,7 @@ int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool 
         ringerMode, hasUpdatedRingtoneVolume);
     std::shared_ptr<AudioCoreService> coreService = AudioCoreService::GetCoreService();
     if (coreService == nullptr) {
-        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+        return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_UNKNOWN, __FUNCTION__,
             "coreService is nullptr");
     }
     int32_t ret = coreService->SetRingerMode(ringerMode);
@@ -2157,7 +2157,7 @@ int32_t AudioVolumeManager::SetRingerMode(AudioRingerMode inputRingerMode, bool 
         AudioInterrupt audioInterrupt;
         int32_t zoneID = 0;
         if (interruptService_ == nullptr) {
-            return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_UNKNOWN, __FUNCTION__,
+            return ReturnAudioVolumeFault(AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_UNKNOWN, __FUNCTION__,
                 "interruptService is nullptr");
         }
         interruptService_->GetSessionInfoInFocus(audioInterrupt, zoneID);

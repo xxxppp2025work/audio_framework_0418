@@ -207,14 +207,14 @@ const sptr<IStandardAudioService> AudioInterruptService::GetAudioServerProxy()
         sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
         if (object == nullptr) {
             return ReturnInterruptFaultDefault<sptr<IStandardAudioService>>(
-                AudioFaultCode::CTRL_QUERY_OBJECT_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
+                AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
                 "audio service remote object is NULL");
         }
 
         g_adProxy = iface_cast<IStandardAudioService>(object);
         if (g_adProxy == nullptr) {
             return ReturnInterruptFaultDefault<sptr<IStandardAudioService>>(
-                AudioFaultCode::CTRL_QUERY_INSTANCE_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
+                AudioFaultCode::CTRL_QUERY_DEPENDENCY_NULL, ERR_NULL_POINTER, __FUNCTION__, nullptr,
                 "init g_adProxy is NULL");
         }
     }
@@ -926,13 +926,13 @@ void AudioInterruptService::SetCallbackHandler(std::shared_ptr<AudioPolicyServer
 int32_t AudioInterruptService::SetAudioManagerInterruptCallback(const sptr<IRemoteObject> &object)
 {
     if (object == nullptr) {
-        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "object is nullptr");
     }
 
     sptr<IStandardAudioPolicyManagerListener> listener = iface_cast<IStandardAudioPolicyManagerListener>(object);
     if (listener == nullptr) {
-        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "obj cast failed");
     }
 
@@ -1002,13 +1002,13 @@ int32_t AudioInterruptService::SetAudioInterruptCallback(const int32_t zoneId, c
     // maybe add check session id validation here
 
     if (object == nullptr) {
-        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "object is nullptr");
     }
 
     sptr<IStandardAudioPolicyManagerListener> listener = iface_cast<IStandardAudioPolicyManagerListener>(object);
     if (listener == nullptr) {
-        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_INSTANCE_NULL, ERR_INVALID_PARAM, __FUNCTION__,
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_INVALID_PARAM, __FUNCTION__,
             "obj cast failed");
     }
 
@@ -2146,7 +2146,7 @@ int32_t AudioInterruptService::SetQueryBundleNameListCallback(const sptr<IRemote
     queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
     if (queryBundleNameListCallback_ == nullptr) {
         AUDIO_ERR_LOG("query bundle name list callback is null");
-        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_OBJECT_NULL, ERR_CALLBACK_NOT_REGISTERED,
+        return ReturnInterruptFault(AudioFaultCode::CTRL_CALLBACK_DEPENDENCY_NULL, ERR_CALLBACK_NOT_REGISTERED,
             __FUNCTION__, "query bundle name list callback is null");
     }
     return SUCCESS;

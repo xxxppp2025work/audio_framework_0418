@@ -485,7 +485,7 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
         "Length %{public}zu is less than spanSizeInBytes %{public}zu", requestDataLen, spanSizeInBytes_);
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
     CHECK_AND_RETURN_RET_LOG(stateListener != nullptr,
-        ReturnCapturerFault(AudioFaultCode::CAP_SEND_STREAM_NULL, ERR_READ_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_SEND_DEPENDENCY_NULL, ERR_READ_FAILED, __FUNCTION__,
             "IStreamListener is nullptr"),
         "IStreamListener is nullptr");
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
@@ -499,7 +499,7 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     Trace trace("CapturerInServer::ReadData:" + std::to_string(currentWriteFrame));
     OptResult result = ringCache_->GetWritableSize();
     CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
-        ReturnCapturerFault(AudioFaultCode::CAP_SEND_READABLE_SIZE_FAIL, ERR_READ_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_SEND_EXECUTE_FAIL, ERR_READ_FAILED, __FUNCTION__,
             "RingCache get writable size failed"),
         "RingCache write invalid size %{public}zu", result.size);
 
@@ -514,7 +514,7 @@ int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
     BufferDesc dstBuffer = {nullptr, 0, 0};
     uint64_t curWritePos = audioServerBuffer_->GetCurWriteFrame();
     CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetWriteBuffer(curWritePos, dstBuffer) >= 0,
-        ReturnCapturerFault(AudioFaultCode::CAP_SEND_READ_FAIL, ERR_READ_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_SEND_EXECUTE_FAIL, ERR_READ_FAILED, __FUNCTION__,
             "GetWriteBuffer failed"),
         "GetWriteBuffer failed");
     if ((processConfig_.capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE && processConfig_.innerCapMode ==
@@ -559,12 +559,12 @@ int32_t CapturerInServer::ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer)
 int32_t CapturerInServer::GetSessionId(uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
-        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "stream_ is null"),
         "GetSessionId failed, stream_ is null");
     sessionId = streamIndex_;
     CHECK_AND_RETURN_RET_LOG(sessionId < INT32_MAX,
-        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_STREAM_ID_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "sessionId exceeds int32 range"),
         "GetSessionId failed, sessionId:%{public}d",
         sessionId);
@@ -1004,11 +1004,11 @@ int32_t CapturerInServer::UpdatePlaybackCaptureConfig(const AudioPlaybackCapture
 int32_t CapturerInServer::GetAudioTime(uint64_t &framePos, uint64_t &timestamp)
 {
     if (status_ == I_STATUS_STOPPED) {
-        return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
+        return ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_ILLEGAL_STATE, __FUNCTION__,
             "Capturer status is stopped");
     }
     CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
-        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_AUDIO_TIME_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "stream_ is null"),
         "GetAudioTime failed, stream_ is null");
     stream_->GetStreamFramesRead(framePos);
@@ -1024,7 +1024,7 @@ int32_t CapturerInServer::GetAudioTime(uint64_t &framePos, uint64_t &timestamp)
 int32_t CapturerInServer::GetLatency(uint64_t &latency)
 {
     CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
-        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_LATENCY_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "stream_ is null"),
         "GetLatency failed, stream_ is null");
     return stream_->GetLatency(latency);
@@ -1036,7 +1036,7 @@ int32_t CapturerInServer::RequestUserPrivacyAuthority(uint32_t sessionId)
 
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
     CHECK_AND_RETURN_RET_LOG(stateListener != nullptr,
-        ReturnCapturerFault(AudioFaultCode::CAP_START_CALLBACK_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "IStreamListener is nullptr"),
         "IStreamListener is nullptr");
 
@@ -1225,7 +1225,7 @@ int32_t CapturerInServer::StartPrivacyConfirmDialog(uint32_t sessionId)
     );
 
     if (*connectionHolder == nullptr) {
-        return ReturnCapturerFault(AudioFaultCode::CAP_START_CALLBACK_NULL, ERR_NO_MEMORY, __FUNCTION__,
+        return ReturnCapturerFault(AudioFaultCode::CAP_START_DEPENDENCY_NULL, ERR_NO_MEMORY, __FUNCTION__,
             "Failed to create AudioPrivacyUIExtConnection");
     }
 

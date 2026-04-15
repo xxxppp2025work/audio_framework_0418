@@ -815,7 +815,7 @@ int32_t RendererInServer::Write3DAModeData(uint64_t currentReadFrame, uint64_t c
     size_t blockSize = spanSizeInByte_ + AVS3METADATA_SIZE;
     uint8_t *dataBase = audioServerBuffer_->GetDataBase();
     CHECK_AND_RETURN_RET_LOG(dataBase != nullptr,
-        ReturnRendererFault(AudioFaultCode::PLAY_SEND_DATA_BASE_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_SEND_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "3DA GetDataBase returned null"),
         "3DA: GetDataBase returned NULL! currentReadFrame=%{public}" PRIu64, currentReadFrame);
 
@@ -1282,12 +1282,12 @@ int32_t RendererInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<
 int32_t RendererInServer::GetSessionId(uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,
-        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_STREAM_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
             "stream_ is null"),
         "GetSessionId failed, stream_ is null");
     sessionId = streamIndex_;
     CHECK_AND_RETURN_RET_LOG(sessionId < INT32_MAX,
-        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_SESSION_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERR_OPERATION_FAILED, __FUNCTION__,
             "sessionId exceeds int32 range"),
         "GetSessionId failed, sessionId:%{public}d",
         sessionId);
@@ -2281,13 +2281,13 @@ int32_t StreamCallbacks::GetAvailableSize(size_t &length)
     std::lock_guard<std::mutex> lock(dupMutex_);
     if (dupRingBuffer_ == nullptr) {
         AUDIO_ERR_LOG("nullptr");
-        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_INSTANCE_NULL, ERROR, __FUNCTION__,
+        return ReturnRendererFault(AudioFaultCode::PLAY_QUERY_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "dupRingBuffer_ is nullptr");
     }
 
     OptResult result = dupRingBuffer_->GetReadableSize();
     CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS,
-        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_KEEP_RUNNING_FAIL, ERROR, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_QUERY_EXECUTE_FAIL, ERROR, __FUNCTION__,
             "get readable size failed"),
         "get readable size failed, size is:%{public}zu", result.size);
 
@@ -2453,7 +2453,7 @@ int32_t RendererInServer::SetClientVolume()
 {
     if (audioServerBuffer_ == nullptr || playerDfx_ == nullptr) {
         AUDIO_WARNING_LOG("buffer in not inited");
-        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_STREAM_NULL, ERROR, __FUNCTION__,
+        return ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "audioServerBuffer_ or playerDfx_ is not initialized");
     }
     float clientVolume = audioServerBuffer_->GetStreamVolume();
@@ -2493,7 +2493,7 @@ int32_t RendererInServer::SetLoudnessGain(float loudnessGain)
     loudnessGain_ = loudnessGain;
     int32_t ret = stream_->SetLoudnessGain(loudnessGain);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
             "SetLoudnessGain failed"),
         "setloudnessGain failed");
     {
@@ -2512,7 +2512,7 @@ int32_t RendererInServer::SetLoudnessGain(float loudnessGain)
     }
 
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_SET_FAIL, ret, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
             "SetLoudnessGain failed during inner capture"),
         "setloudnessGain failed during capture, error: %{public}d", ret);
     return SUCCESS;
@@ -2584,19 +2584,19 @@ int32_t RendererInServer::SetStreamVolumeInfoForEnhanceChain()
     if (engineFlag == 1) {
         int32_t ret = HPAE::IHpaeManager::GetHpaeManager().SetStreamVolumeInfo(sessionId, streamVolume);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ret, __FUNCTION__,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
                 "HPAE SetStreamVolumeInfo failed"),
             "HPAE SetStreamVolumeInfo failed");
         return ret;
     } else {
         AudioEnhanceChainManager *audioEnhanceChainManager = AudioEnhanceChainManager::GetInstance();
         CHECK_AND_RETURN_RET_LOG(audioEnhanceChainManager != nullptr,
-            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ERROR, __FUNCTION__,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ERROR, __FUNCTION__,
                 "audioEnhanceChainManager is nullptr"),
             "audioEnhanceChainManager is nullptr");
         int32_t ret = audioEnhanceChainManager->SetStreamVolumeInfo(sessionId, streamVolume);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,
-            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_PROCESS_FAIL, ret, __FUNCTION__,
+            ReturnRendererFault(AudioFaultCode::PLAY_VOLUME_EXECUTE_FAIL, ret, __FUNCTION__,
                 "SetStreamVolumeInfo failed"),
             "SetStreamVolumeInfo failed");
         return ret;
@@ -2860,15 +2860,15 @@ int32_t RendererInServer::WriteDupBufferInner(const BufferDesc &bufferDesc, int3
     size_t targetSize = bufferDesc.bufLength;
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_.find(innerCapId) !=
         innerCapIdToDupStreamCallbackMap_.end(),
-        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "innerCapIdToDupStreamCallbackMap_ can not find innerCapId"),
         "innerCapIdToDupStreamCallbackMap_ is no find innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId] != nullptr,
-        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "innerCapIdToDupStreamCallbackMap_ is null"),
         "innerCapIdToDupStreamCallbackMap_ is null, innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_RET_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer() != nullptr,
-        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_INSTANCE_NULL, ERROR, __FUNCTION__,
+        ReturnRendererFault(AudioFaultCode::PLAY_SWITCH_DEPENDENCY_NULL, ERROR, __FUNCTION__,
             "DupRingBuffer is null"),
         "DupRingBuffe is null, innerCapId: %{public}d", innerCapId);
     OptResult result = innerCapIdToDupStreamCallbackMap_[innerCapId]->GetDupRingBuffer()->GetWritableSize();
@@ -3243,7 +3243,7 @@ int32_t RendererInServer::CreateServerBuffer()
 {
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(processConfig_.staticBufferInfo.sharedMemory_ != nullptr,
-            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_SHARED_MEMORY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
+            ReturnRendererFault(AudioFaultCode::PLAY_CREATE_DEPENDENCY_NULL, ERR_OPERATION_FAILED, __FUNCTION__,
                 "sharedMemory is nullptr"),
             "sharedMemory is nullptr");
         uint32_t totalSizeInFrame = processConfig_.staticBufferInfo.sharedMemory_->GetSize() / byteSizePerFrame_;
