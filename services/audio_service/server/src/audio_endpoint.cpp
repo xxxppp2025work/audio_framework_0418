@@ -126,6 +126,12 @@ AudioStreamInfo &AudioEndpoint::GetAudioStreamInfo()
     return dstStreamInfo_;
 }
 
+int32_t AudioEndpoint::OnStandby(IAudioProcessStream *processStream)
+{
+    AUDIO_INFO_LOG("not support");
+    return SUCCESS;
+}
+
 AudioEndpointInner::AudioEndpointInner(EndpointType type, uint64_t id, AudioMode audioMode)
     : endpointType_(type), id_(id), audioMode_(audioMode), injector_(AudioInjectorService::GetInstance())
 {

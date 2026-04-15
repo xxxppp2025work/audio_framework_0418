@@ -186,6 +186,8 @@ public:
 
     void SetIsFirstFrame(bool value) override;
 
+    int32_t HandleStandbyCallback() override;
+
     int32_t ResetStaticPlayPosition() override;
 
     void CheckInnerCapVoIP() override;
@@ -345,6 +347,7 @@ public:
     virtual ~ProcessCbImpl() = default;
 
     int32_t OnEndpointChange(int32_t status) override;
+    int32_t OnStandby() override;
 
 private:
     std::weak_ptr<AudioProcessInClientInner> processInClientInner_;
@@ -362,6 +365,14 @@ int32_t ProcessCbImpl::OnEndpointChange(int32_t status)
 {
     AUDIO_INFO_LOG("OnEndpointChange: %{public}d", status);
     return SUCCESS;
+}
+
+int32_t ProcessCbImpl::OnStandby()
+{
+    AUDIO_INFO_LOG("OnStandby callback received");
+    auto processInClient = processInClientInner_.lock();
+    CHECK_AND_RETURN_RET_LOG(processInClient != nullptr, ERR_OPERATION_FAILED, "processInClientInner_ is null");
+    return processInClient->HandleStandbyCallback();
 }
 
 std::mutex g_audioServerProxyMutex;
@@ -2018,6 +2029,13 @@ int32_t AudioProcessInClientInner::ResetStaticPlayPosition()
 
     ExitStandByIfNeed();
     return processProxy_->ResetStaticPlayPosition();
+}
+
+int32_t AudioProcessInClientInner::HandleStandbyCallback()
+{
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "processProxy_ is nullptr");
+    processProxy_->NotifyStandbyState();
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -303,8 +303,22 @@ void AudioProcessInServer::EnableStandby()
     processBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
     enterStandbyTime_ = ClockTime::GetCurNano();
     audioStreamChecker_->RecordStandbyTime(true);
-    CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_STANDBY);
+    NotifyStandbyChange();
     WriterRenderStreamStandbySysEvent(sessionId_, 1);
+}
+
+void AudioProcessInServer::NotifyStandbyChange()
+{
+    std::lock_guard<std::mutex> lock(registerProcessCbLock_);
+    CHECK_AND_RETURN_LOG(object_, "object_ is nullptr");
+    sptr<IProcessCb> processCb = iface_cast<IProcessCb>(object_);
+    CHECK_AND_RETURN_LOG(processCb, "processCb is nullptr");
+    processCb->OnStandby();
+}
+
+int32_t AudioProcessInServer::NotifyStandbyState()
+{
+    return CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_STANDBY);
 }
 
 int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,

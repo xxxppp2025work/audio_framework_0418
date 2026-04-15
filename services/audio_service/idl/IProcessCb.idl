@@ -17,4 +17,5 @@ package OHOS.AudioStandard;
 
 interface IProcessCb {
     [ipccode 0] void OnEndpointChange([in] int status);
+    void OnStandby();
 }

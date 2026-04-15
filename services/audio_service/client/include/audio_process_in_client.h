@@ -179,6 +179,8 @@ public:
 
     virtual void SetIsFirstFrame(bool value) = 0;
 
+    virtual int32_t HandleStandbyCallback() == 0;
+
     virtual int32_t ResetStaticPlayPosition() = 0; // Only can be used in static mode.
 
     virtual void CheckInnerCapVoIP() = 0;

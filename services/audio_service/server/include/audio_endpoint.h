@@ -117,6 +117,8 @@ public:
     
     virtual ~AudioEndpoint() = default;
 
+    virtual int32_t OnStandby(IAudioProcessStream *processStream);
+
 protected:
     // SamplingRate EncodingType SampleFormat Channel
     AudioStreamInfo dstStreamInfo_;
