@@ -93,9 +93,7 @@ private:
 
 static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturerPrivate> &audioCapturer)
 {
-    if (audioCapturer == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(audioCapturer != nullptr, "AudioCapturer is nullptr");
     auto debugCallback = std::make_shared<AudioCapturerDebugCallbackImpl>(std::weak_ptr<AudioCapturer>(audioCapturer));
     CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create capturer debug callback failed");
     uint32_t debugKey = 0;

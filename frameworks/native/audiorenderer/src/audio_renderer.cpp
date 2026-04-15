@@ -156,9 +156,7 @@ private:
 
 static void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendererPrivate> &audioRenderer)
 {
-    if (audioRenderer == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(audioRenderer != nullptr, "AudioRenderer is nullptr");
     auto debugCallback = std::make_shared<AudioRendererDebugCallbackImpl>(std::weak_ptr<AudioRenderer>(audioRenderer));
     CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create renderer debug callback failed");
     uint32_t debugKey = 0;

@@ -69,9 +69,7 @@ private:
 
 static void RegisterAudioLoopbackDebugManager(const std::shared_ptr<AudioLoopbackPrivate> &audioLoopback)
 {
-    if (audioLoopback == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN_LOG(audioLoopback != nullptr, "AudioLoopback is nullptr");
     auto debugCallback = std::make_shared<AudioLoopbackDebugCallbackImpl>(std::weak_ptr<AudioLoopback>(audioLoopback));
     CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create loopback debug callback failed");
     uint32_t debugKey = 0;
