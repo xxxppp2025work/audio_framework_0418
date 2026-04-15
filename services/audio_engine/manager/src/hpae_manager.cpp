@@ -1121,6 +1121,9 @@ void HpaeManager::HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> s
         sinkInputs_[sessionId].deviceSinkId = sinkNameSinkIdMap_[sinkName];
         sinkInputs_[sessionId].sinkName = sinkName;
     }
+    if (auto serviceCallback = serviceCallback_.lock()) {
+        serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
+    }
 }
 
 void HpaeManager::HandleMoveSourceOutput(HpaeCaptureMoveInfo moveInfo, std::string sourceName)
@@ -1300,9 +1303,6 @@ void HpaeManager::HandleUpdateSpanSize(uint32_t sessionId, uint32_t spanSizeInFr
         CHECK_AND_RETURN_LOG(it != rendererIdStreamInfoMap_.end(), "renderer session not found");
         it->second.streamInfo.frameLen = spanSizeInFrame;
         UpdateStatus(it->second.statusCallback, OPERATION_UPDATE_SPANSIZE, sessionId);
-        if (auto serviceCallback = serviceCallback_.lock()) {
-            serviceCallback->OnMoveSinkInputByIndexOrNameCb(SUCCESS);
-        }
     } else if (streamClassType == HPAE_STREAM_CLASS_TYPE_RECORD) {
         auto it = capturerIdStreamInfoMap_.find(sessionId);
         CHECK_AND_RETURN_LOG(it != capturerIdStreamInfoMap_.end(), "capturer session not found");

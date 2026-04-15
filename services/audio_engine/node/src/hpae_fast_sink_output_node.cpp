@@ -598,6 +598,7 @@ void HpaeFastSinkOutputNode::ReSyncPosition()
 
 bool HpaeFastSinkOutputNode::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime)
 {
+    Trace trace("HpaeFastSinkOutputNode::GetDeviceHandleInfo " + GetTraceInfo());
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, false, "audioRendererSink_ is nullptr");
     int64_t timeSec = 0;
     int64_t timeNanoSec = 0;

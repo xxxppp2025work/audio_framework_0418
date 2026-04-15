@@ -1368,11 +1368,13 @@ int32_t RendererInServer::StartInner()
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[StartInner]Policy start client failed, reason: %{public}d", ret));
 
-    // Bluetooth connection may take a long time, which may cause the data before and after the connection
-    // are not continuous, resulting in pop sounds. To avoid the problem,
-    // WaitForDataConnection() needs to be called after UpdateSessionOperation(), where device is activated,
-    // and also before stream_->Start(), where the stream is actually started.
-    WaitForDataConnection();
+    if (!(processConfig_.rendererInfo.audioFlag & AUDIO_OUTPUT_FLAG_FAST)) {
+        // Bluetooth connection may take a long time, which may cause the data before and after the connection
+        // are not continuous, resulting in pop sounds. To avoid the problem,
+        // WaitForDataConnection() needs to be called after UpdateSessionOperation(), where device is activated,
+        // and also before stream_->Start(), where the stream is actually started.
+        WaitForDataConnection();
+    }
 
     ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK ||
         managerType_ == AUDIO_VIVID_3DA_DIRECT_PLAYBACK) ?
