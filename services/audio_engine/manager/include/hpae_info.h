@@ -100,6 +100,7 @@ struct HpaeStreamInfo {
     std::string deviceName;
     bool isMoveAble = true;
     bool keepRunning = false;
+    bool isLoopback = false;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
     bool mixWithWakeUp = false;
 };
@@ -129,6 +130,7 @@ struct HpaeSinkInfo {
     std::string splitMode;
     bool needEmptyChunk = true;
     bool auxSinkEnable = false;
+    bool isLoopback = false;
 };
 
 enum HpaeEcType {

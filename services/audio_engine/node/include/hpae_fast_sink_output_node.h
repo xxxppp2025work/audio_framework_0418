@@ -80,6 +80,9 @@ public:
     void NotifyStreamChangeToSink(StreamChangeType change,
         uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
 
+    // Loopback state
+    void SetLoopbackState(bool isExistLoopback);
+
 private:
     static constexpr int64_t ONE_MILLISECOND_DURATION_NS = 1000000;
     static constexpr int64_t THREE_MILLISECOND_DURATION_NS = 3000000;
@@ -193,6 +196,7 @@ private:
     int renderFrameNum_ = 0;
     std::time_t startMuteTime_ = 0;
     bool isInSilentState_ = false;
+    bool isExistLoopback_ = false;
 
     // Position tracking
     std::atomic<uint64_t> posInFrame_ = 0;

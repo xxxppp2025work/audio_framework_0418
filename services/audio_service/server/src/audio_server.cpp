@@ -2084,6 +2084,9 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
             return nullptr;
         }
         AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
+        if (config.capturerInfo.isLoopback || config.rendererInfo.isLoopback) {
+            AudioService::GetInstance()->SetIncMaxLoopbackStreamCnt(config.audioMode);
+        }
         sptr<IRemoteObject> remoteObject= ipcStream->AsObject();
         pipeInfoGuard->SetReleaseFlag(false);
         return remoteObject;

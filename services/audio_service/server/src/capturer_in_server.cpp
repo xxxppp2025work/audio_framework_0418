@@ -393,6 +393,8 @@ void CapturerInServer::RecordOverflowStatus(bool currentStatus)
 // LCOV_EXCL_START
 void CapturerInServer::ReadData(size_t length)
 {
+    // Loopback should not copy data to the buffer
+    CHECK_AND_RETURN(processConfig_.capturerInfo.isLoopback);
     CHECK_AND_RETURN_LOG(length >= spanSizeInBytes_,
         "Length %{public}zu is less than spanSizeInBytes %{public}zu", length, spanSizeInBytes_);
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
@@ -460,6 +462,8 @@ int32_t CapturerInServer::OnReadData(size_t length)
 // LCOV_EXCL_START
 int32_t CapturerInServer::OnReadData(int8_t *outputData, size_t requestDataLen)
 {
+    // Loopback should not copy data to the buffer
+    CHECK_AND_RETURN_RET(processConfig_.capturerInfo.isLoopback, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(status_.load() == I_STATUS_STARTED, ERR_READ_FAILED, "CapturerInServer is not started");
     CHECK_AND_RETURN_RET_LOG(requestDataLen >= spanSizeInBytes_, ERR_READ_FAILED,
         "Length %{public}zu is less than spanSizeInBytes %{public}zu", requestDataLen, spanSizeInBytes_);
@@ -868,6 +872,11 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
         HandleOperationStopped(CAPTURER_STAGE_STOP_BY_RELEASE);
     }
     status_ = I_STATUS_RELEASED;
+
+    if (processConfig_.capturerInfo.isLoopback) {
+        AudioService::GetInstance()->SetDecMaxLoopbackStreamCnt(processConfig_.audioMode);
+        AudioService::GetInstance()->DisableLoopback();
+    }
 
     CapturerClockManager::GetInstance().DeleteCapturerClock(streamIndex_);
 #ifdef HAS_FEATURE_INNERCAPTURER

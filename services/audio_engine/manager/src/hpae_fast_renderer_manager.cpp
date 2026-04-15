@@ -365,6 +365,7 @@ int32_t HpaeFastRendererManager::InitSinkInner(bool isReload)
     attr.filePath = sinkInfo_.filePath.c_str();
     attr.aux = sinkInfo_.splitMode.c_str();
     attr.audioStreamFlag = sinkInfo_.deviceClass == "primary_mmap_voip" ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
+    attr.isLoopback = sinkInfo_.isLoopback;
     AUDIO_INFO_LOG("InitSinkInner attr, deviceClass:%{public}s deviceType:%{public}d flag:%{public}u "
         "channelLayout:%{public}" PRIu64, sinkInfo_.deviceClass.c_str(), sinkInfo_.deviceType,
         attr.audioStreamFlag, sinkInfo_.channelLayout);
@@ -478,6 +479,10 @@ int32_t HpaeFastRendererManager::CreateStream(const HpaeStreamInfo &streamInfo)
         node->SetState(HPAE_SESSION_PREPARED);
         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, RENDERER_PREPARED,
             node->GetAppUid());
+        if (streamInfo.isLoopback) {
+            loopbackSessionIds_.insert(streamInfo.sessionId);
+            UpdateLoopbackState();
+        }
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -496,6 +501,8 @@ int32_t HpaeFastRendererManager::DestroyStream(uint32_t sessionId)
         node->SetState(HPAE_SESSION_RELEASED);
         DeleteSessionNodes(sessionId);
         RemoveNodeFromMap(sessionId);
+        loopbackSessionIds_.erase(sessionId);
+        UpdateLoopbackState();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -582,6 +589,15 @@ int32_t HpaeFastRendererManager::Stop(uint32_t sessionId)
 int32_t HpaeFastRendererManager::Release(uint32_t sessionId)
 {
     return DestroyStream(sessionId);
+}
+
+void HpaeFastRendererManager::UpdateLoopbackState()
+{
+    bool isExistLoopback = !loopbackSessionIds_.empty();
+    isExistLoopback_.store(isExistLoopback);
+    if (sinkOutputNode_ != nullptr) {
+        sinkOutputNode_->SetLoopbackState(isExistLoopback);
+    }
 }
 
 void HpaeFastRendererManager::MoveStreamSync(uint32_t sessionId, const std::string &sinkName)

@@ -940,6 +940,7 @@ void HpaeFastSinkOutputNode::UpdateSilentState(uint8_t *buffer, size_t bufferSiz
 void HpaeFastSinkOutputNode::ZeroVolumeCheck(int32_t vol)
 {
     CHECK_AND_RETURN(needCheckZeroVolume_);
+    CHECK_AND_RETURN(!isExistLoopback_);
     if (currentOutputDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
         return;
     }
@@ -1017,6 +1018,12 @@ void HpaeFastSinkOutputNode::ResetZeroVolumeState()
 {
     zeroVolumeStartTime_ = INT64_MAX;
     zeroVolumeState_ = INACTIVE;
+}
+
+void HpaeFastSinkOutputNode::SetLoopbackState(bool isExistLoopback)
+{
+    isExistLoopback_ = isExistLoopback;
+    AUDIO_INFO_LOG("SetLoopbackState:%{public}d sessionId:%{public}u", isExistLoopback, GetSessionId());
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

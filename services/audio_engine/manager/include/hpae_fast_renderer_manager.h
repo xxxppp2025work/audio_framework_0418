@@ -17,6 +17,7 @@
 #define HPAE_FAST_RENDER_MANAGER_H
 
 #include <unordered_map>
+#include <unordered_set>
 #include <memory>
 #include <atomic>
 #include <string>
@@ -131,6 +132,7 @@ private:
     void MoveStreamSync(uint32_t sessionId, const std::string &sinkName);
     bool CheckIsStreamRunning();
     void AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node, bool isConnect = true);
+    void UpdateLoopbackState();
     void MoveAllStreamToNewSink(const std::string &sinkName, const std::vector<uint32_t> &moveIds,
         MoveSessionType moveType);
     int32_t InitSinkInner(bool isReload = false);
@@ -168,6 +170,10 @@ private:
 
     // App UID tracking
     std::vector<int32_t> appsUid_;
+
+    // Loopback tracking
+    std::unordered_set<uint32_t> loopbackSessionIds_;
+    std::atomic<bool> isExistLoopback_{false};
 
     int64_t noneStreamTime_ = 0; // if no stream, 3s time out to stop rendersink
 };
