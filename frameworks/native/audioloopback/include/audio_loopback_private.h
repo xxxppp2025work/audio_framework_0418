@@ -56,6 +56,7 @@ class AudioLoopbackPrivate : public AudioLoopback,
                              public std::enable_shared_from_this<AudioLoopbackPrivate>,
                              public AudioCapturerReadCallback,
                              public AudioRendererWriteCallback {
+    friend void RegisterAudioLoopbackDebugManager(const std::shared_ptr<AudioLoopbackPrivate> &audioLoopback);
 public:
     explicit AudioLoopbackPrivate(AudioLoopbackMode mode, const AppInfo &appInfo);
     virtual ~AudioLoopbackPrivate();
@@ -74,7 +75,6 @@ public:
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
     int32_t GetLoopbackDebugInfo(AudioLoopbackDebugInfo &debugInfo) const override;
     uint32_t GetLoopbackDebugKey() const override { return debugKey_; }
-    uint32_t debugKey_ = 0;
 
     static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:
@@ -152,6 +152,7 @@ private:
     DeviceType activeOutputDevice_ = DEVICE_TYPE_NONE;
     DeviceType activeInputDevice_ = DEVICE_TYPE_NONE;
     std::unordered_set<DeviceType> validDevice;
+    uint32_t debugKey_ = 0;
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

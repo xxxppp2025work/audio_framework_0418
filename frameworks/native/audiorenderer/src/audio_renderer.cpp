@@ -154,19 +154,20 @@ private:
     std::weak_ptr<AudioRenderer> audioRenderer_;
 };
 
-static void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendererPrivate> &audioRenderer,
-    uint32_t &debugKey)
+static void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendererPrivate> &audioRenderer)
 {
     if (audioRenderer == nullptr) {
         return;
     }
     auto debugCallback = std::make_shared<AudioRendererDebugCallbackImpl>(std::weak_ptr<AudioRenderer>(audioRenderer));
     CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create renderer debug callback failed");
+    uint32_t debugKey = 0;
     int32_t ret = AudioDebugManager::GetInstance().RegisterAudioRenderer(debugKey, debugCallback);
     if (ret != SUCCESS || debugKey == 0) {
         AUDIO_WARNING_LOG("Register renderer debug manager failed, ret:%{public}d, debugKey:%{public}u", ret, debugKey);
         return;
     }
+    audioRenderer->debugKey_ = debugKey;
     AUDIO_INFO_LOG("Register renderer debug manager success, debugKey:%{public}u", debugKey);
 }
 
@@ -185,7 +186,10 @@ AudioRendererPrivate::~AudioRendererPrivate()
     for (auto id : usedSessionId_) {
         AudioPolicyManager::GetInstance().UnregisterDeviceChangeWithInfoCallback(id);
     }
-    (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(debugKey_);
+    if (debugKey_ != 0) {
+        (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(debugKey_);
+        debugKey_ = 0;
+    }
 
     RendererState state = GetStatus();
     if (state != RENDERER_RELEASED && state != RENDERER_NEW) {
@@ -341,7 +345,7 @@ std::unique_ptr<AudioRenderer> AudioRenderer::Create(AudioStreamType audioStream
 
     auto sharedRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, true);
     CHECK_AND_RETURN_RET_LOG(sharedRenderer != nullptr, nullptr, "renderer is null");
-    RegisterAudioRendererDebugManager(sharedRenderer, sharedRenderer->debugKey_);
+    RegisterAudioRendererDebugManager(sharedRenderer);
     return std::make_unique<SharedAudioRendererWrapper>(sharedRenderer);
 }
 
@@ -428,7 +432,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions 
     audioRenderer->SetRenderMode(RENDER_MODE_STATIC);
     CHECK_AND_RETURN_RET_LOG(audioRenderer->SetStaticBufferCallback(callback) == SUCCESS,
         nullptr, "SetStaticBufferCallback fail");
-    RegisterAudioRendererDebugManager(audioRenderer, audioRenderer->debugKey_);
+    RegisterAudioRendererDebugManager(audioRenderer);
     return audioRenderer;
 }
 
@@ -521,7 +525,9 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
     }
     RecordBootAnimationStateTime(appInfo.appUid, BootAnimationState::CREATE_RENDERER_END);
 
-    RegisterAudioRendererDebugManager(audioRenderer, audioRenderer->debugKey_);
+    if (audioRenderer != nullptr) {
+        RegisterAudioRendererDebugManager(audioRenderer, audioRenderer->debugKey_);
+    }
 
     return audioRenderer;
 }
@@ -1588,7 +1594,10 @@ int32_t AudioRendererPrivate::ReleaseImpl()
     for (auto id : usedSessionId_) {
         AudioPolicyManager::GetInstance().UnregisterDeviceChangeWithInfoCallback(id);
     }
-    (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(debugKey_);
+    if (debugKey_ != 0) {
+        (void)AudioDebugManager::GetInstance().UnregisterAudioRenderer(debugKey_);
+        debugKey_ = 0;
+    }
     SetReleaseFlagNoLock(false);
     lock.unlock();
     RemoveRendererPolicyServiceDiedCallback(audioStream_);

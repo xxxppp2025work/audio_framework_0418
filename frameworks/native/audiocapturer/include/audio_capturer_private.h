@@ -33,6 +33,7 @@ class CapturerPolicyServiceDiedCallback;
 class InputDeviceChangeWithInfoCallbackImpl;
 
 class AudioCapturerPrivate : public AudioCapturer, public std::enable_shared_from_this<AudioCapturerPrivate> {
+    friend void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturerPrivate> &audioCapturer);
 public:
     bool Start() override { return StartImpl() == SUCCESS; }
     int32_t StartWithError() override { return StartImpl(); }
@@ -106,7 +107,6 @@ public:
     FastStatus GetFastStatus() override;
     int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const override;
     uint32_t GetCapturerDebugKey() const override { return debugKey_; }
-    uint32_t debugKey_ = 0;
 
     uint32_t GetOverflowCount() const override;
     int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const override;
@@ -255,6 +255,7 @@ private:
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
     bool isFirstTimeSetMainThreadState_ = true;
+    uint32_t debugKey_ = 0;
 };
 
 class AudioCapturerInterruptCallbackImpl : public AudioInterruptCallback {

@@ -91,19 +91,20 @@ private:
     std::weak_ptr<AudioCapturer> audioCapturer_;
 };
 
-static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturerPrivate> &audioCapturer,
-    uint32_t &debugKey)
+static void RegisterAudioCapturerDebugManager(const std::shared_ptr<AudioCapturerPrivate> &audioCapturer)
 {
     if (audioCapturer == nullptr) {
         return;
     }
     auto debugCallback = std::make_shared<AudioCapturerDebugCallbackImpl>(std::weak_ptr<AudioCapturer>(audioCapturer));
     CHECK_AND_RETURN_LOG(debugCallback != nullptr, "Create capturer debug callback failed");
+    uint32_t debugKey = 0;
     int32_t ret = AudioDebugManager::GetInstance().RegisterAudioCapturer(debugKey, debugCallback);
     if (ret != SUCCESS || debugKey == 0) {
         AUDIO_WARNING_LOG("Register capturer debug manager failed, ret:%{public}d, debugKey:%{public}u", ret, debugKey);
         return;
     }
+    audioCapturer->debugKey_ = debugKey;
     AUDIO_INFO_LOG("Register capturer debug manager success, debugKey:%{public}u", debugKey);
 }
 
@@ -1454,7 +1455,10 @@ int32_t AudioCapturerPrivate::ReleaseImpl()
     (void)AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(sessionID_);
 
     RemoveCapturerPolicyServiceDiedCallback(audioStream_);
-    (void)AudioDebugManager::GetInstance().UnregisterAudioCapturer(debugKey_);
+    if (debugKey_ != 0) {
+        (void)AudioDebugManager::GetInstance().UnregisterAudioCapturer(debugKey_);
+        debugKey_ = 0;
+    }
 
     return audioStream_->ReleaseAudioStream() ? SUCCESS : ERROR;
 }
