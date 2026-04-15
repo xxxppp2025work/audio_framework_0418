@@ -25,6 +25,7 @@
 #include "audio_select_interface_service.h"
 #include "audio_router_infra.h"
 #include "audio_router_select_strategy.h"
+#include "audio_connected_device.h"
 #include "i_hpae_manager.h"
 #include "audio_volume.h"
 using namespace testing::ext;
@@ -7047,6 +7048,105 @@ HWTEST_F(AudioCoreServiceUnitTest, GetEnhancedRoutingSupported_001, TestSize.Lev
     bool supported = AudioSelectInterfaceService::GetInstance().GetEnhancedRoutingSupported();
     EXPECT_EQ(supported, AudioRouterSelectStrategy::GetInstance().GetEnhancedRoutingSupported());
     EXPECT_EQ(GetServerPtr()->coreService_->GetEnhancedRoutingSupported(), supported);
+}
+
+/**
+ * @tc.name  : NotifyRemoteRouteStateChange_001
+ * @tc.number: NotifyRemoteRouteStateChange_001
+ * @tc.desc  : Test NotifyRemoteRouteStateChange with LOCAL_NETWORK_ID returns directly without processing.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, NotifyRemoteRouteStateChange_001, TestSize.Level1)
+{
+    std::string networkId = LOCAL_NETWORK_ID;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
+    bool enable = true;
+    EXPECT_NO_THROW(GetServerPtr()->eventEntry_->NotifyRemoteRouteStateChange(networkId, deviceType, enable));
+}
+
+/**
+ * @tc.name  : NotifyRemoteRouteStateChange_002
+ * @tc.number: NotifyRemoteRouteStateChange_002
+ * @tc.desc  : Test NotifyRemoteRouteStateChange with non-existent remote device returns directly.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, NotifyRemoteRouteStateChange_002, TestSize.Level1)
+{
+    std::string networkId = "remote_network_id_not_exist";
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
+    bool enable = false;
+    EXPECT_NO_THROW(GetServerPtr()->eventEntry_->NotifyRemoteRouteStateChange(networkId, deviceType, enable));
+}
+
+/**
+ * @tc.name  : NotifyRemoteRouteStateChange_003
+ * @tc.number: NotifyRemoteRouteStateChange_003
+ * @tc.desc  : Test NotifyRemoteRouteStateChange with enable=true sets CONNECTED state.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, NotifyRemoteRouteStateChange_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> remoteDevice = std::make_shared<AudioDeviceDescriptor>();
+    remoteDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
+    remoteDevice->networkId_ = "test_remote_network_003";
+    remoteDevice->deviceRole_ = OUTPUT_DEVICE;
+    remoteDevice->connectState_ = VIRTUAL_CONNECTED;
+    AudioConnectedDevice::GetInstance().AddConnectedDevice(remoteDevice);
+
+    std::shared_ptr<AudioDeviceDescriptor> preferredDevice = std::make_shared<AudioDeviceDescriptor>();
+    preferredDevice->dmDeviceType_ = DM_DEVICE_TYPE_DEFAULT;
+    AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID, preferredDevice);
+
+    EXPECT_NO_THROW(GetServerPtr()->eventEntry_->NotifyRemoteRouteStateChange(
+        "test_remote_network_003", DEVICE_TYPE_SPEAKER, true));
+
+    AudioConnectedDevice::GetInstance().DelConnectedDevice("test_remote_network_003", DEVICE_TYPE_SPEAKER);
+}
+
+/**
+ * @tc.name  : NotifyRemoteRouteStateChange_004
+ * @tc.number: NotifyRemoteRouteStateChange_004
+ * @tc.desc  : Test NotifyRemoteRouteStateChange with enable=false and non-WIFI_SOUNDBOX device.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, NotifyRemoteRouteStateChange_004, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> remoteDevice = std::make_shared<AudioDeviceDescriptor>();
+    remoteDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
+    remoteDevice->networkId_ = "test_remote_network_004";
+    remoteDevice->deviceRole_ = OUTPUT_DEVICE;
+    remoteDevice->connectState_ = CONNECTED;
+    AudioConnectedDevice::GetInstance().AddConnectedDevice(remoteDevice);
+
+    std::shared_ptr<AudioDeviceDescriptor> preferredDevice = std::make_shared<AudioDeviceDescriptor>();
+    preferredDevice->dmDeviceType_ = DM_DEVICE_TYPE_DEFAULT;
+    AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID, preferredDevice);
+
+    EXPECT_NO_THROW(GetServerPtr()->eventEntry_->NotifyRemoteRouteStateChange(
+        "test_remote_network_004", DEVICE_TYPE_SPEAKER, false));
+
+    AudioConnectedDevice::GetInstance().DelConnectedDevice("test_remote_network_004", DEVICE_TYPE_SPEAKER);
+}
+
+/**
+ * @tc.name  : NotifyRemoteRouteStateChange_005
+ * @tc.number: NotifyRemoteRouteStateChange_005
+ * @tc.desc  : Test NotifyRemoteRouteStateChange with WIFI_SOUNDBOX triggers SetPreferredDevice.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, NotifyRemoteRouteStateChange_005, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> remoteDevice = std::make_shared<AudioDeviceDescriptor>();
+    remoteDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
+    remoteDevice->networkId_ = "test_remote_network_005";
+    remoteDevice->deviceRole_ = OUTPUT_DEVICE;
+    remoteDevice->connectState_ = CONNECTED;
+    AudioConnectedDevice::GetInstance().AddConnectedDevice(remoteDevice);
+
+    std::shared_ptr<AudioDeviceDescriptor> wifiSoundbox = std::make_shared<AudioDeviceDescriptor>();
+    wifiSoundbox->dmDeviceType_ = DM_DEVICE_TYPE_WIFI_SOUNDBOX;
+    AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID, wifiSoundbox);
+
+    EXPECT_NO_THROW(GetServerPtr()->eventEntry_->NotifyRemoteRouteStateChange(
+        "test_remote_network_005", DEVICE_TYPE_SPEAKER, false));
+
+    AudioConnectedDevice::GetInstance().DelConnectedDevice("test_remote_network_005", DEVICE_TYPE_SPEAKER);
+    AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(INVALID_UID, INVALID_STREAM_ID, nullptr);
 }
 } // namespace AudioStandard
 } // namespace OHOS
