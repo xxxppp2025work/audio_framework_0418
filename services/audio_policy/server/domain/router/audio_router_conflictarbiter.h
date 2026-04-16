@@ -19,7 +19,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include "audio_pipe_manager.h"
 #include "audio_device_descriptor.h"
 #include "audio_info.h"

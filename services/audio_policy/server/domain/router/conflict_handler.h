@@ -18,7 +18,6 @@
 
 #include "audio_device_descriptor.h"
 #include "audio_info.h"
-#include <string>
 #include <vector>
 #include <memory>
 

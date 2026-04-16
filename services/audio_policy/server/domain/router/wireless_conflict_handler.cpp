@@ -64,11 +64,12 @@ bool WirelessConflictHandler::Detect(const std::shared_ptr<AudioDeviceDescriptor
     }
     
     const std::string &mac = device->macAddress_;
+    bool isOutputDevice = (device->deviceRole_ == OUTPUT_DEVICE);
     
     for (auto &info : outputStreamDevices_) {
         if (info.device != nullptr && info.device->macAddress_ == mac) {
             int existingPriority = GetPriority(info.streamUsage, SOURCE_TYPE_INVALID, info.routerType, true);
-            int currentPriority = GetPriority(STREAM_USAGE_UNKNOWN, SOURCE_TYPE_INVALID, routerType, true);
+            int currentPriority = GetPriority(STREAM_USAGE_UNKNOWN, SOURCE_TYPE_INVALID, routerType, isOutputDevice);
             if (existingPriority > currentPriority) {
                 return true;
             }
@@ -78,7 +79,7 @@ bool WirelessConflictHandler::Detect(const std::shared_ptr<AudioDeviceDescriptor
     for (auto &info : inputStreamDevices_) {
         if (info.device != nullptr && info.device->macAddress_ == mac) {
             int existingPriority = GetPriority(STREAM_USAGE_UNKNOWN, info.sourceType, info.routerType, false);
-            int currentPriority = GetPriority(STREAM_USAGE_UNKNOWN, SOURCE_TYPE_INVALID, routerType, false);
+            int currentPriority = GetPriority(STREAM_USAGE_UNKNOWN, SOURCE_TYPE_INVALID, routerType, isOutputDevice);
             if (existingPriority > currentPriority) {
                 return true;
             }
