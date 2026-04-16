@@ -440,7 +440,7 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
-    RouterType *routerType, const uint32_t sessionID)
+    RouterType &routerType, const uint32_t sessionID)
 {
     StartArbiterContext();
     
@@ -465,9 +465,7 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType
         StopArbiterContext();
         return desc;
     }
-    if (routerType != nullptr) {
-        *routerType = innerRouterType;
-    }
+    routerType = innerRouterType;
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     descs.push_back(make_shared<AudioDeviceDescriptor>(*desc));
     if (audioDeviceRefinerCb_ != nullptr) {
