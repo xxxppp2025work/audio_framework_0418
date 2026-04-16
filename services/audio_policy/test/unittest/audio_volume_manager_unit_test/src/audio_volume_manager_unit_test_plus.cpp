@@ -159,7 +159,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_106, TestSize.Level1)
     int32_t volumeLevel = -1;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_MAX;
     EXPECT_NE(VolumeUtils::GetVolumeTypeFromStreamType(streamType), STREAM_MUSIC);
-    EXPECT_EQ(audioVolumeManager->DeviceIsSupportSafeVolume(), false);
+    EXPECT_EQ(audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume(), false);
 
     audioVolumeManager->CheckToCloseNotification(streamType, volumeLevel);
 }
@@ -178,7 +178,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_107, TestSize.Level1)
     int32_t volumeLevel = 1;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_MAX;
     EXPECT_NE(VolumeUtils::GetVolumeTypeFromStreamType(streamType), STREAM_MUSIC);
-    EXPECT_EQ(audioVolumeManager->DeviceIsSupportSafeVolume(), false);
+    EXPECT_EQ(audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume(), false);
 
     audioVolumeManager->CheckToCloseNotification(streamType, volumeLevel);
 }
@@ -196,7 +196,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_108, TestSize.Level1)
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceCategory_ = CATEGORY_DEFAULT;
 
-    auto ret = audioVolumeManager->DeviceIsSupportSafeVolume();
+    auto ret = audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume();
     EXPECT_EQ(ret, true);
 }
 
@@ -213,7 +213,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_109, TestSize.Level1)
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceCategory_ = BT_CAR;
 
-    auto ret = audioVolumeManager->DeviceIsSupportSafeVolume();
+    auto ret = audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume();
     EXPECT_EQ(ret, true);
 }
 
@@ -230,7 +230,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_110, TestSize.Level1)
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceCategory_ = BT_SOUNDBOX;
 
-    auto ret = audioVolumeManager->DeviceIsSupportSafeVolume();
+    auto ret = audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume();
     EXPECT_EQ(ret, true);
 }
 
@@ -246,7 +246,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_111, TestSize.Level1)
 
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
 
-    auto ret = audioVolumeManager->DeviceIsSupportSafeVolume();
+    auto ret = audioVolumeManager->safeVolumeManager_.DeviceIsSupportSafeVolume();
     EXPECT_EQ(ret, true);
 }
 
@@ -289,7 +289,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_113, TestSize.Level1)
 
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
     auto ret = audioVolumeManager->SetSystemVolumeLevel(streamType, volumeLevel, deviceDesc);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_NE(ret, SUCCESS);
 }
 
 /**
@@ -496,6 +496,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, OnCheckActiveMusicTime_002, TestSize.Level4
  * @tc.number: OnCheckActiveMusicTime_002
  * @tc.desc  : Test SendLoudVolumeMode() without async handler
  */
+#ifdef FEATURE_MULTIMODALINPUT_INPUT
 HWTEST_F(AudioVolumeManagerUnitTest, SendLoudVolumeMode_001, TestSize.Level4)
 {
     auto testVolumeManager = std::make_shared<AudioVolumeManager>();
@@ -504,16 +505,16 @@ HWTEST_F(AudioVolumeManagerUnitTest, SendLoudVolumeMode_001, TestSize.Level4)
     LoudVolumeHoldType funcHoldType = LOUD_VOLUME_MODE_MUSIC;
     bool state = true;
     bool repeatTrigNotif = true;
-    testVolumeManager->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
+    testVolumeManager->loudVolumeManager_->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
 
     state = false;
-    testVolumeManager->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
+    testVolumeManager->loudVolumeManager_->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
 
     repeatTrigNotif = false;
-    testVolumeManager->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
+    testVolumeManager->loudVolumeManager_->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
 
     state = true;
-    testVolumeManager->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
+    testVolumeManager->loudVolumeManager_->SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
 
     std::string testReason = "Default";
     std::string outReason = testVolumeManager->DoLoopCheck(testReason);
@@ -521,7 +522,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, SendLoudVolumeMode_001, TestSize.Level4)
 
     testVolumeManager->DeInit();
 }
-
+#endif
 
 } // namespace AudioStandard
 } // namespace OHOS

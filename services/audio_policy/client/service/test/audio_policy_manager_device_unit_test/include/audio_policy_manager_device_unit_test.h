@@ -18,6 +18,7 @@
 
 #include "gtest/gtest.h"
 #include "audio_policy_manager.h"
+#include "audio_policy_proxy.h"
 #include "audio_server_death_recipient.h"
 #include "audio_policy_log.h"
 #include "iservice_registry.h"
@@ -49,7 +50,7 @@ public:
 
 class ConcreteDeviceChangeWithInfoCallback : public DeviceChangeWithInfoCallback {
     void OnDeviceChangeWithInfo(const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReasonExt reason) override {}
+        const AudioStreamDeviceChangeReasonExt reason, const AudioDeviceDescriptor &preDeviceInfo) override {}
     void OnRecreateStreamEvent(
         const uint32_t sessionId, const int32_t streamFlag, const AudioStreamDeviceChangeReasonExt reason) override {}
 };

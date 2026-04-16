@@ -22,6 +22,8 @@ config("audio_capturer_config") {
     "../../../frameworks/native/audiostream/include",
     "../../../services/audio_service/client/include",
     "../audioschedule/include",
+    "../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../audiodefinitions/include",
   ]
 
   cflags = [
@@ -60,6 +62,7 @@ ohos_shared_library("audio_capturer") {
   sources = [
     "../../../services/audio_policy/server/domain/device/src/audio_device_descriptor.cpp",
     "src/audio_capturer.cpp",
+    "../../../services/audio_service/client/src/audio_filter.cpp",
     "src/audio_capturer_proxy_obj.cpp",
   ]
 
@@ -78,6 +81,7 @@ ohos_shared_library("audio_capturer") {
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
     "../audioschedule:audio_schedule",
+    "../audio_debug_manager:audio_debug_manager",
   ]
 
   if (audio_framework_feature_low_latency) {

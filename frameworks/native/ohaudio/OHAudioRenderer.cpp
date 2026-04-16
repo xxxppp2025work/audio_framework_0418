@@ -20,6 +20,7 @@
 #include <limits>
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "OHAudioCommon.h"
 
 using OHOS::AudioStandard::Timestamp;
 
@@ -489,6 +490,36 @@ OH_AudioStream_Result OH_AudioRenderer_GetLatency(OH_AudioRenderer* renderer,
     return AUDIOSTREAM_SUCCESS;
 }
 
+OH_AudioStream_Result OH_AudioRenderer_SetIndependentAudioSessionStrategy(
+    OH_AudioRenderer* renderer, const OH_AudioSession_Strategy *strategy, uint32_t behavior)
+{
+    OHOS::AudioStandard::OHAudioRenderer *audioRenderer = convertRenderer(renderer);
+    CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert renderer failed");
+    CHECK_AND_RETURN_RET_LOG(strategy != nullptr,
+        AUDIOSTREAM_ERROR_INVALID_PARAM, "strategy is nullptr");
+    CHECK_AND_RETURN_RET_LOG(
+        (behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
+        AUDIOSTREAM_ERROR_INVALID_PARAM, "param behavior is invalid");
+
+    OHOS::AudioStandard::AudioSessionStrategy audioStrategy;
+    audioStrategy.concurrencyMode =
+        static_cast<OHOS::AudioStandard::AudioConcurrencyMode>(strategy->concurrencyMode);
+    switch (audioStrategy.concurrencyMode) {
+        case OHOS::AudioStandard::AudioConcurrencyMode::DEFAULT:
+        case OHOS::AudioStandard::AudioConcurrencyMode::MIX_WITH_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::DUCK_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::PAUSE_OTHERS:
+            break;
+        default:
+            AUDIO_ERR_LOG("concurrencyMode is invalid");
+            return AUDIOSTREAM_ERROR_INVALID_PARAM;
+    }
+    int32_t ret = audioRenderer->SetIndependentAudioSessionStrategy(audioStrategy, behavior);
+    CHECK_AND_RETURN_RET_LOG(ret == OHOS::AudioStandard::SUCCESS,
+        AUDIOSTREAM_ERROR_ILLEGAL_STATE, "Set independent audio session strategy failed");
+    return AUDIOSTREAM_SUCCESS;
+}
+
 namespace OHOS {
 namespace AudioStandard {
 OHAudioRenderer::OHAudioRenderer()
@@ -594,7 +625,8 @@ int32_t OHAudioRenderer::GetSamplingRate()
     CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, MONO, "renderer client is nullptr");
     AudioRendererParams params;
     audioRenderer_->GetParams(params);
-    return params.sampleRate;
+    return params.customSampleRate != 0 ?
+        static_cast<int32_t>(params.customSampleRate) : static_cast<int32_t>(params.sampleRate);
 }
 
 AudioSampleFormat OHAudioRenderer::GetSampleFormat()
@@ -1053,6 +1085,12 @@ int32_t OHAudioRenderer::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
     return audioRenderer_->GetLatencyWithFlag(latency, flag);
 }
 
+int32_t OHAudioRenderer::SelectOutputDevice(OH_AudioDeviceDescriptor *desc) const
+{
+    CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, ERR_INVALID_PARAM, "renderer client is nullptr");
+    return audioRenderer_->SelectOutputDevice(OHAudioCommon::ConvertDevice(desc));
+}
+
 int32_t OHAudioRenderer::SetDefaultOutputDevice(DeviceType deviceType)
 {
     CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, ERROR, "renderer client is nullptr");
@@ -1100,6 +1138,18 @@ StreamUsage OHAudioRenderer::GetOriginalStreamUsage()
 ErrorCallbackType OHAudioRenderer::GetRendererErrorCallbackType()
 {
     return errorCallbackType_;
+}
+
+int32_t OHAudioRenderer::SetIndependentAudioSessionStrategy(
+    const AudioSessionStrategy &strategy, const uint32_t behavior)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, ERROR, "renderer client is nullptr");
+    return audioRenderer_->SetIndependentAudioSessionStrategy(strategy, behavior);
+}
+
+const AudioRenderer *OHAudioRenderer::GetAudioRenderer() const
+{
+    return audioRenderer_.get();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

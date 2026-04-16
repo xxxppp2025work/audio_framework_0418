@@ -42,6 +42,7 @@ public:
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
     int32_t GetSessionId(uint32_t &sessionId);
+    int32_t SetMuteHint(bool mute);
     int32_t Start();
     int32_t Pause();
     int32_t Flush();
@@ -50,7 +51,7 @@ public:
 
     int32_t GetAudioTime(uint64_t &framePos, uint64_t &timestamp);
     int32_t GetLatency(uint64_t &latency);
-    int32_t RequestUserPrivacyAuthority();
+    int32_t RequestUserPrivacyAuthority(uint32_t sessionId);
     int32_t SetInMainThreadState(bool isInMainThread);
     bool IsAppStateBackground(int32_t appPid);
 
@@ -72,10 +73,12 @@ public:
     int32_t StopSession();
     void SetRebuildFlag();
 
-    bool TurnOnMicIndicator(CapturerState capturerState);
+    bool CheckBgRecordPermission(CapturerState capturerState);
+    bool TurnOnMicIndicator();
     bool TurnOffMicIndicator(CapturerState capturerState);
     void TurnOnRemoteMicIndicator();
     void TurnOffRemoteMicIndicator();
+    int32_t ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice);
 
 private:
     bool CheckBGCapture();
@@ -97,6 +100,8 @@ private:
     void RecordOverflowStatus(bool currentStatus);
     void ReportNoBgPermissionEvent();
     void ReportOverflowEvent();
+    int32_t StartPrivacyConfirmDialog(uint32_t sessionId);
+    void OnPrivacyAuthorityResult(bool isAllowed);
 
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -126,7 +131,7 @@ private:
     int64_t lastOverflowTime_ = 0;
     bool resetTime_ = false;
     uint64_t resetTimestamp_ = 0;
-    uint32_t overFlowLogFlag_ = 0;
+    int32_t overFlowLogFlag_ = 0;
     std::unique_ptr<AudioRingCache> ringCache_ = nullptr;
     size_t cacheSizeInBytes_ = 0;
     std::unique_ptr<uint8_t []> dischargeBuffer_ = nullptr;

@@ -35,6 +35,7 @@
 #include "audio_info.h"
 #include "audio_stream_info.h"
 #include "audio_common_utils.h"
+#include "audio_params_utils.h"
 
 #define AUDIO_MS_PER_SECOND 1000
 #define AUDIO_US_PER_SECOND 1000000
@@ -55,6 +56,7 @@ namespace AudioStandard {
 const uint32_t STRING_BUFFER_SIZE = 4096;
 const size_t MILLISECOND_PER_SECOND = 1000;
 const uint32_t AUDIO_ID = 1041;
+constexpr int32_t ROOT_UID = 0;
 constexpr uint32_t BASE_HEX = 16;
 static constexpr int32_t DEFAULT_FAST_SPAN_SIZE_INT_IN_MS = 5;
 static constexpr float DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS = 5.0;
@@ -128,6 +130,7 @@ public:
 class ClockTime {
 public:
     static int64_t GetCurNano();
+    static int64_t GetCurMilli();
     static int64_t GetRealNano();
     static int64_t GetBootNano();
     static int32_t AbsoluteSleep(int64_t nanoTime);
@@ -171,13 +174,12 @@ public:
     static bool VerifyIsSystemApp();
     static bool VerifySelfPermission();
     static bool VerifySystemPermission();
+    static bool VerifyBluetoothPermission();
     static bool VerifyPermission(const std::string &permissionName, uint32_t tokenId);
+    static bool VerifyGeneralPermission(
+        const std::string &permissionName, uint32_t tokenId = 0, bool isRecording = false);
     static bool NeedVerifyBackgroundCapture(int32_t callingUid, SourceType sourceType);
     static bool VerifyBackgroundCapture(uint32_t tokenId, uint64_t fullTokenId);
-    static bool NotifyPrivacyStart(uint32_t targetTokenId, uint32_t sessionId);
-    static bool NotifyPrivacyStop(uint32_t targetTokenId, uint32_t sessionId);
-    static int32_t StartUsingPermission(uint32_t targetTokenId, const char* permission);
-    static int32_t StopUsingPermission(uint32_t targetTokenId, const char* permission);
     static bool CheckCallingUidPermission(const std::vector<uid_t> &allowedUids);
     static int32_t StartRemoteUsingPermission(const std::string &deviceId, const std::string &deviceName,
         const char* permission);
@@ -261,8 +263,6 @@ bool StringConverterFloat(const std::string &str, float &result);
 bool SetSysPara(const std::string& key, int32_t value);
 template <typename T>
 bool GetSysPara(const char *key, T &value);
-
-int32_t GetEngineFlag();
 
 enum AudioDumpFileType {
     AUDIO_APP = 0,

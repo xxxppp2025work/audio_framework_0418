@@ -14,6 +14,7 @@
  */
 
 #include "audio_volume_manager.h"
+#include "audio_interrupt_service.h"
 #include "../../fuzz_utils.h"
 #include <fuzzer/FuzzedDataProvider.h>
 using namespace std;
@@ -58,7 +59,7 @@ void AudioVolumeManagerIsWiredHeadSetFuzzTest(FuzzedDataProvider& fdp)
     DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.IsWiredHeadSet(deviceType);
+    audioVolumeManager.safeVolumeManager_.IsWiredHeadSet(deviceType);
 }
 
 void AudioVolumeManagerIsBlueToothFuzzTest(FuzzedDataProvider& fdp)
@@ -66,7 +67,7 @@ void AudioVolumeManagerIsBlueToothFuzzTest(FuzzedDataProvider& fdp)
     DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.IsBlueTooth(deviceType);
+    audioVolumeManager.safeVolumeManager_.IsBlueTooth(deviceType);
 }
 
 void AudioVolumeManagerCheckMixActiveMusicTimeFuzzTest(FuzzedDataProvider& fdp)
@@ -210,9 +211,10 @@ void AudioVolumeManagerInitFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler = std::make_shared<AudioPolicyServerHandler>();
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
 
     audioVolumeManager.DeInit();
-    audioVolumeManager.Init(audioPolicyServerHandler);
+    audioVolumeManager.Init(audioPolicyServerHandler, interruptService);
 }
 
 void AudioVolumeManagerInitKVStoreFuzzTest(FuzzedDataProvider& fdp)
@@ -325,7 +327,7 @@ void AudioVolumeManagerCancelSafeVolumeNotificationFuzzTest(FuzzedDataProvider& 
 {
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
     int32_t notificationId = g_fuzzUtils.GetData<int32_t>();
-    audioVolumeManager.CancelSafeVolumeNotification(notificationId);
+    audioVolumeManager.safeVolumeManager_.CancelSafeVolumeNotification(notificationId);
 }
 
 void AudioVolumeManagerSetRestoreVolumeLevelFuzzTest(FuzzedDataProvider& fdp)
@@ -393,24 +395,6 @@ void AudioVolumeManagerOnTimerExpiredFuzzTest(FuzzedDataProvider& fdp)
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
     audioVolumeManager.OnTimerExpired();
     audioVolumeManager.GetForceControlVolumeType();
-}
-
-void AudioVolumeManagerPublishLoudVolumeNotificationFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
-    std::string reason = "testReason";
-    int32_t notificationId = g_fuzzUtils.GetData<int32_t>();
-    audioVolumeManager.OnCheckActiveMusicTime(reason);
-    audioVolumeManager.PublishLoudVolumeNotification(notificationId);
-}
-
-void AudioVolumeManagerSendLoudVolumeModeFuzzTest(FuzzedDataProvider& fdp)
-{
-    AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
-    LoudVolumeHoldType funcHoldType = g_fuzzUtils.GetData<LoudVolumeHoldType>();
-    bool state = g_fuzzUtils.GetData<bool>();
-    bool repeatTrigNotif = g_fuzzUtils.GetData<bool>();
-    audioVolumeManager.SendLoudVolumeMode(funcHoldType, state, repeatTrigNotif);
 }
 
 void AudioVolumeManagerSetAppRingMutedFuzzTest(FuzzedDataProvider& fdp)
@@ -503,8 +487,6 @@ void Test(FuzzedDataProvider& fdp)
     AudioVolumeManagerResetRingerModeMuteFuzzTest,
     AudioVolumeManagerGetLoadFlagFuzzTest,
     AudioVolumeManagerOnTimerExpiredFuzzTest,
-    AudioVolumeManagerPublishLoudVolumeNotificationFuzzTest,
-    AudioVolumeManagerSendLoudVolumeModeFuzzTest,
     AudioVolumeManagerSetAppRingMutedFuzzTest,
     AudioVolumeManagerHandleA2dpAbsVolumeFuzzTest,
     AudioVolumeManagerCheckNearlinkActiveMusicTimeFuzzTest,

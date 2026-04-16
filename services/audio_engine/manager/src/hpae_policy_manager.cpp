@@ -213,11 +213,11 @@ void HpaePolicyManager::SetAudioParameter(const std::string &adapterName, const 
     deviceManager->SetAudioParameter(adapterName, key, condition, value);
 }
 
-void HpaePolicyManager::SendInitCommandToAlgo()
+void HpaePolicyManager::NotifyAlgoToStopStream()
 {
     AudioEnhanceChainManager *audioEnhanceChainManager = AudioEnhanceChainManager::GetInstance();
     CHECK_AND_RETURN_LOG(audioEnhanceChainManager != nullptr, "audioEnhanceChainManager is null");
-    audioEnhanceChainManager->SendInitCommand();
+    audioEnhanceChainManager->NotifyChainToStopStream();
 }
 
 void HpaePolicyManager::AddStreamVolumeToEffect(const std::string stringSessionId, const float streamVolume)
@@ -241,11 +241,11 @@ bool HpaePolicyManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout 
     return audioEffectChainManager->IsChannelLayoutSupportedForDspEffect(channelLayout);
 }
 
-void HpaePolicyManager::UpdateCollaborativeProductId(const std::string &productId)
+int32_t HpaePolicyManager::UpdateCollaborativeProductId(const std::string &productId)
 {
     AudioCollaborationManager *audioCollaborationManager = AudioCollaborationManager::GetInstance();
-    CHECK_AND_RETURN_LOG(audioCollaborationManager != nullptr, "null audioCollaborationManager");
-    audioCollaborationManager->UpdateCollaborativeProductId(productId);
+    CHECK_AND_RETURN_RET_LOG(audioCollaborationManager != nullptr, ERR_ILLEGAL_STATE, "null audioCollaborationManager");
+    return audioCollaborationManager->UpdateCollaborativeProductId(productId);
 }
 
 void HpaePolicyManager::LoadCollaborationConfig()

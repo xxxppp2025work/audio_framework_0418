@@ -32,7 +32,9 @@
 #include "microphone_descriptor.h"
 #include "audio_spatialization_types.h"
 #include "audio_stream_descriptor.h"
+#include "audio_debug_info.h"
 #include "audio_capturer_options.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -67,7 +69,9 @@ public:
 
     int32_t SetAdjustVolumeForZone(int32_t zoneId);
 
-    int32_t IsAppVolumeMute(int32_t appUid, bool muted, bool &isMute);
+    int32_t IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute);
+
+    int32_t SetSystemAppVolumePercentageForUid(int32_t appUid, int32_t volumePercentage);
 
     int32_t SetSelfAppVolumeLevel(int32_t volumeLevel, int32_t volumeFlag = 0);
 
@@ -77,7 +81,7 @@ public:
 
     int32_t GetSystemVolumeLevel(AudioVolumeType volumeType, int32_t uid = 0);
 
-    int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
+    int32_t GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage);
 
     int32_t GetSelfAppVolumeLevel(int32_t &volumeLevel);
 
@@ -105,6 +109,8 @@ public:
 
     bool IsOffloadPlaybackSupported(AudioStreamInfo &streamInfo, StreamUsage usage);
 
+    bool IsEnhancedRoutingSupported();
+
     int32_t SelectOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors,
         const int32_t audioDeviceSelectMode = 0);
@@ -119,6 +125,7 @@ public:
     int32_t RestoreOutputDevice(sptr<AudioRendererFilter> audioRendererFilter);
 
     std::string GetSelectedDeviceInfo(int32_t uid, int32_t pid, AudioStreamType streamType);
+    int32_t SetMediaOutputDevice(DeviceType deviceType);
 
     int32_t SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors);
@@ -131,8 +138,7 @@ public:
     int32_t UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
 
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetExcludedDevices(
-        AudioDeviceUsage audioDevUsage);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetExcludedDevices(AudioDeviceUsage audioDevUsage);
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetDevices(DeviceFlag deviceFlag);
 
@@ -141,8 +147,7 @@ public:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetOutputDevice(
         sptr<AudioRendererFilter> audioRendererFilter);
 
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetInputDevice(
-        sptr<AudioCapturerFilter> audioCapturerFilter);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter);
 
     int32_t SetDeviceActive(InternalDeviceType deviceType, bool active, const int32_t uid = INVALID_UID);
 
@@ -309,6 +314,7 @@ public:
         const std::optional<std::shared_ptr<AudioSessionCurrentInputDeviceChangedCallback>> &deviceChangedCallback);
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable);
+    int32_t SetAudioSessionCapturerMuteHint(bool mute);
 
     int32_t SetVolumeKeyEventCallback(const int32_t clientPid,
         const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v = API_9);
@@ -355,8 +361,7 @@ public:
     int32_t GetCurrentCapturerChangeInfos(
         std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos);
 
-    int32_t UpdateStreamState(const int32_t clientUid, StreamSetState streamSetState,
-                                    StreamUsage streamUsage);
+    int32_t UpdateStreamState(const int32_t clientUid, StreamSetState streamSetState, StreamUsage streamUsage);
 
     int32_t GetVolumeGroupInfos(std::string networkId, std::vector<sptr<VolumeGroupInfo>> &infos);
 
@@ -367,6 +372,8 @@ public:
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredInputDeviceDescriptors(
         AudioCapturerInfo &captureInfo);
+
+    int32_t SetDeclaredDeviceTypes(const std::vector<DeviceType> &deviceTypes);
 
     int32_t SetPreferredOutputDeviceChangeCallback(const AudioRendererInfo &rendererInfo,
         const std::shared_ptr<AudioPreferredOutputDeviceChangeCallback> &callback, const int32_t uid = -1);
@@ -424,6 +431,8 @@ public:
     std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t sessionID);
 
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
+
+    int32_t GetAudioDebugInfo(uint32_t sessionId, AudioDebugInfo &audioDebugInfo);
 
     int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support, const int32_t volume);
 
@@ -562,7 +571,7 @@ public:
 
     int32_t RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t uid, const std::set<StreamUsage> &usages);
 
-    int32_t EnableSystemVolumeProxy(int32_t zoneId, bool enable);
+    int32_t EnableSystemVolumeProxy(int32_t zoneId, DeviceType deviceType, bool enable);
 
     int32_t AddStreamToAudioZone(int32_t zoneId, AudioZoneStream stream);
 
@@ -662,17 +671,22 @@ public:
     int32_t GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray);
     bool IsAcousticEchoCancelerSupported(SourceType sourceType);
     bool IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType);
+    std::vector<AudioDevicePair> GetLoopbackSupportedDevicePairs();
+    AudioDevicePair GetLoopbackPreferredDevicePair();
     bool IsSupportInnerCaptureOffload();
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
     bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
+    bool SetLoopbackVolume(float volume);
+    float GetLoopbackVolume();
     int32_t SetAudioRouteCallback(uint32_t sessionId, std::shared_ptr<AudioRouteCallback> callback, uint32_t clientUid);
     int32_t UnsetAudioRouteCallback(uint32_t sessionId);
 
     int32_t SetAudioSceneChangeCallback(const int32_t clientId,
         const std::shared_ptr<AudioManagerAudioSceneChangedCallback> &callback);
 
-    int32_t UnsetAudioSceneChangeCallback(
-        const std::shared_ptr<AudioManagerAudioSceneChangedCallback> &callback);
+    int32_t UnsetAudioSceneChangeCallback(const std::shared_ptr<AudioManagerAudioSceneChangedCallback> &callback);
+
+    int32_t SetSplitModeReady();
 
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
@@ -711,6 +725,7 @@ public:
 
     DirectPlaybackMode GetDirectPlaybackSupport(const AudioStreamInfo &streamInfo, const StreamUsage &streamUsage);
 
+    int32_t SetOffloadAllowedForUid(uint32_t uid, bool allowed);
     int32_t ForceStopAudioStream(StopAudioType audioType);
     bool IsCapturerFocusAvailable(const AudioCapturerInfo &capturerInfo);
     int32_t GetMaxVolumeLevelByUsage(StreamUsage streamUsage);
@@ -731,6 +746,8 @@ public:
     int32_t RegisterPreferredDeviceSetCallback(const std::shared_ptr<PreferredDeviceSetCallback> &callback);
     int32_t UnregisterPreferredDeviceSetCallback(const std::shared_ptr<PreferredDeviceSetCallback> &callback);
     bool IsCollaborativePlaybackSupported();
+    bool IsCollaborativePlaybackSupportedForDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
     int32_t SetCollaborativePlaybackEnabledForDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool enabled);
     bool IsCollaborativePlaybackEnabledForDevice(
@@ -738,6 +755,7 @@ public:
     int32_t ForceVolumeKeyControlType(AudioVolumeType volumeType, int32_t duration);
     int32_t RestoreDistributedDeviceInfo();
 
+    int32_t RecordBootAnimationClientStateTime(const BootAnimationInfo &info);
     int32_t SetVolumeDegreeCallback(const int32_t clientPid,
         const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v = API_9);
     int32_t UnsetVolumeDegreeCallback(const std::shared_ptr<VolumeKeyEventCallback> &callback);
@@ -752,6 +770,11 @@ public:
     AudioScene GetAudioSceneFromAllZones();
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes);
     int32_t NotifyStreamSilentChange(uint32_t streamId);
+    int32_t SetAudioSessionBehavior(const uint32_t behavior);
+    int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        const std::vector<AudioZoneVolumeConfig> &configs);
+    int32_t TriggerAudioZoneVolumeSync();
 
 private:
     AudioPolicyManager() {}

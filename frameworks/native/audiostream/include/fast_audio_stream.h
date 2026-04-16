@@ -87,6 +87,7 @@ public:
     int32_t SetInMainThreadState(bool isInMainThread) override;
     void SetRendererInfo(const AudioRendererInfo &rendererInfo) override;
     void GetRendererInfo(AudioRendererInfo &rendererInfo) override;
+    void CheckInnerCapVoIP() override;
     void SetCapturerInfo(const AudioCapturerInfo &capturerInfo) override;
     int32_t SetAudioStreamInfo(const AudioStreamParams info,
         const std::shared_ptr<AudioClientTracker> &proxyObj,
@@ -107,6 +108,7 @@ public:
     int32_t SetMute(bool mute, StateChangeCmdType cmdType) override;
     int32_t SetBackMute(bool backMute) override;
     bool GetMute() override;
+    int32_t SetMuteHint(bool mute) override;
     int32_t SetSourceDuration(int64_t duration) override;
     float GetVolume() override;
     int32_t SetDuckVolume(float volume) override;

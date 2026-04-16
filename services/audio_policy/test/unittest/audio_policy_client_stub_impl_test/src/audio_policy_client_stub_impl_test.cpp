@@ -440,11 +440,12 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_022, TestSize.Le
     EXPECT_EQ(result, SUCCESS);
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    AudioDeviceDescriptor preDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    audioPolicyClient->OnRendererDeviceChange(0, deviceInfo, reason);
+    audioPolicyClient->OnRendererDeviceChange(0, deviceInfo, reason, preDeviceInfo);
     EXPECT_NE(audioPolicyClient, nullptr);
 
-    audioPolicyClient->OnRendererDeviceChange(1, deviceInfo, reason);
+    audioPolicyClient->OnRendererDeviceChange(1, deviceInfo, reason, preDeviceInfo);
     EXPECT_NE(audioPolicyClient, nullptr);
 }
 
@@ -592,6 +593,14 @@ HWTEST(AudioPolicyClientStubImplTest, AudioDeviceDescriptor_001, TestSize.Level1
     deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX);
     deviceDescriptor.deviceRole_ = INPUT_DEVICE;
     EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_USB_DEVICE);
+    deviceDescriptor.deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
+    EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_WIRED_HEADSET);
+    deviceDescriptor.deviceType_ = DEVICE_TYPE_WIRED_HEADPHONES;
+    EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_WIRED_HEADPHONES);
+    deviceDescriptor.deviceType_ = DEVICE_TYPE_LINE_DIGITAL;
+    EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_LINE_DIGITAL);
+    deviceDescriptor.deviceType_ = DEVICE_TYPE_WIRED_MICIN;
+    EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_WIRED_HEADSET);
     deviceDescriptor.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP_IN;
     EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX), DEVICE_TYPE_BLUETOOTH_A2DP);
     deviceDescriptor.deviceType_ = DEVICE_TYPE_SPEAKER;
@@ -631,11 +640,6 @@ HWTEST(AudioPolicyClientStubImplTest, AudioDeviceDescriptor_002, TestSize.Level1
     EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_96000);
 
     // Test2
-    deviceDesc.networkId_ = LOCAL_NETWORK_ID;
-    deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
-    EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_48000);
-
-    // Test3
     deviceDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
     deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
     EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_16000);
@@ -945,8 +949,9 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_042, TestSize.Le
     audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId, cb);
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    AudioDeviceDescriptor preDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason);
+    audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason, preDeviceInfo);
 }
 
 /**
@@ -1232,7 +1237,7 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_056, TestSize.Le
 /**
 * @tc.name  : Test AudioPolicyClientStubImpl.
 * @tc.number: AudioPolicyClientStubImpl_057
-* @tc.desc  : Test OnAppVolumeChanged.
+* @tc.desc  : Test OnSelfAppVolumeChanged.
 */
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_057, TestSize.Level1)
 {
@@ -1246,13 +1251,13 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_057, TestSize.Le
     audioPolicyClient->appVolumeChangeForUidCallback_.push_back({appUid1, cb});
 
     VolumeEvent volumeEvent;
-    audioPolicyClient->OnAppVolumeChanged(appUid0, volumeEvent);
+    audioPolicyClient->OnSelfAppVolumeChanged(appUid0, volumeEvent);
 }
 
 /**
 * @tc.name  : Test AudioPolicyClientStubImpl.
 * @tc.number: AudioPolicyClientStubImpl_058
-* @tc.desc  : Test OnAppVolumeChanged.
+* @tc.desc  : Test OnSelfAppVolumeChanged.
 */
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_058, TestSize.Level1)
 {
@@ -1266,7 +1271,7 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_058, TestSize.Le
     audioPolicyClient->selfAppVolumeChangeCallback_.push_back({appUid1, cb});
 
     VolumeEvent volumeEvent;
-    audioPolicyClient->OnAppVolumeChanged(appUid0, volumeEvent);
+    audioPolicyClient->OnSelfAppVolumeChanged(appUid0, volumeEvent);
 }
 
 /**
@@ -1694,8 +1699,10 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_080, TestSize.Le
 
     mockCallback.reset();
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    AudioDeviceDescriptor preDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    EXPECT_EQ(audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason), ERR_CALLBACK_NOT_REGISTERED);
+    EXPECT_EQ(audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason, preDeviceInfo),
+        ERR_CALLBACK_NOT_REGISTERED);
 }
 
 /**

@@ -24,6 +24,8 @@ config("audio_renderer_config") {
     "../../../services/audio_service/client/include",
     "../../../services/audio_service/test/example",
     "../audioschedule/include",
+    "../../../interfaces/inner_api/native/audio_debug_manager/include",
+    "../audiodefinitions/include",
   ]
   cflags = [
     "-Wall",
@@ -43,6 +45,7 @@ ohos_shared_library("audio_renderer") {
   sources = [
     "../../../services/audio_policy/server/domain/device/src/audio_device_descriptor.cpp",
     "src/audio_renderer.cpp",
+    "../../../services/audio_service/client/src/audio_filter.cpp",
     "src/audio_renderer_proxy_obj.cpp",
   ]
 
@@ -65,6 +68,7 @@ ohos_shared_library("audio_renderer") {
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
     "../audioschedule:audio_schedule",
+    "../audio_debug_manager:audio_debug_manager",
   ]
   external_deps = [
     "c_utils:utils",

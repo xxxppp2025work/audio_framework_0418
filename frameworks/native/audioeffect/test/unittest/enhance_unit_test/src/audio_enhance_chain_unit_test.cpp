@@ -44,7 +44,8 @@ std::shared_ptr<AudioEnhanceChain> CreateNewChain()
 {
     const uint64_t chainId = 0x1234;
     std::string scene = "SCENE_TEST";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, "DEVICE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 4, 2 };
 
     auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
@@ -168,6 +169,7 @@ HWTEST(AudioEnhanceChainUnitTest, CreateAllEnhanceModuleFailWithCmdFail, TestSiz
         static_cast<uint32_t>(EFFECT_CMD_SET_PARAM),
         static_cast<uint32_t>(EFFECT_CMD_GET_CONFIG),
         static_cast<uint32_t>(EFFECT_CMD_SET_PROPERTY),
+        static_cast<uint32_t>(EFFECT_CMD_STOP_STREAM),
     };
 
     ClearCommandRetMap();
@@ -201,15 +203,15 @@ HWTEST(AudioEnhanceChainUnitTest, SetThreadHandler_Fail, TestSize.Level1)
     EXPECT_EQ(chain->SetThreadHandler(nullptr), ERROR);
 }
 
-HWTEST(AudioEnhanceChainUnitTest, InitCommandSucc, TestSize.Level1)
+HWTEST(AudioEnhanceChainUnitTest, StopStreamSucc, TestSize.Level1)
 {
     auto chain = CreateNewChain();
     EXPECT_NE(chain, nullptr);
-    EXPECT_EQ(chain->InitCommand(), 0);
+    EXPECT_EQ(chain->StopStream(), 0);
 
     AudioEffectLibrary lib = { 0, "name", "implementor", CheckEffectTest, CreateEffectTestSucc, ReleaseEffectTest };
     CreateModuleForChain(chain, &lib);
-    EXPECT_EQ(chain->InitCommand(), 0);
+    EXPECT_EQ(chain->StopStream(), 0);
     chain->ReleaseAllEnhanceModule();
 }
 
@@ -346,7 +348,8 @@ HWTEST(AudioEnhanceChainUnitTest, ApplyEmptyEnhanceChain, TestSize.Level1)
 {
     const uint64_t chainId = 0x3456;
     std::string scene = "SCENE_VOIP_UP";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, "DEVICE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, true, 48000, 2, 2, true, 48000, 4, 2 };
     auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
     EXPECT_NE(chain, nullptr);
@@ -408,7 +411,7 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_MicChannelsLessThanDefau
 {
     const uint64_t chainId = 0x5678; // 0x5678 for test chainid
     std::string scene = "SCENE_TEST";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0,  // 20 for volume, 3 for state
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_TYPE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 };
 
@@ -421,7 +424,7 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_MicChannelsEqualDefault,
 {
     const uint64_t chainId = 0x5679; // 0x5679 for test chainid
     std::string scene = "SCENE_TEST";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, // 20 for volume, 3 for state
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_TYPE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr =
         { 48000, 4, 4, false, 48000, 2, 2, false, 48000, 4, 4 }; // 48000 for rate, 4 for ch and format
@@ -435,7 +438,7 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_MicChannelsGreaterThanDe
 {
     const uint64_t chainId = 0x5680; // 0x5680 for test chainid
     std::string scene = "SCENE_TEST";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, // 20 for volume, 3 for state
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_TYPE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr =
         { 48000, 6, 6, false, 48000, 2, 2, false, 48000, 6, 6 }; // 48000 for rate, 6 and 2 for ch and format
@@ -449,7 +452,7 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_PreDeviceNotDefault, Tes
 {
     const uint64_t chainId = 0x5681; // 0x5681 for test chainid
     std::string scene = "SCENE_TEST";
-    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, // 20 for volume, 3 for state
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_OTHER", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
     const AudioEnhanceDeviceAttr deviceAttr =
         { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 }; // 48000 for rate, 2 for ch and format
@@ -457,6 +460,182 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_PreDeviceNotDefault, Tes
     auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
     EXPECT_NE(chain, nullptr);
     EXPECT_EQ(chain->GetChainId(), chainId);
+}
+
+HWTEST(AudioEnhanceChainUnitTest, SetAppsMuteStateSucc, TestSize.Level1)
+{
+    auto chain = CreateNewChain();
+    EXPECT_NE(chain, nullptr);
+
+    // Test set apps mute state without effect module
+    uint32_t appsMuteState = 1;
+    EXPECT_EQ(chain->SetAppsMuteState(appsMuteState), SUCCESS);
+
+    AudioEffectLibrary lib = { 0, "name", "implementor", CheckEffectTest, CreateEffectTestSucc, ReleaseEffectTest };
+    CreateModuleForChain(chain, &lib);
+
+    // Test set apps mute state with effect module
+    EXPECT_EQ(chain->SetAppsMuteState(appsMuteState), SUCCESS);
+
+    // Test set same state again (no update)
+    EXPECT_EQ(chain->SetAppsMuteState(appsMuteState), SUCCESS);
+
+    // Test set different state
+    uint32_t newMuteState = 0;
+    EXPECT_EQ(chain->SetAppsMuteState(newMuteState), SUCCESS);
+
+    chain->ReleaseAllEnhanceModule();
+}
+
+HWTEST(AudioEnhanceChainUnitTest, SetAppsMuteStateWithDifferentValues, TestSize.Level1)
+{
+    auto chain = CreateNewChain();
+    EXPECT_NE(chain, nullptr);
+
+    AudioEffectLibrary lib = { 0, "name", "implementor", CheckEffectTest, CreateEffectTestSucc, ReleaseEffectTest };
+    CreateModuleForChain(chain, &lib);
+
+    // Test various mute state values
+    std::vector<uint32_t> muteStates = { 0, 1, 2, 10, 100, UINT32_MAX };
+    for (auto state : muteStates) {
+        EXPECT_EQ(chain->SetAppsMuteState(state), SUCCESS);
+    }
+
+    chain->ReleaseAllEnhanceModule();
+}
+
+HWTEST(AudioEnhanceChainUnitTest, SetAppsMuteStateWithAlgoParam, TestSize.Level1)
+{
+    const uint64_t chainId = 0x1234;
+    std::string scene = "SCENE_TEST";
+    // algoParam includes appsMuteState field
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 1,
+        "DEVICE_MIC", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
+    const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 4, 2 };
+
+    auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
+    EXPECT_NE(chain, nullptr);
+
+    // Test set same state as initial state (should not update)
+    EXPECT_EQ(chain->SetAppsMuteState(1), SUCCESS);
+
+    // Test set different state
+    EXPECT_EQ(chain->SetAppsMuteState(0), SUCCESS);
+}
+
+HWTEST(AudioEnhanceChainUnitTest, CreateCollaborativeRecordChain, TestSize.Level1)
+{
+    const uint64_t chainId = 0x5678;
+    std::string scene = "SCENE_COLLABORATIVE_RECORD";
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_COLLABORATIVE_RECORD", "DEVICE_NAME" };
+    const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 };
+
+    auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
+    EXPECT_NE(chain, nullptr);
+    EXPECT_EQ(chain->GetChainId(), chainId);
+
+    AudioBufferConfig micConfig = {};
+    AudioBufferConfig ecConfig = {};
+    AudioBufferConfig micRefConfig = {};
+    chain->GetAlgoConfig(micConfig, ecConfig, micRefConfig);
+
+    EXPECT_EQ(micConfig.samplingRate, 48000);
+    EXPECT_EQ(micConfig.channels, 2);
+    EXPECT_EQ(micConfig.format, 32);
+    EXPECT_EQ(ecConfig.samplingRate, 0);
+    EXPECT_EQ(ecConfig.channels, 0);
+    EXPECT_EQ(micRefConfig.samplingRate, 48000);
+    EXPECT_EQ(micRefConfig.channels, 2);
+    EXPECT_EQ(micRefConfig.format, 32);
+}
+
+HWTEST(AudioEnhanceChainUnitTest, CreateCollaborativeRecordChainWithModule, TestSize.Level1)
+{
+    const uint64_t chainId = 0x5679;
+    std::string scene = "SCENE_COLLABORATIVE_RECORD";
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_COLLABORATIVE_RECORD", "DEVICE_NAME" };
+    const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 };
+
+    auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
+    EXPECT_NE(chain, nullptr);
+
+    AudioEffectLibrary lib = { 0, "name", "implementor", CheckEffectTest, CreateEffectTestSucc, ReleaseEffectTest };
+    std::vector<EnhanceModulePara> moduleParas;
+    EnhanceModulePara para = { "collab_record", "AIHD", "libcollab_record", &lib };
+    moduleParas.emplace_back(para);
+    EXPECT_EQ(chain->CreateAllEnhanceModule(moduleParas), 0);
+    EXPECT_EQ(chain->IsEmptyEnhanceHandles(), false);
+    chain->ReleaseAllEnhanceModule();
+}
+
+HWTEST(AudioEnhanceChainUnitTest, ApplyCollaborativeRecordChain, TestSize.Level1)
+{
+    const uint64_t chainId = 0x5680;
+    std::string scene = "SCENE_COLLABORATIVE_RECORD";
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_COLLABORATIVE_RECORD", "DEVICE_NAME" };
+    const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 };
+
+    auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
+    EXPECT_NE(chain, nullptr);
+
+    const uint32_t dataLen = 20 * 48 * 2 * 4;
+    std::vector<float> micInput(dataLen / sizeof(float));
+    std::vector<float> micRefInput(dataLen / sizeof(float));
+    for (uint32_t i = 0; i < micInput.size(); ++i) {
+        micInput[i] = static_cast<float>(i) * 0.01f;
+        micRefInput[i] = static_cast<float>(i) * 0.02f;
+    }
+
+    EnhanceTransBuffer transBuf = {};
+    transBuf.micData = micInput.data();
+    transBuf.micDataLen = micInput.size() * sizeof(float);
+    transBuf.micRefData = micRefInput.data();
+    transBuf.micRefDataLen = micRefInput.size() * sizeof(float);
+    EXPECT_EQ(chain->ApplyEnhanceChain(transBuf), SUCCESS);
+
+    std::vector<float> output(micInput.size());
+    EXPECT_EQ(chain->GetOutputDataFromChain(output.data(), output.size() * sizeof(float)), SUCCESS);
+}
+
+HWTEST(AudioEnhanceChainUnitTest, ApplyCollaborativeRecordChainWithModule, TestSize.Level1)
+{
+    const uint64_t chainId = 0x5681;
+    std::string scene = "SCENE_COLLABORATIVE_RECORD";
+    const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0,
+        "DEVICE_MIC", "SPEAKER", "SCENE_COLLABORATIVE_RECORD", "DEVICE_NAME" };
+    const AudioEnhanceDeviceAttr deviceAttr = { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 };
+
+    auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
+    EXPECT_NE(chain, nullptr);
+
+    AudioEffectLibrary lib = { 0, "name", "implementor", CheckEffectTest, CreateEffectTestSucc, ReleaseEffectTest };
+    std::vector<EnhanceModulePara> moduleParas;
+    EnhanceModulePara para = { "collab_record", "AIHD", "libcollab_record", &lib };
+    moduleParas.emplace_back(para);
+    EXPECT_EQ(chain->CreateAllEnhanceModule(moduleParas), 0);
+
+    const uint32_t dataLen = 20 * 48 * 2 * 4;
+    std::vector<float> micInput(dataLen / sizeof(float));
+    std::vector<float> micRefInput(dataLen / sizeof(float));
+    for (uint32_t i = 0; i < micInput.size(); ++i) {
+        micInput[i] = static_cast<float>(i) * 0.01f;
+        micRefInput[i] = static_cast<float>(i) * 0.02f;
+    }
+
+    EnhanceTransBuffer transBuf = {};
+    transBuf.micData = micInput.data();
+    transBuf.micDataLen = micInput.size() * sizeof(float);
+    transBuf.micRefData = micRefInput.data();
+    transBuf.micRefDataLen = micRefInput.size() * sizeof(float);
+    EXPECT_EQ(chain->ApplyEnhanceChain(transBuf), SUCCESS);
+
+    std::vector<float> output(micInput.size());
+    EXPECT_EQ(chain->GetOutputDataFromChain(output.data(), output.size() * sizeof(float)), SUCCESS);
+
+    chain->ReleaseAllEnhanceModule();
 }
 } // AudioStandard
 } // OHOS

@@ -18,7 +18,7 @@
 
 #include "iaudio_policy_client.h"
 #include "audio_policy_server_handler.h"
-#include "audio_concurrency_service.h"
+#include "audio_concurrency_manager.h"
 #include "audio_ability_manager.h"
 #include "audio_stream_manager.h"
 
@@ -104,6 +104,7 @@ public:
     StreamUsage GetLastestRunningCallStreamUsage();
     std::vector<uint32_t> GetAllRendererSessionIDForUID(int32_t uid);
     std::vector<uint32_t> GetAllCapturerSessionIDForUID(int32_t uid);
+    std::vector<std::pair<int32_t, AudioStreamType>> GetActiveStreams();
     int32_t ResumeStreamState();
     bool HasVoipRendererStream(bool isFirstCreate = true);
     bool ChangeVoipCapturerStreamToNormal();
@@ -120,6 +121,7 @@ public:
     bool IsVoipStreamActive();
     bool IsStreamRunning(StreamUsage streamUsage);
     void UpdateAppVolume(int32_t appUid, int32_t volume);
+    void ReportExceptionForBackgroundMute(uint32_t sessionId, uint32_t usage, int32_t uid);
 
 private:
     std::mutex streamsInfoMutex_;

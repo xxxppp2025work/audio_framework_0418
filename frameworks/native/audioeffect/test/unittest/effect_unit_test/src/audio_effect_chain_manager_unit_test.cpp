@@ -2682,6 +2682,11 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateStreamUsage_002, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, FindMaxEffectChannels_001, TestSize.Level1)
 {
+    std::string sceneTypeMovie = "SCENE_MOVIE";
+    AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    AudioEffectChainManager::GetInstance()->NotifyAndCreateAudioEffectChain(sceneTypeMovie);
+
     std::string sceneType = "";
     std::set<std::string> sessions = {"test1"};
     uint32_t channels = 0;
@@ -2689,9 +2694,25 @@ HWTEST(AudioEffectChainManagerUnitTest, FindMaxEffectChannels_001, TestSize.Leve
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_NONE;
     AudioEffectChainManager::GetInstance()->FindMaxEffectChannels(sceneType, sessions, channels, channelLayout);
     EXPECT_EQ(channels, STEREO);
-
     channels = 10;
     AudioEffectChainManager::GetInstance()->FindMaxEffectChannels(sceneType, sessions, channels, channelLayout);
+
+    SessionEffectInfo infoTemp;
+    infoTemp.channels = static_cast<uint32_t>(CHANNEL_6);
+    infoTemp.channelLayout = CH_LAYOUT_5POINT1;
+    infoTemp.sceneMode = "EFFECT_DEFAULT";
+    AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_["test1"] = infoTemp;
+    AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = false;
+    AudioEffectHandle handle = nullptr;
+    std::string key = std::string("SCENE_MOVIE") + "_&_" + "DEVICE_TYPE_SPEAKER";
+    AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_[key]->standByEffectHandles_.push_back(handle);
+    sceneType = "SCENE_MOVIE";
+    channels = static_cast<uint32_t>(STEREO);
+    channelLayout = CH_LAYOUT_STEREO;
+
+    AudioEffectChainManager::GetInstance()->FindMaxEffectChannels(sceneType, sessions, channels, channelLayout);
+    EXPECT_EQ(channels, static_cast<uint32_t>(CHANNEL_6));
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
@@ -4179,10 +4200,10 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateEarphoneProduct_001, TestSize.Leve
 
     AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_.insert({scene, audioEffectChain});
     AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_.insert({"1", nullptr});
-    AudioEarphoneProduct earphoneProduct = EARPHONE_PRODUCT_DOVE;
+    int32_t earphoneProduct = 1;
     AudioEffectChainManager::GetInstance()->UpdateEarphoneProduct(earphoneProduct);
     EXPECT_EQ(audioEffectChain->earphoneProduct_, earphoneProduct);
-    earphoneProduct = EARPHONE_PRODUCT_ROBIN;
+    earphoneProduct = 2;
     AudioEffectChainManager::GetInstance()->UpdateEarphoneProduct(earphoneProduct);
     EXPECT_EQ(audioEffectChain->earphoneProduct_, earphoneProduct);
     AudioEffectChainManager::GetInstance()->ResetInfo();
@@ -4239,6 +4260,35 @@ HWTEST(AudioEffectChainManagerUnitTest, IsDeviceTypeSupportingSpatialization_001
     EXPECT_EQ(AudioEffectChainManager::GetInstance()->IsDeviceTypeSupportingSpatialization(), true);
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_MIC;
     EXPECT_EQ(AudioEffectChainManager::GetInstance()->IsDeviceTypeSupportingSpatialization(), false);
+    AudioEffectChainManager::GetInstance()->ResetInfo();
+}
+
+/**
+* @tc.name   : Test UpdateParamExtra_frontendAppType API
+* @tc.number : UpdateParamExtra_frontendAppType_001
+* @tc.desc   : Test UpdateParamExtra_frontendAppType interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, UpdateParamExtra_frontendAppType_001, TestSize.Level1)
+{
+    HdiSetParamCommandCode code = HDI_FRONTEND_APP_TYPE;
+    std::string value = "test";
+    std::string scene = "123";
+    std::string mainkey = "audio_effect";
+    std::string mainkeyError = "audio_effect_error";
+    std::string subkey = "update_audio_effect_hvs_type";
+    std::string subkeyError = "update_audio_effect_hvs_type_error";
+    auto headTracker = std::make_shared<HeadTracker>();
+    std::shared_ptr<AudioEffectChain> audioEffectChain = std::make_shared<AudioEffectChain>(scene, headTracker);
+
+    AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_.insert({scene, audioEffectChain});
+    AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkey, subkey, value);
+    EXPECT_EQ(AudioEffectChainManager::GetInstance()->frontendAppType_ == value, true);
+    AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkeyError, subkey, scene);
+    AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkey, subkeyError, scene);
+    AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkeyError, subkeyError, scene);
+    EXPECT_EQ(AudioEffectChainManager::GetInstance()->frontendAppType_ == scene, false);
+    AudioEffectChainManager::GetInstance()->SendAudioParamToARM(code, value);
+    ASSERT_TRUE(audioEffectChain != nullptr);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 } // namespace AudioStandard

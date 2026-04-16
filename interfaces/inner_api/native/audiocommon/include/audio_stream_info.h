@@ -132,6 +132,12 @@ struct AudioStreamParams {
     uint8_t ecFormat = 0;
     uint8_t ecChannels = 0;
     uint64_t ecChannelLayout = 0ULL;
+    uint32_t micInSamplingRate = 0;
+    uint8_t micInEncoding = 0;
+    uint8_t micInFormat = 0;
+    uint8_t micInChannels = 0;
+    uint64_t micInChannelLayout = 0ULL;
+    bool isVoiceRecognitionMicInEcDegrade = false;
     uint8_t ultraFastFlag = 0;
 };
 
@@ -373,7 +379,8 @@ inline const std::vector<AudioChannel> CAPTURER_SUPPORTED_CHANNELS {
     CHANNEL_5,
     CHANNEL_6,
     CHANNEL_7,
-    CHANNEL_8
+    CHANNEL_8,
+    CHANNEL_9
 };
 
 
@@ -411,7 +418,8 @@ inline const std::vector<AudioSamplingRate> AUDIO_SUPPORTED_SAMPLING_RATES {
     SAMPLE_RATE_88200,
     SAMPLE_RATE_96000,
     SAMPLE_RATE_176400,
-    SAMPLE_RATE_192000
+    SAMPLE_RATE_192000,
+    SAMPLE_RATE_384000
 };
 
 inline const std::vector<StreamUsage> AUDIO_SUPPORTED_STREAM_USAGES {
@@ -456,7 +464,7 @@ public:
     AudioSamplingRate samplingRate;
     AudioEncodingType encoding = AudioEncodingType::ENCODING_PCM;
     AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
-    AudioChannel channels;
+    AudioChannel channels = AudioChannel::CHANNEL_UNKNOW;
     AudioChannelLayout channelLayout  = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
     // Add customSampleRate Init Value 0
     uint32_t customSampleRate = 0;
@@ -517,6 +525,7 @@ struct AudioStreamData {
 struct AudioCallBackStreamInfo {
     uint64_t framePosition = 0;
     uint64_t hdiFramePosition = 0;
+    uint64_t rewindTime = 0;
     uint64_t framesWritten = 0;
     std::vector<uint64_t> timestamp = {Timestamp::Timestampbase::BASESIZE, 0};
     uint64_t latency = 0;

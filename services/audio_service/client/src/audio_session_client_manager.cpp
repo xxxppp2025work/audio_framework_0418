@@ -205,6 +205,20 @@ int32_t AudioSessionClientManager::SetDefaultOutputDevice(DeviceType deviceType)
     return ret;
 }
 
+int32_t AudioSessionClientManager::SetMediaOutputDevice(DeviceType deviceType)
+{
+    AUDIO_INFO_LOG("SetMediaOutputDevice with deviceType: %{public}d", static_cast<int32_t>(deviceType));
+    int32_t ret = AudioPolicyManager::GetInstance().SetMediaOutputDevice(deviceType);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetMediaOutputDevice failed ret:%{public}d", ret);
+
+    std::lock_guard<std::mutex> lock(setMediaOutputDeviceMutex_);
+    setMediaOutputDevice_ = true;
+    setMediaDeviceType_ = deviceType;
+
+    RegisterAudioPolicyServerDiedCb();
+    return ret;
+}
+
 int32_t AudioSessionClientManager::SetAudioSessionCurrentDeviceChangeCallback(
     const std::shared_ptr<AudioSessionCurrentDeviceChangedCallback> &deviceChangedCallback)
 {
@@ -273,6 +287,12 @@ int32_t AudioSessionClientManager::EnableMuteSuggestionWhenMixWithOthers(bool en
     return result;
 }
 
+int32_t AudioSessionClientManager::SetCapturerMuteHint(bool mute)
+{
+    AUDIO_INFO_LOG("set capturer mute hint, mute:%{public}d", mute);
+    return AudioPolicyManager::GetInstance().SetAudioSessionCapturerMuteHint(mute);
+}
+
 void AudioSessionClientManager::RegisterAudioPolicyServerDiedCb()
 {
     std::lock_guard<std::mutex> lock(sessionManagerRestoreMutex_);
@@ -308,6 +328,18 @@ void AudioSessionClientManager::OnAudioSessionStateChanged(const AudioSessionSta
     restoreParams_.OnAudioSessionStateChanged(stateChangedEvent.stateChangeHint);
 }
 
+int32_t AudioSessionClientManager::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    int32_t result = AudioPolicyManager::GetInstance().SetAudioSessionBehavior(behavior);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+        "SetAudioSessionBehavior failed, result:%{public}d", result);
+
+    RegisterAudioPolicyServerDiedCb();
+    restoreParams_.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_BEHAVIOR,
+        behavior);
+    return result;
+}
+
 bool AudioSessionClientManager::Restore()
 {
     AUDIO_INFO_LOG("start restore audio session manager params.");
@@ -319,6 +351,15 @@ bool AudioSessionClientManager::Restore()
             AUDIO_INFO_LOG("restore need SetDefaultOutputDevice");
             auto ret = AudioPolicyManager::GetInstance().SetDefaultOutputDevice(setDeviceType_);
             CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "SetDefaultOutputDevice failed, ret:%{public}d", ret);
+        }
+    }
+    
+    {
+        std::lock_guard<std::mutex> lock(setMediaOutputDeviceMutex_);
+        if (setMediaOutputDevice_) {
+            AUDIO_INFO_LOG("restore need SetMediaOutputDevice");
+            auto ret = AudioPolicyManager::GetInstance().SetMediaOutputDevice(setMediaDeviceType_);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "SetMediaOutputDevice failed, ret:%{public}d", ret);
         }
     }
 
@@ -473,6 +514,13 @@ bool AudioSessionRestoreParams::RestoreParams()
             bool enable = static_cast<bool>((*it)->optValue);
             ret = AudioPolicyManager::GetInstance().EnableMuteSuggestionWhenMixWithOthers(enable);
             CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore MuteSuggestion params failed, ret:%{public}d",
+                ret);
+        }
+
+        if ((*it)->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_BEHAVIOR) {
+            uint32_t behavior = static_cast<uint32_t>((*it)->optValue);
+            ret = AudioPolicyManager::GetInstance().SetAudioSessionBehavior(behavior);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Restore Behavior params failed, ret:%{public}d",
                 ret);
         }
     }

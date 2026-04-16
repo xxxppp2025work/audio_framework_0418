@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include "audio_info.h"
+#include "audio_core_config_manager.h"
 using namespace testing::ext;
 
 namespace OHOS {
@@ -41,6 +42,7 @@ const int32_t DEFAULT_VOLUME_LEVEL = 7;
 const int32_t G_UNKNOWN_PID = -1;
 const uint32_t CHANNELS = 2;
 const uint32_t RATE = 4;
+static constexpr int32_t MEDIA_SERVICE_UID = 1013;
 
 void AudioPolicyServiceUnitTest::SetUpTestCase(void)
 {
@@ -330,16 +332,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, AudioPolicyServiceTest_004, TestSize.Level1
                 audioDeviceDescriptorSptrVector);
         }
         GetServerPtr()->audioPolicyService_.audioActiveDevice_.NotifyUserSelectionEventToBt(audioDeviceDescriptorSptr);
-        for (const auto& streamUsage : streamUsages) {
-            GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SetRenderDeviceForUsage(streamUsage,
-                audioDeviceDescriptorSptr);
-            GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.WriteSelectOutputSysEvents(
-                audioDeviceDescriptorSptrVector, streamUsage);
-        }
-        GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(audioRendererFilter,
-            audioDeviceDescriptorSptrVector);
-        GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectFastOutputDevice(audioRendererFilter,
-            audioDeviceDescriptorSptr);
         GetServerPtr()->audioPolicyService_.audioDeviceCommon_.FilterSourceOutputs(TEST_SESSIONID);
         for (const auto& isConnected :isConnecteds) {
             GetServerPtr()->audioPolicyService_.OnPnpDeviceStatusUpdated(audioDeviceDescriptor, isConnected);
@@ -532,88 +524,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, SetSourceOutputStreamMute_001, TestSize.Lev
     setMute = true;
     result = GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(uid, setMute);
     EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test SelectOutputDevice.
-* @tc.number: SelectOutputDevice_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDevice_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SelectOutputDevice_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
-    audioRendererFilter->uid = getuid();
-    audioRendererFilter->rendererInfo.rendererFlags = STREAM_FLAG_FAST;
-    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
-    deviceDescriptorVector.push_back(audioDeviceDescriptor);
-
-    int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        audioRendererFilter, deviceDescriptorVector, 1);
-    EXPECT_EQ(SUCCESS, result);
-}
-
-/**
-* @tc.name  : Test SelectOutputDevice.
-* @tc.number: SelectOutputDevice_002
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDevice_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SelectOutputDevice_002 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
-    audioRendererFilter->uid = -1;
-    audioRendererFilter->rendererInfo.rendererFlags = AudioPolicyDump::STREAM_FLAG_NORMAL;
-    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
-    deviceDescriptorVector.push_back(audioDeviceDescriptor);
-
-    int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        audioRendererFilter, deviceDescriptorVector);
-    EXPECT_EQ(ERR_INVALID_OPERATION, result);
-}
-
-/**
-* @tc.name  : Test SelectOutputDevice.
-* @tc.number: SelectOutputDevice_003
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDevice_003, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SelectOutputDevice_003 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
-    audioRendererFilter->uid = getuid();
-    audioRendererFilter->rendererInfo.rendererFlags = AudioPolicyDump::STREAM_FLAG_NORMAL;
-    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    audioDeviceDescriptor->connectState_ = VIRTUAL_CONNECTED;
-    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
-    deviceDescriptorVector.push_back(audioDeviceDescriptor);
-
-    int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        audioRendererFilter, deviceDescriptorVector, 1);
-    EXPECT_EQ(SUCCESS, result);
 }
 
 /**
@@ -962,13 +872,13 @@ HWTEST_F(AudioPolicyServiceUnitTest, SetWakeUpAudioCapturer_001, TestSize.Level1
     InternalAudioCapturerOptions capturerOptions;
     capturerOptions.streamInfo = audioStreamInfo;
 
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.isAdapterInfoMap_.store(false);
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateRouteSupport(false);
+    AudioCoreConfigManager::GetInstance().isAdapterInfoMap_.store(false);
+    AudioCoreConfigManager::GetInstance().OnUpdateRouteSupport(false);
     int32_t ret = AudioCoreService::GetCoreService()->SetWakeUpAudioCapturer(capturerOptions);
     EXPECT_EQ(ERROR, ret);
 
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.isAdapterInfoMap_.store(true);
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnUpdateRouteSupport(true);
+    AudioCoreConfigManager::GetInstance().isAdapterInfoMap_.store(true);
+    AudioCoreConfigManager::GetInstance().OnUpdateRouteSupport(true);
     ret = AudioCoreService::GetCoreService()->SetWakeUpAudioCapturer(capturerOptions);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1768,102 +1678,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, NotifyUserSelectionEventToBt_001, TestSize.
 }
 
 /**
-* @tc.name  : Test SelectOutputDeviceByFilterInner.
-* @tc.number: SelectOutputDeviceByFilterInner_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDeviceByFilterInner_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SelectOutputDeviceByFilterInner_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
-    audioRendererFilter->uid = getuid();
-    audioRendererFilter->rendererInfo.rendererFlags = AudioPolicyDump::STREAM_FLAG_NORMAL;
-    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-
-    std::vector<DeviceType> deviceTypesTmp = {DEVICE_TYPE_BLUETOOTH_A2DP, DEVICE_TYPE_BLUETOOTH_SCO,
-        DEVICE_TYPE_WIRED_HEADSET, DEVICE_TYPE_SPEAKER};
-    for (const auto& deviceType : deviceTypesTmp) {
-        std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-        ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
-        audioDeviceDescriptor->deviceType_ = deviceType;
-        audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-        audioDeviceDescriptor->connectState_ = VIRTUAL_CONNECTED;
-        vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
-        deviceDescriptorVector.push_back(audioDeviceDescriptor);
-        int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
-            audioRendererFilter, deviceDescriptorVector);
-        EXPECT_EQ(SUCCESS, result);
-
-        // insert audioDeviceDescriptor into audioDeviceManager_.connectedDevices_
-        // so isVirtualDevice will be true
-        shared_ptr<AudioDeviceDescriptor> devDesc = make_shared<AudioDeviceDescriptor>(audioDeviceDescriptor);
-        GetServerPtr()->audioPolicyService_.audioDeviceManager_.AddConnectedDevices(devDesc);
-        result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
-            audioRendererFilter, deviceDescriptorVector);
-        EXPECT_EQ(SUCCESS, result);
-    }
-}
-
-/**
-* @tc.name  : Test SelectOutputDeviceByFilterInner.
-* @tc.number: SelectOutputDeviceByFilterInner_002
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDeviceByFilterInner_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest SelectOutputDeviceByFilterInner_002 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
-    audioRendererFilter->uid = getuid();
-    audioRendererFilter->rendererInfo.rendererFlags = AudioPolicyDump::STREAM_FLAG_NORMAL;
-    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
-    deviceDescriptorVector.push_back(audioDeviceDescriptor);
-
-    // dummy audioRendererChangeInfos_
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-    ASSERT_NE(nullptr, rendererChangeInfo) << "audioDeviceDescriptor is nullptr.";
-    rendererChangeInfo->clientUID = getuid();
-    rendererChangeInfo->sessionId = TEST_SESSIONID;
-    GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
-        move(rendererChangeInfo));
-    int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
-        audioRendererFilter, deviceDescriptorVector);
-    EXPECT_EQ(SUCCESS, result);
-
-    GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.clear();
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo2 = make_shared<AudioRendererChangeInfo>();
-    ASSERT_NE(nullptr, rendererChangeInfo2) << "audioDeviceDescriptor is nullptr.";
-    rendererChangeInfo2->clientUID = getuid();
-    rendererChangeInfo2->sessionId = 0;
-    GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
-        move(rendererChangeInfo2));
-    result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
-        audioRendererFilter, deviceDescriptorVector);
-    EXPECT_EQ(SUCCESS, result);
-
-    GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.clear();
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo3 = make_shared<AudioRendererChangeInfo>();
-    ASSERT_NE(nullptr, rendererChangeInfo3) << "audioDeviceDescriptor is nullptr.";
-    rendererChangeInfo3->clientUID = getuid() + 1;
-    rendererChangeInfo3->sessionId = 0;
-    GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
-        move(rendererChangeInfo3));
-    result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
-        audioRendererFilter, deviceDescriptorVector);
-    EXPECT_EQ(SUCCESS, result);
-}
-
-/**
 * @tc.name  : Test OnDeviceConfigurationChanged.
 * @tc.number: OnDeviceConfigurationChanged_001
 * @tc.desc  : Test AudioPolicyService interfaces.
@@ -2270,6 +2084,26 @@ HWTEST_F(AudioPolicyServiceUnitTest, IsFastFromA2dpToA2dp_002, TestSize.Level1)
     bool ret = GetServerPtr()->audioPolicyService_.audioDeviceCommon_.IsFastFromA2dpToA2dp(audioDeviceDescriptor,
         rendererChangeInfo, reason);
     EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name  : Test GetRealUid.
+ * @tc.number: GetRealUid_001
+ * @tc.desc  : Test GetRealUid interfaces.
+ */
+HWTEST_F(AudioPolicyServiceUnitTest, GetRealUid_001, TestSize.Level1)
+{
+    auto server = GetServerPtr();
+    ASSERT_NE(nullptr, server);
+ 
+    AudioProcessConfig config;
+    config.callerUid = 456;
+    int32_t uid = server->audioPolicyService_.GetRealUid(config);
+    EXPECT_EQ(uid, 456);
+    config.callerUid = MEDIA_SERVICE_UID;
+    config.appInfo.appUid = 456;
+    uid = server->audioPolicyService_.GetRealUid(config);
+    EXPECT_EQ(uid, 456);
 }
 } // namespace AudioStandard
 } // namespace OHOS

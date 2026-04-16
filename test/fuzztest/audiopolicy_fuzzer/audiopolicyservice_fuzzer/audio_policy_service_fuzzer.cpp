@@ -18,6 +18,7 @@
 #include <cstdint>
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
+#include "audio_safe_volume_event_subscriber.h"
 #include "message_parcel.h"
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
@@ -245,21 +246,11 @@ void AudioPolicyServiceInterfaceTest(const uint8_t *rawData, size_t size)
     sptr<AudioRendererFilter> fuzzAudioRendererFilter = new AudioRendererFilter();
 
     // set offload support on for covery
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.HandleRecoveryPreferredDevices(fuzzInt32One,
-        fuzzInt32Two, fuzzInt32Three);
     GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(fuzzInt32One, fuzzBool);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.IsDeviceConnected(fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.DeviceParamsCheck(fuzzDeviceRole,
         fuzzAudioDeviceDescriptorSptrVector);
     GetServerPtr()->audioPolicyService_.audioActiveDevice_.NotifyUserSelectionEventToBt(fuzzAudioDeviceDescriptorSptr);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SetRenderDeviceForUsage(fuzzStreamUsage,
-        fuzzAudioDeviceDescriptorSptr);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        fuzzAudioRendererFilter, fuzzAudioDeviceDescriptorSptrVector);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.WriteSelectOutputSysEvents(
-        fuzzAudioDeviceDescriptorSptrVector, fuzzStreamUsage);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectFastOutputDevice(
-        fuzzAudioRendererFilter, fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.FilterSourceOutputs(fuzzInt32One);
     GetServerPtr()->audioPolicyService_.OnPnpDeviceStatusUpdated(fuzzAudioDeviceDescriptor, fuzzBool);
 }
@@ -324,19 +315,7 @@ void AudioPolicyServiceSubscribeSafeVolumeEventFuzztest(const uint8_t *rawData, 
         return;
     }
 
-    GetServerPtr()->audioPolicyService_.SubscribeSafeVolumeEvent();
-}
-
-void AudioPolicyServiceOnReceiveEventFuzztest(const uint8_t *rawData, size_t size)
-{
-    if (rawData == nullptr || size < LIMITSIZE) {
-        return;
-    }
-    EventFwk::CommonEventData eventData;
-    OHOS::EventFwk::Want want;
-    want.SetAction("usual.event.LOCALE_CHANGED");
-    eventData.SetWant(want);
-    GetServerPtr()->audioPolicyService_.OnReceiveEvent(eventData);
+    OHOS::Singleton<SafeVolumeEventSubscriber>::GetInstance().SubscribeSafeVolumeEvent();
 }
 
 void AudioPolicyServiceSetAppVolumeLevelFuzztest(const uint8_t *rawData, size_t size)
@@ -1005,7 +984,6 @@ OHOS::AudioStandard::TestPtr g_testPtrs[] = {
     OHOS::AudioStandard::AudioPolicyServiceInterfaceTest,
     OHOS::AudioStandard::AudioDeviceConnectTest,
     OHOS::AudioStandard::AudioPolicyServiceSubscribeSafeVolumeEventFuzztest,
-    OHOS::AudioStandard::AudioPolicyServiceOnReceiveEventFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceSetAppVolumeLevelFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceSetSourceOutputStreamMuteFuzztest,
     OHOS::AudioStandard::AudioPolicyServiceGetSelectedDeviceInfoFuzztest,

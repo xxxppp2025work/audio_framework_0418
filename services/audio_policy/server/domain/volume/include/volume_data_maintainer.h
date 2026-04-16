@@ -105,6 +105,12 @@ public:
     int32_t GetAppVolume(int32_t appUid);
     bool IsSetAppVolume(int32_t appUid);
 
+    void SetSystemAppVolume(int32_t appUid, int32_t volumeLevel);
+    int32_t GetSystemAppVolume(int32_t appUid);
+    void SetSystemAppVolumeMuted(int32_t appUid, bool muted);
+    bool IsSystemAppVolumeMuted(int32_t appUid);
+    bool IsSetSystemAppVolume(int32_t appUid);
+
     bool GetMuteAffected(int32_t &affected);
     bool GetMuteTransferStatus(bool &status);
     bool SetMuteAffectedToMuteStatusDataBase(int32_t affected);
@@ -116,6 +122,8 @@ public:
     bool GetSafeStatus(DeviceType deviceType, SafeStatus &safeStatus);
     bool SaveSafeVolumeTime(DeviceType deviceType, int64_t time);
     bool GetSafeVolumeTime(DeviceType deviceType, int64_t &time);
+    bool SaveLegacyHighVolumeTime(int64_t time);
+    bool GetLegacyHighVolumeTime(int64_t &time);
     bool SaveSystemSoundUrl(const std::string &key, const std::string &value);
     bool GetSystemSoundUrl(const std::string &key, std::string &value);
     bool SetRestoreVolumeLevel(DeviceType deviceType, int32_t volume);
@@ -130,23 +138,28 @@ public:
     std::string GetVolumeKey(const std::shared_ptr<AudioDeviceDescriptor> &device,
         AudioStreamType streamType, VolumeKeyType keyType = VolumeKeyType::VOLUME_KEY_TYPE_LEVEL);
     std::string GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+    std::string GetZoneKey(int32_t zoneId);
     void SetVolumeList(std::vector<AudioStreamType> volumeList);
 
-    void InitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> device);
+    void InitZoneVolumeMap(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> device);
+    void InitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId = 0);
     void DeInitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> device);
     int32_t SaveVolumeToDb(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, const VolumeScale &volume);
+        AudioStreamType streamType, const VolumeScale &volume, int32_t zoneId = 0);
     void SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, VolumeScale &volume);
-    int32_t LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+        AudioStreamType streamType, VolumeScale &volume, int32_t zoneId = 0);
+    int32_t LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType,
+        int32_t zoneId = 0);
 
-    void InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device);
+    void InitZoneMuteMap(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> device);
+    void InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId = 0);
     void DeInitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device);
     int32_t SaveMuteToDb(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, bool muteStatus);
+        AudioStreamType streamType, bool muteStatus, int32_t zoneId = 0);
     void SaveMuteToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, bool muteStatus);
-    bool LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+        AudioStreamType streamType, bool muteStatus, int32_t zoneId = 0);
+    bool LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType,
+        int32_t zoneId = 0);
 
     // open for speical need
     int32_t LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescriptor> device,
@@ -154,16 +167,22 @@ public:
     int32_t LoadVolumeDegreeFromDb(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType);
     int32_t SaveVolumeDegreeToDb(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeDegree);
+        AudioStreamType streamType, int32_t volumeDegree, int32_t zoneId = 0);
     int32_t LoadVolumeDegreeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType);
-    
+        AudioStreamType streamType, int32_t zoneId = 0);
+
+    int32_t SaveSystemAppVolumeLevelToDb();
+    int32_t LoadSystemAppVolumeLevelFromDb(std::unordered_map<std::string, int32_t> &systemAppVolumeLevelMap);
+    int32_t SaveSystemAppVolumeMuteStatusToDb();
+    int32_t LoadSystemAppVolumeMuteStatusFromDb(std::unordered_map<std::string, bool> &systemAppVolumeMuteStatusMap);
+
     int32_t CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     int32_t CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
 
     void SaveVolumeUpdateStateToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, bool state);
-    bool LoadVolumeUpdateStateFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+        AudioStreamType streamType, bool state, int32_t zoneId = 0);
+    bool LoadVolumeUpdateStateFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, int32_t zoneId = 0);
 
 private:
     static std::string GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
@@ -174,14 +193,19 @@ private:
     static std::string GetMuteKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
     static std::string GetDeviceTypeName(DeviceType deviceType);
 
-    void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device);
-    void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device);
+    void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
+    void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
+    void CheckNotificationVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId);
 
     void WriteVolumeDbAccessExceptionEvent(int32_t errorCase, int32_t errorMsg);
     int32_t SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, const VolumeScale &volume);
+        AudioStreamType streamType, const VolumeScale &volume, int32_t zoneId);
     void SaveVolumeToMapInner(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, VolumeScale &volume);
+        AudioStreamType streamType, VolumeScale &volume, int32_t zoneId);
+    IntValueInfo GetVolumeLevelInfo(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, int32_t zoneId);
+    IntValueInfo GetVolumeDegreeInfo(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, int32_t zoneId);
 
     ffrt::mutex volumeMutex_;
     ffrt::mutex volumeForDbMutex_;
@@ -199,6 +223,8 @@ private:
         std::unordered_map<AudioStreamType, bool>> volumeUpdateStateMap_;
     std::unordered_map<int32_t, int32_t> appVolumeLevelMap_; // save App volume map
     std::unordered_map<int32_t, std::unordered_map<int32_t, bool>> appMuteStatusMap_; // save App volume Mutestatus map
+    std::unordered_map<int32_t, int32_t> systemAppVolumeLevelMap_; // save system-controlled app volume level
+    std::unordered_map<int32_t, bool> systemAppVolumeMuteStatusMap_; // save system-controlled app volume mute status
     std::vector<AudioStreamType> volumeList_;
     std::shared_ptr<AudioDeviceDescriptor> ringerDevice_ =
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);

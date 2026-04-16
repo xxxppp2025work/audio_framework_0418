@@ -30,7 +30,8 @@
 #include "audio_recovery_device.h"
 #include "audio_bus_selector.h"
 #include "audio_bundle_manager.h"
-
+#include "audio_router_select_strategy.h"
+#include "audio_select_interface_service.h"
 #include "audio_server_proxy.h"
 
 namespace OHOS {
@@ -47,6 +48,11 @@ static const char* SETTINGS_DATA_BASE_URI =
 static const char* SETTINGS_DATA_EXT_URI = "datashare:///com.ohos.settingsdata.DataAbility";
 static const char* AUDIO_SERVICE_PKG = "audio_manager_service";
 static const std::string NEARLINK_LIST = "audio_nearlink_list";
+static const std::map<DeviceType, std::string> SUPPORTED_LIST = {
+    {DEVICE_TYPE_NEARLINK, "nearlink_whitelist"},
+    {DEVICE_TYPE_NEARLINK_IN, "nearlink_whitelist"},
+    {DEVICE_TYPE_HEARING_AID, "hearing_aid_whitelist"},
+};
 
 std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_SPEAKER, TYPE_PRIMARY},
@@ -65,6 +71,12 @@ std::map<std::string, ClassType> AudioPolicyUtils::portStrToEnum = {
     {PRIMARY_UNPROCESS_MIC, TYPE_PRIMARY},
     {PRIMARY_VOICE_RECOGNITION_MIC, TYPE_PRIMARY},
     {PRIMARY_RAW_AI_MIC, TYPE_PRIMARY},
+};
+
+std::set<DeviceType> AudioPolicyUtils::needDeclaredDevices = {
+    DEVICE_TYPE_NEARLINK,
+    DEVICE_TYPE_NEARLINK_IN,
+    DEVICE_TYPE_HEARING_AID,
 };
 
 static inline const char* ResolvePrimaryMicPort(uint32_t routeFlag)
@@ -143,23 +155,25 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyUtils::GetAvailab
 int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid, const std::string caller)
 {
-    if (desc == nullptr) {
-        AUDIO_ERR_LOG("desc is null");
-        return ERR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is null");
     int32_t ret = SUCCESS;
     bool mediaControllerFlag = IsSelectedByMediaController();
+    auto &strategy = AudioRouterSelectStrategy::GetInstance();
     switch (preferredType) {
         case AUDIO_MEDIA_RENDER:
-            audioStateManager_.SetPreferredMediaRenderDevice(desc);
+            strategy.SetMediaOutputDevice(SYSTEM_UID, INVALID_STREAM_ID, desc);
             break;
         case AUDIO_CALL_RENDER:
-            audioStateManager_.SetPreferredCallRenderDevice(desc, uid, caller);
+            strategy.SetCallOutputDevice(AudioSelectInterfaceService::GetInstance().GetPreferredUid(uid),
+                INVALID_STREAM_ID, desc, caller);
             break;
         case AUDIO_CALL_CAPTURE:
             audioStateManager_.SetPreferredCallCaptureDevice(desc);
             break;
         case AUDIO_RECORD_CAPTURE:
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+            SetPreferredRecordCaptureDeviceInCar(desc, uid);
+#else
             {
                 RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
                 AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
@@ -167,6 +181,7 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
             }
             CHECK_AND_BREAK_LOG(!mediaControllerFlag, "selected by media controller");
             audioStateManager_.SetPreferredRecordCaptureDevice(desc);
+#endif
             break;
         case AUDIO_RING_RENDER:
         case AUDIO_TONE_RENDER:
@@ -184,11 +199,8 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
     if (desc->deviceType_ == DEVICE_TYPE_NONE) {
         ErasePreferredDeviceByType(preferredType);
     }
-    if (ret != SUCCESS) {
-        HILOG_COMM_INFO("[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d",
-            preferredType, ret);
-        return ret;
-    }
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "[SetPreferredDevice]Set preferredType %{public}d failed, ret: %{public}d", preferredType, ret);
     AudioDeviceStatus::GetInstance().NotifyPreferredDeviceSet(preferredType, desc, uid, caller);
     return ret;
 }
@@ -203,6 +215,36 @@ bool AudioPolicyUtils::IsSelectedByMediaController()
     audioClientInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
     return ret;
 }
+
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+bool AudioPolicyUtils::IsSelectedBySystemApp()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    CHECK_AND_RETURN_RET(audioClientInfoMgrCallback_ != nullptr, false);
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    auto callerPid = IPCSkeleton::GetCallingPid();
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(callerUid);
+    bool ret = false;
+    audioClientInfoMgrCallback_->OnCheckClientInfo(bundleName, callerUid, callerPid, ret);
+    return callerUid == SYSTEM_APP_UID;
+}
+
+void AudioPolicyUtils::SetPreferredRecordCaptureDeviceInCar(
+    const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid)
+{
+    if (!IsSelectedBySystemApp()) {
+        AudioUsrSelectManager::GetAudioUsrSelectManager().SelectInputDeviceByUid(
+            desc, IPCSkeleton::GetCallingUid());
+    } else {
+        {
+            RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
+            AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
+                UpdateType::SYSTEM_SELECT, info);
+        }
+        audioStateManager_.SetPreferredRecordCaptureDevice(desc);
+    }
+}
+#endif
 
 int32_t AudioPolicyUtils::ErasePreferredDeviceByType(const PreferredType preferredType)
 {
@@ -427,6 +469,8 @@ std::string AudioPolicyUtils::GetSourcePortName(DeviceType deviceType, uint32_t 
         case DeviceType::DEVICE_TYPE_WIRED_HEADSET:
         case DeviceType::DEVICE_TYPE_BLUETOOTH_SCO:
         case DeviceType::DEVICE_TYPE_NEARLINK_IN:
+        case DeviceType::DEVICE_TYPE_WIRED_MICIN:
+        case DeviceType::DEVICE_TYPE_LINE_DIGITAL:
             portName = ResolvePrimaryMicPort(routeFlag);
             AUDIO_INFO_LOG("use %{public}s for devicetype: %{public}d", portName.c_str(), deviceType);
             break;
@@ -825,32 +869,6 @@ PreferredType AudioPolicyUtils::GetPreferredTypeByStreamUsage(StreamUsage stream
     }
 }
 
-int32_t AudioPolicyUtils::UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
-{
-    if (isBTReconnecting_) {
-        return SUCCESS;
-    }
-
-    if ((audioDevUsage & MEDIA_OUTPUT_DEVICES) != 0) {
-        AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(MEDIA_OUTPUT_DEVICES, descs);
-    }
-    if ((audioDevUsage & CALL_OUTPUT_DEVICES) != 0) {
-        AudioRecoveryDevice::GetInstance().UnexcludeOutputDevicesInner(CALL_OUTPUT_DEVICES, descs);
-    }
-    return SUCCESS;
-}
-
-void AudioPolicyUtils::SetScoExcluded(bool scoExcluded)
-{
-    isScoExcluded_ = scoExcluded;
-}
-
-bool AudioPolicyUtils::GetScoExcluded()
-{
-    return isScoExcluded_;
-}
-
 bool AudioPolicyUtils::IsDataShareReady()
 {
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
@@ -883,18 +901,48 @@ int32_t AudioPolicyUtils::SetQueryBundleNameListCallback(const sptr<IRemoteObjec
     return SUCCESS;
 }
 
-bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, const std::string &listType)
+bool AudioPolicyUtils::IsBundleNameInList(const std::string &bundleName, DeviceType deviceType)
 {
     bool isBundleNameExist = false;
+    auto it = SUPPORTED_LIST.find(deviceType);
+    CHECK_AND_RETURN_RET(it != SUPPORTED_LIST.end(), false);
+    std::string listType = it->second;
     CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, false, "queryBundleNameListCallback_ is nullptr");
     queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, listType, isBundleNameExist);
     return isBundleNameExist;
 }
 
-bool AudioPolicyUtils::IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission)
+int32_t AudioPolicyUtils::SetDeclaredDeviceTypes(const std::string &bundleName,
+    const std::vector<DeviceType> &deviceTypeVector)
 {
+    std::unique_lock lock(setDeclaredDevicesMutex_);
+    auto &declaredDeviceTypeSet = alreadyDeclaredDevicesByApp_[bundleName];
+    std::string deviceTypeLog = "";
+    for (auto deviceType : deviceTypeVector) {
+        declaredDeviceTypeSet.insert(deviceType);
+        if (deviceType == DEVICE_TYPE_NEARLINK) {
+            declaredDeviceTypeSet.insert(DEVICE_TYPE_NEARLINK_IN);
+        }
+        deviceTypeLog += std::to_string(static_cast<int>(deviceType)) + " ";
+    }
+    AUDIO_INFO_LOG("bundle name: %{public}s, declare supported devicetype: %{public}s", bundleName.c_str(),
+        deviceTypeLog.c_str());
+    return SUCCESS;
+}
+
+bool AudioPolicyUtils::IsDeclaredByApp(const std::string &bundleName, DeviceType deviceType)
+{
+    std::shared_lock lock(setDeclaredDevicesMutex_);
+    auto itr = alreadyDeclaredDevicesByApp_.find(bundleName);
+    CHECK_AND_RETURN_RET(itr != alreadyDeclaredDevicesByApp_.end(), false);
+    return itr->second.contains(deviceType);
+}
+
+bool AudioPolicyUtils::IsSupportedDevice(const std::string &bundleName, DeviceType deviceType, bool hasSystemPermission)
+{
+    CHECK_AND_RETURN_RET(needDeclaredDevices.contains(deviceType), true);
     return hasSystemPermission ||
-        (apiVersion >= NEARLINK_API_VERSION && !IsBundleNameInList(bundleName, NEARLINK_LIST));
+        IsDeclaredByApp(bundleName, deviceType) || IsBundleNameInList(bundleName, deviceType);
 }
 
 bool AudioPolicyUtils::IsWirelessDevice(DeviceType deviceType)
@@ -915,6 +963,15 @@ int32_t AudioPolicyUtils::SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolic
     std::lock_guard<std::mutex> lock(mutex_);
     audioClientInfoMgrCallback_ = callback;
     return 0;
+}
+
+string AudioPolicyUtils::EncUsbAddr(const string &src)
+{
+    const string head("card=");
+    auto pos = src.find(';', head.length());
+    CHECK_AND_RETURN_RET_LOG(pos != string::npos, "", "Illegal usb address");
+    auto num = src.substr(head.length(), pos - head.length());
+    return string("c**") + num + "**";
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -15,8 +15,10 @@
 
 
 #include "audio_bus_selector.h"
+#include <numeric>
 #include "audio_errors.h"
 #include "audio_module_info.h"
+#include "audio_policy_utils.h"
 
 #undef LOG_TAG
 #define LOG_TAG "AudioBusSelector"
@@ -32,8 +34,7 @@ constexpr std::string_view PRIMARY_DEFAULT_BUS = "bus0_media_out";
 }
 AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 {
-    static AudioBusSelector instance(AudioZoneService::GetInstance(), AudioPipeManager::GetPipeManager(),
-                                    AudioPolicyConfigManager::GetInstance());
+    static AudioBusSelector instance(AudioZoneService::GetInstance(), AudioPipeManager::GetPipeManager());
     return instance;
 }
 
@@ -54,6 +55,15 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
     if (!streamDesc) {
         AUDIO_ERR_LOG("streamDesc is null, cannot retrieve bus addresses.");
         return {};
+    }
+
+    if (streamDesc->IsRecording()) {
+        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
+        CHECK_AND_RETURN_RET(deviceDesc != nullptr && !deviceDesc->macAddress_.empty(), {});
+        std::string encryptedAddress = AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceDesc->macAddress_);
+        AUDIO_INFO_LOG("Stream is recording, bus address of %{public}u is %{public}s.", streamDesc->sessionId_,
+            encryptedAddress.c_str());
+        return {deviceDesc->macAddress_};
     }
 
     std::string zoneName = audioZoneService_.FindAudioZoneNameByUid(streamDesc->callerUid_);
@@ -89,14 +99,14 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
 std::string AudioBusSelector::GetDefaultBusByConfig()
 {
     PolicyGlobalConfigs globalConfigs;
-    audioConfigManager_.GetGlobalConfigs(globalConfigs);
+    audioPipeManager_->GetGlobalConfigs(globalConfigs);
     if (globalConfigs.adapter_.empty() || globalConfigs.pipe_.empty()) {
         return "";
     }
 
     AudioAdapterType adapterType = PolicyAdapterInfo::GetAdapterType(globalConfigs.adapter_);
     std::shared_ptr<PolicyAdapterInfo> adapterInfo{nullptr};
-    bool ret = audioConfigManager_.GetAdapterInfoByType(adapterType, adapterInfo);
+    bool ret = audioPipeManager_->GetAdapterInfoByType(adapterType, adapterInfo);
     if (!ret || !adapterInfo) {
         AUDIO_ERR_LOG("Can not find adapter info for default bus.");
         return "";

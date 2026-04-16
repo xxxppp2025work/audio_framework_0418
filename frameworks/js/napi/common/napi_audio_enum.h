@@ -148,6 +148,7 @@ public:
     static bool IsLegalInputArgumentVolumeAdjustType(int32_t adjustType);
     static bool IsLegalInputArgumentDeviceType(int32_t deviceType);
     static bool IsLegalInputArgumentDefaultOutputDeviceType(int32_t deviceType);
+    static bool IsLegalInputArgumentSetMediaOutputDeviceType(int32_t deviceType);
     static bool IsLegalInputArgumentDeviceFlag(int32_t deviceFlag);
     static bool IsLegalInputArgumentActiveDeviceType(int32_t activeDeviceFlag);
     static int32_t GetJsAudioVolumeType(AudioStreamType volumeType);
@@ -327,6 +328,7 @@ private:
     static const std::map<std::string, int32_t> renderTargetMap;
     static const std::map<std::string, int32_t> audioLatencyTypeMap;
     static const std::map<std::string, int32_t> BluetoothAndNearlinkPreferredRecordCategoryMap;
+    static const std::map<std::string, int32_t> audioSessionBehaviorFlagsMap;
     static std::unique_ptr<AudioParameters> sAudioParameters_;
 
     std::unique_ptr<AudioParameters> audioParameters_;

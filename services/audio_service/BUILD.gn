@@ -336,6 +336,7 @@ ohos_shared_library("audio_policy_manager") {
     "client/src/audio_session_client_manager.cpp",
     "client/src/audio_spatialization_manager.cpp",
     "client/src/audio_devices_client_manager.cpp",
+    "client/src/audio_device_enhance_manager.cpp",
     "client/src/audio_system_client_policy_manager.cpp",
     "client/src/audio_interrupt_client_manager.cpp",
     "client/src/audio_volume_client_manager.cpp",
@@ -370,6 +371,11 @@ ohos_shared_library("audio_policy_manager") {
     "samgr:samgr_proxy",
     "c_utils:utils",
   ]
+
+  defines = []
+  if (audio_framework_feature_multi_zone) {
+    defines += [ "FEATURE_AUDIO_ZONE" ]
+  }
 
   public_external_deps = [
     "c_utils:utils",
@@ -597,8 +603,10 @@ audio_ohos_library("audio_process_service") {
     "server/src/none_mix_engine.cpp",
     "server/src/offline_stream_in_server.cpp",
     "server/src/policy_handler.cpp",
+    "server/src/audio_privacy_manager_in_server.cpp",
     "server/src/pro_audio_stream_manager.cpp",
     "server/src/pro_renderer_stream_impl.cpp",
+    "server/src/record_privacy_manager.cpp",
     "server/src/renderer_in_server.cpp",
     "server/src/audio_workgroup_callback.cpp",
     "server/src/audio_workgroup.cpp",
@@ -652,6 +660,7 @@ audio_ohos_library("audio_process_service") {
 
   external_deps = [
     "ability_runtime:app_manager",
+    "ability_runtime:ability_connect_callback_stub",
     "access_token:libaccesstoken_sdk",
     "access_token:libnativetoken_shared",
     "access_token:libprivacy_sdk",
@@ -667,6 +676,8 @@ audio_ohos_library("audio_process_service") {
     "samgr:samgr_proxy",
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
+    "ability_runtime:extension_manager",
+    "init:libbegetutil",
   ]
 
   if (!audio_framework_feature_new_engine_flag) {

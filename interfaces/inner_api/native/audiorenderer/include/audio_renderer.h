@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include <memory>
 #include <cstring>
+#include <string>
 #include <timestamp.h>
 #include <mutex>
 #include "audio_effect.h"
@@ -28,6 +29,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioRendererDebugInfo;
+class AudioRendererDebugCallback;
 /**
  * @brief Defines information about audio renderer parameters.
  * @since 8
@@ -145,6 +149,8 @@ public:
      */
     virtual void OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
         const AudioStreamDeviceChangeReason reason) = 0;
+    virtual void OnOutputDeviceChangeWithPreDevice(const AudioDeviceDescriptor &deviceInfo,
+        const AudioStreamDeviceChangeReason reason, const AudioDeviceDescriptor &preDeviceInfo) {}
 };
 
 class AudioRendererFastStatusChangeCallback {
@@ -1003,6 +1009,26 @@ public:
     virtual int32_t GetCurrentOutputDevices(AudioDeviceDescriptor &deviceInfo) const = 0;
 
     /**
+     * @brief Select the output device for the current renderer.
+     *
+     * @param desc Target audio device descriptor.
+     * @return Returns {@link SUCCESS} if the device is selected successfully; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+    */
+    virtual int32_t SelectOutputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+    {
+        (void)desc;
+        return -1;
+    }
+
+    virtual int32_t SetMainUseArk(bool isMainUseArk)
+    {
+        (void)isMainUseArk;
+        return 0;
+    }
+    
+    /**
      * @brief Gets the audio effect mode.
      *
      * @return  Returns current audio effect mode.
@@ -1094,6 +1120,18 @@ public:
      * @since 11
      */
     virtual float GetSpeed() = 0;
+
+    /**
+     * @brief Get current renderer debug info.
+     *
+     * @param debugInfo Renderer debug info.
+     * @return Returns 0 if successful.
+     */
+    virtual int32_t GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const
+    {
+        (void)debugInfo;
+        return 0;
+    }
 
     /**
     * @brief Get offload status.
@@ -1246,6 +1284,23 @@ public:
      * @since 23
      */
     virtual bool ResetStaticPlayPosition() { return false; }
+
+    /**
+     * @brief Set focus policy independent of audiosession.
+     *
+     * @param strategy Audio session strategy.
+     * @param behavior behavior is used to adjust the focus behavior,
+     * which can be a single flag or a bitwise OR combination of multiple flags in AudioSessionBehaviorFlags.
+     * @return Returns {@link SUCCESS} if the getting is successful; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 24
+     */
+    virtual int32_t SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior)
+    {
+        (void)strategy;
+        (void)behavior;
+        return 0;
+    };
 
 private:
     virtual int32_t StartImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) { return 0; }

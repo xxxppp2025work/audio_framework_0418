@@ -18,6 +18,7 @@
 
 #include <memory>
 
+#include "audio_errors.h"
 #include "audio_stream_change_info.h"
 #include "microphone_descriptor.h"
 #include "timestamp.h"
@@ -25,6 +26,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioCapturerDebugInfo;
+class AudioCapturerDebugCallback;
 /**
  * @brief Defines information about audio capturer parameters
  * @since 8
@@ -56,6 +60,16 @@ struct AudioCapturerParams {
     AudioSampleFormat audioEcSampleFormat = SAMPLE_S16LE;
     /** Audio ec Channel Layout */
     AudioChannelLayout ecChannelLayout = CH_LAYOUT_UNKNOWN;
+    /** Audio codec format */
+    AudioEncodingType audioMicInEncoding = ENCODING_PCM;
+    /** micIn Sampling rate */
+    AudioSamplingRate micInSamplingRate = SAMPLE_RATE_44100;
+    /** Number of audio micIn channels */
+    AudioChannel audioMicInChannel = MONO;
+    /** audioMicInSampleFormat */
+    AudioSampleFormat audioMicInSampleFormat = SAMPLE_S16LE;
+    /** Audio micIn Channel Layout */
+    AudioChannelLayout micInChannelLayout = CH_LAYOUT_UNKNOWN;
 };
 
 class AudioCapturerCallback {
@@ -654,6 +668,46 @@ public:
     virtual int32_t GetBufferDesc(BufferDesc &bufDesc) = 0;
 
     /**
+     * @brief Obtains deinterleaved buffer sizes for process/mic-in/ec data from the source buffer.
+     * This API should only be used if CAPTURE_MODE_CALLBACK is needed.
+     *
+     * @param bufDesc Indicates the original buffer descriptor.
+     * @param processBufSize Indicates process data size in bytes.
+     * @param micInBufSize Indicates mic-in data size in bytes.
+     * @param ecBufSize Indicates ec data size in bytes.
+     * @return Returns {@link SUCCESS} if sizes are successfully obtained; returns an error code otherwise.
+     */
+    virtual int32_t GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize)
+    {
+        (void)bufDesc;
+        (void)processBufSize;
+        (void)micInBufSize;
+        (void)ecBufSize;
+        return ERR_NOT_SUPPORTED;
+    }
+
+    /**
+     * @brief Deinterleaves process/mic-in/ec buffers from the source buffer.
+     * This API should only be used if CAPTURE_MODE_CALLBACK is needed.
+     *
+     * @param bufDesc Indicates the original buffer descriptor.
+     * @param processBufDesc Indicates process buffer descriptor.
+     * @param micInBufDesc Indicates mic-in buffer descriptor.
+     * @param ecBufferDesc Indicates ec buffer descriptor.
+     * @return Returns {@link SUCCESS} if deinterleave is successful; returns an error code otherwise.
+     */
+    virtual int32_t DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc)
+    {
+        (void)bufDesc;
+        (void)processBufDesc;
+        (void)micInBufDesc;
+        (void)ecBufferDesc;
+        return ERR_NOT_SUPPORTED;
+    }
+
+    /**
      * @brief Enqueues used buffer to the bufferQueue for recording new data.
      * This API should only be used if CAPTURE_MODE_CALLBACK is needed.
      *
@@ -794,15 +848,58 @@ public:
      */
     virtual int32_t GetAudioTimestampInfo(Timestamp &timestamp, Timestamp::Timestampbase base) const = 0;
 
+    /**
+     * @brief Set focus policy independent of audiosession.
+     *
+     * @param strategy Audio session strategy.
+     * @param behavior behavior is used to adjust the focus behavior,
+     * which can be a single flag or a bitwise OR combination of multiple flags in AudioSessionBehaviorFlags.
+     * @return Returns {@link SUCCESS} if the getting is successful; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 24
+     */
+    virtual int32_t SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior)
+    {
+        (void)strategy;
+        (void)behavior;
+        return 0;
+    }
+
     virtual uint32_t GetOverflowCount() const = 0;
+
+    /**
+     * @brief Select the input device for the current capturer.
+     *
+     * @param desc Target audio device descriptor.
+     * @return Returns {@link SUCCESS} if the device is selected successfully; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+     */
+    virtual int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
+    {
+        (void)desc;
+        return -1;
+    }
 
     virtual int32_t SetInputDevice(DeviceType deviceType) const = 0;
 
     virtual FastStatus GetFastStatus() { return FASTSTATUS_NORMAL; };
 
+    virtual int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
+    {
+        (void)debugInfo;
+        return 0;
+    }
+
     virtual int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) = 0;
 
     virtual int32_t SetInterruptStrategy(InterruptStrategy strategy) = 0;
+
+    virtual int32_t SetMuteHint(bool mute)
+    {
+        (void)mute;
+        return 0;
+    }
 
     virtual void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType)
     {

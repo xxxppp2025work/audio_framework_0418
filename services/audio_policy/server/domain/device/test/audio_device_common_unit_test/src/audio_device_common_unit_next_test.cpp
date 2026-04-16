@@ -13,6 +13,7 @@
 * limitations under the License.
 */
 #include "audio_device_common_unit_next_test.h"
+#include "audio_router_select_strategy.h"
 
 using namespace testing::ext;
 
@@ -142,7 +143,8 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, UpdateConnectedDevicesWhenDisconnecting_
     preferredMediaRenderDevice->macAddress_ = desc->macAddress_;
     preferredMediaRenderDevice->deviceRole_ = desc->deviceRole_;
     preferredMediaRenderDevice->networkId_ = desc->networkId_;
-    audioDeviceCommon.audioStateManager_.SetPreferredMediaRenderDevice(preferredMediaRenderDevice);
+    AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(
+        SYSTEM_UID, INVALID_STREAM_ID, preferredMediaRenderDevice);
 
     audioDeviceCommon.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, descForCb);
     EXPECT_EQ(desc->deviceType_, DEVICE_TYPE_DP);
@@ -427,89 +429,6 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, ClientDiedDisconnectScoRecognition_002, 
     audioDeviceCommon.streamCollector_.audioCapturerChangeInfos_.clear();
     audioDeviceCommon.ClientDiedDisconnectScoRecognition();
     EXPECT_EQ(audioDeviceCommon.audioActiveDevice_.GetCurrentInputDeviceType(), DEVICE_TYPE_MIC);
-}
-
-/**
-* @tc.name  : Test GetA2dpModuleInfo.
-* @tc.number: GetA2dpModuleInfo_001
-* @tc.desc  : Test GetA2dpModuleInfo function, entering the if branch.
-*/
-HWTEST_F(AudioDeviceCommonUnitNextTest, GetA2dpModuleInfo_001, TestSize.Level4)
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    AudioModuleInfo moduleInfo;
-    AudioStreamInfo audioStreamInfo;
-    audioStreamInfo.samplingRate = SAMPLE_RATE_48000;
-    audioStreamInfo.format = SAMPLE_S16LE;
-    audioStreamInfo.channels = STEREO;
-
-
-    moduleInfo.role = "sink";
-    audioDeviceCommon.GetA2dpModuleInfo(moduleInfo, audioStreamInfo, SOURCE_TYPE_MIC);
-    EXPECT_EQ(moduleInfo.channels, "2");
-    EXPECT_EQ(moduleInfo.rate, "48000");
-    EXPECT_EQ(moduleInfo.format, "s16le");
-    EXPECT_EQ(moduleInfo.renderInIdleState, "1");
-    EXPECT_EQ(moduleInfo.sinkLatency, "0");
-}
-
-/**
-* @tc.name  : Test GetA2dpModuleInfo.
-* @tc.number: GetA2dpModuleInfo_002
-* @tc.desc  : Test GetA2dpModuleInfo function, not entering the if branch.
-*/
-HWTEST_F(AudioDeviceCommonUnitNextTest, GetA2dpModuleInfo_002, TestSize.Level4)
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    AudioModuleInfo moduleInfo;
-    AudioStreamInfo audioStreamInfo;
-    audioStreamInfo.samplingRate = SAMPLE_RATE_44100;
-    audioStreamInfo.format = SAMPLE_S24LE;
-    audioStreamInfo.channels = MONO;
-
-    moduleInfo.role = "source";
-    audioDeviceCommon.GetA2dpModuleInfo(moduleInfo, audioStreamInfo, SOURCE_TYPE_MIC);
-    EXPECT_EQ(moduleInfo.channels, "1");
-    EXPECT_EQ(moduleInfo.rate, "44100");
-    EXPECT_EQ(moduleInfo.format, "s24le");
-    EXPECT_EQ(moduleInfo.renderInIdleState, "");
-    EXPECT_EQ(moduleInfo.sinkLatency, "");
-}
-
-/**
-* @tc.name  : Test LoadA2dpModule
-* @tc.number: LoadA2dpModule_001
-* @tc.desc  : Test LoadA2dpModule interface.
-*/
-HWTEST_F(AudioDeviceCommonUnitNextTest, LoadA2dpModule_001, TestSize.Level4)
-{
-    AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    AudioStreamInfo audioStreamInfo;
-    audioStreamInfo.samplingRate = SAMPLE_RATE_8000;
-    audioStreamInfo.encoding = ENCODING_PCM;
-    audioStreamInfo.format = SAMPLE_S24LE;
-    audioStreamInfo.channels = STEREO;
-
-    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
-    std::string networkID = "LocalNetworkId";
-    std::string sinkName = "bt_a2dp_sink";
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    AudioModuleInfo moduleInfo;
-    moduleInfo.name = "bt_a2dp";
-    moduleInfo.role = "sink";
-    std::list<AudioModuleInfo> moduleInfoList;
-    moduleInfoList.push_back(moduleInfo);
-
-    audioDeviceCommon.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_A2DP] = moduleInfoList;
-    int32_t result = audioDeviceCommon.LoadA2dpModule(deviceType, audioStreamInfo, networkID, sinkName, sourceType);
-    EXPECT_EQ(result, SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS

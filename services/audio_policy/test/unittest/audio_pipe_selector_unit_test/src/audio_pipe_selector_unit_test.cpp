@@ -45,7 +45,7 @@ static void MakeDeviceInfoMap(AudioPolicyConfigData &configData, std::shared_ptr
     std::shared_ptr<PolicyAdapterInfo> &policyAdapterInfo)
 {
     uint32_t routerFlag = AUDIO_OUTPUT_FLAG_LOWPOWER;
-    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    AudioCoreConfigManager &manager = AudioCoreConfigManager::GetInstance();
     EXPECT_EQ(manager.Init(true), true);
     configData.Reorganize();
 
@@ -552,7 +552,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_003, TestSize.Level1)
     pipeInfo->name_ = "offload_distributed_output";
     pipeInfo->moduleInfo_.format = AudioDefinitionPolicyUtils::enumToFormatStr[AudioSampleFormat::SAMPLE_S16LE];
     pipeInfo->moduleInfo_.rate = std::to_string(AudioSamplingRate::SAMPLE_RATE_48000);
-    pipeInfo->moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
+    pipeInfo->moduleInfo_.channels = std::to_string(ConvertLayoutToAudioChannel(
         AudioChannelLayout::CH_LAYOUT_STEREO));
     pipeInfo->moduleInfo_.channelLayout = std::to_string(AudioChannelLayout::CH_LAYOUT_STEREO);
     pipeInfo->moduleInfo_.networkId = "test_networkId";
@@ -607,7 +607,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_004, TestSize.Level1)
     pipeInfo->name_ = "remote";
     pipeInfo->moduleInfo_.format = AudioDefinitionPolicyUtils::enumToFormatStr[AudioSampleFormat::SAMPLE_S16LE];
     pipeInfo->moduleInfo_.rate = std::to_string(AudioSamplingRate::SAMPLE_RATE_48000);
-    pipeInfo->moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
+    pipeInfo->moduleInfo_.channels = std::to_string(ConvertLayoutToAudioChannel(
         AudioChannelLayout::CH_LAYOUT_STEREO));
     pipeInfo->moduleInfo_.channelLayout = std::to_string(AudioChannelLayout::CH_LAYOUT_STEREO);
     pipeInfo->moduleInfo_.networkId = "test_networkId";
@@ -674,8 +674,8 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessConcurrency_001, TestSize.Level4)
         {{PIPE_TYPE_OUT_LOWLATENCY, PIPE_TYPE_IN_NORMAL}, CONCEDE_INCOMING},
         {{PIPE_TYPE_IN_NORMAL, PIPE_TYPE_IN_NORMAL}, CONCEDE_EXISTING}
     };
-    AudioConcurrencyService &audioConcurrencyService = AudioConcurrencyService::GetInstance();
-    audioConcurrencyService.concurrencyConfigMap_ = ruleMap;
+    AudioConcurrencyManager &audioConcurrencyManager = AudioConcurrencyManager::GetInstance();
+    audioConcurrencyManager.concurrencyConfigMap_ = ruleMap;
     AudioPipeManager::GetPipeManager()->curPipeList_.clear();
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = "test_adapterName";
@@ -928,6 +928,270 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_006, TestSize.Le
     pipeInfoPtr->name_ = "offload_distributed_output";
     audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
     EXPECT_EQ(info.pipeRole_, PIPE_ROLE_OUTPUT);
+}
+
+/**
+ * @tc.name: ConvertStreamDescToPipeInfo_007
+ * @tc.desc: Test ConvertStreamDescToPipeInfo with voice recognition micIn/ec module info.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_007, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    streamDesc->sessionId_ = 100;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = "0";
+    streamDesc->capturerInfo_.sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
+    streamDesc->micInStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->micInStreamInfo_.channels = CHANNEL_4;
+    streamDesc->micInStreamInfo_.format = SAMPLE_S16LE;
+    streamDesc->ecStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->ecStreamInfo_.channels = STEREO;
+    streamDesc->ecStreamInfo_.format = SAMPLE_S16LE;
+
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    streamPropInfo->sampleRate_ = 48000;
+    streamPropInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamPropInfo->bufferSize_ = 1024;
+
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = std::make_shared<AdapterPipeInfo>();
+    pipeInfoPtr->paProp_.lib_ = "test_lib";
+    pipeInfoPtr->paProp_.role_ = "test_role";
+    pipeInfoPtr->paProp_.moduleName_ = "test_module";
+    pipeInfoPtr->name_ = "test_name";
+    pipeInfoPtr->role_ = PIPE_ROLE_INPUT;
+
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = std::make_shared<PolicyAdapterInfo>();
+    adapterInfoPtr->adapterName = "test_adapter";
+
+    pipeInfoPtr->adapterInfo_ = adapterInfoPtr;
+    streamPropInfo->pipeInfo_ = pipeInfoPtr;
+
+    AudioPipeInfo info;
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
+
+    EXPECT_EQ(info.moduleInfo_.openMicRef, "");
+}
+
+/**
+ * @tc.name: ConvertStreamDescToPipeInfo_008
+ * @tc.desc: Test ConvertStreamDescToPipeInfo with voice recognition when format mapping is missing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_008, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    streamDesc->sessionId_ = 101;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = "0";
+    streamDesc->capturerInfo_.sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
+
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    streamPropInfo->sampleRate_ = 48000;
+    streamPropInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamPropInfo->bufferSize_ = 1024;
+
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = std::make_shared<AdapterPipeInfo>();
+    pipeInfoPtr->paProp_.lib_ = "test_lib";
+    pipeInfoPtr->paProp_.role_ = "test_role";
+    pipeInfoPtr->paProp_.moduleName_ = "test_module";
+    pipeInfoPtr->name_ = "test_name";
+    pipeInfoPtr->role_ = PIPE_ROLE_INPUT;
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = std::make_shared<PolicyAdapterInfo>();
+    adapterInfoPtr->adapterName = "test_adapter";
+    pipeInfoPtr->adapterInfo_ = adapterInfoPtr;
+    streamPropInfo->pipeInfo_ = pipeInfoPtr;
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+
+    // ec only + invalid ec format
+    streamDesc->micInStreamInfo_.channels = CHANNEL_UNKNOW;
+    streamDesc->ecStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->ecStreamInfo_.channels = STEREO;
+    streamDesc->ecStreamInfo_.format = INVALID_WIDTH;
+    AudioPipeInfo ecOnlyInfo;
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, ecOnlyInfo);
+
+    // micIn only + invalid micIn format
+    streamDesc->ecStreamInfo_.channels = CHANNEL_UNKNOW;
+    streamDesc->micInStreamInfo_.samplingRate = SAMPLE_RATE_16000;
+    streamDesc->micInStreamInfo_.channels = CHANNEL_4;
+    streamDesc->micInStreamInfo_.format = INVALID_WIDTH;
+    AudioPipeInfo micOnlyInfo;
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, micOnlyInfo);
+    EXPECT_EQ(micOnlyInfo.moduleInfo_.ecType, "");
+}
+
+/**
+ * @tc.name: ConvertStreamDescToPipeInfo_009
+ * @tc.desc: Test remote input stream should not carry voice recognition micIn/ec module info.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_009, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    streamDesc->sessionId_ = 102;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = "RemoteDevice";
+    streamDesc->capturerInfo_.sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
+    streamDesc->micInStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->micInStreamInfo_.channels = CHANNEL_4;
+    streamDesc->micInStreamInfo_.format = SAMPLE_S16LE;
+    streamDesc->ecStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->ecStreamInfo_.channels = STEREO;
+    streamDesc->ecStreamInfo_.format = SAMPLE_S16LE;
+
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    streamPropInfo->sampleRate_ = 48000;
+    streamPropInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamPropInfo->bufferSize_ = 1024;
+
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = std::make_shared<AdapterPipeInfo>();
+    pipeInfoPtr->paProp_.lib_ = "test_lib";
+    pipeInfoPtr->paProp_.role_ = "test_role";
+    pipeInfoPtr->paProp_.moduleName_ = "test_module";
+    pipeInfoPtr->name_ = "test_name";
+    pipeInfoPtr->role_ = PIPE_ROLE_INPUT;
+
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = std::make_shared<PolicyAdapterInfo>();
+    adapterInfoPtr->adapterName = "test_adapter";
+    pipeInfoPtr->adapterInfo_ = adapterInfoPtr;
+    streamPropInfo->pipeInfo_ = pipeInfoPtr;
+
+    AudioPipeInfo info;
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
+
+    EXPECT_EQ(info.moduleInfo_.ecType, "");
+    EXPECT_EQ(info.moduleInfo_.ecSamplingRate, "");
+    EXPECT_EQ(info.moduleInfo_.ecChannels, "");
+    EXPECT_EQ(info.moduleInfo_.ecFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micInRate, "");
+    EXPECT_EQ(info.moduleInfo_.micInChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micInFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micRefRate, "");
+    EXPECT_EQ(info.moduleInfo_.micRefChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micRefFormat, "");
+}
+
+/**
+ * @tc.name: ConvertStreamDescToPipeInfo_010
+ * @tc.desc: Test old remote input device should also disable voice recognition micIn/ec module info.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_010, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    streamDesc->sessionId_ = 103;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->oldDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->oldDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->oldDeviceDescs_.front()->networkId_ = "RemoteDevice";
+    streamDesc->capturerInfo_.sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
+    streamDesc->micInStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->micInStreamInfo_.channels = CHANNEL_4;
+    streamDesc->micInStreamInfo_.format = SAMPLE_S16LE;
+    streamDesc->ecStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->ecStreamInfo_.channels = STEREO;
+    streamDesc->ecStreamInfo_.format = SAMPLE_S16LE;
+
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    streamPropInfo->sampleRate_ = 48000;
+    streamPropInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamPropInfo->bufferSize_ = 1024;
+
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = std::make_shared<AdapterPipeInfo>();
+    pipeInfoPtr->paProp_.lib_ = "test_lib";
+    pipeInfoPtr->paProp_.role_ = "test_role";
+    pipeInfoPtr->paProp_.moduleName_ = "test_module";
+    pipeInfoPtr->name_ = "test_name";
+    pipeInfoPtr->role_ = PIPE_ROLE_INPUT;
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = std::make_shared<PolicyAdapterInfo>();
+    adapterInfoPtr->adapterName = "test_adapter";
+    pipeInfoPtr->adapterInfo_ = adapterInfoPtr;
+    streamPropInfo->pipeInfo_ = pipeInfoPtr;
+
+    AudioPipeInfo info;
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
+
+    EXPECT_EQ(info.moduleInfo_.ecType, "");
+    EXPECT_EQ(info.moduleInfo_.ecSamplingRate, "");
+    EXPECT_EQ(info.moduleInfo_.ecChannels, "");
+    EXPECT_EQ(info.moduleInfo_.ecFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micInRate, "");
+    EXPECT_EQ(info.moduleInfo_.micInChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micInFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micRefRate, "");
+    EXPECT_EQ(info.moduleInfo_.micRefChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micRefFormat, "");
+}
+
+/**
+ * @tc.name: ConvertStreamDescToPipeInfo_011
+ * @tc.desc: Test local non-primary input device should also disable voice recognition micIn/ec module info.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_011, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    streamDesc->sessionId_ = 104;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_ACCESSORY;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->capturerInfo_.sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
+    streamDesc->micInStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->micInStreamInfo_.channels = CHANNEL_4;
+    streamDesc->micInStreamInfo_.format = SAMPLE_S16LE;
+    streamDesc->ecStreamInfo_.samplingRate = SAMPLE_RATE_48000;
+    streamDesc->ecStreamInfo_.channels = STEREO;
+    streamDesc->ecStreamInfo_.format = SAMPLE_S16LE;
+
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    streamPropInfo->sampleRate_ = 48000;
+    streamPropInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_MONO;
+    streamPropInfo->bufferSize_ = 1024;
+
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = std::make_shared<AdapterPipeInfo>();
+    pipeInfoPtr->paProp_.lib_ = "test_lib";
+    pipeInfoPtr->paProp_.role_ = "test_role";
+    pipeInfoPtr->paProp_.moduleName_ = "test_module";
+    pipeInfoPtr->name_ = "test_name";
+    pipeInfoPtr->role_ = PIPE_ROLE_INPUT;
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = std::make_shared<PolicyAdapterInfo>();
+    adapterInfoPtr->adapterName = "test_adapter";
+    pipeInfoPtr->adapterInfo_ = adapterInfoPtr;
+    streamPropInfo->pipeInfo_ = pipeInfoPtr;
+
+    AudioPipeInfo info;
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    audioPipeSelector->ConvertStreamDescToPipeInfo(streamDesc, streamPropInfo, info);
+
+    EXPECT_EQ(info.moduleInfo_.ecType, "");
+    EXPECT_EQ(info.moduleInfo_.ecSamplingRate, "");
+    EXPECT_EQ(info.moduleInfo_.ecChannels, "");
+    EXPECT_EQ(info.moduleInfo_.ecFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micInRate, "");
+    EXPECT_EQ(info.moduleInfo_.micInChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micInFormat, "");
+    EXPECT_EQ(info.moduleInfo_.micRefRate, "");
+    EXPECT_EQ(info.moduleInfo_.micRefChannels, "");
+    EXPECT_EQ(info.moduleInfo_.micRefFormat, "");
 }
 
 /**
@@ -1783,6 +2047,63 @@ HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_002, TestSize.Level1)
     AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({"Speaker", "MCH_Speaker"}, newPipeInfoList, streamDesc,
                                                             busPipeIter);
     EXPECT_NE(busPipeIter, newPipeInfoList.end());
+}
+
+/**
+ * @tc.name: HandleFindBusPipe_003
+ * @tc.desc: Test that when streamDesc is nullptr and busAddresses size is greater than 1,
+ *           the function returns safely without dereferencing nullptr.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_003, TestSize.Level1)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "Speaker";
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> newPipeInfoList;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->moduleInfo_ = moduleInfo;
+    newPipeInfoList.push_back(pipeInfo);
+
+    auto busPipeIter = newPipeInfoList.end();
+    AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({"Speaker", "MCH_Speaker"}, newPipeInfoList, nullptr,
+                                                            busPipeIter);
+    EXPECT_EQ(busPipeIter, newPipeInfoList.end());
+}
+
+/**
+ * @tc.name: HandleFindBusPipe_004
+ * @tc.desc: Test that for recording stream, bus pipe matching uses moduleInfo_.busAddress.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_004, TestSize.Level1)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "MicModule";
+    moduleInfo.busAddress = "record_bus1";
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> newPipeInfoList;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->moduleInfo_ = moduleInfo;
+    newPipeInfoList.push_back(pipeInfo);
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->deviceRole_ = INPUT_DEVICE;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.front()->macAddress_ = "record_bus1";
+
+    auto busPipeIter = newPipeInfoList.end();
+    AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({"record_bus1"}, newPipeInfoList, streamDesc, busPipeIter);
+    EXPECT_NE(busPipeIter, newPipeInfoList.end());
+    EXPECT_EQ((*busPipeIter)->moduleInfo_.busAddress, "record_bus1");
 }
 #endif
 

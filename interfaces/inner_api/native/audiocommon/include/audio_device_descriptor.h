@@ -28,13 +28,19 @@ namespace AudioStandard {
 
 inline bool IsUsb(DeviceType deviceType)
 {
-    return deviceType == DEVICE_TYPE_USB_HEADSET || deviceType == DEVICE_TYPE_USB_ARM_HEADSET;
+    return deviceType == DEVICE_TYPE_USB_HEADSET || deviceType == DEVICE_TYPE_USB_ARM_HEADSET
+        || deviceType == DEVICE_TYPE_LINE_DIGITAL;
 }
 
 inline bool IsNearlinkDevice(DeviceType deviceType)
 {
     return deviceType == DEVICE_TYPE_NEARLINK || deviceType == DEVICE_TYPE_NEARLINK_IN;
 }
+
+class AudioDeviceDescriptor;
+// input device and putput device
+using AudioDevicePair = std::pair<std::shared_ptr<AudioDeviceDescriptor>, std::shared_ptr<AudioDeviceDescriptor>>;
+using DevicePair = AudioDevicePair; // Kept for backward compatibility.
 
 /**
  * @brief The AudioDeviceDescriptor provides
@@ -58,7 +64,7 @@ public:
         bool hasBTPermission_ = false;
         bool hasSystemPermission_ = false;
         int32_t apiVersion_ = 0;
-        bool isSupportedNearlink_ = true;
+        bool isSupportedDevice_ = true;
 
         ClientInfo() = default;
         ClientInfo(int32_t apiVersion)
@@ -133,7 +139,7 @@ public:
 
     bool IsRemoteDevice() const;
 
-    DeviceType MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedNearlink = true) const;
+    DeviceType MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedDevice = true) const;
 
     DeviceStreamInfo GetDeviceStreamInfo(void) const;
 
@@ -191,7 +197,7 @@ private:
     bool MarshallingInner(Parcel &parcel) const;
 
     bool MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPermission, bool hasSystemPermission,
-        int32_t apiVersion, bool isSupportedNearlink = true) const;
+        int32_t apiVersion, bool isSupportedDevice = true) const;
     
     uint32_t ParseArmUsbAudioParameters(const std::string &audioParameters, AudioParametersKey key);
 public:

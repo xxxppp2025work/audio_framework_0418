@@ -62,9 +62,11 @@ public:
     AudioTimestampInfo GetAudioTimestampInfoSync();
     int64_t GetOverflowCountSync();
     void SetWillMuteWhenInterruptedSync(bool muteWhenInterrupted);
+    void SetMuteHintSync(bool mute);
     taihe::array<AudioDeviceDescriptor> GetCurrentInputDevices();
     AudioCapturerChangeInfo GetCurrentAudioCapturerChangeInfo();
     void SetInputDeviceToAccessory();
+    void SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior);
 
     void OnAudioInterrupt(callback_view<void(InterruptEvent const&)> callback);
     void OnStateChange(callback_view<void(AudioState)> callback);

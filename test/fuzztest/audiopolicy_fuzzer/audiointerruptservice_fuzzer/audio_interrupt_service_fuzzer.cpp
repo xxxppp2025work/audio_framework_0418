@@ -873,6 +873,7 @@ void AudioInterruptServiceIsSameAppInShareModeFuzzTest(const uint8_t *rawData, s
     uint32_t testId = *reinterpret_cast<const uint32_t *>(rawData) % TEST_ID_MODULO;
     AudioInterrupt incomingInterrupt;
     AudioInterrupt activeInterrupt;
+    int32_t pid = 100;
     if (testId == 0) {
         incomingInterrupt.mode = INDEPENDENT_MODE;
         activeInterrupt.mode = INDEPENDENT_MODE;
@@ -884,8 +885,8 @@ void AudioInterruptServiceIsSameAppInShareModeFuzzTest(const uint8_t *rawData, s
     } else {
         incomingInterrupt.mode = SHARE_MODE;
         activeInterrupt.mode = SHARE_MODE;
-        incomingInterrupt.pid = AudioInterruptService::STREAM_DEFAULT_PRIORITY;
-        activeInterrupt.pid = AudioInterruptService::STREAM_DEFAULT_PRIORITY;
+        incomingInterrupt.pid = pid;
+        activeInterrupt.pid = pid;
     }
 
     interruptService->IsSameAppInShareMode(incomingInterrupt, activeInterrupt);
@@ -1254,13 +1255,9 @@ void SetLatestMuteStateFuzzTest(const uint8_t *rawData, size_t size)
     if (interruptService == nullptr) {
         return;
     }
-    InterruptEventInternal interruptEvent = {};
-    interruptEvent.eventType = *reinterpret_cast<const InterruptType *>(rawData);
-    interruptEvent.forceType = *reinterpret_cast<const InterruptForceType *>(rawData);
-    interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
-    interruptEvent.duckVolume = 0;
     uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
-    interruptService->SetLatestMuteState(interruptEvent, streamId);
+    bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
+    interruptService->SetLatestMuteState(streamId, muteFlag);
 }
  
 void UpdateMuteAudioFocusStrategyFuzzTest(const uint8_t *rawData, size_t size)

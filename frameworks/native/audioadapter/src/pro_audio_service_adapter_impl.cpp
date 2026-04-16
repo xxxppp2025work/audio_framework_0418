@@ -449,6 +449,20 @@ int32_t ProAudioServiceAdapterImpl::GetAudioEnhanceProperty(AudioEnhanceProperty
     return SUCCESS;
 }
 
+int32_t ProAudioServiceAdapterImpl::UpdateSpatializationState(AudioSpatializationState spatializationState)
+{
+    AUDIO_INFO_LOG("Enter");
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    isFinishUpdateSpatializationState_ = false;
+    IHpaeManager::GetHpaeManager().UpdateSpatializationState(spatializationState);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishUpdateSpatializationState_;
+    });
+    CHECK_AND_RETURN_RET_LOG(stopWaiting == true, SUCCESS, "wait for notify timeout");
+    return SUCCESS;
+}
+
 void ProAudioServiceAdapterImpl::OnReloadAudioPortCb(int32_t portId)
 {
     AUDIO_INFO_LOG("PortId: %{public}d", portId);
@@ -564,6 +578,14 @@ void ProAudioServiceAdapterImpl::OnGetAudioEnhancePropertyCb(int32_t result)
     callbackCV_.notify_all();
 }
 
+void ProAudioServiceAdapterImpl::OnUpdateSpatializationStateCb(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("Result: %{public}d", result);
+    isFinishUpdateSpatializationState_ = true;
+    callbackCV_.notify_all();
+}
+
 void ProAudioServiceAdapterImpl::HandleSourceAudioStreamRemoved(uint32_t sessionId)
 {
     // todo: code check
@@ -614,6 +636,22 @@ void ProAudioServiceAdapterImpl::RemoveCaptureInjector(const uint32_t &sinkPortI
     IHpaeManager::GetHpaeManager().RemoveCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
 }
 
+void ProAudioServiceAdapterImpl::EnableCaptureCollaboration(uint32_t sourcePortIndex,
+    uint32_t collabSourcePortIndex, SourceType sourceType)
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().EnableCaptureCollaboration(sourcePortIndex, collabSourcePortIndex,
+        sourceType);
+}
+
+void ProAudioServiceAdapterImpl::DisableCaptureCollaboration(uint32_t sourcePortIndex,
+    uint32_t collabSourcePortIndex, SourceType sourceType)
+{
+    lock_guard<mutex> lock(lock_);
+    IHpaeManager::GetHpaeManager().DisableCaptureCollaboration(sourcePortIndex, collabSourcePortIndex,
+        sourceType);
+}
+
 void ProAudioServiceAdapterImpl::UpdateAudioPortInfo(const uint32_t &sinkPortIndex,
     const AudioModuleInfo &audioPortInfo)
 {
@@ -633,16 +671,36 @@ void ProAudioServiceAdapterImpl::UpdateAudioPortInfo(const uint32_t &sinkPortInd
     AUDIO_INFO_LOG("Injector::UpdateAudioPortInfo finish.");
 }
 
-void ProAudioServiceAdapterImpl::UpdateCollaborativeProductId(const std::string &productId)
+int32_t ProAudioServiceAdapterImpl::UpdateCollaborativeProductId(const std::string &productId)
 {
     lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
     IHpaeManager::GetHpaeManager().UpdateCollaborativeProductId(productId);
+    collaborativeUpdateResult_ = ERROR;
+    isFinishCollaborativeUpdate_ = false;
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishCollaborativeUpdate_;
+    });
+    if (!stopWaiting) {
+        AUDIO_WARNING_LOG("wait for notify timeout");
+        return ERROR;
+    }
+    return collaborativeUpdateResult_;
 }
 
 void ProAudioServiceAdapterImpl::LoadCollaborationConfig()
 {
     lock_guard<mutex> lock(lock_);
     IHpaeManager::GetHpaeManager().LoadCollaborationConfig();
+}
+
+void ProAudioServiceAdapterImpl::OnGetCollaborativeUpdateCb(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("Result: %{public}d", result);
+    isFinishCollaborativeUpdate_ = true;
+    collaborativeUpdateResult_ = result;
+    callbackCV_.notify_all();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

@@ -59,12 +59,8 @@ enum HdiSetParamCommandCode {
     HDI_OUTDOOR_MODE = 16,
     HDI_SUPER_LOUDNESS_MODE = 17,
     HDI_SYSTEMLOAD_STATE = 18,
-};
-
-enum AudioEarphoneProduct : int32_t {
-    EARPHONE_PRODUCT_NONE = 0,
-    EARPHONE_PRODUCT_DOVE = 1,
-    EARPHONE_PRODUCT_ROBIN = 2,
+    HDI_FRONTEND_APP_TYPE = 19,
+    HDI_STEREO_ENHANCEMENT = 20,
 };
 
 enum AudioTwsMode : int32_t {
@@ -485,7 +481,8 @@ enum AudioEnhanceScene {
     SCENE_ASR = 4,
     SCENE_VOICE_MESSAGE = 5,
     SCENE_RECOGNITION = 6,
-    SCENE_NONE = 7,
+    SCENE_COLLABORATIVE_RECORD = 7,
+    SCENE_NONE = 8,
 };
 
 /**
@@ -702,7 +699,10 @@ enum AudioEffectChainSetParamIndex {
     OUTDOOR_MODE = 15,
     SUPER_LOUDNESS_MODE = 16,
     SYSTEMLOAD_STATE_INDEX = 17,
+    FRONTEND_APP_TYPE = 18,
+    STEREO_ENHANCEMENT_INDEX = 19,
     MAX_PARAM_INDEX,
+    MAX_PARAM_CAPACITY = 99,
 };
 
 enum AudioEffectCommandCode {
@@ -714,7 +714,8 @@ enum AudioEffectCommandCode {
     EFFECT_CMD_GET_PARAM = 5,
     EFFECT_CMD_GET_CONFIG = 6,
     EFFECT_CMD_SET_IMU = 7,
-    EFFECT_CMD_SET_PROPERTY = 8
+    EFFECT_CMD_SET_PROPERTY = 8,
+    EFFECT_CMD_STOP_STREAM = 9
 };
 
 enum AudioEffectParamSetCode {
@@ -853,6 +854,7 @@ struct AudioEnhanceParam {
     uint32_t volumeInfo;
     uint32_t foldState;
     uint32_t powerState;
+    uint32_t appsMuteState;
     const char *preDevice;
     const char *postDevice;
     const char *sceneType;

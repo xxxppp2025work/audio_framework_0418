@@ -249,6 +249,13 @@ public:
     virtual int32_t UpdateCollaborativeState(bool isCollaborationEnabled) NOT_SUPPORT_RET
 
     /**
+     * @brief Set spatialization spatializationState
+     *
+     * @return int32_t the result, only supports proaudio for now.
+     */
+    virtual int32_t UpdateSpatializationState(AudioSpatializationState spatializationState) NOT_SUPPORT_RET
+
+    /**
      * @brief Set SetAbsVolumeStateToEffect service enabled
      *
      * @return int32_t the result, only supports proaudio for now.
@@ -279,7 +286,7 @@ public:
      *
      * @return {@link true} if support, {@link false} otherwise
      */
-    virtual void UpdateCollaborativeProductId(const std::string &productId) = 0;
+    virtual int32_t UpdateCollaborativeProductId(const std::string &productId) = 0;
 
     /**
      * @brief Load Collaboration Config
@@ -287,6 +294,11 @@ public:
      * @return {@link true} if support, {@link false} otherwise
      */
     virtual void LoadCollaborationConfig() = 0;
+
+    virtual void EnableCaptureCollaboration(uint32_t sourcePortIndex, uint32_t collabSourcePortIndex,
+        SourceType sourceType) = 0;
+    virtual void DisableCaptureCollaboration(uint32_t sourcePortIndex, uint32_t collabSourcePortIndex,
+        SourceType sourceType) = 0;
 
     virtual ~AudioServiceAdapter();
 };

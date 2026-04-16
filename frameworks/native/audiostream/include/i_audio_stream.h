@@ -23,6 +23,7 @@
 #include "audio_stream_types.h"
 #include "audio_device_info.h"
 #include "audio_errors.h"
+#include "audio_debug_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -124,6 +125,7 @@ public:
 
     static int32_t GetByteSizePerFrame(const AudioStreamParams &params, size_t &result);
     static int32_t GetByteSizePerFrameWithEc(const AudioStreamParams &params, size_t &result);
+    static int32_t GetByteSizePerFrameWithMicInEc(const AudioStreamParams &params, size_t &result);
     static bool IsStreamSupported(int32_t streamFlags, const AudioStreamParams &params);
     static std::shared_ptr<IAudioStream> GetPlaybackStream(StreamClass streamClass, AudioStreamParams params,
         AudioStreamType eStreamType, int32_t appUid);
@@ -163,6 +165,7 @@ public:
     virtual void SetClientDeviceId(const std::string &deviceId) = 0;
     virtual void SetRendererInfo(const AudioRendererInfo &rendererInfo) = 0;
     virtual void GetRendererInfo(AudioRendererInfo &rendererInfo) = 0;
+    virtual void CheckInnerCapVoIP() = 0;
     virtual void SetCapturerInfo(const AudioCapturerInfo &capturerInfo) = 0;
     virtual int32_t SetAudioStreamInfo(const AudioStreamParams info,
         const std::shared_ptr<AudioClientTracker> &proxyObj,
@@ -187,12 +190,14 @@ public:
     virtual int32_t SetMute(bool mute, StateChangeCmdType cmdType) = 0;
     virtual int32_t SetBackMute(bool backMute) = 0;
     virtual bool GetMute() = 0;
+    virtual int32_t SetMuteHint(bool mute) = 0;
     virtual int32_t SetRenderRate(AudioRendererRate renderRate) = 0;
     virtual AudioRendererRate GetRenderRate() = 0;
     virtual int32_t SetStreamCallback(const std::shared_ptr<AudioStreamCallback> &callback) = 0;
     virtual int32_t SetSpeed(float speed) = 0;
     virtual int32_t SetPitch(float pitch) = 0;
     virtual float GetSpeed() = 0;
+    virtual int32_t GetAudioDebugInfo(AudioDebugInfo &debugInfo) { return SUCCESS; }
 
     virtual int32_t SetRebuildFlag() { return 0; }
     virtual int32_t RequestUserPrivacyAuthority(uint32_t sessionId) = 0;
@@ -362,6 +367,8 @@ public:
     virtual void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) {}
 
     virtual bool IsRestoreNeeded() { return false; }
+
+    virtual void UpdateUnderrunInfo(UnderrunInfoType underrunInfoKey, int32_t underrunInfoVal) {}
 
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) = 0;
 

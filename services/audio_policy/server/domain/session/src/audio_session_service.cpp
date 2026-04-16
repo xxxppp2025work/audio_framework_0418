@@ -22,6 +22,7 @@
 #include "audio_utils.h"
 #include "audio_stream_id_allocator.h"
 #include "audio_stream_collector.h"
+#include "audio_effect_service.h"
 #include "ipc_skeleton.h"
 #include "audio_session_device_info.h"
 
@@ -74,13 +75,14 @@ bool AudioSessionService::IsSameTypeForAudioSession(const AudioStreamType incomi
     return SESSION_TYPE_MAP.at(incomingType) == SESSION_TYPE_MAP.at(existedType);
 }
 
-int32_t AudioSessionService::ActivateAudioSession(const int32_t callerPid, const AudioSessionStrategy &strategy)
+int32_t AudioSessionService::ActivateAudioSession(const int32_t callerPid,
+    const AudioSessionStrategy &strategy, int32_t callerUid)
 {
     AUDIO_INFO_LOG("ActivateAudioSession: callerPid %{public}d, concurrencyMode %{public}d",
         callerPid, static_cast<int32_t>(strategy.concurrencyMode));
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
 
-    auto audioSession = CreateAudioSession(callerPid, strategy);
+    auto audioSession = CreateAudioSession(callerPid, strategy, callerUid);
     if (audioSession == nullptr) {
         AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
         return ERROR;
@@ -178,7 +180,7 @@ void AudioSessionService::OnAudioSessionTimeOut(int32_t callerPid)
 }
 
 std::shared_ptr<AudioSession> AudioSessionService::CreateAudioSession(
-    int32_t callerPid, AudioSessionStrategy strategy)
+    int32_t callerPid, AudioSessionStrategy strategy, int32_t callerUid)
 {
     std::shared_ptr<AudioSession> audioSession = nullptr;
     auto session = sessionMap_.find(callerPid);
@@ -186,7 +188,7 @@ std::shared_ptr<AudioSession> AudioSessionService::CreateAudioSession(
         audioSession = session->second;
         AUDIO_INFO_LOG("The audio seesion of pid %{public}d has already been created", callerPid);
     } else {
-        audioSession = std::make_shared<AudioSession>(callerPid, strategy, *this);
+        audioSession = std::make_shared<AudioSession>(callerPid, strategy, *this, callerUid);
         CHECK_AND_RETURN_RET_LOG(audioSession != nullptr, audioSession, "Create AudioSession fail");
         sessionMap_[callerPid] = audioSession;
     }
@@ -194,10 +196,12 @@ std::shared_ptr<AudioSession> AudioSessionService::CreateAudioSession(
     return audioSession;
 }
 
-int32_t AudioSessionService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene)
+int32_t AudioSessionService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene,
+    int32_t callerUid)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
-    auto audioSession = CreateAudioSession(callerPid);
+    AudioSessionStrategy strategy = { AudioConcurrencyMode::INVALID };
+    auto audioSession = CreateAudioSession(callerPid, strategy, callerUid);
     if (audioSession == nullptr) {
         AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
         return ERROR;
@@ -296,7 +300,9 @@ bool AudioSessionService::ShouldAudioSessionProcessHintType(InterruptHint hintTy
            hintType == INTERRUPT_HINT_DUCK ||
            hintType == INTERRUPT_HINT_UNDUCK ||
            hintType == INTERRUPT_HINT_MUTE_SUGGESTION ||
-           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION;
+           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION ||
+           hintType == INTERRUPT_HINT_MUTE ||
+           hintType == INTERRUPT_HINT_UNMUTE;
 }
 
 bool AudioSessionService::ShouldAudioStreamProcessHintType(InterruptHint hintType)
@@ -306,7 +312,9 @@ bool AudioSessionService::ShouldAudioStreamProcessHintType(InterruptHint hintTyp
            hintType == INTERRUPT_HINT_DUCK ||
            hintType == INTERRUPT_HINT_UNDUCK ||
            hintType == INTERRUPT_HINT_MUTE_SUGGESTION ||
-           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION;
+           hintType == INTERRUPT_HINT_UNMUTE_SUGGESTION ||
+           hintType == INTERRUPT_HINT_MUTE ||
+           hintType == INTERRUPT_HINT_UNMUTE;
 }
 
 std::vector<AudioInterrupt> AudioSessionService::GetStreams(int32_t callerPid)
@@ -331,6 +339,8 @@ AudioInterrupt AudioSessionService::GenerateFakeAudioInterrupt(int32_t callerPid
         fakeAudioInterrupt.streamId = session->second->GetFakeStreamId();
         fakeAudioInterrupt.audioFocusType.streamType = session->second->GetFakeStreamType();
         fakeAudioInterrupt.streamUsage = session->second->GetSessionStreamUsage();
+        auto sessionBehaviors = session->second->GetSessionBehaviors();
+        fakeAudioInterrupt.behaviorFlags_.muteWhenInterruptFlag = sessionBehaviors.muteWhenInterruptFlag;
     } else {
         AUDIO_ERR_LOG("This failure should not have occurred, possibly due to calling the function incorrectly!");
     }
@@ -471,13 +481,14 @@ void AudioSessionService::AudioSessionInfoDump(std::string &dumpString)
 }
 
 int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType,
-    bool forceFetch)
+    bool forceFetch, int32_t callerUid)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     AUDIO_INFO_LOG("SetSessionDefaultOutputDevice: callerPid %{public}d, deviceType %{public}d",
         callerPid, static_cast<int32_t>(deviceType));
 
-    auto audioSession = CreateAudioSession(callerPid);
+    AudioSessionStrategy strategy = { AudioConcurrencyMode::INVALID };
+    auto audioSession = CreateAudioSession(callerPid, strategy, callerUid);
     if (audioSession == nullptr) {
         AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
         return ERROR;
@@ -558,7 +569,7 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto session = sessionMap_.find(callerPid);
-    if ((session == sessionMap_.end()) || (session->second == nullptr)) {
+    if (session == sessionMap_.end()) {
         return ERROR;
     }
 
@@ -567,7 +578,8 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
         return ERROR;
     }
 
-    CHECK_AND_RETURN_RET((session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
+    CHECK_AND_RETURN_RET((session->second->IsSessionOutputDeviceChanged(
+        deviceChangedEvent.devices[0], deviceChangedEvent.preDevices) ||
         (changeReason == AudioStreamDeviceChangeReason::AUDIO_SESSION_ACTIVATE)), ERROR,
         "device of session %{public}d is not changed", callerPid);
 
@@ -653,12 +665,77 @@ bool AudioSessionService::IsMuteSuggestionWhenMixEnabled(int32_t callerPid)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto session = sessionMap_.find(callerPid);
-    if (session == sessionMap_.end() || session->second == nullptr) {
+    if (session == sessionMap_.end()) {
         AUDIO_WARNING_LOG("The audio session of pid %{public}d has not been created", callerPid);
         return false;
     }
 
     return session->second->IsMuteSuggestionWhenMixEnabled();
+}
+
+int32_t AudioSessionService::SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute)
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    AudioStreamCollector::GetAudioStreamCollector().GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    AudioEffectService::GetAudioEffectService().PruneInvalidAppMuteHintState(currentCapturerInfos);
+
+    std::vector<uint32_t> runningCapturerStreamIds;
+    for (const auto &capturerInfo : currentCapturerInfos) {
+        if (capturerInfo == nullptr) {
+            continue;
+        }
+        if (capturerInfo->capturerState != CAPTURER_RUNNING) {
+            continue;
+        }
+        if (capturerInfo->clientPid != callerPid && capturerInfo->callerPid != callerPid) {
+            continue;
+        }
+        runningCapturerStreamIds.emplace_back(static_cast<uint32_t>(capturerInfo->sessionId));
+    }
+    CHECK_AND_RETURN_RET_LOG(!runningCapturerStreamIds.empty(), ERROR_ILLEGAL_STATE,
+        "no running capturer stream for pid %{public}d", callerPid);
+
+    bool hasAppConfigured = false;
+    for (auto streamId : runningCapturerStreamIds) {
+        bool isApplied = AudioEffectService::GetAudioEffectService()
+            .SetAppConfiguredSessionMuteHintIfNoCapturerOverride(streamId, mute);
+        if (!isApplied) {
+            continue;
+        }
+        hasAppConfigured = true;
+    }
+    if (!hasAppConfigured) {
+        AUDIO_INFO_LOG("all running capturer streams are overridden by app capturer-level mute hint");
+    }
+    AudioEffectService::GetAudioEffectService().EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+    return SUCCESS;
+}
+
+int32_t AudioSessionService::SetAudioSessionBehavior(const int32_t callerPid,
+    const uint32_t behavior, int32_t callerUid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    // check session is active
+    AudioSessionStrategy strategy = { AudioConcurrencyMode::INVALID };
+    auto audioSession = CreateAudioSession(callerPid, strategy, callerUid);
+    if (audioSession == nullptr) {
+        AUDIO_ERR_LOG("Create audio session fail, pid: %{public}d!", callerPid);
+        return ERROR;
+    }
+
+    return audioSession->SetAudioSessionBehavior(behavior);
+}
+
+AudioSessionActiveBehaviors AudioSessionService::GetSessionBehaviors(const int32_t callerPid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    auto session = sessionMap_.find(callerPid);
+    if (session == sessionMap_.end()) {
+        AUDIO_WARNING_LOG("The audio session of pid %{public}d has not been created", callerPid);
+        return {};
+    }
+
+    return session->second->GetSessionBehaviors();
 }
 
 } // namespace AudioStandard

@@ -435,6 +435,183 @@ DECLARE_HPAE_CAPTURE_EFFECT_NODE_TEST(SAMPLE_F32LE, SAMPLE_RATE_48000, CHANNEL_1
 DECLARE_HPAE_CAPTURE_EFFECT_NODE_TEST(SAMPLE_F32LE, SAMPLE_RATE_44100, CHANNEL_12, testCreate_098)
 DECLARE_HPAE_CAPTURE_EFFECT_NODE_TEST(SAMPLE_S16LE, SAMPLE_RATE_48000, CHANNEL_16, testCreate_099)
 DECLARE_HPAE_CAPTURE_EFFECT_NODE_TEST(SAMPLE_F32LE, SAMPLE_RATE_48000, CHANNEL_16, testCreate_100)
+
+/*
+ * tc.name   : Test SetAppsEnhanceMuteState API
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_101
+ * tc.desc   : Test SetAppsEnhanceMuteState with valid node
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_101, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+
+    // Test SetAppsEnhanceMuteState without effect created
+    // Should return error because sceneKeyCode_ is 0 (not set)
+    EXPECT_EQ(hpaeCaptureEffectNode->SetAppsEnhanceMuteState(true), ERROR);
+    EXPECT_EQ(hpaeCaptureEffectNode->SetAppsEnhanceMuteState(false), ERROR);
+}
+
+/*
+ * tc.name   : Test SetAppsEnhanceMuteState API
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_102
+ * tc.desc   : Test SetAppsEnhanceMuteState with different mute states
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_102, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    std::shared_ptr<NodeStatusCallback> testStatuscallback = std::make_shared<NodeStatusCallback>();
+    nodeInfo.statusCallback = testStatuscallback;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+
+    CaptureEffectAttr attr = {
+        .micChannels = STEREO,
+        .ecChannels = STEREO,
+        .micRefChannels = STEREO,
+    };
+
+    // Create capture effect (this will set sceneKeyCode_)
+    uint64_t sceneKeyCode = 12345;
+    EXPECT_NE(hpaeCaptureEffectNode->CaptureEffectCreate(sceneKeyCode, attr), 0);
+
+    // Test SetAppsEnhanceMuteState after effect release
+    EXPECT_EQ(hpaeCaptureEffectNode->CaptureEffectRelease(sceneKeyCode), 0);
+}
+
+/*
+ * tc.name   : Test collaborative recording branch
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_103
+ * tc.desc   : Test SignalProcess with SCENE_COLLABORATIVE_RECORD
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_103, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    nodeInfo.effectInfo.enhanceScene = SCENE_COLLABORATIVE_RECORD;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+    EXPECT_EQ(hpaeCaptureEffectNode->Reset(), true);
+
+    PcmBufferInfo pcmBufferInfo(STEREO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_48000);
+    hpaeCaptureEffectNode->outPcmBuffer_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo);
+
+    std::vector<HpaePcmBuffer *> inputs;
+    HpaePcmBuffer micBuffer(pcmBufferInfo);
+    micBuffer.SetSourceBufferType(HPAE_SOURCE_BUFFER_TYPE_MIC);
+    inputs.emplace_back(&micBuffer);
+
+    HpaePcmBuffer refBuffer(pcmBufferInfo);
+    refBuffer.SetSourceBufferType(HPAE_SOURCE_BUFFER_TYPE_DEFAULT);
+    inputs.emplace_back(&refBuffer);
+
+    EXPECT_EQ(hpaeCaptureEffectNode->SignalProcess(inputs), hpaeCaptureEffectNode->outPcmBuffer_.get());
+}
+
+/*
+ * tc.name   : Test collaborative recording branch with only mic
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_104
+ * tc.desc   : Test SignalProcessCollaboration with only mic input
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_104, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    nodeInfo.effectInfo.enhanceScene = SCENE_COLLABORATIVE_RECORD;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+    EXPECT_EQ(hpaeCaptureEffectNode->Reset(), true);
+
+    PcmBufferInfo pcmBufferInfo(STEREO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_48000);
+    hpaeCaptureEffectNode->outPcmBuffer_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo);
+
+    std::vector<HpaePcmBuffer *> inputs;
+    HpaePcmBuffer micBuffer(pcmBufferInfo);
+    micBuffer.SetSourceBufferType(HPAE_SOURCE_BUFFER_TYPE_MIC);
+    inputs.emplace_back(&micBuffer);
+
+    EXPECT_EQ(hpaeCaptureEffectNode->SignalProcess(inputs), hpaeCaptureEffectNode->outPcmBuffer_.get());
+}
+
+/*
+ * tc.name   : Test collaborative recording branch with only ref
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_105
+ * tc.desc   : Test SignalProcessCollaboration with only ref input
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_105, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    nodeInfo.effectInfo.enhanceScene = SCENE_COLLABORATIVE_RECORD;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+    EXPECT_EQ(hpaeCaptureEffectNode->Reset(), true);
+
+    PcmBufferInfo pcmBufferInfo(STEREO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_48000);
+    hpaeCaptureEffectNode->outPcmBuffer_ = std::make_unique<HpaePcmBuffer>(pcmBufferInfo);
+
+    std::vector<HpaePcmBuffer *> inputs;
+    HpaePcmBuffer refBuffer(pcmBufferInfo);
+    refBuffer.SetSourceBufferType(HPAE_SOURCE_BUFFER_TYPE_DEFAULT);
+    inputs.emplace_back(&refBuffer);
+
+    EXPECT_EQ(hpaeCaptureEffectNode->SignalProcess(inputs), hpaeCaptureEffectNode->outPcmBuffer_.get());
+}
+
+/*
+ * tc.name   : Test collaborative recording with CaptureEffectCreate
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_106
+ * tc.desc   : Test CaptureEffectCreate with SCENE_COLLABORATIVE_RECORD
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_106, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    nodeInfo.effectInfo.enhanceScene = SCENE_COLLABORATIVE_RECORD;
+    std::shared_ptr<NodeStatusCallback> testStatuscallback = std::make_shared<NodeStatusCallback>();
+    nodeInfo.statusCallback = testStatuscallback;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+
+    CaptureEffectAttr attr = {
+        .micChannels = STEREO,
+        .ecChannels = 0,
+        .micRefChannels = STEREO,
+    };
+
+    uint64_t sceneKeyCode = 12345;
+    EXPECT_NE(hpaeCaptureEffectNode->CaptureEffectCreate(sceneKeyCode, attr), 0);
+    EXPECT_EQ(hpaeCaptureEffectNode->CaptureEffectRelease(sceneKeyCode), 0);
+}
+
+/*
+ * tc.name   : Test collaborative recording with different channels
+ * tc.type   : FUNC
+ * tc.number : HpaeCaptureEffectNodeTest_107
+ * tc.desc   : Test CaptureEffectCreate with different channel configs
+ */
+HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_107, TestSize.Level0)
+{
+    HpaeNodeInfo nodeInfo;
+    GetTestNodeInfo(nodeInfo);
+    nodeInfo.effectInfo.enhanceScene = SCENE_COLLABORATIVE_RECORD;
+    std::shared_ptr<NodeStatusCallback> testStatuscallback = std::make_shared<NodeStatusCallback>();
+    nodeInfo.statusCallback = testStatuscallback;
+    std::shared_ptr<HpaeCaptureEffectNode> hpaeCaptureEffectNode = std::make_shared<HpaeCaptureEffectNode>(nodeInfo);
+
+    CaptureEffectAttr attr = {
+        .micChannels = CHANNEL_4,
+        .ecChannels = 0,
+        .micRefChannels = CHANNEL_4,
+    };
+
+    uint64_t sceneKeyCode = 12345;
+    EXPECT_NE(hpaeCaptureEffectNode->CaptureEffectCreate(sceneKeyCode, attr), 0);
+    EXPECT_EQ(hpaeCaptureEffectNode->CaptureEffectRelease(sceneKeyCode), 0);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

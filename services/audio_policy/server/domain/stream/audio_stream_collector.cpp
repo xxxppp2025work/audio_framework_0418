@@ -26,6 +26,7 @@
 #include "audio_zone_service.h"
 #include "parameters.h"
 #include <fstream>
+#include "app_bundle_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -603,8 +604,6 @@ int32_t AudioStreamCollector::UpdateRendererDeviceInfo(AudioDeviceDescriptor &ou
         if (!(*it)->outputDeviceInfo.IsSameDeviceInfo(outputDeviceInfo)) {
             AUDIO_DEBUG_LOG("UpdateRendererDeviceInfo: old device: %{public}d new device: %{public}d",
                 (*it)->outputDeviceInfo.deviceType_, outputDeviceInfo.deviceType_);
-            CHECK_AND_CONTINUE_LOG(!AudioZoneService::GetInstance().CheckDeviceInAudioZone(
-                (*it)->outputDeviceInfo), "skip callback when device in zone");
             (*it)->outputDeviceInfo = outputDeviceInfo;
             deviceInfoUpdated = true;
         }
@@ -1174,6 +1173,20 @@ int32_t AudioStreamCollector::UpdateStreamState(int32_t clientUid,
     return SUCCESS;
 }
 
+void AudioStreamCollector::ReportExceptionForBackgroundMute(uint32_t sessionId, uint32_t usage, int32_t uid)
+{
+    std::string appName = AppBundleManager::GetBundleNameFromUid(uid);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::AUDIO, Media::MediaMonitor::AUDIO_PLAYBACK_ERROR,
+        Media::MediaMonitor::FAULT_EVENT);
+    bean->Add("APP_NAME", appName);
+    bean->Add("STREAM_TYPE", static_cast<int32_t>(usage));
+    bean->Add("TYPE", TYPE_BACKGROUND_PLAYBACK);
+    AUDIO_ERR_LOG("ReportExceptionForBackMute: APP_NAME:%{public}s, STREAM_TYPE:%{public}d, TYPE:%{public}d",
+        appName.c_str(), static_cast<int32_t>(usage), TYPE_BACKGROUND_PLAYBACK);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 void AudioStreamCollector::HandleAppStateChange(int32_t uid, int32_t pid, bool mute, bool &notifyMute, bool hasBackTask)
 {
     if (VolumeUtils::IsPCVolumeEnable()) {
@@ -1197,6 +1210,7 @@ void AudioStreamCollector::HandleAppStateChange(int32_t uid, int32_t pid, bool m
             setStateEvent.streamSetState = StreamSetState::STREAM_PAUSE;
             setStateEvent.streamUsage = changeInfo->rendererInfo.streamUsage;
             if (mute && !changeInfo->backMute) {
+                ReportExceptionForBackgroundMute(changeInfo->sessionId, setStateEvent.streamUsage, uid);
                 AUDIO_INFO_LOG("Mute the stream in uid=%{public}d", uid);
                 setStateEvent.streamSetState = StreamSetState::STREAM_MUTE;
                 callback->MuteStreamImpl(setStateEvent);
@@ -1365,6 +1379,11 @@ bool AudioStreamCollector::IsStreamActive(AudioStreamType volumeType)
     for (auto &changeInfo: audioRendererChangeInfos_) {
         if (changeInfo->rendererState != RENDERER_RUNNING) {
             continue;
+        }
+        if (volumeType == STREAM_ALL) {
+            AUDIO_INFO_LOG("For STREAM_ALL matched clientUid: %{public}d sessionId: %{public}d",
+                changeInfo->clientUID, changeInfo->sessionId);
+            return true;
         }
         AudioVolumeType rendererVolumeType = GetVolumeTypeFromContentUsage((changeInfo->rendererInfo).contentType,
             (changeInfo->rendererInfo).streamUsage);
@@ -1975,6 +1994,25 @@ void AudioStreamCollector::GetPlayingMediaRendererChangeInfos(
             rendererChangeInfos.push_back(std::make_shared<AudioRendererChangeInfo>(*changeInfo));
         }
     }
+}
+
+std::vector<std::pair<int32_t, AudioStreamType>> AudioStreamCollector::GetActiveStreams()
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    std::vector<std::pair<int32_t, AudioStreamType>> result;
+    for (auto &changeInfo : audioRendererChangeInfos_) {
+        if (changeInfo != nullptr && changeInfo->rendererState == RENDERER_RUNNING) {
+            int32_t uid = changeInfo->clientUID;
+            AudioStreamType streamType = GetStreamType(
+                changeInfo->rendererInfo.contentType, changeInfo->rendererInfo.streamUsage);
+            std::pair streamPair {uid, streamType};
+            if (std::find(result.begin(), result.end(), streamPair) == result.end()) {
+                result.push_back(streamPair);
+                AUDIO_INFO_LOG("clientUID: %{public}d, streamType: %{public}d", uid, streamType);
+            }
+        }
+    }
+    return result;
 }
 
 bool AudioStreamCollector::IsVoipStreamActive()

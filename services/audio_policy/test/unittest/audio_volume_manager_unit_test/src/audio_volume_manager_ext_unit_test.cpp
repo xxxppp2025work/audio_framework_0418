@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "audio_interrupt_service.h"
 #include "sle_audio_device_manager.h"
 #include "audio_volume_manager_ext_unit_test.h"
 
@@ -31,11 +31,12 @@ void AudioVolumeManagerExtUnitTest::TearDownTestCase(void) {}
 
 void AudioVolumeManagerExtUnitTest::SetUp(void)
 {
+    std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler(
         DelayedSingleton<AudioPolicyServerHandler>::GetInstance());
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
 
-    audioVolumeManager.Init(audioPolicyServerHandler);
+    audioVolumeManager.Init(audioPolicyServerHandler, interruptService);
 }
 
 void AudioVolumeManagerExtUnitTest::TearDown(void)
@@ -1016,7 +1017,7 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, IsNearLink_001, TestSize.Level4)
     auto &audioVolumeManager = AudioVolumeManager::GetInstance();
     DeviceType deviceType = DEVICE_TYPE_NEARLINK;
 
-    auto ret = audioVolumeManager.IsNearLink(deviceType);
+    auto ret = audioVolumeManager.safeVolumeManager_.IsNearLink(deviceType);
     EXPECT_EQ(ret, true);
 }
 
@@ -1030,8 +1031,44 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, IsNearLink_002, TestSize.Level4)
     auto &audioVolumeManager = AudioVolumeManager::GetInstance();
     DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
 
-    auto ret = audioVolumeManager.IsNearLink(deviceType);
+    auto ret = audioVolumeManager.safeVolumeManager_.IsNearLink(deviceType);
     EXPECT_EQ(ret, false);
+}
+
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: IsLegacyHighVolumeChecked_001
+* @tc.desc  : Test legacy high volume checked status.
+*/
+HWTEST_F(AudioVolumeManagerExtUnitTest, IsLegacyHighVolumeChecked_001, TestSize.Level4)
+{
+    auto &audioVolumeManager = AudioVolumeManager::GetInstance();
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(0);
+    EXPECT_FALSE(audioVolumeManager.IsLegacyHighVolumeChecked());
+
+    int64_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(currentTime - 1);
+    EXPECT_TRUE(audioVolumeManager.IsLegacyHighVolumeChecked());
+
+    audioVolumeManager.audioPolicyManager_.SetLegacyHighVolumeCheckTime(currentTime - 2147483647LL);
+    EXPECT_FALSE(audioVolumeManager.IsLegacyHighVolumeChecked());
+}
+
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: HandleLegacyHighVolumeNotification_001
+* @tc.desc  : Test legacy high volume notification cache update.
+*/
+HWTEST_F(AudioVolumeManagerExtUnitTest, HandleLegacyHighVolumeNotification_001, TestSize.Level4)
+{
+    auto &audioVolumeManager = AudioVolumeManager::GetInstance();
+    audioVolumeManager.legacyHighVolumeStreamType_ = STREAM_DEFAULT;
+    audioVolumeManager.legacyHighVolumeLevel_ = 0;
+
+    audioVolumeManager.HandleLegacyHighVolumeNotification(VolumeNotifyActionType::ACTION_PUBLISH,
+        STREAM_MUSIC, 11);
+    EXPECT_EQ(audioVolumeManager.legacyHighVolumeStreamType_, STREAM_MUSIC);
+    EXPECT_EQ(audioVolumeManager.legacyHighVolumeLevel_, 11);
 }
 } // namespace AudioStandard
 } // namespace OHOS

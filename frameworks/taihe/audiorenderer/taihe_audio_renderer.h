@@ -36,6 +36,7 @@ public:
     explicit AudioRendererImpl(std::shared_ptr<AudioRendererImpl> obj);
     ~AudioRendererImpl() = default;
 
+    int64_t GetImplPtr();
     static void CreateRendererFailed();
     static std::shared_ptr<AudioRendererImpl> CreateAudioRendererNativeObject();
     static AudioRendererOrNull CreateAudioRendererWrapper(OHOS::AudioStandard::AudioRendererOptions rendererOptions);
@@ -83,6 +84,7 @@ public:
     int32_t GetLatency(AudioLatencyType type);
     void SetTargetSync(RenderTarget target);
     RenderTarget GetTarget();
+    void SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior);
 
     void OnStateChange(callback_view<void(AudioState)> callback);
     void OnAudioInterrupt(callback_view<void(InterruptEvent const&)> callback);

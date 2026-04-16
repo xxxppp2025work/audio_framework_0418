@@ -83,6 +83,12 @@ AudioRendererImpl::AudioRendererImpl(std::shared_ptr<AudioRendererImpl> obj)
     }
 }
 
+int64_t AudioRendererImpl::GetImplPtr()
+{
+    return reinterpret_cast<uintptr_t>(this);
+}
+
+
 void AudioRendererImpl::CreateRendererFailed()
 {
     AudioRendererImpl::isConstructSuccess_ = TAIHE_ERR_SYSTEM;
@@ -730,6 +736,40 @@ int32_t AudioRendererImpl::GetLatency(AudioLatencyType type)
         return 0;
     }
     return static_cast<int32_t>(latencyMs);
+}
+
+void AudioRendererImpl::SetIndependentAudioSessionStrategy(
+    const AudioSessionStrategy &strategy, const uint32_t behavior)
+{
+    if (audioRenderer_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_ILLEGAL_STATE, "audioRenderer_ is nullptr");
+        return;
+    }
+    OHOS::AudioStandard::AudioSessionStrategy audioSessionStrategy;
+    int32_t result = TaiheParamUtils::GetAudioSessionStrategy(audioSessionStrategy, strategy);
+    if (result != AUDIO_OK) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "GetAudioSessionStrategy failed");
+        return;
+    }
+    switch (audioSessionStrategy.concurrencyMode) {
+        case OHOS::AudioStandard::AudioConcurrencyMode::DEFAULT:
+        case OHOS::AudioStandard::AudioConcurrencyMode::MIX_WITH_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::DUCK_OTHERS:
+        case OHOS::AudioStandard::AudioConcurrencyMode::PAUSE_OTHERS:
+            break;
+        default:
+            AUDIO_ERR_LOG("concurrencyMode is invalid");
+            TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "concurrencyMode is invalid");
+            return;
+    }
+    CHECK_AND_RETURN_RET_LOG(
+        (behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM), "invaild behavior param");
+    int32_t ret = audioRenderer_->SetIndependentAudioSessionStrategy(audioSessionStrategy, behavior);
+    if (ret != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_ILLEGAL_STATE, "SetIndependentAudioSessionStrategy failed");
+        return;
+    }
 }
 
 void AudioRendererImpl::RegisterRendererCallback(std::shared_ptr<uintptr_t> &callback,

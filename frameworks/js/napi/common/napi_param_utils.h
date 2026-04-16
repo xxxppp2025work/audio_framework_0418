@@ -44,6 +44,9 @@ const int PARAM0 = 0;
 const int PARAM1 = 1;
 const int PARAM2 = 2;
 
+constexpr int32_t MIN_VOLUME_PERCENTAGE = 0;
+constexpr int32_t MAX_VOLUME_PERCENTAGE = 100;
+
 /* check condition related to argc/argv, return and logging. */
 #define NAPI_CHECK_ARGS_RETURN_VOID(context, condition, message, code)               \
     do {                                                               \
@@ -118,7 +121,9 @@ public:
     static napi_status SetRendererInfo(const napi_env &env, const AudioRendererInfo &rendererInfo, napi_value &result);
     static napi_status GetStreamInfo(const napi_env &env, AudioStreamInfo *streamInfo, napi_value in);
     static napi_status GetEcStreamInfo(const napi_env &env, AudioStreamInfo *ecStreamInfo, napi_value in);
+    static napi_status ParseSamplingRate(const napi_env &env, AudioStreamInfo *streamInfo, napi_value in);
     static napi_status SetStreamInfo(const napi_env &env, const AudioStreamInfo &streamInfo, napi_value &result);
+    static napi_status GetMicInStreamInfo(const napi_env &env, AudioStreamInfo *micInStreamInfo, napi_value in);
     static napi_status SetTimeStampInfo(const napi_env &env, const Timestamp &timestamp, napi_value &result);
     static napi_status SetValueInt32Element(const napi_env &env, const std::string &fieldStr,
         const std::vector<int32_t> &values, napi_value &result);
@@ -148,6 +153,7 @@ public:
     static napi_status GetPlaybackCaptureConfig(const napi_env &env,
         AudioPlaybackCaptureConfig* captureConfig, napi_value in);
     static napi_status GetCapturerOptions(const napi_env &env, AudioCapturerOptions *opts, napi_value in);
+    static napi_status GetCapturerSubStreamOptions(const napi_env &env, AudioCapturerOptions *opts, napi_value in);
     static napi_status SetAudioCapturerChangeInfoDescriptors(const napi_env &env,
         const AudioCapturerChangeInfo &changeInfo, napi_value &result);
     static napi_status SetMicrophoneDescriptor(const napi_env &env, const sptr<MicrophoneDescriptor> &micDesc,
@@ -217,6 +223,10 @@ public:
     static napi_status GetAudioCapturerChangeInfo(const napi_env &env, AudioCapturerChangeInfo &capturerInfo,
         napi_value in);
     static bool CheckArgType(napi_env env, napi_value arg, napi_valuetype expectedType);
+    static napi_status GetAudioDeviceTypeArray(const napi_env &env, std::vector<DeviceType> &deviceTypeVector,
+        napi_value in);
+    static napi_status ToJsActiveStreamsVolumeInfo(const napi_env &env,
+        const std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo, napi_value &result);
 };
 } // namespace AudioStandard
 } // namespace OHOS

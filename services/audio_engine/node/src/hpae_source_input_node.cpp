@@ -113,7 +113,8 @@ void HpaeSourceInputNode::UpdateSourceInputMapCancatMicEc()
 
 void HpaeSourceInputNode::SetConcatMicEcFlag(HpaeNodeInfo &nodeInfo)
 {
-    CHECK_AND_RETURN(nodeInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT);
+    CHECK_AND_RETURN((nodeInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) ||
+        nodeInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION);
     concatMicEcFlag_ = true;
 #ifdef ENABLE_HOOK_PCM
     inputPcmDumperMap_.emplace(nodeInfo.sourceBufferType, std::make_unique<HpaePcmDumper>(
@@ -416,10 +417,10 @@ int32_t HpaeSourceInputNode::GetCapturerSourceAdapter(
     captureId_ = HDI_INVALID_ID;
     if (info.empty()) {
         captureId_ = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(
-            deviceClass, sourceType, HDI_ID_INFO_DEFAULT, true);
+            deviceClass, sourceType, HDI_ID_INFO_DEFAULT, true, GetNodeInfo().routeFlag);
     } else {
         captureId_ = HdiAdapterManager::GetInstance().GetCaptureIdByDeviceClass(
-            deviceClass, sourceType, info, true);
+            deviceClass, sourceType, info, true, GetNodeInfo().routeFlag);
     }
     audioCapturerSource_ = HdiAdapterManager::GetInstance().GetCaptureSource(captureId_, true);
     if (audioCapturerSource_ == nullptr) {
@@ -643,12 +644,12 @@ void HpaeSourceInputNode::SetInjectState(bool isInjecting)
 }
 
 void HpaeSourceInputNode::NotifyStreamChangeToSource(StreamChangeType change,
-    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid, bool mute)
+    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid, bool mute, bool mixWithWakeUp)
 {
     CHECK_AND_RETURN_LOG(audioCapturerSource_ != nullptr && captureId_ != HDI_INVALID_ID,
         "audioCapturerSource_ is nullptr");
     CHECK_AND_RETURN_LOG(audioCapturerSource_->IsInited(), "invalid source state");
-    audioCapturerSource_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid, mute);
+    audioCapturerSource_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid, mute, mixWithWakeUp);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

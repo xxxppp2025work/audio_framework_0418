@@ -23,6 +23,7 @@
 #include "audio_routing_manager.h"
 
 #include "audio_workgroup_client_manager.h"
+#include "audio_capturer_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -68,16 +69,15 @@ public:
      */
     int32_t SetVolumeWithDevice(AudioVolumeType volumeType, int32_t volume, DeviceType deviceType);
 
-   /**
-     * @brief Set the app volume.
+    /**
+     * @brief Set the system-controlled app volume percentage for the specified UID.
      *
      * @param appUid app uid.
-     * @param volume The volume to be set for the current uid app.
-     * @param flag Is need update ui
+     * @param volumePercentage The volume percentage (0-100) to be set for the current uid app.
      * @return Returns {@link SUCCESS} if volume is successfully set; returns an error code
      * defined in {@link audio_errors.h} otherwise.
      */
-    int32_t SetAppVolume(const int32_t appUid, const int32_t volume, const int32_t flag = 0);
+    int32_t SetSystemAppVolumePercentageForUid(const int32_t appUid, const int32_t volumePercentage);
 
     /**
      * @brief Set self app volume.
@@ -89,13 +89,14 @@ public:
     int32_t SetSelfAppVolume(const int32_t volume, const int32_t flag = 0);
 
     /**
-     * @brief Get uid app volume.
+     * @brief Get the system-controlled app volume percentage of the specified application.
      *
      * @param appUid App uid.
-     * @param volumeLevel App volume level.
-     * @return Get app volume result
+     * @param volumePercent Output parameter, used to return the queried volume percentage value (0-100).
+     * @return Returns {@link SUCCESS} if volume is successfully set; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
      */
-    int32_t GetAppVolume(int32_t appUid, int32_t &volumeLevel) const;
+    int32_t GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage) const;
 
     /**
      * @brief Get the uid app volume.
@@ -1221,6 +1222,15 @@ public:
     int32_t InjectInterruption(const std::string networkId, InterruptEvent &event);
 
     /**
+     * @brief Set split mode ready to ensure that device can be selected.
+     *
+     * @return Returns {@link SUCCESS} if the device is set successfully; otherwise, returns an error code defined
+     * in {@link audio_errors.h}.
+     * @since 23
+     */
+    int32_t SetSplitModeReady();
+
+    /**
      * @brief Load the split module for audio stream separation.
      *
      * @param splitArgs Specifies the types of audio to be split into different streams.
@@ -1557,10 +1567,36 @@ public:
      */
     int32_t UpdateSafeVolumeByStrMode();
 
+    /**
+     * @brief Get volume information of all currently active streams
+     *
+     * @return Active streams volume information
+     * @since 24
+     */
+    int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
+
     std::shared_ptr<WorkgroupPrioRecorder> GetRecorderByGrpId(int32_t grpId);
     int32_t ExecuteAudioWorkgroupPrioImprove(int32_t workgroupId,
         const std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
 
+    /**
+     * @brief Report playback capture user choice.
+     *
+     * @param sessionId Specifies which playback capture session to report.
+     * @param choice The user choice
+     * @since 24
+     */
+    int32_t ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice);
+
+    /**
+     * @brief Report wakeup stage, result and errCode.
+     *
+     * @param stage Wakeup stage.
+     * @param wakeupResult Wakeup result.
+     * @param wakeupErrCode Wakeup error code.
+     * @since 26
+     */
+    int32_t ReportWakeupEvent(const AudioWakeupTrackInfo &audioWakeupTrackInfo);
 private:
     AudioSystemManager();
     virtual ~AudioSystemManager();

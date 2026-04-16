@@ -81,10 +81,12 @@ public:
     void SetCurrChannelLayoutNoCheck(const uint64_t channelLayout);
     void updateDumpName();
     void SetAbsVolumeStateToEffectChain(const bool absVolumeState);
-    void SetEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+    void SetEarphoneProduct(int32_t earphoneProduct);
     void SetOutdoorMode(const std::string &outdoorMode);
     void SetSuperLoudnessMode(const std::string &superLoudnessMode);
+    void SetStereoEnhancementMode(const std::string &stereoEnhancementMode);
     bool IsEffectChainFading();
+    void SetFrontendAppType(const std::string &frontendAppType);
 private:
     AudioEffectConfig GetIoBufferConfig();
     void ReleaseEffectChain();
@@ -102,6 +104,7 @@ private:
     uint32_t extraEffectChainType_ = 0;
     uint32_t foldState_ = 0;
     uint32_t lidState_ = 0;
+    uint32_t stereoEnhancementMode_ = 0;
     uint32_t systemLoadState_ = 0;
     StreamUsage streamUsage_ = STREAM_USAGE_INVALID;
     AudioEffectScene currSceneType_ = SCENE_MUSIC;
@@ -128,9 +131,10 @@ private:
     uint64_t currchannelLayoutNoCheck_ = CH_LAYOUT_STEREO;
     std::vector<float> effectBuffer_;
     bool absVolumeState_ = true;
-    AudioEarphoneProduct earphoneProduct_ = EARPHONE_PRODUCT_NONE;
+    int32_t earphoneProduct_ = 0;
     int32_t outdoorMode_ = 0;
     int32_t superLoudnessMode_ = 0;
+    int32_t frontendAppType_ = 0;
 
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker_;

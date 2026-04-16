@@ -28,7 +28,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-constexpr uint32_t INVALID_SESSION_ID = static_cast<uint32_t>(-1);
 class AudioCapturerStateChangeCallbackImpl;
 class CapturerPolicyServiceDiedCallback;
 class InputDeviceChangeWithInfoCallbackImpl;
@@ -66,6 +65,10 @@ public:
     AudioCaptureMode GetCaptureMode()const override;
     int32_t SetCapturerReadCallback(const std::shared_ptr<AudioCapturerReadCallback> &callback) override;
     int32_t GetBufferDesc(BufferDesc &bufDesc) override;
+    int32_t GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize) override;
+    int32_t DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc) override;
     int32_t Enqueue(const BufferDesc &bufDesc) override;
     int32_t Clear()const override;
     int32_t GetBufQueueState(BufferQueueState &bufState)const override;
@@ -101,12 +104,15 @@ public:
     void GetAudioInterrupt(AudioInterrupt &audioInterrupt);
     void SetAudioInterrupt(const AudioInterrupt &audioInterrupt);
     FastStatus GetFastStatus() override;
+    int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const override;
 
     uint32_t GetOverflowCount() const override;
+    int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const override;
     int32_t SetInputDevice(DeviceType deviceType) const override;
 
     int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) override;
     int32_t SetInterruptStrategy(InterruptStrategy strategy) override;
+    int32_t SetMuteHint(bool mute) override;
 
     void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override;
 
@@ -115,6 +121,7 @@ public:
 
     int32_t StartPlaybackCapture() override;
     int32_t SetInMainThreadState(bool isInMainThread) override;
+    int32_t SetIndependentAudioSessionStrategy(const AudioSessionStrategy &strategy, const uint32_t behavior) override;
 
     std::shared_ptr<IAudioStream> audioStream_;
     AudioCapturerInfo capturerInfo_ = {};
@@ -122,6 +129,8 @@ public:
     AudioStreamType audioStreamType_;
     bool abortRestore_ = false;
     AudioSessionStrategy strategy_ = { AudioConcurrencyMode::INVALID };
+    mutable std::shared_ptr<AudioDeviceDescriptor> selectedDevice_ = nullptr;
+    bool mixWithWakeUp_ = false;
 
     AudioCapturerPrivate(AudioStreamType audioStreamType, const AppInfo &appInfo, bool createStream = true);
     virtual ~AudioCapturerPrivate();
@@ -142,10 +151,17 @@ public:
         audioStreamParams.ecEncoding = params.audioEcEncoding;
         audioStreamParams.ecChannelLayout = params.ecChannelLayout;
 
+        audioStreamParams.micInFormat = params.audioMicInSampleFormat;
+        audioStreamParams.micInSamplingRate = params.micInSamplingRate;
+        audioStreamParams.micInChannels = params.audioMicInChannel;
+        audioStreamParams.micInEncoding = params.audioMicInEncoding;
+        audioStreamParams.micInChannelLayout = params.micInChannelLayout;
+
         return audioStreamParams;
     }
 
 private:
+    int32_t SelectInputDeviceInner(const std::shared_ptr<AudioDeviceDescriptor> &desc) const;
     int32_t StartImpl() override;
     int32_t StopImpl() const override;
     int32_t ReleaseImpl() override;
@@ -166,6 +182,9 @@ private:
         IAudioStream::SwitchInfo &info);
     bool GenerateNewStream(IAudioStream::StreamClass targetClass, RestoreInfo restoreInfo, CapturerState previousState,
         IAudioStream::SwitchInfo &info);
+    bool FallbackToNormalStreamForGenerateNewStream(const RestoreInfo &restoreInfo,
+        std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, IAudioStream::SwitchInfo &switchInfo,
+        std::shared_ptr<IAudioStream> &newAudioStream);
     void HandleAudioInterruptWhenServerDied();
     void InitLatencyMeasurement(const AudioStreamParams &audioStreamParams);
     int32_t InitAudioStream(const AudioStreamParams &AudioStreamParams);
@@ -176,6 +195,10 @@ private:
     int32_t GetAudioStreamIdInner(uint32_t &sessionID) const;
     uint32_t GetOverflowCountInner() const;
     CapturerState GetStatusInner() const;
+    int32_t InitSessionAndOpenDumpFiles(const AudioCapturerParams &params,
+        const AudioStreamParams &audioStreamParams);
+    void OpenCaptureDumpFiles(const AudioCapturerParams &params, const AudioStreamParams &audioStreamParams,
+        uint32_t dumpChannels);
     std::shared_ptr<IAudioStream> GetInnerStream() const;
     IAudioStream::StreamClass SetCaptureInfo(AudioStreamParams &audioStreamParams);
     std::shared_ptr<AudioStreamDescriptor> GenerateStreamDesc(
@@ -185,6 +208,7 @@ private:
     bool IsRestoreOrStopNeeded();
     bool RestartAudioStream(std::shared_ptr<IAudioStream> newAudioStream,
         CapturerState previousState);
+    void CheckStartResultAndReport(bool result);
 
     std::shared_ptr<InputDeviceChangeWithInfoCallbackImpl> inputDeviceChangeCallback_ = nullptr;
     bool isSwitching_ = false;
@@ -197,7 +221,7 @@ private:
     AudioInterrupt audioInterrupt_ = {STREAM_USAGE_UNKNOWN, CONTENT_TYPE_UNKNOWN,
         {AudioStreamType::STREAM_DEFAULT, SourceType::SOURCE_TYPE_INVALID, false}, 0};
     bool isVoiceCallCapturer_ = false;
-    uint32_t sessionID_ = INVALID_SESSION_ID;
+    uint32_t sessionID_ = INVALID_STREAM_ID;
     std::shared_ptr<AudioCapturerProxyObj> capturerProxyObj_;
     static std::map<AudioStreamType, SourceType> streamToSource_;
     std::mutex lock_;
@@ -210,6 +234,9 @@ private:
     std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
     mutable std::mutex signalDetectAgentMutex_;
     FILE *dumpFile_ = nullptr;
+    FILE *dumpProcessFile_ = nullptr;
+    FILE *dumpMicInFile_ = nullptr;
+    FILE *dumpEcFile_ = nullptr;
     AudioCaptureMode audioCaptureMode_ = CAPTURE_MODE_NORMAL;
     std::mutex setCapturerCbMutex_;
     mutable std::shared_mutex capturerMutex_;
@@ -295,7 +322,7 @@ public:
     virtual ~InputDeviceChangeWithInfoCallbackImpl() = default;
 
     void OnDeviceChangeWithInfo(const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo,
-        const AudioStreamDeviceChangeReasonExt reason) override;
+        const AudioStreamDeviceChangeReasonExt reason, const AudioDeviceDescriptor &preDeviceInfo) override;
 
     void OnRecreateStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason) override;

@@ -28,6 +28,7 @@
 #include "audio_policy_proxy.h"
 #include "audio_server_death_recipient.h"
 #include "audio_spatialization_state_change_listener.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -324,11 +325,11 @@ int32_t AudioPolicyManager::SetSelfAppVolumeLevel(int32_t volumeLevel, int32_t v
     return gsp->SetSelfAppVolumeLevel(volumeLevel, volumeFlag);
 }
 
-int32_t AudioPolicyManager::SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel, int32_t volumeFlag)
+int32_t AudioPolicyManager::SetSystemAppVolumePercentageForUid(int32_t appUid, int32_t volumePercentage)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->SetAppVolumeLevel(appUid, volumeLevel, volumeFlag);
+    return gsp->SetSystemAppVolumePercentageForUid(appUid, volumePercentage);
 }
 
 int32_t AudioPolicyManager::SetAppVolumeMuted(int32_t appUid, bool muted, int32_t volumeFlag)
@@ -338,11 +339,11 @@ int32_t AudioPolicyManager::SetAppVolumeMuted(int32_t appUid, bool muted, int32_
     return gsp->SetAppVolumeMuted(appUid, muted, volumeFlag);
 }
 
-int32_t AudioPolicyManager::IsAppVolumeMute(int32_t appUid, bool muted, bool &isMute)
+int32_t AudioPolicyManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->IsAppVolumeMute(appUid, muted, isMute);
+    return gsp->IsAppVolumeMute(appUid, owned, isMute);
 }
 
 int32_t AudioPolicyManager::SetAppRingMuted(int32_t appUid, bool muted)
@@ -504,11 +505,11 @@ int32_t AudioPolicyManager::GetSelfAppVolumeLevel(int32_t &volumeLevel)
     return gsp->GetSelfAppVolumeLevel(volumeLevel);
 }
 
-int32_t AudioPolicyManager::GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel)
+int32_t AudioPolicyManager::GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->GetAppVolumeLevel(appUid, volumeLevel);
+    return gsp->GetSystemAppVolumePercentageForUid(appUid, volumePercentage);
 }
 
 int32_t AudioPolicyManager::GetSystemVolumeLevel(AudioVolumeType volumeType, int32_t uid)
@@ -1203,6 +1204,13 @@ int32_t AudioPolicyManager::SetAppConcurrencyMode(const int32_t appUid, const in
     return gsp->SetAppConcurrencyMode(appUid, mode);
 }
 
+int32_t AudioPolicyManager::SetOffloadAllowedForUid(uint32_t uid, bool allowed)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    return gsp->SetOffloadAllowedForUid(uid, allowed);
+}
+
 int32_t AudioPolicyManager::SetAppSilentOnDisplay(const int32_t displayId)
 {
     CHECK_AND_RETURN_RET_LOG((displayId > 0 || displayId == -1), -1,
@@ -1761,6 +1769,19 @@ vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAvailableMicrophones()
     vector<sptr<MicrophoneDescriptor>> retMicList;
     gsp->GetAvailableMicrophones(retMicList);
     return retMicList;
+}
+
+int32_t AudioPolicyManager::GetAudioDebugInfo(uint32_t sessionId, AudioDebugInfo &audioDebugInfo)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    std::shared_ptr<AudioDebugInfo> audioDebugInfoPtr = nullptr;
+    int32_t ret = gsp->GetAudioDebugInfo(sessionId, audioDebugInfoPtr);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioDebugInfo failed, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(audioDebugInfoPtr != nullptr, ERR_OPERATION_FAILED,
+        "GetAudioDebugInfo failed: audioDebugInfo is nullptr");
+    audioDebugInfo = *audioDebugInfoPtr;
+    return SUCCESS;
 }
 
 int32_t AudioPolicyManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
@@ -2708,6 +2729,13 @@ int32_t AudioPolicyManager::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     return gsp->EnableMuteSuggestionWhenMixWithOthers(enable);
 }
 
+int32_t AudioPolicyManager::SetAudioSessionCapturerMuteHint(bool mute)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAudioSessionCapturerMuteHint(mute);
+}
+
 AudioSpatializationSceneType AudioPolicyManager::GetSpatializationSceneType()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -3005,6 +3033,13 @@ int32_t AudioPolicyManager::InjectInterruption(const std::string networkId, Inte
     return gsp->InjectInterruption(networkId, event);
 }
 
+int32_t AudioPolicyManager::SetSplitModeReady()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    return gsp->SetSplitModeReady();
+}
+
 int32_t AudioPolicyManager::LoadSplitModule(const std::string &splitArgs, const std::string &networkId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -3172,6 +3207,26 @@ bool AudioPolicyManager::SetKaraokeParameters(const DeviceType deviceType, const
     return ret;
 }
 
+bool AudioPolicyManager::SetLoopbackVolume(float volume)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->SetLoopbackVolume(volume, ret);
+    return ret;
+}
+
+float AudioPolicyManager::GetLoopbackVolume()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, 0.0f, "audio policy manager proxy is NULL.");
+    float volume = 0.0f;
+    bool ret = false;
+    gsp->GetLoopbackVolume(volume, ret);
+    CHECK_AND_RETURN_RET_LOG(ret, 0.0f, "GetLoopbackVolume failed");
+    return volume;
+}
+
 bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType)
 {
     Trace trace("AudioPolicyManager::IsAudioLoopbackSupported");
@@ -3180,6 +3235,47 @@ bool AudioPolicyManager::IsAudioLoopbackSupported(AudioLoopbackMode mode, Device
     bool support = false;
     gsp->IsAudioLoopbackSupported(mode, deviceType, support);
     return support;
+}
+
+std::vector<AudioDevicePair> AudioPolicyManager::GetLoopbackSupportedDevicePairs()
+{
+    Trace trace("AudioPolicyManager::GetLoopbackSupportedDevicePairs");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
+    int32_t ret = 0;
+    gsp->GetLoopbackSupportedDevicePairs(inputDevices, outputDevices, ret);
+
+    std::vector<AudioDevicePair> devicePairs;
+    CHECK_AND_RETURN_RET(ret == SUCCESS && !inputDevices.empty() && !outputDevices.empty(), devicePairs);
+
+    CHECK_AND_RETURN_RET_LOG(inputDevices.size() == outputDevices.size(),
+        devicePairs, "inputDevices size %{public}zu not match outputDevices size %{public}zu",
+        inputDevices.size(), outputDevices.size());
+
+    for (size_t i = 0; i < inputDevices.size(); i++) {
+        devicePairs.push_back(std::make_pair(inputDevices[i], outputDevices[i]));
+    }
+
+    return devicePairs;
+}
+
+AudioDevicePair AudioPolicyManager::GetLoopbackPreferredDevicePair()
+{
+    Trace trace("AudioPolicyManager::GetLoopbackPreferredDevicePair");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, {}, "audio policy manager proxy is NULL.");
+
+    std::shared_ptr<AudioDeviceDescriptor> inputDevice;
+    std::shared_ptr<AudioDeviceDescriptor> outputDevice;
+    int32_t ret = 0;
+    gsp->GetLoopbackPreferredDevicePair(inputDevice, outputDevice, ret);
+
+    CHECK_AND_RETURN_RET(ret == SUCCESS && inputDevice != nullptr && outputDevice != nullptr, {});
+
+    return std::make_pair(inputDevice, outputDevice);
 }
 
 bool AudioPolicyManager::IsSupportInnerCaptureOffload()
@@ -3200,6 +3296,7 @@ int32_t AudioPolicyManager::GetMaxVolumeLevelByUsage(StreamUsage streamUsage)
     gsp->GetMaxVolumeLevelByUsage(streamUsage, maxVolumeLevel);
     return maxVolumeLevel;
 }
+
 int32_t AudioPolicyManager::GetMinVolumeLevelByUsage(StreamUsage streamUsage)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -3342,6 +3439,16 @@ bool AudioPolicyManager::IsCollaborativePlaybackSupported()
     bool support = false;
     gsp->IsCollaborativePlaybackSupported(support);
     return support;
+}
+
+bool AudioPolicyManager::IsCollaborativePlaybackSupportedForDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool isSupported = false;
+    gsp->IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice, isSupported);
+    return isSupported;
 }
 
 bool AudioPolicyManager::IsCollaborativePlaybackEnabledForDevice(
@@ -3503,6 +3610,14 @@ int32_t AudioPolicyManager::UpdateSafeVolumeByStrMode()
     return gsp->UpdateSafeVolumeByStrMode();
 }
 
+int32_t AudioPolicyManager::RecordBootAnimationClientStateTime(const BootAnimationInfo &info)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    return gsp->RecordBootAnimationClientStateTime(info);
+}
+
 int32_t AudioPolicyManager::RegisterCollaborationEnabledForCurrentDeviceEventListener(
     const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback)
 {
@@ -3572,6 +3687,40 @@ int32_t AudioPolicyManager::NotifyStreamSilentChange(uint32_t streamId)
  
     gsp->NotifyStreamSilentChange(streamId);
     return SUCCESS;
+}
+
+int32_t AudioPolicyManager::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    if (!isAudioPolicyClientRegisted_) {
+        int32_t result = RegisterPolicyCallbackClientFunc(gsp);
+        CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result, "RegisterPolicyCallbackClientFunc failed");
+    }
+    return gsp->SetAudioSessionBehavior(behavior);
+}
+
+int32_t AudioPolicyManager::GetActiveStreamsVolumeInfo(
+    std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+}
+
+int32_t AudioPolicyManager::SetAudioZoneVolumeConfig(const std::string &zoneName,
+    const std::vector<AudioZoneVolumeConfig> &configs)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAudioZoneVolumeConfig(zoneName, configs);
+}
+
+int32_t AudioPolicyManager::TriggerAudioZoneVolumeSync()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->TriggerAudioZoneVolumeSync();
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

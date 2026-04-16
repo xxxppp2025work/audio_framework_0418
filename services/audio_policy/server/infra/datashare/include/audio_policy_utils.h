@@ -32,7 +32,7 @@
 #include "audio_stream_collector.h"
 
 #include "audio_a2dp_offload_flag.h"
-#include "audio_policy_config_manager.h"
+#include "audio_core_config_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -56,6 +56,10 @@ public:
     int32_t SetPreferredDevice(const PreferredType preferredType, const std::shared_ptr<AudioDeviceDescriptor> &desc,
         const int32_t uid = INVALID_UID, const std::string caller = "");
     bool IsSelectedByMediaController();
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+    bool IsSelectedBySystemApp();
+    void SetPreferredRecordCaptureDeviceInCar(const std::shared_ptr<AudioDeviceDescriptor> &desc, const int32_t uid);
+#endif
     void ClearScoDeviceSuspendState(std::string macAddress = "");
     int64_t GetCurrentTimeMS();
     std::string GetNewSinkPortName(DeviceType deviceType);
@@ -81,22 +85,21 @@ public:
     DeviceType GetDeviceType(const std::string &deviceName);
     std::string GetEncryptAddr(const std::string &addr);
     std::string GetDevicesStr(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
+    std::string EncUsbAddr(const std::string &src);
 
     AudioDeviceUsage GetAudioDeviceUsageByStreamUsage(StreamUsage streamUsage);
     PreferredType GetPreferredTypeByStreamUsage(StreamUsage streamUsage);
 
-    int32_t UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
     std::string GetOutputDeviceClassBySinkPortName(std::string sinkPortName);
     std::string GetInputDeviceClassBySourcePortName(std::string sourcePortName);
-    void SetScoExcluded(bool scoExcluded);
-    bool GetScoExcluded();
     bool IsDataShareReady();
 
     int32_t SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object);
     int32_t SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback);
-    bool IsBundleNameInList(const std::string &bundleName, const std::string &listType);
-    bool IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission);
+    bool IsBundleNameInList(const std::string &bundleName, DeviceType deviceType);
+    int32_t SetDeclaredDeviceTypes(const std::string &bundleName, const std::vector<DeviceType> &deviceTypeVector);
+    bool IsDeclaredByApp(const std::string &bundleName, DeviceType deviceType);
+    bool IsSupportedDevice(const std::string &bundleName, DeviceType deviceType, bool hasSystemPermission);
 
     bool IsWirelessDevice(DeviceType deviceType);
 
@@ -105,22 +108,25 @@ private:
         audioStateManager_(AudioStateManager::GetAudioStateManager()),
         audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
-        audioConfigManager_(AudioPolicyConfigManager::GetInstance()) {}
+        audioConfigManager_(AudioCoreConfigManager::GetInstance()) {}
     ~AudioPolicyUtils() {}
     int32_t ErasePreferredDeviceByType(const PreferredType preferredType);
 public:
     static int32_t startDeviceId;
     static std::map<std::string, ClassType> portStrToEnum;
+    static std::set<DeviceType> needDeclaredDevices;
 private:
     std::mutex mutex_;
     bool isBTReconnecting_ = false;
     bool isScoExcluded_ = false;
     DeviceType effectActiveDevice_ = DEVICE_TYPE_NONE;
+    std::map<std::string, std::set<DeviceType>> alreadyDeclaredDevicesByApp_;
+    std::shared_mutex setDeclaredDevicesMutex_;
     AudioStreamCollector& streamCollector_;
     AudioStateManager &audioStateManager_;
     AudioDeviceManager &audioDeviceManager_;
     AudioA2dpOffloadFlag& audioA2dpOffloadFlag_;
-    AudioPolicyConfigManager& audioConfigManager_;
+    AudioCoreConfigManager& audioConfigManager_;
 
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
     sptr<IStandardAudioPolicyManagerListener> audioClientInfoMgrCallback_;

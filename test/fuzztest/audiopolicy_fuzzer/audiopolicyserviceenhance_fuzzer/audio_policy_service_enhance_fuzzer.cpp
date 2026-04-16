@@ -19,6 +19,7 @@
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
 #include "audio_device_info.h"
+#include "audio_core_config_manager.h"
 #include "message_parcel.h"
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
@@ -146,8 +147,6 @@ void AudioPolicyServiceEnhanceOneFuzzTest(FuzzedDataProvider& fdp)
 void AudioPolicyServiceEnhanceTwoFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioStreamInfo audioStreamInfo;
-    GetServerPtr()->audioPolicyService_.audioDeviceCommon_.LoadA2dpModule(DEVICE_TYPE_BLUETOOTH_A2DP,
-        audioStreamInfo, "", "", SOURCE_TYPE_VOICE_RECOGNITION);
 
     DeviceType deviceType = GetData<DeviceType>();
     std::string networkId = "LocalDevice";
@@ -309,7 +308,7 @@ void AudioPolicyServiceEnhanceSevenFuzzTest(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.OnDeviceInfoUpdated(desc, ENABLE_UPDATE);
     AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio Tone Load Configuration failed");
 
-    GetServerPtr()->audioPolicyService_.audioVolumeManager_.ringerModeMute_ = false;
+    GetServerPtr()->audioPolicyService_.audioVolumeManager_.SetRingerModeMute(false);
 
     std::string deviceAddress = "";
     vector<int32_t> sessionIds = {0};
@@ -333,16 +332,16 @@ void AudioPolicyServiceEnhanceNineFuzzTest()
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     GetServerPtr()->audioPolicyService_.audioDeviceStatus_.HandleDistributedDeviceUpdate(statusInfo, descForCb, reason);
     GetServerPtr()->audioPolicyDump_.GetEffectManagerInfo();
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
     std::unordered_map<AudioAdapterType, std::shared_ptr<PolicyAdapterInfo>> adapterInfoMap;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.GetAudioAdapterInfos(adapterInfoMap);
+    AudioCoreConfigManager::GetInstance().GetAudioAdapterInfos(adapterInfoMap);
     std::unordered_map<std::string, std::string> volumeGroupData;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.GetVolumeGroupData(volumeGroupData);
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.GetInterruptGroupData(volumeGroupData);
+    AudioCoreConfigManager::GetInstance().GetVolumeGroupData(volumeGroupData);
+    AudioCoreConfigManager::GetInstance().GetInterruptGroupData(volumeGroupData);
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> deviceClassInfo;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.GetDeviceClassInfo(deviceClassInfo);
+    AudioCoreConfigManager::GetInstance().GetDeviceClassInfo(deviceClassInfo);
     GlobalConfigs globalConfigs;
-    GetServerPtr()->audioPolicyService_.audioConfigManager_.GetVoipConfig();
+    AudioCoreConfigManager::GetInstance().GetVoipConfig();
     int32_t clientId = GetData<int32_t>();
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);

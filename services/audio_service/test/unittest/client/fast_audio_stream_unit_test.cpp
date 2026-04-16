@@ -59,6 +59,7 @@ public:
 
     MOCK_METHOD(int32_t, SetMute, (bool mute), (override));
     MOCK_METHOD(bool, GetMute, (), (override));
+    MOCK_METHOD(int32_t, SetMuteHint, (bool mute), (override));
 
     MOCK_METHOD(uint32_t, GetUnderflowCount, (), (override));
     MOCK_METHOD(uint32_t, GetOverflowCount, (), (override));
@@ -92,7 +93,9 @@ public:
     MOCK_METHOD(void, SetAudioHapticsSyncId, (const int32_t &audioHapticsSyncId), (override));
     MOCK_METHOD(bool, IsRestoreNeeded, (), (override));
     MOCK_METHOD(void, SetRebuildFlag, (), (override));
+    MOCK_METHOD(void, SetVoipNoPrivacyFlag, (bool voipNoPrivacyFlag), (override));
     MOCK_METHOD(void, GetKeepRunning, (bool &keepRunning), (override));
+    MOCK_METHOD(void, CheckInnerCapVoIP, (), (override));
 
     MOCK_METHOD(int32_t, GetStaticPlayPosition, (StaticBufferInfo &staticBufferInfo), (override));
     MOCK_METHOD(int32_t, SetStaticBufferEventCallback, (std::shared_ptr<StaticBufferEventCallback>), (override));
@@ -380,6 +383,55 @@ HWTEST_F(FastSystemStreamUnitTest, UpdatePlaybackCaptureConfig_001, TestSize.Lev
 }
 
 /**
+ * @tc.name  : Test SetRendererInfo API
+ * @tc.type  : FUNC
+ * @tc.number: SetRendererInfo_001
+ * @tc.desc  : Test FastAudioStream syncs voipNoPrivacyFlag to process client.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetRendererInfo_001, TestSize.Level1)
+{
+    AudioRendererInfo rendererInfo;
+    rendererInfo.voipNoPrivacyFlag = true;
+    EXPECT_CALL(*mockProcessClient_, SetVoipNoPrivacyFlag(true)).Times(1);
+    stream_->SetRendererInfo(rendererInfo);
+    EXPECT_TRUE(stream_->rendererInfo_.voipNoPrivacyFlag);
+}
+
+/**
+ * @tc.name  : Test SetRendererInfo API
+ * @tc.type  : FUNC
+ * @tc.number: SetRendererInfo_002
+ * @tc.desc  : Test FastAudioStream skips sync when processClient_ is null.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetRendererInfo_002, TestSize.Level1)
+{
+    stream_->processClient_ = nullptr;
+    AudioRendererInfo rendererInfo;
+    rendererInfo.voipNoPrivacyFlag = true;
+    stream_->SetRendererInfo(rendererInfo);
+    EXPECT_TRUE(stream_->rendererInfo_.voipNoPrivacyFlag);
+}
+
+/**
+ * @tc.name  : Test SetRendererInfo API
+ * @tc.type  : FUNC
+ * @tc.number: SetRendererInfo_003
+ * @tc.desc  : Test FastAudioStream skips sync when mode is not playback.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetRendererInfo_003, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    auto recordStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_RECORD, appUid);
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    recordStream->processClient_ = mockProcessClient;
+    AudioRendererInfo rendererInfo;
+    rendererInfo.voipNoPrivacyFlag = true;
+    EXPECT_CALL(*mockProcessClient, SetVoipNoPrivacyFlag(_)).Times(0);
+    recordStream->SetRendererInfo(rendererInfo);
+    EXPECT_TRUE(recordStream->rendererInfo_.voipNoPrivacyFlag);
+}
+
+/**
  * @tc.name  : Test GetAudioPipeType and SetAudioStreamType API
  * @tc.type  : FUNC
  * @tc.number: GetAudioPipeType_001
@@ -429,6 +481,58 @@ HWTEST_F(FastSystemStreamUnitTest, SetMute_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     int32_t res = fastAudioStream->SetMute(false, StateChangeCmdType::CMD_FROM_CLIENT);
     EXPECT_EQ(res, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API in playback mode
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_001
+ * @tc.desc  : Test SetMuteHint returns ERR_NOT_SUPPORTED in playback mode.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetMuteHint_001, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    auto fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_NE(fastAudioStream, nullptr);
+
+    int32_t res = fastAudioStream->SetMuteHint(true);
+    EXPECT_EQ(res, ERR_NOT_SUPPORTED);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API in record mode without process
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_002
+ * @tc.desc  : Test SetMuteHint returns ERR_OPERATION_FAILED when process is null.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetMuteHint_002, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    auto fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_RECORD, appUid);
+    ASSERT_NE(fastAudioStream, nullptr);
+
+    int32_t res = fastAudioStream->SetMuteHint(true);
+    EXPECT_EQ(res, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API in record mode with process
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_003
+ * @tc.desc  : Test SetMuteHint calls process client and returns its result.
+ */
+HWTEST_F(FastSystemStreamUnitTest, SetMuteHint_003, TestSize.Level1)
+{
+    int32_t appUid = static_cast<int32_t>(getuid());
+    auto fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_RECORD, appUid);
+    ASSERT_NE(fastAudioStream, nullptr);
+
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    fastAudioStream->processClient_ = mockProcessClient;
+    EXPECT_CALL(*mockProcessClient, SetMuteHint(true)).WillOnce(Return(SUCCESS));
+
+    int32_t res = fastAudioStream->SetMuteHint(true);
+    EXPECT_EQ(res, SUCCESS);
 }
 
 /**

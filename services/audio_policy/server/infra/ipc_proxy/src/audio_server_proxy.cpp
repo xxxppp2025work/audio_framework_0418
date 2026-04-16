@@ -26,6 +26,7 @@
 #include "media_monitor_manager.h"
 #include "audio_policy_utils.h"
 #include "istandard_audio_service.h"
+#include "audio_router_select_strategy.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -53,7 +54,7 @@ int32_t AudioServerProxy::SetAudioSceneProxy(AudioScene audioScene, BluetoothOff
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     bool scoExcludeFlag = false;
-    if (AudioPolicyUtils::GetInstance().GetScoExcluded()) {
+    if (AudioRouterSelectStrategy::GetInstance().GetScoExcluded()) {
         scoExcludeFlag = true;
     }
     int32_t result = gsp->SetAudioScene(audioScene, state, scoExcludeFlag);
@@ -125,7 +126,7 @@ bool AudioServerProxy::GetEffectOffloadEnabledProxy()
 }
 
 int32_t AudioServerProxy::UpdateActiveDevicesRouteProxy(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
-    BluetoothOffloadState state, const std::string &deviceName, const std::string &networkId)
+    BluetoothOffloadState state, const uint32_t pipeId, const std::string &networkId)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
@@ -134,7 +135,7 @@ int32_t AudioServerProxy::UpdateActiveDevicesRouteProxy(std::vector<std::pair<De
     for (auto &device : activeDevices) {
         activeDevicesInt.push_back({static_cast<int32_t>(device.first), static_cast<int32_t>(device.second)});
     }
-    int32_t ret = gsp->UpdateActiveDevicesRoute(activeDevicesInt, state, deviceName, networkId);
+    int32_t ret = gsp->UpdateActiveDevicesRoute(activeDevicesInt, state, pipeId, networkId);
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }

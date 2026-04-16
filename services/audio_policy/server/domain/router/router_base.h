@@ -21,6 +21,7 @@
 #include "audio_policy_log.h"
 #include "audio_state_manager.h"
 #include "audio_policy_utils.h"
+#include "audio_router_select_strategy.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -31,14 +32,16 @@ public:
     RouterBase() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()) {}
     virtual ~RouterBase() {};
 
-    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID) = 0;
-    virtual std::shared_ptr<AudioDeviceDescriptor> GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID) = 0;
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
+        const uint32_t sessionID = INVALID_STREAM_ID) = 0;
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
+        const uint32_t sessionID = INVALID_STREAM_ID) = 0;
     virtual std::shared_ptr<AudioDeviceDescriptor> GetCallCaptureDevice(SourceType sourceType, int32_t clientUID,
-        const uint32_t sessionID = 0) = 0;
+        const uint32_t sessionID = INVALID_STREAM_ID) = 0;
     virtual vector<std::shared_ptr<AudioDeviceDescriptor>> GetRingRenderDevices(StreamUsage streamUsage,
         int32_t clientUID) = 0;
     virtual std::shared_ptr<AudioDeviceDescriptor> GetRecordCaptureDevice(SourceType sourceType, int32_t clientUID,
-        const uint32_t sessionID = 0) = 0;
+        const uint32_t sessionID = INVALID_STREAM_ID) = 0;
     virtual std::shared_ptr<AudioDeviceDescriptor> GetToneRenderDevice(StreamUsage streamUsage, int32_t clientUID) = 0;
     virtual RouterType GetRouterType() = 0;
 
@@ -73,8 +76,9 @@ public:
             CHECK_AND_CONTINUE(desc != nullptr);
             if (desc->exceptionFlag_ || !desc->isEnable_ ||
                 (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
-                (desc->connectState_ == SUSPEND_CONNECTED || AudioPolicyUtils::GetInstance().GetScoExcluded())) ||
-                AudioStateManager::GetAudioStateManager().IsExcludedDevice(audioDevUsage, desc) ||
+                    (desc->connectState_ == SUSPEND_CONNECTED ||
+                        AudioRouterSelectStrategy::GetInstance().GetScoExcluded())) ||
+                AudioRouterSelectStrategy::GetInstance().IsDeviceExcluded(desc, audioDevUsage) ||
                 !IsDeviceUsageSupported(audioDevUsage, desc)) {
                 continue;
             }
@@ -150,9 +154,9 @@ public:
         CHECK_AND_RETURN_RET(desc != nullptr && desc->getType() == DEVICE_TYPE_DP &&
             audioPolicyManager_.IsDPCastingConnect(), false);
         CHECK_AND_RETURN_RET(streamUsage == STREAM_USAGE_NOTIFICATION || streamUsage == STREAM_USAGE_ENFORCED_TONE ||
-            streamUsage == STREAM_USAGE_ALARM, false);
+            streamUsage == STREAM_USAGE_ALARM || streamUsage == STREAM_USAGE_VOICE_ASSISTANT, false);
 
-        AUDIO_INFO_LOG("Wired cast scenarios, ALARM, NOTIFICATION and ENFORCED_TONE sound on the local device");
+        AUDIO_INFO_LOG("Wired cast, ALARM, NOTIFICATION, ENFORCED_TONE and VOICE_ASSISTANT sound on local device");
         return true;
     }
 };

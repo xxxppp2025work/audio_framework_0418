@@ -66,6 +66,11 @@ static std::unordered_map<SourceType, HpaeProcessorType> g_sourceTypeToSceneType
     {SOURCE_TYPE_VOICE_RECOGNITION, HPAE_SCENE_RECOGNITION}
 };
 
+// 支持协同拾音的 sourceType，激活后映射到 HPAE_SCENE_COLLABORATIVE
+static std::set<SourceType> g_collabRecordSupportedSourceTypes = {
+    SOURCE_TYPE_LIVE,
+};
+
 
 static std::unordered_set<HpaeProcessorType> g_processorTypeNeedEcSet = {
     HPAE_SCENE_VOIP_UP,
@@ -84,6 +89,7 @@ static std::unordered_map<HpaeProcessorType, AudioEnhanceScene> g_processorTypeT
     {HPAE_SCENE_PRE_ENHANCE, SCENE_PRE_ENHANCE},
     {HPAE_SCENE_VOICE_MESSAGE, SCENE_VOICE_MESSAGE},
     {HPAE_SCENE_RECOGNITION, SCENE_RECOGNITION},
+    {HPAE_SCENE_COLLABORATIVE, SCENE_COLLABORATIVE_RECORD},
 };
 
 static std::unordered_map<HpaeSessionState, std::string> g_sessionStateToStrMap = {
@@ -229,6 +235,11 @@ HpaeProcessorType TransSourceTypeToSceneType(SourceType sourceType)
     } else {
         return g_sourceTypeToSceneTypeMap[sourceType];
     }
+}
+
+bool IsCollabRecordSupported(SourceType sourceType)
+{
+    return g_collabRecordSupportedSourceTypes.count(sourceType) > 0;
 }
 
 bool CheckSceneTypeNeedEc(HpaeProcessorType processorType)
@@ -396,6 +407,10 @@ int32_t TransModuleInfoToHpaeSourceInfo(const AudioModuleInfo &audioModuleInfo, 
     sourceInfo.micRefChannels = static_cast<AudioChannel>(StringToNum(audioModuleInfo.micRefChannels));
     sourceInfo.openMicSpeaker = static_cast<uint32_t>(StringToNum(audioModuleInfo.OpenMicSpeaker));
     sourceInfo.micRefFrameLen = FRAME_LEN_20MS * (sourceInfo.micRefSamplingRate / MS_PER_SECOND);
+    sourceInfo.micInSamplingRate = static_cast<AudioSamplingRate>(StringToNum(audioModuleInfo.micInRate));
+    sourceInfo.micInFormat = TransFormatFromStringToEnum(audioModuleInfo.micInFormat);
+    sourceInfo.micInChannels = static_cast<AudioChannel>(StringToNum(audioModuleInfo.micInChannels));
+    sourceInfo.routeFlag = audioModuleInfo.routeFlag;
     return SUCCESS;
 }
 
@@ -427,7 +442,11 @@ bool CheckSourceInfoIsDifferent(const HpaeSourceInfo &info, const HpaeSourceInfo
             sourceInfo.micRefFrameLen,
             sourceInfo.micRefSamplingRate,
             sourceInfo.micRefFormat,
-            sourceInfo.micRefChannels);
+            sourceInfo.micRefChannels,
+            sourceInfo.micInSamplingRate,
+            sourceInfo.micInFormat,
+            sourceInfo.micInChannels,
+            sourceInfo.routeFlag);
     };
     return getKey(info) != getKey(oldInfo);
 }

@@ -27,6 +27,7 @@
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
+#include "audio_active_device.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -550,6 +551,7 @@ bool AudioDeviceManager::UpdateExistDeviceDescriptor(const std::shared_ptr<Audio
 
     auto iter = std::find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
     if (iter != connectedDevices_.end()) {
+        deviceDescriptor->deviceId_ = (*iter)->deviceId_;
         **iter = deviceDescriptor;
         UpdateDeviceInfo(*iter);
         return true;
@@ -572,6 +574,8 @@ void AudioDeviceManager::RemoveVirtualConnectedDevice(const shared_ptr<AudioDevi
 
 void AudioDeviceManager::AddNewDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
 {
+    deviceDescriptor->connectState_ = AudioCoreConfigManager::GetInstance().IsDeviceSimulated(deviceDescriptor)
+        ? SIMULATED_CONNECTED : deviceDescriptor->connectState_;
     shared_ptr<AudioDeviceDescriptor> devDesc = make_shared<AudioDeviceDescriptor>(deviceDescriptor);
     CHECK_AND_RETURN_LOG(devDesc != nullptr, "Memory allocation failed");
 
@@ -1176,40 +1180,45 @@ bool AudioDeviceManager::GetScoState()
     return false;
 }
 
-AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand)
+bool AudioDeviceManager::UpdateDevicesListInfo(const std::shared_ptr<AudioDeviceDescriptor> &devDesc,
+    const DeviceInfoUpdateCommand updateCommand, AudioStreamDeviceChangeReasonExt &reason)
 {
-    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
-    CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, reason, "desc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, false, "desc is nullptr");
 
     bool ret = false;
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     switch (updateCommand) {
         case CATEGORY_UPDATE:
             ret = UpdateDeviceCategory(devDesc);
+            reason = devDesc->deviceCategory_ == BT_UNWEAR_HEADPHONE ?
+                AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE :
+                AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE;
             break;
         case CONNECTSTATE_UPDATE:
             ret = UpdateConnectState(devDesc);
             break;
         case ENABLE_UPDATE:
             ret = UpdateEnableState(devDesc);
+            reason = devDesc->isEnable_ ? AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE :
+                AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE;
             break;
         case EXCEPTION_FLAG_UPDATE:
             ret = UpdateExceptionFlag(devDesc);
             break;
         case USAGE_UPDATE:
-            reason = UpdateDeviceUsage(devDesc);
+            ret = UpdateDeviceUsage(devDesc, reason);
             break;
         default:
             break;
     }
     if (!ret) {
         int32_t audioId = devDesc->deviceId_;
-        AUDIO_ERR_LOG("cant update type:id %{public}d:%{public}d mac:%{public}s networkid:%{public}s in connected list",
+        AUDIO_ERR_LOG("do not update type:id %{public}d:%{public}d mac:%{public}s\
+            networkid:%{public}s in connected list",
             devDesc->deviceType_, audioId, GetEncryptStr(devDesc->macAddress_).c_str(),
             GetEncryptStr(devDesc->networkId_).c_str());
     }
-    return reason;
+    return ret;
 }
 
 void AudioDeviceManager::UpdateDeviceConnectTimestamp(AudioDeviceDescriptor &desc)
@@ -1263,8 +1272,8 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
             }
 
             TriggerDeviceInfoUpdatedCallback(*desc, descForCb);
+            updateFlag = true;
         }
-        updateFlag = true;
     }
     return updateFlag;
 }
@@ -1340,11 +1349,10 @@ bool AudioDeviceManager::UpdateExceptionFlag(const shared_ptr<AudioDeviceDescrip
     return updateFlag;
 }
 
-AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDeviceUsage(
-    const shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+bool AudioDeviceManager::UpdateDeviceUsage(const shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+    AudioStreamDeviceChangeReasonExt &reason)
 {
-    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, reason, "device is nullptr");
+    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, false, "device is nullptr");
     bool updateFlag = false;
     for (const auto &desc : connectedDevices_) {
         CHECK_AND_CONTINUE(desc != nullptr);
@@ -1359,8 +1367,8 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDeviceUsage(
             updateFlag = true;
         }
     }
-    CHECK_AND_RETURN_RET_LOG(updateFlag == true, reason, "Update usage fails");
-    return reason;
+    CHECK_AND_RETURN_RET_LOG(updateFlag == true, false, "Update usage fails");
+    return true;
 }
 
 void AudioDeviceManager::UpdateEarpieceStatus(const bool hasEarPiece)
@@ -1535,279 +1543,19 @@ int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDevice
     return SUCCESS;
 }
 
-int32_t AudioDeviceManager::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
-    const StreamUsage streamUsage, bool isRunning)
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetBuiltinOutputDevice(DeviceType devType)
 {
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    selectedDefaultOutputDeviceInfo_[sessionID] = std::make_pair(deviceType, streamUsage);
-    AUDIO_INFO_LOG("stream %{public}u with usage %{public}d selects output device %{public}d",
-        sessionID, streamUsage, deviceType);
-    if (!isRunning) {
-        AUDIO_WARNING_LOG("current stream has not started");
-        return SUCCESS;
-    }
-    if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {
-        // select media default output device
-        auto it = std::find_if(mediaDefaultOutputDevices_.begin(), mediaDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &mediaDefaultOutputDevice) {
-                return mediaDefaultOutputDevice.first == sessionID;
-            });
-        if (it != mediaDefaultOutputDevices_.end()) {
-            mediaDefaultOutputDevices_.erase(it);
-        }
-        mediaDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        if (selectedMediaDefaultOutputDevice_ != deviceType) {
-            AUDIO_WARNING_LOG("media default output device changes from %{public}d to %{public}d",
-                selectedMediaDefaultOutputDevice_, deviceType);
-            selectedMediaDefaultOutputDevice_ = deviceType;
-            return NEED_TO_FETCH;
-        }
-    } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
-        // select call default output device
-        auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
-                return callDefaultOutputDevice.first == sessionID;
-            });
-        if (it != callDefaultOutputDevices_.end()) {
-            callDefaultOutputDevices_.erase(it);
-        }
-        callDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        if (selectedCallDefaultOutputDevice_ != deviceType) {
-            AUDIO_WARNING_LOG("call default output device changes from %{public}d to %{public}d",
-                selectedCallDefaultOutputDevice_, deviceType);
-            selectedCallDefaultOutputDevice_ = deviceType;
-            return NEED_TO_FETCH;
-        }
-    } else {
-        AUDIO_ERR_LOG("Invalid stream usage %{public}d", streamUsage);
-        return ERROR;
-    }
-    return SUCCESS;
-}
-
-int32_t AudioDeviceManager::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    if (!selectedDefaultOutputDeviceInfo_.count(sessionID)) {
-        return SUCCESS;
-    }
-    DeviceType deviceType = selectedDefaultOutputDeviceInfo_[sessionID].first;
-    StreamUsage streamUsage = selectedDefaultOutputDeviceInfo_[sessionID].second;
-    if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {
-        // select media default output device
-        auto it = std::find_if(mediaDefaultOutputDevices_.begin(), mediaDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &mediaDefaultOutputDevice) {
-                return mediaDefaultOutputDevice.first == sessionID;
-            });
-        if (it != mediaDefaultOutputDevices_.end()) {
-            mediaDefaultOutputDevices_.erase(it);
-        }
-        mediaDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        AUDIO_WARNING_LOG("changes from %{public}d to %{public}d because media stream %{public}u starts",
-            selectedMediaDefaultOutputDevice_, deviceType, sessionID);
-        selectedMediaDefaultOutputDevice_ = deviceType;
-    } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
-        // select call default output device
-        auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
-                return callDefaultOutputDevice.first == sessionID;
-            });
-        if (it != callDefaultOutputDevices_.end()) {
-            callDefaultOutputDevices_.erase(it);
-        }
-        callDefaultOutputDevices_.push_back(std::make_pair(sessionID, deviceType));
-        AUDIO_WARNING_LOG("changes from %{public}d to %{public}d because call stream %{public}u starts",
-            selectedCallDefaultOutputDevice_, deviceType, sessionID);
-        selectedCallDefaultOutputDevice_ = deviceType;
-    }
-    return SUCCESS;
-}
-
-int32_t AudioDeviceManager::UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    if (!selectedDefaultOutputDeviceInfo_.count(sessionID)) {
-        return SUCCESS;
-    }
-    StreamUsage streamUsage = selectedDefaultOutputDeviceInfo_[sessionID].second;
-    if (streamUsage == STREAM_USAGE_VOICE_MESSAGE) {
-        // select media default output device
-        auto it = std::find_if(mediaDefaultOutputDevices_.begin(), mediaDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &mediaDefaultOutputDevice) {
-                return mediaDefaultOutputDevice.first == sessionID;
-            });
-        if (it == mediaDefaultOutputDevices_.end()) {
-            return SUCCESS;
-        }
-        mediaDefaultOutputDevices_.erase(it);
-        DeviceType currDeviceType;
-        if (mediaDefaultOutputDevices_.empty()) {
-            currDeviceType = DEVICE_TYPE_DEFAULT;
-        } else {
-            currDeviceType = mediaDefaultOutputDevices_.back().second;
-        }
-        AUDIO_WARNING_LOG("changes from %{public}d to %{public}d because media stream %{public}u stops",
-            selectedMediaDefaultOutputDevice_, currDeviceType, sessionID);
-        selectedMediaDefaultOutputDevice_ = currDeviceType;
-    } else if (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
-        streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
-        // select call default output device
-        auto it = std::find_if(callDefaultOutputDevices_.begin(), callDefaultOutputDevices_.end(),
-            [&sessionID](const std::pair<uint32_t, DeviceType> &callDefaultOutputDevice) {
-                return callDefaultOutputDevice.first == sessionID;
-            });
-        if (it == callDefaultOutputDevices_.end()) {
-            return SUCCESS;
-        }
-        callDefaultOutputDevices_.erase(it);
-        DeviceType currDeviceType;
-        if (callDefaultOutputDevices_.empty()) {
-            currDeviceType = DEVICE_TYPE_DEFAULT;
-        } else {
-            currDeviceType = callDefaultOutputDevices_.back().second;
-        }
-        AUDIO_WARNING_LOG("changes from %{public}d to %{public}d because call stream %{public}u stops",
-            selectedCallDefaultOutputDevice_, currDeviceType, sessionID);
-        selectedCallDefaultOutputDevice_ = currDeviceType;
-    }
-    return SUCCESS;
-}
-
-int32_t AudioDeviceManager::RemoveSelectedDefaultOutputDevice(const uint32_t sessionID)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    selectedDefaultOutputDeviceInfo_.erase(sessionID);
-    return SUCCESS;
-}
-
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedMediaRenderDevice()
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
     shared_ptr<AudioDeviceDescriptor> devDesc = nullptr;
-    if (selectedMediaDefaultOutputDevice_ == DEVICE_TYPE_EARPIECE) {
+    if (devType == DEVICE_TYPE_EARPIECE) {
         devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
-    } else if (selectedMediaDefaultOutputDevice_ == DEVICE_TYPE_SPEAKER) {
+    } else if (devType == DEVICE_TYPE_SPEAKER) {
         devDesc = make_shared<AudioDeviceDescriptor>(speaker_);
     }
     return devDesc;
-}
-
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCallRenderDevice()
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    shared_ptr<AudioDeviceDescriptor> devDesc = nullptr;
-    if (selectedCallDefaultOutputDevice_ == DEVICE_TYPE_EARPIECE) {
-        devDesc = make_shared<AudioDeviceDescriptor>(earpiece_);
-    } else if (selectedCallDefaultOutputDevice_ == DEVICE_TYPE_SPEAKER) {
-        devDesc = make_shared<AudioDeviceDescriptor>(speaker_);
-    }
-    return devDesc;
-}
-
-int32_t AudioDeviceManager::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
-    const SourceType sourceType, bool isRunning)
-{
-    std::lock_guard<std::mutex> lock(selectInputDeviceMutex_);
-    selectedInputDeviceInfo_[sessionID] = std::make_pair(deviceType, sourceType);
-    AUDIO_INFO_LOG("stream %{public}u run %{public}d with usage %{public}d selects input device %{public}d",
-        sessionID, isRunning, sourceType, deviceType);
-    return NEED_TO_FETCH;
-}
-
-int32_t AudioDeviceManager::RemoveSelectedInputDevice(const uint32_t sessionID)
-{
-    AUDIO_INFO_LOG("AudioDeviceManager::RemoveSelectedInputDevice %{public}d", sessionID);
-    std::lock_guard<std::mutex> lock(selectInputDeviceMutex_);
-    selectedInputDeviceInfo_.erase(sessionID);
-    return SUCCESS;
-}
-
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCaptureDevice(const uint32_t sessionID)
-{
-    shared_ptr<AudioDeviceDescriptor> devDesc = make_shared<AudioDeviceDescriptor>();
-    if (sessionID == 0 || !selectedInputDeviceInfo_.count(sessionID)) {
-        return devDesc;
-    }
-    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
-    for (const auto &desc : connectedDevices_) {
-        if (desc->deviceType_ == selectedInputDeviceInfo_[sessionID].first) {
-            AUDIO_WARNING_LOG("sessionid %{public}d has selected device", sessionID);
-            return make_shared<AudioDeviceDescriptor>(*desc);
-        }
-    }
-    return devDesc;
-}
-
-int32_t AudioDeviceManager::SetPreferredInputDevice(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const uint32_t sessionID, const SourceType sourceType)
-{
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
-        ERR_PERMISSION_DENIED, "set preferred input device denied: no system permission");
-    CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter");
-    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
-    preferredInputDeviceInfo_[sessionID] = std::make_pair(devDesc, sourceType);
-    AUDIO_INFO_LOG("set preferred input device successful, sessionID = %{public}d, "
-        "deviceType = %{public}d, sourceType = %{public}d", sessionID, devDesc->deviceType_, sourceType);
-    return SUCCESS;
-}
-
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetOnlinePreferredInputDevice(const uint32_t sessionID)
-{
-    CHECK_AND_RETURN_RET(preferredInputDeviceInfo_.count(sessionID), nullptr, sessionID);
-    shared_ptr<AudioDeviceDescriptor> preferredInputDevice = preferredInputDeviceInfo_[sessionID].first;
-    shared_ptr<AudioDeviceDescriptor> onlinePreferredInputDevice = nullptr;
-
-    DeviceType deviceType = preferredInputDevice->deviceType_;
-    string mac = preferredInputDevice->macAddress_;
-
-    if (mac.empty()) {
-        AUDIO_WARNING_LOG("preferred input device has no mac address");
-        for (const auto &dev : connectedDevices_) {
-            if (dev->deviceType_ == deviceType) {
-                onlinePreferredInputDevice = make_shared<AudioDeviceDescriptor>(*dev);
-            }
-        }
-    } else {
-        for (const auto &dev : connectedDevices_) {
-            if (dev->deviceType_ == deviceType && dev->macAddress_ == mac) {
-                onlinePreferredInputDevice = make_shared<AudioDeviceDescriptor>(*dev);
-            }
-        }
-    }
-    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice != nullptr, nullptr, "cannot find online preferredInputDevice");
-    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice->deviceRole_ == INPUT_DEVICE, nullptr, "wrong deviceRole");
-    AUDIO_INFO_LOG("find online preferredInputDevice deviceType: %{public}d", onlinePreferredInputDevice->deviceType_);
-    return onlinePreferredInputDevice;
-}
-
-int32_t AudioDeviceManager::RemovePreferredInputDevice(const uint32_t sessionID)
-{
-    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
-    preferredInputDeviceInfo_.erase(sessionID);
-    AUDIO_INFO_LOG("remove preferred input device for session %{public}d", sessionID);
-    return SUCCESS;
 }
 
 void AudioDeviceManager::Dump(std::string &dumpString)
 {
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    AppendFormat(dumpString, " MediaDefaultOutputDevices:\n");
-    for (auto it : mediaDefaultOutputDevices_) {
-        AppendFormat(dumpString, "  sessionId: %u, device type: %s\n", it.first,
-            AudioInfoDumpUtils::GetDeviceTypeName(it.second).c_str());
-    }
-    AppendFormat(dumpString, "current media default output device: %s\n",
-        AudioInfoDumpUtils::GetDeviceTypeName(selectedMediaDefaultOutputDevice_).c_str());
-
-    AppendFormat(dumpString, " CallDefaultOutputDevices:\n");
-    for (auto it : callDefaultOutputDevices_) {
-        AppendFormat(dumpString, "  sessionId: %u, device type: %s\n", it.first,
-            AudioInfoDumpUtils::GetDeviceTypeName(it.second).c_str());
-    }
-    AppendFormat(dumpString, "current call default output device: %s\n",
-        AudioInfoDumpUtils::GetDeviceTypeName(selectedCallDefaultOutputDevice_).c_str());
 }
 
 void AudioDeviceManager::GetAllConnectedDeviceByType(std::string networkId, DeviceType deviceType,
@@ -1824,12 +1572,6 @@ void AudioDeviceManager::GetAllConnectedDeviceByType(std::string networkId, Devi
         it = find_if(std::next(it), connectedDevices_.end(), isPresent);
     }
     return;
-}
-
-bool AudioDeviceManager::IsSessionSetDefaultDevice(uint32_t sessionId)
-{
-    std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
-    return selectedDefaultOutputDeviceInfo_.find(sessionId) != selectedDefaultOutputDeviceInfo_.end();
 }
 
 bool AudioDeviceManager::ExistsByType(DeviceType devType)
@@ -1867,6 +1609,10 @@ bool AudioDeviceManager::ExistSameRemoteDeviceByMacAddress(std::shared_ptr<Audio
 
 int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    if (AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId() != 0 &&
+        AudioZoneService::GetInstance().CheckDeviceInAudioZone(*desc)) {
+        return PRIORITY_APP;
+    }
     if (desc->deviceType_ == DEVICE_TYPE_DP && AudioZoneService::GetInstance().CheckDeviceInAudioZone(*desc)) {
         return PRIORITY_DISTRIBUTED;
     }
@@ -1911,6 +1657,21 @@ bool AudioDeviceManager::IsDeviceAvailable(AudioDeviceUsage audioDevUsage,
         return true;
     }
     return false;
+}
+
+void AudioDeviceManager::UpdateDeviceDescriptorByCapability(std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor)
+{
+    CHECK_AND_RETURN_LOG(deviceDescriptor != nullptr, "devDesc is nullptr");
+    auto isPresent = [&deviceDescriptor](const shared_ptr<AudioDeviceDescriptor> &desc) {
+        return desc->deviceRole_ == deviceDescriptor->deviceRole_
+            && desc->deviceType_ == deviceDescriptor->deviceType_
+            && desc->networkId_ == deviceDescriptor->networkId_
+            && desc->macAddress_ == deviceDescriptor->macAddress_;
+    };
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
+    auto itr = std::find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
+    CHECK_AND_RETURN_LOG(itr != connectedDevices_.end(), "Device not found");
+    AudioDeviceStatus::GetInstance().UpdateDeviceDescriptorByCapability(*(*itr));
 }
 }
 }

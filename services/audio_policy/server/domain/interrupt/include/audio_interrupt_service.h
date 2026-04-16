@@ -28,7 +28,6 @@
 #include "i_audio_interrupt_event_dispatcher.h"
 #include "audio_interrupt_info.h"
 #include "audio_policy_server_handler.h"
-#include "audio_policy_server.h"
 #include "audio_session_service.h"
 #include "client_type_manager.h"
 #include "audio_interrupt_dfx_collector.h"
@@ -53,7 +52,7 @@ struct CachedFocusInfo {
 };
 
 class AudioPolicyServerHandler;
-
+class AudioPolicyServer;
 class SessionTimeOutCallback;
 
 class AudioInterruptService : public std::enable_shared_from_this<AudioInterruptService>,
@@ -79,7 +78,8 @@ public:
 
     // interfaces for AudioSessionService
     AudioInterruptResult ActivateAudioSession(const int32_t zoneId, const int32_t callerPid,
-        const AudioSessionStrategy &strategy, const bool isStandalone = false);
+        const AudioSessionStrategy &strategy, const bool isStandalone = false,
+        int32_t callerUid = INVALID_UID);
     int32_t DeactivateAudioSession(const int32_t zoneId, const int32_t callerPid);
     bool IsAudioSessionActivated(const int32_t callerPid);
 
@@ -131,7 +131,7 @@ public:
     void AudioInterruptZoneDump(std::string &dumpString);
     AudioScene GetHighestPriorityAudioScene(const int32_t zoneId) const;
     // for audiosessionv2
-    int32_t SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene);
+    int32_t SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene, int32_t callerUid = INVALID_UID);
     std::set<int32_t> GetStreamIdsForAudioSessionByStreamUsage(
         const int32_t zoneId, const std::set<StreamUsage> &streamUsageSet);
     std::set<int32_t> GetStreamIdsForAudioSessionByDeviceType(const int32_t zoneId, DeviceType deviceType);
@@ -149,19 +149,21 @@ public:
         const int32_t streamId, const InterruptEventInternal interruptEventResume);
     void OnUserUnlocked();
     void SetUserId(const int32_t newId, const int32_t oldId);
-    void NotifyStreamSilentChange(uint32_t streamId);
+    bool NotifyStreamSilentChange(uint32_t streamId);
     int32_t GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType);
     std::future<void> stopFuture_;
 
     AudioScene GetHighestPriorityAudioSceneFromAllZones();
     int32_t FindAudioZoneByStreamId(const uint32_t streamId);
+    bool IsAudioStreamActive(const AudioFocuState &state);
+    int32_t SetAudioSessionBehavior(const int32_t callerPid, const uint32_t behavior,
+        int32_t callerUid = INVALID_UID);
 
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;
     static constexpr int32_t ZONEID_INVALID = -1;
     static constexpr float DUCK_FACTOR = 0.2f;
     static constexpr int32_t DEFAULT_APP_PID = -1;
-    static constexpr int32_t STREAM_DEFAULT_PRIORITY = 100;
     static constexpr int32_t RSS_UID = 1096;
 
     using InterruptIterator = std::list<std::list<std::pair<AudioInterrupt, AudioFocuState>>::iterator>;
@@ -305,6 +307,8 @@ private:
         const AudioFocusEntry &focusEntry);
     bool CanMixForActiveSession(const AudioInterrupt &incomingInterrupt, const AudioInterrupt &activeInterrupt,
         const AudioFocusEntry &focusEntry);
+    bool CapturerMixForSessionBehavior(const AudioInterrupt &incomingInterrupt,
+        const AudioInterrupt &activeInterrupt);
     bool IsIncomingStreamLowPriority(const AudioFocusEntry &focusEntry);
     bool IsActiveStreamLowPriority(const AudioFocusEntry &focusEntry);
     void UpdateHintTypeForExistingSession(const AudioInterrupt &incomingInterrupt, AudioFocusEntry &focusEntry);
@@ -320,13 +324,15 @@ private:
     void RemoveAllPlaceholderInterrupt(std::list<int32_t> &removeFocusInfoPidList);
     bool IsLowestPriorityRecording(const AudioInterrupt &audioInterrupt);
     bool IsRecordingInterruption(const AudioInterrupt &audioInterrupt);
-    void SetLatestMuteState(const InterruptEventInternal &interruptEvent, const uint32_t &streamId);
+    void SetLatestMuteState(const uint32_t &streamId, bool muteFlag);
+
     void CheckIncommingFoucsValidity(AudioFocusEntry &focusEntry, const AudioInterrupt &incomingInterrupt,
         std::vector<SourceType> incomingConcurrentSources);
     bool IsCanMixInterrupt(const AudioInterrupt &incomingInterrupt,
         const AudioInterrupt &activeInterrupt);
     bool HadVoipStatus(const AudioInterrupt &audioInterrupt, const std::list<std::pair<AudioInterrupt, AudioFocuState>>
         &audioFocusInfoList);
+    void HandleMuteSessionBehavior(const AudioInterrupt &audioInterrupt, bool muteFlag);
 
     AudioStreamType GetStreamInFocusInternal(const int32_t uid, const int32_t zoneId, bool returnDefault = false);
 

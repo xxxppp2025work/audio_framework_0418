@@ -16,6 +16,7 @@
 #ifndef AUDIO_SYSTEM_CLIENT_ENGINE_MANAGER_H
 #define AUDIO_SYSTEM_CLIENT_ENGINE_MANAGER_H
 #include "audio_interrupt_types.h"
+#include "audio_capturer_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -162,6 +163,23 @@ public:
      * @since 9
      */
     void SetAudioParameter(const std::string &key, const std::string &value);
+
+    /**
+     * @brief Report playback capture user choice.
+     *
+     * @param sessionId Specifies which playback capture session to report.
+     * @param choice The user choice
+     * @since 24
+     */
+    int32_t ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice);
+
+    /**
+     * @brief Report wakeup stage, result and errCode.
+     *
+     * @param audioWakeupTrackInfo Wakeup track info, include stage, result and errCode.
+     * @since 26
+     */
+    int32_t ReportWakeupEvent(const AudioWakeupTrackInfo &audioWakeupTrackInfo);
 private:
     AudioSystemClientEngineManager() = default;
     ~AudioSystemClientEngineManager() = default;

@@ -56,6 +56,7 @@ std::unordered_map<std::string, DeviceType> AudioDefinitionPolicyUtils::deviceTy
     {"DEVICE_TYPE_EXTERN_CABLE", DEVICE_TYPE_EXTERN_CABLE},
     {"DEVICE_TYPE_DEFAULT", DEVICE_TYPE_DEFAULT},
     {"DEVICE_TYPE_USB_ARM_HEADSET", DEVICE_TYPE_USB_ARM_HEADSET},
+    {"DEVICE_TYPE_WIRED_MICIN", DEVICE_TYPE_WIRED_MICIN},
     {"DEVICE_TYPE_ACCESSORY", DEVICE_TYPE_ACCESSORY},
     {"DEVICE_TYPE_NEARLINK", DEVICE_TYPE_NEARLINK},
     {"DEVICE_TYPE_NEARLINK_IN", DEVICE_TYPE_NEARLINK_IN},
@@ -211,16 +212,6 @@ uint32_t AudioDefinitionPolicyUtils::PcmFormatToBytes(AudioSampleFormat format)
         default:
             return 2; // 2 byte
     }
-}
-
-AudioChannel AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(AudioChannelLayout layout)
-{
-    if (((layout & CH_MODE_MASK) >> CH_MODE_OFFSET) == 0) {
-        return static_cast<AudioChannel>(__builtin_popcountll(layout));
-    }
-
-    int32_t order = (layout & CH_HOA_ORDNUM_MASK) >> CH_HOA_ORDNUM_OFFSET;
-    return static_cast<AudioChannel>((order + 1) * (order + 1));
 }
 
 DeviceType AudioDefinitionPolicyUtils::GetDeviceTypeFromStr(const std::string &deviceTypeStr)

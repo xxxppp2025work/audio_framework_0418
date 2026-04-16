@@ -145,7 +145,7 @@ public:
     int32_t DeleteStreamVolume(const std::string StringSessionID);
     bool ExistAudioEffectChainArm(const std::string sceneType, const AudioEffectMode effectMode);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
-    void UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+    void UpdateEarphoneProduct(int32_t earphoneProduct);
     void SetBypassSpatializationForStereo(bool bypass);
     bool IsSpatializationEnabledForChains();
     bool IsDownSamplingForSpatialization(const std::string &sceneType);
@@ -233,6 +233,7 @@ private:
     std::string maxDefaultSessionIDToSceneType_ = "";
     std::string outdoorMode_ = "0";
     std::string superLoudnessMode_ = "music_off";
+    std::string stereoEnhancementMode_ = "0";
     bool isInitialized_ = false;
     std::mutex dynamicMutex_;
     std::atomic<bool> spatializationEnabled_ = false;
@@ -252,7 +253,7 @@ private:
     bool absVolumeState_ = true;
     int32_t currDspStreamUsage_ = -2;
     AudioEffectScene currDspSceneType_ = SCENE_INITIAL;
-    AudioEarphoneProduct earphoneProduct_ = EARPHONE_PRODUCT_NONE;
+    int32_t earphoneProduct_ = 0;
     bool bypassSpatializationForStereo_ = false;
     bool isNeedInitEffectBuffer_ = true;
 
@@ -262,6 +263,7 @@ private:
 
     std::shared_ptr<AudioEffectHdiParam> audioEffectHdiParam_;
     int8_t effectHdiInput_[SEND_HDI_COMMAND_LEN];
+    std::string frontendAppType_ = "0";
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

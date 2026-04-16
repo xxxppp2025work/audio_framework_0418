@@ -45,7 +45,6 @@
 #include "audio_state_manager.h"
 #include "audio_pnp_server.h"
 #include "audio_policy_server_handler.h"
-#include "audio_affinity_manager.h"
 #include "audio_ec_info.h"
 
 #ifdef BLUETOOTH_ENABLE
@@ -57,7 +56,6 @@
 #include "audio_a2dp_offload_manager.h"
 #include "audio_iohandle_map.h"
 #include "audio_router_map.h"
-#include "audio_policy_config_manager.h"
 #include "audio_connected_device.h"
 #include "audio_tone_manager.h"
 #include "audio_microphone_descriptor.h"
@@ -74,6 +72,9 @@
 #include "audio_global_config_manager.h"
 #include "sle_audio_device_manager.h"
 #include "va_device_manager.h"
+#include "audio_pipe_manager.h"
+#include "audio_policy_dump.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -142,6 +143,8 @@ public:
 
     void OnConnectFailed(AudioDeviceDescriptor &desc);
 
+    void OnVehiclePriorityChanged(bool enable);
+
     void LoadEffectLibrary();
 
     int32_t RegisterAudioRendererEventListener(int32_t clientPid, const sptr<IRemoteObject> &object,
@@ -171,6 +174,8 @@ public:
     // override for IPolicyProvider
     int32_t GetProcessDeviceInfo(const AudioProcessConfig &config, bool lockFlag, AudioDeviceDescriptor &deviceInfo);
 
+    int32_t GetRealUid(const AudioProcessConfig &config);
+
     int32_t GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName);
 
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
@@ -186,7 +191,7 @@ public:
     void RegisterRemoteDevStatusCallback();
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredInputDeviceDescriptors(
-        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID);
+        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredOutputDeviceDescInner(
         AudioRendererInfo &rendererInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);
@@ -196,6 +201,7 @@ public:
 
     int32_t GetMaxRendererInstances();
 
+    bool IsEnhancedRoutingSupported();
     bool IsSupportInnerCaptureOffload();
 
     void RegisterDataObserver();
@@ -239,12 +245,11 @@ public:
     int32_t SetAudioEnhanceProperty(const AudioEnhancePropertyArray &propertyArray);
     int32_t GetAudioEnhanceProperty(AudioEnhancePropertyArray &propertyArray);
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
-    bool getFastControlParam();
 
-    void OnReceiveEvent(const EventFwk::CommonEventData &eventData);
-    void SubscribeSafeVolumeEvent();
     int32_t NotifyCapturerRemoved(uint64_t sessionId);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
+    void RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime);
+    void RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime);
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t LoadModernInnerCapSink(int32_t innerCapId);
     int32_t UnloadModernInnerCapSink(int32_t innerCapId);
@@ -255,9 +260,7 @@ public:
 
     int32_t SetSleAudioOperationCallback(const sptr<IRemoteObject> &object);
     int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
-    int32_t GetEcEnableState();
     AudioScene GetAudioSceneFromAllZones();
-
     int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
 private:
     AudioPolicyService()
@@ -266,7 +269,6 @@ private:
         audioRouterCenter_(AudioRouterCenter::GetAudioRouterCenter()),
         audioEffectService_(AudioEffectService::GetAudioEffectService()),
         audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
-        audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
         audioStateManager_(AudioStateManager::GetAudioStateManager()),
         audioPolicyServerHandler_(DelayedSingleton<AudioPolicyServerHandler>::GetInstance()),
 #ifdef AUDIO_WIRED_DETECT
@@ -275,7 +277,6 @@ private:
         audioGlobalConfigManager_(AudioGlobalConfigManager::GetAudioGlobalConfigManager()),
         audioIOHandleMap_(AudioIOHandleMap::GetInstance()),
         audioRouteMap_(AudioRouteMap::GetInstance()),
-        audioConfigManager_(AudioPolicyConfigManager::GetInstance()),
         audioConnectedDevice_(AudioConnectedDevice::GetInstance()),
         audioToneManager_(AudioToneManager::GetInstance()),
         audioMicrophoneDescriptor_(AudioMicrophoneDescriptor::GetInstance()),
@@ -290,7 +291,9 @@ private:
         audioDeviceLock_(AudioDeviceLock::GetInstance()),
         audioDeviceStatus_(AudioDeviceStatus::GetInstance()),
         sleAudioDeviceManager_(SleAudioDeviceManager::GetInstance()),
-        vaDeviceManager_(VADeviceManager::GetInstance())
+        vaDeviceManager_(VADeviceManager::GetInstance()),
+        pipeManager_(AudioPipeManager::GetPipeManager()),
+        audioPolicyDump_(AudioPolicyDump::GetInstance())
     {
         deviceStatusListener_ = std::make_unique<DeviceStatusListener>(*this);
     }
@@ -315,7 +318,6 @@ private:
     int32_t GetVoipDeviceInfo(const AudioProcessConfig &config, AudioDeviceDescriptor &deviceInfo, int32_t type,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &preferredDeviceList);
 
-    bool LoadAudioPolicyConfig();
     void CreateRecoveryThread();
 
     void LoadHdiEffectModel();
@@ -339,7 +341,6 @@ private:
     const int32_t G_UNKNOWN_PID = -1;
     int32_t dAudioClientUid = 3055;
     int32_t maxRendererInstances_ = 128;
-    bool isFastControlled_ = true;
     static constexpr int32_t MIN_SERVICE_COUNT = 2;
     std::bitset<MIN_SERVICE_COUNT> serviceFlag_;
     std::mutex serviceFlagMutex_;
@@ -371,7 +372,9 @@ private:
         DEVICE_TYPE_WIRED_HEADSET,
         DEVICE_TYPE_WAKEUP,
         DEVICE_TYPE_MIC,
-        DEVICE_TYPE_ACCESSORY
+        DEVICE_TYPE_ACCESSORY,
+        DEVICE_TYPE_LINE_DIGITAL,
+        DEVICE_TYPE_WIRED_MICIN
     };
 
     AudioEffectService& audioEffectService_;
@@ -381,7 +384,6 @@ private:
     bool isMicrophoneMutePersistent_ = false;
 
     AudioDeviceManager &audioDeviceManager_;
-    AudioAffinityManager &audioAffinityManager_;
     AudioStateManager &audioStateManager_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_;
 #ifdef AUDIO_WIRED_DETECT
@@ -406,7 +408,6 @@ private:
 
     AudioIOHandleMap& audioIOHandleMap_;
     AudioRouteMap& audioRouteMap_;
-    AudioPolicyConfigManager& audioConfigManager_;
     AudioConnectedDevice& audioConnectedDevice_;
     AudioToneManager& audioToneManager_;
     AudioMicrophoneDescriptor& audioMicrophoneDescriptor_;
@@ -423,19 +424,10 @@ private:
     AudioDeviceStatus& audioDeviceStatus_;
     SleAudioDeviceManager& sleAudioDeviceManager_;
     VADeviceManager& vaDeviceManager_;
+    std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
+    AudioPolicyDump& audioPolicyDump_;
 };
 
-class SafeVolumeEventSubscriber : public EventFwk::CommonEventSubscriber {
-public:
-    explicit SafeVolumeEventSubscriber(const EventFwk::CommonEventSubscribeInfo &subscribeInfo,
-        std::function<void(const EventFwk::CommonEventData&)> receiver)
-        : EventFwk::CommonEventSubscriber(subscribeInfo), eventReceiver_(receiver) {}
-    ~SafeVolumeEventSubscriber() {}
-    void OnReceiveEvent(const EventFwk::CommonEventData &eventData) override;
-private:
-    SafeVolumeEventSubscriber() = default;
-    std::function<void(const EventFwk::CommonEventData&)> eventReceiver_;
-};
 } // namespace AudioStandard
 } // namespace OHOS
 

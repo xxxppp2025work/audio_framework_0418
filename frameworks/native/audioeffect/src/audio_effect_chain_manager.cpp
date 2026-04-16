@@ -97,7 +97,7 @@ AudioEffectChainManager::AudioEffectChainManager()
     deviceType_ = DEVICE_TYPE_SPEAKER;
     deviceSink_ = DEFAULT_DEVICE_SINK;
     spatialDeviceType_ = EARPHONE_TYPE_OTHERS;
-    earphoneProduct_ = EARPHONE_PRODUCT_NONE;
+    earphoneProduct_ = 0;
     isInitialized_ = false;
     defaultPropertyMap_.clear();
 #ifdef SENSOR_ENABLE
@@ -409,6 +409,8 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetEarphoneProduct(earphoneProduct_);
     audioEffectChain->SetOutdoorMode(outdoorMode_);
     audioEffectChain->SetSuperLoudnessMode(superLoudnessMode_);
+    audioEffectChain->SetFrontendAppType(frontendAppType_);
+    audioEffectChain->SetStereoEnhancementMode(stereoEnhancementMode_);
 }
 
 bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
@@ -1017,6 +1019,14 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetSuperLoudnessMode(value);
                 paramUpdated = true;
                 break;
+            case HDI_FRONTEND_APP_TYPE:
+                audioEffectChain->SetFrontendAppType(value);
+                paramUpdated = true;
+                break;
+            case HDI_STEREO_ENHANCEMENT:
+                audioEffectChain->SetStereoEnhancementMode(value);
+                paramUpdated = true;
+                break;
             default:
                 break;
         }
@@ -1053,6 +1063,10 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(outdoorMode_, HDI_OUTDOOR_MODE);
     } else if (mainkey == "LOUD_VOLUME_MODE" && subkey == "super_loudness_mode") {
         updateParam(superLoudnessMode_, HDI_SUPER_LOUDNESS_MODE);
+    } else if (mainkey == "audio_effect" && subkey == "update_audio_effect_hvs_type") {
+        updateParam(frontendAppType_, HDI_FRONTEND_APP_TYPE);
+    } else if (mainkey == "audio_effect" && subkey == "tablet_premium") {
+        updateParam(stereoEnhancementMode_, HDI_STEREO_ENHANCEMENT);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
@@ -1284,8 +1298,7 @@ void AudioEffectChainManager::FindMaxEffectChannels(const std::string &sceneType
         uint32_t tmpChannelCount;
         uint64_t tmpChannelLayout;
         std::string deviceType = GetDeviceTypeName();
-        if (((deviceType == "DEVICE_TYPE_BLUETOOTH_A2DP") || (deviceType == "DEVICE_TYPE_SPEAKER") ||
-            (deviceType == "DEVICE_TYPE_NEARLINK")) && ExistAudioEffectChainInner(sceneType, info.sceneMode)) {
+        if (ExistAudioEffectChainInner(sceneType, info.sceneMode)) {
             tmpChannelLayout = info.channelLayout;
             tmpChannelCount = info.channels;
         } else {
@@ -1660,7 +1673,7 @@ int32_t AudioEffectChainManager::NotifyAndCreateAudioEffectChain(const std::stri
         if (defaultEffectChainCreated_ == true) {
             sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey] =
                 sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
-        } else if (isDefaultEffectChainExisted_ == true) {
+        } else if (isDefaultEffectChainExisted_ == true && !isPriorScene) {
             sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] = audioEffectChain;
         }
         sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey] = 1;
@@ -2113,14 +2126,13 @@ bool AudioEffectChainManager::IsChannelLayoutSupportedForDspEffect(AudioChannelL
     uint64_t* tempChannelLayout = reinterpret_cast<uint64_t *>(effectHdiInput_ + 1);
     *tempChannelLayout = channelLayout;
     CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, false, "audioEffectHdiParam_ is nullptr");
-    if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, deviceType_) != SUCCESS) {
-        AUDIO_WARNING_LOG("query channel layout support failed :%{public}" PRIu64, channelLayout);
-        return false;
-    }
+    DeviceType deviceTypeTemp = deviceType_ == DEVICE_TYPE_NEARLINK ? DEVICE_TYPE_BLUETOOTH_A2DP : deviceType_;
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, deviceTypeTemp) == SUCCESS, false,
+        "query channel layout support failed :%{public}" PRIu64, channelLayout);
     return true;
 }
 
-void AudioEffectChainManager::UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct)
+void AudioEffectChainManager::UpdateEarphoneProduct(int32_t earphoneProduct)
 {
     //send earphone device type to ap
     std::lock_guard<std::mutex> lock(dynamicMutex_);
@@ -2155,6 +2167,7 @@ bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string 
 
 void AudioEffectChainManager::SetInitEffectBufferFlag(const bool isNeedInitEffectBuffer)
 {
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
     isNeedInitEffectBuffer_ = isNeedInitEffectBuffer;
 }
 } // namespace AudioStandard

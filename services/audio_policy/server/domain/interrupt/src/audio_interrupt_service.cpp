@@ -17,7 +17,7 @@
 #endif
 
 #include "audio_interrupt_service.h"
-
+#include "audio_policy_server.h"
 #include "audio_focus_parser.h"
 #include "audio_utils_c.h"
 #include "standard_audio_policy_manager_listener_proxy.h"
@@ -34,8 +34,10 @@
 #include "audio_zone_service.h"
 #include "audio_server_proxy.h"
 #include "standalone_mode_manager.h"
-#include "audio_injector_policy.h"
+#ifdef HAS_WINDOW_MANAGER
 #include "window_utils.h"
+#endif
+#include "audio_injector_policy.h"
 #include "audio_interrupt_utils.h"
 
 #undef LOG_DOMAIN
@@ -50,6 +52,7 @@ static sptr<IStandardAudioService> g_adProxy = nullptr;
 const std::string DEFAULT_VOLUME_KEY = "default_volume_key_control";
 constexpr int32_t RETRY_TIME_S = 5;
 constexpr int64_t SLEEP_TIME_S = 1;
+constexpr int32_t STREAM_DEFAULT_PRIORITY = 100;
 
 static const map<InterruptHint, AudioFocuState> HINT_STATE_MAP = {
     {INTERRUPT_HINT_PAUSE, PAUSE},
@@ -96,7 +99,6 @@ static const unordered_map<AudioStreamType, int32_t> DEFAULT_STREAM_PRIORITY = {
     {STREAM_VOICE_CALL_ASSISTANT, 0},
     {STREAM_VOICE_COMMUNICATION, 0},
     {STREAM_VOICE_MESSAGE, 1},
-    {STREAM_NOTIFICATION, 2},
     {STREAM_VOICE_ASSISTANT, 3},
     {STREAM_RING, 4},
     {STREAM_VOICE_RING, 4},
@@ -111,6 +113,8 @@ static const unordered_map<AudioStreamType, int32_t> DEFAULT_STREAM_PRIORITY = {
     {STREAM_DTMF, 8},
     {STREAM_SYSTEM, 8},
     {STREAM_SYSTEM_ENFORCED, 9},
+    // Notification volume is not expected to be adjusted by volume keys.
+    {STREAM_NOTIFICATION, STREAM_DEFAULT_PRIORITY},
 };
 
 inline int32_t GetAudioScenePriority(const AudioScene audioScene)
@@ -143,6 +147,8 @@ void AudioInterruptService::Init(sptr<AudioPolicyServer> server)
     // load configuration
     std::unique_ptr<AudioFocusParser> parser = make_unique<AudioFocusParser>();
     int32_t ret = parser->LoadConfig(focusCfgMap_);
+    server->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG,
+        ClockTime::GetCurMilli());
     if (ret != SUCCESS) {
         WriteServiceStartupError();
     }
@@ -256,7 +262,7 @@ void AudioInterruptService::ActivateAudioSessionErrorEvent(const int32_t zoneId,
     auto itZone = zonesMap_.find(zoneId);
     CHECK_AND_RETURN_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr), "can not find zone");
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
-    
+
     if (interruptDfx_ != nullptr) {
         interruptDfx_->ActivateAudioSessionErrorEvent(audioFocusInfoList, callerPid);
     }
@@ -286,7 +292,7 @@ void AudioInterruptService::AddInterruptErrorEvent(const int32_t zoneId, const A
 }
 
 AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t zoneId, const int32_t callerPid,
-    const AudioSessionStrategy &strategy, const bool isStandalone)
+    const AudioSessionStrategy &strategy, const bool isStandalone, int32_t callerUid)
 {
     AudioXCollie audioXCollie("AudioInterruptService::ActivateAudioSession", INTERRUPT_SERVICE_TIMEOUT,
         [](void *) {
@@ -295,7 +301,7 @@ AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t z
     std::lock_guard<std::mutex> lock(mutex_);
     AudioInterruptResult result;
     bool isActivated = sessionService_.IsAudioSessionActivated(callerPid);
-    result.retCode = sessionService_.ActivateAudioSession(callerPid, strategy);
+    result.retCode = sessionService_.ActivateAudioSession(callerPid, strategy, callerUid);
     if (result.retCode != SUCCESS) {
         HILOG_COMM_ERROR("[ActivateAudioSession]Failed to activate audio session for pid %{public}d!", callerPid);
         return result;
@@ -344,10 +350,10 @@ AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t z
     return result;
 }
 
-int32_t AudioInterruptService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene)
+int32_t AudioInterruptService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene, int32_t callerUid)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    return sessionService_.SetAudioSessionScene(callerPid, scene);
+    return sessionService_.SetAudioSessionScene(callerPid, scene, callerUid);
 }
 
 void AudioInterruptService::AddActiveInterruptToSession(const int32_t callerPid)
@@ -361,9 +367,10 @@ void AudioInterruptService::AddActiveInterruptToSession(const int32_t callerPid)
     std::vector<int32_t> zoneIds = zoneManager_.FindAudioZonesByPid(callerPid);
     for (const auto zoneId : zoneIds) {
         auto itZone = zonesMap_.find(zoneId);
-        CHECK_AND_CALL_FUNC_RETURN(itZone != zonesMap_.end(),
-            HILOG_COMM_ERROR("[AddActiveInterruptToSession]can not find zoneid"));
-        CHECK_AND_CONTINUE(itZone != zonesMap_.end() && itZone->second != nullptr);
+        if (itZone == zonesMap_.end() || itZone->second == nullptr) {
+            HILOG_COMM_ERROR("[AddActiveInterruptToSession]can not find zoneid");
+            continue;
+        }
         std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
         audioFocusInfoList = itZone->second->audioFocusInfoList;
         for (auto iterActive = audioFocusInfoList.begin(); iterActive != audioFocusInfoList.end(); ++iterActive) {
@@ -444,11 +451,30 @@ int32_t AudioInterruptService::DeactivateStreamsInAudioSession(
     }
 
     // If the application deactivates a session, the streams managed by session needs to be stoped.
+    // and be unmuted if the session is muted.
     if (handler_ != nullptr) {
         AUDIO_INFO_LOG("Send InterruptCallbackEvent to all streams for pid %{public}d", callerPid);
-        InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
+        InterruptEventInternal stopInterruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
+        InterruptEventInternal unmuteInterruptEvent {INTERRUPT_TYPE_END, INTERRUPT_FORCE, INTERRUPT_HINT_UNMUTE, 1.0f};
+        bool sessionIsMuted = false;
+        auto itZone = zonesMap_.find(zoneId);
+        CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr),
+            ERROR, "can not find zone");
+        std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
+        auto isPresent = [callerPid] (const std::pair<AudioInterrupt, AudioFocuState> &pair) {
+            return pair.first.pid == callerPid && pair.first.isAudioSessionInterrupt;
+        };
+        auto iter = std::find_if(audioFocusInfoList.begin(), audioFocusInfoList.end(), isPresent);
+        if (iter != audioFocusInfoList.end() && iter->second == MUTED) {
+            AUDIO_INFO_LOG("Need to unmute all streams for pid %{public}d", callerPid);
+            sessionIsMuted = true;
+        }
+
         for (auto &it : streamsInSession) {
-            handler_->SendInterruptEventWithStreamIdCallback(interruptEvent, it.streamId);
+            handler_->SendInterruptEventWithStreamIdCallback(stopInterruptEvent, it.streamId);
+            if (sessionIsMuted) {
+                SendInterruptEventCallback(unmuteInterruptEvent, it.streamId, it);
+            }
         }
     }
 
@@ -537,9 +563,10 @@ void AudioInterruptService::RemovePlaceholderInterruptForSession(const int32_t c
     std::vector<int32_t> zoneIds = zoneManager_.FindAudioZonesByPid(callerPid);
     for (const auto zoneId : zoneIds) {
         auto itZone = zonesMap_.find(zoneId);
-        CHECK_AND_CALL_FUNC_RETURN(itZone != zonesMap_.end(),
-            HILOG_COMM_ERROR("[RemovePlaceholderInterruptForSession]can not find zoneid"));
-        CHECK_AND_CONTINUE(itZone != zonesMap_.end() && itZone->second != nullptr);
+        if (itZone == zonesMap_.end() || itZone->second == nullptr) {
+            HILOG_COMM_ERROR("[RemovePlaceholderInterruptForSession]can not find zoneid");
+            continue;
+        }
         std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
         audioFocusInfoList = itZone->second->audioFocusInfoList;
         for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
@@ -562,24 +589,19 @@ bool AudioInterruptService::IsOtherMediaPlaying()
 {
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     std::lock_guard<std::mutex> lock(mutex_);
-    int32_t zoneId = zoneManager_.FindZoneByPid(callerPid);
-    auto itZone = zonesMap_.find(zoneId);
-    std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
-    if (itZone != zonesMap_.end() && itZone->second != nullptr) {
-        audioFocusInfoList = itZone->second->audioFocusInfoList;
-    }
-
-    for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
-        CHECK_AND_CONTINUE(iter->first.pid != callerPid);
-        if (iter->second != ACTIVE && iter->second != DUCK) {
-            continue;
-        }
-        if (iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MUSIC ||
-            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MOVIE ||
-            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_GAME ||
-            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_SPEECH) {
-            if (CheckPlaying(iter->first)) {
-                return true;
+    for (const auto &itZone : zonesMap_) {
+        CHECK_AND_CONTINUE_LOG(itZone.second != nullptr, "audioInterruptZone is nullptr");
+        const auto &audioFocusInfoList = itZone.second->audioFocusInfoList;
+        for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
+            CHECK_AND_CONTINUE(iter->first.pid != callerPid);
+            if (!IsAudioStreamActive(iter->second)) {
+                continue;
+            }
+            if (iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MUSIC ||
+                iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MOVIE ||
+                iter->first.audioFocusType.streamType == AudioStreamType::STREAM_GAME ||
+                iter->first.audioFocusType.streamType == AudioStreamType::STREAM_SPEECH) {
+                RETURN_RET_IF(CheckPlaying(iter->first), true);
             }
         }
     }
@@ -640,6 +662,32 @@ bool AudioInterruptService::IsCanMixInterrupt(const AudioInterrupt &incomingInte
     return true;
 }
 
+bool AudioInterruptService::CapturerMixForSessionBehavior(const AudioInterrupt &incomingInterrupt,
+    const AudioInterrupt &activeInterrupt)
+{
+    if (incomingInterrupt.audioFocusType.sourceType == SOURCE_TYPE_INVALID ||
+        activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_INVALID) {
+        return false;
+    }
+    if (sessionService_.IsAudioSessionActivated(incomingInterrupt.pid) &&
+        sessionService_.GetSessionBehaviors(incomingInterrupt.pid).voipNoPrivacyFlag &&
+        incomingInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AUDIO_INFO_LOG("Incoming VOIP capturer can mix with other capturer because of session behavior.");
+        return true;
+    }
+    if (sessionService_.IsAudioSessionActivated(activeInterrupt.pid) &&
+        sessionService_.GetSessionBehaviors(activeInterrupt.pid).voipNoPrivacyFlag &&
+        activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        AUDIO_INFO_LOG("Active VOIP capturer can mix with other capturer because of session behavior.");
+        return true;
+    }
+    if (activeInterrupt.behaviorFlags_.voipNoPrivacyFlag || incomingInterrupt.behaviorFlags_.voipNoPrivacyFlag) {
+        AUDIO_INFO_LOG("Two capturers can mix because of VOIP capturer independently activated session behavior");
+        return true;
+    }
+    return false;
+}
+
 bool AudioInterruptService::CanMixForSession(const AudioInterrupt &incomingInterrupt,
     const AudioInterrupt &activeInterrupt, const AudioFocusEntry &focusEntry)
 {
@@ -647,6 +695,10 @@ bool AudioInterruptService::CanMixForSession(const AudioInterrupt &incomingInter
         sessionService_.IsSystemAppWithMixStrategy(activeInterrupt)) {
         AUDIO_INFO_LOG("System app can mix with others anyway, incomingPid: %{public}d, activePid: %{public}d",
             incomingInterrupt.pid, activeInterrupt.pid);
+        return true;
+    }
+
+    if (CapturerMixForSessionBehavior(incomingInterrupt, activeInterrupt)) {
         return true;
     }
 
@@ -688,6 +740,18 @@ bool AudioInterruptService::CanMixForSession(const AudioInterrupt &incomingInter
 bool AudioInterruptService::CanMixForIncomingSession(const AudioInterrupt &incomingInterrupt,
     const AudioInterrupt &activeInterrupt, const AudioFocusEntry &focusEntry)
 {
+    if (incomingInterrupt.independentStrategy.concurrencyMode == AudioConcurrencyMode::MIX_WITH_OTHERS) {
+        if (IsIncomingStreamLowPriority(focusEntry)) {
+            bool isSameType = AudioSessionService::IsSameTypeForAudioSession(
+                incomingInterrupt.audioFocusType.streamType, activeInterrupt.audioFocusType.streamType);
+            AUDIO_INFO_LOG("Incoming stream activates independent MIX strategy and is low priority."
+                " isSameType: %{public}d.", isSameType);
+            return isSameType;
+        }
+        AUDIO_INFO_LOG("The independent concurrencyMode mode of incoming stream is MIX_WITH_OTHERS."
+            " Skip the interrupt operation");
+        return true;
+    }
     if (sessionService_.IsAudioSessionActivated(incomingInterrupt.pid)) {
         // The strategy of activated AudioSession is the one with the highest priority.
         AudioConcurrencyMode concurrencyMode = sessionService_.GetSessionStrategy(incomingInterrupt.pid);
@@ -722,6 +786,18 @@ bool AudioInterruptService::CanMixForIncomingSession(const AudioInterrupt &incom
 bool AudioInterruptService::CanMixForActiveSession(const AudioInterrupt &incomingInterrupt,
     const AudioInterrupt &activeInterrupt, const AudioFocusEntry &focusEntry)
 {
+    if (activeInterrupt.independentStrategy.concurrencyMode == AudioConcurrencyMode::MIX_WITH_OTHERS) {
+        if (IsActiveStreamLowPriority(focusEntry)) {
+            bool isSameType = AudioSessionService::IsSameTypeForAudioSession(
+                incomingInterrupt.audioFocusType.streamType, activeInterrupt.audioFocusType.streamType);
+            AUDIO_INFO_LOG("Active stream activates independent MIX strategy and is low priority."
+                " isSameType: %{public}d.", isSameType);
+            return isSameType;
+        }
+        AUDIO_INFO_LOG("The independent concurrencyMode mode of active stream is MIX_WITH_OTHERS."
+            " Skip the interrupt operation");
+        return true;
+    }
     if (sessionService_.IsAudioSessionActivated(activeInterrupt.pid)) {
         // The strategy of activated AudioSession is the one with the highest priority.
         AudioConcurrencyMode concurrencyMode = sessionService_.GetSessionStrategy(activeInterrupt.pid);
@@ -1447,15 +1523,12 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
 
     int32_t focusPriority = STREAM_DEFAULT_PRIORITY;
     uint32_t focusSession = 0;
+    std::string deviceTag = "";
     for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
-        if ((iter->second != ACTIVE && iter->second != DUCK) ||
-            (iter->first).audioFocusType.sourceType != SOURCE_TYPE_INVALID) {
-            // if the steam is not active or the active stream is an audio capturer stream, skip it.
-            continue;
-        }
-        if (uid != 0 && (iter->first).uid != uid) {
-            continue;
-        }
+        // if the steam is not active or the active stream is an audio capturer stream, skip it.
+        CHECK_AND_CONTINUE(!((iter->second != ACTIVE && iter->second != DUCK) ||
+            (iter->first).audioFocusType.sourceType != SOURCE_TYPE_INVALID));
+        CHECK_AND_CONTINUE(!(uid != 0 && (iter->first).uid != uid));
         if ((iter->first).audioFocusType.streamType == STREAM_VOICE_ASSISTANT &&
             !CheckoutSystemAppUtil::CheckoutSystemApp((iter->first).uid)) {
             (iter->first).audioFocusType.streamType = STREAM_MUSIC;
@@ -1468,6 +1541,7 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
                     focusPriority = curPriority;
                     streamInFocus = stream.audioFocusType.streamType;
                     focusSession = (iter->first).streamId;
+                    deviceTag = (iter->first).deviceTag;
                 }
             }
         } else {
@@ -1476,9 +1550,11 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
                 focusPriority = curPriority;
                 streamInFocus = (iter->first).audioFocusType.streamType;
                 focusSession = (iter->first).streamId;
+                deviceTag = (iter->first).deviceTag;
             }
         }
     }
+    streamInFocus = (!deviceTag.empty() && streamInFocus == STREAM_ALARM) ? STREAM_MUSIC : streamInFocus;
     JUDGE_AND_INFO_LOG(isGetFocusForLog_ == false, "focus session is %{public}d", focusSession);
     CHECK_AND_RETURN_RET_LOG(!returnDefault, streamInFocus, "return default");
     return streamInFocus == STREAM_DEFAULT ? defaultVolumeType_ : streamInFocus;
@@ -1577,9 +1653,16 @@ void AudioInterruptService::UpdateHintTypeForExistingSession(const AudioInterrup
     };
 
     AudioConcurrencyMode concurrencyMode = incomingInterrupt.sessionStrategy.concurrencyMode;
-    if (focusEntry.actionOn == CURRENT && sessionService_.IsAudioSessionActivated(incomingInterrupt.pid)) {
-        concurrencyMode = sessionService_.GetSessionStrategy(incomingInterrupt.pid);
-        if (sessionService_.IsSystemApp(incomingInterrupt.pid)) {
+    if (focusEntry.actionOn == CURRENT) {
+        bool modeUpdate = false;
+        if (incomingInterrupt.independentStrategy.concurrencyMode != AudioConcurrencyMode::INVALID) {
+            concurrencyMode = incomingInterrupt.independentStrategy.concurrencyMode;
+            modeUpdate = true;
+        } else if (sessionService_.IsAudioSessionActivated(incomingInterrupt.pid)) {
+            concurrencyMode = sessionService_.GetSessionStrategy(incomingInterrupt.pid);
+            modeUpdate = true;
+        }
+        if (modeUpdate && sessionService_.IsSystemApp(incomingInterrupt.pid)) {
             const auto &modeToHint = modeToHintMap.find(concurrencyMode);
             if (modeToHint != modeToHintMap.end()) {
                 AUDIO_INFO_LOG("Update hint type for system app anyway, pid: %{public}d, strategy: %{public}d",
@@ -1909,9 +1992,12 @@ void AudioInterruptService::SendActiveInterruptEvent(const uint32_t activeStream
         HILOG_COMM_INFO("[SendActiveInterruptEvent]OnInterrupt for active streamId:%{public}d, hintType:%{public}d. "
             "By streamId:%{public}d", activeStreamId, interruptEvent.hintType, incomingInterrupt.streamId);
         SendInterruptEventCallback(interruptEvent, activeStreamId, activeInterrupt);
-        // focus remove or state change
-        SendFocusChangeEvent(ZONEID_DEFAULT, AudioPolicyServerHandler::NONE_CALLBACK_CATEGORY,
-            incomingInterrupt);
+        // focus remove or state change. When focus stopped, notify remote to abandon focus
+        if (interruptEvent.hintType == INTERRUPT_HINT_STOP) {
+            SendFocusChangeEvent(ZONEID_DEFAULT, AudioPolicyServerHandler::ABANDON_CALLBACK_CATEGORY, activeInterrupt);
+        } else {
+            SendFocusChangeEvent(ZONEID_DEFAULT, AudioPolicyServerHandler::NONE_CALLBACK_CATEGORY, incomingInterrupt);
+        }
     }
 }
 
@@ -2128,6 +2214,7 @@ bool AudioInterruptService::IsMicSource(SourceType sourceType)
 void AudioInterruptService::UpdateWindowFocusStrategy(const int32_t &currentPid, const int32_t &incomingPid,
     const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType, AudioFocusEntry &focusEntry)
 {
+#ifdef HAS_WINDOW_MANAGER
     if (currentPid == incomingPid) {
         return;
     }
@@ -2145,6 +2232,7 @@ void AudioInterruptService::UpdateWindowFocusStrategy(const int32_t &currentPid,
         focusEntry.hintType = INTERRUPT_HINT_NONE;
         focusEntry.actionOn = INCOMING;
     }
+#endif
 }
 
 bool AudioInterruptService::FocusEntryContinue(std::list<std::pair<AudioInterrupt, AudioFocuState>>::iterator
@@ -2242,7 +2330,7 @@ int32_t AudioInterruptService::HandleExistStreamsForSession(
     const int32_t zoneId, const int32_t callerPid, bool &updateScene)
 {
     HandleOtherZoneExistStreams(zoneId, callerPid, updateScene);
-    
+
     auto itZone = zonesMap_.find(zoneId);
     CHECK_AND_RETURN_RET_LOG((itZone != zonesMap_.end()) && (itZone->second != nullptr), ERROR, "can not find zone");
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone->second->audioFocusInfoList;
@@ -2669,7 +2757,7 @@ bool AudioInterruptService::UpdateAudioSceneFromInterrupt(const AudioScene audio
             break;
         case DEACTIVATE_AUDIO_INTERRUPT:
             if (GetAudioScenePriority(audioScene) >= GetAudioScenePriority(currentAudioScene)) {
-                AudioStateManager::GetAudioStateManager().SetAudioSceneOwnerUid(audioScene == 0 ? 0 : ownerUid_);
+                AudioSceneManager::GetInstance().SetAudioSceneOwnerUid(audioScene == 0 ? 0 : ownerUid_);
                 return false;
             }
             break;
@@ -2823,8 +2911,14 @@ void AudioInterruptService::SendInterruptEventCallback(const InterruptEventInter
         RemoveStreamIdSuggestionRecord(streamId);
     }
 
-    if (audioInterrupt.strategy == InterruptStrategy::MUTE) {
-        SetLatestMuteState(interruptEvent, streamId);
+    if ((interruptEvent.hintType == INTERRUPT_HINT_MUTE || interruptEvent.hintType == INTERRUPT_HINT_UNMUTE)) {
+        bool muteFlag = interruptEvent.hintType == INTERRUPT_HINT_MUTE;
+        if (audioInterrupt.behaviorFlags_.muteWhenInterruptFlag) {
+            HandleMuteSessionBehavior(audioInterrupt, muteFlag);
+        }
+        if (audioInterrupt.strategy == InterruptStrategy::MUTE) {
+            SetLatestMuteState(streamId, muteFlag);
+        }
     }
 
     if (handler_ == nullptr) {
@@ -3161,14 +3255,10 @@ bool AudioInterruptService::ShouldCallbackToClient(uint32_t uid, int32_t streamI
         case INTERRUPT_HINT_RESUME:
             muteFlag = false;
             SetNonInterruptMute(streamId, muteFlag);
-            policyServer_->UpdateDefaultOutputDeviceWhenStarting(streamId);
             break;
         case INTERRUPT_HINT_PAUSE:
         case INTERRUPT_HINT_STOP: {
             SetNonInterruptMute(streamId, muteFlag);
-            stopFuture_ = std::async(std::launch::async, [this, streamId] {
-                policyServer_->UpdateDefaultOutputDeviceWhenStopping(streamId);
-            });
             break;
         }
         default:
@@ -3367,6 +3457,11 @@ int32_t AudioInterruptService::FindAudioZoneByStreamId(const uint32_t streamId)
         }
     }
     return ZONEID_DEFAULT;
+}
+
+bool AudioInterruptService::IsAudioStreamActive(const AudioFocuState &state)
+{
+    return state == ACTIVE || state == DUCK;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

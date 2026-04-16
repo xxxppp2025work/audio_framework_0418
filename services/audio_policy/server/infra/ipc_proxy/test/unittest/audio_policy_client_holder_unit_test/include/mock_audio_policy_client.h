@@ -40,7 +40,9 @@ public:
                 (const DeviceChangeAction& deviceChangeAction), (override));
     MOCK_METHOD(ErrCode, OnDeviceInfoUpdate,
                 (const DeviceChangeAction& deviceChangeAction), (override));
-    MOCK_METHOD(ErrCode, OnAppVolumeChanged,
+    MOCK_METHOD(ErrCode, OnSelfAppVolumeChanged,
+                (int32_t appUid, const VolumeEvent& volumeEvent), (override));
+    MOCK_METHOD(ErrCode, OnSystemAppVolumeChanged,
                 (int32_t appUid, const VolumeEvent& volumeEvent), (override));
     MOCK_METHOD(ErrCode, OnActiveVolumeTypeChanged,
                 (int32_t volumeType), (override));
@@ -61,7 +63,8 @@ public:
     MOCK_METHOD(ErrCode, OnRendererDeviceChange,
                 (uint32_t sessionId,
                  const AudioDeviceDescriptor& deviceInfo,
-                 const AudioStreamDeviceChangeReasonExt& reason), (override));
+                 const AudioStreamDeviceChangeReasonExt& reason,
+                 const AudioDeviceDescriptor& preDeviceInfo), (override));
     MOCK_METHOD(ErrCode, OnRecreateRendererStreamEvent,
                 (uint32_t sessionId,
                  int32_t streamFlag,

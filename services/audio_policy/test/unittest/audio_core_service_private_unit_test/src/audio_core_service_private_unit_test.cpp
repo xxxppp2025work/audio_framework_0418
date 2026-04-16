@@ -14,14 +14,17 @@
  */
 
 #include "audio_core_service_private_unit_test.h"
+#include "hisysevent.h"
+#include "audio_utils.h"
+#include "mock_audio_arm_device_behavior.h"
+#include "audio_device_factory.h"
 
 using namespace testing::ext;
+using namespace testing;
 
 namespace OHOS {
 namespace AudioStandard {
 
-static const int32_t BLUETOOTH_FETCH_RESULT_DEFAULT = 0;
-static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
 static const uint32_t TEST_STREAM_1_SESSION_ID = 100001;
 static const uint32_t TEST_STREAM_2_SESSION_ID = 100002;
@@ -43,7 +46,7 @@ static void MakeDeviceInfoMap(AudioPolicyConfigData &configData, std::shared_ptr
     std::shared_ptr<PolicyAdapterInfo> &policyAdapterInfo)
 {
     uint32_t routerFlag = AUDIO_OUTPUT_FLAG_LOWPOWER;
-    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    AudioCoreConfigManager &manager = AudioCoreConfigManager::GetInstance();
     EXPECT_EQ(manager.Init(true), true);
     configData.Reorganize();
 
@@ -75,6 +78,54 @@ static void MakeDeviceInfoMap(AudioPolicyConfigData &configData, std::shared_ptr
 
     std::list<std::shared_ptr<PipeStreamPropInfo>> streamProps = {propInfo, propInfo_2};
     AudioPolicyConfigData::GetInstance().UpdateDynamicStreamProps("remote", "offload_distributed_output", streamProps);
+}
+
+static void MakeUidCheckDeviceInfoMap(AudioPolicyConfigData &configData, AudioFlag routerFlag, bool needUidCheck)
+{
+    AudioCoreConfigManager &manager = AudioCoreConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+    configData.Reorganize();
+
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    ASSERT_NE(info, nullptr);
+    info->role_ = PIPE_ROLE_OUTPUT;
+    info->needUidCheck_ = needUidCheck;
+
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = std::make_shared<AdapterDeviceInfo>();
+    ASSERT_NE(deviceInfo, nullptr);
+    deviceInfo->supportPipeMap_.insert({routerFlag, info});
+
+    std::set<std::shared_ptr<AdapterDeviceInfo>> deviceInfoSet = {deviceInfo};
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap[deviceKey] = deviceInfoSet;
+}
+
+static void MakeUidCheckOffloadSupportDeviceInfoMap(AudioPolicyConfigData &configData, bool needUidCheck)
+{
+    AudioCoreConfigManager &manager = AudioCoreConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+    configData.Reorganize();
+
+    std::shared_ptr<PipeStreamPropInfo> propInfo = std::make_shared<PipeStreamPropInfo>();
+    ASSERT_NE(propInfo, nullptr);
+    propInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    propInfo->sampleRate_ = AudioSamplingRate::SAMPLE_RATE_48000;
+    propInfo->channelLayout_ = AudioChannelLayout::CH_LAYOUT_STEREO;
+
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    ASSERT_NE(info, nullptr);
+    info->role_ = PIPE_ROLE_OUTPUT;
+    info->supportFlags_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    info->needUidCheck_ = needUidCheck;
+    info->streamPropInfos_.push_back(propInfo);
+
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = std::make_shared<AdapterDeviceInfo>();
+    ASSERT_NE(deviceInfo, nullptr);
+    deviceInfo->supportPipeMap_.insert({AUDIO_OUTPUT_FLAG_LOWPOWER, info});
+
+    std::set<std::shared_ptr<AdapterDeviceInfo>> deviceInfoSet = {deviceInfo};
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap[deviceKey] = deviceInfoSet;
 }
 
 /**
@@ -226,114 +277,6 @@ HWTEST_F(AudioCoreServicePrivateTest, ScoInputDeviceFetchedForRecongnition_005, 
 }
 
 /**
- * @tc.name  : Test BluetoothScoFetch.
- * @tc.number: BluetoothScoFetch_001
- * @tc.desc  : Test AudioCoreService::BluetoothScoFetch()
- */
-HWTEST_F(AudioCoreServicePrivateTest, BluetoothScoFetch_001, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDeviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    audioDeviceDescriptor->networkId_ = LOCAL_NETWORK_ID;
-    audioDeviceDescriptor->isVrSupported_ = true;
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor);
-
-    AudioStreamChangeInfo streamChangeInfo;
-    streamChangeInfo.audioCapturerChangeInfo.capturerState = CapturerState::CAPTURER_RELEASED;
-    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    audioCoreService->streamCollector_.AddCapturerStream(streamChangeInfo);
-
-    audioCoreService->BluetoothScoFetch(streamDesc);
-    EXPECT_EQ(Util::IsScoSupportSource(streamDesc->capturerInfo_.sourceType), true);
-}
-
-/**
- * @tc.name  : Test BluetoothScoFetch.
- * @tc.number: BluetoothScoFetch_002
- * @tc.desc  : Test AudioCoreService::BluetoothScoFetch()
- */
-HWTEST_F(AudioCoreServicePrivateTest, BluetoothScoFetch_002, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDeviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    audioDeviceDescriptor->networkId_ = LOCAL_NETWORK_ID;
-    audioDeviceDescriptor->isVrSupported_ = true;
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor);
-
-    AudioStreamChangeInfo streamChangeInfo;
-    streamChangeInfo.audioCapturerChangeInfo.capturerState = CapturerState::CAPTURER_RUNNING;
-    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    audioCoreService->streamCollector_.AddCapturerStream(streamChangeInfo);
-
-    audioCoreService->BluetoothScoFetch(streamDesc);
-    EXPECT_EQ(Util::IsScoSupportSource(streamDesc->capturerInfo_.sourceType), true);
-}
-
-/**
- * @tc.name  : Test BluetoothScoFetch.
- * @tc.number: BluetoothScoFetch_003
- * @tc.desc  : Test AudioCoreService::BluetoothScoFetch()
- */
-HWTEST_F(AudioCoreServicePrivateTest, BluetoothScoFetch_003, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDeviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    audioDeviceDescriptor->networkId_ = LOCAL_NETWORK_ID;
-    audioDeviceDescriptor->isVrSupported_ = false;
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor);
-
-    AudioStreamChangeInfo streamChangeInfo;
-    streamChangeInfo.audioCapturerChangeInfo.capturerState = CapturerState::CAPTURER_RELEASED;
-    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    audioCoreService->streamCollector_.AddCapturerStream(streamChangeInfo);
-
-    audioCoreService->BluetoothScoFetch(streamDesc);
-    EXPECT_EQ(Util::IsScoSupportSource(streamDesc->capturerInfo_.sourceType), true);
-}
-
-/**
- * @tc.name  : Test BluetoothScoFetch.
- * @tc.number: BluetoothScoFetch_004
- * @tc.desc  : Test AudioCoreService::BluetoothScoFetch()
- */
-HWTEST_F(AudioCoreServicePrivateTest, BluetoothScoFetch_004, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDeviceDescriptor->macAddress_ = "00:11:22:33:44:55";
-    audioDeviceDescriptor->networkId_ = LOCAL_NETWORK_ID;
-    audioDeviceDescriptor->isVrSupported_ = false;
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor);
-
-    AudioStreamChangeInfo streamChangeInfo;
-    streamChangeInfo.audioCapturerChangeInfo.capturerState = CapturerState::CAPTURER_RUNNING;
-    streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    audioCoreService->streamCollector_.AddCapturerStream(streamChangeInfo);
-
-    audioCoreService->BluetoothScoFetch(streamDesc);
-    EXPECT_EQ(Util::IsScoSupportSource(streamDesc->capturerInfo_.sourceType), true);
-}
-
-/**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_009
  * @tc.desc  : Test AudioCoreService::CheckModemScene()
@@ -444,208 +387,6 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_014, TestSize.Leve
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_NEW;
 
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
-    EXPECT_NE(audioCoreService, nullptr);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_015
- * @tc.desc  : Test AudioCoreService::BluetoothDeviceFetchOutputHandle()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_015, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> desc = nullptr;
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-    std::string encryptMacAddr = "abc";
-
-    auto ret = audioCoreService->BluetoothDeviceFetchOutputHandle(desc, reason, encryptMacAddr);
-    EXPECT_EQ(ret, BLUETOOTH_FETCH_RESULT_ERROR);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_016
- * @tc.desc  : Test AudioCoreService::BluetoothDeviceFetchOutputHandle()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_016, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    deviceDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    desc->newDeviceDescs_.push_back(deviceDesc);
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-    std::string encryptMacAddr = "abc";
-
-    auto ret = audioCoreService->BluetoothDeviceFetchOutputHandle(desc, reason, encryptMacAddr);
-    EXPECT_EQ(ret, BLUETOOTH_FETCH_RESULT_ERROR);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_018
- * @tc.desc  : Test AudioCoreService::ActivateA2dpDeviceWhenDescEnabled()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_018, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-    desc->isEnable_ = true;
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-
-    auto ret = audioCoreService->ActivateA2dpDeviceWhenDescEnabled(desc, reason);
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_019
- * @tc.desc  : Test AudioCoreService::ActivateA2dpDeviceWhenDescEnabled()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_019, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-    desc->isEnable_ = false;
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-
-    auto ret = audioCoreService->ActivateA2dpDeviceWhenDescEnabled(desc, reason);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_020
- * @tc.desc  : Test AudioCoreService::ActivateA2dpDeviceWhenDescEnabled()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_020, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-    desc->isEnable_ = false;
-    AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    AudioStreamDeviceChangeReasonExt reason(extEnum);
-
-    auto ret = audioCoreService->ActivateA2dpDeviceWhenDescEnabled(desc, reason);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_022
- * @tc.desc  : Test AudioCoreService::LoadA2dpModule()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_022, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    DeviceType deviceType = DEVICE_TYPE_INVALID;
-    AudioStreamInfo audioStreamInfo;
-    std::string networkId = "abc";
-    std::string sinkName = "abc";
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    auto ret = audioCoreService->LoadA2dpModule(deviceType, audioStreamInfo, networkId, sinkName, sourceType);
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_023
- * @tc.desc  : Test AudioCoreService::ReloadA2dpAudioPort()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_023, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    AudioModuleInfo moduleInfo;
-    moduleInfo.role = "abc";
-    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
-    AudioStreamInfo audioStreamInfo;
-    std::string networkId = "abc";
-    std::string sinkName = "abc";
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    auto ret = audioCoreService->ReloadA2dpAudioPort(moduleInfo, deviceType, audioStreamInfo,
-        networkId, sinkName, sourceType);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_024
- * @tc.desc  : Test AudioCoreService::ReloadA2dpAudioPort()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_024, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    AudioModuleInfo moduleInfo;
-    moduleInfo.role = "sink";
-    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP_IN;
-    AudioStreamInfo audioStreamInfo;
-    std::string networkId = "abc";
-    std::string sinkName = "abc";
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    auto ret = audioCoreService->ReloadA2dpAudioPort(moduleInfo, deviceType, audioStreamInfo,
-        networkId, sinkName, sourceType);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_025
- * @tc.desc  : Test AudioCoreService::GetA2dpModuleInfo()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_025, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    AudioModuleInfo moduleInfo;
-    moduleInfo.role = "source";
-    AudioStreamInfo audioStreamInfo;
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    audioCoreService->GetA2dpModuleInfo(moduleInfo, audioStreamInfo, sourceType);
-    EXPECT_NE(audioCoreService, nullptr);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_026
- * @tc.desc  : Test AudioCoreService::GetA2dpModuleInfo()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_026, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-
-    AudioModuleInfo moduleInfo;
-    moduleInfo.role = "sink";
-    AudioStreamInfo audioStreamInfo;
-    SourceType sourceType = SOURCE_TYPE_MIC;
-
-    audioCoreService->GetA2dpModuleInfo(moduleInfo, audioStreamInfo, sourceType);
     EXPECT_NE(audioCoreService, nullptr);
 }
 
@@ -968,24 +709,6 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_040, TestSize.Leve
 
     audioCoreService->ProcessOutputPipeNew(pipeInfo, flag, reason);
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_043
- * @tc.desc  : Test AudioCoreService::BluetoothScoFetch
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_043, TestSize.Level1)
-{
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    streamDesc->newDeviceDescs_.push_back(audioDeviceDescriptor);
-
-    auto audioCoreService = AudioCoreService::GetCoreService();
-
-    audioCoreService->BluetoothScoFetch(streamDesc);
-
-    EXPECT_NE(audioCoreService, nullptr);
 }
 
 /**
@@ -1376,16 +1099,13 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_064, TestSize.Leve
 /**
  * @tc.name : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_065
- * @tc.desc : Test AudioCoreService::GetFastControlParam
+ * @tc.desc : Test AudioUtils::GetFastControlParam
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_065, TestSize.Level1)
 {
-    auto audioCoreService = AudioCoreService::GetCoreService();
-    audioCoreService->isFastControlled_ = true;
-
     SetSysPara("persist.multimedia.audioflag.fastcontrolled", 0);
 
-    bool result = audioCoreService->GetFastControlParam();
+    bool result = GetFastControlParam();
 
     EXPECT_EQ(result, false);
 }
@@ -1393,16 +1113,13 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_065, TestSize.Leve
 /**
  * @tc.name : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_066
- * @tc.desc : Test AudioCoreService::GetFastControlParam
+ * @tc.desc : Test AudioUtils::GetFastControlParam
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_066, TestSize.Level1)
 {
-    auto audioCoreService = AudioCoreService::GetCoreService();
-    audioCoreService->isFastControlled_ = true;
-
     SetSysPara("persist.multimedia.audioflag.fastcontrolled", 1);
 
-    bool result = audioCoreService->GetFastControlParam();
+    bool result = GetFastControlParam();
 
     EXPECT_EQ(result, true);
 }
@@ -1413,6 +1130,7 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_066, TestSize.Leve
  * @tc.desc : Test AudioCoreService::NeedRehandleA2DPDevice
  */
 HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_067, TestSize.Level1)
+
 {
     auto desc = std::make_shared<AudioDeviceDescriptor>();
 
@@ -1605,6 +1323,36 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_074, TestSize.Leve
 
     state = audioCoreService->HandleStreamStatusToCapturerState(STREAM_STATUS_RELEASED);
     EXPECT_EQ(state, CAPTURER_RELEASED);
+}
+
+/**
+ * @tc.name : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_075
+ * @tc.desc : Test AudioCoreService::HasLowLatencyCapability
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_075, TestSize.Level1)
+{
+    DeviceType deviceType = DEVICE_TYPE_LINE_DIGITAL;
+    auto audioCoreService = AudioCoreService::GetCoreService();
+
+    bool result = audioCoreService->HasLowLatencyCapability(deviceType, false);
+
+    EXPECT_EQ(result, true);
+}
+
+/**
+ * @tc.name : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_076
+ * @tc.desc : Test AudioCoreService::HasLowLatencyCapability
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_076, TestSize.Level1)
+{
+    DeviceType deviceType = DEVICE_TYPE_WIRED_MICIN;
+    auto audioCoreService = AudioCoreService::GetCoreService();
+
+    bool result = audioCoreService->HasLowLatencyCapability(deviceType, false);
+
+    EXPECT_EQ(result, true);
 }
 
 /**
@@ -1910,76 +1658,6 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_111, TestSize.Leve
 
 /**
  * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_112
- * @tc.desc  : Test AudioCoreService::SwitchActiveA2dpDevice()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_112, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(deviceDescriptor, nullptr);
-
-    A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
-    audioCoreService->audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"00:00:00:00:00:00", a2dpDeviceConfigInfo});
-    deviceDescriptor->macAddress_ = "00:00:00:00:00:00";
-    AudioIOHandle audioIOHandle;
-    audioCoreService->audioIOHandleMap_.IOHandles_.insert({BLUETOOTH_SPEAKER, audioIOHandle});
-
-    auto ret = audioCoreService->SwitchActiveA2dpDevice(deviceDescriptor);
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_113
- * @tc.desc  : Test AudioCoreService::SwitchActiveA2dpDevice()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_113, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(deviceDescriptor, nullptr);
-
-    A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
-    audioCoreService->audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"00:00:00:00:00:00", a2dpDeviceConfigInfo});
-    deviceDescriptor->macAddress_ = "00:00:00:00:00:00";
-    AudioIOHandle audioIOHandle;
-    audioCoreService->audioIOHandleMap_.IOHandles_.insert({"abc", audioIOHandle});
-
-    auto ret = audioCoreService->SwitchActiveA2dpDevice(deviceDescriptor);
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_114
- * @tc.desc  : Test AudioCoreService::SwitchActiveA2dpDevice()
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_114, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    ASSERT_NE(deviceDescriptor, nullptr);
-
-    A2dpDeviceConfigInfo a2dpDeviceConfigInfo;
-    audioCoreService->audioA2dpDevice_.connectedA2dpDeviceMap_.insert({"abc", a2dpDeviceConfigInfo});
-    deviceDescriptor->macAddress_ = "abc";
-    AudioIOHandle audioIOHandle;
-    audioCoreService->audioIOHandleMap_.IOHandles_.insert({BLUETOOTH_SPEAKER, audioIOHandle});
-
-    auto ret = audioCoreService->SwitchActiveA2dpDevice(deviceDescriptor);
-    EXPECT_NE(Bluetooth::AudioA2dpManager::GetActiveA2dpDevice(), "00:00:00:00:00:00");
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_115
  * @tc.desc  : Test AudioCoreService::MoveToNewInputDevice()
  */
@@ -2102,34 +1780,6 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_120, TestSize.Leve
 
     bool ret = audioCoreService->IsNewDevicePlaybackSupported(streamDesc);
     EXPECT_EQ(ret, true);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreServicePrivate_121
- * @tc.desc  : Test AudioCoreService::UpdateInputDeviceWhenStopping
- */
-HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_121, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    int32_t uid = getuid();
-    std::vector<uint32_t> sessionIDSet  = audioCoreService->streamCollector_.GetAllCapturerSessionIDForUID(uid);
-    std::shared_ptr<AudioDeviceDescriptor> device;
-
-    for (const auto &sessionID : sessionIDSet) {
-        audioCoreService->audioDeviceManager_.SetInputDevice(DEVICE_TYPE_MIC, sessionID, SOURCE_TYPE_MIC, 1);
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
-        EXPECT_EQ(device->deviceType_ == DEVICE_TYPE_MIC, true);
-    }
-
-    audioCoreService->UpdateInputDeviceWhenStopping(uid);
-
-    for (const auto &sessionID : sessionIDSet) {
-        device = audioCoreService->audioDeviceManager_.GetSelectedCaptureDevice(sessionID);
-        EXPECT_EQ(device->deviceType_ != DEVICE_TYPE_MIC, true);
-    }
 }
 
 /**
@@ -2425,8 +2075,9 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateModemRoute_001, TestSize.Level1)
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioCoreService->pipeManager_->modemCommunicationIdMap_.insert(std::make_pair(0, streamDesc));
     EXPECT_NE(audioCoreService->pipeManager_->modemCommunicationIdMap_[0], nullptr);
+    FetchDeviceInfo info = { STREAM_USAGE_VOICE_MODEM_COMMUNICATION, "" };
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> modemDescs =
-        audioCoreService->audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_VOICE_MODEM_COMMUNICATION, -1, "");
+        audioCoreService->audioRouterCenter_.FetchOutputDevices(info);
 
     audioCoreService->audioSceneManager_.audioScene_ = AUDIO_SCENE_PHONE_CALL;
     int32_t ret = audioCoreService->UpdateModemRoute(modemDescs);
@@ -2453,8 +2104,9 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateModemRoute_002, TestSize.Level1)
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioCoreService->pipeManager_->modemCommunicationIdMap_.insert(std::make_pair(0, streamDesc));
     EXPECT_NE(audioCoreService->pipeManager_->modemCommunicationIdMap_[0], nullptr);
+    FetchDeviceInfo info = { STREAM_USAGE_VOICE_MODEM_COMMUNICATION, "" };
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> modemDescs =
-        audioCoreService->audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_VOICE_MODEM_COMMUNICATION, -1, "");
+        audioCoreService->audioRouterCenter_.FetchOutputDevices(info);
     audioCoreService->audioSceneManager_.audioScene_ = AUDIO_SCENE_DEFAULT;
     int32_t ret = audioCoreService->UpdateModemRoute(modemDescs);
     EXPECT_EQ(ret, SUCCESS);
@@ -2544,10 +2196,164 @@ HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_003, TestSize.Leve
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     EXPECT_NE(streamDesc, nullptr);
     const int32_t AUDIO_EXT_UID = 1041;
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
     streamDesc->callerUid_ = AUDIO_EXT_UID;
     bool isSupportLowPower = audioCoreService->IsStreamSupportLowpower(streamDesc);
     AUDIO_INFO_LOG("AudioCoreServicePrivateTest IsStreamSupportLower_003 end");
     EXPECT_EQ(isSupportLowPower, false);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: PauseClient_002
+* @tc.desc  : Test PauseClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, PauseClient_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_PLAYBACK;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->PauseClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: PauseClient_003
+* @tc.desc  : Test PauseClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, PauseClient_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_RECORD;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->PauseClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: StandbyClient_001
+* @tc.desc  : Test StandbyClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, StandbyClient_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    auto ret = audioCoreService->StandbyClient(1000);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: StopClient_002
+* @tc.desc  : Test StopClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, StopClient_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_PLAYBACK;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->StopClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: StopClient_003
+* @tc.desc  : Test StopClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, StopClient_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_RECORD;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->StopClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: ReleaseClient_002
+* @tc.desc  : Test ReleaseClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, ReleaseClient_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_PLAYBACK;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->ReleaseClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: ReleaseClient_003
+* @tc.desc  : Test ReleaseClient
+*/
+HWTEST_F(AudioCoreServicePrivateTest, ReleaseClient_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 123;
+    desc->audioMode_ == AUDIO_MODE_RECORD;
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    uint32_t targetSessionId = 123;
+    auto ret = audioCoreService->ReleaseClient(targetSessionId);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -2564,11 +2370,236 @@ HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_004, TestSize.Leve
     EXPECT_NE(streamDesc, nullptr);
     const int32_t MEDIA_SERVICE_UID = 1013;
     const int32_t AUDIO_EXT_UID = 1041;
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
     streamDesc->callerUid_ = MEDIA_SERVICE_UID;
     streamDesc->appInfo_.appUid = AUDIO_EXT_UID;
     bool isSupportLowPower = audioCoreService->IsStreamSupportLowpower(streamDesc);
     AUDIO_INFO_LOG("AudioCoreServicePrivateTest IsStreamSupportLower_004 end");
     EXPECT_EQ(isSupportLowPower, false);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: OffloadAllowedForUid_001
+ * @tc.desc  : Test AudioCoreService::SetOffloadAllowedForUid and IsOffloadAllowedForUid
+ */
+HWTEST_F(AudioCoreServicePrivateTest, OffloadAllowedForUid_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    constexpr uint32_t TEST_UID = 1905;
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), false);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(TEST_UID, true), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), true);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(TEST_UID, false), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsOffloadAllowedForUid(TEST_UID), false);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: NeedUidCheckForOffloadPipe_001
+ * @tc.desc  : Test AudioCoreConfigManager::NeedUidCheckForOffloadPipe with combined lowpower flag
+ */
+HWTEST_F(AudioCoreServicePrivateTest, NeedUidCheckForOffloadPipe_001, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData,
+        static_cast<AudioFlag>(AUDIO_OUTPUT_FLAG_LOWPOWER | AUDIO_OUTPUT_FLAG_DIRECT), true);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    bool needUidCheck = AudioCoreConfigManager::GetInstance().NeedUidCheckForOffloadPipe(streamDesc);
+    EXPECT_EQ(needUidCheck, true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: IsOffloadPlaybackSupported_001
+ * @tc.desc  : Test AudioCoreConfigManager::IsOffloadPlaybackSupported returns false for uid-gated pipe
+ */
+HWTEST_F(AudioCoreServicePrivateTest, IsOffloadPlaybackSupported_001, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckOffloadSupportDeviceInfoMap(configData, true);
+
+    AudioStreamInfo streamInfo {};
+    streamInfo.format = AudioSampleFormat::INVALID_WIDTH;
+    streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
+    streamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> desc = {deviceDesc};
+
+    bool isSupported = AudioCoreConfigManager::GetInstance().IsOffloadPlaybackSupported(
+        streamInfo, desc, STREAM_USAGE_MUSIC);
+    EXPECT_EQ(isSupported, false);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_001
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns true when uid check is not needed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_001, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, false);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200100), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_002
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns false when uid is not allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_002, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200100), false);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_003
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns true when uid is allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_003, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(200101, true), SUCCESS);
+
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, 200101), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckOffloadPipeUidAllowed_004
+ * @tc.desc  : Test AudioCoreService::CheckOffloadPipeUidAllowed returns false for AUDIO_EXT_UID
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckOffloadPipeUidAllowed_004, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+
+    const int32_t AUDIO_EXT_UID = 1041;
+    EXPECT_EQ(audioCoreService->CheckOffloadPipeUidAllowed(streamDesc, AUDIO_EXT_UID), false);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: IsStreamSupportLowpower_005
+ * @tc.desc  : Test AudioCoreService::IsStreamSupportLowpower returns false when uid is not allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_005, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->callerUid_ = 200100;
+
+    EXPECT_EQ(audioCoreService->IsStreamSupportLowpower(streamDesc), false);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: IsStreamSupportLowpower_006
+ * @tc.desc  : Test AudioCoreService::IsStreamSupportLowpower returns true when uid is allowed
+ */
+HWTEST_F(AudioCoreServicePrivateTest, IsStreamSupportLowpower_006, TestSize.Level1)
+{
+    AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
+    MakeUidCheckDeviceInfoMap(configData, AUDIO_OUTPUT_FLAG_LOWPOWER, true);
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    ASSERT_NE(deviceDesc, nullptr);
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    streamDesc->rendererInfo_.isOffloadAllowed = true;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    streamDesc->streamInfo_.channels = STEREO;
+    streamDesc->callerUid_ = 200101;
+
+    EXPECT_EQ(audioCoreService->SetOffloadAllowedForUid(streamDesc->callerUid_, true), SUCCESS);
+    EXPECT_EQ(audioCoreService->IsStreamSupportLowpower(streamDesc), true);
+
+    auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap.erase(deviceKey);
 }
 
 /**
@@ -2762,6 +2793,48 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_126, TestSize.Leve
 
 /**
  * @tc.name  : Test AudioCoreService.
+ * @tc.number: AudioCoreServicePrivate_127
+ * @tc.desc  : Test AudioCoreService::OpenNewAudioPortAndRoute()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_127, TestSize.Level1)
+{
+    uint32_t sessionIDTest = 100;
+ 
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    AudioStreamInfo audioStreamInfo = {};
+    audioStreamInfo.samplingRate =  AudioSamplingRate::SAMPLE_RATE_48000;
+    audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    audioStreamInfo.channels = AudioChannel::STEREO;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    ASSERT_NE(pipeInfo, nullptr);
+    auto audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(audioStreamDescriptor, nullptr);
+    audioStreamDescriptor->streamInfo_ = audioStreamInfo;
+    pipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
+    pipeInfo->moduleInfo_.name = BLUETOOTH_MIC;
+ 
+    auto audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(audioStreamDescriptor, nullptr);
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    pipeInfo->streamDescriptors_[0]->newDeviceDescs_.push_back(audioDeviceDescriptor);
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+ 
+    AudioDeviceDescriptor curDesc(DeviceType::DEVICE_TYPE_MIC, DeviceRole::INPUT_DEVICE);
+    audioCoreService->audioActiveDevice_.SetCurrentInputDevice(curDesc);
+    uint32_t paIndex = 0;
+    auto ret = audioCoreService->OpenNewAudioPortAndRoute(pipeInfo, paIndex);
+    EXPECT_NE(ret, sessionIDTest);
+ 
+    AudioDeviceDescriptor curDesc1(DeviceType::DEVICE_TYPE_ACCESSORY, DeviceRole::INPUT_DEVICE);
+    audioCoreService->audioActiveDevice_.SetCurrentInputDevice(curDesc1);
+    ret = audioCoreService->OpenNewAudioPortAndRoute(pipeInfo, paIndex);
+    EXPECT_NE(ret, sessionIDTest);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
  * @tc.number: IsRingerOrAlarmerDualDevicesRange_001.
  * @tc.desc  : Test IsRingerOrAlarmerDualDevicesRange.
  */
@@ -2771,124 +2844,6 @@ HWTEST_F(AudioCoreServicePrivateTest, IsRingerOrAlarmerDualDevicesRange_001, Tes
     ASSERT_NE(audioCoreService, nullptr);
     bool ret = audioCoreService->IsRingerOrAlarmerDualDevicesRange(DEVICE_TYPE_HEARING_AID);
     EXPECT_EQ(ret, true);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: SwitchActiveHearingAidDevice_001.
- * @tc.desc  : Test SwitchActiveHearingAidDevice.
- */
-HWTEST_F(AudioCoreServicePrivateTest, SwitchActiveHearingAidDevice_001, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    EXPECT_NE(deviceDescriptor, nullptr);
-
-    deviceDescriptor->deviceType_ = DEVICE_TYPE_HEARING_AID;
-    deviceDescriptor->macAddress_ = "12:45:56:65:21:43";
-    DeviceStreamInfo audioStreamInfo = {AudioSamplingRate::SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM,
-        AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO};
-    deviceDescriptor->audioStreamInfo_ = {audioStreamInfo};
-
-    A2dpDeviceConfigInfo configInfo;
-    std::string device = deviceDescriptor->macAddress_;
-    int32_t ret = audioCoreService->SwitchActiveHearingAidDevice(deviceDescriptor);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
-
-    audioCoreService->audioA2dpDevice_.AddHearingAidDevice(device, configInfo);
-    std::string moduleName = HEARING_AID_SPEAKER;
-    AudioIOHandle moduleId = 0;
-    audioCoreService->audioIOHandleMap_.AddIOHandleInfo(moduleName, moduleId);
-    ret = audioCoreService->SwitchActiveHearingAidDevice(deviceDescriptor);
-    EXPECT_EQ(ret, SUCCESS);
-    audioCoreService->audioIOHandleMap_.DelIOHandleInfo(moduleName);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: ResetNearlinkDeviceState_001.
- * @tc.desc  : Test ResetNearlinkDeviceState.
- */
-HWTEST_F(AudioCoreServicePrivateTest, ResetNearlinkDeviceState_001, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDesc1 = std::make_shared<AudioDeviceDescriptor>();
-    EXPECT_NE(deviceDesc1, nullptr);
-    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
-    EXPECT_NE(deviceDesc2, nullptr);
-
-    auto mac1 = "12:45:56:65:21:43";
-    auto mac2 = "12:45:56:65:21:44";
-    deviceDesc1->deviceType_ = DEVICE_TYPE_NEARLINK;
-    deviceDesc2->deviceType_ = DEVICE_TYPE_NEARLINK;
-    deviceDesc1->macAddress_ = mac1;
-    deviceDesc2->macAddress_ = mac2;
-    deviceDesc1->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    deviceDesc2->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-
-    audioCoreService->audioActiveDevice_.SetCurrentOutputDevice(*deviceDesc1);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 100;
-    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
-    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
-    streamDesc->newDeviceDescs_.push_back(deviceDesc1);
-
-    audioCoreService->sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc);
-    auto beforeState = audioCoreService->sleAudioDeviceManager_.GetNearlinkStreamTypeMapByDevice(mac1);
-    EXPECT_EQ(beforeState[0x00000002].size(), 1); // 0x00000002: SLE_AUDIO_STREAM_MUSIC
-
-    audioCoreService->ResetNearlinkDeviceState(deviceDesc2);
-
-    auto afterState = audioCoreService->sleAudioDeviceManager_.GetNearlinkStreamTypeMapByDevice(mac1);
-    EXPECT_TRUE(afterState[0x00000002].empty()); // 0x00000002: SLE_AUDIO_STREAM_MUSIC
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: ResetNearlinkDeviceState_002.
- * @tc.desc  : Test ResetNearlinkDeviceState.
- */
-HWTEST_F(AudioCoreServicePrivateTest, ResetNearlinkDeviceState_002, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    auto deviceDesc1 = std::make_shared<AudioDeviceDescriptor>();
-    EXPECT_NE(deviceDesc1, nullptr);
-    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
-    EXPECT_NE(deviceDesc2, nullptr);
-
-    auto mac1 = "12:45:56:65:21:43";
-    auto mac2 = "12:45:56:65:21:44";
-    deviceDesc1->deviceType_ = DEVICE_TYPE_NEARLINK_IN;
-    deviceDesc2->deviceType_ = DEVICE_TYPE_NEARLINK_IN;
-    deviceDesc1->macAddress_ = mac1;
-    deviceDesc2->macAddress_ = mac2;
-    deviceDesc1->deviceRole_ = DeviceRole::INPUT_DEVICE;
-    deviceDesc2->deviceRole_ = DeviceRole::INPUT_DEVICE;
-
-    audioCoreService->audioActiveDevice_.SetCurrentInputDevice(*deviceDesc1);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 100;
-    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
-    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
-    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
-    streamDesc->newDeviceDescs_.push_back(deviceDesc1);
-
-    audioCoreService->sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc);
-    auto beforeState = audioCoreService->sleAudioDeviceManager_.GetNearlinkStreamTypeMapByDevice(mac1);
-    EXPECT_EQ(beforeState[0x00000020].size(), 1); // 0x00000020: SLE_AUDIO_STREAM_VOIP
-    audioCoreService->ResetNearlinkDeviceState(deviceDesc2);
-
-    auto afterState = audioCoreService->sleAudioDeviceManager_.GetNearlinkStreamTypeMapByDevice(mac1);
-    EXPECT_TRUE(afterState[0x00000020].empty()); // 0x00000020: SLE_AUDIO_STREAM_VOIP
 }
 
 /**
@@ -2976,6 +2931,14 @@ HWTEST_F(AudioCoreServicePrivateTest, ActivateInputDevice_001, TestSize.Level4)
         DeviceRole::INPUT_DEVICE);
     EXPECT_NE(deviceDesc, nullptr);
     streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
 
     auto result = audioCoreService->ActivateInputDevice(streamDesc);
     ASSERT_EQ(result, SUCCESS);
@@ -3637,12 +3600,25 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndUpdateHearingAidCall_001, TestSize
  */
 HWTEST_F(AudioCoreServicePrivateTest, ActivateOutputDevice_001, TestSize.Level1)
 {
+    auto audioCoreService = std::make_shared<AudioCoreService>();
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    newDeviceDesc->deviceType_ = DEVICE_TYPE_HEARING_AID;
+    newDeviceDesc->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    newDeviceDesc->deviceId_ = 1;
+    newDeviceDesc->deviceName_ = "usb_arm_headset";
+
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->newDeviceDescs_.push_back(newDeviceDesc);
-    auto audioCoreService = std::make_shared<AudioCoreService>();
+
+    auto mockDeviceBehavior = std::make_shared<MockAudioArmDeviceBehavior>();
+    ASSERT_NE(mockDeviceBehavior, nullptr);
+
+    EXPECT_CALL(*mockDeviceBehavior, ActivateDevice(_, _)).WillOnce(Return(SUCCESS));
+
+    auto& audioDeviceFactory = AudioDeviceFactory::GetInstance();
+    audioDeviceFactory.deviceBehaviorCache_[DEVICE_TYPE_USB_ARM_HEADSET] = mockDeviceBehavior;
+
     int32_t ret = audioCoreService->ActivateOutputDevice(streamDesc);
+    ASSERT_NE(audioCoreService, nullptr);
     ASSERT_EQ(ret, SUCCESS);
 }
 
@@ -3897,8 +3873,7 @@ HWTEST_F(AudioCoreServicePrivateTest, FetchRendererPipeAndExecute_001, TestSize.
     pipeInfo->name_ = "offload_distributed_output";
     pipeInfo->moduleInfo_.format = AudioDefinitionPolicyUtils::enumToFormatStr[AudioSampleFormat::SAMPLE_S16LE];
     pipeInfo->moduleInfo_.rate = std::to_string(AudioSamplingRate::SAMPLE_RATE_48000);
-    pipeInfo->moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
-        AudioChannelLayout::CH_LAYOUT_STEREO));
+    pipeInfo->moduleInfo_.channels = std::to_string(ConvertLayoutToAudioChannel(AudioChannelLayout::CH_LAYOUT_STEREO));
     pipeInfo->moduleInfo_.channelLayout = std::to_string(AudioChannelLayout::CH_LAYOUT_STEREO);
     pipeInfo->moduleInfo_.networkId = "test_networkId";
     pipeInfoList.push_back(pipeInfo);
@@ -4572,6 +4547,120 @@ HWTEST_F(AudioCoreServicePrivateTest, DecidedAudioFlagForStreams_003, TestSize.L
     EXPECT_EQ(streamDesc1->GetAudioFlag(), AUDIO_OUTPUT_FLAG_NORMAL);
     EXPECT_EQ(streamDesc2->GetAudioFlag(), AUDIO_OUTPUT_FLAG_NORMAL);
     EXPECT_FALSE(streamDesc1->GetFastStreamForcedNormalFlag());
+}
+
+/**
+ * @tc.name  : AudioCoreServicePrivateTest_WriteScoStateFaultEvent_001
+ * @tc.number: WriteScoStateFaultEvent_001
+ * @tc.desc  : Test AudioCoreService::WriteScoStateFaultEvent()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, WriteScoStateFaultEvent_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    deviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    audioStreamDescriptor->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    audioCoreService->WriteScoStateFaultEvent(deviceDescriptor);
+    int ret = HiSysEventWrite(
+        HiviewDFX::HiSysEvent::Domain::AUDIO, "STREAM_STATE_SCO",
+        HiviewDFX::HiSysEvent::EventType::STATISTIC,
+        "DEVICE_TYPE", static_cast<int32_t>(deviceDescriptor->deviceType_),
+        "STREAM_USAGE", static_cast<int32_t>(audioStreamDescriptor->rendererInfo_.streamUsage)
+    );
+    EXPECT_EQ(ret, 0);
+}
+
+/**
+ * @tc.name  : SetCapturerMuteHint_001
+ * @tc.number: SetCapturerMuteHint_001
+ * @tc.desc  : Test AudioCoreService::SetCapturerMuteHint returns invalid param when session does not exist.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, SetCapturerMuteHint_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.clear();
+    audioCoreService->audioEffectService_.appConfiguredCapturerMuteHint_.clear();
+    audioCoreService->audioEffectService_.appConfiguredSessionMuteHint_.clear();
+
+    int32_t ret = audioCoreService->SetCapturerMuteHint(7001, true);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : SetCapturerMuteHint_002
+ * @tc.number: SetCapturerMuteHint_002
+ * @tc.desc  : Test AudioCoreService::SetCapturerMuteHint returns illegal state when capturer is not running.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, SetCapturerMuteHint_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.clear();
+    audioCoreService->audioEffectService_.appConfiguredCapturerMuteHint_.clear();
+    audioCoreService->audioEffectService_.appConfiguredSessionMuteHint_.clear();
+
+    auto capturerInfo = std::make_shared<AudioCapturerChangeInfo>();
+    ASSERT_NE(capturerInfo, nullptr);
+    capturerInfo->sessionId = 7002;
+    capturerInfo->capturerState = CAPTURER_STOPPED;
+    capturerInfo->capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo);
+
+    int32_t ret = audioCoreService->SetCapturerMuteHint(7002, true);
+    EXPECT_EQ(ret, ERROR_ILLEGAL_STATE);
+}
+
+/**
+ * @tc.name  : SetCapturerMuteHint_003
+ * @tc.number: SetCapturerMuteHint_003
+ * @tc.desc  : Test AudioCoreService::SetCapturerMuteHint succeeds for running session and updates effect state.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, SetCapturerMuteHint_003, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.clear();
+    audioCoreService->audioEffectService_.appConfiguredCapturerMuteHint_.clear();
+    audioCoreService->audioEffectService_.appConfiguredSessionMuteHint_.clear();
+
+    auto capturerInfo = std::make_shared<AudioCapturerChangeInfo>();
+    ASSERT_NE(capturerInfo, nullptr);
+    capturerInfo->sessionId = 7003;
+    capturerInfo->capturerState = CAPTURER_RUNNING;
+    capturerInfo->capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.push_back(capturerInfo);
+
+    int32_t ret = audioCoreService->SetCapturerMuteHint(7003, true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7003));
+}
+
+/**
+ * @tc.name  : ReEvaluateVoipBypassByAppMuteHint_001
+ * @tc.number: ReEvaluateVoipBypassByAppMuteHint_001
+ * @tc.desc  : Test AudioCoreService::ReEvaluateVoipBypassByAppMuteHint prunes stale mute hint state.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, ReEvaluateVoipBypassByAppMuteHint_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    audioCoreService->streamCollector_.audioCapturerChangeInfos_.clear();
+    audioCoreService->audioEffectService_.appConfiguredCapturerMuteHint_.clear();
+    audioCoreService->audioEffectService_.appConfiguredSessionMuteHint_.clear();
+
+    audioCoreService->audioEffectService_.SetAppConfiguredCapturerMuteHint(7010, true);
+    EXPECT_TRUE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7010));
+
+    audioCoreService->ReEvaluateVoipBypassByAppMuteHint();
+    EXPECT_FALSE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7010));
 }
 } // namespace AudioStandard
 } // namespace OHOS

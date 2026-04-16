@@ -25,6 +25,7 @@
 #include "audio_policy_log.h"
 #include "audio_inner_call.h"
 #include "media_monitor_manager.h"
+#include "audio_router_select_strategy.h"
 
 #include "audio_policy_utils.h"
 #include "audio_server_proxy.h"
@@ -41,6 +42,8 @@
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+
+constexpr int32_t ANCO_SERVICE_BROKER_UID = 5557;
 
 void AudioSceneManager::SetAudioScenePre(AudioScene audioScene, const int32_t uid, const int32_t pid)
 {
@@ -62,13 +65,13 @@ void AudioSceneManager::SetAudioScenePre(AudioScene audioScene, const int32_t ui
             AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_CAPTURE,
                 std::make_shared<AudioDeviceDescriptor>());
             std::vector<shared_ptr<AudioDeviceDescriptor>> unexcludedDevices =
-                AudioStateManager::GetAudioStateManager().GetExcludedDevices(CALL_OUTPUT_DEVICES);
-            AudioPolicyUtils::GetInstance().UnexcludeOutputDevices(CALL_OUTPUT_DEVICES, unexcludedDevices);
+                AudioRouterSelectStrategy::GetInstance().GetExcludedDevices(CALL_OUTPUT_DEVICES);
+            AudioRouterSelectStrategy::GetInstance().UnexcludeDevices(unexcludedDevices, CALL_OUTPUT_DEVICES);
         }
 #ifdef BLUETOOTH_ENABLE
         Bluetooth::AudioHfpManager::UpdateAudioScene(newScene);
         Bluetooth::AudioHfpManager::DisconnectSco();
-        AudioPolicyUtils::GetInstance().SetScoExcluded(false);
+        AudioRouterSelectStrategy::GetInstance().SetScoExcluded(false);
 #endif
     }
     if (newScene == AUDIO_SCENE_DEFAULT) {
@@ -165,6 +168,28 @@ void AudioSceneManager::SetPhoneCallOrChatSceneTriggerUid(int32_t uid)
         return;
     }
     phoneCallOrChatSceneTriggerUid_ = uid;
+}
+
+int32_t AudioSceneManager::GetAudioSceneOwnerUid()
+{
+    std::lock_guard<std::mutex> lock(sceneMutex_);
+    return callOwnerUid_;
+}
+
+void AudioSceneManager::SetAudioSceneOwnerUid(const int32_t uid)
+{
+    std::lock_guard<std::mutex> lock(sceneMutex_);
+    AUDIO_INFO_LOG("callOwnerUid_: %{public}d, uid: %{public}d", callOwnerUid_, uid);
+    callOwnerUid_ = uid;
+    if (uid == AUDIO_ID) {
+        callOwnerUid_ = ANCO_SERVICE_BROKER_UID;
+    }
+}
+
+bool AudioSceneManager::IsInAudioCallScene()
+{
+    std::lock_guard<std::mutex> lock(sceneMutex_);
+    return callOwnerUid_ != 0;
 }
 }
 }

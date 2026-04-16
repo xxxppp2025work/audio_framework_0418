@@ -59,6 +59,8 @@ public:
     static int32_t GetAudioDeviceDescriptorVector(
         std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> &deviceDescriptorsVector,
         bool &argTransFlag, array_view<AudioDeviceDescriptor> in);
+    static int32_t GetAudioDeviceTypeVector(std::vector<OHOS::AudioStandard::DeviceType> &deviceTypeVector,
+        array_view<DeviceType> in);
     static int32_t GetAudioCapturerInfo(OHOS::AudioStandard::AudioCapturerInfo &capturerInfo,
         AudioCapturerInfo const &in);
     static int32_t GetAudioCapturerFilter(OHOS::sptr<OHOS::AudioStandard::AudioCapturerFilter> &audioCapturerFilter,
@@ -130,6 +132,10 @@ public:
     static AudioDeviceDescriptor MakeEmptyDeviceDescriptor();
     static CurrentInputDeviceChangedEvent SetValueCurrentInputDeviceChangedEvent(
         const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &event);
+    static taihe::array<ActiveStreamVolumeInfo> ToTaiheActiveStreamsVolumeInfo(
+        const std::vector<OHOS::AudioStandard::ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
+    static ActiveStreamVolumeInfo ToTaiheActiveStreamVolumeInfo(
+        const OHOS::AudioStandard::ActiveStreamVolumeInfo &src);
 
     template<typename E>
     static std::shared_ptr<uintptr_t> TypeCallback(callback_view<void(E)> callback)

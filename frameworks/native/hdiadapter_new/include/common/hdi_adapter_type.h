@@ -36,6 +36,7 @@ typedef struct IAudioSinkAttr : public Parcelable {
     float volume = 0.0f;
     std::string filePath;
     std::string deviceNetworkId;
+    int32_t deviceRole = 0;
     int32_t deviceType = 0;
     uint64_t channelLayout = 0;
     int32_t audioStreamFlag = 0;
@@ -114,6 +115,10 @@ typedef struct IAudioSourceAttr : public Parcelable {
     uint32_t sampleRateEc = 0;
     uint32_t channelEc = 0;
     std::string hdiSourceType = "AUDIO_INPUT_DEFAULT_TYPE";
+    AudioSampleFormat formatMicIn = AudioSampleFormat::INVALID_WIDTH;
+    uint32_t sampleRateMicIn = 0;
+    uint32_t channelMicIn = 0;
+    uint32_t routeFlag = 0;
     bool isPrimarySinkExist_ = true;
 
     // struct should use Marshalling Serialization
@@ -138,7 +143,11 @@ typedef struct IAudioSourceAttr : public Parcelable {
             parcel.WriteUint8(static_cast<uint8_t>(formatEc)) &&
             parcel.WriteUint32(sampleRateEc) &&
             parcel.WriteUint32(channelEc) &&
-            parcel.WriteString(hdiSourceType);
+            parcel.WriteString(hdiSourceType) &&
+            parcel.WriteUint8(static_cast<uint8_t>(formatMicIn)) &&
+            parcel.WriteUint32(sampleRateMicIn) &&
+            parcel.WriteUint32(channelMicIn) &&
+            parcel.WriteUint32(routeFlag);
     }
 
     static IAudioSourceAttr *Unmarshalling(Parcel &parcel)
@@ -168,6 +177,10 @@ typedef struct IAudioSourceAttr : public Parcelable {
         attr->sampleRateEc = parcel.ReadUint32();
         attr->channelEc = parcel.ReadUint32();
         attr->hdiSourceType = parcel.ReadString();
+        attr->formatMicIn = static_cast<AudioSampleFormat>(parcel.ReadUint8());
+        attr->sampleRateMicIn = parcel.ReadUint32();
+        attr->channelMicIn = parcel.ReadUint32();
+        attr->routeFlag = parcel.ReadUint32();
         return attr;
     }
 } IAudioSourceAttr;

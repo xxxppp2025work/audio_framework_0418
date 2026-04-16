@@ -22,7 +22,6 @@
 namespace OHOS {
 namespace AudioStandard {
 constexpr int32_t API_VERSION_18 = 18;
-constexpr int32_t API_VERSION_20 = 20;
 
 const std::map<DeviceType, std::string> deviceTypeStringMap = {
     {DEVICE_TYPE_INVALID, "INVALID"},
@@ -52,6 +51,7 @@ const std::map<DeviceType, std::string> deviceTypeStringMap = {
     {DEVICE_TYPE_FILE_SOURCE, "FILE_SOURCE"},
     {DEVICE_TYPE_EXTERN_CABLE, "EXTERN_CABLE"},
     {DEVICE_TYPE_SYSTEM_PRIVATE, "SYSTEM_PRIVATE"},
+    {DEVICE_TYPE_WIRED_MICIN, "WIRED_MICIN"},
     {DEVICE_TYPE_DEFAULT, "DEFAULT"},
     {DEVICE_TYPE_USB_ARM_HEADSET, "USB_ARM_HEADSET"}
 };
@@ -464,17 +464,17 @@ bool AudioDeviceDescriptor::MarshallingInner(Parcel &parcel) const
     if (clientInfo_ && !IsAudioDeviceDescriptor()) {
         return MarshallingToDeviceInfo(parcel, clientInfo_.value().hasBTPermission_,
             clientInfo_.value().hasSystemPermission_, clientInfo_.value().apiVersion_,
-            clientInfo_.value().isSupportedNearlink_);
+            clientInfo_.value().isSupportedDevice_);
     }
 
     int32_t apiVersion = 0;
-    bool isSupportedNearlink = true;
+    bool isSupportedDevice = true;
     if (clientInfo_) {
         apiVersion = clientInfo_.value().apiVersion_;
-        isSupportedNearlink = clientInfo_.value().isSupportedNearlink_;
+        isSupportedDevice = clientInfo_.value().isSupportedDevice_;
     }
     int32_t devType = IsAudioDeviceDescriptor() ?
-        MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink) : deviceType_;
+        MapInternalToExternalDeviceType(apiVersion, isSupportedDevice) : deviceType_;
 
     std::list<AudioStreamInfo> capabilities = capabilities_.empty() ?
         std::list<AudioStreamInfo>{DEFAULT_AUDIO_STREAM_INFO} : capabilities_;
@@ -533,9 +533,9 @@ void AudioDeviceDescriptor::FixApiCompatibility(int apiVersion, DeviceRole devic
 }
 
 bool AudioDeviceDescriptor::MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPermission, bool hasSystemPermission,
-    int32_t apiVersion, bool isSupportedNearlink) const
+    int32_t apiVersion, bool isSupportedDevice) const
 {
-    DeviceType devType = MapInternalToExternalDeviceType(apiVersion, isSupportedNearlink);
+    DeviceType devType = MapInternalToExternalDeviceType(apiVersion, isSupportedDevice);
     int32_t devId = deviceId_;
     std::list<DeviceStreamInfo> streamInfo = audioStreamInfo_;
 
@@ -771,8 +771,11 @@ std::string AudioDeviceDescriptor::GetKey()
     return networkId_ + "_" + std::to_string(deviceType_);
 }
 
-DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedNearlink) const
+DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedDevice) const
 {
+    if (connectState_ == SIMULATED_CONNECTED) {
+        return DEVICE_TYPE_INVALID;
+    }
     switch (deviceType_) {
         case DEVICE_TYPE_USB_HEADSET:
         case DEVICE_TYPE_USB_ARM_HEADSET:
@@ -786,11 +789,23 @@ DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVer
 #endif
             }
             return DEVICE_TYPE_USB_HEADSET;
+        case DEVICE_TYPE_WIRED_HEADSET:
+        case DEVICE_TYPE_WIRED_MICIN:
+            return DEVICE_TYPE_WIRED_HEADSET;
+        case DEVICE_TYPE_WIRED_HEADPHONES:
+            return DEVICE_TYPE_WIRED_HEADPHONES;
+        case DEVICE_TYPE_LINE_DIGITAL:
+            return DEVICE_TYPE_LINE_DIGITAL;
         case DEVICE_TYPE_BLUETOOTH_A2DP_IN:
             return DEVICE_TYPE_BLUETOOTH_A2DP;
+        case DEVICE_TYPE_HEARING_AID:
+            if (!isSupportedDevice) {
+                return DEVICE_TYPE_BLUETOOTH_SCO;
+            }
+            return DEVICE_TYPE_HEARING_AID;
         case DEVICE_TYPE_NEARLINK:
         case DEVICE_TYPE_NEARLINK_IN:
-            if (apiVersion < API_VERSION_20 || !isSupportedNearlink) {
+            if (!isSupportedDevice) {
                 return DEVICE_TYPE_BLUETOOTH_SCO;
             }
             return DEVICE_TYPE_NEARLINK;
@@ -808,8 +823,8 @@ DeviceStreamInfo AudioDeviceDescriptor::GetDeviceStreamInfo(void) const
 
 void AudioDeviceDescriptor::BuildCapabilitiesFromDeviceStreamInfo()
 {
-    capabilities_.clear();
     if (deviceType_ == DEVICE_TYPE_SPEAKER && networkId_ != LOCAL_NETWORK_ID) {
+        capabilities_.clear();
         for (const auto &deviceStreamInfo : audioStreamInfo_) {
             AudioStreamInfo cap;
             AudioChannelLayout channelLayout = !deviceStreamInfo.channelLayout.empty() ?
@@ -828,14 +843,12 @@ void AudioDeviceDescriptor::BuildCapabilitiesFromDeviceStreamInfo()
             capabilities_.push_back(cap);
         }
     } else if (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        capabilities_.clear();
         AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM,
-            AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
-        capabilities_.push_back(cap);
-    } else {
-        AudioStreamInfo cap(AudioSamplingRate::SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM,
             AudioSampleFormat::SAMPLE_S16LE, AudioChannel::STEREO, AudioChannelLayout::CH_LAYOUT_STEREO);
         capabilities_.push_back(cap);
     }
 }
+
 } // AudioStandard
 } // namespace OHOS

@@ -47,6 +47,16 @@ int32_t AudioPolicyManager::SelectOutputDevice(sptr<AudioRendererFilter> audioRe
     return gsp->SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors, audioDeviceSelectMode);
 }
 
+bool AudioPolicyManager::IsEnhancedRoutingSupported()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+
+    bool supported = false;
+    gsp->IsEnhancedRoutingSupported(supported);
+    return supported;
+}
+
 int32_t AudioPolicyManager::SelectPrivateDevice(DeviceType devType, const std::string &macAddress)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -86,6 +96,17 @@ std::string AudioPolicyManager::GetSelectedDeviceInfo(int32_t uid, int32_t pid, 
     std::string out{};
     gsp->GetSelectedDeviceInfo(uid, pid, streamType, out);
     return out;
+}
+
+int32_t AudioPolicyManager::SetMediaOutputDevice(DeviceType deviceType)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    CHECK_AND_RETURN_RET_LOG(deviceType == DEVICE_TYPE_SPEAKER || deviceType == DEVICE_TYPE_DEFAULT,
+        ERROR, "invaild deviceType.");
+    int32_t result = CheckAudioPolicyClientRegisted();
+    CHECK_AND_RETURN_RET(result == SUCCESS, result);
+    return gsp->SetMediaOutputDevice(deviceType);
 }
 
 int32_t AudioPolicyManager::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
@@ -198,6 +219,19 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyManager::GetPrefe
     }
     gsp->GetPreferredInputDeviceDescriptors(captureInfo, deviceInfo);
     return deviceInfo;
+}
+
+int32_t AudioPolicyManager::SetDeclaredDeviceTypes(const std::vector<DeviceType> &deviceTypes)
+{
+    std::set<int32_t> intDeviceTypeSet;
+    for (const auto &deviceType : deviceTypes) {
+        CHECK_AND_RETURN_RET_LOG(deviceType > DEVICE_TYPE_NONE && deviceType < DEVICE_TYPE_MAX, -1,
+            "device type is invalid");
+        intDeviceTypeSet.insert(static_cast<int32_t>(deviceType));
+    }
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    return gsp->SetDeclaredDeviceTypes(intDeviceTypeSet);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyManager::GetOutputDevice(

@@ -62,6 +62,26 @@ void AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest(FuzzedDat
     audioCollaborativeService.IsCollaborativePlaybackSupported();
 }
 
+void AudioCollaborativeServiceIsCollaborativePlaybackSupportedForDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    if (selectedAudioDevice == nullptr) {
+        AUDIO_ERR_LOG("selectedAudioDevice is nullptr");
+        return;
+    }
+    selectedAudioDevice->macAddress_ = g_fuzzUtils.GetData<std::string>();
+    audioCollaborativeService.isCollaborativePlaybackSupported_ = g_fuzzUtils.GetData<bool>();
+    audioCollaborativeService.IsCollaborativePlaybackSupportedForDevice(selectedAudioDevice);
+}
+
+void AudioCollaborativeServiceUpdateCollaborativeProductIdFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
+    std::string prodcutId = g_fuzzUtils.GetData<std::string>();
+    audioCollaborativeService.UpdateCollaborativeProductId(prodcutId);
+}
+
 void AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCollaborativeService &audioCollaborativeService = AudioCollaborativeService::GetAudioCollaborativeService();
@@ -116,6 +136,8 @@ void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
     AudioCollaborativeServiceIsCollaborativePlaybackSupportedFuzzTest,
+    AudioCollaborativeServiceIsCollaborativePlaybackSupportedForDeviceFuzzTest,
+    AudioCollaborativeServiceUpdateCollaborativeProductIdFuzzTest,
     AudioCollaborativeServiceUpdateCurrentDeviceFuzzTest,
     AudioCollaborativeServiceSetCollaborativePlaybackEnabledForDeviceFuzzTest,
     AudioCollaborativeServiceIsCollaborativePlaybackEnabledForDeviceFuzzTest,

@@ -147,6 +147,7 @@ public:
     AudioPreloadType preloadAttr_ = PRELOAD_TYPE_UNKNOWN;
     uint32_t supportFlags_ = AUDIO_FLAG_NONE;
     uint32_t suspendIdleTimeout_ = DEFAULT_SUSPEND_TIME_IN_MS;
+    bool needUidCheck_ = false;
     bool supportEncodingEac3_ = false;
     bool supportMultSupMode_ = false;
     bool allUsbDeviceDisable_ = false;
@@ -173,6 +174,7 @@ public:
     AudioPin pin_ = AUDIO_PIN_NONE;
     DeviceRole role_ = DEVICE_ROLE_NONE;
     std::string address_ = STR_INITED;
+    bool isSimulated_ = false;
 
     std::weak_ptr<PolicyAdapterInfo> adapterInfo_;
     std::list<std::string> supportPipes_ {};

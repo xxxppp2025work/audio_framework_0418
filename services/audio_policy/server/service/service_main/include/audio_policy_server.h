@@ -16,6 +16,7 @@
 #ifndef ST_AUDIO_POLICY_SERVER_H
 #define ST_AUDIO_POLICY_SERVER_H
 
+#include <atomic>
 #include <mutex>
 #include <pthread.h>
 
@@ -57,6 +58,7 @@
 #include "audio_usb_manager.h"
 #endif
 #include "audio_pipe_selector.h"
+#include "boot_animation_state_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -66,21 +68,6 @@ class AudioInterruptService;
 class AudioPolicyServerHandler;
 class AudioSessionService;
 class BluetoothEventSubscriber;
-
-struct VolumeUpdateOption {
-    bool isUpdateUi = false;
-    bool mute = false;
-    int32_t zoneId = 0;
-    int32_t volumeDegree = -1;
-    bool hasCheckLoudVolume = false;
-};
-
-struct VolInfoForUpdateMute {
-    AudioStreamType streamType;
-    int32_t volumeLevel;
-    bool mute;
-    int32_t zoneId = 0;
-};
 
 class AudioPolicyServer : public SystemAbility,
                           public AudioPolicyStub,
@@ -117,7 +104,7 @@ public:
     int32_t SetSystemVolumeLevelWithDevice(int32_t volumeType, int32_t volumeLevel, int32_t deviceType,
         int32_t volumeFlag = 0) override;
 
-    int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel, int32_t volumeFlag) override;
+    int32_t SetSystemAppVolumePercentageForUid(int32_t appUid, int32_t volumePercentage) override;
 
     int32_t IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute) override;
 
@@ -133,7 +120,7 @@ public:
 
     int32_t GetSystemVolumeLevel(int32_t streamType, int32_t uid, int32_t &volumeLevel) override;
 
-    int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel) override;
+    int32_t GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage) override;
 
     int32_t GetSelfAppVolumeLevel(int32_t &volumeLevel) override;
 
@@ -192,6 +179,8 @@ public:
 
     int32_t GetSelectedDeviceInfo(int32_t uid, int32_t pid, int32_t streamType, std::string &info) override;
 
+    int32_t SetMediaOutputDevice(int32_t deviceTypeIn) override;
+
     int32_t SelectInputDevice(const sptr<AudioCapturerFilter> &audioCapturerFilter,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors) override;
 
@@ -221,6 +210,8 @@ public:
 
     int32_t GetDevicesInner(int32_t deviceFlag,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
+
+    int32_t IsEnhancedRoutingSupported(bool &ret) override;
 
     int32_t SetDeviceActive(int32_t deviceType, bool active, int32_t uid) override;
 
@@ -282,6 +273,7 @@ public:
     int32_t SetAudioSessionScene(int32_t audioSessionScene) override;
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable) override;
+    int32_t SetAudioSessionCapturerMuteHint(bool mute) override;
 
     int32_t GetDefaultOutputDevice(int32_t &deviceType) override;
 
@@ -296,6 +288,7 @@ public:
         bool isUpdatedAudioStrategy) override;
 
     int32_t SetAppConcurrencyMode(const int32_t appUid, const int32_t mode = 0) override;
+    int32_t SetOffloadAllowedForUid(uint32_t uid, bool allowed) override;
 
     int32_t SetAppSilentOnDisplay(const int32_t displayId = -1) override;
 
@@ -384,8 +377,14 @@ public:
 
     int32_t IsAcousticEchoCancelerSupported(int32_t sourceType, bool &ret) override;
     int32_t IsAudioLoopbackSupported(int32_t mode, int32_t deviceType, bool &ret) override;
+    int32_t GetLoopbackSupportedDevicePairs(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &inputDevices,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices, int32_t &ret) override;
+    int32_t GetLoopbackPreferredDevicePair(std::shared_ptr<AudioDeviceDescriptor> &inputDevice,
+        std::shared_ptr<AudioDeviceDescriptor> &outputDevice, int32_t &ret) override;
     int32_t IsIntelligentNoiseReductionEnabledForCurrentDevice(int32_t sourceType, bool &ret) override;
     int32_t SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret) override;
+    int32_t SetLoopbackVolume(float volume, bool &ret) override;
+    int32_t GetLoopbackVolume(float &volume, bool &ret) override;
 
     int32_t GetNetworkIdByGroupId(int32_t groupId, std::string &networkId) override;
 
@@ -394,6 +393,8 @@ public:
 
     int32_t GetPreferredInputDeviceDescriptors(const AudioCapturerInfo &captureInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
+
+    int32_t SetDeclaredDeviceTypes(const std::set<int32_t> &deviceTypes) override;
 
     int32_t GetOutputDevice(const sptr<AudioRendererFilter> &audioRendererFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
@@ -435,6 +436,8 @@ public:
         std::vector<sptr<MicrophoneDescriptor>> &micDescs) override;
 
     int32_t GetAvailableMicrophones(std::vector<sptr<MicrophoneDescriptor>> &retMicList) override;
+
+    int32_t GetAudioDebugInfo(uint32_t sessionId, std::shared_ptr<AudioDebugInfo> &audioDebugInfo) override;
 
     int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
         const int32_t volume = 0) override;
@@ -543,7 +546,7 @@ public:
 
     int32_t RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t uid, const std::set<int32_t> &usages) override;
 
-    int32_t EnableSystemVolumeProxy(int32_t zoneId, bool enable) override;
+    int32_t EnableSystemVolumeProxy(int32_t zoneId, int32_t deviceType, bool enable) override;
 
     int32_t AddStreamToAudioZone(int32_t zoneId, const AudioZoneStream &stream) override;
 
@@ -607,6 +610,8 @@ public:
 
     int32_t SetInputDevice(int32_t deviceType, uint32_t sessionID, int32_t sourceType, bool isRunning) override;
 
+    int32_t SetSplitModeReady() override;
+    
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
     int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn, bool &isAllowed,
@@ -667,14 +672,6 @@ public:
     std::set<int32_t> GetStreamIdsForAudioSessionByStreamUsage(
         const int32_t zoneId, const std::set<StreamUsage> &streamUsageSet);
 
-    void SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType streamType, const bool& isUpdateUi = false,
-        int32_t zoneId = 0, std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr, int32_t previousVolume = -1);
-    void SendMuteKeyEventCbWithUpdateUiOrNot(AudioStreamType streamType, const bool& isUpdateUi = false,
-        int32_t zoneId = 0, int32_t previousVolume = -1);
-    void UpdateMuteStateAccordingToVolLevel(const VolInfoForUpdateMute &info, const bool& isUpdateUi = false,
-        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr, int32_t previousVolume = -1);
-
-    void ProcUpdateRingerMode();
     uint32_t TranslateErrorCode(int32_t result);
 
     int32_t SetCollaborativePlaybackEnabledForDevice(
@@ -684,6 +681,9 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &enabled) override;
 
     int32_t IsCollaborativePlaybackSupported(bool &ret) override;
+
+    int32_t IsCollaborativePlaybackSupportedForDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool &isSupported) override;
 
     int32_t RestoreDistributedDeviceInfo() override;
 
@@ -741,6 +741,12 @@ public:
     void AudioSessionInfoDump(std::string &dumpString);
     void AudioPipeManagerDump(std::string &dumpString);
     void SelectDeviceDump(std::string &dumpString);
+    void AudioPolicyBootDump(std::string &dumpString);
+    void RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime);
+    void RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime);
+    int32_t RecordBootAnimationClientStateTime(const BootAnimationInfo &info) override;
+    void RegisterPermStateChangeCallback();
+    void GetScreenStates();
 
     // for hibernate callback
     void CheckHibernateState(bool hibernate);
@@ -754,7 +760,6 @@ public:
     int32_t SetSleAudioOperationCallback(const sptr<IRemoteObject> &object) override;
     int32_t CallRingtoneLibrary();
     int32_t ReloadLoudVolumeMode(const int32_t streamInFocus, const int32_t setVolMode, bool &ret) override;
-    bool CheckLoudVolumeMode(bool mute, int32_t volumeLevel, AudioStreamType streamType);
     int32_t SetSystemVolumeDegree(int32_t streamType, int32_t volumeDegree, int32_t volumeFlag, int32_t uid) override;
     int32_t GetSystemVolumeDegree(int32_t streamType, int32_t uid, int32_t &volumeDegree) override;
     int32_t GetMinVolumeDegree(int32_t volumeType, int32_t deviceType, int32_t &volumeDegree) override;
@@ -762,6 +767,11 @@ public:
     void HandleDataShareReadyEvent();
     int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes) override;
+    int32_t SetAudioSessionBehavior(const uint32_t behavior) override;
+    int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo) override;
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        const std::vector<AudioZoneVolumeConfig> &configs) override;
+    int32_t TriggerAudioZoneVolumeSync() override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     void RegisterParamCallback();
@@ -783,7 +793,6 @@ private:
     static constexpr char DAUDIO_DEV_TYPE_MIC = '2';
     static constexpr int32_t AUDIO_UID = 1041;
     static constexpr uint32_t MICPHONE_CALLER = 0;
-    static constexpr int32_t ROOT_UID = 0;
     static constexpr int32_t PREEMPT_UID = 7015;
 
     static const std::list<uid_t> RECORD_ALLOW_BACKGROUND_LIST;
@@ -807,39 +816,19 @@ private:
     bool CheckAudioSessionStrategy(const AudioSessionStrategy &sessionStrategy);
 
     // for audio volume and mute status
-    int32_t SetRingerModeInternal(AudioRingerMode inputRingerMode, bool hasUpdatedVolume = false);
-    int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType, int32_t volumeLevel,
-        int32_t zoneId = 0, const VolumeUpdateOption &info = VolumeUpdateOption());
-    int32_t SetAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi);
-    int32_t SetAppVolumeMutedInternal(int32_t appUid, bool muted, bool isUpdateUi);
-    int32_t SetAppRingMutedInternal(int32_t appUid, bool muted);
+    int32_t SetRingerModeInternal(AudioRingerMode inputRingerMode, bool hasUpdatedRingtoneVolume = false);
     int32_t SetSystemVolumeLevelWithDeviceInternal(AudioStreamType streamType, int32_t volumeLevel,
         bool isUpdateUi, DeviceType deviceType);
-    int32_t SetSingleStreamVolume(AudioStreamType streamType, int32_t volumeLevel, const VolumeUpdateOption &option);
-    int32_t SetAppSingleStreamVolume(int32_t streamType, int32_t volumeLevel, bool isUpdateUi);
-    int32_t SetSingleStreamVolumeWithDevice(AudioStreamType streamType, int32_t volumeLevel, bool isUpdateUi,
-        DeviceType deviceType);
     AudioStreamType GetSystemActiveVolumeTypeInternal(const int32_t clientUid);
-    int32_t GetSystemVolumeLevelInternal(AudioStreamType streamType, int32_t zoneId = 0);
-    int32_t GetAppVolumeLevelInternal(int32_t appUid, int32_t &volumeLevel);
-    int32_t GetSystemVolumeLevelNoMuteState(AudioStreamType streamType);
-    float GetSystemVolumeDb(AudioStreamType streamType);
     int32_t SetStreamMuteInternal(AudioStreamType streamType, bool mute, bool isUpdateUi,
         const DeviceType &deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0);
-    void UpdateSystemMuteStateAccordingMusicState(AudioStreamType streamType, bool mute, bool isUpdateUi);
-    void ProcUpdateRingerModeForMute(bool updateRingerMode, bool mute);
     int32_t SetSingleStreamMute(AudioStreamType streamType, bool mute, bool isUpdateUi,
         const DeviceType &deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0);
-    bool GetStreamMuteInternal(AudioStreamType streamType, int32_t zoneId = 0);
-    bool IsVolumeTypeValid(AudioStreamType streamType);
-    bool IsVolumeLevelValid(AudioStreamType streamType, int32_t volumeLevel);
-    bool IsRingerModeValid(AudioRingerMode ringMode);
-    bool CheckCanMuteVolumeTypeByStep(AudioVolumeType volumeType, int32_t volumeLevel);
+
+    bool IsEnhancedRoutingAvailableForSelectMode(int32_t audioDeviceSelectMode);
 
     // Permission and privacy
-    bool VerifyPermission(const std::string &permission, uint32_t tokenId = 0, bool isRecording = false);
-    bool VerifyBluetoothPermission();
-    bool VerifyBluetoothPermission(const uid_t callingUid);
+    bool VerifyPermission(const std::string &permissionName, uint32_t tokenId = 0, bool isRecording = false);
     int32_t SetAudioSceneInternal(AudioScene audioScene, const int32_t uid = INVALID_UID,
         const int32_t pid = INVALID_PID);
     bool VerifySessionId(uint32_t sessionId, uint32_t clientUid);
@@ -851,6 +840,7 @@ private:
     int32_t RegisterVolumeKeyEvents(const int32_t keyType);
     int32_t RegisterVolumeKeyMuteEvents();
     void SubscribeVolumeKeyEvents();
+    void SubscribeVolumeKeyEventsRetryFunc();
     bool IsContinueAddVol();
     void TriggerMuteCheck();
     int32_t ProcessVolumeKeyEvents(const int32_t keyType);
@@ -879,10 +869,9 @@ private:
     void RegisterAppStateListener();
     void AddRemoteDevstatusCallback();
     void OnDistributedRoutingRoleChange(const std::shared_ptr<AudioDeviceDescriptor> descriptor, const CastType type);
-    void SubscribeSafeVolumeEvent();
     void SubscribeCommonEventExecute();
     void SubscribeBackgroundTask();
-    void SendMonitrtEvent(const int32_t keyType, int32_t resultOfVolumeKey);
+    void SendMonitortEvent(const int32_t keyType, int32_t resultOfVolumeKey);
     void RegisterDefaultVolumeTypeListener();
     int32_t SetVolumeInternalByKeyEvent(AudioStreamType streamInFocus, int32_t zoneId, const int32_t keyType);
 
@@ -891,31 +880,30 @@ private:
     void ArgInfoDump(std::string &dumpString, std::queue<std::u16string> &argQue);
     void InfoDumpHelp(std::string &dumpString);
 
+    bool IsDeviceSupportLoopback(std::shared_ptr<AudioDeviceDescriptor> device);
+
     int32_t SetRingerModeInner(AudioRingerMode ringMode);
     void AddSystemAbilityListeners();
     void AddSystemAbilityListenerAfterAudioServerStart();
     void HandleAudioServerRelatedSystemAbility(int32_t systemAbilityId, const std::string &deviceId);
 
-    // for updating default device selection state when game audio stream is muted
-    void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
-    void UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID);
     void ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFocus);
     AudioStreamType GetCurrentStreamInFocus(int32_t zoneId = 0);
-    int32_t GetSystemVolumeDegreeInternal(AudioStreamType streamType, int32_t zoneId = 0);
     int32_t UpdateAudioSceneAfterActivateInterrupt(int32_t zoneId, const AudioInterrupt &audioInterrupt,
         bool isUpdatedAudioStrategy);
     int32_t UpdateAudioSceneAfterDeactivateInterrupt(int32_t zoneId, const AudioInterrupt &audioInterrupt);
     int32_t UpdateAudioSceneAfterActivateSession(const int32_t zoneId, const int32_t callerPid,
-        const AudioSessionStrategy &strategy, const bool isStandalone);
+        const AudioSessionStrategy &strategy, const bool isStandalone, int32_t callerUid);
     bool IsScreenOnAdjustVolume();
+    bool ShouldNotifyForLegacyVolume(int32_t volumeLevel);
+    int32_t VerifyUidAndPid(const int32_t uid, const int32_t pid);
 
     AudioEffectService &audioEffectService_;
-    AudioAffinityManager &audioAffinityManager_;
     AudioStateManager &audioStateManager_;
     AudioToneManager &audioToneManager_;
     AudioMicrophoneDescriptor &audioMicrophoneDescriptor_;
     AudioDeviceStatus &audioDeviceStatus_;
-    AudioPolicyConfigManager &audioConfigManager_;
+    AudioCoreConfigManager &audioConfigManager_;
     AudioSceneManager &audioSceneManager_;
     AudioConnectedDevice &audioConnectedDevice_;
     AudioDeviceLock &audioDeviceLock_;
@@ -925,7 +913,6 @@ private:
     AudioVolumeManager &audioVolumeManager_;
     AudioDeviceCommon &audioDeviceCommon_;
     IAudioPolicyInterface &audioPolicyManager_;
-    AudioPolicyConfigManager &audioPolicyConfigManager_;
     AudioPolicyService &audioPolicyService_;
     AudioPolicyUtils &audioPolicyUtils_;
     AudioDeviceManager &audioDeviceManager_;
@@ -957,6 +944,7 @@ private:
     std::mutex volUpHistoryMutex_;
     std::deque<int64_t> volUpHistory_;
     std::atomic<bool> hasSubscribedVolumeKeyEvents_ = false;
+    std::unordered_set<int32_t> failedVolumeKeyEvents_;
 #endif
     std::vector<pid_t> clientDiedListenerState_;
     sptr<PowerStateListener> powerStateListener_;
@@ -973,11 +961,11 @@ private:
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_;
     bool volumeApplyToAll_ = false;
     bool screenOffAdjustVolumeEnable_ = false;
-    bool supportVibrator_ = false;
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
     int32_t loudVolumeSupportMode_ = 0;
 #endif
     bool isHighResolutionExist_ = false;
+    std::atomic<float> loopbackVolume_ = 0.0f;
     std::mutex descLock_;
 
     using DumpFunc = void(AudioPolicyServer::*)(std::string &dumpString);

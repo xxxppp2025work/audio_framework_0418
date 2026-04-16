@@ -44,6 +44,9 @@ sequenceable audio_info..OHOS.AudioStandard.ToneInfo;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneStream;
 sequenceable audio_device_info..OHOS.AudioStandard.VolumeBehavior;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneMix;
+sequenceable audio_system_manager..OHOS.AudioStandard.ActiveStreamVolumeInfo;
+sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneVolumeConfig;
+sequenceable audio_debug_info..OHOS.AudioStandard.AudioDebugInfo;
 
 // ! WARNING !
 // ! WARNING ! When reordering entries up to the 'AudioPolicyInterfaceCode end' marker:
@@ -59,7 +62,7 @@ interface IAudioPolicy {
         [in] int volumeLevel,
         [in] int volumeFlag, /* volumeFlag default 0 */
         [in] int uid /* uid default 0 */); 
-    void SetAppVolumeLevel([in] int appUid, [in] int volumeLevel, [in] int volumeFlag); /*volumeFlag default 0*/
+    void SetSystemAppVolumePercentageForUid([in] int appUid, [in] int volumePercentage);
     void SetAppVolumeMuted([in] int appUid, [in] boolean muted, [in] int volumeFlag); /*volumeFlag default 0*/
     void SetAppRingMuted([in] int appUid, [in] boolean muted);
     void SetAdjustVolumeForZone([in] int zoneId);
@@ -70,7 +73,7 @@ interface IAudioPolicy {
         [in] int volumeType, /* volumeType type is AudioVolumeType */
         [in] int uid,
         [out] int volumeLevel);
-    void GetAppVolumeLevel([in] int appUid, [out] int volumeLevel);
+    void GetSystemAppVolumePercentageForUid([in] int appUid, [out] int volumePercentage);
     void GetSelfAppVolumeLevel([out] int volumeLevel);
     void SetStreamMuteLegacy([in] int volumeType, [in] boolean mute, [in] int deviceType); /*deviceType default DEVICE_TYPE_NONE, AudioVolumeType volumeType*/
     void SetStreamMute([in] int volumeType, [in] boolean mute, [in] int deviceType); /*deviceType default DEVICE_TYPE_NONE*/
@@ -112,6 +115,7 @@ interface IAudioPolicy {
         [out] AudioInterrupt audioInterrupt,
         [in] int zoneId /* zoneID default value: 0 -- local device */);
     void GetDevices([in] int deviceFlag, [out] List<sharedptr<AudioDeviceDescriptor>> retDevicesList);
+    void IsEnhancedRoutingSupported([out] boolean ret);
     void SelectOutputDevice([in] sptr<AudioRendererFilter> audioRendererFilter, [in] List<sharedptr<AudioDeviceDescriptor>> audioDeviceDescriptors, [in] int audioDeviceSelectMode);
     void GetSelectedDeviceInfo([in] int uid, [in] int pid, [in] int streamType, [out] String retStr);
     void SelectInputDevice([in] sptr<AudioCapturerFilter> audioCapturerFilter, [in] List<sharedptr<AudioDeviceDescriptor>> audioDeviceDescriptors);
@@ -190,7 +194,7 @@ interface IAudioPolicy {
     void AddStreamToAudioZone([in] int zoneId, [in] AudioZoneStream stream);
     void RemoveStreamFromAudioZone([in] int zoneId, [in] AudioZoneStream stream);
     void SetZoneDeviceVisible([in] boolean visible);
-    void EnableSystemVolumeProxy([in] int zoneId, [in] boolean enable);
+    void EnableSystemVolumeProxy([in] int zoneId, [in] int deviceType, [in] boolean enable);
     void GetAudioInterruptForZone([in] int zoneId, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
     void GetAudioInterruptForZone([in] int zoneId, [in] String deviceTag, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
     void EnableAudioZoneInterruptReport([in] int zoneId, [in] String deviceTag, [in] boolean enable);
@@ -226,6 +230,7 @@ interface IAudioPolicy {
     void DeactivateAudioSession();
     void IsAudioSessionActivated([out] boolean retIsActivated);
     void SetInputDevice([in] int deviceType, [in] unsigned int session_ID, [in] int sourceType, [in] boolean isRunning);
+    void SetSplitModeReady();
     void LoadSplitModule([in] String splitArgs, [in] String networkId);
     void GetSystemActiveVolumeType([in] int clientUid, [out] int audioStreamType); //  AudioStreamType audioStreamType
     void GetOutputDevice([in] sptr<AudioRendererFilter> audioRendererFilter, [out] List<sharedptr<AudioDeviceDescriptor>> retDevicesList);
@@ -275,9 +280,16 @@ interface IAudioPolicy {
     void UpdateDeviceInfo([in] sharedptr<AudioDeviceDescriptor> deviceDesc, [in] int command);
     void SetSleAudioOperationCallback([in] IRemoteObject object);
     void SetKaraokeParameters([in] int deviceType, [in] String parameters, [out] boolean ret);
+    void SetLoopbackVolume([in] float volume, [out] boolean ret);
+    void GetLoopbackVolume([out] float volume, [out] boolean ret);
     void IsAudioLoopbackSupported([in] int mode, [in] int deviceType, [out] boolean isSupported);
+    void GetLoopbackSupportedDevicePairs([out] List<sharedptr<AudioDeviceDescriptor>> inputDevices,
+        [out] List<sharedptr<AudioDeviceDescriptor>> outputDevices, [out] int ret); 
+    void GetLoopbackPreferredDevicePair([out] sharedptr<AudioDeviceDescriptor> inputDevice,
+        [out] sharedptr<AudioDeviceDescriptor> outputDevice, [out] int ret);
     void SetCollaborativePlaybackEnabledForDevice([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enabled);
     void IsCollaborativePlaybackSupported([out] boolean ret);
+    void IsCollaborativePlaybackSupportedForDevice([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [out] boolean isSupported);
     void IsCollaborativePlaybackEnabledForDevice([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [out] boolean enabled);
     void SetAudioSessionScene([in] int audioSessionScene /* AudioSessionScene */);
     void GetDefaultOutputDevice([out] int deviceType /* deviceType */);
@@ -294,6 +306,9 @@ interface IAudioPolicy {
     void GetMinVolumeDegree([in] int volumeType, [in] int deviceType, [out] int volumeDegree);
     void SetAncoSourceOutputStreamMute([in] int uid, [in] boolean setMute);
     void UpdateSafeVolumeByStrMode();
+    void SetOffloadAllowedForUid([in] unsigned int uid, [in] boolean allowed);
+    [oneway] void RecordBootAnimationClientStateTime([in] List<long> info);
+    void GetAudioDebugInfo([in] unsigned int sessionId, [out] sharedptr<AudioDebugInfo> audioDebugInfo);
     // AudioPolicyInterfaceCode end
 
     // WARNING: above functions correspond with AudioPolicyInterfaceCode
@@ -317,6 +332,7 @@ interface IAudioPolicy {
     void AddUidUsagesToAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
     void RemoveUidUsagesFromAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
     void EnableMuteSuggestionWhenMixWithOthers([in] boolean enable);
+    void SetAudioSessionCapturerMuteHint([in] boolean mute);
     void IsOtherMediaPlaying([out] boolean retIsExistence);
     void GetAudioSceneFromAllZones([out] int audioScene);
     void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
@@ -325,4 +341,10 @@ interface IAudioPolicy {
     void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
     void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
     void GetCurrentSpatialAudioSourceType([out] int ret);
+    void SetAudioSessionBehavior([in] unsigned int behavior);
+    void SetDeclaredDeviceTypes([in] Set<int> deviceTypes);
+    void GetActiveStreamsVolumeInfo([out] List<ActiveStreamVolumeInfo> ActiveStreamsVolumeInfo);
+    void SetAudioZoneVolumeConfig([in] String zoneName, [in] List<AudioZoneVolumeConfig> configs);
+    void TriggerAudioZoneVolumeSync();
+    void SetMediaOutputDevice([in] int deviceType /* deviceType */);
 }

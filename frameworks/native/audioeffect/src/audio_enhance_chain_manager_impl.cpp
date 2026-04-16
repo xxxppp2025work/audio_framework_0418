@@ -55,6 +55,7 @@ const std::map<AudioEnhanceScene, uint32_t> SCENE_THREAD_ID_MAP = {
     { SCENE_PRE_ENHANCE, 3 },
     { SCENE_ASR, 4 },
     { SCENE_VOICE_MESSAGE, 4 },
+    { SCENE_COLLABORATIVE_RECORD, 4 },
     { SCENE_NONE, 4 },
 };
 
@@ -353,7 +354,7 @@ std::shared_ptr<AudioEnhanceChain> AudioEnhanceChainManagerImpl::CreateEnhanceCh
     CHECK_AND_RETURN_RET_LOG(parseSceneKeyCodeRet == SUCCESS, nullptr, "ParseSceneKeyCode fail");
 
     AudioEnhanceParamAdapter enhancePara = { enhancePara_.muteInfo, enhancePara_.volumeInfo, enhancePara_.foldState,
-        enhancePara_.powerState, capturerDevice, rendererDeivce, sceneType, "" };
+        enhancePara_.powerState, enhancePara_.appsMuteState, capturerDevice, rendererDeivce, sceneType, "" };
     if (priorSceneSet_.find(sceneType) != priorSceneSet_.end()) {
         AUDIO_INFO_LOG("scene: %{public}s create prior enhance chain", sceneType.c_str());
         return std::make_shared<AudioEnhanceChain>(sceneKeyCode, sceneType, PRIOR_SCENE, enhancePara, deviceAttr);
@@ -740,17 +741,31 @@ void AudioEnhanceChainManagerImpl::SendPowerStateToChain(uint32_t powerState)
     }
 }
 
-int32_t AudioEnhanceChainManagerImpl::SendInitCommand()
+int32_t AudioEnhanceChainManagerImpl::NotifyChainToStopStream()
 {
     auto chainArray = ChainPool::GetInstance().GetAllChain();
     for (const auto &chain : chainArray) {
         if (chain != nullptr) {
-            int32_t ret = chain->InitCommand();
+            int32_t ret = chain->StopStream();
             CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR,
-                "chain: [%{public}" PRIu64 "] set init command fail", chain->GetChainId());
+                "chain: [%{public}" PRIu64 "] stop stream fail", chain->GetChainId());
         }
     }
     AUDIO_INFO_LOG("success");
+    return SUCCESS;
+}
+
+int32_t AudioEnhanceChainManagerImpl::SetAppsMuteStateToChainById(uint64_t sceneKeyCode, bool isMute)
+{
+    {
+        std::lock_guard<std::mutex> lock(chainManagerMutex_);
+        enhancePara_.appsMuteState = static_cast<uint32_t>(isMute);
+    }
+    auto chain = ChainPool::GetInstance().GetChainById(sceneKeyCode);
+    CHECK_AND_RETURN_RET_LOG(chain != nullptr, ERROR, "can not find [%{public}" PRIu64 "] chain", sceneKeyCode);
+    int32_t ret = chain->SetAppsMuteState(isMute);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR,
+        "[%{public}" PRIu64 "] set app mute:%{public}d fail", chain->GetChainId(), static_cast<int32_t>(isMute));
     return SUCCESS;
 }
 

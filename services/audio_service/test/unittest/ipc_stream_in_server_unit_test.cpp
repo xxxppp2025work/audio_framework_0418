@@ -412,6 +412,32 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_015, TestSize.Level1)
 /**
  * @tc.name  : Test IpcStreamInServer API
  * @tc.type  : FUNC
+ * @tc.number: IpcStreamInServer_SetVoipNoPrivacyFlag_001
+ * @tc.desc  : Test IpcStreamInServer::SetVoipNoPrivacyFlag interface.
+ */
+HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_SetVoipNoPrivacyFlag_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet;
+    AudioMode modeRet = AUDIO_MODE_RECORD;
+    IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
+
+    auto ret1 = ipcStreamInServerRet.SetVoipNoPrivacyFlag(true);
+    EXPECT_EQ(ret1, ERR_OPERATION_FAILED);
+
+    ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
+    auto ret2 = ipcStreamInServerRet.SetVoipNoPrivacyFlag(true);
+    EXPECT_EQ(ret2, ERR_OPERATION_FAILED);
+
+    ipcStreamInServerRet.ConfigRenderer();
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    auto ret3 = ipcStreamInServerRet.SetVoipNoPrivacyFlag(true);
+    EXPECT_EQ(ret3, SUCCESS);
+    EXPECT_TRUE(ipcStreamInServerRet.rendererInServer_->GetVoipNoPrivacyFlag());
+}
+
+/**
+ * @tc.name  : Test IpcStreamInServer API
+ * @tc.type  : FUNC
  * @tc.number: IpcStreamInServer_016
  * @tc.desc  : Test IpcStreamInServer interface.
  */
@@ -2110,6 +2136,56 @@ HWTEST(IpcStreamInServerUnitTest, SetMute_001, TestSize.Level3)
 
     auto ret = ipcStreamInServerRet.SetMute(onRet);
     EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_001
+ * @tc.desc  : Test SetMuteHint returns failed in playback mode.
+ */
+HWTEST(IpcStreamInServerUnitTest, SetMuteHint_001, TestSize.Level3)
+{
+    AudioProcessConfig configRet;
+    AudioMode modeRet = AUDIO_MODE_PLAYBACK;
+    IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
+
+    auto ret = ipcStreamInServerRet.SetMuteHint(true);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_002
+ * @tc.desc  : Test SetMuteHint returns failed when capturer is null.
+ */
+HWTEST(IpcStreamInServerUnitTest, SetMuteHint_002, TestSize.Level3)
+{
+    AudioProcessConfig configRet;
+    AudioMode modeRet = AUDIO_MODE_RECORD;
+    IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
+
+    auto ret = ipcStreamInServerRet.SetMuteHint(true);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+}
+
+/**
+ * @tc.name  : Test SetMuteHint API
+ * @tc.type  : FUNC
+ * @tc.number: SetMuteHint_003
+ * @tc.desc  : Test SetMuteHint returns failed when session is invalid in capturer.
+ */
+HWTEST(IpcStreamInServerUnitTest, SetMuteHint_003, TestSize.Level3)
+{
+    AudioProcessConfig configRet;
+    AudioMode modeRet = AUDIO_MODE_RECORD;
+    IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
+    ipcStreamInServerRet.capturerInServer_ = std::make_shared<CapturerInServer>(ipcStreamInServerRet.config_,
+        ipcStreamInServerRet.streamListenerHolder_);
+
+    auto ret = ipcStreamInServerRet.SetMuteHint(true);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
 /**

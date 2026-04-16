@@ -68,6 +68,7 @@ int32_t AudioSuiteEngine::Init()
         return ERR_ILLEGAL_STATE;
     }
     engineThread_ = std::make_unique<AudioSuiteManagerThread>();
+    workGroupId_ = engineThread_->CreateGroup();
     engineThread_->ActivateThread(this, "SuiteEngine");
     isInit_.store(true);
     AUDIO_INFO_LOG("AudioSuiteEngine::Init end");
@@ -77,6 +78,7 @@ int32_t AudioSuiteEngine::Init()
 int32_t AudioSuiteEngine::DeInit()
 {
     isInit_.store(false);
+    engineThread_->ReleaseGroup();
     if (engineThread_ != nullptr) {
         engineThread_->DeactivateThread();
         engineThread_ = nullptr;
@@ -146,6 +148,7 @@ int32_t AudioSuiteEngine::CreatePipeline(PipelineWorkMode workMode)
             return;
         }
 
+        pipeline->SetWorkGroupId(workGroupId_);
         auto ret = pipeline->Init();
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("engine create pipeline failed, init error, ret = %{public}d.", ret);
@@ -179,7 +182,9 @@ int32_t AudioSuiteEngine::DestroyPipeline(uint32_t pipelineId)
         }
 
         std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        PipelineWorkMode workMode = PIPELINE_EDIT_MODE;
         if (pipeline != nullptr) {
+            workMode = pipeline->GetWorkMode();
             auto ret = pipeline->DeInit();
             if (ret != SUCCESS) {
                 AUDIO_ERR_LOG("engine Destroy pipeline failed, pipeline deinit failed, ret = %{public}d.", ret);
@@ -189,6 +194,7 @@ int32_t AudioSuiteEngine::DestroyPipeline(uint32_t pipelineId)
         }
 
         pipelineMap_.erase(pipelineId);
+        isExistRealtime_ = (workMode == PIPELINE_REALTIME_MODE) ? false : isExistRealtime_;
         managerCallback_.OnDestroyPipeline(SUCCESS);
     };
 

@@ -26,7 +26,6 @@
 #include "audio_device_info.h"
 #include "audio_stream_collector.h"
 #include "audio_device_manager.h"
-#include "audio_affinity_manager.h"
 #include "media_monitor_manager.h"
 
 #include "audio_connected_device.h"
@@ -52,25 +51,13 @@ public:
     void RecoverExcludedOutputDevices();
     int32_t ConnectVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &desc);
 
-    int32_t SelectOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors,
-        const int32_t audioDeviceSelectMode = 0, const bool isNeedNotifyBt = true);
-    void SelectOutputDeviceLog(sptr<AudioRendererFilter> audioRendererFilter,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors,
-        const int32_t audioDeviceSelectMode = 0);
     void SelectOutputDeviceForRemote(std::shared_ptr<AudioDeviceDescriptor> desc);
     int32_t SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors);
-    int32_t ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
-    int32_t UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
-    int32_t UnexcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
+
 private:
     AudioRecoveryDevice() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
         audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
-        audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
         audioActiveDevice_(AudioActiveDevice::GetInstance()),
         audioSceneManager_(AudioSceneManager::GetInstance()),
         audioRouteMap_(AudioRouteMap::GetInstance()),
@@ -82,24 +69,8 @@ private:
         int32_t usageOrSourceType);
     int32_t HandleExcludedOutputDevicesRecovery(AudioDeviceUsage audioDevUsage,
         std::vector<std::shared_ptr<Media::MediaMonitor::MonitorDeviceInfo>> &excludedDevices);
-    int32_t ExcludeOutputDevicesInner(AudioDeviceUsage audioDevUsage,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
 
-    // selectoutputdevice
-    int32_t SelectOutputDeviceForFastInner(sptr<AudioRendererFilter> audioRendererFilter,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc);
-    int32_t SetRenderDeviceForUsage(StreamUsage streamUsage, std::shared_ptr<AudioDeviceDescriptor> desc,
-        const int32_t uid = -1);
     int32_t RefreshVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &desc);
-    void HandleFetchDeviceChange(const AudioStreamDeviceChangeReason &reason, const std::string &caller);
-    void WriteSelectOutputSysEvents(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &selectedDesc,
-        StreamUsage strUsage);
-    int32_t SelectFastOutputDevice(sptr<AudioRendererFilter> audioRendererFilter,
-        std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
-    int32_t SelectOutputDeviceByFilterInner(sptr<AudioRendererFilter> audioRendererFilter,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectedDesc);
-    void RestoreSelectRendererDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, const int32_t uid);
-    void SetDeviceEnableAndUsage(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc);
 
     // selectinputdevice
     void SetCaptureDeviceForUsage(AudioScene scene, SourceType srcType, std::shared_ptr<AudioDeviceDescriptor> desc);
@@ -108,15 +79,10 @@ private:
     void WriteSelectInputSysEvents(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &selectedDesc,
         SourceType srcType, AudioScene scene);
 
-    void WriteExcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
-        const std::shared_ptr<AudioDeviceDescriptor> &desc);
-    void WriteUnexcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
-        const std::shared_ptr<AudioDeviceDescriptor> &desc);
     int32_t ClearActiveHfpDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc);
 private:
     AudioStreamCollector& streamCollector_;
     AudioDeviceManager &audioDeviceManager_;
-    AudioAffinityManager &audioAffinityManager_;
     AudioActiveDevice& audioActiveDevice_;
     AudioSceneManager& audioSceneManager_;
     AudioRouteMap& audioRouteMap_;

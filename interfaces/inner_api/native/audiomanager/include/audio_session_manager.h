@@ -148,6 +148,15 @@ public:
     int32_t SetDefaultOutputDevice(DeviceType deviceType);
 
     /**
+     * @brief Set the audio output device to the built-in speaker.
+     * @param deviceType. The available deviceTypes are SPEAKER/DEFAULT.
+     * @return Returns {@link SUCCESS} if the operation is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26.0.0 dynamic&static
+     */
+    int32_t SetMediaOutputDevice(DeviceType deviceType);
+
+    /**
      * @brief Subscribes device changed event callback.
      * The event is triggered when device changed.
      *
@@ -269,11 +278,24 @@ public:
      */
     bool IsOtherMediaPlaying();
 
+    /**
+     * @brief Set audio session behavior parameters (supporting multiple flag combinations)
+     *
+     * @param behavior behavior is used to adjust the focus behavior,
+     * which can be a single flag or a bitwise OR combination of multiple flags in AudioSessionBehaviorFlags.
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 24
+     */
+    int32_t SetAudioSessionBehavior(const uint32_t behavior);
+
     int32_t PreferBluetoothAndNearlinkRecord(BluetoothAndNearlinkPreferredRecordCategory category);
 
     BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecord();
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable);
+
+    int32_t SetCapturerMuteHint(bool mute);
 };
 } // namespace AudioStandard
 } // namespace OHOS

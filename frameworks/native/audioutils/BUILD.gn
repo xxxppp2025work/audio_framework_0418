@@ -36,6 +36,7 @@ ohos_shared_library("audio_utils") {
     "./include",
     "../../../interfaces/inner_api/native/audiocommon/include/",
     "../../../services/audio_service/client/include",
+    "../../../services/audio_service/server/include",
   ]
 
   sources = [
@@ -43,6 +44,7 @@ ohos_shared_library("audio_utils") {
     "./src/audio_channel_blend.cpp",
     "./src/audio_format_utils.cpp",
     "./src/audio_sink_latency_fetcher.cpp",
+    "./src/audio_params_utils.cpp",
     "./src/audio_performance_monitor.cpp",
     "./src/audio_speed.cpp",
     "./src/audio_utils.cpp",
@@ -83,6 +85,10 @@ ohos_shared_library("audio_utils") {
   if (audio_framework_feature_hitrace_enable) {
     defines += [ "FEATURE_HITRACE_METER" ]
     external_deps += [ "hitrace:hitrace_meter" ]
+  }
+
+  if (audio_framework_feature_multi_zone) {
+    defines += [ "FEATURE_AUDIO_ZONE" ]
   }
 
   if (build_variant == "user") {

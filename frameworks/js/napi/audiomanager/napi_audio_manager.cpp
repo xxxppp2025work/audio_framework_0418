@@ -22,12 +22,14 @@
 #include "napi_audio_volume_manager.h"
 #include "napi_audio_interrupt_manager.h"
 #include "napi_audio_collaborative_manager.h"
+#include "napi_audio_device_enhance_manager.h"
 #include "napi_audio_spatialization_manager.h"
 #include "napi_audio_enum.h"
 #include "napi_audio_error.h"
 #include "napi_param_utils.h"
 #include "audio_errors.h"
 #include "audio_manager_log.h"
+#include "napi_audio_debugging_manager.h"
 #include "napi_dfx_utils.h"
 #ifdef FEATURE_HIVIEW_ENABLE
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
@@ -43,6 +45,7 @@
 #include "napi_audio_effect_manager.h"
 #include "napi_audio_session_manager.h"
 #endif
+#include "audio_system_client_engine_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -138,6 +141,9 @@ napi_status NapiAudioManager::InitNapiAudioManager(napi_env env, napi_value &con
         DECLARE_NAPI_FUNCTION("getSpatializationManager", GetSpatializationManager),
         DECLARE_NAPI_FUNCTION("disableSafeMediaVolume", DisableSafeMediaVolume),
         DECLARE_NAPI_FUNCTION("getCollaborativeManager", GetCollaborativeManager),
+        DECLARE_NAPI_FUNCTION("reportPlaybackCaptureUserChoice", ReportPlaybackCaptureUserChoice),
+        DECLARE_NAPI_FUNCTION("getDeviceEnhanceManager", GetDeviceEnhanceManager),
+        DECLARE_NAPI_FUNCTION("getDebugManager", GetDebugManager),
     };
 
     napi_status status = napi_define_class(env, NAPI_AUDIO_MNGR_CLASS_NAME.c_str(), NAPI_AUTO_LENGTH,
@@ -1607,6 +1613,99 @@ napi_value NapiAudioManager::GetCollaborativeManager(napi_env env, napi_callback
     }
 #ifndef CROSS_PLATFORM
     return NapiAudioCollaborativeManager::CreateCollaborativeManagerWrapper(env);
+#else
+    return nullptr;
+#endif
+}
+
+napi_value NapiAudioManager::ReportPlaybackCaptureUserChoice(napi_env env, napi_callback_info info)
+{
+#ifndef CROSS_PLATFORM
+    size_t argc = PARAM2;
+    napi_value args[PARAM2] = {nullptr};
+    napi_status status = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("napi_get_cb_info failed: %{public}d", status);
+        NapiAudioError::ThrowError(env, "Get callback info failed", NAPI_ERR_SYSTEM);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+    if (argc != PARAM2) {
+        AUDIO_ERR_LOG("Parameter count error: expected 2, got %{public}zu", argc);
+        NapiAudioError::ThrowError(env, "Expected 2 parameters (sessionId, choice)", NAPI_ERR_INPUT_INVALID);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    napi_valuetype type0 = napi_undefined;
+    napi_valuetype type1 = napi_undefined;
+    napi_typeof(env, args[0], &type0);
+    napi_typeof(env, args[1], &type1);
+
+    if (type0 != napi_number || type1 != napi_boolean) {
+        AUDIO_ERR_LOG("Parameter type error: type0=%{public}d, type1=%{public}d", type0, type1);
+        NapiAudioError::ThrowError(env, "Parameters must be numbers", NAPI_ERR_INPUT_INVALID);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    uint32_t sessionId = 0;
+    bool choice = false;
+    napi_get_value_uint32(env, args[0], &sessionId);
+    napi_get_value_bool(env, args[1], &choice);
+
+    int32_t ret = AudioSystemClientEngineManager::GetInstance().ReportPlaybackCaptureUserChoice(sessionId, choice);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("ReportPlaybackCaptureUserChoice failed: %{public}d", ret);
+        if (ret == ERR_PERMISSION_DENIED) {
+            NapiAudioError::ThrowError(env, "Permission denied", NAPI_ERR_NO_PERMISSION);
+        } else {
+            NapiAudioError::ThrowError(env, "ReportPlaybackCaptureUserChoice failed", NAPI_ERR_SYSTEM);
+        }
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+    napi_value result = nullptr;
+    napi_create_int32(env, ret, &result);
+    return result;
+#else
+    return nullptr;
+#endif
+}
+
+napi_value NapiAudioManager::GetDeviceEnhanceManager(napi_env env, napi_callback_info info)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    napi_status status;
+    size_t argCount = 0;
+    status = napi_get_cb_info(env, info, &argCount, nullptr, nullptr, nullptr);
+    if (status != napi_ok || argCount != 0) {
+        AUDIO_ERR_LOG("Invalid arguments!");
+        return nullptr;
+    }
+#ifndef CROSS_PLATFORM
+    return NapiAudioDeviceEnhanceManager::CreateDeviceEnhanceManagerWrapper(env);
+#else
+    return nullptr;
+#endif
+}
+
+napi_value NapiAudioManager::GetDebugManager(napi_env env, napi_callback_info info)
+{
+#ifndef CROSS_PLATFORM
+    size_t argc = 0;
+    napi_value jsThis = nullptr;
+    napi_status status = napi_get_cb_info(env, info, &argc, nullptr, &jsThis, nullptr);
+    if (status != napi_ok || argc != 0) {
+        NapiAudioError::ThrowError(env, "GetDebugManager invalid arguments", NAPI_ERR_INVALID_PARAM);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    napi_value debugManagerObj = NapiAudioDebuggingManager::CreateDebuggingManagerWrapper(env);
+    if (debugManagerObj == nullptr) {
+        NapiAudioError::ThrowError(env, "CreateDebugManager failed", NAPI_ERR_SYSTEM);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    return debugManagerObj;
 #else
     return nullptr;
 #endif

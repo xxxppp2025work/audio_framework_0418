@@ -77,11 +77,11 @@ public:
         const std::string &condition);
     void SetAudioParameter(const std::string &adapterName, const AudioParamKey key,
         const std::string &condition, const std::string &value);
-    void SendInitCommandToAlgo();
+    void NotifyAlgoToStopStream();
     void AddStreamVolumeToEffect(const std::string stringSessionId, const float streamVolume);
     void DeleteStreamVolumeToEffect(const std::string stringSessionID);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
-    void UpdateCollaborativeProductId(const std::string &productId);
+    int32_t UpdateCollaborativeProductId(const std::string &productId);
     void LoadCollaborationConfig();
     void SetBypassSpatializationForStereo(bool bypass);
 private:

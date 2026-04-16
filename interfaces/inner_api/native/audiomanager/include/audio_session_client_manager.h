@@ -27,6 +27,7 @@ public:
         AUDIO_SESSION_ACTIVATE,
         AUDIO_SESSION_SET_SCENE,
         AUDIO_SESSION_MUTE_SUGGESTION,
+        AUDIO_SESSION_SET_BEHAVIOR,
     };
 
     struct AudioSessionAction {
@@ -207,6 +208,16 @@ public:
     int32_t SetDefaultOutputDevice(DeviceType deviceType);
 
     /**
+     * @brief Set the output device for audio session scene.
+     *
+     * @param deviceType. The available deviceTypes are SPEAKER/DEFAULT.
+     * @return Returns {@link SUCCESS} if the operation is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 26
+     */
+    int32_t SetMediaOutputDevice(DeviceType deviceType);
+
+    /**
      * @brief Subscribes device changed event callback.
      * The event is triggered when device changed.
      *
@@ -328,11 +339,24 @@ public:
      */
     bool IsOtherMediaPlaying();
 
+    /**
+     * @brief Set audio session behavior parameters (supporting multiple flag combinations)
+     *
+     * @param behavior behavior is used to adjust the focus behavior,
+     * which can be a single flag or a bitwise OR combination of multiple flags in AudioSessionBehaviorFlags.
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 24
+     */
+    int32_t SetAudioSessionBehavior(const uint32_t behavior);
+
     int32_t PreferBluetoothAndNearlinkRecord(BluetoothAndNearlinkPreferredRecordCategory category);
 
     BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecord();
 
     int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable);
+
+    int32_t SetCapturerMuteHint(bool mute);
 private:
     AudioSessionClientManager() = default;
     ~AudioSessionClientManager() = default;
@@ -340,6 +364,10 @@ private:
     std::mutex setDefaultOutputDeviceMutex_;
     bool setDefaultOutputDevice_ = false;
     DeviceType setDeviceType_ = DEVICE_TYPE_INVALID;
+
+    std::mutex setMediaOutputDeviceMutex_;
+    bool setMediaOutputDevice_ = false;
+    DeviceType setMediaDeviceType_ = DEVICE_TYPE_INVALID;
 
     // used by restore
     std::mutex sessionManagerRestoreMutex_;

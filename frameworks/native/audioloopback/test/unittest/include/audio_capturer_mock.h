@@ -57,6 +57,10 @@ public:
     MOCK_METHOD(int32_t, SetCapturerReadCallback,
         (const std::shared_ptr<AudioCapturerReadCallback> &callback), (override));
     MOCK_METHOD(int32_t, GetBufferDesc, (BufferDesc &bufDesc), (override));
+    MOCK_METHOD(int32_t, GetMicInBufferSize, (BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize), (override));
+    MOCK_METHOD(int32_t, DeinterleaveBuffer, (BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufferDesc), (override));
     MOCK_METHOD(int32_t, Enqueue, (const BufferDesc &bufDesc), (override));
     MOCK_METHOD(int32_t, Clear, (), (const, override));
     MOCK_METHOD(int32_t, GetBufQueueState, (BufferQueueState &bufState), (const, override));
@@ -75,6 +79,7 @@ public:
     MOCK_METHOD(int32_t, GetCurrentInputDevices, (AudioDeviceDescriptor &deviceInfo), (const, override));
     MOCK_METHOD(int32_t, GetCurrentCapturerChangeInfo, (AudioCapturerChangeInfo &changeInfo), (const, override));
     MOCK_METHOD(std::vector<sptr<MicrophoneDescriptor>>, GetCurrentMicrophones, (), (const, override));
+    MOCK_METHOD(int32_t, SelectInputDevice, (const std::shared_ptr<AudioDeviceDescriptor> &desc), (const, override));
     MOCK_METHOD(int32_t, GetAudioTimestampInfo,
         (Timestamp &timestamp, Timestamp::Timestampbase base), (const, override));
     MOCK_METHOD(uint32_t, GetOverflowCount, (), (const, override));
@@ -82,6 +87,7 @@ public:
     MOCK_METHOD(FastStatus, GetFastStatus, (), (override));
     MOCK_METHOD(int32_t, SetAudioSourceConcurrency, (const std::vector<SourceType> &targetSources), (override));
     MOCK_METHOD(int32_t, SetInterruptStrategy, (InterruptStrategy strategy), (override));
+    MOCK_METHOD(int32_t, SetMuteHint, (bool mute), (override));
     MOCK_METHOD(void, SetInterruptEventCallbackType, (InterruptEventCallbackType callbackType), (override));
     MOCK_METHOD(int32_t, StartImpl, (), (override));
     MOCK_METHOD(int32_t, StopImpl, (), (const, override));

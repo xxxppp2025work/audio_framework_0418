@@ -51,6 +51,77 @@ static std::map<AudioSampleFormat, std::string> formatStrToHpae = {
     {SAMPLE_F32LE, "f32"},
 };
 
+static bool IsVoiceRecognitionMicInEcSupportedInputDeviceType(DeviceType deviceType)
+{
+    switch (deviceType) {
+        case DEVICE_TYPE_MIC:
+        case DEVICE_TYPE_WAKEUP:
+        case DEVICE_TYPE_WIRED_HEADSET:
+        case DEVICE_TYPE_WIRED_HEADPHONES:
+        case DEVICE_TYPE_USB_HEADSET:
+        case DEVICE_TYPE_BLUETOOTH_SCO:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsVoiceRecognitionMicInEcSupportedInputDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+    return deviceDesc != nullptr && deviceDesc->networkId_ == LOCAL_NETWORK_ID &&
+        IsVoiceRecognitionMicInEcSupportedInputDeviceType(deviceDesc->deviceType_);
+}
+
+static bool HasDegradeInputDevice(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs)
+{
+    return std::any_of(deviceDescs.begin(), deviceDescs.end(), [](const auto &deviceDesc) {
+        return deviceDesc != nullptr && !IsVoiceRecognitionMicInEcSupportedInputDevice(deviceDesc);
+    });
+}
+
+static bool IsDegradeInputStream(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    return HasDegradeInputDevice(streamDesc->newDeviceDescs_) || HasDegradeInputDevice(streamDesc->oldDeviceDescs_);
+}
+
+static bool IsVoiceRecognitionMicInEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    return streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
+        !IsDegradeInputStream(streamDesc) &&
+        (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW || streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW);
+}
+
+static void UpdateMicInEcModuleInfo(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    AudioModuleInfo &moduleInfo)
+{
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+
+    if (streamDesc->ecStreamInfo_.channels > CHANNEL_UNKNOW) {
+        moduleInfo.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
+        moduleInfo.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
+        moduleInfo.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
+        if (formatStrToHpae.count(streamDesc->ecStreamInfo_.format) > 0) {
+            moduleInfo.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
+        }
+    }
+
+    if (streamDesc->micInStreamInfo_.channels > CHANNEL_UNKNOW) {
+        moduleInfo.micInRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+        moduleInfo.micInChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+        if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {
+            moduleInfo.micInFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+        }
+        moduleInfo.micRefRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+        moduleInfo.micRefChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+        if (formatStrToHpae.count(streamDesc->micInStreamInfo_.format) > 0) {
+            moduleInfo.micRefFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+        }
+    }
+}
+
 static bool IsRemoteOffloadNeedRecreate(std::shared_ptr<AudioPipeInfo> newPipe, std::shared_ptr<AudioPipeInfo> oldPipe)
 {
     CHECK_AND_RETURN_RET(newPipe != nullptr && oldPipe != nullptr, false);
@@ -79,9 +150,10 @@ bool AudioPipeSelector::IsBothFastArmUsbNeedRecreate(std::shared_ptr<AudioPipeIn
     return false;
 }
 
-AudioPipeSelector::AudioPipeSelector() : configManager_(AudioPolicyConfigManager::GetInstance())
+AudioPipeSelector::AudioPipeSelector() : pipeManager_(AudioPipeManager::GetPipeManager())
 {
 }
+
 
 std::shared_ptr<AudioPipeSelector> AudioPipeSelector::GetPipeSelector()
 {
@@ -92,7 +164,7 @@ std::shared_ptr<AudioPipeSelector> AudioPipeSelector::GetPipeSelector()
 std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecute(
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = pipeManager_->GetPipeList();
 
     ScanPipeListForStreamDesc(pipeInfoList, streamDesc);
     AUDIO_INFO_LOG("Original Pipelist size: %{public}zu, stream routeFlag: 0x%{public}x to fetch",
@@ -157,7 +229,7 @@ void AudioPipeSelector::UpdateDeviceStreamInfo(std::shared_ptr<AudioStreamDescri
 void AudioPipeSelector::ProcessRendererAndCapturerConcurrency(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     bool hasFastVoipCapturer = false;
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = pipeManager_->GetPipeList();
     for (auto &curPipeInfo : pipeInfoList) {
         CHECK_AND_CONTINUE(curPipeInfo->routeFlag_ == (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST));
         hasFastVoipCapturer = true;
@@ -240,6 +312,20 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
 }
 
 #ifdef MULTI_BUS_ENABLE
+bool AudioPipeSelector::IsRecordingPipeMatched(const std::vector<std::string> &busAddresses,
+                                               const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+                                               const std::string &adapterName,
+                                               const std::shared_ptr<AudioPipeInfo> &newPipeInfo)
+{
+    if (busAddresses.empty()) {
+        return IsPipeMatch(streamDesc, newPipeInfo, adapterName);
+    }
+
+    return std::any_of(busAddresses.begin(), busAddresses.end(), [&newPipeInfo](const auto &busAddress) {
+        return newPipeInfo->moduleInfo_.busAddress == busAddress;
+    });
+}
+
 void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAddresses,
                                           std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
                                           const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -248,10 +334,10 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
     auto FindPipe = [&](std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
                 return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
     };
-    if (streamDesc->IsRecording()) {
+    if (streamDesc != nullptr && streamDesc->IsRecording()) {
         std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
         busPipeIter = FindPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
-            return IsPipeMatch(streamDesc, newPipeInfo, streamDescAdapterName);
+            return IsRecordingPipeMatched(busAddresses, streamDesc, streamDescAdapterName, newPipeInfo);
         });
     } else if (busAddresses.size() == 1) {
         // Vehicle system scenario enter.
@@ -263,7 +349,7 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
         std::shared_ptr<AudioStreamDescriptor> tempDesc = streamDesc;
-        configManager_.GetStreamPropInfo(tempDesc, streamPropInfo, busAddresses);
+        pipeManager_->GetStreamPropInfo(tempDesc, streamPropInfo, busAddresses);
         busPipeIter = FindPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return std::any_of(busAddresses.begin(), busAddresses.end(),
                                [&](const auto &busAddress) { return newPipeInfo->moduleInfo_.name == busAddress; }) &&
@@ -395,7 +481,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExec
         return oldPipeInfoList;
     }
     // get all existing pipes and select render/capture pipes
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = pipeManager_->GetPipeList();
     for (auto &curPipeInfo : pipeInfoList) {
         if (curPipeInfo->pipeRole_ == static_cast<AudioPipeRole>(streamDescs[0]->audioMode_)) {
             oldPipeInfoList.push_back(curPipeInfo);
@@ -620,13 +706,13 @@ ConcurrencyAction AudioPipeSelector::DetermineConcurrencyAction(
     std::shared_ptr<AudioStreamDescriptor> &existingStream,
     std::shared_ptr<AudioStreamDescriptor> &incomingStream)
 {
-    AudioPipeType existingPipe = AudioConcurrencyService::GetInstance().GetPipeTypeByRouteFlag(
+    AudioPipeType existingPipe = AudioConcurrencyManager::GetInstance().GetPipeTypeByRouteFlag(
         existingStream->routeFlag_, existingStream->audioMode_);
-    AudioPipeType commingPipe = AudioConcurrencyService::GetInstance().GetPipeTypeByRouteFlag(
+    AudioPipeType commingPipe = AudioConcurrencyManager::GetInstance().GetPipeTypeByRouteFlag(
         incomingStream->routeFlag_, incomingStream->audioMode_);
     SetPipeTypeByStreamType(existingPipe, existingStream);
     SetPipeTypeByStreamType(commingPipe, incomingStream);
-    ConcurrencyAction action = AudioConcurrencyService::GetInstance().GetConcurrencyAction(existingPipe, commingPipe);
+    ConcurrencyAction action = AudioConcurrencyManager::GetInstance().GetConcurrencyAction(existingPipe, commingPipe);
     action = IsSameAdapter(existingStream, incomingStream) ? action : PLAY_BOTH;
     bool isIncomingStreamIsLoopback = incomingStream->capturerInfo_.isLoopback ||
         incomingStream->rendererInfo_.isLoopback;
@@ -717,7 +803,7 @@ uint32_t AudioPipeSelector::GetRouteFlagByStreamDesc(std::shared_ptr<AudioStream
 {
     uint32_t flag = AUDIO_FLAG_NONE;
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, flag, "streamDesc is nullptr");
-    flag = configManager_.GetRouteFlag(streamDesc);
+    flag = pipeManager_->GetRouteFlag(streamDesc);
     return flag;
 }
 
@@ -726,9 +812,9 @@ void AudioPipeSelector::GetStreamPropInfoWithBusSelector(std::shared_ptr<AudioSt
 {
 #ifdef MULTI_BUS_ENABLE
     std::vector<std::string> busAddresses = AudioBusSelector::GetBusSelector().GetBusAddressesByStreamDesc(desc);
-    configManager_.GetStreamPropInfo(desc, info, busAddresses);
+    pipeManager_->GetStreamPropInfo(desc, info, busAddresses);
 #else
-    configManager_.GetStreamPropInfo(desc, info);
+    pipeManager_->GetStreamPropInfo(desc, info);
 #endif
 }
 
@@ -775,6 +861,7 @@ static void FillSpecialPipeInfo(AudioPipeInfo &info, std::shared_ptr<AdapterPipe
         info.moduleInfo_.fileName = "mch_dump_file";
         info.moduleInfo_.fixedLatency = "1";
         info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
+        info.moduleInfo_.suspendIdleTimeout = pipeInfoPtr->suspendIdleTimeout_;
     } else if (pipeInfoPtr->name_ == "offload_distributed_output") {
         info.moduleInfo_.className = "remote_offload";
         info.moduleInfo_.offloadEnable = "1";
@@ -818,7 +905,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
 
     info.moduleInfo_.format = AudioDefinitionPolicyUtils::enumToFormatStr[streamPropInfo->format_];
     info.moduleInfo_.rate = std::to_string(streamPropInfo->sampleRate_);
-    info.moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
+    info.moduleInfo_.channels = std::to_string(ConvertLayoutToAudioChannel(
         streamPropInfo->channelLayout_));
     info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
 
@@ -827,14 +914,17 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
         info.moduleInfo_.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
         info.moduleInfo_.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
         info.moduleInfo_.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
+    } else if (IsVoiceRecognitionMicInEcRequested(streamDesc)) {
+        UpdateMicInEcModuleInfo(streamDesc, info.moduleInfo_);
     }
+
     info.moduleInfo_.lib = pipeInfoPtr->paProp_.lib_;
     info.moduleInfo_.role = pipeInfoPtr->paProp_.role_;
     info.moduleInfo_.name = pipeInfoPtr->paProp_.moduleName_;
     info.moduleInfo_.busAddress = pipeInfoPtr->paProp_.busAddress_;
     info.moduleInfo_.adapterName = adapterInfoPtr->adapterName;
     info.moduleInfo_.className = adapterInfoPtr->adapterName;
-    info.moduleInfo_.OpenMicSpeaker = configManager_.GetUpdateRouteSupport() ? "1" : "0";
+    info.moduleInfo_.OpenMicSpeaker = pipeManager_->GetUpdateRouteSupport() ? "1" : "0";
 
     HILOG_COMM_INFO("[ConvertStreamDescToPipeInfo]Pipe name: %{public}s", pipeInfoPtr->name_.c_str());
     HILOG_COMM_INFO("[ConvertStreamDescToPipeInfo]info.moduleInfo_.channels: %{public}s, "
@@ -990,6 +1080,9 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
         CHECK_AND_CONTINUE(pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
                                pipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                                pipeInfo->audioStreamInfo_.channels == streamPropInfo->channels_);
+        if (streamDesc->IsRecording() && !pipeInfo->moduleInfo_.busAddress.empty()) {
+            CHECK_AND_CONTINUE(pipeInfoPtr->paProp_.busAddress_ == pipeInfo->moduleInfo_.busAddress);
+        }
 #else
         CHECK_AND_CONTINUE(IsPipeMatch(streamDesc, pipeInfo, adapterInfoPtr->adapterName));
 #endif
@@ -1037,8 +1130,7 @@ void AudioPipeSelector::MatchUltraFastPipe(const std::shared_ptr<AudioPipeInfo> 
 bool AudioPipeSelector::IsPipeFormatMatch(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo,
     std::shared_ptr<AudioPipeInfo> pipeInfo)
 {
-    std::string channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
-        streamPropInfo->channelLayout_));
+    std::string channels = std::to_string(ConvertLayoutToAudioChannel(streamPropInfo->channelLayout_));
     std::string channelLayout = std::to_string(streamPropInfo->channelLayout_);
     auto format = AudioDefinitionPolicyUtils::enumToFormatStr[streamPropInfo->format_];
     std::string sampleRate = std::to_string(streamPropInfo->sampleRate_);
@@ -1056,8 +1148,7 @@ void AudioPipeSelector::UpdatePipeInfoFromStreamProp(std::shared_ptr<AudioStream
 
     info.moduleInfo_.format = AudioDefinitionPolicyUtils::enumToFormatStr[streamPropInfo->format_];
     info.moduleInfo_.rate = std::to_string(streamPropInfo->sampleRate_);
-    info.moduleInfo_.channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
-        streamPropInfo->channelLayout_));
+    info.moduleInfo_.channels = std::to_string(ConvertLayoutToAudioChannel(streamPropInfo->channelLayout_));
     info.moduleInfo_.channelLayout = std::to_string(streamPropInfo->channelLayout_);
     info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
 

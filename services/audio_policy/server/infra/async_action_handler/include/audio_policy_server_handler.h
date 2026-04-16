@@ -52,7 +52,8 @@ public:
         ABANDON_CATEGORY_EVENT,
         FOCUS_INFOCHANGE,
         RINGER_MODEUPDATE_EVENT,
-        APP_VOLUME_CHANGE_EVENT,
+        SELF_APP_VOLUME_CHANGE_EVENT,
+        SYSTEM_APP_VOLUME_CHANGE_EVENT,
         ACTIVE_VOLUME_TYPE_CHANGE_EVENT,
         MIC_STATE_CHANGE_EVENT,
         MIC_STATE_CHANGE_EVENT_WITH_CLIENTID,
@@ -131,19 +132,23 @@ public:
         int32_t callerPid_ = -1;
         bool collaborationEnabled;
         SpatialAudioSourceType mode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+        int32_t zoneId = -1;
     };
 
     struct RendererDeviceChangeEvent {
         RendererDeviceChangeEvent() = delete;
         RendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
-            const AudioDeviceDescriptor outputDeviceInfo, const AudioStreamDeviceChangeReason &reason)
-            : clientPid_(clientPid), sessionId_(sessionId), outputDeviceInfo_(outputDeviceInfo), reason_(reason)
+            const AudioDeviceDescriptor outputDeviceInfo, const AudioStreamDeviceChangeReason &reason,
+            const AudioDeviceDescriptor preOutputDeviceInfo)
+            : clientPid_(clientPid), sessionId_(sessionId), outputDeviceInfo_(outputDeviceInfo), reason_(reason),
+              preOutputDeviceInfo_(preOutputDeviceInfo)
         {}
 
         const int32_t clientPid_;
         const uint32_t sessionId_;
         const AudioDeviceDescriptor outputDeviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
         AudioStreamDeviceChangeReasonExt reason_ = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
+        const AudioDeviceDescriptor preOutputDeviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
     };
 
     struct CapturerCreateEvent {
@@ -176,13 +181,14 @@ public:
     bool SendMicrophoneBlockedCallback(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc,
         DeviceBlockStatus status);
     void HandleMicrophoneBlockedCallback(const AppExecFwk::InnerEvent::Pointer &event);
-    bool SendVolumeKeyEventCallback(const VolumeEvent &volumeEvent);
-    bool SendVolumeDegreeEventCallback(const VolumeEvent &volumeEvent);
+    bool SendVolumeKeyEventCallback(const VolumeEvent &volumeEvent, const int32_t zoneId = 0);
+    bool SendVolumeDegreeEventCallback(const VolumeEvent &volumeEvent, const int32_t zoneId = 0);
     bool SendAudioFocusInfoChangeCallback(int32_t callbackCategory, const AudioInterrupt &audioInterrupt,
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &focusInfoList);
     bool SendRingerModeUpdatedCallback(const AudioRingerMode &ringMode);
     bool SendActiveVolumeTypeChangeCallback(const AudioVolumeType &volumeType);
-    bool SendAppVolumeChangeCallback(int32_t appUid, const VolumeEvent &volumeEvent);
+    bool SendSelfAppVolumeChangeCallback(int32_t appUid, const VolumeEvent &volumeEvent);
+    bool SendSystemAppVolumeChangeCallback(int32_t appUid, const VolumeEvent &volumeEvent);
     bool SendMicStateUpdatedCallback(const MicStateChangeEvent &micStateChangeEvent);
     bool SendMicStateWithClientIdCallback(const MicStateChangeEvent &micStateChangeEvent, int32_t clientId);
     bool SendInterruptEventInternalCallback(const InterruptEventInternal &interruptEvent);
@@ -199,7 +205,8 @@ public:
     bool SendRendererInfoEvent(const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
     bool SendCapturerInfoEvent(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos);
     bool SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
-        const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason);
+        const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason,
+        const AudioDeviceDescriptor &preOutputDeviceInfo);
     bool SendCapturerCreateEvent(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
         uint64_t sessionId, bool isSync, int32_t &error);
     bool SendCapturerRemovedEvent(uint64_t sessionId, bool isSync);
@@ -284,7 +291,8 @@ private:
     void HandleAudioSessionDeactiveCallback(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleNnStateChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleAudioSceneChange(const AppExecFwk::InnerEvent::Pointer &event);
-    void HandleAppVolumeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleSelfAppVolumeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleSystemAppVolumeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleAudioZoneEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleFormatUnsupportedErrorEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleActiveVolumeTypeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
@@ -311,6 +319,7 @@ private:
     bool IsForceGetDevByVolumeType(int32_t uid);
     bool IsForceGetZoneDevice(int32_t uid);
     bool IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent);
+    bool IsTargetZoneForVolumeKeyEvent(int32_t pid, int32_t zoneId);
     bool BuildStateChangedEvent(InterruptHint hintType, float &duckVolume,
         AudioSessionStateChangedEvent &stateChangedEvent);
     void ValidatePreferredOutputDeviceCallback(int32_t clientPid,

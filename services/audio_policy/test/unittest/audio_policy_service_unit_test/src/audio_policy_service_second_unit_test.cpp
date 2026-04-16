@@ -31,6 +31,7 @@
 #include <memory>
 #include <thread>
 #include <vector>
+#include "audio_core_config_manager.h"
 
 using namespace testing::ext;
 using namespace std;
@@ -209,11 +210,11 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, IsWiredHeadSet_001, TestSize.Level1)
 {
     auto server = GetServerUtil::GetServerPtr();
     DeviceType deviceType = DeviceType::DEVICE_TYPE_MAX;
-    bool ret = server->audioPolicyService_.audioVolumeManager_.IsWiredHeadSet(deviceType);
+    bool ret = server->audioPolicyService_.audioVolumeManager_.safeVolumeManager_.IsWiredHeadSet(deviceType);
     EXPECT_EQ(ret, false);
 
     deviceType = DeviceType::DEVICE_TYPE_WIRED_HEADSET;
-    ret = server->audioPolicyService_.audioVolumeManager_.IsWiredHeadSet(deviceType);
+    ret = server->audioPolicyService_.audioVolumeManager_.safeVolumeManager_.IsWiredHeadSet(deviceType);
     EXPECT_EQ(ret, true);
 }
 
@@ -226,11 +227,11 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, IsBlueTooth_001, TestSize.Level1)
 {
     auto server = GetServerUtil::GetServerPtr();
     DeviceType deviceType = DeviceType::DEVICE_TYPE_SPEAKER;
-    bool ret = server->audioPolicyService_.audioVolumeManager_.IsBlueTooth(deviceType);
+    bool ret = server->audioPolicyService_.audioVolumeManager_.safeVolumeManager_.IsBlueTooth(deviceType);
     EXPECT_EQ(ret, false);
 
     deviceType = DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP;
-    ret = server->audioPolicyService_.audioVolumeManager_.IsBlueTooth(deviceType);
+    ret = server->audioPolicyService_.audioVolumeManager_.safeVolumeManager_.IsBlueTooth(deviceType);
     EXPECT_EQ(ret, true);
 }
 
@@ -440,47 +441,47 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetVoipRendererFlag_001, TestSize.Level1
     AudioSamplingRate samplingRate = SAMPLE_RATE_8000;
     int32_t ret;
 
-    server->audioPolicyService_.audioConfigManager_.normalVoipFlag_ = false;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(false);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().normalVoipFlag_ = false;
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(false);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.normalVoipFlag_ = true;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().normalVoipFlag_ = true;
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = PRIMARY_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(false);
-    server->audioPolicyService_.audioConfigManager_.normalVoipFlag_ = false;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(false);
+    AudioCoreConfigManager::GetInstance().normalVoipFlag_ = false;
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = BLUETOOTH_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(false);
-    server->audioPolicyService_.audioConfigManager_.normalVoipFlag_ = false;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(false);
+    AudioCoreConfigManager::GetInstance().normalVoipFlag_ = false;
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = PRIMARY_SPEAKER;
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = USB_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = PRIMARY_SPEAKER;
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(false);
-    server->audioPolicyService_.audioConfigManager_.normalVoipFlag_ = false;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(false);
+    AudioCoreConfigManager::GetInstance().normalVoipFlag_ = false;
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_VOIP_DIRECT);
 }
 
@@ -499,37 +500,37 @@ HWTEST_F(AudioPolicyServiceExtUnitTest, GetVoipRendererFlag_002, TestSize.Level1
 
     sinkPortName = PRIMARY_SPEAKER;
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_VOIP_FAST);
 
     sinkPortName = USB_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     samplingRate = SAMPLE_RATE_48000;
     sinkPortName = PRIMARY_SPEAKER;
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_VOIP_FAST);
 
     sinkPortName = USB_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     samplingRate = SAMPLE_RATE_44100;
     sinkPortName = PRIMARY_SPEAKER;
     networkId = LOCAL_NETWORK_ID;
-    server->audioPolicyService_.audioConfigManager_.OnVoipConfigParsed(true);
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    AudioCoreConfigManager::GetInstance().OnVoipConfigParsed(true);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 
     sinkPortName = USB_SPEAKER;
     networkId = REMOTE_NETWORK_ID;
-    ret = server->audioPolicyService_.audioConfigManager_.GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
+    ret = AudioCoreConfigManager::GetInstance().GetVoipRendererFlag(sinkPortName, networkId, samplingRate);
     EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 }
 

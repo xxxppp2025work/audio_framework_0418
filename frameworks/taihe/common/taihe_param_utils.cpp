@@ -304,6 +304,26 @@ int32_t TaiheParamUtils::GetAudioDeviceDescriptorVector(
     return AUDIO_OK;
 }
 
+int32_t TaiheParamUtils::GetAudioDeviceTypeVector(
+    std::vector<OHOS::AudioStandard::DeviceType> &deviceTypeVector, array_view<DeviceType> in)
+{
+    if (in.empty()) {
+        deviceTypeVector = {};
+        AUDIO_ERR_LOG("DeviceTypeVector vector is empty!");
+        return AUDIO_INVALID_PARAM;
+    }
+
+    for (DeviceType &element : in) {
+        int32_t intValue = element.get_value();
+        if (std::find(DEVICE_TYPE_SET.begin(), DEVICE_TYPE_SET.end(), intValue) == DEVICE_TYPE_SET.end()) {
+            AUDIO_INFO_LOG("Undefined device type: %{public}d", intValue);
+            return AUDIO_INVALID_PARAM;
+        }
+        deviceTypeVector.emplace_back(static_cast<OHOS::AudioStandard::DeviceType>(intValue));
+    }
+    return AUDIO_OK;
+}
+
 int32_t TaiheParamUtils::GetAudioCapturerInfo(OHOS::AudioStandard::AudioCapturerInfo &capturerInfo,
     AudioCapturerInfo const &in)
 {
@@ -611,7 +631,7 @@ VolumeEvent TaiheParamUtils::SetValueVolumeEvent(const OHOS::AudioStandard::Volu
         .volumeMode = taihe::optional<AudioVolumeMode>(std::in_place_t{},
             TaiheAudioEnum::GetJsAudioVolumeMode(volumeEvent.volumeMode)),
         .percentage = taihe::optional<int32_t>(std::in_place_t{}, volumeEvent.volumeDegree),
-        
+        .appUid = taihe::optional<int32_t>(std::in_place_t{}, volumeEvent.appUid),
     };
     return taiheVolumeEvent;
 }
@@ -740,6 +760,7 @@ CurrentOutputDeviceChangedEvent TaiheParamUtils::SetValueCurrentOutputDeviceChan
         .devices = TaiheParamUtils::SetDeviceDescriptors(event.devices),
         .changeReason = TaiheAudioEnum::ToTaiheAudioStreamDeviceChangeReason(event.changeReason),
         .recommendedAction = TaiheAudioEnum::ToTaiheOutputDeviceChangeRecommendedAction(event.recommendedAction),
+        .preDevices = TaiheParamUtils::SetDeviceDescriptors(event.preDevices),
     };
     return currentOutputDeviceChangedEvent;
 }
@@ -898,5 +919,26 @@ CurrentInputDeviceChangedEvent TaiheParamUtils::SetValueCurrentInputDeviceChange
         .changeReason = TaiheAudioEnum::ToTaiheAudioStreamDeviceChangeReason(event.changeReason),
     };
     return currentInputDeviceChangedEvent;
+}
+
+taihe::array<ActiveStreamVolumeInfo> TaiheParamUtils::ToTaiheActiveStreamsVolumeInfo(
+    const std::vector<OHOS::AudioStandard::ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    std::vector<ActiveStreamVolumeInfo> result;
+    for (const auto &activeStreamVolumeInfo : activeStreamsVolumeInfo) {
+        result.emplace_back(ToTaiheActiveStreamVolumeInfo(activeStreamVolumeInfo));
+    }
+    return taihe::array<ActiveStreamVolumeInfo>(result);
+}
+
+ActiveStreamVolumeInfo TaiheParamUtils::ToTaiheActiveStreamVolumeInfo(
+    const OHOS::AudioStandard::ActiveStreamVolumeInfo &src)
+{
+    ActiveStreamVolumeInfo activeStreamVolumeInfo = {
+        .volumeType = TaiheAudioEnum::GetJsAudioVolumeType(src.volumeType_),
+        .appVolume = src.systemAppVolumePercentage_,
+        .clientUid = src.clientUid_,
+    };
+    return activeStreamVolumeInfo;
 }
 } // namespace ANI::Audio

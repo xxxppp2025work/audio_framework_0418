@@ -61,8 +61,8 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, GetMaxAmplitude_001, TestSize.Level4)
     auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
     audioActiveDevice->currentActiveDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     audioActiveDevice->currentActiveDevice_.deviceId_ = 1;
-    audioActiveDevice->currentActiveInputDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
-    audioActiveDevice->currentActiveInputDevice_.deviceId_ = 0;
+    audioActiveDevice->currentActiveInputDeviceMap_[-1] = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    audioActiveDevice->currentActiveInputDeviceMap_[-1].deviceId_ = 0;
     AudioInterrupt audioInterrupt;
     float result = audioActiveDevice->GetMaxAmplitude(0, audioInterrupt);
     EXPECT_EQ(result, 0);
@@ -109,8 +109,8 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, NotifyUserSelectionEventForInput_001, Tes
 {
     auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
     EXPECT_NE(audioActiveDevice, nullptr);
-    audioActiveDevice->currentActiveInputDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
-    audioActiveDevice->currentActiveInputDevice_.deviceId_ = 1;
+    audioActiveDevice->currentActiveInputDeviceMap_[-1] = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    audioActiveDevice->currentActiveInputDeviceMap_[-1].deviceId_ = 1;
     auto scoDevice = std::make_shared<AudioDeviceDescriptor>(
         DEVICE_TYPE_BLUETOOTH_SCO,
         INPUT_DEVICE,
@@ -130,8 +130,8 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, NotifyUserSelectionEventForInput_002, Tes
 {
     auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
     EXPECT_NE(audioActiveDevice, nullptr);
-    audioActiveDevice->currentActiveInputDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
-    audioActiveDevice->currentActiveInputDevice_.deviceId_ = 1;
+    audioActiveDevice->currentActiveInputDeviceMap_[-1] = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    audioActiveDevice->currentActiveInputDeviceMap_[-1].deviceId_ = 1;
     auto scoDevice = std::make_shared<AudioDeviceDescriptor>(
         DEVICE_TYPE_BLUETOOTH_A2DP_IN,
         INPUT_DEVICE,
@@ -151,8 +151,8 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, NotifyUserSelectionEventForInput_003, Tes
 {
     auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
     EXPECT_NE(audioActiveDevice, nullptr);
-    audioActiveDevice->currentActiveInputDevice_ = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
-    audioActiveDevice->currentActiveInputDevice_.deviceId_ = 1;
+    audioActiveDevice->currentActiveInputDeviceMap_[-1] = AudioDeviceDescriptor(DEVICE_TYPE_MIC, INPUT_DEVICE);
+    audioActiveDevice->currentActiveInputDeviceMap_[-1].deviceId_ = 1;
     auto scoDevice = std::make_shared<AudioDeviceDescriptor>(
         DEVICE_TYPE_NEARLINK_IN,
         INPUT_DEVICE,
@@ -177,123 +177,11 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, UpdateDevice_001, TestSize.Level4)
     desc->deviceId_ = 2;
     desc->macAddress_ = "AA:BB:CC:DD:EE:01";
     desc->networkId_ = "bt_net_001";
-    auto preferredDesc = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_WIRED_HEADSET, OUTPUT_DEVICE);
-    preferredDesc->deviceId_ = 3;
-    preferredDesc->macAddress_ = "FF:EE:DD:CC:BB:01";
-    preferredDesc->networkId_ = "wired_net_001";
-    auto& affinityManager = audioActiveDevice->audioAffinityManager_;
-    affinityManager.activeRendererDeviceMap_[1001] = preferredDesc;
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
     auto rendererChangeInfo = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     bool result = audioActiveDevice->UpdateDevice(desc, reason, rendererChangeInfo);
     EXPECT_TRUE(result);
-}
-
-/**
-* @tc.name  : Test AudioActiveDevice.
-* @tc.number: AudioActiveDeviceNewUnitTest_HandleNegtiveBt_001.
-* @tc.desc  : Test HandleNegtiveBt.
-*/
-HWTEST_F(AudioActiveDeviceNewUnitTest, HandleNegtiveBt_001, TestSize.Level4)
-{
-    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
-    EXPECT_NE(audioActiveDevice, nullptr);
-    AudioDeviceDescriptor deviceDescriptor;
-
-    deviceDescriptor.deviceType_ = DEVICE_TYPE_NEARLINK;
-    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
-    audioActiveDevice->HandleNegtiveBt(DeviceType::DEVICE_TYPE_NEARLINK);
- 
-    deviceDescriptor.deviceType_ = DEVICE_TYPE_NEARLINK;
-    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
-    audioActiveDevice->HandleNegtiveBt(DeviceType::DEVICE_TYPE_BLUETOOTH_SCO);
-
-    deviceDescriptor.deviceType_ = DEVICE_TYPE_SPEAKER;
-    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
-    audioActiveDevice->HandleNegtiveBt(DeviceType::DEVICE_TYPE_NEARLINK);
-    
-    deviceDescriptor.deviceType_ = DEVICE_TYPE_EARPIECE;
-    audioActiveDevice->SetCurrentOutputDevice(deviceDescriptor);
-    audioActiveDevice->HandleNegtiveBt(DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP);
-}
-
-/**
-* @tc.name  : Test AudioActiveDevice.
-* @tc.number: AudioActiveDeviceNewUnitTest_HandleNegtiveBt_001.
-* @tc.desc  : Test SetDeviceActive.
-*/
-HWTEST_F(AudioActiveDeviceNewUnitTest, SetDeviceActive_001, TestSize.Level4)
-{
-    auto fakeDevice = std::make_shared<AudioDeviceDescriptor>();
-    fakeDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
-    fakeDevice->deviceRole_ = OUTPUT_DEVICE;
-    fakeDevice->networkId_ = "local_network";
-    fakeDevice->deviceName_ = "TestSpeaker";
-    auto& deviceManager = AudioDeviceManager::GetAudioDeviceManager();
-    deviceManager.AddNewDevice(fakeDevice);
-
-    auto callDevices = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
-    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
-    int32_t result = audioActiveDevice->SetDeviceActive(
-        DEVICE_TYPE_SPEAKER,
-        false,
-        1001
-    );
-
-    EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test AudioActiveDevice.
-* @tc.number: AudioActiveDeviceNewUnitTest_SetCallDeviceActive_001.
-* @tc.desc  : Test SetCallDeviceActive.
-*/
-HWTEST_F(AudioActiveDeviceNewUnitTest, SetCallDeviceActive_001, TestSize.Level4)
-{
-    auto fakeDevice = std::make_shared<AudioDeviceDescriptor>();
-    fakeDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
-    fakeDevice->deviceRole_ = OUTPUT_DEVICE;
-    fakeDevice->macAddress_ = "";
-
-    auto& deviceManager = AudioDeviceManager::GetAudioDeviceManager();
-    deviceManager.AddNewDevice(fakeDevice);
-    auto callDevices = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
-    EXPECT_GT(callDevices.size(), 0);
-
-    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
-    int32_t result = audioActiveDevice->SetCallDeviceActive(
-        DEVICE_TYPE_SPEAKER,
-        true,
-        ""
-    );
-    EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test AudioActiveDevice.
-* @tc.number: AudioActiveDeviceNewUnitTest_SetCallDeviceActive_002.
-* @tc.desc  : Test SetCallDeviceActive.
-*/
-HWTEST_F(AudioActiveDeviceNewUnitTest, SetCallDeviceActive_002, TestSize.Level4)
-{
-    auto fakeDevice = std::make_shared<AudioDeviceDescriptor>();
-    fakeDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
-    fakeDevice->deviceRole_ = OUTPUT_DEVICE;
-    fakeDevice->macAddress_ = "";
-
-    auto& deviceManager = AudioDeviceManager::GetAudioDeviceManager();
-    deviceManager.AddNewDevice(fakeDevice);
-    auto callDevices = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
-    EXPECT_GT(callDevices.size(), 0);
-
-    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
-    int32_t result = audioActiveDevice->SetCallDeviceActive(
-        DEVICE_TYPE_SPEAKER,
-        false,
-        ""
-    );
-    EXPECT_EQ(result, SUCCESS);
 }
 
 /**

@@ -29,7 +29,6 @@
 #ifdef FEATURE_DEVICE_MANAGER
 #endif
 
-#include "audio_affinity_manager.h"
 #include "audio_collaborative_service.h"
 #include "audio_spatialization_service.h"
 #include "audio_converter_parser.h"
@@ -70,6 +69,7 @@ const std::string LIVE_EFFECT_TABLE_TYPE = "system";
 const std::string LIVE_EFFECT_ON = "NRON";
 const int32_t INVALID_VALUE = -1;
 static const std::unordered_set<std::string> ANRCategories = {"AINR", "PNR"};
+static constexpr int32_t MEDIA_SERVICE_UID = 1013;
 
 AudioPolicyService::~AudioPolicyService()
 {
@@ -77,41 +77,33 @@ AudioPolicyService::~AudioPolicyService()
     Deinit();
 }
 
-bool AudioPolicyService::LoadAudioPolicyConfig()
+void AudioPolicyService::RecordBootStateTime(AudioPolicyServerBootState state, int64_t curTime)
 {
-    bool ret = audioConfigManager_.Init();
-    if (!ret) {
-        AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio Policy Config Load Configuration failed");
-        AudioCoreService::GetCoreService()->SetConfigParserFlag();
-    }
-    CHECK_AND_RETURN_RET_LOG(ret, false, "Audio Policy Config Load Configuration failed");
-    AudioCoreService::GetCoreService()->SetConfigParserFlag();
-    isFastControlled_ = getFastControlParam();
-    if (!ret) {
-        AudioPolicyUtils::GetInstance().WriteServiceStartupError("Audio Config Parse failed");
-    }
-    CHECK_AND_RETURN_RET_LOG(ret, false, "Audio Config Parse failed");
-    return ret;
+    audioPolicyDump_.RecordBootStateTime(state, curTime);
+}
+
+void AudioPolicyService::RecordBootStateTime(BootAnimationState state, int32_t uid, int64_t curTime)
+{
+    CHECK_AND_RETURN(uid == BOOT_ANIMATION_UID);
+    audioPolicyDump_.RecordBootStateTime(state, uid, curTime);
 }
 
 bool AudioPolicyService::Init(void)
 {
     audioPolicyManager_.Init();
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_CONFIG, ClockTime::GetCurMilli());
     audioEffectService_.EffectServiceInit();
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_EFFECT_CONFIG, ClockTime::GetCurMilli());
     audioDeviceManager_.ParseDeviceXml();
-    audioAffinityManager_.ParseAffinityXml();
 #ifdef AUDIO_WIRED_DETECT
     audioPnpServer_.init();
 #endif
     audioGlobalConfigManager_.ParseGlobalConfigXml();
-
-    bool ret = LoadAudioPolicyConfig();
-    if (!ret) {
-        return ret;
-    }
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_POLICY_GLOBAL_CONFIG, ClockTime::GetCurMilli());
 
 #ifdef FEATURE_DTMF_TONE
-    ret = audioToneManager_.LoadToneDtmfConfig();
+    bool ret = audioToneManager_.LoadToneDtmfConfig();
+    RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_TONE_DTMF_CONFIG, ClockTime::GetCurMilli());
     CHECK_AND_RETURN_RET_LOG(ret, false, "Audio Tone Load Configuration failed");
 #endif
 
@@ -119,18 +111,13 @@ bool AudioPolicyService::Init(void)
     std::string versionType = OHOS::system::GetParameter("const.logsystem.versiontype", "commercial");
     AudioDump::GetInstance().SetVersionType(versionType);
 
-    ecEnableState_ = system::GetBoolParameter("const.multimedia.audio.fwk_ec.enable", 0);
-    audioConfigManager_.SetEcEnableState(ecEnableState_);
+    ecEnableState_ = GetEcEnableParam();
+    AudioCoreService::GetCoreService()->SetEcEnableState(ecEnableState_);
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     AudioServerProxy::GetInstance().SetInnerCapLimitProxy(audioGlobalConfigManager_.GetCapLimit());
 #endif
     return true;
-}
-
-int32_t AudioPolicyService::GetEcEnableState()
-{
-    return ecEnableState_;
 }
 
 void AudioPolicyService::CreateRecoveryThread()
@@ -176,36 +163,6 @@ void AudioPolicyService::Deinit(void)
     audioDeviceStatus_.DeInit();
     audioDeviceLock_.DeInit();
     return;
-}
-
-void SafeVolumeEventSubscriber::OnReceiveEvent(const EventFwk::CommonEventData &eventData)
-{
-    if (eventReceiver_ == nullptr) {
-        AUDIO_ERR_LOG("eventReceiver_ is nullptr.");
-        return;
-    }
-    eventReceiver_(eventData);
-}
-
-void AudioPolicyService::SubscribeSafeVolumeEvent()
-{
-    AUDIO_INFO_LOG("enter.");
-    EventFwk::MatchingSkills matchingSkills;
-    matchingSkills.AddEvent(AUDIO_RESTORE_VOLUME_EVENT);
-    matchingSkills.AddEvent(AUDIO_INCREASE_VOLUME_EVENT);
-    EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
-    auto commonSubscribePtr = std::make_shared<SafeVolumeEventSubscriber>(subscribeInfo,
-        std::bind(&AudioPolicyService::OnReceiveEvent, this, std::placeholders::_1));
-    if (commonSubscribePtr == nullptr) {
-        AUDIO_ERR_LOG("commonSubscribePtr is nullptr");
-        return;
-    }
-    EventFwk::CommonEventManager::SubscribeCommonEvent(commonSubscribePtr);
-}
-
-void AudioPolicyService::OnReceiveEvent(const EventFwk::CommonEventData &eventData)
-{
-    audioVolumeManager_.OnReceiveEvent(eventData);
 }
 
 int32_t AudioPolicyService::SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel)
@@ -295,9 +252,9 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetDevic
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPreferredInputDeviceDescriptors(
-    AudioCapturerInfo &captureInfo, std::string networkId)
+    AudioCapturerInfo &captureInfo, std::string networkId, const int32_t uid)
 {
-    return audioDeviceLock_.GetPreferredInputDeviceDescriptors(captureInfo, networkId);
+    return audioDeviceLock_.GetPreferredInputDeviceDescriptors(captureInfo, networkId, uid);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPreferredOutputDeviceDescInner(
@@ -315,17 +272,6 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPrefe
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetOutputDevice(
     sptr<AudioRendererFilter> audioRendererFilter)
 {
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    if (audioRendererFilter->uid != -1) {
-        shared_ptr<AudioDeviceDescriptor> preferredDesc =
-            audioAffinityManager_.GetRendererDevice(audioRendererFilter->uid);
-        std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*preferredDesc);
-        CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, deviceList, "devDesc is nullptr.");
-        if (devDesc->deviceId_ != 0) {
-            deviceList.push_back(devDesc);
-            return deviceList;
-        }
-    }
     return audioDeviceCommon_.GetPreferredOutputDeviceDescInner(audioRendererFilter->rendererInfo,
         LOCAL_NETWORK_ID, audioRendererFilter->uid);
 }
@@ -334,12 +280,6 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetInput
     sptr<AudioCapturerFilter> audioCapturerFilter)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    if (audioCapturerFilter->uid != -1) {
-        shared_ptr<AudioDeviceDescriptor> preferredDesc =
-            audioAffinityManager_.GetCapturerDevice(audioCapturerFilter->uid);
-        std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*preferredDesc);
-        deviceList.push_back(devDesc);
-    }
     return deviceList;
 }
 
@@ -415,6 +355,7 @@ void AudioPolicyService::RegisterAccessibilityMonitorHelper()
     AudioPolicyDataShareListener::RegisterAccessiblilityBalance();
     AudioPolicyDataShareListener::RegisterAccessiblilityMono();
     AudioPolicyDataShareListener::RegisterBroadcast();
+    AudioPolicyDataShareListener::RegisterVehiclePriority();
 }
 
 void AudioPolicyService::OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop)
@@ -447,6 +388,11 @@ void AudioPolicyService::OnPrivacyDeviceSelected(DeviceType devType, const std::
 void AudioPolicyService::OnConnectFailed(AudioDeviceDescriptor &desc)
 {
     audioDeviceLock_.OnConnectFailed(desc);
+}
+
+void AudioPolicyService::OnVehiclePriorityChanged(bool enable)
+{
+    AudioCoreService::GetCoreService()->GetEventEntry()->OnVehiclePriorityChanged(enable);
 }
 
 void AudioPolicyService::LoadEffectLibrary()
@@ -537,6 +483,28 @@ int32_t AudioPolicyService::GetCurrentCapturerChangeInfos(vector<shared_ptr<Audi
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> inputDevices =
         audioConnectedDevice_.GetDevicesInner(INPUT_DEVICES_FLAG);
+#ifdef INPUT_FEATURE_INDEPENDENT_MODE
+    size_t capturerInfosSize = audioCapturerChangeInfos.size();
+    for (size_t i = 0; i < capturerInfosSize; i++) {
+        CHECK_AND_CONTINUE(audioCapturerChangeInfos[i] != nullptr);
+        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, status, "pipeManager_ is nullptr");
+        std::shared_ptr<AudioStreamDescriptor> streamDesc =
+            pipeManager_->GetStreamDescById(audioCapturerChangeInfos[i]->sessionId);
+        CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, status, "streamDesc is nullptr");
+        DeviceType activeDeviceType = audioActiveDevice_.GetCurrentInputDeviceType(streamDesc->GetRealUid());
+        DeviceRole activeDeviceRole = INPUT_DEVICE;
+        for (std::shared_ptr<AudioDeviceDescriptor> desc : inputDevices) {
+            if ((desc->deviceType_ == activeDeviceType) && (desc->deviceRole_ == activeDeviceRole)) {
+                UpdateCapturerInfoWhenNoPermission(audioCapturerChangeInfos[i], hasSystemPermission);
+                CHECK_AND_CONTINUE(audioRouterCenter_.IsConfigRouterStrategy(
+                    audioCapturerChangeInfos[i]->capturerInfo.sourceType));
+                audioDeviceCommon_.UpdateDeviceInfo(audioCapturerChangeInfos[i]->inputDeviceInfo, desc,
+                    hasBTPermission, hasSystemPermission);
+                break;
+            }
+        }
+    }
+#else
     DeviceType activeDeviceType = audioActiveDevice_.GetCurrentInputDeviceType();
     DeviceRole activeDeviceRole = INPUT_DEVICE;
     for (std::shared_ptr<AudioDeviceDescriptor> desc : inputDevices) {
@@ -550,7 +518,7 @@ int32_t AudioPolicyService::GetCurrentCapturerChangeInfos(vector<shared_ptr<Audi
             break;
         }
     }
-
+#endif
     return status;
 }
 
@@ -565,16 +533,6 @@ void AudioPolicyService::UpdateDescWhenNoBTPermission(vector<std::shared_ptr<Aud
             desc = copyDesc;
         }
     }
-}
-
-bool AudioPolicyService::getFastControlParam()
-{
-    int32_t fastControlFlag = 1; // default 1, set isFastControlled_ true
-    GetSysPara("persist.multimedia.audioflag.fastcontrolled", fastControlFlag);
-    if (fastControlFlag == 0) {
-        isFastControlled_ = false;
-    }
-    return isFastControlled_;
 }
 
 void AudioPolicyService::SetDefaultDeviceLoadFlag(bool isLoad)
@@ -626,24 +584,26 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
         deviceInfo.deviceType_ = curOutputDeviceDesc.deviceType_;
         deviceInfo.deviceRole_ = OUTPUT_DEVICE;
         targetStreamInfo.format = curOutputDeviceDesc.deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP ?
-            audioConfigManager_.GetFastFormat() : SAMPLE_S16LE;
+            AudioCoreService::GetCoreService()->GetFastFormat() : SAMPLE_S16LE;
+
         CHECK_AND_RETURN_RET_LOG(IsDevicePlaybackSupported(config, deviceInfo), ERROR, "device not support playback");
     } else {
+        int32_t uid = GetRealUid(config);
         if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
             AudioCapturerInfo capturerInfo = config.capturerInfo;
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> preferredDeviceList =
-                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID)
-                          : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID));
+                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID, uid)
+                : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID, uid));
             int32_t type = audioDeviceCommon_.GetPreferredInputStreamTypeInner(capturerInfo.sourceType,
                 preferredDeviceList[0]->deviceType_, capturerInfo.originalFlag, preferredDeviceList[0]->networkId_,
                 samplingRate);
             deviceInfo.deviceRole_ = INPUT_DEVICE;
             return GetVoipDeviceInfo(config, deviceInfo, type, preferredDeviceList);
         }
-        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice().deviceId_;
-        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice().networkId_;
+        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice(uid).deviceId_;
+        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice(uid).networkId_;
         deviceInfo.deviceRole_ = INPUT_DEVICE;
-        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType();
+        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType(uid);
     }
 
     // todo
@@ -655,6 +615,14 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
     audioRouteMap_.GetNetworkIDInFastRouterMap(config.appInfo.appUid, deviceInfo.deviceRole_, deviceInfo.networkId_);
     deviceInfo.a2dpOffloadFlag_ = GetA2dpOffloadFlag();
     return SUCCESS;
+}
+
+int32_t AudioPolicyService::GetRealUid(const AudioProcessConfig &config)
+{
+    if (config.callerUid == MEDIA_SERVICE_UID) {
+        return config.appInfo.appUid;
+    }
+    return config.callerUid;
 }
 
 int32_t AudioPolicyService::GetRemoteDeviceName(const std::string &deviceId, std::string &deviceName)
@@ -713,13 +681,19 @@ void AudioPolicyService::SetParameterCallback(const std::shared_ptr<AudioParamet
 
 bool AudioPolicyService::IsSupportInnerCaptureOffload()
 {
-    return audioConfigManager_.IsSupportInnerCaptureOffload();
+    return AudioCoreService::GetCoreService()->IsSupportInnerCaptureOffload();
+}
+
+bool AudioPolicyService::IsEnhancedRoutingSupported()
+{
+    return AudioCoreService::GetCoreService()->GetEnhancedRoutingSupported();
 }
 
 int32_t AudioPolicyService::GetMaxRendererInstances()
 {
-    return audioConfigManager_.GetMaxRendererInstances();
+    return AudioCoreService::GetCoreService()->GetMaxRendererInstances();
 }
+
 
 void AudioPolicyService::RegisterBluetoothListener()
 {
@@ -775,6 +749,7 @@ void AudioPolicyService::RegisterDataObserver()
     audioConnectedDevice_.RegisterNameMonitorHelper();
     audioPolicyManager_.RegisterDoNotDisturbStatus();
     audioPolicyManager_.RegisterDoNotDisturbStatusWhiteList();
+    audioPolicyManager_.RegisterAppIndividualVolumeEnableObserver();
 }
 
 int32_t AudioPolicyService::GetHardwareOutputSamplingRate(const std::shared_ptr<AudioDeviceDescriptor> &desc)
@@ -787,7 +762,8 @@ int32_t AudioPolicyService::GetHardwareOutputSamplingRate(const std::shared_ptr<
     CHECK_AND_RETURN_RET(ret, -1);
 
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> deviceClassInfo = {};
-    audioConfigManager_.GetDeviceClassInfo(deviceClassInfo);
+    AudioCoreService::GetCoreService()->GetDeviceClassInfo(deviceClassInfo);
+
     DeviceType clientDevType = desc->deviceType_;
     for (const auto &device : deviceClassInfo) {
         auto moduleInfoList = device.second;

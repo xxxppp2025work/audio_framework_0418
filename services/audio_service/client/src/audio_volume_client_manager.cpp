@@ -60,7 +60,12 @@ int32_t AudioVolumeClientManager::SetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -98,7 +103,12 @@ int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -123,7 +133,6 @@ int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t 
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -131,7 +140,12 @@ int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -236,7 +250,6 @@ int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute,
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -244,7 +257,12 @@ int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute,
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -271,7 +289,6 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -279,7 +296,12 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -304,7 +326,6 @@ bool AudioVolumeClientManager::IsStreamActive(AudioVolumeType volumeType) const
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -313,7 +334,12 @@ bool AudioVolumeClientManager::IsStreamActive(AudioVolumeType volumeType) const
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
         case STREAM_CAMCORDER:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, false, "volumeType=%{public}d. No system permission", volumeType);
@@ -456,7 +482,12 @@ int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
-                break;
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
+            break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -480,7 +511,6 @@ int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, in
     switch (volumeType) {
         case STREAM_MUSIC:
         case STREAM_RING:
-        case STREAM_NOTIFICATION:
         case STREAM_VOICE_CALL:
         case STREAM_VOICE_COMMUNICATION:
         case STREAM_VOICE_ASSISTANT:
@@ -488,7 +518,12 @@ int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
+        // SystemAPI
+        case STREAM_NOTIFICATION:
         case STREAM_ULTRASONIC:
 #ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
@@ -804,20 +839,20 @@ int32_t AudioVolumeClientManager::SetSelfAppVolume(int32_t volume, int32_t flag)
 }
 
 // LCOV_EXCL_START
-int32_t AudioVolumeClientManager::SetAppVolume(int32_t appUid, int32_t volume, int32_t flag)
+int32_t AudioVolumeClientManager::SetSystemAppVolumePercentageForUid(int32_t appUid, int32_t volumePercentage)
 {
-    AUDIO_INFO_LOG("enter AudioSystemManager::SetAppVolume");
+    AUDIO_INFO_LOG("enter");
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "SetAppVolume: No system permission");
-    return AudioPolicyManager::GetInstance().SetAppVolumeLevel(appUid, volume);
+    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    return AudioPolicyManager::GetInstance().SetSystemAppVolumePercentageForUid(appUid, volumePercentage);
 }
 
-int32_t AudioVolumeClientManager::GetAppVolume(int32_t appUid, int32_t &volumeLevel) const
+int32_t AudioVolumeClientManager::GetSystemAppVolumePercentageForUid(int32_t appUid, int32_t &volumePercentage) const
 {
-    AUDIO_INFO_LOG("enter AudioSystemManager::GetAppVolume");
+    AUDIO_INFO_LOG("enter");
     bool ret = PermissionUtil::VerifySelfPermission();
-    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "GetAppVolume: No system permission");
-    return AudioPolicyManager::GetInstance().GetAppVolumeLevel(appUid, volumeLevel);
+    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    return AudioPolicyManager::GetInstance().GetSystemAppVolumePercentageForUid(appUid, volumePercentage);
 }
 
 int32_t AudioVolumeClientManager::GetSelfAppVolume(int32_t &volumeLevel) const
@@ -893,6 +928,15 @@ int32_t AudioVolumeClientManager::SetActiveVolumeTypeCallback(
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
         "SetActiveVolumeTypeCallback: callback is nullptr");
     return AudioPolicyManager::GetInstance().SetActiveVolumeTypeCallback(callback);
+}
+
+int32_t AudioVolumeClientManager::GetActiveStreamsVolumeInfo(
+    std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    AUDIO_INFO_LOG("enter");
+    bool ret = PermissionUtil::VerifySelfPermission();
+    CHECK_AND_RETURN_RET_LOG(ret, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
+    return AudioPolicyManager::GetInstance().GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
 }
 } // namespace AudioStandard
 } // namespace OHOS

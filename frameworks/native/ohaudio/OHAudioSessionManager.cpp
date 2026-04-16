@@ -407,6 +407,31 @@ OH_AudioCommon_Result OH_AudioSessionManager_EnableMuteSuggestionWhenMixWithOthe
     return ohAudioSessionManager->EnableMuteSuggestionWhenMixWithOthers(enable);
 }
 
+OH_AudioCommon_Result OH_AudioSessionManager_SetCaptureMuteHint(
+    OH_AudioSessionManager *audioSessionManager, bool mute)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "audioSessionManager is nullptr");
+    OHAudioSessionManager* ohAudioSessionManager = convertManager(audioSessionManager);
+    CHECK_AND_RETURN_RET_LOG(ohAudioSessionManager != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "ohAudioSessionManager is nullptr");
+    return ohAudioSessionManager->SetCapturerMuteHint(mute);
+}
+
+OH_AudioCommon_Result OH_AudioSessionManager_SetBehavior(
+    OH_AudioSessionManager *audioSessionManager, uint32_t behavior)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "audioSessionManager is nullptr");
+    OHAudioSessionManager* ohAudioSessionManager = convertManager(audioSessionManager);
+    CHECK_AND_RETURN_RET_LOG(ohAudioSessionManager != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "ohAudioSessionManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(
+        (behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
+        AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM, "param behavior is invalid");
+    return ohAudioSessionManager->SetAudioSessionBehavior(behavior);
+}
+
 namespace OHOS {
 namespace AudioStandard {
 
@@ -845,6 +870,36 @@ OH_AudioCommon_Result OHAudioSessionManager::EnableMuteSuggestionWhenMixWithOthe
     if (ret != AUDIOCOMMON_RESULT_SUCCESS) {
         AUDIO_ERR_LOG("failed to EnableMuteSuggestionWhenMixWithOthers.");
         return ret == ERROR_ILLEGAL_STATE ? AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+    }
+    return AUDIOCOMMON_RESULT_SUCCESS;
+}
+
+OH_AudioCommon_Result OHAudioSessionManager::SetCapturerMuteHint(bool mute)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_SYSTEM, "failed, audioSessionManager_ is null");
+    int32_t ret = audioSessionManager_->SetCapturerMuteHint(mute);
+    if (ret != AUDIOCOMMON_RESULT_SUCCESS) {
+        AUDIO_ERR_LOG("failed to SetCapturerMuteHint.");
+        if (ret == ERROR_ILLEGAL_STATE || ret == ERR_ILLEGAL_STATE) {
+            return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
+        }
+        if (ret == ERROR_INVALID_PARAM || ret == ERR_INVALID_PARAM) {
+            return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
+        }
+        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+    }
+    return AUDIOCOMMON_RESULT_SUCCESS;
+}
+
+OH_AudioCommon_Result OHAudioSessionManager::SetAudioSessionBehavior(const uint32_t behavior)
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr,
+        AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE, "failed, audioSessionManager_ is null");
+    int32_t ret = audioSessionManager_->SetAudioSessionBehavior(behavior);
+    if (ret != AUDIOCOMMON_RESULT_SUCCESS) {
+        AUDIO_ERR_LOG("failed to SetAudioSessionBehavior.");
+        return AUDIOCOMMON_RESULT_ERROR_ILLEGAL_STATE;
     }
     return AUDIOCOMMON_RESULT_SUCCESS;
 }
