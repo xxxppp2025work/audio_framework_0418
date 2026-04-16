@@ -32,6 +32,8 @@ constexpr uint32_t CAPTURER_ID_OFFSET = 16;
 constexpr uint32_t BITLENGTH = 8;
 
 struct CaptureEffectAttr {
+    bool needEc;
+    bool needMicRef;
     uint32_t micChannels;
     uint32_t ecChannels;
     uint32_t micRefChannels;

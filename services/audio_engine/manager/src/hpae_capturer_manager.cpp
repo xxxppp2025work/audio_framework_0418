@@ -34,6 +34,7 @@ namespace HPAE {
 const std::string DEFAULT_DEVICE_CLASS = "primary";
 const std::string DEFAULT_DEVICE_NETWORKID = "LocalDevice";
 const std::string REMOTE_DEVICE_CLASS = "remote";
+const uint32_t ACCESSORY_CAPTURE_ID = 6914;
 
 HpaeCapturerManager::HpaeCapturerManager(HpaeSourceInfo &sourceInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sourceInfo_(sourceInfo)
@@ -59,6 +60,8 @@ HpaeCapturerManager::~HpaeCapturerManager()
 int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &processorType,
     const AudioEnhanceScene &sceneType)
 {
+    CHECK_AND_RETURN_LOG(captureId_ != ACCESSORY_CAPTURE_ID, ERROR,
+        "captureId_ %{public}d neeedn't create effect", captureId_);
     const std::unordered_map<AudioEnhanceScene, std::string> &audioEnhanceSupportedSceneTypes =
         GetEnhanceSupportedSceneType();
     auto item = audioEnhanceSupportedSceneTypes.find(sceneType);
@@ -67,8 +70,11 @@ int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &proces
     uint64_t sceneCode = static_cast<uint64_t>(sceneType);
     uint64_t sceneKeyCode = 0;
     sceneKeyCode = (sceneCode << SCENE_TYPE_OFFSET) + (captureId_ << CAPTURER_ID_OFFSET) + renderId_;
-    AUDIO_INFO_LOG("sceneCode:%{public}" PRIu64 "sceneKeyCode:%{public}" PRIu64, sceneCode, sceneKeyCode);
+    AUDIO_INFO_LOG("sceneCode:%{public}" PRIu64 " captureId_ %{public}d sceneKeyCode:%{public}" PRIu64,
+        sceneCode, captureId_, sceneKeyCode);
     CaptureEffectAttr attr = {};
+    attr.needEc = sourceInfo_.ecType != HPAE_EC_TYPE_NONE;
+    attr.needMicRef = sourceInfo_.micRef == HPAE_REF_ON;
     attr.micChannels = static_cast<uint32_t>(sourceInfo_.channels);
     attr.ecChannels = static_cast<uint32_t>(sourceInfo_.ecChannels);
     attr.micRefChannels = static_cast<uint32_t>(sourceInfo_.micRefChannels);

@@ -140,14 +140,14 @@ void AudioEnhanceChain::InitAudioEnhanceChain()
     uint32_t byteLenPerFrame = DEFAULT_FRAMELENGTH * (DEFAULT_SAMPLE_RATE / MILLISECOND) * DEFAULT_FORMAT;
     algoAttr_ = {DEFAULT_FORMAT, deviceAttr_.micChannels, byteLenPerFrame};
 
-    if (count(NEED_EC_SCENE.begin(), NEED_EC_SCENE.end(), sceneType_)) {
+    if (count(NEED_EC_SCENE.begin(), NEED_EC_SCENE.end(), sceneType_) && deviceAttr_.needEc) {
         needEcFlag_ = true;
         algoSupportedConfig_.ecNum = DEFAULT_ECON_CH;
         algoAttr_.batchLen = deviceAttr_.micChannels + algoSupportedConfig_.ecNum;
         enhanceBuf_.ecBuffer.resize(deviceAttr_.ecChannels * byteLenPerFrame);
     }
 
-    if (count(NEED_MICREF_SCENE.begin(), NEED_MICREF_SCENE.end(), sceneType_)) {
+    if (count(NEED_MICREF_SCENE.begin(), NEED_MICREF_SCENE.end(), sceneType_) && deviceAttr_.needMicRef) {
         needMicRefFlag_ = true;
         algoSupportedConfig_.micRefNum = DEFAULT_MICREFON_CH;
         algoAttr_.batchLen += algoSupportedConfig_.micRefNum;
