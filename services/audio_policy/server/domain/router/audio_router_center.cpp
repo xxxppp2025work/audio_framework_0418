@@ -643,16 +643,7 @@ bool AudioRouterCenter::IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc)
 
 void AudioRouterCenter::StartArbiterContext()
 {
-    if (!arbiterInitialized_) {
-        InitArbiterContext();
-        return;
-    }
-    
-    auto now = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - arbiterTimestamp_);
-    if (elapsed > ARBITER_CONTEXT_TIMEOUT) {
-        InitArbiterContext();
-    }
+    InitArbiterContext();
 }
 
 void AudioRouterCenter::InitArbiterContext()
@@ -703,7 +694,6 @@ void AudioRouterCenter::InitArbiterContext()
     RegisterConflictHandlers(wirelessConflictHandler_);
     
     arbiterInitialized_ = true;
-    arbiterTimestamp_ = std::chrono::steady_clock::now();
 }
 
 void AudioRouterCenter::StopArbiterContext()

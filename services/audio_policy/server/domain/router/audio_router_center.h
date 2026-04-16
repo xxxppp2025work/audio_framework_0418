@@ -166,9 +166,7 @@ private:
     void StopArbiterContext();
     void InitArbiterContext();
     std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
-    std::chrono::steady_clock::time_point arbiterTimestamp_;
     bool arbiterInitialized_ = false;
-    static constexpr std::chrono::milliseconds ARBITER_CONTEXT_TIMEOUT = std::chrono::milliseconds(100);
 
     template<typename Func>
     void ForEachRouter(Func func) {
