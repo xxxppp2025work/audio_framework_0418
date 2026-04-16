@@ -45,13 +45,13 @@ int WirelessConflictHandler::GetPriority(StreamUsage streamUsage, SourceType sou
     if (!isOutput && IsForcedRouterType(routerType)) {
         return 4;
     }
-    if (isOutput && IsForcedRouterType(routerType)) {
+    if (!isOutput) {
         return 3;
     }
-    if (isOutput) {
+    if (isOutput && IsForcedRouterType(routerType)) {
         return 2;
     }
-    if (!isOutput) {
+    if (isOutput) {
         return 1;
     }
     return 0;
