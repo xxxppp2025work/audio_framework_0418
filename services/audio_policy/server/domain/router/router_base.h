@@ -171,10 +171,11 @@ public:
         handlers.clear();
     }
 
-    bool CheckConflict(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType)
+    bool CheckConflict(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType,
+        StreamUsage streamUsage, SourceType sourceType, bool isOutput)
     {
         for (auto &handler : handlers) {
-            if (handler != nullptr && handler->Detect(device, routerType)) {
+            if (handler != nullptr && handler->Detect(device, routerType, streamUsage, sourceType, isOutput)) {
                 return true;
             }
         }

@@ -23,7 +23,9 @@ namespace OHOS {
 namespace AudioStandard {
 class WirelessConflictHandler : public ConflictHandler {
 public:
-    bool Detect(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType) override;
+    ~WirelessConflictHandler() override = default;
+    bool Detect(const std::shared_ptr<AudioDeviceDescriptor> &device, RouterType routerType,
+        StreamUsage streamUsage, SourceType sourceType, bool isOutput) override;
     void SetSelectedDevices(const std::vector<StreamDeviceInfo> &outputDevices,
         const std::vector<StreamDeviceInfo> &inputDevices);
     void ClearSelectedDevices();
