@@ -1191,5 +1191,15 @@ StreamUsage AudioPipeManager::GetLastestRunningCallStreamUsage()
     }
     return STREAM_USAGE_UNKNOWN;
 }
+
+bool AudioPipeManager::HasUltraFastPipe()
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = GetPipeList();
+    for (auto pipeInfo : pipeInfoList) {
+        CHECK_AND_CONTINUE(pipeInfo->GetUltraFastFlag());
+        return true;
+    }
+    return false;
+}
 } // namespace AudioStandard
 } // namespace OHOS

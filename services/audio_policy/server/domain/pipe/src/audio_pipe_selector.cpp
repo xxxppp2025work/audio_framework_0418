@@ -51,6 +51,15 @@ static std::map<AudioSampleFormat, std::string> formatStrToHpae = {
     {SAMPLE_F32LE, "f32"},
 };
 
+static const std::unordered_set<DeviceType> g_ultraFastNoSupportedDevicesSet = {
+    DEVICE_TYPE_USB_HEADSET,
+    DEVICE_TYPE_WIRED_HEADSET,
+    DEVICE_TYPE_WIRED_HEADPHONES,
+    DEVICE_TYPE_BLUETOOTH_SCO,
+    DEVICE_TYPE_BLUETOOTH_A2DP,
+    DEVICE_TYPE_NEARLINK
+};
+
 static bool IsVoiceRecognitionMicInEcSupportedInputDeviceType(DeviceType deviceType)
 {
     switch (deviceType) {
@@ -161,16 +170,6 @@ std::shared_ptr<AudioPipeSelector> AudioPipeSelector::GetPipeSelector()
     return instance;
 }
 
-bool AuioPipeSelector::HasUltraFastPipe()
-{
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = pipeManager_->GetPipeList();
-    for (auto pipeInfo : pipeInfoList) {
-        CHECK_AND_CONTINUE(pipeInfo->GetUltraFastFlag());
-        return true;
-    }
-    return false;
-}
-
 std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecute(
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
@@ -180,9 +179,12 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     AUDIO_INFO_LOG("Original Pipelist size: %{public}zu, stream routeFlag: 0x%{public}x to fetch",
         pipeInfoList.size(), streamDesc->routeFlag_);
 
-    if ((streamDesc->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) && HasUltraFastPipe() &&
-        streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_USB_HEADSET) {
-        streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    CHECK_AND_RETURN_LOG(!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr,
+        "new device desc is empty!");
+    DeviceType deviceType = streamDesc->newDeviceDescs_.front()->getType();
+    if ((streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST) && pipeManager_->HasUltraFastPipe() &&
+        g_ultraFastNoSupportedDevicesSet.find(deviceType) != g_ultraFastNoSupportedDevicesSet.end()) {
+        streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_NORMAL);
     }
 
     std::vector<std::shared_ptr<AudioPipeInfo>> selectedPipeInfoList {};

@@ -150,6 +150,7 @@ public:
     void UpdateNewDeviceDescWithCheck(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
     StreamUsage GetLastestRunningCallStreamUsage();
+    bool HasUltraFastPipe();
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);
