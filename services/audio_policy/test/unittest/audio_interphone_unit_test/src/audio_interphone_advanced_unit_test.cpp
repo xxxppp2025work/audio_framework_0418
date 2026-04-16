@@ -326,5 +326,179 @@ HWTEST_F(AudioInterphoneAdvancedUnitTest, TestInterphoneRendererRouteFlagSet, Te
     MockNative::Resume();
 }
 
+/*
+ * Test StopInterphonePortIfNeed with nullptr streamDesc
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestStopInterphonePortIfNeedNullStreamDesc, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = nullptr;
+    uint32_t sessionId = 100;
+
+    AudioCoreService::GetCoreService()->StopInterphonePortIfNeed(streamDesc, sessionId);
+    MockNative::Resume();
+}
+
+/*
+ * Test StopInterphonePortIfNeed with non-interphone stream
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestStopInterphonePortIfNeedNonInterphone, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    uint32_t sessionId = 101;
+
+    AudioCoreService::GetCoreService()->StopInterphonePortIfNeed(streamDesc, sessionId);
+    MockNative::Resume();
+}
+
+/*
+ * Test StopInterphonePortIfNeed with interphone renderer stream
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestStopInterphonePortIfNeedInterphoneRenderer, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_sink";
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 102;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    AudioCoreService::GetCoreService()->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+    MockNative::Resume();
+}
+
+/*
+ * Test StopInterphonePortIfNeed with interphone capturer stream
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestStopInterphonePortIfNeedInterphoneCapturer, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_source";
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 103;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INTERPHONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    AudioCoreService::GetCoreService()->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+    MockNative::Resume();
+}
+
+/*
+ * Test StopInterphonePortIfNeed with empty moduleName
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestStopInterphonePortIfNeedEmptyModuleName, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 104;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+
+    AudioCoreService::GetCoreService()->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+    MockNative::Resume();
+}
+
+/*
+ * Test PauseClient with interphone renderer stream triggers StopAudioPort
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestPauseClientInterphoneRenderer, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_sink";
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 105;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    int32_t ret = AudioCoreService::GetCoreService()->PauseClient(streamDesc->sessionId_);
+    EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
+}
+
+/*
+ * Test PauseClient with interphone capturer stream triggers StopAudioPort
+ */
+HWTEST_F(AudioInterphoneAdvancedUnitTest, TestPauseClientInterphoneCapturer, TestSize.Level1)
+{
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
+
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_source";
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 106;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INTERPHONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    int32_t ret = AudioCoreService::GetCoreService()->PauseClient(streamDesc->sessionId_);
+    EXPECT_EQ(SUCCESS, ret);
+    MockNative::Resume();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

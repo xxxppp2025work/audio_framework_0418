@@ -1271,6 +1271,9 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         ReloadCaptureSession(sessionId, SESSION_OPERATION_PAUSE);
     }
+    
+    StopInterphonePortIfNeed(streamDesc, sessionId);
+    
     pipeManager_->PauseClient(sessionId);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
@@ -1284,6 +1287,29 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     HandlePlaybackStoppingOperations(streamDesc, "PauseClient");
 
     return SUCCESS;
+}
+
+void AudioCoreService::StopInterphonePortIfNeed(std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t sessionId)
+{
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    
+    bool isInterphone = false;
+    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK &&
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_INTERPHONE) {
+        isInterphone = true;
+    } else if (streamDesc->audioMode_ == AUDIO_MODE_RECORD &&
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_INTERPHONE) {
+        isInterphone = true;
+    }
+    
+    CHECK_AND_RETURN_LOG(isInterphone, "not interphone stream, no need to stop port");
+    
+    std::string moduleName = pipeManager_->GetModuleNameBySessionId(sessionId);
+    CHECK_AND_RETURN_LOG(!moduleName.empty(), "moduleName is empty");
+    
+    AUDIO_INFO_LOG("StopInterphonePortIfNeed: stopping interphone port %{public}s for sessionId %{public}u",
+        moduleName.c_str(), sessionId);
+    audioPolicyManager_.StopAudioPort(moduleName);
 }
 
 int32_t AudioCoreService::StandbyClient(uint32_t sessionId)

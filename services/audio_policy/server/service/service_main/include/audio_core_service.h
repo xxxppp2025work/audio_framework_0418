@@ -320,6 +320,7 @@ public:
     int32_t ReleaseClient(uint32_t sessionId, SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT,
         bool needRemoveFromMap = false);
     void ForceStopInterphoneRenderer();
+    void StopInterphonePortIfNeed(std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t sessionId);
 
     // ICoreServiceProvider from EventEntry
     std::string GetAdapterNameBySessionId(uint32_t sessionId);

@@ -4662,5 +4662,186 @@ HWTEST_F(AudioCoreServicePrivateTest, ReEvaluateVoipBypassByAppMuteHint_001, Tes
     audioCoreService->ReEvaluateVoipBypassByAppMuteHint();
     EXPECT_FALSE(audioCoreService->audioEffectService_.GetEffectiveAppMuteHint(7010));
 }
+
+/**
+ * @tc.name  : StopInterphonePortIfNeed_001
+ * @tc.number: StopInterphonePortIfNeed_001
+ * @tc.desc  : Test StopInterphonePortIfNeed with nullptr streamDesc
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopInterphonePortIfNeed_001, TestSize.Level1)
+{
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(audioCoreService, nullptr);
+    
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = nullptr;
+    uint32_t sessionId = 100;
+    
+    audioCoreService->StopInterphonePortIfNeed(streamDesc, sessionId);
+}
+
+/**
+ * @tc.name  : StopInterphonePortIfNeed_002
+ * @tc.number: StopInterphonePortIfNeed_002
+ * @tc.desc  : Test StopInterphonePortIfNeed with non-interphone stream (music)
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopInterphonePortIfNeed_002, TestSize.Level1)
+{
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(audioCoreService, nullptr);
+    
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+    uint32_t sessionId = 100;
+    
+    audioCoreService->StopInterphonePortIfNeed(streamDesc, sessionId);
+}
+
+/**
+ * @tc.name  : StopInterphonePortIfNeed_003
+ * @tc.number: StopInterphonePortIfNeed_003
+ * @tc.desc  : Test StopInterphonePortIfNeed with interphone renderer stream
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopInterphonePortIfNeed_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_sink";
+    
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 200;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+    
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(audioCoreService, nullptr);
+    
+    audioCoreService->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+}
+
+/**
+ * @tc.name  : StopInterphonePortIfNeed_004
+ * @tc.number: StopInterphonePortIfNeed_004
+ * @tc.desc  : Test StopInterphonePortIfNeed with interphone capturer stream
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopInterphonePortIfNeed_004, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_source";
+    
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 300;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INTERPHONE;
+    
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(audioCoreService, nullptr);
+    
+    audioCoreService->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+}
+
+/**
+ * @tc.name  : StopInterphonePortIfNeed_005
+ * @tc.number: StopInterphonePortIfNeed_005
+ * @tc.desc  : Test StopInterphonePortIfNeed with empty moduleName
+ */
+HWTEST_F(AudioCoreServicePrivateTest, StopInterphonePortIfNeed_005, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 400;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+    
+    auto audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(audioCoreService, nullptr);
+    
+    audioCoreService->StopInterphonePortIfNeed(streamDesc, streamDesc->sessionId_);
+}
+
+/**
+ * @tc.name  : PauseClient_004
+ * @tc.number: PauseClient_004
+ * @tc.desc  : Test PauseClient with interphone renderer stream
+ */
+HWTEST_F(AudioCoreServicePrivateTest, PauseClient_004, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_sink";
+    
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 500;
+    desc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    desc->rendererInfo_.streamUsage = STREAM_USAGE_INTERPHONE;
+    
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    desc->newDeviceDescs_.push_back(deviceDesc);
+    
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    
+    auto ret = audioCoreService->PauseClient(desc->sessionId_);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : PauseClient_005
+ * @tc.number: PauseClient_005
+ * @tc.desc  : Test PauseClient with interphone capturer stream
+ */
+HWTEST_F(AudioCoreServicePrivateTest, PauseClient_005, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    audioPipeManager->curPipeList_.clear();
+    
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->moduleInfo_.name = "interphone_source";
+    
+    std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
+    desc->sessionId_ = 600;
+    desc->audioMode_ = AUDIO_MODE_RECORD;
+    desc->capturerInfo_.sourceType = SOURCE_TYPE_INTERPHONE;
+    
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->deviceType_ = DEVICE_TYPE_MIC;
+    desc->newDeviceDescs_.push_back(deviceDesc);
+    
+    pipeInfo->streamDescriptors_.push_back(desc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+    
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+    
+    auto ret = audioCoreService->PauseClient(desc->sessionId_);
+    EXPECT_EQ(ret, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
