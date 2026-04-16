@@ -67,6 +67,7 @@ ohos_shared_library("audio_renderer") {
     "../audiodefinitions:audio_definitions",
     "../audioutils:audio_utils",
     "../audioschedule:audio_schedule",
+    "../audio_debug_manager:audio_debug_manager",
   ]
   external_deps = [
     "c_utils:utils",
