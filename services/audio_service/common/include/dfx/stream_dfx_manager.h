@@ -41,6 +41,7 @@ private:
     ~StreamDfxManager() = default;
     void ReportStreamOccupancyTimeout(uint32_t sessionId, int64_t startTime, int64_t currentTime);
     int32_t BuildAudioErrorCode(uint32_t errorCode, uint32_t interfaceCode);
+
     std::mutex streamMutex_;
     std::unordered_map<uint32_t, StreamRecord> streamRecordMap_{};
 };

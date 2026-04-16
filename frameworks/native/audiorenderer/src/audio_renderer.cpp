@@ -39,6 +39,7 @@
 #include "audio_stream_types.h"
 #include "audio_performance_monitor.h"
 #include "audio_device_info.h"
+#include "boot_animation_state_info.h"
 #include "stream_dfx_manager.h"
 
 #undef LOG_DOMAIN
