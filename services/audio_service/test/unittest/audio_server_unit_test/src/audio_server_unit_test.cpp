@@ -41,6 +41,7 @@ const bool RUN_ON_CREATE = false;
 constexpr int32_t INVALID_VALUE = -1;
 
 static sptr<AudioServer> audioServer;
+std::shared_ptr<OHOS::AudioStandard::MockDeviceManager> AudioServerUnitTest::mockDeviceManager_ = nullptr;
 
 void AudioServerUnitTest::SetUpTestCase(void)
 {
@@ -49,6 +50,8 @@ void AudioServerUnitTest::SetUpTestCase(void)
     audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     ASSERT_NE(nullptr, audioServer);
     audioServer->OnDump();
+    mockDeviceManager_ = std::shared_ptr<MockDeviceManager>();
+    g_mockDeviceManager = mockDeviceManager_;
 }
 
 void AudioServerUnitTest::TearDownTestCase(void)
@@ -56,6 +59,8 @@ void AudioServerUnitTest::TearDownTestCase(void)
     ASSERT_NE(nullptr, audioServer);
     audioServer->OnStop();
     MockNative::Resume();
+    g_mockDeviceManager = nullptr;
+    mockDeviceManager_ = nullptr;
 }
 
 void AudioServerUnitTest::SetUp(void)
@@ -3240,6 +3245,54 @@ HWTEST_F(AudioServerUnitTest, ReportPlaybackCaptureUserChoice_001, TestSize.Leve
     EXPECT_NE(nullptr, audioServer);
     int32_t ret = audioServer->ReportPlaybackCaptureUserChoice(1, false);
     EXPECT_NE(ret, 0);
+}
+
+/**
+ * @tc.name  : Test GetAudioParameterInner Sound Card Info Normal
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetAudioParameterSoundCardInfo_001
+ * @tc.desc  : Test that when GetAudioParameter return normal data, the function return the dafault.
+ */
+HWTEST_F(AudioServerUnitTest, ReportPlaybackCaptureUserChoice_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    EXPECT_NE(nullptr, mockDeviceManager_);
+
+    std::string key = "sound_card_info";
+    std::string expectedMockData = "Name:MockAudioDevice\nVendor:MockVendor\nModel:MockModel\n"
+        "BusAddress:00:00.0\nDriver:mock_devier";
+
+    EXPECT_CALL(*mockDeviceManager_, GetAudioParameter("primary", AudioParamKey::SOUND_CARD_INFO, key))
+        .WillOnce(::testing::Return(""));
+    std::string result;
+    int32_t ret = audioServer->GetAudioParameter(key, value);
+
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(SUCCESS, expectedMockData);
+}
+
+/**
+ * @tc.name  : Test GetAudioParameterInner Sound Card Info Normal
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerGetAudioParameterSoundCardInfo_002t
+ * @tc.desc  : Test that when GetAudioParameter return real data, it is returned.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameterSoundCardInfo_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    EXPECT_NE(nullptr, mockDeviceManager_);
+
+    std::string key = "sound_card_info";
+    std::string realData = "Name:MockAudioDevice\nVendor:MockVendor\nModel:MockModel\n"
+        "BusAddress:00:00.0\nDriver:mock_devier";
+
+    EXPECT_CALL(*mockDeviceManager_, GetAudioParameter("primary", AudioParamKey::SOUND_CARD_INFO, key))
+        .WillOnce(::testing::Return("realData"));
+    std::string result;
+    int32_t ret = audioServer->GetAudioParameter(key, value);
+
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(SUCCESS, realData);
 }
 } // namespace AudioStandard
 } // namespace OHOS
