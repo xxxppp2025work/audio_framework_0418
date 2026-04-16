@@ -365,6 +365,19 @@ bool AudioPipeManager::IsNormalRecordPipe(std::shared_ptr<AudioPipeInfo> pipeInf
     return false;
 }
 
+std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetRemoteOutputPipes()
+{
+    std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    std::vector<std::shared_ptr<AudioPipeInfo>> newList;
+    for (auto pipe : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
+        if (pipe->adapterName_ == ADAPTER_TYPE_REMOTE && pipe->pipeRole_ == PIPE_ROLE_OUTPUT) {
+            newList.push_back(pipe);
+        }
+    }
+    return newList;
+}
+
 std::shared_ptr<AudioPipeInfo> AudioPipeManager::GetPipeinfoByNameAndFlag(
     const std::string adapterName, const uint32_t routeFlag)
 {
@@ -1283,6 +1296,19 @@ StreamUsage AudioPipeManager::GetLastestRunningCallStreamUsage()
         }
     }
     return STREAM_USAGE_UNKNOWN;
+}
+
+bool AudioPipeManager::IsOnlyAppLevelHiplaySupported(std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    for (auto streamDesc : pipeInfo->streamDescriptors_) {
+        CHECK_AND_CONTINUE_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "invalid streamDesc");
+        auto deviceDescIt = std::find_if(streamDesc->newDeviceDescs_.begin(), streamDesc->newDeviceDescs_.end(),
+            [](std::shared_ptr<AudioDeviceDescriptor> desc) {
+                return desc->IsHiplayAppLevel();
+            });
+        CHECK_AND_RETURN_RET_LOG(deviceDescIt == streamDesc->newDeviceDescs_.end(), true, "only support app level");
+    }
+    return false;
 }
 } // namespace AudioStandard
 } // namespace OHOS

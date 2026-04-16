@@ -120,6 +120,7 @@ private:
         std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action);
     bool GetIncomingStreamPriority(const std::shared_ptr<AudioStreamDescriptor> &existingStream,
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
+    void UpdateRouteFlagForHiplay(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     
     std::shared_ptr<AudioPipeManager> pipeManager_;
 };
