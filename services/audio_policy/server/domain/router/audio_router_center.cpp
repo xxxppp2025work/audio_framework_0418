@@ -330,15 +330,21 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
         vector<shared_ptr<AudioDeviceDescriptor>> zoneDescs =
             AudioZoneService::GetInstance().FetchOutputDevices(zoneId, info.streamUsage,
                 info.clientUID, ROUTER_TYPE_NONE);
-        CHECK_AND_RETURN_RET(zoneDescs.size() == 0, zoneDescs);
+        if (zoneDescs.size() != 0) {
+            ClearArbiterContext();
+            return zoneDescs;
+        }
     }
     if (info.streamUsage == STREAM_USAGE_ULTRASONIC &&
         AudioStreamCollector::GetAudioStreamCollector().GetRunningStreamUsageNoUltrasonic() == STREAM_USAGE_INVALID) {
         AUDIO_INFO_LOG("Stream ULTRASONIC always choose spk");
         descs.push_back(AudioDeviceManager::GetAudioDeviceManager().GetRenderDefaultDevice());
+        ClearArbiterContext();
         return descs;
     }
-    return FetchOutputDevicesInner(info);
+    descs = FetchOutputDevicesInner(info);
+    ClearArbiterContext();
+    return descs;
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchDupDevices(
@@ -434,42 +440,46 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
-    RouterType *outRouterType, const uint32_t sessionID)
+    RouterType *routerType, const uint32_t sessionID)
 {
     EnsureArbiterContextInitialized();
     
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
-    RouterType routerType = ROUTER_TYPE_NONE;
+    RouterType innerRouterType = ROUTER_TYPE_NONE;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(clientUID);
     if (zoneId != 0) {
         AUDIO_INFO_LOG("FetchInputDevice zoneId %{public}d", zoneId);
+        ClearArbiterContext();
         return AudioZoneService::GetInstance().FetchInputDevice(zoneId, sourceType, clientUID);
     }
     if (sourceType == SOURCE_TYPE_ULTRASONIC &&
         AudioStreamCollector::GetAudioStreamCollector().GetRunningSourceTypeNoUltrasonic() == SOURCE_TYPE_INVALID) {
         AUDIO_INFO_LOG("Source ULTRASONIC always choose mic");
+        ClearArbiterContext();
         return AudioDeviceManager::GetAudioDeviceManager().GetCaptureDefaultDevice();
     }
     if (IsConfigRouterStrategy(sourceType)) {
-        desc = FetchCapturerInputDevice(sourceType, clientUID, routerType, sessionID);
+        desc = FetchCapturerInputDevice(sourceType, clientUID, innerRouterType, sessionID);
     } else {
         AUDIO_INFO_LOG("sourceType %{public}d didn't config router strategy, skipped", sourceType);
+        ClearArbiterContext();
         return desc;
     }
-    if (outRouterType != nullptr) {
-        *outRouterType = routerType;
+    if (routerType != nullptr) {
+        *routerType = innerRouterType;
     }
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     descs.push_back(make_shared<AudioDeviceDescriptor>(*desc));
     if (audioDeviceRefinerCb_ != nullptr) {
-        audioDeviceRefinerCb_->OnAudioInputDeviceRefined(descs, routerType, sourceType, clientUID, PIPE_TYPE_IN_NORMAL);
+        audioDeviceRefinerCb_->OnAudioInputDeviceRefined(descs, innerRouterType, sourceType, clientUID, PIPE_TYPE_IN_NORMAL);
     }
     if (descs.size() > 0 && descs[0] != nullptr) {
         int32_t audioId_ = descs[0]->deviceId_;
         DeviceType type = descs[0]->deviceType_;
         AUDIO_PRERELEASE_LOGI("source:%{public}d uid:%{public}d fetch type:%{public}d id:%{public}d router:%{public}d",
-            sourceType, clientUID, type, audioId_, routerType);
+            sourceType, clientUID, type, audioId_, innerRouterType);
     }
+    ClearArbiterContext();
     return move(descs[0]);
 }
 
