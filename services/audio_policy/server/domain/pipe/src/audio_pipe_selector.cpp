@@ -161,6 +161,16 @@ std::shared_ptr<AudioPipeSelector> AudioPipeSelector::GetPipeSelector()
     return instance;
 }
 
+bool AuioPipeSelector::HasUltraFastPipe()
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = pipeManager_->GetPipeList();
+    for (auto pipeInfo : pipeInfoList) {
+        CHECK_AND_CONTINUE(pipeInfo->GetUltraFastFlag());
+        return true;
+    }
+    return false;
+}
+
 std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecute(
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
@@ -169,6 +179,11 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     ScanPipeListForStreamDesc(pipeInfoList, streamDesc);
     AUDIO_INFO_LOG("Original Pipelist size: %{public}zu, stream routeFlag: 0x%{public}x to fetch",
         pipeInfoList.size(), streamDesc->routeFlag_);
+
+    if ((streamDesc->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) && HasUltraFastPipe() &&
+        streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_USB_HEADSET) {
+        streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    }
 
     std::vector<std::shared_ptr<AudioPipeInfo>> selectedPipeInfoList {};
     for (auto &curPipeInfo : pipeInfoList) {
