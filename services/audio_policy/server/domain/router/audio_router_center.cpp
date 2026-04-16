@@ -558,93 +558,17 @@ void AudioRouterCenter::RegisterConflictHandlers(std::shared_ptr<ConflictHandler
     if (handler == nullptr) {
         return;
     }
-    
-    for (auto &router : mediaRenderRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : callRenderRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : callCaptureRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : ringRenderRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : toneRenderRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : recordCaptureRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
-    
-    for (auto &router : voiceMessageRouters_) {
-        if (router != nullptr) {
-            router->RegisterConflictHandler(handler);
-        }
-    }
+    ForEachRouter([&handler](std::unique_ptr<RouterBase> &router) {
+        router->RegisterConflictHandler(handler);
+    });
 }
 
 void AudioRouterCenter::ClearConflictHandlers()
 {
-    for (auto &router : mediaRenderRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : callRenderRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : callCaptureRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : ringRenderRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : toneRenderRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : recordCaptureRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
-    
-    for (auto &router : voiceMessageRouters_) {
-        if (router != nullptr) {
-            router->ClearConflictHandler();
-        }
-    }
+    ForEachRouter([](std::unique_ptr<RouterBase> &router) {
+        router->ClearConflictHandler();
+    });
+}
 
 int32_t AudioRouterCenter::SetSplitModeReady()
 {

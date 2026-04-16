@@ -160,6 +160,31 @@ private:
         StreamUsage ringStreamUsage, RouterType &routerType, const RouterType &bypassType);
     bool IsWirelessPrivacyDevice(shared_ptr<AudioDeviceDescriptor> desc);
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
+
+    template<typename Func>
+    void ForEachRouter(Func func) {
+        for (auto &router : mediaRenderRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : callRenderRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : callCaptureRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : ringRenderRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : toneRenderRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : recordCaptureRouters_) {
+            if (router != nullptr) func(router);
+        }
+        for (auto &router : voiceMessageRouters_) {
+            if (router != nullptr) func(router);
+        }
+    }
 };
 } // namespace AudioStandard
 } // namespace OHOS
