@@ -179,8 +179,8 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     AUDIO_INFO_LOG("Original Pipelist size: %{public}zu, stream routeFlag: 0x%{public}x to fetch",
         pipeInfoList.size(), streamDesc->routeFlag_);
 
-    CHECK_AND_RETURN_LOG(!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr,
-        "new device desc is empty!");
+    CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr,
+        std::vector<std::shared_ptr<AudioPipeInfo>> {}, "new device desc is empty!");
     DeviceType deviceType = streamDesc->newDeviceDescs_.front()->getType();
     if ((streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST) && pipeManager_->HasUltraFastPipe() &&
         g_ultraFastNoSupportedDevicesSet.find(deviceType) != g_ultraFastNoSupportedDevicesSet.end()) {
