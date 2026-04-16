@@ -51,6 +51,7 @@ public:
         AudioCapturerOptions const &options);
     static int32_t GetRendererOptions(OHOS::AudioStandard::AudioRendererOptions *opts,
         AudioRendererOptions const &options);
+    static int32_t GetAppIdInfo(OHOS::AudioStandard::AppInfo &appInfo, AudioCapturerOptions const &options);
     static int32_t GetSpatialDeviceState(OHOS::AudioStandard::AudioSpatialDeviceState *spatialDeviceState,
         AudioSpatialDeviceState in);
     static int32_t GetAudioDeviceDescriptor(
