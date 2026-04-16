@@ -58,8 +58,6 @@ public:
     void ClearConflictHandlers();
     int32_t SetSplitModeReady();
     bool UpdateVehiclePriority(bool enable);
-
-    void EnsureArbiterContextInitialized();
 private:
     AudioRouterCenter()
     {
@@ -164,8 +162,9 @@ private:
     bool IsWirelessPrivacyDevice(shared_ptr<AudioDeviceDescriptor> desc);
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
 
+    void StartArbiterContext();
+    void StopArbiterContext();
     void InitArbiterContext();
-    void ClearArbiterContext();
     std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
     std::chrono::steady_clock::time_point arbiterTimestamp_;
     bool arbiterInitialized_ = false;

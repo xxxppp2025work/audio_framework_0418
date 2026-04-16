@@ -322,7 +322,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutputDevices(FetchDeviceInfo info)
 {
-    EnsureArbiterContextInitialized();
+    StartArbiterContext();
     
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZone(info.clientUID, info.streamUsage);
@@ -331,7 +331,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
             AudioZoneService::GetInstance().FetchOutputDevices(zoneId, info.streamUsage,
                 info.clientUID, ROUTER_TYPE_NONE);
         if (zoneDescs.size() != 0) {
-            ClearArbiterContext();
+            StopArbiterContext();
             return zoneDescs;
         }
     }
@@ -339,11 +339,11 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
         AudioStreamCollector::GetAudioStreamCollector().GetRunningStreamUsageNoUltrasonic() == STREAM_USAGE_INVALID) {
         AUDIO_INFO_LOG("Stream ULTRASONIC always choose spk");
         descs.push_back(AudioDeviceManager::GetAudioDeviceManager().GetRenderDefaultDevice());
-        ClearArbiterContext();
+        StopArbiterContext();
         return descs;
     }
     descs = FetchOutputDevicesInner(info);
-    ClearArbiterContext();
+    StopArbiterContext();
     return descs;
 }
 
@@ -442,27 +442,27 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
     RouterType *routerType, const uint32_t sessionID)
 {
-    EnsureArbiterContextInitialized();
+    StartArbiterContext();
     
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
     RouterType innerRouterType = ROUTER_TYPE_NONE;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(clientUID);
     if (zoneId != 0) {
         AUDIO_INFO_LOG("FetchInputDevice zoneId %{public}d", zoneId);
-        ClearArbiterContext();
+        StopArbiterContext();
         return AudioZoneService::GetInstance().FetchInputDevice(zoneId, sourceType, clientUID);
     }
     if (sourceType == SOURCE_TYPE_ULTRASONIC &&
         AudioStreamCollector::GetAudioStreamCollector().GetRunningSourceTypeNoUltrasonic() == SOURCE_TYPE_INVALID) {
         AUDIO_INFO_LOG("Source ULTRASONIC always choose mic");
-        ClearArbiterContext();
+        StopArbiterContext();
         return AudioDeviceManager::GetAudioDeviceManager().GetCaptureDefaultDevice();
     }
     if (IsConfigRouterStrategy(sourceType)) {
         desc = FetchCapturerInputDevice(sourceType, clientUID, innerRouterType, sessionID);
     } else {
         AUDIO_INFO_LOG("sourceType %{public}d didn't config router strategy, skipped", sourceType);
-        ClearArbiterContext();
+        StopArbiterContext();
         return desc;
     }
     if (routerType != nullptr) {
@@ -479,7 +479,7 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType
         AUDIO_PRERELEASE_LOGI("source:%{public}d uid:%{public}d fetch type:%{public}d id:%{public}d router:%{public}d",
             sourceType, clientUID, type, audioId_, innerRouterType);
     }
-    ClearArbiterContext();
+    StopArbiterContext();
     return move(descs[0]);
 }
 
@@ -641,6 +641,20 @@ bool AudioRouterCenter::IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc)
     return false;
 }
 
+void AudioRouterCenter::StartArbiterContext()
+{
+    if (!arbiterInitialized_) {
+        InitArbiterContext();
+        return;
+    }
+    
+    auto now = std::chrono::steady_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - arbiterTimestamp_);
+    if (elapsed > ARBITER_CONTEXT_TIMEOUT) {
+        InitArbiterContext();
+    }
+}
+
 void AudioRouterCenter::InitArbiterContext()
 {
     ClearConflictHandlers();
@@ -660,11 +674,11 @@ void AudioRouterCenter::InitArbiterContext()
         info.streamUsage = desc->rendererInfo_.streamUsage;
         
         FetchDeviceInfo fetchInfo(info.streamUsage, info.uid, "Arbiter");
-        auto devices = FetchOutputDevices(fetchInfo);
+        auto devices = FetchOutputDevicesInner(fetchInfo);
         if (!devices.empty()) {
             info.device = devices.front();
+            info.routerType = fetchInfo.routerType;
         }
-        info.routerType = fetchInfo.routerType;
         outputDevices.push_back(info);
     }
     
@@ -679,7 +693,7 @@ void AudioRouterCenter::InitArbiterContext()
         info.sourceType = desc->capturerInfo_.sourceType;
         
         RouterType routerType = ROUTER_TYPE_NONE;
-        info.device = FetchInputDevice(info.sourceType, info.uid, &routerType, info.sessionId);
+        info.device = FetchCapturerInputDevice(info.sourceType, info.uid, routerType, info.sessionId);
         info.routerType = routerType;
         inputDevices.push_back(info);
     }
@@ -692,21 +706,7 @@ void AudioRouterCenter::InitArbiterContext()
     arbiterTimestamp_ = std::chrono::steady_clock::now();
 }
 
-void AudioRouterCenter::EnsureArbiterContextInitialized()
-{
-    if (!arbiterInitialized_) {
-        InitArbiterContext();
-        return;
-    }
-    
-    auto now = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - arbiterTimestamp_);
-    if (elapsed > ARBITER_CONTEXT_TIMEOUT) {
-        InitArbiterContext();
-    }
-}
-
-void AudioRouterCenter::ClearArbiterContext()
+void AudioRouterCenter::StopArbiterContext()
 {
     ClearConflictHandlers();
     if (wirelessConflictHandler_ != nullptr) {
