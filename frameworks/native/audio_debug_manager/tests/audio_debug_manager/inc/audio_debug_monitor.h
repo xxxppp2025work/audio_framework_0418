@@ -71,6 +71,10 @@ private:
 
     // Line editing for interactive mode
     std::string ReadLineWithEdit(const std::string &prompt);
+    std::string ReadLineWithEditUnix(const std::string &prompt);
+    std::string ReadLineWithEditWin32(const std::string &prompt);
+    void HandleUnixEscapeSequence(int seq2, std::string &line, size_t &cursorPos);
+    void HandleWin32SpecialKey(int ch2, std::string &line, size_t &cursorPos);
 
     // Renderer operations
     bool CreateRenderer(const std::map<std::string, std::string> &options);
@@ -106,6 +110,7 @@ private:
     void PrintDebugHelp();
     void PrintCodeHelp();
     void PrintShowHelp();
+    void PrintMainHelp();
     void PrintSessionIdList();
 
     // Cleanup

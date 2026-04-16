@@ -80,102 +80,158 @@ std::vector<std::string> AudioDebugMonitor::SplitCommandLine(const std::string &
 
 // ----- Line editing -----
 
-std::string AudioDebugMonitor::ReadLineWithEdit(const std::string &prompt)
+namespace {
+// ASCII control characters
+constexpr int ASCII_CTRL_A = 1;   // Move to start
+constexpr int ASCII_CTRL_D = 4;   // EOF / exit
+constexpr int ASCII_CTRL_E = 5;   // Move to end
+constexpr int ASCII_CTRL_K = 11;  // Kill to end
+constexpr int ASCII_CTRL_U = 21;  // Kill to start
+constexpr int ASCII_ESC = 27;     // Escape sequence prefix
+constexpr int ASCII_BACKSPACE = 8;
+constexpr int ASCII_DEL = 127;    // DEL / Backspace on some terminals
+constexpr int ASCII_PRINTABLE_MIN = 32;
+constexpr int ASCII_PRINTABLE_MAX = 126;
+
+// ANSI CSI sequence codes (after ESC [)
+constexpr int CSI_LEFT = 68;
+constexpr int CSI_RIGHT = 67;
+constexpr int CSI_HOME = 72;
+constexpr int CSI_END = 70;
+constexpr int CSI_DELETE_PREFIX = 51;
+constexpr int CSI_DELETE_SUFFIX = 126;
+constexpr int CSI_PREFIX = 91;
+
+// Windows virtual key codes
+constexpr int WIN_SPECIAL_KEY = 224;
+constexpr int WIN_LEFT = 75;
+constexpr int WIN_RIGHT = 77;
+constexpr int WIN_HOME = 71;
+constexpr int WIN_END = 79;
+constexpr int WIN_DELETE = 83;
+} // namespace
+
+void AudioDebugMonitor::HandleUnixEscapeSequence(int seq2, std::string &line, size_t &cursorPos)
+{
+    if (seq2 == CSI_LEFT && cursorPos > 0) {
+        cursorPos--;
+        std::cout << "\033[D" << std::flush;
+    } else if (seq2 == CSI_RIGHT && cursorPos < line.size()) {
+        cursorPos++;
+        std::cout << "\033[C" << std::flush;
+    } else if (seq2 == CSI_HOME) {
+        cursorPos = 0;
+        std::cout << "\033[1G" << std::flush;
+    } else if (seq2 == CSI_END) {
+        cursorPos = line.size();
+        std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+    } else if (seq2 == CSI_DELETE_PREFIX) {
+        int seq3 = getchar();
+        if (seq3 == CSI_DELETE_SUFFIX && cursorPos < line.size()) {
+            line.erase(cursorPos, 1);
+            std::cout << line << " \033[K";
+            std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+        }
+    }
+}
+
+std::string AudioDebugMonitor::ReadLineWithEditUnix(const std::string &prompt)
 {
     std::cout << prompt << std::flush;
     std::string line;
-
-#ifdef __unix__
-    // On Unix: use raw terminal mode for line editing
     struct termios origTermios;
     struct termios rawTermios;
     if (tcgetattr(STDIN_FILENO, &origTermios) != 0) {
-        // Fallback to normal getline
         std::getline(std::cin, line);
         return line;
     }
     rawTermios = origTermios;
-    rawTermios.c_lflag &= ~(ICANON | ECHO);
+    rawTermios.c_lflag &= static_cast<tcflag_t>(~(ICANON | ECHO));
     rawTermios.c_cc[VMIN] = 1;
     rawTermios.c_cc[VTIME] = 0;
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &rawTermios);
 
     size_t cursorPos = 0;
-    int ch = 0;
     while (true) {
-        ch = getchar();
+        int ch = getchar();
         if (ch == '\n' || ch == '\r') {
             line.push_back('\n');
             std::cout << '\n' << std::flush;
             break;
-        } else if (ch == 127 || ch == 8) { // Backspace / DEL
+        } else if (ch == ASCII_DEL || ch == ASCII_BACKSPACE) {
             if (cursorPos > 0) {
                 line.erase(cursorPos - 1, 1);
                 cursorPos--;
-                // Redraw: move back, write line, clear rest, reposition
-                std::cout << "\033[" << cursorPos + 1 << "G" << line << " \033[K";
+                std::cout << "\033[" << (cursorPos + 1) << "G" << line << " \033[K";
                 if (cursorPos < line.size()) {
                     std::cout << "\033[" << (cursorPos + 1) << "G";
                 }
                 std::cout << std::flush;
             }
-        } else if (ch == 4) { // Ctrl+D
+        } else if (ch == ASCII_CTRL_D) {
             if (line.empty()) {
                 (void)tcsetattr(STDIN_FILENO, TCSANOW, &origTermios);
                 return "";
             }
-        } else if (ch == 1) { // Ctrl+A: move to start
+        } else if (ch == ASCII_CTRL_A) {
             cursorPos = 0;
             std::cout << "\033[1G" << std::flush;
-        } else if (ch == 5) { // Ctrl+E: move to end
+        } else if (ch == ASCII_CTRL_E) {
             cursorPos = line.size();
             std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-        } else if (ch == 11) { // Ctrl+K: kill to end
+        } else if (ch == ASCII_CTRL_K) {
             line.erase(cursorPos);
             std::cout << "\033[K" << std::flush;
-        } else if (ch == 21) { // Ctrl+U: kill to start
+        } else if (ch == ASCII_CTRL_U) {
             std::cout << "\033[1G\033[K" << line << std::flush;
             line.erase(0, cursorPos);
             cursorPos = 0;
             std::cout << "\033[1G" << line << "\033[" << (cursorPos + 1) << "G" << std::flush;
-        } else if (ch == 27) { // ESC sequence
+        } else if (ch == ASCII_ESC) {
             int seq1 = getchar();
             int seq2 = getchar();
-            if (seq1 == 91) { // CSI
-                if (seq2 == 68 && cursorPos > 0) { // Left
-                    cursorPos--;
-                    std::cout << "\033[D" << std::flush;
-                } else if (seq2 == 67 && cursorPos < line.size()) { // Right
-                    cursorPos++;
-                    std::cout << "\033[C" << std::flush;
-                } else if (seq2 == 72) { // Home
-                    cursorPos = 0;
-                    std::cout << "\033[1G" << std::flush;
-                } else if (seq2 == 70) { // End
-                    cursorPos = line.size();
-                    std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-                } else if (seq2 == 51) { // Delete
-                    int seq3 = getchar();
-                    if (seq3 == 126 && cursorPos < line.size()) {
-                        line.erase(cursorPos, 1);
-                        std::cout << line << " \033[K";
-                        std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-                    }
-                }
+            if (seq1 == CSI_PREFIX) {
+                HandleUnixEscapeSequence(seq2, line, cursorPos);
             }
-        } else if (ch >= 32 && ch < 127) { // Printable
+        } else if (ch >= ASCII_PRINTABLE_MIN && ch <= ASCII_PRINTABLE_MAX) {
             line.insert(cursorPos, 1, static_cast<char>(ch));
             cursorPos++;
-            std::cout << line.substr(cursorPos - 1) << "\033[" << (line.size() - cursorPos + 1) << "D" << std::flush;
+            std::cout << line.substr(cursorPos - 1)
+                      << "\033[" << ((line.size() - cursorPos) + 1) << "D" << std::flush;
         }
     }
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &origTermios);
-    // Remove trailing newline
     if (!line.empty() && line.back() == '\n') {
         line.pop_back();
     }
-#elif _WIN32
-    // Windows: use _getch for line editing
+    return line;
+}
+
+void AudioDebugMonitor::HandleWin32SpecialKey(int ch2, std::string &line, size_t &cursorPos)
+{
+    if (ch2 == WIN_LEFT && cursorPos > 0) {
+        cursorPos--;
+        std::cout << "\033[D" << std::flush;
+    } else if (ch2 == WIN_RIGHT && cursorPos < line.size()) {
+        cursorPos++;
+        std::cout << "\033[C" << std::flush;
+    } else if (ch2 == WIN_HOME) {
+        cursorPos = 0;
+        std::cout << "\033[1G" << std::flush;
+    } else if (ch2 == WIN_END) {
+        cursorPos = line.size();
+        std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+    } else if (ch2 == WIN_DELETE && cursorPos < line.size()) {
+        line.erase(cursorPos, 1);
+        std::cout << line << " \033[K";
+        std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
+    }
+}
+
+std::string AudioDebugMonitor::ReadLineWithEditWin32(const std::string &prompt)
+{
+    std::cout << prompt << std::flush;
+    std::string line;
     size_t cursorPos = 0;
     HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
     while (true) {
@@ -183,7 +239,7 @@ std::string AudioDebugMonitor::ReadLineWithEdit(const std::string &prompt)
         if (ch == '\r') {
             std::cout << '\n' << std::flush;
             break;
-        } else if (ch == 8) { // Backspace
+        } else if (ch == ASCII_BACKSPACE) {
             if (cursorPos > 0) {
                 line.erase(cursorPos - 1, 1);
                 cursorPos--;
@@ -195,49 +251,44 @@ std::string AudioDebugMonitor::ReadLineWithEdit(const std::string &prompt)
                 SHORT newX = static_cast<SHORT>(csbi.dwCursorPosition.X - 1 + static_cast<SHORT>(cursorPos));
                 SetConsoleCursorPosition(hConsole, {newX, csbi.dwCursorPosition.Y});
             }
-        } else if (ch == 224 || ch == 0) { // Special key
+        } else if (ch == WIN_SPECIAL_KEY || ch == 0) {
             int ch2 = _getch();
-            if (ch2 == 75 && cursorPos > 0) { // Left
-                cursorPos--;
-                std::cout << "\033[D" << std::flush;
-            } else if (ch2 == 77 && cursorPos < line.size()) { // Right
-                cursorPos++;
-                std::cout << "\033[C" << std::flush;
-            } else if (ch2 == 71) { // Home
-                cursorPos = 0;
-                std::cout << "\033[1G" << std::flush;
-            } else if (ch2 == 79) { // End
-                cursorPos = line.size();
-                std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-            } else if (ch2 == 83 && cursorPos < line.size()) { // Delete
-                line.erase(cursorPos, 1);
-                std::cout << line << " \033[K";
-                std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-            }
-        } else if (ch == 1) { // Ctrl+A
+            HandleWin32SpecialKey(ch2, line, cursorPos);
+        } else if (ch == ASCII_CTRL_A) {
             cursorPos = 0;
             std::cout << "\033[1G" << std::flush;
-        } else if (ch == 5) { // Ctrl+E
+        } else if (ch == ASCII_CTRL_E) {
             cursorPos = line.size();
             std::cout << "\033[" << (cursorPos + 1) << "G" << std::flush;
-        } else if (ch == 11) { // Ctrl+K
+        } else if (ch == ASCII_CTRL_K) {
             line.erase(cursorPos);
             std::cout << "\033[K" << std::flush;
-        } else if (ch == 21) { // Ctrl+U
+        } else if (ch == ASCII_CTRL_U) {
             line.erase(0, cursorPos);
             cursorPos = 0;
             std::cout << "\r" << prompt << line << "\033[K\033[1G" << prompt << line;
             std::cout << "\033[" << (cursorPos + prompt.size() + 1) << "G" << std::flush;
-        } else if (ch >= 32) { // Printable
+        } else if (ch >= ASCII_PRINTABLE_MIN) {
             line.insert(cursorPos, 1, static_cast<char>(ch));
             cursorPos++;
-            std::cout << line.substr(cursorPos - 1) << "\033[" << (line.size() - cursorPos + 1) << "D" << std::flush;
+            std::cout << line.substr(cursorPos - 1)
+                      << "\033[" << ((line.size() - cursorPos) + 1) << "D" << std::flush;
         }
     }
-#else
-    std::getline(std::cin, line);
-#endif
     return line;
+}
+
+std::string AudioDebugMonitor::ReadLineWithEdit(const std::string &prompt)
+{
+#ifdef __unix__
+    return ReadLineWithEditUnix(prompt);
+#elif _WIN32
+    return ReadLineWithEditWin32(prompt);
+#else
+    std::string line;
+    std::getline(std::cin, line);
+    return line;
+#endif
 }
 
 // ----- Fd helpers -----
@@ -297,6 +348,45 @@ void AudioDebugMonitor::PrintFileResult(const std::string &filePath, int32_t fd)
 
 // ----- Help -----
 
+void AudioDebugMonitor::PrintMainHelp()
+{
+    std::cout << "AudioDebug Monitor - interactive debug terminal" << std::endl;
+    std::cout << "Commands: renderer | capturer | debug | show | code | list | help | exit" << std::endl;
+    std::cout << "Output format: [OK] or [ERR][code]" << std::endl;
+    std::cout << "Option prefix auto-complete: -chan => -channels" << std::endl;
+    std::cout << "Enum values accept name or number: -format s16le | -format 1" << std::endl;
+    std::cout << "Multi-command: separate with ',' or ';'  e.g. code 1; code 2" << std::endl;
+    std::cout << "Delay: -delay <ms>  e.g. renderer -opt start -id 1 -delay 500" << std::endl;
+    std::cout << "Line editing: Left/Right/Home/End, Ctrl+A/E, Ctrl+K kill-to-end, "
+              << "Ctrl+U kill-to-start" << std::endl;
+    std::cout << "Examples:" << std::endl;
+    std::cout << "  code 1           # quick create renderer with defaults" << std::endl;
+    std::cout << "  code 2           # quick create capturer with defaults" << std::endl;
+    std::cout << "  code 3           # release all streams" << std::endl;
+    std::cout << "  code 4           # random renderer debug info" << std::endl;
+    std::cout << "  code 5           # all renderer info" << std::endl;
+    std::cout << "  code 6           # random capturer debug info" << std::endl;
+    std::cout << "  code 7           # all capturer debug info" << std::endl;
+    std::cout << "  code 8           # app debug info" << std::endl;
+    std::cout << "  renderer -opt create" << std::endl;
+    std::cout << "  renderer -opt create -rate 48000 -format s16le -channels stereo "
+              << "-usage media -flag normal" << std::endl;
+    std::cout << "  renderer -opt start -id 1234" << std::endl;
+    std::cout << "  renderer -opt stop -id 1234" << std::endl;
+    std::cout << "  renderer -opt release -id 1234" << std::endl;
+    std::cout << "  renderer -opt start -id all" << std::endl;
+    std::cout << "  capturer -opt create -sourceType mic" << std::endl;
+    std::cout << "  capturer -opt stop -id all" << std::endl;
+    std::cout << "  debug -type renderer -id 1234" << std::endl;
+    std::cout << "  debug -type app" << std::endl;
+    std::cout << "  show renderer -id 1234" << std::endl;
+    std::cout << "  show app" << std::endl;
+    std::cout << "  show capturer -fd log" << std::endl;
+    std::cout << "  show loopback -fd file:/tmp/debug.txt" << std::endl;
+    std::cout << "  list" << std::endl;
+    std::cout << "  help renderer | help capturer | help debug | help show | help code" << std::endl;
+}
+
 void AudioDebugMonitor::PrintHelp(const std::string &topic)
 {
     const std::string loweredTopic = ToLower(topic);
@@ -320,41 +410,7 @@ void AudioDebugMonitor::PrintHelp(const std::string &topic)
         PrintCodeHelp();
         return;
     }
-
-    std::cout << "AudioDebug Monitor - interactive debug terminal" << std::endl;
-    std::cout << "Commands: renderer | capturer | debug | show | code | list | help | exit" << std::endl;
-    std::cout << "Output format: [OK] or [ERR][code]" << std::endl;
-    std::cout << "Option prefix auto-complete: -chan => -channels" << std::endl;
-    std::cout << "Enum values accept name or number: -format s16le | -format 1" << std::endl;
-    std::cout << "Multi-command: separate with ',' or ';'  e.g. code 1; code 2" << std::endl;
-    std::cout << "Delay: -delay <ms>  e.g. renderer -opt start -id 1 -delay 500" << std::endl;
-    std::cout << "Line editing: Left/Right/Home/End, Ctrl+A/E, Ctrl+K kill-to-end, Ctrl+U kill-to-start" << std::endl;
-    std::cout << "Examples:" << std::endl;
-    std::cout << "  code 1           # quick create renderer with defaults" << std::endl;
-    std::cout << "  code 2           # quick create capturer with defaults" << std::endl;
-    std::cout << "  code 3           # release all streams" << std::endl;
-    std::cout << "  code 4           # random renderer debug info" << std::endl;
-    std::cout << "  code 5           # all renderer info" << std::endl;
-    std::cout << "  code 6           # random capturer debug info" << std::endl;
-    std::cout << "  code 7           # all capturer debug info" << std::endl;
-    std::cout << "  code 8           # app debug info" << std::endl;
-    std::cout << "  renderer -opt create" << std::endl;
-    std::cout << "  renderer -opt create -rate 48000 -format s16le -channels stereo -usage media -flag normal"
-              << std::endl;
-    std::cout << "  renderer -opt start -id 1234" << std::endl;
-    std::cout << "  renderer -opt stop -id 1234" << std::endl;
-    std::cout << "  renderer -opt release -id 1234" << std::endl;
-    std::cout << "  renderer -opt start -id all" << std::endl;
-    std::cout << "  capturer -opt create -sourceType mic" << std::endl;
-    std::cout << "  capturer -opt stop -id all" << std::endl;
-    std::cout << "  debug -type renderer -id 1234" << std::endl;
-    std::cout << "  debug -type app" << std::endl;
-    std::cout << "  show renderer -id 1234" << std::endl;
-    std::cout << "  show app" << std::endl;
-    std::cout << "  show capturer -fd log" << std::endl;
-    std::cout << "  show loopback -fd file:/tmp/debug.txt" << std::endl;
-    std::cout << "  list" << std::endl;
-    std::cout << "  help renderer | help capturer | help debug | help show | help code" << std::endl;
+    PrintMainHelp();
 }
 
 void AudioDebugMonitor::PrintRendererHelp()
@@ -439,7 +495,8 @@ void AudioDebugMonitor::PrintDebugHelp()
     std::cout << "  note: -id omitted means all" << std::endl;
     std::cout << "  -fd values:" << std::endl;
     std::cout << "    <number>    Use specified fd (e.g. -fd 3)" << std::endl;
-    std::cout << "    file:<path> Write to file, print path & content after (e.g. -fd file:/tmp/debug.txt)" << std::endl;
+    std::cout << "    file:<path> Write to file, print path & content after "
+              << "(e.g. -fd file:/tmp/debug.txt)" << std::endl;
     std::cout << "    log         Print to hilog (fd=-1)" << std::endl;
     std::cout << "    (omitted)   Default: output to stdout" << std::endl;
 }
@@ -592,6 +649,7 @@ constexpr int32_t CODE_ALL_RENDERER_DEBUG = 5;
 constexpr int32_t CODE_RANDOM_CAPTURER_DEBUG = 6;
 constexpr int32_t CODE_ALL_CAPTURER_DEBUG = 7;
 constexpr int32_t CODE_APP_DEBUG = 8;
+constexpr size_t MIN_SHOW_TOKENS = 2;
 }
 
 bool AudioDebugMonitor::HandleCodeRandomRendererDebug()
@@ -1301,7 +1359,7 @@ bool AudioDebugMonitor::HandleDebugCommand(const std::vector<std::string> &token
 bool AudioDebugMonitor::HandleShowCommand(const std::vector<std::string> &tokens)
 {
     // show <type> [options] => debug -type <type> [options]
-    if (tokens.size() < 2) {
+    if (tokens.size() < MIN_SHOW_TOKENS) {
         return PrintErr(CmdRetCode::INVALID_ARGS,
             "show requires a type: show app|renderer|capturer|loopback");
     }
