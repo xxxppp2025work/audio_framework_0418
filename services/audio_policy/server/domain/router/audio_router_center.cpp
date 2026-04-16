@@ -322,6 +322,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutputDevices(FetchDeviceInfo info)
 {
+    EnsureArbiterContextInitialized();
+    
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZone(info.clientUID, info.streamUsage);
     if (zoneId != 0) {
@@ -434,6 +436,8 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
     RouterType *routerType, const uint32_t sessionID)
 {
+    EnsureArbiterContextInitialized();
+    
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
     RouterType innerRouterType = ROUTER_TYPE_NONE;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(clientUID);
@@ -626,5 +630,81 @@ bool AudioRouterCenter::IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc)
 #endif
     return false;
 }
+
+void AudioRouterCenter::InitArbiterContext()
+{
+    ClearConflictHandlers();
+    
+    auto pipeManager = AudioPipeManager::GetPipeManager();
+    auto runningOutputStreams = pipeManager->GetRunningOutputStreamDescs();
+    auto runningInputStreams = pipeManager->GetRunningInputStreamDescs();
+    
+    std::vector<StreamDeviceInfo> outputDevices;
+    for (auto &desc : runningOutputStreams) {
+        if (desc == nullptr) {
+            continue;
+        }
+        StreamDeviceInfo info;
+        info.uid = desc->callerUid_;
+        info.sessionId = desc->sessionId_;
+        info.streamUsage = desc->rendererInfo_.streamUsage;
+        
+        FetchDeviceInfo fetchInfo(info.streamUsage, info.uid, "Arbiter");
+        auto devices = FetchOutputDevices(fetchInfo);
+        if (!devices.empty()) {
+            info.device = devices.front();
+        }
+        info.routerType = fetchInfo.routerType;
+        outputDevices.push_back(info);
+    }
+    
+    std::vector<StreamDeviceInfo> inputDevices;
+    for (auto &desc : runningInputStreams) {
+        if (desc == nullptr) {
+            continue;
+        }
+        StreamDeviceInfo info;
+        info.uid = desc->callerUid_;
+        info.sessionId = desc->sessionId_;
+        info.sourceType = desc->capturerInfo_.sourceType;
+        
+        RouterType routerType = ROUTER_TYPE_NONE;
+        info.device = FetchInputDevice(info.sourceType, info.uid, &routerType, info.sessionId);
+        info.routerType = routerType;
+        inputDevices.push_back(info);
+    }
+    
+    wirelessConflictHandler_ = std::make_shared<WirelessConflictHandler>();
+    wirelessConflictHandler_->SetSelectedDevices(outputDevices, inputDevices);
+    RegisterConflictHandlers(wirelessConflictHandler_);
+    
+    arbiterInitialized_ = true;
+    arbiterTimestamp_ = std::chrono::steady_clock::now();
+}
+
+void AudioRouterCenter::EnsureArbiterContextInitialized()
+{
+    if (!arbiterInitialized_) {
+        InitArbiterContext();
+        return;
+    }
+    
+    auto now = std::chrono::steady_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - arbiterTimestamp_);
+    if (elapsed > ARBITER_CONTEXT_TIMEOUT) {
+        InitArbiterContext();
+    }
+}
+
+void AudioRouterCenter::ClearArbiterContext()
+{
+    ClearConflictHandlers();
+    if (wirelessConflictHandler_ != nullptr) {
+        wirelessConflictHandler_->ClearSelectedDevices();
+    }
+    wirelessConflictHandler_ = nullptr;
+    arbiterInitialized_ = false;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

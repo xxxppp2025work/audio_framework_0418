@@ -28,6 +28,7 @@
 #include "audio_stream_collector.h"
 #include "audio_strategy_router_parser.h"
 #include "audio_usage_strategy_parser.h"
+#include "wireless_conflict_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -57,6 +58,9 @@ public:
     void ClearConflictHandlers();
     int32_t SetSplitModeReady();
     bool UpdateVehiclePriority(bool enable);
+
+    void EnsureArbiterContextInitialized();
+    void ClearArbiterContext();
 private:
     AudioRouterCenter()
     {
@@ -160,6 +164,12 @@ private:
         StreamUsage ringStreamUsage, RouterType &routerType, const RouterType &bypassType);
     bool IsWirelessPrivacyDevice(shared_ptr<AudioDeviceDescriptor> desc);
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
+
+    void InitArbiterContext();
+    std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
+    std::chrono::steady_clock::time_point arbiterTimestamp_;
+    bool arbiterInitialized_ = false;
+    static constexpr std::chrono::milliseconds ARBITER_CONTEXT_TIMEOUT = std::chrono::milliseconds(100);
 
     template<typename Func>
     void ForEachRouter(Func func) {

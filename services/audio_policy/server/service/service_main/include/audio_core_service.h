@@ -48,7 +48,6 @@
 #include "audio_core_config_manager.h"
 #include "audio_core_service_utils.h"
 #include "sle_audio_device_manager.h"
-#include "audio_router_conflictarbiter.h"
 #include "audio_event_utils.h"
 #include "audio_stream_id_allocator.h"
 #include "i_hpae_soft_link.h"
