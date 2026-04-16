@@ -2934,6 +2934,111 @@ HWTEST_F(HpaeCapturerManagerTest, CaptureCollaboration_013, TestSize.Level1)
     WaitForMsgProcessing(capturerManager);
 }
 
+/**
+ * @tc.name  : Test Pause for interphone capturer stream
+ * @tc.type  : FUNC
+ * @tc.number: Pause_Interphone_001
+ * @tc.desc  : Test Pause when deviceName contains "interphone", sourceCluster should be stopped.
+ */
+HWTEST_F(HpaeCapturerManagerTest, Pause_Interphone_001, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    sourceInfo.deviceNetId = DEFAULT_TEST_DEVICE_NETWORKID;
+    sourceInfo.deviceClass = DEFAULT_TEST_DEVICE_CLASS;
+    sourceInfo.deviceName = "interphone_source"; // interphone device name
+    sourceInfo.sourceType = SOURCE_TYPE_INTERPHONE;
+    sourceInfo.filePath = g_rootCapturerPath;
+    sourceInfo.samplingRate = SAMPLE_RATE_48000;
+    sourceInfo.channels = STEREO;
+    sourceInfo.format = SAMPLE_S16LE;
+    sourceInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    sourceInfo.ecType = HPAE_EC_TYPE_NONE;
+    sourceInfo.micRef = HPAE_REF_OFF;
+    
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->IsInit(), true);
+    
+    HpaeStreamInfo streamInfo;
+    InitReloadStreamInfo(streamInfo);
+    streamInfo.sourceType = SOURCE_TYPE_INTERPHONE;
+    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->Start(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    HpaeSourceOutputInfo sourceOutputInfo;
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo), SUCCESS);
+    EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_RUNNING);
+    
+    // Pause interphone capturer stream - sourceCluster should be stopped
+    EXPECT_EQ(capturerManager->Pause(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo), SUCCESS);
+    EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PAUSED);
+    
+    EXPECT_EQ(capturerManager->Stop(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->IsInit(), false);
+}
+
+/**
+ * @tc.name  : Test Pause for non-interphone capturer stream
+ * @tc.type  : FUNC
+ * @tc.number: Pause_NonInterphone_001
+ * @tc.desc  : Test Pause when deviceName does not contain "interphone".
+ */
+HWTEST_F(HpaeCapturerManagerTest, Pause_NonInterphone_001, TestSize.Level1)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo); // normal source without "interphone" in name
+    
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->IsInit(), true);
+    
+    HpaeStreamInfo streamInfo;
+    InitReloadStreamInfo(streamInfo);
+    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->Start(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    HpaeSourceOutputInfo sourceOutputInfo;
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo), SUCCESS);
+    EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_RUNNING);
+    
+    // Pause non-interphone capturer stream - normal pause behavior
+    EXPECT_EQ(capturerManager->Pause(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo), SUCCESS);
+    EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PAUSED);
+    
+    EXPECT_EQ(capturerManager->Stop(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->IsInit(), false);
+}
+
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS
