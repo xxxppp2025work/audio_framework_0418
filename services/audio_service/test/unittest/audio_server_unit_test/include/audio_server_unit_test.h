@@ -17,11 +17,14 @@
 #define AUDIO_SERVER_UNIT_TEST_H
 
 #include "gtest/gtest.h"
+#include "gmock/gmock.h"
 #include "source/i_audio_capture_source.h"
+#include "adapter/i_device_manager.h"
+#include "manager/hdi_adapter_manager.h"
+
 
 namespace OHOS {
 namespace AudioStandard {
-
 class TestAudioCaptureSource : public IAudioCaptureSource {
 public:
     int32_t Init(const IAudioSourceAttr& attr) override {return 0;};
