@@ -89,7 +89,7 @@ void AudioRouterConflictArbiter::FetchInputDevices(
         
         RouterType routerType = ROUTER_TYPE_NONE;
         deviceInfo.device = AudioRouterCenter::GetAudioRouterCenter().FetchInputDevice(
-            deviceInfo.sourceType, deviceInfo.uid, deviceInfo.sessionId);
+            deviceInfo.sourceType, deviceInfo.uid, &routerType, deviceInfo.sessionId);
         deviceInfo.routerType = routerType;
         
         inputStreamDevices_.push_back(deviceInfo);
