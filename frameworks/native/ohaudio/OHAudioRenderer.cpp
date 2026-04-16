@@ -497,7 +497,8 @@ OH_AudioStream_Result OH_AudioRenderer_SetIndependentAudioSessionStrategy(
     CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert renderer failed");
     CHECK_AND_RETURN_RET_LOG(strategy != nullptr,
         AUDIOSTREAM_ERROR_INVALID_PARAM, "strategy is nullptr");
-    CHECK_AND_RETURN_RET_LOG(behavior < (OH_AudioSession_BehaviorFlags::MUTE_WHEN_INTERRUPTED << 1),
+    CHECK_AND_RETURN_RET_LOG(
+        (behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
         AUDIOSTREAM_ERROR_INVALID_PARAM, "param behavior is invalid");
 
     OHOS::AudioStandard::AudioSessionStrategy audioStrategy;
@@ -624,7 +625,8 @@ int32_t OHAudioRenderer::GetSamplingRate()
     CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, MONO, "renderer client is nullptr");
     AudioRendererParams params;
     audioRenderer_->GetParams(params);
-    return params.sampleRate;
+    return params.customSampleRate != 0 ?
+        static_cast<int32_t>(params.customSampleRate) : static_cast<int32_t>(params.sampleRate);
 }
 
 AudioSampleFormat OHAudioRenderer::GetSampleFormat()
@@ -1143,6 +1145,11 @@ int32_t OHAudioRenderer::SetIndependentAudioSessionStrategy(
 {
     CHECK_AND_RETURN_RET_LOG(audioRenderer_ != nullptr, ERROR, "renderer client is nullptr");
     return audioRenderer_->SetIndependentAudioSessionStrategy(strategy, behavior);
+}
+
+const AudioRenderer *OHAudioRenderer::GetAudioRenderer() const
+{
+    return audioRenderer_.get();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

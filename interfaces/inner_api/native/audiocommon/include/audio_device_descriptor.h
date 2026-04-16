@@ -28,13 +28,19 @@ namespace AudioStandard {
 
 inline bool IsUsb(DeviceType deviceType)
 {
-    return deviceType == DEVICE_TYPE_USB_HEADSET || deviceType == DEVICE_TYPE_USB_ARM_HEADSET;
+    return deviceType == DEVICE_TYPE_USB_HEADSET || deviceType == DEVICE_TYPE_USB_ARM_HEADSET
+        || deviceType == DEVICE_TYPE_LINE_DIGITAL;
 }
 
 inline bool IsNearlinkDevice(DeviceType deviceType)
 {
     return deviceType == DEVICE_TYPE_NEARLINK || deviceType == DEVICE_TYPE_NEARLINK_IN;
 }
+
+class AudioDeviceDescriptor;
+// input device and putput device
+using AudioDevicePair = std::pair<std::shared_ptr<AudioDeviceDescriptor>, std::shared_ptr<AudioDeviceDescriptor>>;
+using DevicePair = AudioDevicePair; // Kept for backward compatibility.
 
 /**
  * @brief The AudioDeviceDescriptor provides

@@ -27,7 +27,6 @@
 #include "audio_volume_config.h"
 #include "audio_errors.h"
 #include "audio_device_manager.h"
-#include "audio_affinity_manager.h"
 #include "audio_a2dp_offload_flag.h"
 #include "audio_a2dp_device.h"
 #include "audio_iohandle_map.h"
@@ -63,9 +62,6 @@ public:
     std::string GetActiveBtDeviceMac();
     void SetActiveBtDeviceMac(const std::string macAddress);
     void SetActiveBtInDeviceMac(const std::string macAddress);
-    int32_t SetDeviceActive(DeviceType deviceType, bool active, const int32_t uid = INVALID_UID);
-    int32_t SetCallDeviceActive(DeviceType deviceType, bool active, std::string address,
-        const int32_t uid = INVALID_UID);
     bool GetActiveA2dpDeviceStreamInfo(DeviceType deviceType, AudioStreamInfo &streamInfo);
 
     void SetCurrentInputDevice(const AudioDeviceDescriptor &desc, const int32_t uid = INVALID_UID);
@@ -81,10 +77,11 @@ public:
     DeviceCategory GetCurrentOutputDeviceCategory();
     std::string GetCurrentOutputDeviceNetworkId();
     std::string GetCurrentOutputDeviceMacAddr();
-    void UpdateActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag,
-        const std::string &deviceName = "", std::string networkId = LOCAL_NETWORK_ID);
+    // pipeId == renderId == ioHandle
+    void UpdateActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag, const uint32_t pipeId,
+        const std::string &networkId = LOCAL_NETWORK_ID);
     void UpdateActiveDevicesRoute(std::vector<std::pair<InternalDeviceType, DeviceFlag>> &activeDevices,
-        const std::string &deviceName = "", const std::string &networkId = LOCAL_NETWORK_ID);
+        const uint32_t pipeId, const std::string &networkId = LOCAL_NETWORK_ID);
     void ReleaseActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag, const std::string &networkId);
     bool IsDeviceInVector(std::shared_ptr<AudioDeviceDescriptor> desc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs);
@@ -105,15 +102,12 @@ public:
 private:
     AudioActiveDevice()
         : audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
-        audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
         audioConnectedDevice_(AudioConnectedDevice::GetInstance()) {}
     ~AudioActiveDevice() {}
     void WriteOutputRouteChangeEvent(std::shared_ptr<AudioDeviceDescriptor> &desc,
         const AudioStreamDeviceChangeReason reason);
-    void HandleActiveBt(DeviceType deviceType, std::string macAddress);
-    void HandleNegtiveBt(DeviceType deviceType);
     void UpdateVolumeTypeDeviceMap(std::shared_ptr<AudioStreamDescriptor> desc);
     void UpdateStreamUsageDeviceMap(std::shared_ptr<AudioStreamDescriptor> desc);
     void SortDevicesByPriority(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
@@ -137,7 +131,6 @@ private:
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
 
     AudioDeviceManager &audioDeviceManager_;
-    AudioAffinityManager &audioAffinityManager_;
     AudioA2dpDevice& audioA2dpDevice_;
     AudioA2dpOffloadFlag& audioA2dpOffloadFlag_;
     AudioConnectedDevice& audioConnectedDevice_;

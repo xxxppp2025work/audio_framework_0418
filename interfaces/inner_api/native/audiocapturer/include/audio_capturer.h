@@ -26,6 +26,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct AudioCapturerDebugInfo;
+class AudioCapturerDebugCallback;
 /**
  * @brief Defines information about audio capturer parameters
  * @since 8
@@ -865,7 +868,7 @@ public:
     virtual uint32_t GetOverflowCount() const = 0;
 
     /**
-     * @brief Select the input device for the current renderer.
+     * @brief Select the input device for the current capturer.
      *
      * @param desc Target audio device descriptor.
      * @return Returns {@link SUCCESS} if the device is selected successfully; returns an error code
@@ -875,12 +878,18 @@ public:
     virtual int32_t SelectInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc) const
     {
         (void)desc;
-        return ERR_NOT_SUPPORTED;
+        return -1;
     }
 
     virtual int32_t SetInputDevice(DeviceType deviceType) const = 0;
 
     virtual FastStatus GetFastStatus() { return FASTSTATUS_NORMAL; };
+
+    virtual int32_t GetCapturerDebugInfo(AudioCapturerDebugInfo &debugInfo) const
+    {
+        (void)debugInfo;
+        return 0;
+    }
 
     virtual int32_t SetAudioSourceConcurrency(const std::vector<SourceType> &targetSources) = 0;
 

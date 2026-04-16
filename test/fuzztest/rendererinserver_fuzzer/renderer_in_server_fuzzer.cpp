@@ -569,6 +569,19 @@ void UpdateWriteIndexFuzzTest()
     RendererInServerPtr->UpdateWriteIndex();
 }
 
+void StandbyFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder = std::make_shared<StreamListenerHolder>();
+    std::weak_ptr<IStreamListener> weakListener = streamListenerHolder;
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Standby();
+}
+
 void StartInnerDuringStandbyFuzzTest()
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
@@ -1353,7 +1366,6 @@ void MarkStaticFadeOutFuzzTest()
     CHECK_AND_RETURN(RendererInServerPtr != nullptr);
 
     RendererInServerPtr->Init();
-    bool isRefresh = true;
     AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
     uint32_t totalSizeInFrame = 8;
     uint32_t byteSizePerFrame = 4;
@@ -1362,7 +1374,7 @@ void MarkStaticFadeOutFuzzTest()
         byteSizePerFrame);
     RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
         RendererInServerPtr->audioServerBuffer_);
-    RendererInServerPtr->MarkStaticFadeOut(isRefresh);
+    RendererInServerPtr->MarkStaticFadeOut();
 }
 
 void MarkStaticFadeInFuzzTest()
@@ -1385,7 +1397,7 @@ void MarkStaticFadeInFuzzTest()
         byteSizePerFrame);
     RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
         RendererInServerPtr->audioServerBuffer_);
-    RendererInServerPtr->MarkStaticFadeIn();
+    RendererInServerPtr->MarkStaticFadeIn(true);
 }
 
 void GetLatencyWithFlagFuzzTest()
@@ -1526,6 +1538,7 @@ vector<TestFuncs> g_testFuncs = {
     OnWriteData1FuzzTest,
     RequestHandleDataFuzzTest,
     UpdateWriteIndexFuzzTest,
+    StandbyFuzzTest,
     StartInnerDuringStandbyFuzzTest,
     StartStreamByTypeFuzzTest,
     DualToneStreamInStartFuzzTest,

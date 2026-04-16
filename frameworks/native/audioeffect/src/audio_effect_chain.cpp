@@ -128,6 +128,13 @@ void AudioEffectChain::SetLidState(const std::string &lidState)
         "convert invalid lidState: %{public}s", lidState.c_str());
 }
 
+void AudioEffectChain::SetStereoEnhancementMode(const std::string &stereoEnhancementMode)
+{
+    AUDIO_INFO_LOG("stereoEnhancementMode: %{public}s", stereoEnhancementMode.c_str());
+    CHECK_AND_RETURN_LOG(StringConverter(stereoEnhancementMode, stereoEnhancementMode_),
+        "convert invalid stereoEnhancementMode: %{public}s", stereoEnhancementMode.c_str());
+}
+
 void AudioEffectChain::SetSystemLoadState(const std::string &systemLoadState)
 {
     CHECK_AND_RETURN_LOG(StringConverter(systemLoadState, systemLoadState_),
@@ -188,7 +195,7 @@ int32_t AudioEffectChain::SetEffectParamToHandle(AudioEffectHandle handle, int32
     AudioEffectConfig tmpIoBufferConfig = ioBufferConfig_;
     AudioEffectTransInfo cmdInfo = {sizeof(AudioEffectConfig), &tmpIoBufferConfig};
     AudioEffectTransInfo replyInfo = {sizeof(int32_t), &replyData};
-    std::vector<uint8_t> paramBuffer(sizeof(AudioEffectParam) + MAX_PARAM_INDEX * sizeof(int32_t));
+    std::vector<uint8_t> paramBuffer((sizeof(AudioEffectParam) + MAX_PARAM_CAPACITY * sizeof(int32_t)), 0);
     // Set param
     AudioEffectParam *effectParam = reinterpret_cast<AudioEffectParam*>(paramBuffer.data());
     CHECK_AND_RETURN_RET_LOG(effectParam != nullptr, ERROR, "effectParam is null");
@@ -249,6 +256,7 @@ void AudioEffectChain::BuildEffectParamData(int32_t *data)
     data[SUPER_LOUDNESS_MODE] = static_cast<int32_t>(superLoudnessMode_);
     data[SYSTEMLOAD_STATE_INDEX] = static_cast<int32_t>(systemLoadState_);
     data[FRONTEND_APP_TYPE] = static_cast<int32_t>(frontendAppType_);
+    data[STEREO_ENHANCEMENT_INDEX] = static_cast<int32_t>(stereoEnhancementMode_);
 }
 
 int32_t AudioEffectChain::SetEffectProperty(const std::string &effect, const std::string &property)

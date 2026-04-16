@@ -52,6 +52,7 @@ static sptr<IStandardAudioService> g_adProxy = nullptr;
 const std::string DEFAULT_VOLUME_KEY = "default_volume_key_control";
 constexpr int32_t RETRY_TIME_S = 5;
 constexpr int64_t SLEEP_TIME_S = 1;
+constexpr int32_t STREAM_DEFAULT_PRIORITY = 100;
 
 static const map<InterruptHint, AudioFocuState> HINT_STATE_MAP = {
     {INTERRUPT_HINT_PAUSE, PAUSE},
@@ -98,7 +99,6 @@ static const unordered_map<AudioStreamType, int32_t> DEFAULT_STREAM_PRIORITY = {
     {STREAM_VOICE_CALL_ASSISTANT, 0},
     {STREAM_VOICE_COMMUNICATION, 0},
     {STREAM_VOICE_MESSAGE, 1},
-    {STREAM_NOTIFICATION, 2},
     {STREAM_VOICE_ASSISTANT, 3},
     {STREAM_RING, 4},
     {STREAM_VOICE_RING, 4},
@@ -113,6 +113,8 @@ static const unordered_map<AudioStreamType, int32_t> DEFAULT_STREAM_PRIORITY = {
     {STREAM_DTMF, 8},
     {STREAM_SYSTEM, 8},
     {STREAM_SYSTEM_ENFORCED, 9},
+    // Notification volume is not expected to be adjusted by volume keys.
+    {STREAM_NOTIFICATION, STREAM_DEFAULT_PRIORITY},
 };
 
 inline int32_t GetAudioScenePriority(const AudioScene audioScene)
@@ -145,6 +147,8 @@ void AudioInterruptService::Init(sptr<AudioPolicyServer> server)
     // load configuration
     std::unique_ptr<AudioFocusParser> parser = make_unique<AudioFocusParser>();
     int32_t ret = parser->LoadConfig(focusCfgMap_);
+    server->RecordBootStateTime(AudioPolicyServerBootState::LOAD_AUDIO_INTERRUPT_POLICY_CONFIG,
+        ClockTime::GetCurMilli());
     if (ret != SUCCESS) {
         WriteServiceStartupError();
     }
@@ -288,7 +292,7 @@ void AudioInterruptService::AddInterruptErrorEvent(const int32_t zoneId, const A
 }
 
 AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t zoneId, const int32_t callerPid,
-    const AudioSessionStrategy &strategy, const bool isStandalone)
+    const AudioSessionStrategy &strategy, const bool isStandalone, int32_t callerUid)
 {
     AudioXCollie audioXCollie("AudioInterruptService::ActivateAudioSession", INTERRUPT_SERVICE_TIMEOUT,
         [](void *) {
@@ -297,7 +301,7 @@ AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t z
     std::lock_guard<std::mutex> lock(mutex_);
     AudioInterruptResult result;
     bool isActivated = sessionService_.IsAudioSessionActivated(callerPid);
-    result.retCode = sessionService_.ActivateAudioSession(callerPid, strategy);
+    result.retCode = sessionService_.ActivateAudioSession(callerPid, strategy, callerUid);
     if (result.retCode != SUCCESS) {
         HILOG_COMM_ERROR("[ActivateAudioSession]Failed to activate audio session for pid %{public}d!", callerPid);
         return result;
@@ -346,10 +350,10 @@ AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t z
     return result;
 }
 
-int32_t AudioInterruptService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene)
+int32_t AudioInterruptService::SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene, int32_t callerUid)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    return sessionService_.SetAudioSessionScene(callerPid, scene);
+    return sessionService_.SetAudioSessionScene(callerPid, scene, callerUid);
 }
 
 void AudioInterruptService::AddActiveInterruptToSession(const int32_t callerPid)
@@ -1521,14 +1525,10 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
     uint32_t focusSession = 0;
     std::string deviceTag = "";
     for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
-        if ((iter->second != ACTIVE && iter->second != DUCK) ||
-            (iter->first).audioFocusType.sourceType != SOURCE_TYPE_INVALID) {
-            // if the steam is not active or the active stream is an audio capturer stream, skip it.
-            continue;
-        }
-        if (uid != 0 && (iter->first).uid != uid) {
-            continue;
-        }
+        // if the steam is not active or the active stream is an audio capturer stream, skip it.
+        CHECK_AND_CONTINUE(!((iter->second != ACTIVE && iter->second != DUCK) ||
+            (iter->first).audioFocusType.sourceType != SOURCE_TYPE_INVALID));
+        CHECK_AND_CONTINUE(!(uid != 0 && (iter->first).uid != uid));
         if ((iter->first).audioFocusType.streamType == STREAM_VOICE_ASSISTANT &&
             !CheckoutSystemAppUtil::CheckoutSystemApp((iter->first).uid)) {
             (iter->first).audioFocusType.streamType = STREAM_MUSIC;
@@ -1554,9 +1554,7 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
             }
         }
     }
-    if (!deviceTag.empty() && streamInFocus == STREAM_ALARM) {
-        streamInFocus = STREAM_MUSIC;
-    }
+    streamInFocus = (!deviceTag.empty() && streamInFocus == STREAM_ALARM) ? STREAM_MUSIC : streamInFocus;
     JUDGE_AND_INFO_LOG(isGetFocusForLog_ == false, "focus session is %{public}d", focusSession);
     CHECK_AND_RETURN_RET_LOG(!returnDefault, streamInFocus, "return default");
     return streamInFocus == STREAM_DEFAULT ? defaultVolumeType_ : streamInFocus;
@@ -2759,7 +2757,7 @@ bool AudioInterruptService::UpdateAudioSceneFromInterrupt(const AudioScene audio
             break;
         case DEACTIVATE_AUDIO_INTERRUPT:
             if (GetAudioScenePriority(audioScene) >= GetAudioScenePriority(currentAudioScene)) {
-                AudioStateManager::GetAudioStateManager().SetAudioSceneOwnerUid(audioScene == 0 ? 0 : ownerUid_);
+                AudioSceneManager::GetInstance().SetAudioSceneOwnerUid(audioScene == 0 ? 0 : ownerUid_);
                 return false;
             }
             break;
@@ -3257,14 +3255,10 @@ bool AudioInterruptService::ShouldCallbackToClient(uint32_t uid, int32_t streamI
         case INTERRUPT_HINT_RESUME:
             muteFlag = false;
             SetNonInterruptMute(streamId, muteFlag);
-            policyServer_->UpdateDefaultOutputDeviceWhenStarting(streamId);
             break;
         case INTERRUPT_HINT_PAUSE:
         case INTERRUPT_HINT_STOP: {
             SetNonInterruptMute(streamId, muteFlag);
-            stopFuture_ = std::async(std::launch::async, [this, streamId] {
-                policyServer_->UpdateDefaultOutputDeviceWhenStopping(streamId);
-            });
             break;
         }
         default:

@@ -15,12 +15,14 @@
 
 #include "audio_loopback_unit_test.h"
 #include "audio_loopback_private.h"
+#include "audio_device_enhance_manager.h"
 #include "audio_errors.h"
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
 #include "audio_renderer_mock.h"
 #include "audio_capturer_mock.h"
+#include "audio_session_info.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -116,6 +118,84 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_004, TestSize
     audioLoopback->UpdateStatus();
     EXPECT_EQ(audioLoopback->GetStatus(), LOOPBACK_UNAVAILABLE_DEVICE);
     audioLoopback->DestroyAudioLoopback();
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectOutputDeviceForAudioRenderer_001, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioRenderer> audioRenderer = nullptr;
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectOutputDeviceForAudioRenderer(audioRenderer, desc);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectOutputDeviceForAudioRenderer_002, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    auto renderer = std::make_shared<NiceMock<MockAudioRenderer>>();
+    std::shared_ptr<AudioRenderer> audioRenderer = renderer;
+    EXPECT_CALL(*renderer, SelectOutputDevice(desc)).WillOnce(Return(SUCCESS));
+
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectOutputDeviceForAudioRenderer(audioRenderer, desc);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectOutputDeviceForAudioRenderer_003, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    auto renderer = std::make_shared<NiceMock<MockAudioRenderer>>();
+    std::shared_ptr<AudioRenderer> audioRenderer = renderer;
+    EXPECT_CALL(*renderer, SelectOutputDevice(desc)).WillOnce(Return(ERR_INVALID_PARAM));
+
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectOutputDeviceForAudioRenderer(audioRenderer, desc);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectInputDeviceForAudioCapturer_001, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioCapturer> audioCapturer = nullptr;
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectInputDeviceForAudioCapturer(audioCapturer, desc);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectInputDeviceForAudioCapturer_002, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    auto capturer = std::make_shared<NiceMock<MockAudioCapturer>>();
+    std::shared_ptr<AudioCapturer> audioCapturer = capturer;
+    EXPECT_CALL(*capturer, SelectInputDevice(desc)).WillOnce(Return(SUCCESS));
+
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectInputDeviceForAudioCapturer(audioCapturer, desc);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_SelectInputDeviceForAudioCapturer_003, TestSize.Level0)
+{
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    auto capturer = std::make_shared<NiceMock<MockAudioCapturer>>();
+    std::shared_ptr<AudioCapturer> audioCapturer = capturer;
+    EXPECT_CALL(*capturer, SelectInputDevice(desc)).WillOnce(Return(ERR_INVALID_PARAM));
+
+    auto ret = AudioDeviceEnhanceManager::GetInstance().SelectInputDeviceForAudioCapturer(audioCapturer, desc);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_RendererBaseSelectOutputDevice_001, TestSize.Level0)
+{
+    MockAudioRenderer renderer;
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+    
+    auto ret = renderer.AudioRenderer::SelectOutputDevice(desc);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Device_Enhance_Manager_CapturerBaseSelectInputDevice_001, TestSize.Level0)
+{
+    MockAudioCapturer capturer;
+    auto desc = std::make_shared<AudioDeviceDescriptor>();
+
+    auto ret = capturer.AudioCapturer::SelectInputDevice(desc);
+    EXPECT_EQ(ret, -1);
 }
 
 HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_005, TestSize.Level1)
@@ -415,6 +495,72 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_OnStateChange, TestSize.Level1)
     captureCallback->OnFastStatusChange(FASTSTATUS_FAST);
     EXPECT_EQ(audioLoopback->rendererFastStatus_, FASTSTATUS_FAST);
     EXPECT_EQ(audioLoopback->capturerFastStatus_, FASTSTATUS_FAST);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_GlobalMode_001, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    audioLoopback->isGlobal_ = true;
+    auto capturerConfig = audioLoopback->GenerateCapturerConfig();
+    EXPECT_EQ(capturerConfig.strategy.concurrencyMode, AudioConcurrencyMode::SILENT);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_GlobalMode_002, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    audioLoopback->isGlobal_ = false;
+    auto capturerConfig = audioLoopback->GenerateCapturerConfig();
+    EXPECT_EQ(capturerConfig.strategy.concurrencyMode, AudioConcurrencyMode::INVALID);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_NearlinkDevice_001, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    audioLoopback->activeOutputDevice_ = DEVICE_TYPE_NEARLINK;
+    audioLoopback->activeInputDevice_ = DEVICE_TYPE_MIC;
+    auto result = audioLoopback->CheckDeviceSupport();
+    EXPECT_EQ(result, DEFAULT_OK);
+    EXPECT_TRUE(audioLoopback->isRendererUsb_);
+    EXPECT_TRUE(audioLoopback->isCapturerUsb_);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_OnOutputDeviceChange_Nearlink_001, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    auto renderCallback = std::make_shared<AudioLoopbackPrivate::RendererCallbackImpl>(*audioLoopback);
+    audioLoopback->activeOutputDevice_ = DEVICE_TYPE_SPEAKER;
+    audioLoopback->isRendererUsb_ = false;
+    AudioDeviceDescriptor deviceInfo;
+    deviceInfo.deviceType_ = DEVICE_TYPE_NEARLINK;
+    AudioStreamDeviceChangeReason reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    renderCallback->OnOutputDeviceChange(deviceInfo, reason);
+    EXPECT_TRUE(audioLoopback->isRendererUsb_);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_OnOutputDeviceChange_Normal_001, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    auto renderCallback = std::make_shared<AudioLoopbackPrivate::RendererCallbackImpl>(*audioLoopback);
+    audioLoopback->activeOutputDevice_ = DEVICE_TYPE_SPEAKER;
+    audioLoopback->isRendererUsb_ = false;
+    AudioDeviceDescriptor deviceInfo;
+    deviceInfo.deviceType_ = DEVICE_TYPE_USB_HEADSET;
+    AudioStreamDeviceChangeReason reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    renderCallback->OnOutputDeviceChange(deviceInfo, reason);
+    EXPECT_FALSE(audioLoopback->isRendererUsb_);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_OnOutputDeviceChange_SameDevice_001, TestSize.Level1)
+{
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+    auto renderCallback = std::make_shared<AudioLoopbackPrivate::RendererCallbackImpl>(*audioLoopback);
+    audioLoopback->activeOutputDevice_ = DEVICE_TYPE_USB_HEADSET;
+    audioLoopback->isRendererUsb_ = false;
+    AudioDeviceDescriptor deviceInfo;
+    deviceInfo.deviceType_ = DEVICE_TYPE_USB_HEADSET;
+    AudioStreamDeviceChangeReason reason = AudioStreamDeviceChangeReason::UNKNOWN;
+    renderCallback->OnOutputDeviceChange(deviceInfo, reason);
+    EXPECT_TRUE(audioLoopback->isRendererUsb_);
 }
 } // namespace AudioStandard
 } // namespace OHOS

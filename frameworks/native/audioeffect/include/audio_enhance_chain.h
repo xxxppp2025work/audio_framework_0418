@@ -89,16 +89,17 @@ public:
     int32_t SetThreadHandler(const std::shared_ptr<ThreadHandler> &threadHandler);
     int32_t GetOutputDataFromChain(void *buf, size_t bufSize);
     int32_t ApplyEnhanceChain(const EnhanceTransBuffer &transBuf);
-    int32_t InitCommand();
+    int32_t StopStream();
     int32_t SetAppsMuteState(uint32_t appsMuteState);
 
 private:
     void InitAudioEnhanceChain();
+    void InitCollabAudioEnhanceChain();
     int32_t DeinterleaverData(uint8_t *src, uint32_t channel, uint8_t *dst, uint32_t offset);
     int32_t SetPropertyToHandle(AudioEffectHandle handle, const std::string &property);
     int32_t SetEnhanceParamToHandle(AudioEffectHandle handle);
     int32_t PrepareChainInputData(void);
-    int32_t ProcessInitCommand(void);
+    int32_t ProcessStopStream(void);
     int32_t ProcessSetFoldState(uint32_t foldState);
     int32_t ProcessSetPowerState(uint32_t powerState);
     int32_t ProcessSetVolumeParam(bool mute, uint32_t systemVol);
@@ -112,6 +113,7 @@ private:
     int32_t WriteChainOutputData(void *buf, size_t bufSize);
     int32_t CacheChainInputData(const EnhanceTransBuffer &transBuf);
     int32_t InitSingleEnhanceModule(AudioEffectHandle enhanceHandle, const std::string &enhanceProp);
+    int32_t InitSingleEnhanceModuleForCollab(AudioEffectHandle enhanceHandle, const std::string &enhanceProp);
     void ScheduleAudioTask(const ThreadHandler::Task &task);
 
     AlgoAttr algoAttr_;

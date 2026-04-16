@@ -246,21 +246,11 @@ void AudioPolicyServiceInterfaceTest(const uint8_t *rawData, size_t size)
     sptr<AudioRendererFilter> fuzzAudioRendererFilter = new AudioRendererFilter();
 
     // set offload support on for covery
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.HandleRecoveryPreferredDevices(fuzzInt32One,
-        fuzzInt32Two, fuzzInt32Three);
     GetServerPtr()->audioPolicyService_.SetSourceOutputStreamMute(fuzzInt32One, fuzzBool);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.IsDeviceConnected(fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.DeviceParamsCheck(fuzzDeviceRole,
         fuzzAudioDeviceDescriptorSptrVector);
     GetServerPtr()->audioPolicyService_.audioActiveDevice_.NotifyUserSelectionEventToBt(fuzzAudioDeviceDescriptorSptr);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SetRenderDeviceForUsage(fuzzStreamUsage,
-        fuzzAudioDeviceDescriptorSptr);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        fuzzAudioRendererFilter, fuzzAudioDeviceDescriptorSptrVector);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.WriteSelectOutputSysEvents(
-        fuzzAudioDeviceDescriptorSptrVector, fuzzStreamUsage);
-    GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectFastOutputDevice(
-        fuzzAudioRendererFilter, fuzzAudioDeviceDescriptorSptr);
     GetServerPtr()->audioPolicyService_.audioDeviceCommon_.FilterSourceOutputs(fuzzInt32One);
     GetServerPtr()->audioPolicyService_.OnPnpDeviceStatusUpdated(fuzzAudioDeviceDescriptor, fuzzBool);
 }
@@ -325,7 +315,7 @@ void AudioPolicyServiceSubscribeSafeVolumeEventFuzztest(const uint8_t *rawData, 
         return;
     }
 
-    SafeVolumeEventSubscriber::SubscribeSafeVolumeEvent();
+    OHOS::Singleton<SafeVolumeEventSubscriber>::GetInstance().SubscribeSafeVolumeEvent();
 }
 
 void AudioPolicyServiceSetAppVolumeLevelFuzztest(const uint8_t *rawData, size_t size)

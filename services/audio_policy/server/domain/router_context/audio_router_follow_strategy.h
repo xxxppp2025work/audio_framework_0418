@@ -31,8 +31,7 @@ public:
     void SetMediaInputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device) override;
 
-    std::shared_ptr<AudioDeviceDescriptor> GetMediaOutputDevice(int32_t uid, uint32_t streamId,
-        StreamUsage streamUsage) override;
+    std::shared_ptr<AudioDeviceDescriptor> GetMediaOutputDevice(int32_t uid, uint32_t streamId) override;
     void SetMediaOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device) override;
 
@@ -42,14 +41,22 @@ public:
 
     std::shared_ptr<AudioDeviceDescriptor> GetCallOutputDevice(int32_t uid, uint32_t streamId) override;
     void SetCallOutputDevice(int32_t uid, uint32_t streamId,
-        const std::shared_ptr<AudioDeviceDescriptor> &device) override;
+        const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller = "") override;
+
+    std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaultOutputDevice(int32_t uid,
+        uint32_t streamId) override;
+
+    std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid,
+        uint32_t streamId) override;
 
 private:
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceWhenHasRunningStream(
         SourceType &effectiveSourceType, BluetoothAndNearlinkPreferredRecordCategory &category);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceWhenNoRunningStream(
-        int32_t uid, BluetoothAndNearlinkPreferredRecordCategory &category);
-    std::shared_ptr<AudioDeviceSimpleDescriptor> GetCallLatestOutputDevice(int32_t uid);
+        int32_t uid, BluetoothAndNearlinkPreferredRecordCategory &category, SourceType sourceType);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetCallOutputDeviceByUid(int32_t uid);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetMediaInputDeviceByPriority(int32_t uid,
+ 	    BluetoothAndNearlinkPreferredRecordCategory &category, bool isSystemSelectActive);
     void ClearCallOutputDevice(int32_t uid, uint32_t streamId);
     void RefreshCallOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);

@@ -20,6 +20,7 @@
 #include "nativetoken_kit.h"
 #include "dfx_msg_manager.h"
 #include "audio_errors.h"
+#include "audio_unit_test.h"
 #include <thread>
 #include <memory>
 #include <vector>
@@ -337,23 +338,6 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, IsA2dpOffloadConnecting_003, TestSize
     EXPECT_FALSE(ret);
 }
 
-#ifdef AUDIO_POLICY_SERVICE_UNIT_TEST_DIFF
-/**
-* @tc.name  : Test UpdateDefaultOutputDeviceWhenStopping.
-* @tc.number: UpdateDefaultOutputDeviceWhenStopping_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateDefaultOutputDeviceWhenStopping_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UpdateDefaultOutputDeviceWhenStopping_001 start");
-    ASSERT_NE(nullptr, GetServerUtil::GetServerPtr());
-
-    int32_t uid = getuid();
-    GetServerUtil::GetServerPtr()->
-        audioPolicyService_.audioDeviceLock_.UpdateDefaultOutputDeviceWhenStopping(uid);
-    EXPECT_EQ(SUCCESS, uid);
-}
-#endif
 /**
 * @tc.name  : Test OnA2dpPlayingStateChanged.
 * @tc.number: OnA2dpPlayingStateChanged_001
@@ -901,6 +885,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, AudioDeviceManager_001, TestSize.Leve
 HWTEST_F(AudioPolicyServiceFourthUnitTest, UnexcludeOutputDevicesTest_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UnexcludeOutputDevicesTest_001 start");
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     auto server = GetServerUtil::GetServerPtr();
     EXPECT_NE(nullptr, server);
 
@@ -913,10 +899,11 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UnexcludeOutputDevicesTest_001, TestS
     audioDevDesc->macAddress_ = "00:00:00:00:00:00";
     audioDeviceDescriptors.push_back(audioDevDesc);
 
-    int32_t result = server->audioDeviceLock_.UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    int32_t result = server->UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UnexcludeOutputDevicesTest_001() result:%{public}d", result);
 
     EXPECT_EQ(result, SUCCESS);
+    MockNative::Resume();
 }
 
 /**
@@ -927,6 +914,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UnexcludeOutputDevicesTest_001, TestS
 HWTEST_F(AudioPolicyServiceFourthUnitTest, UnexcludeOutputDevicesTest_002, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UnexcludeOutputDevicesTest_002 start");
+    MockNative::GenerateNativeTokenID("multimodalinput");
+    MockNative::Mock();
     auto server = GetServerUtil::GetServerPtr();
     EXPECT_NE(nullptr, server);
 
@@ -939,10 +928,11 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UnexcludeOutputDevicesTest_002, TestS
     audioDevDesc->macAddress_ = "00:00:00:00:00:00";
     audioDeviceDescriptors.push_back(audioDevDesc);
 
-    int32_t result = server->audioDeviceLock_.UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
+    int32_t result = server->UnexcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UnexcludeOutputDevicesTest_002() result:%{public}d", result);
 
     EXPECT_EQ(result, SUCCESS);
+    MockNative::Resume();
 }
 
 /**
@@ -957,8 +947,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetExcludedDevicesTest_001, TestSize.
     EXPECT_NE(nullptr, server);
 
     AudioDeviceUsage audioDevUsage = MEDIA_OUTPUT_DEVICES;
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors =
-        server->audioDeviceLock_.GetExcludedDevices(audioDevUsage);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+    server->GetExcludedDevices(audioDevUsage, audioDeviceDescriptors);
     EXPECT_EQ(audioDeviceDescriptors.size(), 0);
 }
 
@@ -974,8 +964,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetExcludedDevicesTest_002, TestSize.
     EXPECT_NE(nullptr, server);
 
     AudioDeviceUsage audioDevUsage = CALL_OUTPUT_DEVICES;
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors =
-        server->audioDeviceLock_.GetExcludedDevices(audioDevUsage);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+    server->GetExcludedDevices(audioDevUsage, audioDeviceDescriptors);
     EXPECT_EQ(audioDeviceDescriptors.size(), 0);
 }
 
@@ -2200,82 +2190,6 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, CheckVoipAnrOn_004, TestSize.Level1)
     propertyArray.property.push_back({"voip_up", "AINR"});
     bool ret = server->audioPolicyService_.CheckVoipAnrOn(propertyArray.property);
     EXPECT_EQ(ret, true);
-}
-
-/**
-* @tc.name  : Test GetOutputDevice
-* @tc.number: GetOutputDevice_002
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, GetOutputDevice_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest GetOutputDevice_002 start");
-    auto server = GetServerUtil::GetServerPtr();
-    EXPECT_NE(nullptr, server);
-
-    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
-    audioRendererFilter->uid = 456;
-
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    std::shared_ptr<AudioDeviceDescriptor>desc = std::make_shared<AudioDeviceDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor>speaker = std::make_shared<AudioDeviceDescriptor>();
-    speaker->deviceType_ = DEVICE_TYPE_SPEAKER;
-    speaker->deviceId_ = 2;
-
-    deviceList = server->audioPolicyService_.GetOutputDevice(audioRendererFilter);
-
-    server->audioAffinityManager_.AddSelectRendererDevice(audioRendererFilter->uid, speaker);
-    deviceList = server->audioPolicyService_.GetOutputDevice(audioRendererFilter);
-    EXPECT_EQ(deviceList[0]->deviceId_, 2);
-    server->audioAffinityManager_.DelSelectRendererDevice(456);
-}
-
-/**
-* @tc.name  : Test SelectOutputDevice.
-* @tc.number: SelectOutputDevice_004.
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, SelectOutputDevice_004, TestSize.Level1)
-{
-    auto server = GetServerUtil::GetServerPtr();
-    EXPECT_NE(nullptr, server);
-
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> restoreDescs;
-    restoreDescs.push_back(std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_NONE,
-        DeviceRole::OUTPUT_DEVICE));
-    std::shared_ptr<AudioDeviceDescriptor> speaker = std::make_shared<AudioDeviceDescriptor>();
-    speaker->deviceType_ = DEVICE_TYPE_SPEAKER;
-    speaker->networkId_ = LOCAL_NETWORK_ID;
-    speaker->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> selectDevices = {speaker};
-
-    sptr<AudioRendererFilter> filter = new(std::nothrow) AudioRendererFilter();
-    filter->rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION;
-    filter->uid = 789;
-    int32_t ret = server->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        filter, selectDevices);
-    EXPECT_EQ(ret, SUCCESS);
-
-    ret = server->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        filter, selectDevices, 1);
-    EXPECT_EQ(ret, SUCCESS);
-
-    filter->uid = -1;
-    ret = server->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        filter, selectDevices, 1);
-    EXPECT_EQ(ret, SUCCESS);
-
-    filter->uid = 789;
-    ret = server->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        filter, restoreDescs);
-    EXPECT_EQ(ret, SUCCESS);
-
-    filter->uid = -1;
-    ret = server->audioPolicyService_.audioRecoveryDevice_.SelectOutputDevice(
-        filter, restoreDescs);
-    EXPECT_EQ(ret, SUCCESS);
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-    AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(desc, 0);
 }
 
 /**

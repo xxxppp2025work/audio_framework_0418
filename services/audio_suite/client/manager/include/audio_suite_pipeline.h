@@ -82,6 +82,7 @@ public:
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag) override;
     int32_t SetOptions(uint32_t nodeId, std::string name, std::string value) override;
     int32_t GetOptions(uint32_t nodeId, std::string name, std::string &value) override;
+    PipelineWorkMode GetWorkMode() override;
 
     // for queue and thread
     bool IsRunning(void) override;
@@ -114,6 +115,7 @@ private:
     int32_t GetFrameDuration(int32_t frameSize, const AudioFormat &nodeFormat);
     void CheckRenderFrameTime(int32_t frameDurationMS, uint64_t processDurationUS);
     void CheckRenderFrameOverTimeCount();
+    void SetMixerNodeSampleRate();
 
 private:
     static std::mutex allocateIdLock;

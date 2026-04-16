@@ -121,10 +121,10 @@ OH_AudioStream_Result OH_AudioCapturer_SetMuteHint(OH_AudioCapturer* capturer, b
     OHOS::AudioStandard::OHAudioCapturer *audioCapturer = convertCapturer(capturer);
     CHECK_AND_RETURN_RET_LOG(audioCapturer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert Capturer failed");
     int32_t ret = audioCapturer->SetMuteHint(mute);
-    if (ret == OHOS::AudioStandard::ERROR_ILLEGAL_STATE) {
+    if (ret == OHOS::AudioStandard::ERROR_ILLEGAL_STATE || ret == OHOS::AudioStandard::ERR_ILLEGAL_STATE) {
         return AUDIOSTREAM_ERROR_ILLEGAL_STATE;
     }
-    if (ret == OHOS::AudioStandard::ERROR_INVALID_PARAM) {
+    if (ret == OHOS::AudioStandard::ERROR_INVALID_PARAM || ret == OHOS::AudioStandard::ERR_INVALID_PARAM) {
         return AUDIOSTREAM_ERROR_INVALID_PARAM;
     }
     return ret == OHOS::AudioStandard::SUCCESS ? AUDIOSTREAM_SUCCESS : AUDIOSTREAM_ERROR_SYSTEM;
@@ -278,7 +278,8 @@ OH_AudioStream_Result OH_AudioCapturer_SetIndependentAudioSessionStrategy(
     CHECK_AND_RETURN_RET_LOG(audioCapturer != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert capturer failed");
     CHECK_AND_RETURN_RET_LOG(strategy != nullptr,
         AUDIOSTREAM_ERROR_INVALID_PARAM, "strategy is nullptr");
-    CHECK_AND_RETURN_RET_LOG(behavior < (OH_AudioSession_BehaviorFlags::MUTE_WHEN_INTERRUPTED << 1),
+    CHECK_AND_RETURN_RET_LOG(
+        (behavior & ~static_cast<uint32_t>(OHOS::AudioStandard::AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
         AUDIOSTREAM_ERROR_INVALID_PARAM, "param behavior is invalid");
 
     OHOS::AudioStandard::AudioSessionStrategy audioStrategy;
@@ -808,6 +809,11 @@ int32_t OHAudioCapturer::SetIndependentAudioSessionStrategy(
 {
     CHECK_AND_RETURN_RET_LOG(audioCapturer_ != nullptr, ERROR, "capturer client is nullptr");
     return audioCapturer_->SetIndependentAudioSessionStrategy(strategy, behavior);
+}
+
+const AudioCapturer *OHAudioCapturer::GetAudioCapturer() const
+{
+    return audioCapturer_.get();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

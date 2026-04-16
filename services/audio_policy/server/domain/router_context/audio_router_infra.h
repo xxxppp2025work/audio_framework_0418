@@ -30,6 +30,10 @@
 
 namespace OHOS {
 namespace AudioStandard {
+enum ExcludeDeviceType {
+    EXCLUDED = 0,
+    UNEXCLUDED = 1,
+};
 
 class AudioRouterInfra {
 public:
@@ -46,15 +50,19 @@ public:
     void SetRecognitionCaptureDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     AudioSelectDeviceInfo GetSystemSelectDevice(SelectDeviceType type);
     AudioSelectDeviceInfo GetAppSelectDevice(SelectDeviceType type, int32_t uid);
-    AudioSelectDeviceInfo GetHighestPrioritySelectDevice(SelectDeviceType type);
+    AudioSelectDeviceInfo GetLatestAppSelectDevice(SelectDeviceType type);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetRecognitionCaptureDevice();
 
     void UpdateStreamSelectDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
-    void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
+    void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId, SelectDeviceType type,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamSelectDevice(int32_t uid, uint32_t streamId);
-    std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId,
+        SelectDeviceType type);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetFirstRunningStreamDefaultDevice(
+        int32_t uid, SelectDeviceType type);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetLatestStreamSelectDevice(SelectDeviceType type);
     void ClearStreamSelectDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device);
 
     void UpdatePreferredInputCategory(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
@@ -65,9 +73,12 @@ public:
         AudioDeviceUsage usage);
     void UnexcludeDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device,
         AudioDeviceUsage usage);
+    std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> GetExcludedDevices(AudioDeviceUsage usage);
     bool IsDeviceExcluded(const std::shared_ptr<AudioDeviceSimpleDescriptor> &device,
         AudioDeviceUsage usage);
     void UnexcludeAllDevice();
+    void SetScoExcluded(bool scoExcluded);
+    bool GetScoExcluded();
 
     void UpdateCurrentOutputDevice(int32_t uid,
         const std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>>& devices);
@@ -76,19 +87,25 @@ public:
         const std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>>& devices);
     std::vector<std::shared_ptr<AudioDeviceSimpleDescriptor>> GetCurrentInputDevice(int32_t uid);
 
-    void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, StreamState state);
-    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage, StreamState state);
+    void UpdateInputStreamState(int32_t uid, uint32_t streamId, SourceType sourceType, CapturerState state);
+    void UpdateOutputStreamState(int32_t uid, uint32_t streamId, StreamUsage streamUsage,
+        RendererState state, bool updatePriority = true);
 
+    int32_t GetHighestInputPriorityApp();
+    int32_t GetHighestOutputPriorityApp();
     bool HasHighestPriorityRunningSourceType(const std::vector<SourceType>& sourceTypes);
-    std::vector<SourceType> GetHighestPriorityRunningSourceTypes();
-    std::vector<StreamUsage> GetHighestPriorityRunningStreamUsages();
+    std::vector<SourceType> GetAppRunningSourceTypes(int32_t uid);
+    std::vector<StreamUsage> GetAppRunningStreamUsages(int32_t uid);
     SourceType GetStreamSourceType(int32_t uid, uint32_t streamId);
     StreamUsage GetStreamStreamUsage(int32_t uid, uint32_t streamId);
-    SourceType GetFirstAppRunningSourceType(int32_t uid);
 
     void UpdateAppForegroundState(int32_t uid, bool isForeground);
     void OnAppDied(int32_t uid);
     bool IsSystemUid(int32_t uid) const;
+    bool IsPreferredDevice(const std::shared_ptr<AudioDeviceSimpleDescriptor> &desc);
+    bool HasValidSelectDevice(AudioSelectDeviceInfo selectInfo);
+    bool HasRunningInputStream(int32_t uid);
+    bool HasRunningOutputStream(int32_t uid);
 
     void Lock();
     void Unlock();
@@ -107,11 +124,17 @@ private:
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
     void ClearAllAppSelectDevice(SelectDeviceType type,
         const std::shared_ptr<AudioDeviceSimpleDescriptor>& device);
+    std::shared_ptr<AudioDeviceSimpleDescriptor> GetFirstRunningStreamDefaultDeviceNoLock(
+        int32_t uid, SelectDeviceType type);
     void AdjustInputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
     void AdjustOutputPriority(int32_t uid, bool hasRunningStream, bool isForeground, bool isSelfSelecting);
-    bool HasRunningInputStream(int32_t uid);
-    bool HasRunningOutputStream(int32_t uid);
     int64_t GetCurrentTimeMs() const;
+    std::vector<SourceType> GetAppRunningSourceTypesNoLock(int32_t uid);
+
+    void WriteExcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
+        const std::shared_ptr<AudioDeviceSimpleDescriptor> &deviceDesc, ExcludeDeviceType excludeType);
+    void WriteSelectOutputSysEvents(
+        const std::shared_ptr<AudioDeviceSimpleDescriptor>& device, SelectDeviceType type);
 
     struct CompareExcludedSimpleDevice {
         bool operator()(const std::shared_ptr<AudioDeviceSimpleDescriptor> &a,
@@ -136,6 +159,7 @@ private:
         CompareExcludedSimpleDevice> excludedDevices_;
     std::list<int32_t> inputPriorityList_;
     std::list<int32_t> outputPriorityList_;
+    std::atomic<bool> isScoExcluded_ {false};
 };
 
 }

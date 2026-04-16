@@ -247,7 +247,7 @@ unique_ptr<NapiAudioRenderer> NapiAudioRenderer::CreateAudioRendererNativeObject
     rendererOptions.rendererInfo.playerType = PLAYER_TYPE_ARKTS_AUDIO_RENDERER;
     rendererNapi->rendererOptions_ = rendererOptions;
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
-    rendererNapi->audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions);
+    rendererNapi->audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions, rendererOptions.appInfo);
 #else
     std::string cacheDir = "";
     rendererNapi->audioRenderer_ = AudioRenderer::Create(cacheDir, rendererOptions);
@@ -714,6 +714,7 @@ napi_value NapiAudioRenderer::Write(napi_env env, napi_callback_info info)
         if (CheckAudioRendererStatus(napiAudioRenderer, context) == true) {
             AudioRendererInfo rendererInfo = {};
             napiAudioRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
+            napiAudioRenderer->audioRenderer_->SetMainUseArk(true);
             int32_t appUid = static_cast<int32_t>(getuid());
             NapiDfxUtils::ReportAudioMainThreadEvent(appUid, NapiDfxUtils::SteamDirection::playback,
                 rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::write);
@@ -2425,6 +2426,7 @@ void NapiAudioRenderer::RegisterRendererWriteDataCallback(napi_env env, napi_val
         (getpid() == gettid())) {
         AudioRendererInfo rendererInfo = {};
         napiRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
+        napiRenderer->audioRenderer_->SetMainUseArk(true);
         int32_t appUid = static_cast<int32_t>(getuid());
         NapiDfxUtils::ReportAudioMainThreadEvent(appUid, NapiDfxUtils::SteamDirection::playback,
             rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::writeCb);
@@ -2478,7 +2480,7 @@ napi_value NapiAudioRenderer::SetIndependentAudioSessionStrategy(napi_env env, n
     size_t argc = ARGS_TWO;
     napi_value argv[ARGS_TWO] = {};
     auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
-    CHECK_AND_RETURN_RET_LOG(argc >= ARGS_TWO, NapiAudioError::ThrowErrorAndReturn(env,
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_TWO, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_INVALID_PARAM, "mandatory parameters are left unspecified"), "argcCount invaild");
 
     AudioSessionStrategy audioSessionStrategy;
@@ -2493,7 +2495,7 @@ napi_value NapiAudioRenderer::SetIndependentAudioSessionStrategy(napi_env env, n
         "param2 verification failed: behavior wrong value"),
         "valueType invalid");
     CHECK_AND_RETURN_RET_LOG(
-        behavior < (static_cast<uint32_t>(AudioSessionBehaviorFlags::MUTE_WHEN_INTERRUPTED) << 1),
+        (behavior & ~static_cast<uint32_t>(AudioSessionBehaviorFlags::MASK_VALID_BEHAVIOR)) == 0,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
         "Parameter verification failed. behavior param is out of range"), "invaild behavior param");
 

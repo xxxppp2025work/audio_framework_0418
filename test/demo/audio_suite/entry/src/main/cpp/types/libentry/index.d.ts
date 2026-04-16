@@ -67,3 +67,27 @@ export const unregisterAudioCacheCallback: () => void;
 export const ModifyRender: (notRenderTrackIds: string[], renderTrackIds: string[]) => void;
 export const setCurrentTime: (currentTime: number) => void;
 export const setEffectNodeBypass: (inputId: string, effectId: string, isBypass: boolean) => boolean;
+export const audioConverterCreate: (inputFormat: {
+  encodingType: number;
+  samplingRate: number;
+  channelLayout: number;
+  sampleFormat: number;
+}, outputFormat: {
+  encodingType: number;
+  samplingRate: number;
+  channelLayout: number;
+  sampleFormat: number;
+}, fd: number) => number;
+export const audioConverterSetInputCallback: (converter: number) => number;
+export const audioConverterProcess: (converter: number) => ArrayBuffer;
+export const audioConverterDestroy: (converter: number) => void;
+export const saveConverterFile: () => ArrayBuffer;
+export interface AudioFileInfo {
+  samplingRate: number;
+  channelLayout: number;
+  numChannels: number;
+  sampleFormat: number;
+  encodingType: number;
+  fileSize: number;
+}
+export const audioConverterGetFileInfo: (fd: number) => AudioFileInfo;

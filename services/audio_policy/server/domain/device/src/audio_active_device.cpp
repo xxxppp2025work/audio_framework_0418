@@ -43,6 +43,9 @@
 #define LOG_DOMAIN 0xD002B87
 namespace OHOS {
 namespace AudioStandard {
+namespace {
+constexpr uint32_t DEFAULT_PIPE_ID = 0;
+}
 
 static const int32_t MEDIA_SERVICE_UID = 1013;
 
@@ -286,7 +289,7 @@ void AudioActiveDevice::NotifyUserSelectionEventToRemote(std::shared_ptr<AudioDe
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "desc is nullptr");
     CHECK_AND_RETURN(desc->networkId_ != LOCAL_NETWORK_ID);
-    UpdateActiveDeviceRoute(desc->deviceType_, DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, desc->deviceName_,
+    UpdateActiveDeviceRoute(desc->deviceType_, DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, DEFAULT_PIPE_ID,
         desc->networkId_);
 }
 
@@ -315,57 +318,14 @@ void AudioActiveDevice::WriteOutputRouteChangeEvent(std::shared_ptr<AudioDeviceD
 bool AudioActiveDevice::UpdateDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
     const AudioStreamDeviceChangeReasonExt reason, const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo)
 {
-    std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
-        audioAffinityManager_.GetRendererDevice(rendererChangeInfo->clientUID);
     AudioDeviceDescriptor tmpOutputDeviceDesc = GetCurrentOutputDevice();
-    if (((preferredDesc->deviceType_ != DEVICE_TYPE_NONE) && !desc->IsSameDeviceInfo(tmpOutputDeviceDesc)
-        && desc->deviceType_ != preferredDesc->deviceType_)
-        || ((preferredDesc->deviceType_ == DEVICE_TYPE_NONE) && !desc->IsSameDeviceInfo(tmpOutputDeviceDesc))) {
+    if (!desc->IsSameDeviceInfo(tmpOutputDeviceDesc)) {
         WriteOutputRouteChangeEvent(desc, reason);
         SetCurrentOutputDevice(*desc);
         AUDIO_DEBUG_LOG("currentActiveDevice update %{public}d", GetCurrentOutputDeviceType());
         return true;
     }
     return false;
-}
-
-void AudioActiveDevice::HandleActiveBt(DeviceType deviceType, std::string macAddress)
-{
-    if (GetCurrentOutputDeviceType() == DEVICE_TYPE_BLUETOOTH_SCO &&
-        deviceType != DEVICE_TYPE_BLUETOOTH_SCO) {
-        Bluetooth::SendUserSelectionEvent(DEVICE_TYPE_BLUETOOTH_SCO,
-            GetCurrentOutputDeviceMacAddr(), USER_NOT_SELECT_SLE);
-        Bluetooth::AudioHfpManager::DisconnectSco();
-    }
-    if (GetCurrentOutputDeviceType() != DEVICE_TYPE_BLUETOOTH_SCO &&
-        deviceType == DEVICE_TYPE_BLUETOOTH_SCO) {
-        Bluetooth::SendUserSelectionEvent(DEVICE_TYPE_BLUETOOTH_SCO,
-            macAddress, USER_SELECT_SLE);
-    }
-    if (GetCurrentOutputDeviceType() == DEVICE_TYPE_NEARLINK &&
-        deviceType != DEVICE_TYPE_NEARLINK) {
-        SleAudioDeviceManager::GetInstance().SendUserSelection(GetCurrentOutputDevice(),
-            STREAM_USAGE_VOICE_COMMUNICATION, USER_NOT_SELECT_SLE);
-    }
-    if (deviceType == DEVICE_TYPE_NEARLINK) {
-        SleAudioDeviceManager::GetInstance().SendUserSelection(GetCurrentOutputDevice(),
-            STREAM_USAGE_VOICE_COMMUNICATION, USER_SELECT_SLE);
-    }
-}
-
-void AudioActiveDevice::HandleNegtiveBt(DeviceType deviceType)
-{
-    if (GetCurrentOutputDeviceType() == DEVICE_TYPE_BLUETOOTH_SCO &&
-        deviceType == DEVICE_TYPE_BLUETOOTH_SCO) {
-        Bluetooth::SendUserSelectionEvent(DEVICE_TYPE_BLUETOOTH_SCO,
-            GetCurrentOutputDeviceMacAddr(), USER_NOT_SELECT_SLE);
-        Bluetooth::AudioHfpManager::DisconnectSco();
-    }
-    if (GetCurrentOutputDeviceType() == DEVICE_TYPE_NEARLINK &&
-        deviceType == DEVICE_TYPE_NEARLINK) {
-        SleAudioDeviceManager::GetInstance().SendUserSelection(GetCurrentOutputDevice(),
-            STREAM_USAGE_VOICE_COMMUNICATION, USER_NOT_SELECT_SLE);
-    }
 }
 
 bool AudioActiveDevice::IsDeviceActive(DeviceType deviceType)
@@ -375,96 +335,17 @@ bool AudioActiveDevice::IsDeviceActive(DeviceType deviceType)
     return GetCurrentOutputDeviceType() == deviceType;
 }
 
-int32_t AudioActiveDevice::SetDeviceActive(DeviceType deviceType, bool active, const int32_t uid)
-{
-    CHECK_AND_RETURN_RET_LOG(deviceType != DEVICE_TYPE_NONE, ERR_DEVICE_NOT_SUPPORTED, "Invalid device");
-
-    // Activate new device if its already connected
-    auto isPresent = [&deviceType] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
-        CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "SetDeviceActive::Invalid device descriptor");
-        return ((deviceType == desc->deviceType_) || (deviceType == DEVICE_TYPE_FILE_SINK));
-    };
-
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices
-        = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-    for (const auto &desc : callDevices) {
-        std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*desc);
-        deviceList.push_back(devDesc);
-    }
-
-    auto itr = std::find_if(deviceList.begin(), deviceList.end(), isPresent);
-    CHECK_AND_RETURN_RET_LOG(itr != deviceList.end(), ERR_OPERATION_FAILED,
-        "Requested device not available %{public}d ", deviceType);
-    int32_t ownerUid = AudioStateManager::GetAudioStateManager().GetAudioSceneOwnerUid();
-    int32_t callerUid = AudioStateManager::GetAudioStateManager().GetPreferredUid(uid);
-    if (!active) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
-            std::make_shared<AudioDeviceDescriptor>(), uid, "SetDeviceActive");
-#ifdef BLUETOOTH_ENABLE
-        CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
-        HandleNegtiveBt(deviceType);
-#endif
-    } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER, *itr, uid, "SetDeviceActive");
-#ifdef BLUETOOTH_ENABLE
-        CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
-        HandleActiveBt(deviceType, (*itr)->macAddress_);
-#endif
-    }
-    return SUCCESS;
-}
-
-int32_t AudioActiveDevice::SetCallDeviceActive(DeviceType deviceType, bool active, std::string address,
-    const int32_t uid)
-{
-    // Activate new device if its already connected
-    auto isPresent = [&deviceType, &address] (const std::shared_ptr<AudioDeviceDescriptor> &desc) {
-        CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "Invalid device descriptor");
-        return ((deviceType == desc->deviceType_) && (address == desc->macAddress_));
-    };
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices
-        = AudioPolicyUtils::GetInstance().GetAvailableDevicesInner(CALL_OUTPUT_DEVICES);
-
-    auto itr = std::find_if(callDevices.begin(), callDevices.end(), isPresent);
-    CHECK_AND_RETURN_RET_LOG(itr != callDevices.end(), ERR_OPERATION_FAILED,
-        "Requested device not available %{public}d ", deviceType);
-    int32_t ownerUid = AudioStateManager::GetAudioStateManager().GetAudioSceneOwnerUid();
-    int32_t callerUid = AudioStateManager::GetAudioStateManager().GetPreferredUid(uid);
-    if (active) {
-        if (deviceType == DEVICE_TYPE_BLUETOOTH_SCO) {
-            (*itr)->isEnable_ = true;
-            audioDeviceManager_.UpdateDevicesListInfo(std::make_shared<AudioDeviceDescriptor>(**itr), ENABLE_UPDATE);
-            AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(address);
-        }
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
-            std::make_shared<AudioDeviceDescriptor>(**itr), uid, "SetCallDeviceActive");
-#ifdef BLUETOOTH_ENABLE
-        CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
-        HandleActiveBt(deviceType, (*itr)->macAddress_);
-#endif
-    } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
-            std::make_shared<AudioDeviceDescriptor>(), uid, "SetCallDeviceActive");
-#ifdef BLUETOOTH_ENABLE
-        CHECK_AND_RETURN_RET(callerUid == SYSTEM_UID || callerUid == ownerUid, SUCCESS);
-        HandleNegtiveBt(deviceType);
-#endif
-    }
-    return SUCCESS;
-}
-
-void AudioActiveDevice::UpdateActiveDeviceRoute(DeviceType deviceType, DeviceFlag deviceFlag,
-    const std::string &deviceName, std::string networkId)
+void AudioActiveDevice::UpdateActiveDeviceRoute(DeviceType deviceType, DeviceFlag deviceFlag, const uint32_t pipeId,
+    const std::string &networkId)
 {
     Trace trace("KeyAction AudioActiveDevice::UpdateActiveDeviceRoute DeviceType:" + std::to_string(deviceType));
     std::vector<std::pair<DeviceType, DeviceFlag>> activeDevices;
     activeDevices.push_back(make_pair(deviceType, deviceFlag));
-    UpdateActiveDevicesRoute(activeDevices, deviceName, networkId);
+    UpdateActiveDevicesRoute(activeDevices, pipeId, networkId);
 }
 
-void AudioActiveDevice::UpdateActiveDevicesRoute(std::vector<std::pair<DeviceType, DeviceFlag>>
-    &activeDevices, const std::string &deviceName, const std::string &networkId)
+void AudioActiveDevice::UpdateActiveDevicesRoute(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
+    const uint32_t pipeId, const std::string &networkId)
 {
     CHECK_AND_RETURN_LOG(!activeDevices.empty(), "activeDevices is empty.");
 
@@ -476,7 +357,7 @@ void AudioActiveDevice::UpdateActiveDevicesRoute(std::vector<std::pair<DeviceTyp
 
     Trace trace("AudioActiveDevice::UpdateActiveDevicesRoute DeviceTypes:" + deviceTypesInfo);
     auto ret = AudioServerProxy::GetInstance().UpdateActiveDevicesRouteProxy(activeDevices,
-        audioA2dpOffloadFlag_.GetA2dpOffloadFlag(), deviceName, networkId);
+        audioA2dpOffloadFlag_.GetA2dpOffloadFlag(), pipeId, networkId);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "Failed to update the route for %{public}s", deviceTypesInfo.c_str());
 }
 
@@ -601,6 +482,7 @@ bool AudioActiveDevice::IsAvailableFrontDeviceInVector(
 void AudioActiveDevice::SetAdjustVolumeForZone(int32_t zoneId)
 {
     volumeAdjustZoneId_ = zoneId;
+    UpdateStreamDeviceMap("SetAdjustVolumeForZone");
 }
 
 int32_t AudioActiveDevice::GetAdjustVolumeZoneId()
@@ -626,8 +508,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(Aud
     std::vector<StreamUsage> usages = VolumeUtils::GetStreamUsageByVolumeTypeForFetchDevice(type);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices;
     for (auto usage : usages) {
-        devices.push_back(AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(
-            usage, -1, "GetDeviceForVolumeByStreamType").front());
+        FetchDeviceInfo info = {usage, "GetDeviceForVolumeByStreamType"};
+        devices.push_back(AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(info).front());
     }
     SortDevicesByPriority(devices);
     AUDIO_INFO_LOG("Get Device %{public}s for stream %{public}d from router and add to map",
@@ -651,8 +533,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(Str
             return streamUsageDeviceMap_[usage].front();
         }
     }
-    return AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(
-        usage, -1, "GetDeviceForVolumeByStreamUsage").front();
+    FetchDeviceInfo info = {usage, "GetDeviceForVolumeByStreamUsage"};
+    return AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(info).front();
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume()
@@ -688,9 +570,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume()
             return streamUsageDeviceMap_[usage].front();
         }
     }
-    
-    return AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(
-        STREAM_USAGE_MUSIC, -1, "GetDeviceForVolumeByTopPriority").front();
+    FetchDeviceInfo info = {STREAM_USAGE_MUSIC, "GetDeviceForVolumeByTopPriority"};
+    return AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(info).front();
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(int32_t appUid)

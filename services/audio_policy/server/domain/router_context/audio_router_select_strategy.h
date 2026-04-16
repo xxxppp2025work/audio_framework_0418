@@ -37,8 +37,7 @@ public:
     virtual void SetMediaInputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device) = 0;
 
-    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaOutputDevice(int32_t uid, uint32_t streamId,
-        StreamUsage streamUsage) = 0;
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaOutputDevice(int32_t uid, uint32_t streamId) = 0;
     virtual void SetMediaOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device) = 0;
 
@@ -48,14 +47,24 @@ public:
 
     virtual std::shared_ptr<AudioDeviceDescriptor> GetCallOutputDevice(int32_t uid, uint32_t streamId) = 0;
     virtual void SetCallOutputDevice(int32_t uid, uint32_t streamId,
-        const std::shared_ptr<AudioDeviceDescriptor> &device) = 0;
+        const std::shared_ptr<AudioDeviceDescriptor> &device, const std::string caller = "") = 0;
 
     virtual std::shared_ptr<AudioDeviceDescriptor> GetRecognitionInputDevice();
     virtual void SetRecognitionInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
 
-    void UpdateStreamDefaultDevice(int32_t uid, uint32_t streamId,
+    bool GetEnhancedRoutingSupported() const;
+
+    virtual int32_t UpdateDefaultOutputDevice(DeviceType deviceType, int32_t uid, uint32_t streamId,
+        StreamUsage streamUsage);
+    virtual bool IsStreamSetDefaultOutputDevice(int32_t uid, uint32_t streamId);
+    virtual void UpdateMediaDefaultOutputDevice(int32_t uid, uint32_t streamId,
         const std::shared_ptr<AudioDeviceDescriptor> &device);
-    std::shared_ptr<AudioDeviceDescriptor> GetStreamDefaultDevice(int32_t uid, uint32_t streamId);
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetMediaDefaultOutputDevice(int32_t uid,
+        uint32_t streamId);
+    virtual void UpdateCallDefaultOutputDevice(int32_t uid, uint32_t streamId,
+        const std::shared_ptr<AudioDeviceDescriptor> &device);
+    virtual std::shared_ptr<AudioDeviceDescriptor> GetCallDefaultOutputDevice(int32_t uid,
+        uint32_t streamId);
 
     void UpdateCurrentOutputDevice(int32_t uid,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices);
@@ -68,8 +77,13 @@ public:
         AudioDeviceUsage usage);
     void UnexcludeDevices(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devices,
         AudioDeviceUsage usage);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetExcludedDevices(AudioDeviceUsage audioDevUsage);
     bool IsDeviceExcluded(const std::shared_ptr<AudioDeviceDescriptor> &device,
         AudioDeviceUsage usage);
+    void SetScoExcluded(bool scoExcluded);
+    bool GetScoExcluded();
+    bool IsPreferredDevice(const AudioDeviceDescriptor &desc);
+    bool HasValidSelectDevice(AudioSelectDeviceInfo selectInfo);
 
 protected:
     std::shared_ptr<AudioDeviceDescriptor> ConvertSimpleToDevice(
@@ -92,6 +106,9 @@ protected:
     std::shared_ptr<AudioDeviceDescriptor> GetFinalOutputDeviceForCall(
         const std::shared_ptr<AudioDeviceDescriptor> &desc);
     
+    bool IsSameDeviceDeviceDescriptor(std::shared_ptr<AudioDeviceDescriptor> desc1,
+        std::shared_ptr<AudioDeviceDescriptor> desc2);
+
     void ExcludePairDevice(const std::shared_ptr<AudioDeviceDescriptor> &device,
         AudioDeviceUsage usage);
     void UnexcludePairDevice(const std::shared_ptr<AudioDeviceDescriptor> &device,
