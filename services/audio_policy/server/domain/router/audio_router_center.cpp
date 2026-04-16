@@ -434,12 +434,12 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(So
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
-    RouterType *routerType, const uint32_t sessionID)
+    RouterType *outRouterType, const uint32_t sessionID)
 {
     EnsureArbiterContextInitialized();
     
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
-    RouterType innerRouterType = ROUTER_TYPE_NONE;
+    RouterType routerType = ROUTER_TYPE_NONE;
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(clientUID);
     if (zoneId != 0) {
         AUDIO_INFO_LOG("FetchInputDevice zoneId %{public}d", zoneId);
@@ -451,24 +451,24 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType
         return AudioDeviceManager::GetAudioDeviceManager().GetCaptureDefaultDevice();
     }
     if (IsConfigRouterStrategy(sourceType)) {
-        desc = FetchCapturerInputDevice(sourceType, clientUID, innerRouterType, sessionID);
+        desc = FetchCapturerInputDevice(sourceType, clientUID, routerType, sessionID);
     } else {
         AUDIO_INFO_LOG("sourceType %{public}d didn't config router strategy, skipped", sourceType);
         return desc;
     }
-    if (routerType != nullptr) {
-        *routerType = innerRouterType;
+    if (outRouterType != nullptr) {
+        *outRouterType = routerType;
     }
     vector<shared_ptr<AudioDeviceDescriptor>> descs;
     descs.push_back(make_shared<AudioDeviceDescriptor>(*desc));
     if (audioDeviceRefinerCb_ != nullptr) {
-        audioDeviceRefinerCb_->OnAudioInputDeviceRefined(descs, innerRouterType, sourceType, clientUID, PIPE_TYPE_IN_NORMAL);
+        audioDeviceRefinerCb_->OnAudioInputDeviceRefined(descs, routerType, sourceType, clientUID, PIPE_TYPE_IN_NORMAL);
     }
     if (descs.size() > 0 && descs[0] != nullptr) {
         int32_t audioId_ = descs[0]->deviceId_;
         DeviceType type = descs[0]->deviceType_;
         AUDIO_PRERELEASE_LOGI("source:%{public}d uid:%{public}d fetch type:%{public}d id:%{public}d router:%{public}d",
-            sourceType, clientUID, type, audioId_, innerRouterType);
+            sourceType, clientUID, type, audioId_, routerType);
     }
     return move(descs[0]);
 }

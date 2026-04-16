@@ -43,7 +43,7 @@ public:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevices(FetchDeviceInfo info);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchDupDevices(const FetchDeviceInfo &fetchDeviceInfo);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUID,
-        RouterType *routerType = nullptr, const uint32_t sessionID = 0);
+        RouterType *outRouterType = nullptr, const uint32_t sessionID = 0);
     int32_t SetAudioDeviceRefinerCallback(const sptr<IRemoteObject> &object);
     int32_t UnsetAudioDeviceRefinerCallback();
     bool isCallRenderRouter(StreamUsage streamUsage);
@@ -60,7 +60,6 @@ public:
     bool UpdateVehiclePriority(bool enable);
 
     void EnsureArbiterContextInitialized();
-    void ClearArbiterContext();
 private:
     AudioRouterCenter()
     {
@@ -166,6 +165,7 @@ private:
     bool IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc);
 
     void InitArbiterContext();
+    void ClearArbiterContext();
     std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
     std::chrono::steady_clock::time_point arbiterTimestamp_;
     bool arbiterInitialized_ = false;
