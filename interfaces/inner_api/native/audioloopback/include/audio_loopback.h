@@ -81,6 +81,8 @@ public:
         return 0;
     }
 
+    virtual uint32_t GetLoopbackDebugKey() const { return 0; }
+
     virtual std::vector<AudioDevicePair> GetSupportedDevicePairs() = 0;
 
     virtual AudioDevicePair GetPreferredDevicePair() = 0;

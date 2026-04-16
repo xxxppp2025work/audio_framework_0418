@@ -40,6 +40,7 @@ class AudioRouteCallbackImpl;
 
 class AudioRendererPrivate : public AudioRenderer, public std::enable_shared_from_this<AudioRendererPrivate> {
     friend class AudioRouteCallbackImpl;
+    friend void RegisterAudioRendererDebugManager(const std::shared_ptr<AudioRendererPrivate> &audioRenderer);
 public:
     bool Start(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return StartImpl(cmdType) == SUCCESS; }
     int32_t StartWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return StartImpl(cmdType); }
@@ -146,6 +147,7 @@ public:
     int32_t SetSpeed(float speed) override;
     float GetSpeed() override;
     int32_t GetRendererDebugInfo(AudioRendererDebugInfo &debugInfo) const override;
+    uint32_t GetRendererDebugKey() const override { return debugKey_; }
     bool IsFastRenderer() override;
 
     void SetSilentModeAndMixWithOthers(bool on) override;
@@ -339,6 +341,7 @@ private:
     bool inSwitchingFlag_ = false;
     std::atomic<int32_t> audioInterruptState_ = INVALID;
     bool isFirstSetMainUseArk_ = true;
+    uint32_t debugKey_ = 0;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {
