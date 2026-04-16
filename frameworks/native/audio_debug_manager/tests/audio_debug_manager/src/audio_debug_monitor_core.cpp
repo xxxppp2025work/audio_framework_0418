@@ -611,7 +611,7 @@ bool AudioDebugMonitor::HandleCodeRandomRendererDebug()
             "renderer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-        it->second.renderer->GetDebugKey(), STDOUT_FILENO);
+        it->second.renderer->GetRendererDebugKey(), STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -635,7 +635,7 @@ bool AudioDebugMonitor::HandleCodeRandomCapturerDebug()
             "capturer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-        it->second.capturer->GetDebugKey(), STDOUT_FILENO);
+        it->second.capturer->GetCapturerDebugKey(), STDOUT_FILENO);
     return ret == SUCCESS ?
         PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -1217,7 +1217,7 @@ bool AudioDebugMonitor::HandleDebugRenderer(const std::string &id, int32_t fd)
         return PrintErr(CmdRetCode::NOT_FOUND, "renderer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioRendererDebugInfo(
-        itRenderer->second.renderer->GetDebugKey(), fd);
+        itRenderer->second.renderer->GetRendererDebugKey(), fd);
     return ret == SUCCESS ?
         PrintOk("print renderer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
@@ -1240,7 +1240,7 @@ bool AudioDebugMonitor::HandleDebugCapturer(const std::string &id, int32_t fd)
         return PrintErr(CmdRetCode::NOT_FOUND, "capturer not found, sessionId=" + std::to_string(sessionId));
     }
     const int32_t ret = AudioDebugManager::GetInstance().PrintAudioCapturerDebugInfo(
-        itCapturer->second.capturer->GetDebugKey(), fd);
+        itCapturer->second.capturer->GetCapturerDebugKey(), fd);
     return ret == SUCCESS ?
         PrintOk("print capturer debug info success, sessionId=" + std::to_string(sessionId)) :
         PrintErr(CmdRetCode::CALL_FAILED,
