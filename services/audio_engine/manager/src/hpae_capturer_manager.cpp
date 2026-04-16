@@ -60,7 +60,7 @@ HpaeCapturerManager::~HpaeCapturerManager()
 int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &processorType,
     const AudioEnhanceScene &sceneType)
 {
-    CHECK_AND_RETURN_LOG(captureId_ != ACCESSORY_CAPTURE_ID, ERROR,
+    CHECK_AND_RETURN_RET_LOG(captureId_ != ACCESSORY_CAPTURE_ID, ERROR,
         "captureId_ %{public}d neeedn't create effect", captureId_);
     const std::unordered_map<AudioEnhanceScene, std::string> &audioEnhanceSupportedSceneTypes =
         GetEnhanceSupportedSceneType();
