@@ -1880,5 +1880,13 @@ bool AudioDeviceStatus::CheckNeedExclude(const AudioDeviceDescriptor &desc, bool
 
     return false;
 }
+
+void AudioDeviceStatus::OnMigrateAudioZone(int32_t zoneId, int32_t uid)
+{
+    AUDIO_INFO_LOG("OnMigrateAudioZone: zoneId %{public}d, uid %{public}d", zoneId, uid);
+    // Trigger device routing for seat migration
+    AudioCoreService::GetCoreService()->GetEventEntry()->TriggerFetchDevice(
+        AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
+}
 }
 }

@@ -28,6 +28,7 @@
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
 #include "audio_volume_manager.h"
+#include "audio_device_status.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -291,7 +292,7 @@ int32_t AudioZoneService::EnableAudioZoneChangeReport(pid_t clientPid,
 
 int32_t AudioZoneService::AddStreamToAudioZone(int32_t zoneId, AudioZoneStream stream)
 {
-    return AddKeyToAudioZone(zoneId, INVALID_UID, "", "", stream.streamUsage);
+    return AddKeyToAudioZone(zoneId, INVALID_UID, "", "", stream.streamUsage, false);
 }
 
 int32_t AudioZoneService::AddStreamsToAudioZone(int32_t zoneId, std::vector<AudioZoneStream> streams)
@@ -336,9 +337,9 @@ int32_t AudioZoneService::RemoveStreamsFromAudioZone(int32_t zoneId, std::vector
     return SUCCESS;
 }
 
-int32_t AudioZoneService::AddUidToAudioZone(int32_t zoneId, int32_t uid)
+int32_t AudioZoneService::AddUidToAudioZone(int32_t zoneId, int32_t uid, bool needTriggerFetchDevice)
 {
-    return AddKeyToAudioZone(zoneId, uid, "", "", StreamUsage::STREAM_USAGE_INVALID);
+    return AddKeyToAudioZone(zoneId, uid, "", "", StreamUsage::STREAM_USAGE_INVALID, needTriggerFetchDevice);
 }
 
 int32_t AudioZoneService::GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType)
@@ -360,7 +361,8 @@ bool AudioZoneService::IsZoneDeviceVisible()
 }
 
 int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
-    const std::string &deviceTag, const std::string &streamTag, const StreamUsage &usage)
+    const std::string &deviceTag, const std::string &streamTag, const StreamUsage &usage,
+    bool needTriggerFetchDevice)
 {
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     int32_t srcZoneId;
@@ -394,6 +396,12 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
     for (auto &report : reporter) {
         report->ReportInterrupt();
     }
+
+    // Trigger device routing if needTriggerFetchDevice is true (for seat migration)
+    if (needTriggerFetchDevice) {
+        AudioDeviceStatus::GetInstance().OnMigrateAudioZone(zoneId, uid);
+    }
+    
     return SUCCESS;
 }
 
@@ -444,7 +452,7 @@ int32_t AudioZoneService::AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid, c
 {
     int32_t ret = SUCCESS;
     for (const auto usage : usages) {
-        const int32_t r = AddKeyToAudioZone(zoneId, uid, "", "", usage);
+        const int32_t r = AddKeyToAudioZone(zoneId, uid, "", "", usage, false);
         if (r != SUCCESS) {
             AUDIO_WARNING_LOG("AddKeyToAudioZone failed, uid %{public}d, usage %{public}d: %{public}d", uid, usage, r);
             ret = r;

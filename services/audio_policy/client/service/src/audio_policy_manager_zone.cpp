@@ -125,12 +125,12 @@ int32_t AudioPolicyManager::EnableAudioZoneChangeReport(int32_t zoneId, bool ena
     return gsp->EnableAudioZoneChangeReport(zoneId, enable);
 }
 
-int32_t AudioPolicyManager::AddUidToAudioZone(int32_t zoneId, int32_t uid)
+int32_t AudioPolicyManager::AddUidToAudioZone(int32_t zoneId, int32_t uid, bool needTriggerFetchDevice)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
 
-    return gsp->AddUidToAudioZone(zoneId, uid);
+    return gsp->AddUidToAudioZone(zoneId, uid, needTriggerFetchDevice);
 }
 
 int32_t AudioPolicyManager::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)

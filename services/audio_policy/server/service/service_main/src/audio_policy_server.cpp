@@ -4409,11 +4409,11 @@ int32_t AudioPolicyServer::EnableAudioZoneChangeReport(int32_t zoneId, bool enab
     return AudioZoneService::GetInstance().EnableAudioZoneChangeReport(clientPid, zoneId, enable);
 }
 
-int32_t AudioPolicyServer::AddUidToAudioZone(int32_t zoneId, int32_t uid)
+int32_t AudioPolicyServer::AddUidToAudioZone(int32_t zoneId, int32_t uid, bool needTriggerFetchDevice)
 {
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
-    return AudioZoneService::GetInstance().AddUidToAudioZone(zoneId, uid);
+    return AudioZoneService::GetInstance().AddUidToAudioZone(zoneId, uid, needTriggerFetchDevice);
 }
 
 int32_t AudioPolicyServer::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)

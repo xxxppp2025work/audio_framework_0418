@@ -538,7 +538,7 @@ public:
 
     int32_t EnableAudioZoneChangeReport(int32_t zoneId, bool enable) override;
 
-    int32_t AddUidToAudioZone(int32_t zoneId, int32_t uid) override;
+    int32_t AddUidToAudioZone(int32_t zoneId, int32_t uid, bool needTriggerFetchDevice) override;
 
     int32_t RemoveUidFromAudioZone(int32_t zoneId, int32_t uid) override;
 

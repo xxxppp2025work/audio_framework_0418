@@ -189,7 +189,7 @@ interface IAudioPolicy {
     void UnBindDeviceToAudioZone([in] int zoneId, [in] List<sharedptr<AudioDeviceDescriptor>> devices);
     void EnableAudioZoneReport([in] boolean enable);
     void EnableAudioZoneChangeReport([in] int zoneId, [in] boolean enable);
-    void AddUidToAudioZone([in] int zoneId, [in]  int uid);
+    void AddUidToAudioZone([in] int zoneId, [in] int uid, [in] boolean needTriggerFetchDevice);
     void RemoveUidFromAudioZone([in] int zoneId, [in] int uid);
     void AddStreamToAudioZone([in] int zoneId, [in] AudioZoneStream stream);
     void RemoveStreamFromAudioZone([in] int zoneId, [in] AudioZoneStream stream);
