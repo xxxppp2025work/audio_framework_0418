@@ -643,11 +643,6 @@ bool AudioRouterCenter::IsVehicleDevice(shared_ptr<AudioDeviceDescriptor> desc)
 
 void AudioRouterCenter::StartArbiterContext()
 {
-    InitArbiterContext();
-}
-
-void AudioRouterCenter::InitArbiterContext()
-{
     ClearConflictHandlers();
     
     auto pipeManager = AudioPipeManager::GetPipeManager();
@@ -692,8 +687,6 @@ void AudioRouterCenter::InitArbiterContext()
     wirelessConflictHandler_ = std::make_shared<WirelessConflictHandler>();
     wirelessConflictHandler_->SetSelectedDevices(outputDevices, inputDevices);
     RegisterConflictHandlers(wirelessConflictHandler_);
-    
-    arbiterInitialized_ = true;
 }
 
 void AudioRouterCenter::StopArbiterContext()

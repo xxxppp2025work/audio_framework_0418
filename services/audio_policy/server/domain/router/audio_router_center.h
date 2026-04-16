@@ -164,9 +164,7 @@ private:
 
     void StartArbiterContext();
     void StopArbiterContext();
-    void InitArbiterContext();
     std::shared_ptr<WirelessConflictHandler> wirelessConflictHandler_;
-    bool arbiterInitialized_ = false;
 
     template<typename Func>
     void ForEachRouter(Func func) {
