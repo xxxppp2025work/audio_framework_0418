@@ -857,6 +857,14 @@ int32_t HpaeRendererManager::Pause(uint32_t sessionId)
         UpdateClusterStreamInfo(sceneType);
         isNeedInitEffectBufferFlagMap_[sessionId] = false;
         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_PAUSED);
+        
+        // For interphone stream, stop the underlying sink immediately when paused
+        if (sinkInfo_.deviceName.find("interphone") != std::string::npos) {
+            AUDIO_INFO_LOG("Interphone stream paused, stopping output cluster immediately");
+            if (outputCluster_ != nullptr) {
+                outputCluster_->Stop();
+            }
+        }
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -923,6 +931,14 @@ int32_t HpaeRendererManager::Stop(uint32_t sessionId)
         UpdateClusterStreamInfo(sceneType);
         isNeedInitEffectBufferFlagMap_[sessionId] = false;
         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_STOPPED);
+
+        // For interphone stream, stop the underlying sink immediately when stopped
+        if (sinkInfo_.deviceName.find("interphone") != std::string::npos) {
+            AUDIO_INFO_LOG("Interphone stream stopped, stopping output cluster immediately");
+            if (outputCluster_ != nullptr) {
+                outputCluster_->Stop();
+            }
+        }
     };
     SendRequest(request, __func__);
     return SUCCESS;
