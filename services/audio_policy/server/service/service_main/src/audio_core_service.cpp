@@ -1271,6 +1271,22 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         ReloadCaptureSession(sessionId, SESSION_OPERATION_PAUSE);
     }
+    
+    // For interphone stream, need to stop the underlying HDI port when paused
+    if (streamDesc != nullptr) {
+        if ((streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK &&
+            streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_INTERPHONE) ||
+            (streamDesc->audioMode_ == AUDIO_MODE_RECORD &&
+            streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_INTERPHONE)) {
+            std::string moduleName = pipeManager_->GetModuleNameBySessionId(sessionId);
+            if (!moduleName.empty()) {
+                AUDIO_INFO_LOG("PauseClient: stopping interphone port %{public}s for sessionId %{public}u",
+                    moduleName.c_str(), sessionId);
+                audioPolicyManager_.StopAudioPort(moduleName);
+            }
+        }
+    }
+    
     pipeManager_->PauseClient(sessionId);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         AudioRouterInfra::GetInstance().UpdateInputStreamState(GetRealUid(streamDesc), sessionId,
