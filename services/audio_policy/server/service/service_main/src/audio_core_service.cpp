@@ -2007,6 +2007,8 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
 {
     CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is nullptr");
     std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs = pipeManager_->GetAllOutputStreamDescs();
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> runningOutputStreamDescs = pipeManager_->GetRunningOutputStreamDescs();
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> runningInputStreamDescs = pipeManager_->GetRunningInputStreamDescs();
     HILOG_COMM_INFO("[DeviceFetchStart] by %{public}s for %{public}zu output streams, in devices %{public}s",
         caller.c_str(), outputStreamDescs.size(), audioDeviceManager_.GetConnDevicesStr().c_str());
 
@@ -2020,9 +2022,11 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
     CheckRingAndVoipScene(reason);
 
     AudioCoreServiceUtils::SortOutputStreamDescsForUsage(outputStreamDescs);
+    AudioRouterConflictArbiter::GetInstance().StartArbiterContext(runningOutputStreamDescs, runningInputStreamDescs);
     for (auto &streamDesc : outputStreamDescs) {
         UpdateStreamDevicesForStart(streamDesc, caller + "FetchOutputDeviceAndRoute");
     }
+    AudioRouterConflictArbiter::GetInstance().StopArbiterContext();
 
     HandleA2dpSuspendWhenFetch(reason, audioActiveDevice_.GetCurrentOutputDevice(), outputStreamDescs);
     // this will update volume device map
