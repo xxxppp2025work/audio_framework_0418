@@ -121,7 +121,7 @@ int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &aud
 {
     int32_t intValue = options.streamInfo.samplingRate.get_value();
     if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
-        intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_192000) {
+        intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000) {
         audioStreamInfo.samplingRate = static_cast<OHOS::AudioStandard::AudioSamplingRate>(intValue);
     } else {
         AUDIO_ERR_LOG("invaild samplingRate");
@@ -144,12 +144,23 @@ int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &aud
     AudioRendererOptions const &options)
 {
     int32_t intValue = options.streamInfo.samplingRate.get_value();
-    if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
-        intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_192000) {
-        audioStreamInfo.samplingRate = static_cast<OHOS::AudioStandard::AudioSamplingRate>(intValue);
-    } else {
-        AUDIO_ERR_LOG("invaild samplingRate");
-        return AUDIO_ERR;
+    bool isStandardEnum = false;
+    for (const auto &rate : OHOS::AudioStandard::AUDIO_SUPPORTED_SAMPLING_RATES) {
+        if (static_cast<int32_t>(rate) == intValue) {
+            isStandardEnum = true;
+            audioStreamInfo.samplingRate = rate;
+            break;
+        }
+    }
+    if (!isStandardEnum) {
+        if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
+            intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000) {
+            audioStreamInfo.samplingRate = OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000;
+            audioStreamInfo.customSampleRate = static_cast<uint32_t>(intValue);
+        } else {
+            AUDIO_ERR_LOG("invaild samplingRate");
+            return AUDIO_ERR;
+        }
     }
     audioStreamInfo.channels =
         static_cast<OHOS::AudioStandard::AudioChannel>(options.streamInfo.channels.get_value());
@@ -477,8 +488,10 @@ AudioSampleFormat TaiheParamUtils::ToTaiheAudioSampleFormat(OHOS::AudioStandard:
 
 AudioStreamInfo TaiheParamUtils::ToTaiheAudioStreamInfo(std::shared_ptr<OHOS::AudioStandard::AudioStreamInfo> &src)
 {
+    // Use effective sample rate for output to ensure custom sample rate is visible
+    uint32_t effectiveRate = src->GetEffectiveSampleRate();
     AudioStreamInfo streamInfo = {
-        .samplingRate = ToTaiheAudioSamplingRate(src->samplingRate),
+        .samplingRate = AudioSamplingRate::key_t(static_cast<int32_t>(effectiveRate)),
         .channels = ToTaiheAudioChannel(src->channels),
         .sampleFormat = ToTaiheAudioSampleFormat(src->format),
         .encodingType = TaiheAudioEnum::ToTaiheAudioEncodingType(src->encoding),
