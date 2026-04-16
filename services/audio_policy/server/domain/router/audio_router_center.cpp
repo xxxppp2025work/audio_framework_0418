@@ -694,7 +694,6 @@ void AudioRouterCenter::StopArbiterContext()
         wirelessConflictHandler_->ClearSelectedDevices();
     }
     wirelessConflictHandler_ = nullptr;
-    arbiterInitialized_ = false;
 }
 
 } // namespace AudioStandard
