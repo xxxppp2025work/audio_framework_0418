@@ -922,6 +922,11 @@ AudioFlag AudioCoreService::GetFlagForMmapStream(std::shared_ptr<AudioStreamDesc
         IsFastAllowed(streamDesc->bundleName_)) {
         return AUDIO_OUTPUT_FLAG_FAST;
     }
+    if (streamDesc->GetMainNewDeviceType() == DEVICE_TYPE_USB_ARM_HEADSET &&
+        streamDesc->newDeviceDescs_.front()->GetDeviceSupportMmap() == ARMUSB_ONLY_SUPPORT_MMAP) {
+        streamDesc->SetUltraFastRequested(false);
+        return AUDIO_OUTPUT_FLAG_FAST;
+    }
     return AUDIO_OUTPUT_FLAG_NORMAL;
 }
 
