@@ -1797,8 +1797,8 @@ void AudioDeviceStatus::UpdateDeviceDescriptorByCapability(AudioDeviceDescriptor
         device.model_ = "hiplay";
     }
 
-    device.hiplayMode_ = static_cast<HiplayPlaybackMode>(capability.hiplayMode_);
-    AUDIO_INFO_LOG("Update hiplayMode success, mode: %{public}d", device.hiplayMode_);
+    device.hdPlaybackMode_ = static_cast<HdPlaybackMode>(capability.hdPlaybackMode_);
+    AUDIO_INFO_LOG("Update hdPlaybackMode success, mode: %{public}d", device.hdPlaybackMode_);
 }
 
 bool AudioDeviceStatus::CheckIsIndexValidAndHandleErr(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs,
