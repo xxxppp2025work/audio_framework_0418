@@ -634,6 +634,7 @@ enum HdiRenderOffset : uint32_t {
     HDI_RENDER_OFFSET_HEARING_AID = 15,
     HDI_RENDER_OFFSET_AUDIO_VIVID_3DA_DIRECT = 16,
     HDI_RENDER_OFFSET_INTERPHONE = 17,
+    HDI_RENDER_OFFSET_HDMI = 18,
 };
 
 uint32_t GenerateUniqueID(AudioHdiUniqueIDBase base, uint32_t offset);
