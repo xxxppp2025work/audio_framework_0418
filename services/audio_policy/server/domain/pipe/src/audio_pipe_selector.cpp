@@ -307,7 +307,6 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
     }
     ProcessModemCommunicationConcurrency(streamDescs, streamsMoveToNormal);
     CheckFastStreamOverLimitToNormal(streamDescs);
-    UpdateRouteFlagForHiplay(streamDescs);
 
     streamDescs = UpdateStreamDescs(streamDescs, originalStreamSessionIds);
 }
@@ -782,6 +781,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
             SetOriginalFlagForcedNormalIfNeed(incomingStream);
             existingStream->SetFutureRoute(AUDIO_FLAG_NONE);
             incomingStream->SetFutureRoute(incomingStream->GetRoute());
+            UpdateRouteFlagForHdPlay(existingStream, incomingStream);
             break;
         case CONCEDE_EXISTING:
             isUpdate = true;
@@ -1197,22 +1197,16 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #endif
 }
 
-// If hiplay only supports app level, set normal routeflag for more than two active streams.
-void AudioPipeSelector::UpdateRouteFlagForHiplay(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
+// If hd playback only supports app level, set normal routeflag for more than two active streams.
+void AudioPipeSelector::UpdateRouteFlagForHdPlay(std::shared_ptr<AudioStreamDescriptor> existingStream,
+    std::shared_ptr<AudioStreamDescriptor> incomingStream)
 {
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> remoteStreams;
-    for (auto desc : streamDescs) {
-        CHECK_AND_CONTINUE_LOG(desc != nullptr && !desc->newDeviceDescs_.empty(), "invalid streamDesc");
-        if (desc->newDeviceDescs_.front()->IsHiplayAppLevel() && desc->IsRunning()) {
-            remoteStreams.push_back(desc);
-        }
-    }
-    CHECK_AND_RETURN(remoteStreams.size() > 1);
+    CHECK_AND_RETURN(!existingStream->newDeviceDescs_.empty() && incomingStream->newDeviceDescs_.empty(),
+        "newDeviceDescs_ empty");
+    CHECK_AND_RETURN(existingStream->newDeviceDescs_[0]->IsHdPlaybackAppLevel() &&
+        incomingStream->newDeviceDescs_[0]->IsHdPlaybackAppLevel() && existingStream->IsRouteOffload());
     AUDIO_INFO_LOG("set normal routeflag for more than two active streams");
-    for (auto streamDesc : remoteStreams) {
-        CHECK_AND_CONTINUE(streamDesc->IsRouteOffload());
-        streamDesc->ResetToNormalRoute(false);
-    }
+    existingStream->ResetToNormalRoute(false);
 }
 } // namespace AudioStandard
 } // namespace OHOS

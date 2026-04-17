@@ -719,8 +719,7 @@ private:
         const AudioStreamDeviceChangeReasonExt reason);
     void OnRemoteDeviceStatusUpdatedWhenNoRunningStream(std::shared_ptr<AudioDeviceDescriptor> newDesc);
     void OnRemoteDeviceStatusUpdated();
-    void StopUnusedRemoteOutputPipe();
-    bool IsNormalRemoteActive(std::shared_ptr<AudioPipeInfo> &normalPipe);
+    void StopNoRunningPipe();
 
     bool IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc);
     void GetFlagForUltraFastStream(std::shared_ptr<AudioStreamDescriptor> &streamDesc, bool isCreateProcess);
@@ -844,8 +843,6 @@ private:
     std::condition_variable offloadCloseCondition_[OFFLOAD_TYPE_NUM];
     std::mutex offloadCloseMutex_;
     std::unordered_set<uint32_t> offloadAllowedUids_;
-
-    std::atomic<bool> isNormalRemoteStopped_ = false;
 
     // route update callback
     std::unordered_map<uint32_t, RouteUpdateCallbackInfo> routeUpdateCallback_;
