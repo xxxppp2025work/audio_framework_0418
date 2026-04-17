@@ -849,7 +849,7 @@ void AudioPipeSelector::GetAdapterNameByStreamDesc(
 
 static bool IsMultiStreamPrimary(const std::string &pipeName)
 {
-    return pipeName == "primary_typec_output" || pipeName == "primary_3rd_output" ||
+    return pipeName == "primary_typec_output" || pipeName == "primary_wired_output" ||
            pipeName == "primary_hdmi_output" || pipeName == "primary_wireless_output";
 }
 
