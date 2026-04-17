@@ -511,6 +511,10 @@ int32_t AudioDeviceStatus::HandleLocalDeviceDisconnected(const AudioDeviceDescri
         }
     } else if (updatedDesc.deviceType_ == DEVICE_TYPE_DP) {
         audioIOHandleMap_.ClosePortAndEraseIOHandle(GetModuleNameByType(TYPE_DP));
+    } else if (updatedDesc.deviceType_ == DEVICE_TYPE_USB_HEADSET) {
+        AUDIO_INFO_LOG("Closing USB IO handle for device disconnect");
+        audioIOHandleMap_.ClosePortAndEraseIOHandle(USB_SPEAKER);
+        audioIOHandleMap_.ClosePortAndEraseIOHandle(USB_MIC);
     } else if (updatedDesc.deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
         AudioCoreService::GetCoreService()->CloseUsbArmDevice(updatedDesc);
     } else if (updatedDesc.deviceType_ == DEVICE_TYPE_ACCESSORY) {

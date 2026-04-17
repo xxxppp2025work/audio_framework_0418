@@ -291,6 +291,35 @@ int32_t AudioSocketThread::SetAudioPnpServerEventValue(AudioEvent *audioEvent,
             audioPnpUevent->devName, audioPnpUevent->name);
 }
 
+int32_t AudioSocketThread::AudioHeadsetDetectDevice(const struct AudioPnpUevent *audioPnpUevent)
+{
+    AudioEvent audioEvent = {0};
+    if (audioPnpUevent == nullptr) {
+        AUDIO_ERR_LOG("audioPnpUevent is null!");
+        return HDF_ERR_INVALID_PARAM;
+    }
+
+    if (strncmp(audioPnpUevent->action, UEVENT_ACTION_CHANGE, strlen(UEVENT_ACTION_CHANGE)) == 0 &&
+        strstr(audioPnpUevent->name, UEVENT_NAME_HEADSET) != NULL) {
+        if (strncmp(audioPnpUevent->state, UEVENT_STATE_ANALOG_HS1, strlen(UEVENT_STATE_ANALOG_HS1)) == 0) {
+            AUDIO_INFO_LOG("set headset event to insert.");
+            audioEvent.eventType = PNP_EVENT_DEVICE_ADD;
+            audioEvent.deviceType = PNP_DEVICE_HEADSET;
+        } else if (strncmp(audioPnpUevent->anahsName, UEVENT_REMOVE, strlen(UEVENT_REMOVE)) == 0) {
+            AUDIO_INFO_LOG("set headset event to remove.");
+            audioEvent.eventType = PNP_EVENT_DEVICE_REMOVE;
+            audioEvent.deviceType = PNP_DEVICE_HEADSET;
+        } else {
+            return ERROR;
+        }
+        AUDIO_INFO_LOG("headset uevent info recv: %{public}s", audioPnpUevent->name);
+        UpdatePnpDeviceState(&audioEvent);
+        return SUCCESS;
+    }
+
+    return ERROR;
+}
+
 int32_t AudioSocketThread::AudioAnahsDetectDevice(const struct AudioPnpUevent *audioPnpUevent)
 {
     AudioEvent audioEvent;
@@ -580,8 +609,8 @@ bool AudioSocketThread::ProcessSwitchSubsystem(const struct AudioPnpUevent *ueve
 
     if (uevent->subSystem == nullptr ||
         strncmp(uevent->subSystem, UEVENT_SUBSYSTEM_SWITCH, strlen(UEVENT_SUBSYSTEM_SWITCH)) != 0) {
-            return false;
-        }
+        return false;
+    }
 
     if (AudioAnalogHeadsetDetectDevice(uevent) == SUCCESS ||
         AudioMicInDetectDevice(uevent) == SUCCESS ||
@@ -594,8 +623,8 @@ bool AudioSocketThread::ProcessSwitchSubsystem(const struct AudioPnpUevent *ueve
                 UpdateDeviceState(parsedEvent);
                 handled = true;
             }
-        }
-        return handled;
+    }
+    return handled;
 }
 
 bool AudioSocketThread::ProcessOtherSubsystem(const struct AudioPnpUevent *uevent)
@@ -603,6 +632,9 @@ bool AudioSocketThread::ProcessOtherSubsystem(const struct AudioPnpUevent *ueven
     bool handled = false;
     if (AudioAnahsDetectDevice(uevent) == SUCCESS) {
         AUDIO_INFO_LOG("Handled ANAHS event");
+        handled = true;
+    } else if (AudioHeadsetDetectDevice(uevent) == SUCCESS) {
+        AUDIO_INFO_LOG("Handled Headset event");
         handled = true;
     } else if (AudioNnDetectDevice(uevent) == SUCCESS) {
         AUDIO_INFO_LOG("Handled NN event");
@@ -787,6 +819,66 @@ int32_t AudioSocketThread::DetectPostAudioDevices(AudioEvent *audioEvent)
 
     AUDIO_DEBUG_LOG("DetectPostAudioDevices: No post audio device detected or not added");
     return ERROR;
+}
+
+int32_t AudioSocketThread::DetectHDMIState(AudioEvent *audioEvent)
+{
+    DIR *dir = nullptr;
+    struct dirent *entry = nullptr;
+    const char *extconBasePath = EXTCON_PATH;
+    const char *stateFileName = EXTCON_STATE;
+    char stateBuffer[FILE_BUFFER_SIZE] = {0};
+    std::string statePath;
+    FILE *pFile = nullptr;
+
+    dir = opendir(extconBasePath);
+    if (dir == nullptr) {
+        AUDIO_ERR_LOG("open extcon directory failed %{public}d", errno);
+        return ERROR;
+    }
+
+    while ((entry = readdir(dir)) != nullptr) {
+        if (entry->d_type != DT_DIR && entry->d_type != DT_LNK) {
+            continue;
+        }
+
+        if (strncmp(entry->d_name, "extcon", strlen("extcon")) != 0) {
+            continue;
+        }
+
+        statePath = extconBasePath;
+        statePath += entry->d_name;
+        statePath += stateFileName;
+
+        pFile = fopen(statePath.c_str(), "r");
+        if (pFile == nullptr) {
+            AUDIO_DEBUG_LOG("open extcon state file failed: %{public}s", statePath.c_str());
+            continue;
+        }
+
+        size_t length = fread(stateBuffer, 1, FILE_BUFFER_SIZE - 1, pFile);
+        (void)fclose(pFile);
+
+        if (length == 0) {
+            AUDIO_DEBUG_LOG("read extcon state file failed: %{public}s", statePath.c_str());
+            continue;
+        }
+
+        stateBuffer[length] = '\0';
+
+        if (strstr(stateBuffer, "HDMI=1") != nullptr) {
+            audioEvent->eventType = PNP_EVENT_DEVICE_ADD;
+            audioEvent->deviceType = PNP_DEVICE_HDMI_DEVICE;
+            audioEvent->address = std::to_string(0);
+            AUDIO_INFO_LOG("An HDMI device is plugged in, state: %{public}s", stateBuffer);
+            closedir(dir);
+            return SUCCESS;
+        }
+    }
+
+    closedir(dir);
+    AUDIO_INFO_LOG("The HDMI device is removed");
+    return SUCCESS;
 }
 
 void AudioSocketThread::UpdateDeviceState(AudioEvent audioEvent)

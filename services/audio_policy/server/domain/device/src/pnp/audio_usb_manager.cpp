@@ -39,6 +39,7 @@ using namespace USB;
 constexpr int32_t MAX_RETRY = 10;
 constexpr int32_t DELAY_MS = 10;
 constexpr int32_t MAX_RETRY_USB_DEVICE_NUM = 10;
+constexpr std::string_view DEV_DIRECTORY = "/dev";
 
 static string ReadTextFile(const string &file)
 {
@@ -93,60 +94,67 @@ static string Trim(const string &str)
     return str.substr(pos, end - pos);
 }
 
-void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card)
-{
-    const std::string devDirectory = "/dev";
-    struct DirDeleter {
-        void operator()(DIR *dir)
-        {
-            if (dir != nullptr) {
-                closedir(dir);
-            }
+static bool IsAllDigits(std::string_view sv) noexcept {
+    return !sv.empty() && std::all_of(sv.begin(), sv.end(), ::isdigit);
+}
+
+static std::optional<int> ExtractNumberSuffix(std::string_view nodeName, std::string_view baseName) {
+    if (!nodeName.starts_with(baseName)) {
+        return std::nullopt;
+    }
+    std::string_view suffix = nodeName.substr(baseName.size());
+    if (!IsAllDigits(suffix)) {
+        return std::nullopt;
+    }
+    int value = 0;
+    auto [ptr, ec] = std::from_chars(suffix.data(), suffix.data() + suffix.size(), value);
+    if (ec != std::errc() || value < 0) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card) {
+    auto dirDeleter = [](DIR *dir) {
+        if (dir != nullptr) {
+            closedir(dir);
         }
     };
-    std::unique_ptr<DIR, DirDeleter> dirPtr(opendir(devDirectory.c_str()));
-    if (dirPtr == nullptr) {
-        AUDIO_ERR_LOG("Failed to open /dev directory: %{public}s", strerror(errno));
+    std::unique_ptr<DIR, decltype(dirDeleter)> dirPtr(opendir(DEV_DIRECTORY.data()), dirDeleter);
+    if (!dirPtr) {
+        AUDIO_ERR_LOG("Failed to open %s directory: %s", DEV_DIRECTORY.data(), strerror(errno));
         return;
     }
 
-    std::regex nodePattern(baseName + R"((\d+))");
-    std::smatch match;
     struct dirent *entry;
-
     while ((entry = readdir(dirPtr.get())) != nullptr) {
         if (entry->d_type != DT_CHR && entry->d_type != DT_BLK) {
             continue;
         }
         const std::string nodeName(entry->d_name);
-        if (nodeName.compare(0, baseName.size(), baseName) != 0) {
+        auto numberOpt = ExtractNumberSuffix(nodeName, baseName);
+        if (!numberOpt.has_value()) {
+            continue;
+        }
+        int number = numberOpt.value();
+        if (number < 0) {
             continue;
         }
 
-        if (std::regex_match(nodeName, match, nodePattern)) {
-            const std::string &numStr = match[1].str();
-            if (numStr.length() > MAX_RETRY_USB_DEVICE_NUM) {
-                AUDIO_ERR_LOG("Device number too long: %{public}s", nodeName.c_str());
-                continue;
-            }
-
-            int num = 0;
-            auto [ptr, ec] = std::from_chars(numStr.data(), numStr.data() + numStr.size(), num);
-            if (ec != std::errc()) {
-                AUDIO_ERR_LOG("Invalid device number: %{public}s", nodeName.c_str());
-                continue;
-            }
-
-            card.cardNum_ = static_cast<uint32_t>(num);
-            card.usbBus_ = "001/00" + std::to_string(card.cardNum_);
-            card.isCapturer_ = true;
-            card.isPlayer_ = true;
-            AUDIO_INFO_LOG("Found USB device: %{public}s, card number: %{public}d", nodeName.c_str(), card.cardNum_);
-            return;
+        std::string numberStr = std::to_string(number);
+        if (numberStr.length() > MAX_RETRY_USB_DEVICE_NUM) {
+            AUDIO_ERR_LOG("Device number too long: %s", nodeName.c_str());
+            continue;
         }
-    }
 
-    AUDIO_ERR_LOG("No matching device node found.");
+        card.cardNum_ = static_cast<uint32_t>(number);
+        card.usbBus_ = "001/00" + numberStr;
+        card.isCapturer_ = true;
+        card.isPlayer_ = true;
+        AUDIO_INFO_LOG("Found USB device: %s, card number: %u", nodeName.c_str(), card.cardNum_);
+        return;
+    }
+    AUDIO_ERR_LOG("No matching device node found for base name: %s", baseName.c_str());
 }
 
 static vector<SoundCard> GetUsbSoundCards(bool &hdfAudioDriverTag)
