@@ -1194,8 +1194,8 @@ StreamUsage AudioPipeManager::GetLastestRunningCallStreamUsage()
 
 bool AudioPipeManager::HasUltraFastPipe()
 {
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = GetPipeList();
-    for (auto pipeInfo : pipeInfoList) {
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE(pipeInfo->GetUltraFastFlag());
         return true;
     }
