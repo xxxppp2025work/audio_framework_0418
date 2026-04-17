@@ -34,7 +34,6 @@ namespace HPAE {
 const std::string DEFAULT_DEVICE_CLASS = "primary";
 const std::string DEFAULT_DEVICE_NETWORKID = "LocalDevice";
 const std::string REMOTE_DEVICE_CLASS = "remote";
-const uint32_t ACCESSORY_CAPTURE_ID = 6914;
 
 HpaeCapturerManager::HpaeCapturerManager(HpaeSourceInfo &sourceInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sourceInfo_(sourceInfo)
@@ -61,7 +60,7 @@ int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &proces
     const AudioEnhanceScene &sceneType)
 {
     // DEVICE_TYPE_ACCESSORY effect move to HAL
-    CHECK_AND_RETURN_RET_LOG(sourceType_.deviceType != DEVICE_TYPE_ACCESSORY, ERROR,
+    CHECK_AND_RETURN_RET_LOG(sourceType_.deviceType != DEVICE_TYPE_ACCESSORY, SUCCESS,
         "captureId_ %{public}d needn't create effect", captureId_);
     const std::unordered_map<AudioEnhanceScene, std::string> &audioEnhanceSupportedSceneTypes =
         GetEnhanceSupportedSceneType();

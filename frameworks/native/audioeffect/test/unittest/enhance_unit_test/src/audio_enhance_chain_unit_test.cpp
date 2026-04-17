@@ -496,8 +496,9 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_NeedNotMicRef, TestSize.
     std::string scene = "SCENE_VOIP_UP";
     const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_OTHER", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
+    // needMicRef is false
     const AudioEnhanceDeviceAttr deviceAttr =
-        { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 }; // 48000 for rate, 2 for ch and format, needMicRef is false
+        { 48000, 2, 2, false, 48000, 2, 2, false, 48000, 2, 2 }; // 48000 for rate, 2 for ch and format
 
     auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
     EXPECT_NE(chain, nullptr);
@@ -510,8 +511,9 @@ HWTEST(AudioEnhanceChainUnitTest, InitAudioEnhanceChain_NeedMicRef, TestSize.Lev
     std::string scene = "SCENE_VOIP_UP";
     const AudioEnhanceParamAdapter algoParam = { 0, 20, 3, 0, 0, // 20 for volume, 3 for state
         "DEVICE_OTHER", "SPEAKER", "SCENE_VOIP_UP", "DEVICE_NAME" };
+    // needMicRef is true
     const AudioEnhanceDeviceAttr deviceAttr =
-        { 48000, 2, 2, false, 48000, 2, 2, true, 48000, 4, 2 }; // 48000 for rate, 2 for ch and format, needMicRef is false
+        { 48000, 2, 2, false, 48000, 2, 2, true, 48000, 4, 2 }; // 48000 for rate, 2 for ch and format
 
     auto chain = std::make_shared<AudioEnhanceChain>(chainId, scene, PRIOR_SCENE, algoParam, deviceAttr);
     EXPECT_NE(chain, nullptr);
