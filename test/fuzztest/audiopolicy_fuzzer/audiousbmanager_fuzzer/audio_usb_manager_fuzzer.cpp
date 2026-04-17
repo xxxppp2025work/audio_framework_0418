@@ -113,7 +113,8 @@ void AudioUsbManagerGetUsbSoundCardMapFuzzTest(FuzzedDataProvider& fdp)
     AudioUsbManager &audioUsbManager = AudioUsbManager::GetInstance();
 
     audioUsbManager.initialized_ = true;
-    audioUsbManager.GetUsbSoundCardMap();
+    bool hdfAudioDeviceTag = false;
+    audioUsbManager.GetUsbSoundCardMap(hdfAudioDeviceTag);
 }
 
 void AudioUsbManagerOnReceiveEventFuzzTest(FuzzedDataProvider& fdp)
