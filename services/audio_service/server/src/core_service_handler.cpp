@@ -192,5 +192,17 @@ int32_t CoreServiceHandler::SetCapturerMuteHint(uint32_t sessionId, bool mute)
     CHECK_AND_RETURN_RET_LOG(iCoreServiceProvider_ != nullptr, ERROR, "iCoreServiceProvider_ is nullptr");
     return iCoreServiceProvider_->SetCapturerMuteHint(sessionId, mute);
 }
+
+void CoreServiceHandler::NotifySessionStandbyOn(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr");
+    iCoreServiceProvider_->NotifySessionStandbyOn(sessionId);
+}
+
+void CoreServiceHandler::NotifySessionStandbyOff(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr");
+    iCoreServiceProvider_->NotifySessionStandbyOff(sessionId);
+}
 } // namespace AudioStandard
 } // namespace OHOS
