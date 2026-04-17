@@ -139,7 +139,9 @@ public:
 
     bool IsRemoteDevice() const;
 
-    bool IsHiplayAppLevel() const;
+    HdPlaybackMode GetHdPlaybackMode() const;
+
+    bool IsHdPlaybackAppLevel() const;
 
     DeviceType MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedDevice = true) const;
 
@@ -243,7 +245,7 @@ public:
     bool modemCallSupported_ = true;
     bool highQualityRecordingSupported_ = false;
     std::string dmDeviceInfo_ = "";
-    HiplayPlaybackMode hiplayMode_ = HIPLAY_NOT_SUPPORTED;
+    HdPlaybackMode hdPlaybackMode_ = HD_NOT_SUPPORTED;
 
     uint32_t glassesWearCount_ = 0;
     static constexpr int64_t TEN_YEARS_MS = 10LL*365*24*3600*1000;
