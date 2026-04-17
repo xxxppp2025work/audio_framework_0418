@@ -1148,7 +1148,7 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
         param.startThreshold = DEEP_BUFFER_CAPTURE_PERIOD_SIZE / (param.frameSize);
     }
     param.stopThreshold = INT_MAX;
-    int silenceThreTest = 3528;
+    int silenceThreTest = attr_.sampleRate * param.frameSize * FRAME_TIME_LEN_MS / SECOND_TO_MILLISECONDS;
     param.silenceThreshold = silenceThreTest;
     param.sourceType = SOURCE_TYPE_MIC;
 

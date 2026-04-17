@@ -980,7 +980,7 @@ int32_t AudioRenderSink::DoSetOutputRoute(std::vector<DeviceType> &outputDevices
     AUDIO_INFO_LOG("device type: %{public}d", outputDevices.front());
     if (outputDevices.front() == DEVICE_TYPE_WIRED_HEADSET || outputDevices.front() == DEVICE_TYPE_WIRED_HEADPHONES ||
         outputDevices.front() == DEVICE_TYPE_SPEAKER) {
-        struct AudioSceneDescriptor sceneDesc;
+        struct AudioSceneDescriptor sceneDesc = {};
 
         sceneDesc.scene.id = AUDIO_IN_MEDIA;
         static const char emptyStr[] = "";
