@@ -98,7 +98,9 @@ void GetAdapterNameByStreamDescFuzzTest(FuzzedDataProvider& fdp)
     streamDesc->streamInfo_.channels = AudioChannel::STEREO;
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::string result = audioPipeSelector->GetAdapterNameByStreamDesc(streamDesc);
+    std::string adapterName;
+    std::string pipeName;
+    audioPipeSelector->GetAdapterNameByStreamDesc(streamDesc, adapterName, pipeName);
 }
 
 void ConvertStreamDescToPipeInfoFuzzTest(FuzzedDataProvider& fdp)

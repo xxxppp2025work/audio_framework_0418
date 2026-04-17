@@ -280,8 +280,11 @@ HWTEST_F(AudioPipeSelectorUnitTest, GetAdapterNameByStreamDesc_001, TestSize.Lev
     streamDesc->streamInfo_.channels = AudioChannel::STEREO;
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::string result = audioPipeSelector->GetAdapterNameByStreamDesc(streamDesc);
-    EXPECT_EQ(result, "");
+    std::string adapterName;
+    std::string pipeName;
+    audioPipeSelector->GetAdapterNameByStreamDesc(streamDesc, adapterName, pipeName);
+    EXPECT_EQ(adapterName, "");
+    EXPECT_EQ(pipeName, "");
 }
 
 /**
@@ -2943,7 +2946,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsMultiStreamPrimary_001, TestSize.Level1)
 
 /**
  * @tc.name: IsMultiStreamPrimary_002
- * @tc.desc: Test IsMultiStreamPrimary with primary_3rd_output.
+ * @tc.desc: Test IsMultiStreamPrimary with primary_wired_output.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -2952,7 +2955,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsMultiStreamPrimary_002, TestSize.Level1)
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     ASSERT_NE(audioPipeSelector, nullptr);
 
-    bool result = audioPipeSelector->IsMultiStreamPrimary("primary_3rd_output");
+    bool result = audioPipeSelector->IsMultiStreamPrimary("primary_wired_output");
     EXPECT_TRUE(result);
 }
 
