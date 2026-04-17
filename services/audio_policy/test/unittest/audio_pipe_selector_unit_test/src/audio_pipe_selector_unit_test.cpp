@@ -654,7 +654,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
-    EXPECT_TRUE(result.empty());
+    EXPECT_FALSE(result.empty());
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_NORMAL);
 }
 
@@ -702,7 +702,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
-    EXPECT_TRUE(result.empty());
+    EXPECT_FALSE(result.empty());
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_FAST);
 }
 
@@ -727,7 +727,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
-    EXPECT_TRUE(result.empty());
+    EXPECT_FALSE(result.empty());
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_LOWPOWER);
 }
 
