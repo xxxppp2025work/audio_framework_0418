@@ -86,6 +86,11 @@ namespace {
     static const int32_t THREE_DA_BYTES_PER_FRAME = 1;
 }
 
+void NotifyStandbyAction::Exec()
+{
+    CoreServiceHandler::GetInstance().NotifySessionStandbyStatus(sessionId_, isStandbyOn_);
+}
+
 RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
     : processConfig_(processConfig)
 {
@@ -99,6 +104,7 @@ RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_p
     audioStreamChecker_ = std::make_shared<AudioStreamChecker>(processConfig);
     AudioStreamMonitor::GetInstance().AddCheckForMonitor(processConfig.originalSessionId, audioStreamChecker_);
     InitLatencyMeasurement();
+    asyncHandler_ = std::make_shared<AsyncActionHandler>("OS_RISAsyncHandler");
 }
 
 RendererInServer::~RendererInServer()
@@ -544,6 +550,14 @@ void RendererInServer::StandByCheck()
     }
 
     PauseDirectStream();
+
+    // Async notify coreService to enter standby mode
+    auto action = std::make_shared<NotifyStandbyAction>(streamIndex_, true);
+    AsyncActionHandler::AsyncActionDesc desc;
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    desc.priority = AsyncActionHandler::ActionPriority::HIGH;
+    bool ret = asyncHandler_->PostAsyncAction(desc);
+    CHECK_AND_RETURN_LOG(ret, "PostAsyncAction failed for sessionId %{public}u", streamIndex_);
 
     if (playerDfx_) {
         playerDfx_->WriteDfxActionMsg(streamIndex_, RENDERER_STAGE_STANDBY_BEGIN);
@@ -1269,7 +1283,13 @@ int32_t RendererInServer::Start()
 
 int32_t RendererInServer::Standby()
 {
-    return CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_STANDBY);
+    auto action = std::make_shared<NotifyStandbyAction>(streamIndex_, true);
+    AsyncActionHandler::AsyncActionDesc desc;
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    desc.priority = AsyncActionHandler::ActionPriority::HIGH;
+    bool ret = asyncHandler_->PostAsyncAction(desc);
+    CHECK_AND_RETURN_RET_LOG(ret, ERR_OPERATION_FAILED, "PostAsyncAction failed for sessionId %{public}u", streamIndex_);
+    return SUCCESS;
 }
 
 int32_t RendererInServer::StartInnerDuringStandby()
@@ -1281,9 +1301,19 @@ int32_t RendererInServer::StartInnerDuringStandby()
     isOffloadJankReport = false;
     startedTime_ = ClockTime::GetCurNano();
     audioServerBuffer_->GetStreamStatus()->store(STREAM_STARTING);
+
+    // Async notify coreService to exit standby mode
+    auto action = std::make_shared<NotifyStandbyAction>(streamIndex_, false);
+    AsyncActionHandler::AsyncActionDesc desc;
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    desc.priority = AsyncActionHandler::ActionPriority::IMMEDIATE;
+    bool postRet = asyncHandler_->PostAsyncAction(desc);
+    CHECK_AND_RETURN_RET_LOG(postRet, ERR_OPERATION_FAILED, "Post failed for sessionId %{public}u", streamIndex_);
+
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[StartInnerDuringStandby]Policy start client failed, reason: %{public}d", ret));
+
     ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).StartRender(streamIndex_) : stream_->Start();
     RecordStandbyTime(true, false);
