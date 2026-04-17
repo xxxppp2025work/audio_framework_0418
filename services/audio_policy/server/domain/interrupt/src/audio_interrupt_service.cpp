@@ -39,6 +39,7 @@
 #endif
 #include "audio_injector_policy.h"
 #include "audio_interrupt_utils.h"
+#include "async_action_handler.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -52,6 +53,32 @@ static sptr<IStandardAudioService> g_adProxy = nullptr;
 const std::string DEFAULT_VOLUME_KEY = "default_volume_key_control";
 constexpr int32_t RETRY_TIME_S = 5;
 constexpr int64_t SLEEP_TIME_S = 1;
+static constexpr int64_t UPDATE_AUDIO_SCENE_DELAY_MS = 120;
+
+class UpdateAudioSceneDelayedAction : public AsyncActionHandler::AsyncAction {
+public:
+    UpdateAudioSceneDelayedAction(
+        std::shared_ptr<AudioInterruptService> service,
+        AudioScene audioScene,
+        AudioInterruptChangeType changeType,
+        int32_t zoneId)
+        : service_(service), audioScene_(audioScene), changeType_(changeType), zoneId_(zoneId)
+    {}
+
+    void Exec() override
+    {
+        if (service_ == nullptr) {
+            return;
+        }
+        service_->UpdateAudioSceneFromInterrupt(audioScene_, changeType_, zoneId_);
+    }
+
+private:
+    std::shared_ptr<AudioInterruptService> service_;
+    AudioScene audioScene_;
+    AudioInterruptChangeType changeType_;
+    int32_t zoneId_;
+};
 constexpr int32_t STREAM_DEFAULT_PRIORITY = 100;
 
 static const map<InterruptHint, AudioFocuState> HINT_STATE_MAP = {
@@ -3043,7 +3070,17 @@ void AudioInterruptService::ResumeAudioFocusList(const int32_t zoneId, bool isSe
         itZone->second->audioFocusInfoList = audioFocusInfoList;
         SendActiveVolumeTypeChangeEvent(zoneId);
     }
-    UpdateAudioSceneFromInterrupt(highestPriorityAudioScene, DEACTIVATE_AUDIO_INTERRUPT, zoneId);
+    if (asyncHandler_ != nullptr) {
+        auto action = std::make_shared<UpdateAudioSceneDelayedAction>(
+            shared_from_this(), highestPriorityAudioScene, DEACTIVATE_AUDIO_INTERRUPT, zoneId);
+        AsyncActionHandler::AsyncActionDesc desc;
+        desc.action = action;
+        desc.delayTimeMs = UPDATE_AUDIO_SCENE_DELAY_MS;
+        asyncHandler_->PostAsyncAction(desc);
+        AUDIO_INFO_LOG("Post delayed update audio scene action after focus removal, zoneId: %{public}d", zoneId);
+    } else {
+        UpdateAudioSceneFromInterrupt(highestPriorityAudioScene, DEACTIVATE_AUDIO_INTERRUPT, zoneId);
+    }
 }
 
 AudioScene AudioInterruptService::RefreshAudioSceneFromAudioInterrupt(const AudioInterrupt &audioInterrupt,
