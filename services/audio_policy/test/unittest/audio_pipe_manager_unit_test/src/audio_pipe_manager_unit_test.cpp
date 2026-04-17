@@ -1842,60 +1842,145 @@ HWTEST_F(AudioPipeManagerUnitTest, IsOnPrimaryAdapter_003, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetRemoteOutputPipes.
- * @tc.number: GetRemoteOutputPipes_001.
- * @tc.desc  : Test GetRemoteOutputPipes when remote output pipe exists.
+ * @tc.name  : CheckNoRunningCondition_001
+ * @tc.number: CheckNoRunningCondition_001
+ * @tc.desc  : Test CheckNoRunningCondition with REMOTE+NORMAL pipe calls CheckRemoteNoRunningCondition.
  */
-HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_001, TestSize.Level1)
+HWTEST_F(AudioPipeManagerUnitTest, CheckNoRunningCondition_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(audioPipeManager, nullptr);
     audioPipeManager->curPipeList_.clear();
 
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
-    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
-
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->isRunning_ = false;
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
-    auto result = audioPipeManager->GetRemoteOutputPipes();
-    EXPECT_EQ(result.size(), 1);
+
+    auto remoteOffloadPipe = std::make_shared<AudioPipeInfo>();
+    remoteOffloadPipe->adapterName_ = ADAPTER_TYPE_REMOTE;
+    remoteOffloadPipe->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    audioPipeManager->AddAudioPipeInfo(remoteOffloadPipe);
+
+    bool result = audioPipeManager->CheckNoRunningCondition(pipeInfo);
+    EXPECT_FALSE(result);
+
+    audioPipeManager->RemoveAudioPipeInfo(pipeInfo);
+    audioPipeManager->RemoveAudioPipeInfo(remoteOffloadPipe);
 }
 
 /**
- * @tc.name  : Test GetRemoteOutputPipes.
- * @tc.number: GetRemoteOutputPipes_002.
- * @tc.desc  : Test GetRemoteOutputPipes when adapter name does not match.
+ * @tc.name  : CheckNoRunningCondition_002
+ * @tc.number: CheckNoRunningCondition_002
+ * @tc.desc  : Test CheckNoRunningCondition with non-REMOTE pipe returns false.
  */
-HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_002, TestSize.Level1)
+HWTEST_F(AudioPipeManagerUnitTest, CheckNoRunningCondition_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(audioPipeManager, nullptr);
     audioPipeManager->curPipeList_.clear();
 
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = ADAPTER_TYPE_PRIMARY;
-    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
-
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
-    auto result = audioPipeManager->GetRemoteOutputPipes();
-    EXPECT_EQ(result.size(), 0);
+
+    bool result = audioPipeManager->CheckNoRunningCondition(pipeInfo);
+    EXPECT_FALSE(result);
+
+    audioPipeManager->RemoveAudioPipeInfo(pipeInfo);
 }
 
 /**
- * @tc.name  : Test GetRemoteOutputPipes.
- * @tc.number: GetRemoteOutputPipes_003.
- * @tc.desc  : Test GetRemoteOutputPipes when pipe role does not match.
+ * @tc.name  : CheckRemoteNoRunningCondition_001
+ * @tc.number: CheckRemoteNoRunningCondition_001
+ * @tc.desc  : Test CheckRemoteNoRunningCondition returns true when conditions met and isRunning is true.
  */
-HWTEST_F(AudioPipeManagerUnitTest, GetRemoteOutputPipes_003, TestSize.Level1)
+HWTEST_F(AudioPipeManagerUnitTest, CheckRemoteNoRunningCondition_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(audioPipeManager, nullptr);
     audioPipeManager->curPipeList_.clear();
 
-    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
-    pipeInfo->pipeRole_ = PIPE_ROLE_INPUT;
-
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->isRunning_ = true;
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
-    auto result = audioPipeManager->GetRemoteOutputPipes();
-    EXPECT_EQ(result.size(), 0);
+
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->hdPlaybackMode_ = HdPlaybackMode::APP_LEVEL;
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    auto remoteOffloadPipe = std::make_shared<AudioPipeInfo>();
+    remoteOffloadPipe->adapterName_ = ADAPTER_TYPE_REMOTE;
+    remoteOffloadPipe->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    remoteOffloadPipe->AddStream(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(remoteOffloadPipe);
+
+    bool result = audioPipeManager->CheckRemoteNoRunningCondition(pipeInfo);
+    EXPECT_TRUE(result);
+
+    audioPipeManager->RemoveAudioPipeInfo(pipeInfo);
+    audioPipeManager->RemoveAudioPipeInfo(remoteOffloadPipe);
+}
+
+/**
+ * @tc.name  : CheckRemoteNoRunningCondition_002
+ * @tc.number: CheckRemoteNoRunningCondition_002
+ * @tc.desc  : Test CheckRemoteNoRunningCondition returns false when isRunning is false.
+ */
+HWTEST_F(AudioPipeManagerUnitTest, CheckRemoteNoRunningCondition_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(audioPipeManager, nullptr);
+    audioPipeManager->curPipeList_.clear();
+
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->isRunning_ = false;
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->hdPlaybackMode_ = HdPlaybackMode::APP_LEVEL;
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->newDeviceDescs_.push_back(deviceDesc);
+    auto remoteOffloadPipe = std::make_shared<AudioPipeInfo>();
+    remoteOffloadPipe->adapterName_ = ADAPTER_TYPE_REMOTE;
+    remoteOffloadPipe->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    remoteOffloadPipe->AddStream(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(remoteOffloadPipe);
+
+    bool result = audioPipeManager->CheckRemoteNoRunningCondition(pipeInfo);
+    EXPECT_FALSE(result);
+
+    audioPipeManager->RemoveAudioPipeInfo(pipeInfo);
+    audioPipeManager->RemoveAudioPipeInfo(remoteOffloadPipe);
+}
+
+/**
+ * @tc.name  : CheckRemoteNoRunningCondition_003
+ * @tc.number: CheckRemoteNoRunningCondition_003
+ * @tc.desc  : Test CheckRemoteNoRunningCondition returns false when remoteOffloadPipe is nullptr.
+ */
+HWTEST_F(AudioPipeManagerUnitTest, CheckRemoteNoRunningCondition_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(audioPipeManager, nullptr);
+    audioPipeManager->curPipeList_.clear();
+
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = ADAPTER_TYPE_REMOTE;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    pipeInfo->isRunning_ = true;
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    bool result = audioPipeManager->CheckRemoteNoRunningCondition(pipeInfo);
+    EXPECT_FALSE(result);
+
+    audioPipeManager->RemoveAudioPipeInfo(pipeInfo);
 }
 } // namespace AudioStandard
 } // namespace OHOS
