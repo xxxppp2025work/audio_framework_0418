@@ -72,6 +72,7 @@ const std::unordered_map<OHOS::AudioStandard::AudioSamplingRate, AudioSamplingRa
     {OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_96000, AudioSamplingRate::key_t::SAMPLE_RATE_96000},
     {OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_176400, AudioSamplingRate::key_t::SAMPLE_RATE_176400},
     {OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_192000, AudioSamplingRate::key_t::SAMPLE_RATE_192000},
+    {OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000, AudioSamplingRate::key_t::SAMPLE_RATE_384000},
 };
 
 const std::unordered_map<OHOS::AudioStandard::AudioChannel, AudioChannel> gNativeToAniAudioChannel = {

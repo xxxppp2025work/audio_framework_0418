@@ -176,7 +176,8 @@ enum AudioSamplingRate: i32 {
   SAMPLE_RATE_88200 = 88200,
   SAMPLE_RATE_96000 = 96000,
   SAMPLE_RATE_176400 = 176400,
-  SAMPLE_RATE_192000 = 192000
+  SAMPLE_RATE_192000 = 192000,
+  SAMPLE_RATE_192000 = 384000
 }
 
 enum AudioEncodingType: i32 {
@@ -217,7 +218,7 @@ enum VolumeFlag: i32 {
 }
 
 struct AudioStreamInfo {
-  samplingRate: AudioSamplingRate;
+  samplingRate: i32;
   channels: AudioChannel;
   sampleFormat: AudioSampleFormat;
   encodingType: AudioEncodingType;
