@@ -61,6 +61,7 @@ static constexpr int32_t DELAY_MS = 100;
 static constexpr int32_t MS_PER_S = 1000;
 static constexpr uint64_t ROUNDING_HALF_DIVISOR = 2ULL;
 static const std::string PIPE_PRIMARY_INPUT_VOICE_RECOGNITION = "primary_input_voice_recognition";
+static constexpr uint32_t ARMUSB_ONLY_SUPPORT_MMAP = 2;
 
 static const std::vector<DeviceType> MIC_REF_DEVICES = {
     DEVICE_TYPE_WIRED_HEADSET,
@@ -920,6 +921,11 @@ AudioFlag AudioCoreService::GetFlagForMmapStream(std::shared_ptr<AudioStreamDesc
         AUDIO_OUTPUT_FLAG_NORMAL, "Ultra fast stream exists, set %{public}u to normal", streamDesc->GetSessionId());
     if (streamDesc->GetMainNewDeviceType() == DEVICE_TYPE_BLUETOOTH_A2DP ||
         IsFastAllowed(streamDesc->bundleName_)) {
+        return AUDIO_OUTPUT_FLAG_FAST;
+    }
+    if (streamDesc->GetMainNewDeviceType() == DEVICE_TYPE_USB_ARM_HEADSET &&
+        streamDesc->newDeviceDescs_.front()->GetDeviceSupportMmap() == ARMUSB_ONLY_SUPPORT_MMAP) {
+        streamDesc->SetUltraFastRequested(false);
         return AUDIO_OUTPUT_FLAG_FAST;
     }
     return AUDIO_OUTPUT_FLAG_NORMAL;
