@@ -58,6 +58,7 @@ public:
     bool IsSleAbsVolumeSupported();
 
     int32_t NearlinkGetRenderPosition(uint32_t &delayValue);
+    int32_t AdvanceNearlinkKaraokeTransition();
 
     bool GetHighResolutionExist();
 

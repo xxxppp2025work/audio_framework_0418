@@ -66,6 +66,29 @@ using namespace std;
 namespace OHOS {
 namespace AudioStandard {
 
+namespace {
+bool TryParseKaraokeEnable(const std::string &parameters, bool &enable)
+{
+    const std::string key = "karaoke_enable=";
+    auto pos = parameters.find(key);
+    if (pos == std::string::npos) {
+        return false;
+    }
+    pos += key.length();
+    auto endPos = parameters.find_first_of(";,\n\r", pos);
+    std::string value = parameters.substr(pos, endPos == std::string::npos ? std::string::npos : endPos - pos);
+    if (value == "enable" || value == "true" || value == "1") {
+        enable = true;
+        return true;
+    }
+    if (value == "disable" || value == "false" || value == "0") {
+        enable = false;
+        return true;
+    }
+    return false;
+}
+} // namespace
+
 const std::list<AudioStreamType> CAN_MIX_MUTED_STREAM = {
     STREAM_NOTIFICATION
 };
@@ -5454,6 +5477,11 @@ int32_t AudioPolicyServer::IsAcousticEchoCancelerSupported(int32_t sourceType, b
 int32_t AudioPolicyServer::SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret)
 {
     ret = AudioServerProxy::GetInstance().SetKaraokeParameters(static_cast<DeviceType>(deviceType), parameters);
+    bool enable = false;
+    if (ret && static_cast<DeviceType>(deviceType) == DEVICE_TYPE_NEARLINK &&
+        TryParseKaraokeEnable(parameters, enable)) {
+        (void)audioVolumeManager_.SetNearlinkKaraokeState(enable);
+    }
     return SUCCESS;
 }
 

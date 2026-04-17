@@ -199,6 +199,12 @@ int32_t PolicyHandler::NearlinkGetRenderPosition(uint32_t &delayValue)
     return iPolicyProvider_->NearlinkGetRenderPosition(delayValue);
 }
 
+int32_t PolicyHandler::AdvanceNearlinkKaraokeTransition()
+{
+    CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
+    return iPolicyProvider_->AdvanceNearlinkKaraokeTransition();
+}
+
 bool PolicyHandler::GetHighResolutionExist()
 {
     return isHighResolutionExist_;

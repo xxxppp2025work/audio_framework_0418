@@ -842,6 +842,11 @@ int32_t AudioPolicyService::NearlinkGetRenderPosition(uint32_t &delayValue)
     return ret;
 }
 
+int32_t AudioPolicyService::AdvanceNearlinkKaraokeTransition()
+{
+    return audioVolumeManager_.AdvanceNearlinkKaraokeTransition();
+}
+
 int32_t AudioPolicyService::GetAndSaveClientType(uint32_t uid, const std::string &bundleName)
 {
 #ifdef FEATURE_APPGALLERY

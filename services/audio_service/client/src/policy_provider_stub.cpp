@@ -84,6 +84,12 @@ int32_t PolicyProviderWrapper::NearlinkGetRenderPosition(uint32_t &delayValue)
     return policyWorker_->NearlinkGetRenderPosition(delayValue);
 }
 
+int32_t PolicyProviderWrapper::AdvanceNearlinkKaraokeTransition()
+{
+    CHECK_AND_RETURN_RET_LOG(policyWorker_ != nullptr, AUDIO_INIT_FAIL, "policyWorker_ is null");
+    return policyWorker_->AdvanceNearlinkKaraokeTransition();
+}
+
 int32_t PolicyProviderWrapper::GetAndSaveClientType(uint32_t uid, const std::string &bundleName)
 {
     CHECK_AND_RETURN_RET_LOG(policyWorker_ != nullptr, AUDIO_INIT_FAIL, "policyWorker_ is null");

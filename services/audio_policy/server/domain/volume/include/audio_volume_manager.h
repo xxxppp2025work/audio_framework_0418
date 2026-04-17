@@ -92,6 +92,23 @@ enum VolumeNotifyActionType {
     ACTOPN_CANCEL
 };
 
+enum class NearlinkKaraokeVolumeMode {
+    DEVICE_ABS = 0,
+    TRANSITION_TO_FWK,
+    FWK,
+    TRANSITION_TO_DEVICE,
+};
+
+struct NearlinkKaraokeTransitionInfo {
+    bool active = false;
+    std::string macAddress;
+    int32_t logicalVolume = 0;
+    int32_t currentAbsVolume = 0;
+    int32_t targetAbsVolume = 0;
+    int32_t currentFwkVolume = 0;
+    int32_t targetFwkVolume = 0;
+};
+
 class AudioVolumeManager {
 public:
     static AudioVolumeManager& GetInstance()
@@ -169,6 +186,8 @@ public:
     int32_t SetNearlinkDeviceVolume(const std::string &macAddress, AudioVolumeType volumeType,
         VolumeScale &volume, bool internalCall = false);
     int32_t SetNearlinkDeviceVolumeEx(AudioVolumeType volumeType, const int32_t volume);
+    int32_t SetNearlinkKaraokeState(bool enable);
+    int32_t AdvanceNearlinkKaraokeTransition();
 
     void UpdateGroupInfo(GroupType type, std::string groupName, int32_t& groupId, std::string networkId,
         bool connected, int32_t mappingId);
@@ -252,6 +271,15 @@ private:
         DeviceType curDeviceType);
     int32_t HandleNearlinkDeviceAbsVolume(AudioStreamType streamType, const VolumeScale &volume,
         DeviceType curDeviceType);
+    bool IsNearlinkKaraokeVolumeManaged(AudioStreamType streamType) const;
+    int32_t HandleNearlinkKaraokeVolumeSet(int32_t volumeLevel, int32_t zoneId, const VolumeUpdateOption &info);
+    int32_t ApplyNearlinkFrameworkVolume(int32_t volumeLevel, const VolumeUpdateOption &info);
+    int32_t StartNearlinkKaraokeTransition(bool enable);
+    int32_t StepNearlinkKaraokeTransition();
+    void FinishNearlinkKaraokeTransition();
+    int32_t GetCurrentNearlinkAbsVolume() const;
+    int32_t GetNearlinkKaraokeMaxVolume() const;
+    int32_t GetStepTowardsTarget(int32_t currentValue, int32_t targetValue, int32_t remainingSteps) const;
     void CancelSafeVolumeNotificationWhenSwitchDevice();
     void CheckReduceOtherActiveVolume(AudioStreamType streamType, int32_t volumeLevel);
     void HandleLegacyHighVolumeEvent();
@@ -291,6 +319,9 @@ private:
     std::atomic<bool> isSafeVolumeDialogShowing_ = false;
     std::mutex safeVolumeMutex_;
     std::mutex setSharedSleAbsVolumeSceneMutex_;
+    std::mutex nearlinkKaraokeMutex_;
+    NearlinkKaraokeVolumeMode nearlinkKaraokeMode_ = NearlinkKaraokeVolumeMode::DEVICE_ABS;
+    NearlinkKaraokeTransitionInfo nearlinkKaraokeTransition_;
 
     bool userSelect_ = false;
     bool safeVolumeExit_ = false;

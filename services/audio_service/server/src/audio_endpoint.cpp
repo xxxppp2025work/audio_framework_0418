@@ -1557,6 +1557,9 @@ void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
 bool AudioEndpointInner::ProcessToEndpointDataHandle(uint64_t curWritePos, std::function<void()> &moveClientIndex)
 {
     std::lock_guard<std::mutex> lock(listLock_);
+    if (deviceInfo_.deviceType_ == DEVICE_TYPE_NEARLINK) {
+        PolicyHandler::GetInstance().AdvanceNearlinkKaraokeTransition();
+    }
 
     std::vector<AudioStreamData> audioDataList;
     GetAllReadyProcessData(audioDataList, moveClientIndex);

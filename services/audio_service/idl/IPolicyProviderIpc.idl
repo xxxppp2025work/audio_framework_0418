@@ -30,6 +30,7 @@ interface IPolicyProviderIpc {
     void IsAbsVolumeSupported([out] boolean isSupported);
     void OffloadGetRenderPosition([out] unsigned int delayValue, [out] unsigned long sendDataSize, [out] unsigned int timeStamp);
     void NearlinkGetRenderPosition([out] unsigned int delayValue);
+    void AdvanceNearlinkKaraokeTransition();
     void GetAndSaveClientType([in] unsigned int uid, [in] String bundleName);
     void GetMaxRendererInstances([out] int maxInstances);
     void IsSupportInnerCaptureOffload([out] boolean isSupported);

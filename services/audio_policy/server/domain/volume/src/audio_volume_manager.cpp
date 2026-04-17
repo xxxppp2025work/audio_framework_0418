@@ -86,6 +86,7 @@ const int32_t ONE_MINUTE = 60;
 const uint32_t ABS_VOLUME_SUPPORT_RETRY_INTERVAL_IN_MICROSECONDS = 10000;
 const int32_t MUSIC_ACTIVE_PERIOD_MS = 60000;
 constexpr int32_t CANCEL_FORCE_CONTROL_VOLUME_TYPE = -1;
+constexpr int32_t NEARLINK_KARAOKE_NEUTRAL_VOLUME = 15;
 
 static const std::vector<AudioStreamType> AUDIO_STREAMTYPE_VOLUME_LIST = {
     STREAM_MUSIC,
@@ -498,6 +499,9 @@ int32_t AudioVolumeManager::HandleA2dpAbsVolume(AudioStreamType streamType, cons
 int32_t AudioVolumeManager::HandleNearlinkDeviceAbsVolume(AudioStreamType streamType, const VolumeScale &volume,
     DeviceType curOutputDeviceType)
 {
+    if (IsNearlinkKaraokeVolumeManaged(streamType)) {
+        return ERROR;
+    }
     std::string nearlinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
     if (nearlinkDevice.empty()) {
         AUDIO_ERR_LOG("nearlink device is empty");
@@ -524,6 +528,196 @@ int32_t AudioVolumeManager::HandleNearlinkDeviceAbsVolume(AudioStreamType stream
             audioPolicyManager_.GetSafeVolumeLevel());
     }
     return result;
+}
+
+bool AudioVolumeManager::IsNearlinkKaraokeVolumeManaged(AudioStreamType streamType) const
+{
+    if (streamType != STREAM_MUSIC || curOutputDeviceType_ != DEVICE_TYPE_NEARLINK) {
+        return false;
+    }
+    return nearlinkKaraokeMode_ != NearlinkKaraokeVolumeMode::DEVICE_ABS;
+}
+
+int32_t AudioVolumeManager::ApplyNearlinkFrameworkVolume(int32_t volumeLevel, const VolumeUpdateOption &info)
+{
+    int32_t previousVolume = GetSystemVolumeLevelInterface(STREAM_MUSIC, info.zoneId);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+    curOutputDeviceType_ = DEVICE_TYPE_NEARLINK;
+    int32_t ret = SetSystemVolumeLevelInternal(STREAM_MUSIC, {volumeLevel, info.volumeDegree},
+        deviceDesc, info.zoneId);
+    if (ret != SUCCESS) {
+        return ret;
+    }
+    std::string currentTime = GetTime();
+    int32_t appUid = IPCSkeleton::GetCallingUid();
+    SaveSystemVolumeLevelInfo(STREAM_MUSIC, volumeLevel, appUid, currentTime);
+    VolInfoForUpdateMute muteInfo = { STREAM_MUSIC, volumeLevel, info.mute, info.zoneId };
+    UpdateMuteStateAccordingToVolLevel(muteInfo, info.isUpdateUi, deviceDesc, previousVolume);
+    return SUCCESS;
+}
+
+int32_t AudioVolumeManager::GetCurrentNearlinkAbsVolume() const
+{
+    AudioDeviceDescriptor curOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
+    CHECK_AND_RETURN_RET(curOutputDevice.deviceType_ == DEVICE_TYPE_NEARLINK, ERROR);
+    return SleAudioDeviceManager::GetInstance().GetVolumeLevelByVolumeType(STREAM_MUSIC, curOutputDevice);
+}
+
+int32_t AudioVolumeManager::GetNearlinkKaraokeMaxVolume() const
+{
+    return std::min(GetMaxVolumeLevel(STREAM_MUSIC), NEARLINK_KARAOKE_NEUTRAL_VOLUME);
+}
+
+int32_t AudioVolumeManager::GetStepTowardsTarget(int32_t currentValue, int32_t targetValue, int32_t remainingSteps) const
+{
+    if (currentValue == targetValue) {
+        return currentValue;
+    }
+    if (remainingSteps <= 1) {
+        return targetValue;
+    }
+    int32_t delta = targetValue - currentValue;
+    int32_t step = delta / remainingSteps;
+    if (step == 0) {
+        step = (delta > 0) ? 1 : -1;
+    }
+    return currentValue + step;
+}
+
+int32_t AudioVolumeManager::StartNearlinkKaraokeTransition(bool enable)
+{
+    std::lock_guard<std::mutex> lock(nearlinkKaraokeMutex_);
+    if (enable && nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::FWK) {
+        return SUCCESS;
+    }
+    if (!enable && nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::DEVICE_ABS) {
+        return SUCCESS;
+    }
+    AudioDeviceDescriptor curOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
+    CHECK_AND_RETURN_RET_LOG(curOutputDevice.deviceType_ == DEVICE_TYPE_NEARLINK, ERROR,
+        "nearlink karaoke transition only supports nearlink output");
+
+    const int32_t logicalVolume = GetSystemVolumeLevelNoMuteState(STREAM_MUSIC);
+    const int32_t maxVolume = GetNearlinkKaraokeMaxVolume();
+    nearlinkKaraokeTransition_.active = true;
+    nearlinkKaraokeTransition_.macAddress = curOutputDevice.macAddress_;
+    nearlinkKaraokeTransition_.logicalVolume = logicalVolume;
+
+    if (enable) {
+        nearlinkKaraokeTransition_.currentAbsVolume = nearlinkKaraokeTransition_.active &&
+            nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_DEVICE ?
+            nearlinkKaraokeTransition_.currentAbsVolume : GetCurrentNearlinkAbsVolume();
+        nearlinkKaraokeTransition_.targetAbsVolume = maxVolume;
+        nearlinkKaraokeTransition_.currentFwkVolume =
+            nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_DEVICE ?
+            nearlinkKaraokeTransition_.currentFwkVolume : maxVolume;
+        nearlinkKaraokeTransition_.targetFwkVolume = logicalVolume;
+        nearlinkKaraokeMode_ = NearlinkKaraokeVolumeMode::TRANSITION_TO_FWK;
+        SetSharedSleAbsVolumeScene(false);
+        audioPolicyManager_.SetSleVoiceStatusFlag(true);
+        VolumeUpdateOption option { false, GetStreamMuteInterface(STREAM_MUSIC) };
+        return ApplyNearlinkFrameworkVolume(nearlinkKaraokeTransition_.currentFwkVolume, option);
+    }
+
+    nearlinkKaraokeTransition_.currentAbsVolume = nearlinkKaraokeTransition_.active &&
+        nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_FWK ?
+        nearlinkKaraokeTransition_.currentAbsVolume : GetCurrentNearlinkAbsVolume();
+    nearlinkKaraokeTransition_.targetAbsVolume = logicalVolume;
+    nearlinkKaraokeTransition_.currentFwkVolume =
+        nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_FWK ?
+        nearlinkKaraokeTransition_.currentFwkVolume :
+        ((nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::FWK) ? logicalVolume : maxVolume);
+    nearlinkKaraokeTransition_.targetFwkVolume = maxVolume;
+    nearlinkKaraokeMode_ = NearlinkKaraokeVolumeMode::TRANSITION_TO_DEVICE;
+    SetSharedSleAbsVolumeScene(false);
+    audioPolicyManager_.SetSleVoiceStatusFlag(true);
+    return SUCCESS;
+}
+
+void AudioVolumeManager::FinishNearlinkKaraokeTransition()
+{
+    if (nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_FWK) {
+        nearlinkKaraokeMode_ = NearlinkKaraokeVolumeMode::FWK;
+        nearlinkKaraokeTransition_.active = false;
+        return;
+    }
+
+    SetSharedSleAbsVolumeScene(true);
+    audioPolicyManager_.SetSleVoiceStatusFlag(false);
+    nearlinkKaraokeMode_ = NearlinkKaraokeVolumeMode::DEVICE_ABS;
+    nearlinkKaraokeTransition_.active = false;
+    VolumeUpdateOption option { false, GetStreamMuteInterface(STREAM_MUSIC) };
+    (void)ApplyNearlinkFrameworkVolume(nearlinkKaraokeTransition_.logicalVolume, option);
+}
+
+int32_t AudioVolumeManager::StepNearlinkKaraokeTransition()
+{
+    std::lock_guard<std::mutex> lock(nearlinkKaraokeMutex_);
+    CHECK_AND_RETURN_RET(nearlinkKaraokeTransition_.active, SUCCESS);
+    AudioDeviceDescriptor curOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
+    CHECK_AND_RETURN_RET(curOutputDevice.deviceType_ == DEVICE_TYPE_NEARLINK, SUCCESS);
+    CHECK_AND_RETURN_RET(curOutputDevice.macAddress_ == nearlinkKaraokeTransition_.macAddress, SUCCESS);
+
+    int32_t absDiff = nearlinkKaraokeTransition_.targetAbsVolume - nearlinkKaraokeTransition_.currentAbsVolume;
+    if (absDiff == 0) {
+        if (nearlinkKaraokeTransition_.currentFwkVolume != nearlinkKaraokeTransition_.targetFwkVolume) {
+            VolumeUpdateOption option { false, GetStreamMuteInterface(STREAM_MUSIC) };
+            int32_t ret = ApplyNearlinkFrameworkVolume(nearlinkKaraokeTransition_.targetFwkVolume, option);
+            CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "set nearlink karaoke final framework volume failed");
+            nearlinkKaraokeTransition_.currentFwkVolume = nearlinkKaraokeTransition_.targetFwkVolume;
+        }
+        FinishNearlinkKaraokeTransition();
+        return SUCCESS;
+    }
+
+    const int32_t remainingSteps = std::abs(absDiff);
+    const int32_t nextAbsVolume = nearlinkKaraokeTransition_.currentAbsVolume + ((absDiff > 0) ? 1 : -1);
+    const int32_t nextFwkVolume = GetStepTowardsTarget(nearlinkKaraokeTransition_.currentFwkVolume,
+        nearlinkKaraokeTransition_.targetFwkVolume, remainingSteps);
+    VolumeUpdateOption option { false, GetStreamMuteInterface(STREAM_MUSIC) };
+
+    int32_t ret = SleAudioDeviceManager::GetInstance().SetDeviceAbsVolume(nearlinkKaraokeTransition_.macAddress,
+        STREAM_MUSIC, nextAbsVolume);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "set nearlink karaoke abs volume failed");
+    ret = ApplyNearlinkFrameworkVolume(nextFwkVolume, option);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "set nearlink karaoke framework volume failed");
+
+    nearlinkKaraokeTransition_.currentAbsVolume = nextAbsVolume;
+    nearlinkKaraokeTransition_.currentFwkVolume = nextFwkVolume;
+    if (nearlinkKaraokeTransition_.currentAbsVolume == nearlinkKaraokeTransition_.targetAbsVolume) {
+        FinishNearlinkKaraokeTransition();
+    }
+    return SUCCESS;
+}
+
+int32_t AudioVolumeManager::SetNearlinkKaraokeState(bool enable)
+{
+    return StartNearlinkKaraokeTransition(enable);
+}
+
+int32_t AudioVolumeManager::AdvanceNearlinkKaraokeTransition()
+{
+    return StepNearlinkKaraokeTransition();
+}
+
+int32_t AudioVolumeManager::HandleNearlinkKaraokeVolumeSet(int32_t volumeLevel, int32_t zoneId,
+    const VolumeUpdateOption &info)
+{
+    std::lock_guard<std::mutex> lock(nearlinkKaraokeMutex_);
+    if (nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::DEVICE_ABS) {
+        return ERROR;
+    }
+    nearlinkKaraokeTransition_.logicalVolume = volumeLevel;
+    if (nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::FWK) {
+        VolumeUpdateOption option { info.isUpdateUi, info.mute, zoneId, info.volumeDegree };
+        return ApplyNearlinkFrameworkVolume(volumeLevel, option);
+    }
+    if (nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_FWK) {
+        nearlinkKaraokeTransition_.targetFwkVolume = volumeLevel;
+    } else if (nearlinkKaraokeMode_ == NearlinkKaraokeVolumeMode::TRANSITION_TO_DEVICE) {
+        nearlinkKaraokeTransition_.targetAbsVolume = volumeLevel;
+    }
+    return SUCCESS;
 }
 
 int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, const VolumeScale &volume,
@@ -2134,6 +2328,12 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelWithOption(AudioStreamType strea
         CheckLoudVolumeMode(mute, volumeLevel, streamType);
     }
 #endif
+    if (streamType == STREAM_MUSIC && audioActiveDevice_.GetCurrentOutputDeviceType() == DEVICE_TYPE_NEARLINK) {
+        int32_t karaokeRet = HandleNearlinkKaraokeVolumeSet(volumeLevel, zoneId, info);
+        if (karaokeRet == SUCCESS) {
+            return SUCCESS;
+        }
+    }
     VolumeUpdateOption option{info.isUpdateUi, mute, zoneId, info.volumeDegree};
     if (streamType == STREAM_ALL) {
         for (auto audioStreamType : GET_STREAM_ALL_VOLUME_TYPES) {
