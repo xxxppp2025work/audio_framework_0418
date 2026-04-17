@@ -719,7 +719,7 @@ private:
         const AudioStreamDeviceChangeReasonExt reason);
     void OnRemoteDeviceStatusUpdatedWhenNoRunningStream(std::shared_ptr<AudioDeviceDescriptor> newDesc);
     void OnRemoteDeviceStatusUpdated();
-    void StopUnusedRemoteOutputPipe();
+    void StopNoRunningPipe();
     bool IsNormalRemoteActive(std::shared_ptr<AudioPipeInfo> &normalPipe);
 
     bool IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc);

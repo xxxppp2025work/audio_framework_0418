@@ -1203,7 +1203,7 @@ void AudioPipeSelector::UpdateRouteFlagForHiplay(std::vector<std::shared_ptr<Aud
     std::vector<std::shared_ptr<AudioStreamDescriptor>> remoteStreams;
     for (auto desc : streamDescs) {
         CHECK_AND_CONTINUE_LOG(desc != nullptr && !desc->newDeviceDescs_.empty(), "invalid streamDesc");
-        if (desc->newDeviceDescs_.front()->IsHiplayAppLevel() && desc->IsRunning()) {
+        if (desc->newDeviceDescs_.front()->GetHiplayMode() == HiplayPlaybackMode::APP_LEVEL && desc->IsRunning()) {
             remoteStreams.push_back(desc);
         }
     }

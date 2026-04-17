@@ -753,9 +753,9 @@ bool AudioDeviceDescriptor::IsRemoteDevice() const
     return networkId_ != LOCAL_NETWORK_ID || deviceType_ == DEVICE_TYPE_REMOTE_CAST;
 }
 
-bool AudioDeviceDescriptor::IsHiplayAppLevel() const
+HiplayPlaybackMode AudioDeviceDescriptor::GetHiplayMode() const
 {
-    return hiplayMode_ == HiplayPlaybackMode::APP_LEVEL;
+    return hiplayMode_;
 }
 
 void AudioDeviceDescriptor::Dump(std::string &dumpString)
