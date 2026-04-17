@@ -735,6 +735,18 @@ int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t sessionId)
     return coreService_->CaptureConcurrentCheck(sessionId);
 }
 
+void AudioCoreService::EventEntry::NotifySessionStandbyOn(uint32_t sessionId)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    coreService_->NotifyStandbyOn(sessionId);
+}
+
+void AudioCoreService::EventEntry::NotifySessionStandbyOff(uint32_t sessionId)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    coreService_->NotifyStandbyOff(sessionId);
+}
+
 int32_t AudioCoreService::EventEntry::SetCapturerMuteHint(uint32_t sessionId, bool mute)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);

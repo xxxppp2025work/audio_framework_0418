@@ -58,6 +58,8 @@ public:
     int32_t CaptureConcurrentCheck(uint32_t sessionID);
     int32_t SetCapturerMuteHint(uint32_t sessionId, bool mute);
     int32_t RecordBootStateTime(int32_t state, int32_t uid, int64_t curTime);
+    void NotifySessionStandbyOn(uint32_t sessionId);
+    void NotifySessionStandbyOff(uint32_t sessionId);
 private:
     CoreServiceHandler();
     sptr<ICoreServiceProviderIpc> iCoreServiceProvider_ = nullptr;

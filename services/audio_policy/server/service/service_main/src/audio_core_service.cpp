@@ -1297,6 +1297,20 @@ int32_t AudioCoreService::StandbyClient(uint32_t sessionId)
     return SUCCESS;
 }
 
+void AudioCoreService::NotifyStandbyOn(uint32_t sessionId)
+{
+    pipeManager_->StandbyClient(sessionId);
+    auto streamDesc = pipeManager_->GetStreamDescById(sessionId);
+    if (streamDesc) {
+        ForceRemoveSleStreamType(streamDesc);
+    }
+}
+
+void AudioCoreService::NotifyStandbyOff(uint32_t sessionId)
+{
+    pipeManager_->ClearStandbyFlag(sessionId);
+}
+
 int32_t AudioCoreService::StopClient(uint32_t sessionId)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
