@@ -826,7 +826,7 @@ bool AudioCoreService::IsForcedNormal(std::shared_ptr<AudioStreamDescriptor> &st
         return false;
     }
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    if (!deviceDesc->GetDeviceSupportMmap()) {
+    if (deviceDesc->GetDeviceSupportMmap()) {
         streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
         AUDIO_INFO_LOG("device not support mmap");
         return true;
@@ -920,6 +920,11 @@ AudioFlag AudioCoreService::GetFlagForMmapStream(std::shared_ptr<AudioStreamDesc
         AUDIO_OUTPUT_FLAG_NORMAL, "Ultra fast stream exists, set %{public}u to normal", streamDesc->GetSessionId());
     if (streamDesc->GetMainNewDeviceType() == DEVICE_TYPE_BLUETOOTH_A2DP ||
         IsFastAllowed(streamDesc->bundleName_)) {
+        return AUDIO_OUTPUT_FLAG_FAST;
+    }
+    if (streamDesc->GetMainNewDeviceType() == DEVICE_TYPE_USB_ARM_HEADSET &&
+        streamDesc->newDeviceDescs_.front()->GetDeviceSupportMmap() == ARMUSB_ONLY_SUPPORT_MMAP) {
+        streamDesc->SetUltraFastRequested(false);
         return AUDIO_OUTPUT_FLAG_FAST;
     }
     return AUDIO_OUTPUT_FLAG_NORMAL;
