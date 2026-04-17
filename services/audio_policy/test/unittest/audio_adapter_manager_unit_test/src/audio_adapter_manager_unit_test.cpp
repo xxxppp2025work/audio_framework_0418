@@ -1148,12 +1148,12 @@ HWTEST_F(AudioAdapterManagerUnitTest, GetHdiSinkIdInfo_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: GetSinkIdInfoAndIdType_001
+ * @tc.name: GetSinkIdInfoAndIdType_004
  * @tc.desc: Test GetSinkIdInfoAndIdType with primary_extra adapter
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
-HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_001, TestSize.Level1)
+HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_004, TestSize.Level1)
 {
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
