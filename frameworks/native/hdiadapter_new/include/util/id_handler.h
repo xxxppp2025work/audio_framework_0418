@@ -37,6 +37,7 @@ public:
     static IdHandler &GetInstance(void);
 
     uint32_t GetId(HdiIdBase base, HdiIdType type, const std::string &info = HDI_ID_INFO_DEFAULT);
+    uint32_t GetRenderIdForStandardClass(const std::string &deviceClass);
     uint32_t GetRenderIdByDeviceClass(const std::string &deviceClass,
         const std::string &info = HDI_ID_INFO_DEFAULT, uint32_t routeFlag = 0);
     uint32_t GetCaptureIdByDeviceClass(const std::string &deviceClass, const SourceType sourceType,

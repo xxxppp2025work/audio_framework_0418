@@ -94,11 +94,13 @@ static string Trim(const string &str)
     return str.substr(pos, end - pos);
 }
 
-static bool IsAllDigits(std::string_view sv) noexcept {
+static bool IsAllDigits(std::string_view sv) noexcept
+{
     return !sv.empty() && std::all_of(sv.begin(), sv.end(), ::isdigit);
 }
 
-static std::optional<int> ExtractNumberSuffix(std::string_view nodeName, std::string_view baseName) {
+static std::optional<int> ExtractNumberSuffix(std::string_view nodeName, std::string_view baseName)
+{
     if (!nodeName.starts_with(baseName)) {
         return std::nullopt;
     }
@@ -114,7 +116,8 @@ static std::optional<int> ExtractNumberSuffix(std::string_view nodeName, std::st
     return value;
 }
 
-void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card) {
+void FindUsbDeviceNumber(const std::string &baseName, SoundCard &card)
+{
     auto dirDeleter = [](DIR *dir) {
         if (dir != nullptr) {
             closedir(dir);

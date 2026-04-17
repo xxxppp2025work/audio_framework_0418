@@ -305,7 +305,7 @@ int32_t AudioSocketThread::AudioHeadsetDetectDevice(const struct AudioPnpUevent 
             AUDIO_INFO_LOG("set headset event to insert.");
             audioEvent.eventType = PNP_EVENT_DEVICE_ADD;
             audioEvent.deviceType = PNP_DEVICE_HEADSET;
-        } else if (strncmp(audioPnpUevent->anahsName, UEVENT_REMOVE, strlen(UEVENT_REMOVE)) == 0) {
+        } else if (strncmp(audioPnpUevent->state, UEVENT_STATE_ANALOG_HS0, strlen(UEVENT_STATE_ANALOG_HS0)) == 0) {
             AUDIO_INFO_LOG("set headset event to remove.");
             audioEvent.eventType = PNP_EVENT_DEVICE_REMOVE;
             audioEvent.deviceType = PNP_DEVICE_HEADSET;

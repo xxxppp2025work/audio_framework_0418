@@ -50,20 +50,9 @@ uint32_t IdHandler::GetId(HdiIdBase base, HdiIdType type, const std::string &inf
     return id;
 }
 
-uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, const std::string &info,
-    uint32_t routeFlag)
+uint32_t IdHandler::GetRenderIdForStandardClass(const std::string &deviceClass)
 {
-    CHECK_AND_RETURN_RET_LOG(!deviceClass.empty(), HDI_INVALID_ID, "invalid device class");
-
-    if (deviceClass == "primary") {
-        if (routeFlag == AUDIO_OUTPUT_FLAG_INTERPHONE) {
-            return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_INTERPHONE);
-        }
-#ifdef MULTI_BUS_ENABLE
-        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, info);
-#endif
-        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT);
-    } else if (deviceClass == "usb") {
+    if (deviceClass == "usb") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB);
     } else if (deviceClass == "hdmi") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_HDMI);
@@ -78,12 +67,6 @@ uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, con
 #ifdef FEATURE_FILE_IO
     } else if (deviceClass == "file_io") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FILE, HDI_ID_INFO_DEFAULT);
-#endif
-#ifdef FEATURE_DISTRIBUTE_AUDIO
-    } else if (deviceClass == "remote") {
-        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_REMOTE, info);
-    } else if (deviceClass == "remote_offload") {
-        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_REMOTE_OFFLOAD, info);
 #endif
     } else if (deviceClass == "offload") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_OFFLOAD, HDI_ID_INFO_DEFAULT);
@@ -102,6 +85,37 @@ uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, con
     } else if (deviceClass == "Virtual_Injector") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_VIRTUAL_INJECTOR, HDI_ID_INFO_DEFAULT);
     }
+    return HDI_INVALID_ID;
+}
+
+uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, const std::string &info,
+    uint32_t routeFlag)
+{
+    CHECK_AND_RETURN_RET_LOG(!deviceClass.empty(), HDI_INVALID_ID, "invalid device class");
+
+    if (deviceClass == "primary") {
+        if (routeFlag == AUDIO_OUTPUT_FLAG_INTERPHONE) {
+            return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_INTERPHONE);
+        }
+#ifdef MULTI_BUS_ENABLE
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, info);
+#endif
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT);
+    }
+
+#ifdef FEATURE_DISTRIBUTE_AUDIO
+    if (deviceClass == "remote") {
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_REMOTE, info);
+    } else if (deviceClass == "remote_offload") {
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_REMOTE_OFFLOAD, info);
+    }
+#endif
+
+    uint32_t id = GetRenderIdForStandardClass(deviceClass);
+    if (id != HDI_INVALID_ID) {
+        return id;
+    }
+
     AUDIO_ERR_LOG("invalid param, deviceClass: %{public}s, info: %{public}s", deviceClass.c_str(), info.c_str());
     return HDI_INVALID_ID;
 }
