@@ -31,7 +31,7 @@ std::string RemoteDeviceCapability::GetJsonString() const
     cJSON_AddBoolToObject(interface, "isSupportHiLinkControl", isSupportHiLinkControl_);
     cJSON_AddStringToObject(interface, "device_name", deviceName_.c_str());
     cJSON_AddNumberToObject(interface, "protocol", protocol_);
-    cJSON_AddNumberToObject(interface, "hiplay_mode", hiplayMode_);
+    cJSON_AddNumberToObject(interface, "hd_play_mode", hdPlaybackMode_);
     char *pChar = cJSON_PrintUnformatted(interface);
     CHECK_AND_RETURN_RET_LOG(pChar != nullptr, "", "pChar is null");
     cJSON_Delete(interface);
@@ -79,9 +79,9 @@ void RemoteDeviceCapability::FromJsonString(const std::string &jsonString)
         protocol_ = static_cast<int32_t>(protocolObj->valueint);
     }
 
-    cJSON *hiplayModeObj = cJSON_GetObjectItem(root, "hiplay_mode");
-    if (hiplayModeObj && cJSON_IsNumber(hiplayModeObj)) {
-        hiplayMode_ = static_cast<int32_t>(hiplayModeObj->valueint);
+    cJSON *hdPlaybackModeObj = cJSON_GetObjectItem(root, "hd_play_mode");
+    if (hdPlaybackModeObj && cJSON_IsNumber(hdPlaybackModeObj)) {
+        hdPlaybackMode_ = static_cast<int32_t>(hdPlaybackModeObj->valueint);
     }
 
     cJSON_Delete(root);
