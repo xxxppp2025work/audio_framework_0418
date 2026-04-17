@@ -139,7 +139,7 @@ public:
 
     bool IsRemoteDevice() const;
 
-    bool IsHiplayAppLevel() const;
+    HiplayPlaybackMode GetHiplayMode() const;
 
     DeviceType MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedDevice = true) const;
 

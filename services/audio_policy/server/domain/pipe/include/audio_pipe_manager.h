@@ -79,7 +79,7 @@ public:
     virtual const std::vector<std::shared_ptr<AudioPipeInfo>> GetPipeList();
     std::vector<std::shared_ptr<AudioPipeInfo>> GetUnusedPipe();
     std::vector<std::shared_ptr<AudioPipeInfo>> GetUnusedRecordPipe();
-    std::vector<std::shared_ptr<AudioPipeInfo>> GetRemoteOutputPipes();
+    std::vector<std::shared_ptr<AudioPipeInfo>> GetNoRunningPipe();
     std::shared_ptr<AudioPipeInfo> GetPipeinfoByNameAndFlag(const std::string adapterName, const uint32_t routeFlag);
     std::string GetAdapterNameBySessionId(uint32_t sessionId);
     std::string GetModuleNameBySessionId(uint32_t sessionId);
@@ -157,6 +157,9 @@ public:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
     StreamUsage GetLastestRunningCallStreamUsage();
     bool IsOnlyAppLevelHiplaySupported(std::shared_ptr<AudioPipeInfo> pipeInfo);
+    bool CheckNoRunningCondition(std::shared_ptr<AudioPipeInfo> pipeInfo);
+    bool CheckRemoteNoRunningCondition(std::shared_ptr<AudioPipeInfo> pipeInfo);
+    std::string GetModuleName(std::string networkId, DeviceRole role);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);

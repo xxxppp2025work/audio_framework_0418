@@ -298,7 +298,7 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
     audioIOHandleMap_.NotifyUnmutePort();
     pipeManager_->UpdateRendererPipeInfos(pipeInfos);
     RemoveUnusedPipe();
-    StopUnusedRemoteOutputPipe();
+    StopNoRunningPipe();
     NotifyRouteUpdate(streamDescs);
     return SUCCESS;
 }
@@ -761,7 +761,7 @@ int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStrea
         }
     }
     RemoveUnusedPipe();
-    StopUnusedRemoteOutputPipe();
+    StopNoRunningPipe();
     return SUCCESS;
 }
 
@@ -3194,43 +3194,15 @@ void AudioCoreService::OnRemoteDeviceStatusUpdated()
     NotifyRemoteDeviceStatusUpdate(oldDesc);
 }
 
-void AudioCoreService::StopUnusedRemoteOutputPipe()
+void AudioCoreService::StopNoRunningPipe()
 {
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = pipeManager_->GetRemoteOutputPipes();
-    auto normalPipe = std::make_shared<AudioPipeInfo>();
-    CHECK_AND_RETURN(!IsNormalRemoteActive(normalPipe));
-    CHECK_AND_RETURN(pipeInfos.size() > 1);
-    bool isNeedStop = false;
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = pipeManager_->GetNoRunningPipe();
     for (auto pipeInfo : pipeInfos) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
-        if ((pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER) && pipeInfo->HasStream()) {
-            isNeedStop = pipeManager_->IsOnlyAppLevelHiplaySupported(pipeInfo);
-        }
+        std::string moduleName = pipeManager_->GetModuleName(pipeInfo->moduleInfo_.networkId, OUTPUT_DEVICE);
+        audioPolicyManager_.StopAudioPort(moduleName);
+        pipeInfo->isRunning_.store(false);
     }
-    CHECK_AND_RETURN(isNeedStop && !isNormalRemoteStopped_);
-    CHECK_AND_RETURN_LOG(normalPipe != nullptr, "normalPipe is nullptr");
-    AUDIO_INFO_LOG("stop unused normal remote pipe");
-    std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(normalPipe->moduleInfo_.networkId,
-        OUTPUT_DEVICE);
-    audioPolicyManager_.StopAudioPort(moduleName);
-    isNormalRemoteStopped_.store(true);
-    AUDIO_INFO_LOG("isNormalRemoteStopped_: %{public}d", isNormalRemoteStopped_);
-}
-
-bool AudioCoreService::IsNormalRemoteActive(std::shared_ptr<AudioPipeInfo> &normalPipe)
-{
-    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = pipeManager_->GetRemoteOutputPipes();
-    for (auto pipeInfo : pipeInfos) {
-        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
-        CHECK_AND_CONTINUE(pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_NORMAL);
-        normalPipe = pipeInfo;
-        if (pipeInfo->HasStream()) {
-            isNormalRemoteStopped_.store(false);
-            AUDIO_INFO_LOG("active normal remote pipe, isNormalRemoteStopped_: %{public}d", isNormalRemoteStopped_);
-            return true;
-        }
-    }
-    return false;
 }
 
 void AudioCoreService::GetFlagForUltraFastStream(

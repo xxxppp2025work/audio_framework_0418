@@ -365,17 +365,46 @@ bool AudioPipeManager::IsNormalRecordPipe(std::shared_ptr<AudioPipeInfo> pipeInf
     return false;
 }
 
-std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetRemoteOutputPipes()
+std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetNoRunningPipe()
 {
-    std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     std::vector<std::shared_ptr<AudioPipeInfo>> newList;
     for (auto pipe : curPipeList_) {
-        CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
-        if (pipe->adapterName_ == ADAPTER_TYPE_REMOTE && pipe->pipeRole_ == PIPE_ROLE_OUTPUT) {
-            newList.push_back(pipe);
-        }
+        CHECK_AND_CONTINUE(CheckNoRunningCondition(pipe));
+        newList.push_back(pipe);
     }
     return newList;
+}
+
+bool AudioPipeManager::CheckNoRunningCondition(std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(pipe != nullptr, false, "pipe is nullptr");
+    if (pipeInfo->adapterName_ == ADAPTER_TYPE_REMOTE && (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_NORMAL)) {
+        return CheckRemoteNoRunningCondition(pipeInfo);
+    }
+    return false;
+}
+
+bool AudioPipeManager::CheckRemoteNoRunningCondition(std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(pipe != nullptr, false, "pipe is nullptr");
+    auto remoteOffloadPipe = std::shared_ptr<AudioPipeInfo>();
+    for (auto pipe : curPipeList_) {
+        if (pipe->adapterName_ == ADAPTER_TYPE_REMOTE && (pipe->routeFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER)) {
+            remoteOffloadPipe = pipe;
+            break;
+        }
+    }
+    bool result = !pipeInfo->HasStream() && pipeInfo->isRunning_.load() &&
+        IsOnlyAppLevelHiplaySupported(remoteOffloadPipe) ? true : false;
+    return result;
+}
+
+std::string AudioPipeManager::GetModuleName(std::string networkId, DeviceRole role)
+{
+    std::string moduleName = networkId != LOCAL_NETWORK_ID ?
+        AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId, role) : "";
+    return moduleName;
 }
 
 std::shared_ptr<AudioPipeInfo> AudioPipeManager::GetPipeinfoByNameAndFlag(
@@ -626,6 +655,7 @@ void AudioPipeManager::UpdateRendererPipeInfos(std::vector<std::shared_ptr<Audio
     for (auto &pipe : pipeInfos) {
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
         pipe->pipeAction_ = PIPE_ACTION_DEFAULT;
+        pipe->isRunning_ = pipe->HasStream() ? true : pipe->isRunning_;
         tempList.push_back(pipe);
     }
     curPipeList_.clear();
@@ -1300,11 +1330,12 @@ StreamUsage AudioPipeManager::GetLastestRunningCallStreamUsage()
 
 bool AudioPipeManager::IsOnlyAppLevelHiplaySupported(std::shared_ptr<AudioPipeInfo> pipeInfo)
 {
+    CHECK_AND_RETURN_RET_LOG(pipe != nullptr, false, "pipe is nullptr");
     for (auto streamDesc : pipeInfo->streamDescriptors_) {
         CHECK_AND_CONTINUE_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "invalid streamDesc");
         auto deviceDescIt = std::find_if(streamDesc->newDeviceDescs_.begin(), streamDesc->newDeviceDescs_.end(),
             [](std::shared_ptr<AudioDeviceDescriptor> desc) {
-                return desc->IsHiplayAppLevel();
+                return desc->GetHiplayMode() == HiplayPlaybackMode::APP_LEVEL;
             });
         CHECK_AND_RETURN_RET_LOG(deviceDescIt == streamDesc->newDeviceDescs_.end(), true, "only support app level");
     }
