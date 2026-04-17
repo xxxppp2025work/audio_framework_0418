@@ -677,13 +677,15 @@ IAudioSinkAttr AudioEndpointInner::InitSinkAttr(const AudioEndpointConfig &endpo
         attr.adapterName = endpointConfig.adapterName;
         attr.pin = AUDIO_PIN_OUT_DP;
     }
+    float periodTimeInMs = DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS;
     if (endpointConfig.isUltraFast) {
         isEndpointUltraFast_ = true;
         adapterType_ = ADAPTER_TYPE_ULTRA_FAST;
-        attr.period = static_cast<int32_t>(
-            static_cast<float>(attr.sampleRate * attr.channel * GetFormatByteSize(attr.format)) *
-            ULTRA_FAST_PERIOD_TIME_IN_MS / static_cast<float>(MILLISECOND_PER_SECOND));
+        periodTimeInMs = ULTRA_FAST_PERIOD_TIME_IN_MS;
     }
+    attr.period = static_cast<int32_t>(
+            static_cast<float>(attr.sampleRate * attr.channel * GetFormatByteSize(attr.format)) *
+            periodTimeInMs / static_cast<float>(MILLISECOND_PER_SECOND));
     attr.audioStreamFlag = endpointType_ == TYPE_VOIP_MMAP ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
     attr.address = endpointConfig.deviceInfo.GetMacAddress();
     attr.isLoopback = endpointConfig.isLoopback;
