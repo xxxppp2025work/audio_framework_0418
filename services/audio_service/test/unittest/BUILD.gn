@@ -1775,3 +1775,13 @@ ohos_unittest("audio_highpass_filter_unit_test") {
 
   defines = [ "TEST_COVERAGE=1" ]
 }
+
+group("audio_service_unittest") {
+  testonly = true
+  deps = [
+    "renderer_in_server_unit_test:renderer_in_server_unit_test",
+    "renderer_in_server_unit_test:renderer_in_server_second_unit_test",
+    "renderer_in_server_unit_test:renderer_in_server_third_unit_test",
+    "notify_standby_action_unit_test:notify_standby_action_unit_test",
+  ]
+}
