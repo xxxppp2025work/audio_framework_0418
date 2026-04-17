@@ -179,11 +179,6 @@ public:
     int32_t CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     int32_t CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
 
-    void SaveVolumeUpdateStateToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, bool state, int32_t zoneId = 0);
-    bool LoadVolumeUpdateStateFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t zoneId = 0);
-
 private:
     static std::string GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
         std::string networkId = LOCAL_NETWORK_ID);
