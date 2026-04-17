@@ -156,6 +156,7 @@ int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &aud
     if (!isStandardEnum) {
         if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
             intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000) {
+            // Set to custom sample rate mode, underlying layer should use customSampleRate
             audioStreamInfo.samplingRate = OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000;
             audioStreamInfo.customSampleRate = static_cast<uint32_t>(intValue);
         } else {
@@ -492,7 +493,7 @@ AudioStreamInfo TaiheParamUtils::ToTaiheAudioStreamInfo(std::shared_ptr<OHOS::Au
     // Use effective sample rate for output to ensure custom sample rate is visible
     uint32_t effectiveRate = src->GetEffectiveSampleRate();
     AudioStreamInfo streamInfo = {
-        .samplingRate = AudioSamplingRate::key_t(static_cast<int32_t>(effectiveRate)),
+        .samplingRate = static_cast<int32_t>(effectiveRate),
         .channels = ToTaiheAudioChannel(src->channels),
         .sampleFormat = ToTaiheAudioSampleFormat(src->format),
         .encodingType = TaiheAudioEnum::ToTaiheAudioEncodingType(src->encoding),
