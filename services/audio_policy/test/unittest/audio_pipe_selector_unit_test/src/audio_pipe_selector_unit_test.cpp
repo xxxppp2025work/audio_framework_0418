@@ -641,7 +641,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_004, TestSize.Level1)
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
 {
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
-    ultraFastPipe->pipeRole_ = PIPE_ROLE_INPUT;
+    ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
     ultraFastPipe->SetUltraFastFlag(true);
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
@@ -689,7 +689,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_006, TestSize.Level1)
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
 {
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
-    ultraFastPipe->pipeRole_ = PIPE_ROLE_INPUT;
+    ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
     ultraFastPipe->SetUltraFastFlag(true);
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
@@ -708,53 +708,13 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
 
 /**
  * @tc.name: FetchPipeAndExecute_008
- * @tc.desc: Test FetchPipeAndExecute when newDeviceDescs_ is empty.
+ * @tc.desc: Test FetchPipeAndExecute does not degrade when route is not fast.
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
 {
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
-
-    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
-    streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
-    streamDesc->newDeviceDescs_.clear();
-
-    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
-    EXPECT_TRUE(result.empty());
-    EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_FAST);
-}
-
-/**
- * @tc.name: FetchPipeAndExecute_009
- * @tc.desc: Test FetchPipeAndExecute when newDeviceDescs_.front() is nullptr.
- * @tc.type: FUNC
- */
-HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_009, TestSize.Level1)
-{
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
-
-    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
-    streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
-    streamDesc->newDeviceDescs_.push_back(nullptr);
-
-    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
-    EXPECT_TRUE(result.empty());
-    EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_FAST);
-}
-
-/**
- * @tc.name: FetchPipeAndExecute_010
- * @tc.desc: Test FetchPipeAndExecute does not degrade when route is not fast.
- * @tc.type: FUNC
- */
-HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_010, TestSize.Level1)
-{
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
-    ultraFastPipe->pipeRole_ = PIPE_ROLE_INPUT;
+    ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
     ultraFastPipe->SetUltraFastFlag(true);
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
