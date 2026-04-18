@@ -63,6 +63,8 @@ ohos_unittest("audio_focus_parser_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -71,6 +73,7 @@ ohos_unittest("audio_focus_parser_unit_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
@@ -116,6 +119,8 @@ ohos_unittest("audio_concurrency_parser_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -124,6 +129,7 @@ ohos_unittest("audio_concurrency_parser_unit_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
@@ -171,6 +177,8 @@ ohos_unittest("audio_tone_parser_test") {
   }
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -179,6 +187,7 @@ ohos_unittest("audio_tone_parser_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
@@ -221,6 +230,8 @@ ohos_unittest("audio_volume_parser_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -229,6 +240,7 @@ ohos_unittest("audio_volume_parser_unit_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
@@ -272,6 +284,8 @@ ohos_unittest("audio_source_strategy_parser_unit_test") {
   }
  
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -280,6 +294,7 @@ ohos_unittest("audio_source_strategy_parser_unit_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
@@ -324,6 +339,8 @@ ohos_unittest("audio_policy_global_parser_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "bluetooth:btframework",
     "c_utils:utils",
     "data_share:datashare_common",
@@ -332,6 +349,7 @@ ohos_unittest("audio_policy_global_parser_unit_test") {
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "libxml2:libxml2",
     "media_foundation:media_monitor_client",

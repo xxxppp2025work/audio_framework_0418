@@ -58,6 +58,7 @@ ohos_fuzztest("StandaloneModeManagerFuzzTest") {
     "../../../services/audio_service/idl:audio_framework_interface",
   ]
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",

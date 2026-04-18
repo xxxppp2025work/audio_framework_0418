@@ -87,6 +87,8 @@ ohos_shared_library("hdiadapter_new") {
   ]
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "hisysevent:libhisysevent",
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",

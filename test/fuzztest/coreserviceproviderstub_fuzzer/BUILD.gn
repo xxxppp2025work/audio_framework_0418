@@ -57,6 +57,8 @@ ohos_fuzztest("CoreServiceProviderStubFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "ability_runtime:ability_connect_callback_stub",
     "ability_runtime:extension_manager",
     "bundle_framework:appexecfwk_core",

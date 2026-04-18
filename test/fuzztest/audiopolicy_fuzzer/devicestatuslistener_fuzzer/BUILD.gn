@@ -48,6 +48,7 @@ ohos_fuzztest("DeviceStatusListenerFuzzTest") {
     "../../../../services/audio_policy:audio_setting_provider",
   ]
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",

@@ -54,6 +54,7 @@ ohos_fuzztest("HpaeEngineFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:want",
     "ability_runtime:extension_manager",
     "ability_runtime:wantagent_innerkits",

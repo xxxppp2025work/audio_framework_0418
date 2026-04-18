@@ -47,6 +47,8 @@ ohos_fuzztest("AudioCollaborativeServiceFuzzTest") {
     "../../../../services/audio_policy:audio_policy_service_static"
   ]
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "c_utils:utils",
     "data_share:datashare_consumer",
     "eventhandler:libeventhandler",

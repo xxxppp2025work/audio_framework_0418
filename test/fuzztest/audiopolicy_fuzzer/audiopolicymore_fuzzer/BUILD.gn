@@ -49,6 +49,7 @@ ohos_fuzztest("AudioPolicyMoreFuzzTest") {
     "../../../../services/audio_policy:audio_policy_service_static",
   ]
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",

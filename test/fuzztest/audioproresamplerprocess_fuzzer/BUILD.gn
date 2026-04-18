@@ -39,8 +39,12 @@ ohos_fuzztest("AudioProresamplerProcessFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "access_token:libaccesstoken_sdk",
+    "c_utils:utils",
     "hilog:libhilog",
+    "ipc:ipc_single",
     "os_account:os_account_innerkits",
   ]
 }

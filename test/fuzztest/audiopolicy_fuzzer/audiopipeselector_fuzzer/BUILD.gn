@@ -44,6 +44,7 @@ ohos_fuzztest("AudioPipeSelectorFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:configuration",
     "ability_base:want",
     "ability_runtime:extension_manager",
@@ -79,7 +80,6 @@ ohos_fuzztest("AudioPipeSelectorFuzzTest") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "bluetooth:btframework",
-
   ]
   if (sonic_enable == true) {
     external_deps += [ "sonic:sonic" ]

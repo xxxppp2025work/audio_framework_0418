@@ -143,6 +143,8 @@ ohos_shared_library("audio_setting_provider") {
   deps = [ "../../frameworks/native/audioutils:audio_utils" ]
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
@@ -383,6 +385,7 @@ audio_ohos_library("audio_policy_service") {
   ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",

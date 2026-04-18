@@ -52,6 +52,8 @@ ohos_unittest("audio_enhance_unittest") {
   ]
 
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",

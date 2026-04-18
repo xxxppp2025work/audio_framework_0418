@@ -69,6 +69,7 @@ ohos_unittest("audio_zone_client_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",
@@ -164,6 +165,7 @@ ohos_unittest("audio_policy_manager_listener_stub_impl_unit_test") {
   cflags_cc += [ "-fno-access-control" ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",
@@ -262,6 +264,7 @@ ohos_unittest("sle_audio_operation_callback_stub_impl_unit_test") {
   }
 
   external_deps = [
+    "ability_base:base",
     "ability_base:session_info",
     "ability_base:want",
     "ability_base:zuri",

@@ -41,6 +41,7 @@ ohos_fuzztest("AudioSafeVolumeNotificationImplFuzzTest") {
     "../../../../services/audio_policy/server/domain/volume:audio_safe_volume_notification_impl",
   ]
   external_deps = [
+    "ability_base:base",
     "c_utils:utils",
     "ability_base:configuration",
     "ability_base:want",

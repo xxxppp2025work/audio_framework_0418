@@ -53,6 +53,7 @@ ohos_fuzztest("AudioCapturerSessionFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:want",
     "access_token:libaccesstoken_sdk",
     "bounds_checking_function:libsec_shared",

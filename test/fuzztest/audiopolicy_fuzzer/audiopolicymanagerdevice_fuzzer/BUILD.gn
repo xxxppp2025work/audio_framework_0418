@@ -51,6 +51,7 @@ ohos_fuzztest("AudioPolicyManagerDeviceFuzzTest") {
   ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:configuration",
     "ability_base:want",
     "ability_runtime:extension_manager",
@@ -85,7 +86,7 @@ ohos_fuzztest("AudioPolicyManagerDeviceFuzzTest") {
     "relational_store:native_appdatafwk",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
-    "bluetooth:btframework"
+    "bluetooth:btframework",
   ]
   if (sonic_enable == true) {
     external_deps += [ "pulseaudio:sonic" ]

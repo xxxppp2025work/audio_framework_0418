@@ -812,6 +812,7 @@ ohos_unittest("capturer_in_client_unit_test") {
   cflags = [ "-fno-access-control" ]
 
   external_deps = [
+    "ability_base:base",
     "ability_base:want",
     "access_token:libaccesstoken_sdk",
     "access_token:libnativetoken_shared",

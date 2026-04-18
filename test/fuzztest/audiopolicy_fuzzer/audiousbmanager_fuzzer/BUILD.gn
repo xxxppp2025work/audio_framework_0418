@@ -47,6 +47,8 @@ ohos_fuzztest("AudioUsbManagerFuzzTest") {
     "../../../../services/audio_policy:audio_policy_service_static",
   ]
   external_deps = [
+    "ability_base:base",
+    "ability_base:want",
     "ability_runtime:wantagent_innerkits",
     "background_task_mgr:bgtaskmgr_innerkits",
     "bluetooth:btframework",
@@ -62,6 +64,7 @@ ohos_fuzztest("AudioUsbManagerFuzzTest") {
     "hdf_core:libpub_utils",
     "hilog:libhilog",
     "init:libbegetutil",
+    "ipc:ipc_single",
     "kv_store:distributeddata_inner",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
