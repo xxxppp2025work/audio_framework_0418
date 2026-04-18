@@ -647,6 +647,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
 
     auto existedStream = std::make_shared<AudioStreamDescriptor>();
     existedStream->sessionId_ = TEST_SESSION_ID_BASE + 5;
+    existedStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    existedStream->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    existedStream->streamStatus_ = STREAM_STATUS_STARTED;
     existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     ultraFastPipe->streamDescriptors_.push_back(existedStream);
@@ -656,7 +659,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 5;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
     streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
@@ -682,6 +687,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_006, TestSize.Level1)
 
     auto existedStream = std::make_shared<AudioStreamDescriptor>();
     existedStream->sessionId_ = TEST_SESSION_ID_BASE + 6;
+    existedStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    existedStream->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    existedStream->streamStatus_ = STREAM_STATUS_STARTED;
     existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     normalPipe->streamDescriptors_.push_back(existedStream);
@@ -691,7 +699,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_006, TestSize.Level1)
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 6;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
     streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
@@ -717,6 +727,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
 
     auto existedStream = std::make_shared<AudioStreamDescriptor>();
     existedStream->sessionId_ = TEST_SESSION_ID_BASE + 7;
+    existedStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    existedStream->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    existedStream->streamStatus_ = STREAM_STATUS_STARTED;
     existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     ultraFastPipe->streamDescriptors_.push_back(existedStream);
@@ -726,7 +739,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 7;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
@@ -751,6 +766,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
 
     auto existedStream = std::make_shared<AudioStreamDescriptor>();
     existedStream->sessionId_ = TEST_SESSION_ID_BASE + 8;
+    existedStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    existedStream->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    existedStream->streamStatus_ = STREAM_STATUS_STARTED;
     existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     ultraFastPipe->streamDescriptors_.push_back(existedStream);
@@ -760,6 +778,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 8;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_LOWPOWER);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
@@ -786,6 +805,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_009, TestSize.Level1)
 
     auto existedStream = std::make_shared<AudioStreamDescriptor>();
     existedStream->sessionId_ = TEST_SESSION_ID_BASE + 9;
+    existedStream->audioMode_ = AUDIO_MODE_PLAYBACK;
+    existedStream->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    existedStream->streamStatus_ = STREAM_STATUS_STARTED;
     existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_USB_HEADSET;
     ultraFastPipe->streamDescriptors_.push_back(existedStream);
@@ -795,7 +817,9 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_009, TestSize.Level1)
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 9;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
     streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
