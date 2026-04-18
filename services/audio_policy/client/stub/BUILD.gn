@@ -114,6 +114,7 @@ ohos_unittest("audio_zone_client_unit_test") {
     "access_token:libaccesstoken_sdk",
     "access_token:libnativetoken_shared",
     "access_token:libtokensetproc_shared",
+    "ffrt:libffrt",
   ]
 
   sources = [
@@ -303,6 +304,7 @@ ohos_unittest("sle_audio_operation_callback_stub_impl_unit_test") {
     "accessibility:accessibility_common",
     "accessibility:accessibilityconfig",
     "ability_runtime:wantagent_innerkits",
+    "ffrt:libffrt",
   ]
 
   sources = [

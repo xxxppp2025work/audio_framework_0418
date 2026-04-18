@@ -63,6 +63,7 @@ ohos_unittest("audio_device_status_extended_test") {
     "power_manager:power_setting",
     "power_manager:powermgr_client",
     "eventhandler:libeventhandler",
+    "ffrt:libffrt",
   ]
 
   sources = [ "./unittest/audio_device_status_unit_test/src/audio_device_status_extended_test.cpp" ]

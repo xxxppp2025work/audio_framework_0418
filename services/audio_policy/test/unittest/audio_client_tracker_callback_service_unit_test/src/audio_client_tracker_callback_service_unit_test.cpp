@@ -21,7 +21,6 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
-const float VOLUME_TEST = 0.1f;
 const int32_t NUM = 10;
 
 void AudioClientTrackerCallbackServiceUnitTest::SetUpTestCase(void) {}

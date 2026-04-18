@@ -32,7 +32,7 @@ class AudioRouterSelectStrategyExcludeDeviceUnitTest : public AudioRouterContext
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_001,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -51,7 +51,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_002,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -71,7 +71,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_003,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -90,7 +90,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_004,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -112,7 +112,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_005,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -133,7 +133,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_006,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -151,7 +151,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_007,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto speaker = AddDeviceDescriptor(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -175,7 +175,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_008,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -195,7 +195,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_009,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -222,7 +222,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_010,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -246,7 +246,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_011,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -270,7 +270,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_012,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -296,7 +296,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_013,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = AddDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, INPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -319,7 +319,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_014,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -342,7 +342,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_015,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -367,7 +367,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_016,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -392,7 +392,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_017,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -417,7 +417,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_018,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");
@@ -439,7 +439,7 @@ HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrate
 HWTEST_F(AudioRouterSelectStrategyExcludeDeviceUnitTest, AudioRouterSelectStrategyExcludeDeviceUnitTest_019,
     TestSize.Level1)
 {
-    auto &deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    AudioDeviceManager::GetAudioDeviceManager();
 
     auto sco = CreateDeviceDescriptor(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE,
         "00:00:00:00:00:01");

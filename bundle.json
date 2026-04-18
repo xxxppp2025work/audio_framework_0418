@@ -110,7 +110,11 @@
             "ringtone_library",
             "frame_aware_sched",
             "window_manager",
-            "call_manager"
+            "call_manager",
+            "ets_frontend",
+            "ace_ets2bundle",
+            "relational_store",
+            "av_session"
           ],
           "third_party": []
         },
