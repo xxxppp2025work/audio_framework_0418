@@ -99,6 +99,7 @@ ohos_unittest("audio_policy_manager_device_unit_test") {
     "accessibility:accessibility_common",
     "accessibility:accessibilityconfig",
     "ability_runtime:wantagent_innerkits",
+    "ffrt:libffrt",
   ]
 
   sources = [
