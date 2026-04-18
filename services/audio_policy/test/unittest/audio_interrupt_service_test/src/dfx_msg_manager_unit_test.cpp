@@ -436,7 +436,6 @@ HWTEST(DfxMsgManagerUnitTest, IsMsgReady_001, TestSize.Level1)
     DfxMessage msg;
     RenderDfxInfo renderInfo;
     InterruptDfxInfo interruptInfo;
-    CapturerDfxInfo captureInfo;
 
     msg.appUid = 1;
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
@@ -687,7 +686,7 @@ HWTEST(DfxMsgManagerUnitTest, CapturerDfxInfo_ProcessInner_001, TestSize.Level1)
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         curDfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 1);
 }
@@ -709,7 +708,7 @@ HWTEST(DfxMsgManagerUnitTest, CapturerDfxInfo_ProcessInner_002, TestSize.Level1)
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         dfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 100);
 }
@@ -731,7 +730,7 @@ HWTEST(DfxMsgManagerUnitTest, RenderDfxInfo_ProcessInner_001, TestSize.Level1)
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         curDfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 1);
 }
@@ -753,7 +752,7 @@ HWTEST(DfxMsgManagerUnitTest, RenderDfxInfo_ProcessInner_002, TestSize.Level1)
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         dfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 100);
 }
@@ -775,7 +774,7 @@ HWTEST(DfxMsgManagerUnitTest, InterruptDfxInfo_ProcessInner_001, TestSize.Level1
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         curDfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 1);
 }
@@ -797,7 +796,7 @@ HWTEST(DfxMsgManagerUnitTest, InterruptDfxInfo_ProcessInner_002, TestSize.Level1
     for (int i = 0; i < MAX_DFX_MSG_MEMBER_SIZE; i++) {
         dfxInfo.push_back(renderInfo);
     }
-    bool ret = dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
+    dfxMsgManager.ProcessInner(index, dfxInfo, curDfxInfo);
     EXPECT_EQ(curDfxInfo.size(), 100);
     EXPECT_EQ(dfxInfo.size(), 100);
 }

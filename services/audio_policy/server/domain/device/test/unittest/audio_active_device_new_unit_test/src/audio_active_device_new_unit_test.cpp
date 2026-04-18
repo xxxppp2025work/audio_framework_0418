@@ -77,7 +77,7 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, GetMaxAmplitude_002, TestSize.Level4)
 {
     auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
     AudioInterrupt audioInterrupt;
-    float result = audioActiveDevice->GetMaxAmplitude(0, audioInterrupt);
+    audioActiveDevice->GetMaxAmplitude(0, audioInterrupt);
     EXPECT_NE(audioActiveDevice, nullptr);
 }
 

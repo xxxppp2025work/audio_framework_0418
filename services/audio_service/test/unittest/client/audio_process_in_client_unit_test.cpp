@@ -89,10 +89,8 @@ public:
 
 constexpr int32_t DEFAULT_STREAM_ID = 10;
 constexpr size_t NUMBER1 = 1;
-constexpr size_t NUMBER2 = 2;
 constexpr size_t NUMBER4 = 4;
 constexpr size_t NUMBER6 = 6;
-constexpr size_t NUMBER8 = 8;
 
 static AudioProcessConfig InitProcessConfig()
 {
@@ -2433,7 +2431,6 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_WaitIfBufferEmpty
     ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
 
     BufferDesc bufDesc;
-    bufDesc.buffer;
     bufDesc.dataLength = 0;
 
     auto ret = ptrAudioProcessInClientInner->WaitIfBufferEmpty(bufDesc);
@@ -2458,7 +2455,6 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_WaitIfBufferEmpty
     ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
 
     BufferDesc bufDesc;
-    bufDesc.buffer;
     bufDesc.dataLength = 0;
 
     auto ret = ptrAudioProcessInClientInner->WaitIfBufferEmpty(bufDesc);
@@ -2486,7 +2482,6 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_WaitIfBufferEmpty
     ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
 
     BufferDesc bufDesc;
-    bufDesc.buffer;
     // datalenth > 0
     bufDesc.dataLength = 1;
 
@@ -2512,7 +2507,6 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_WaitIfBufferEmpty
     ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
 
     BufferDesc bufDesc;
-    bufDesc.buffer;
     // datalenth > 0
     bufDesc.dataLength = 1;
 

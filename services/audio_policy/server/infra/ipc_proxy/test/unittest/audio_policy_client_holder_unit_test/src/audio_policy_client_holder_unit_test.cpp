@@ -162,7 +162,6 @@ HWTEST_F(AudioPolicyClientHolderUnitTest, OnPreferredDeviceSet_001, TestSize.Lev
     EXPECT_CALL(*mockClient_, OnPreferredDeviceSet(_, _, _, _)).WillOnce(Return(SUCCESS));
     clientHolder_->audioPolicyClient_ = mockClient_;
     clientHolder_->hasSystemPermission_ = true;
-    bool enabled = true;
     PreferredType preferredType = AUDIO_MEDIA_RENDER;
     auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
     int32_t uid = 10000;
@@ -180,7 +179,6 @@ HWTEST_F(AudioPolicyClientHolderUnitTest, OnPreferredDeviceSet_002, TestSize.Lev
     EXPECT_CALL(*mockClient_, OnPreferredDeviceSet(_, _, _, _)).WillOnce(Return(SUCCESS));
     clientHolder_->audioPolicyClient_ = mockClient_;
     clientHolder_->hasSystemPermission_ = false;
-    bool enabled = true;
     PreferredType preferredType = AUDIO_MEDIA_RENDER;
     auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
     int32_t uid = 10000;
