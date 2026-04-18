@@ -1201,5 +1201,10 @@ bool AudioPipeManager::HasUltraFastPipe()
     }
     return false;
 }
+
+bool AudioPipeManager::IsUltraFastSupportedDevice(DeviceType deviceType)
+{
+    return g_ultraFastDevicesSet.find(deviceType) != g_ultraFastDevicesSet.end();
+}
 } // namespace AudioStandard
 } // namespace OHOS

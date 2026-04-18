@@ -29,6 +29,11 @@
 
 namespace OHOS {
 namespace AudioStandard {
+static const std::unordered_set<DeviceType> g_ultraFastDevicesSet = {
+    DEVICE_TYPE_SPEAKER,
+    DEVICE_TYPE_EARPIECE
+};
+
 class AudioPipeManager {
 public:
     AudioPipeManager();
@@ -151,6 +156,7 @@ public:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
     StreamUsage GetLastestRunningCallStreamUsage();
     bool HasUltraFastPipe();
+    bool IsUltraFastSupportedDevice(DeviceType deviceType);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);

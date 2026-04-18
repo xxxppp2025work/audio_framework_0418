@@ -635,17 +635,26 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_004, TestSize.Level1)
 /**
  * @tc.name: FetchPipeAndExecute_005
  * @tc.desc: Test FetchPipeAndExecute degrade fast route to normal when ultra fast pipe exists
- *           and output device does not support ultra fast.
+ *           and output device does not support ultra fast on primary adapter.
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
 {
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
     ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    ultraFastPipe->adapterName_ = "primary";
     ultraFastPipe->SetUltraFastFlag(true);
+
+    auto existedStream = std::make_shared<AudioStreamDescriptor>();
+    existedStream->sessionId_ = TEST_SESSION_ID_BASE + 5;
+    existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    ultraFastPipe->streamDescriptors_.push_back(existedStream);
+
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 5;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
@@ -660,14 +669,27 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_005, TestSize.Level1)
 
 /**
  * @tc.name: FetchPipeAndExecute_006
- * @tc.desc: Test FetchPipeAndExecute keep fast route when ultra fast pipe does not exist.
+ * @tc.desc: Test FetchPipeAndExecute keep fast route when ultra fast pipe does not exist,
+ *           even on primary adapter with unsupported device.
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_006, TestSize.Level1)
 {
-    AudioPipeManager::GetPipeManager()->curPipeList_.clear();
+    auto normalPipe = std::make_shared<AudioPipeInfo>();
+    normalPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    normalPipe->adapterName_ = "primary";
+    normalPipe->SetUltraFastFlag(false);
+
+    auto existedStream = std::make_shared<AudioStreamDescriptor>();
+    existedStream->sessionId_ = TEST_SESSION_ID_BASE + 6;
+    existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    normalPipe->streamDescriptors_.push_back(existedStream);
+
+    AudioPipeManager::GetPipeManager()->curPipeList_ = { normalPipe };
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 6;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
@@ -683,17 +705,26 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_006, TestSize.Level1)
 /**
  * @tc.name: FetchPipeAndExecute_007
  * @tc.desc: Test FetchPipeAndExecute keep fast route when device supports ultra fast,
- *           even if ultra fast pipe exists.
+ *           even if ultra fast pipe exists on primary adapter.
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_007, TestSize.Level1)
 {
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
     ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    ultraFastPipe->adapterName_ = "primary";
     ultraFastPipe->SetUltraFastFlag(true);
+
+    auto existedStream = std::make_shared<AudioStreamDescriptor>();
+    existedStream->sessionId_ = TEST_SESSION_ID_BASE + 7;
+    existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    ultraFastPipe->streamDescriptors_.push_back(existedStream);
+
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 7;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
@@ -715,10 +746,19 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
 {
     auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
     ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    ultraFastPipe->adapterName_ = "primary";
     ultraFastPipe->SetUltraFastFlag(true);
+
+    auto existedStream = std::make_shared<AudioStreamDescriptor>();
+    existedStream->sessionId_ = TEST_SESSION_ID_BASE + 8;
+    existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    ultraFastPipe->streamDescriptors_.push_back(existedStream);
+
     AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 8;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_LOWPOWER);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
@@ -729,6 +769,41 @@ HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_008, TestSize.Level1)
     std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
     EXPECT_FALSE(result.empty());
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_LOWPOWER);
+}
+
+/**
+ * @tc.name: FetchPipeAndExecute_009
+ * @tc.desc: Test FetchPipeAndExecute keep fast route when adapter is not primary,
+ *           even if ultra fast pipe exists and device is unsupported.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, FetchPipeAndExecute_009, TestSize.Level1)
+{
+    auto ultraFastPipe = std::make_shared<AudioPipeInfo>();
+    ultraFastPipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    ultraFastPipe->adapterName_ = "usb";
+    ultraFastPipe->SetUltraFastFlag(true);
+
+    auto existedStream = std::make_shared<AudioStreamDescriptor>();
+    existedStream->sessionId_ = TEST_SESSION_ID_BASE + 9;
+    existedStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existedStream->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_USB_HEADSET;
+    ultraFastPipe->streamDescriptors_.push_back(existedStream);
+
+    AudioPipeManager::GetPipeManager()->curPipeList_ = { ultraFastPipe };
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = TEST_SESSION_ID_BASE + 9;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
+    EXPECT_FALSE(result.empty());
+    EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_FAST);
 }
 
 /**

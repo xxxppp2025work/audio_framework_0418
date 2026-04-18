@@ -181,9 +181,10 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
 
     CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty() && streamDesc->newDeviceDescs_.front() != nullptr,
         std::vector<std::shared_ptr<AudioPipeInfo>> {}, "new device desc is empty!");
+    std::string adapterName = AudioPipeManager::GetPipeManager()->GetAdapterNameBySessionId(streamDesc->sessionId_);
     DeviceType deviceType = streamDesc->newDeviceDescs_.front()->getType();
-    if ((streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST) && pipeManager_->HasUltraFastPipe() &&
-        g_ultraFastNoSupportedDevicesSet.find(deviceType) != g_ultraFastNoSupportedDevicesSet.end()) {
+    if (streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST && pipeManager_->HasUltraFastPipe() &&
+        adapterName == "primary" && !pipeManager_->IsUltraFastSupportedDevice(deviceType)) {
         streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_NORMAL);
     }
 

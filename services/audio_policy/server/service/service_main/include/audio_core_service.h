@@ -80,10 +80,6 @@ static const char* PIPE_ACCESSORY_INPUT = "accessory_input";
 static constexpr uint32_t CONCURRENT_CAPTURE_DFX_THRESHOLD = 2;
 static constexpr uint32_t CONCURRENT_CAPTURE_DFX_MSG_ARRAY_MAX = 5;
 static constexpr uint32_t CONCURRENT_CAPTURE_DFX_HDI_SEGMENTS = 2;
-static const std::unordered_set<DeviceType> g_ultraFastDevicesSet = {
-    DEVICE_TYPE_SPEAKER,
-    DEVICE_TYPE_EARPIECE
-};
 struct ConcurrentCaptureDfxResult {
     std::vector<std::string> existingAppName{};
     std::vector<uint8_t> existingAppState{};
