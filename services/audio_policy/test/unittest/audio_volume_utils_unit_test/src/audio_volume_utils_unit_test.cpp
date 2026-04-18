@@ -22,8 +22,6 @@ namespace AudioStandard {
 static constexpr int32_t MAX_VOLUME_LEVEL = 15;
 static constexpr int32_t MIN_VOLUME_LEVEL = 0;
 static constexpr int32_t DEFAULT_VOLUME_LEVEL = 7;
-static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
-static constexpr float HEARING_AID_MAX_VOLUME_PROP = 0.8;
 void AudioVolumeUtilsUnitTest::SetUpTestCase(void) {}
 void AudioVolumeUtilsUnitTest::TearDownTestCase(void) {}
 void AudioVolumeUtilsUnitTest::SetUp(void) {}

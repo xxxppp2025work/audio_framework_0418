@@ -23,7 +23,6 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
-static const uint32_t TEST_SESSION_ID_BASE = 100000;
 static const uint32_t TEST_STREAM_1_SESSION_ID = 100001;
 static const uint32_t MAX_FAST_STREAM_COUNT = 6;
 
@@ -2051,7 +2050,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_001, TestSize.Level1)
     
     auto streamPropInfo = std::make_shared<PipeStreamPropInfo>();
     
-    bool result = audioPipeSelector->FindExistingPipe(
+    audioPipeSelector->FindExistingPipe(
         selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
     
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_OUTPUT_FLAG_NORMAL);
@@ -2250,7 +2249,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_005, TestSize.Level1)
     
     auto streamPropInfo = std::make_shared<PipeStreamPropInfo>();
     
-    bool result = audioPipeSelector->FindExistingPipe(
+    audioPipeSelector->FindExistingPipe(
         selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
     
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_INPUT_FLAG_NORMAL);

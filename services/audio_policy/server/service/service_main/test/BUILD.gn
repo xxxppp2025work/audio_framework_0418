@@ -76,6 +76,7 @@ ohos_unittest("audio_policy_server_extended_test") {
     "os_account:os_account_innerkits",
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
+    "ffrt:libffrt",
   ]
 
   sources = [
@@ -235,13 +236,11 @@ ohos_unittest("audio_policy_service_ext_unit_test") {
     "accessibility:accessibility_common",
     "accessibility:accessibilityconfig",
     "ability_runtime:wantagent_innerkits",
-  ]
-
-  public_external_deps = [ "ffrt:libffrt" ]
-
-  public_external_deps += [
+    "ffrt:libffrt",
     "libxml2:libxml2",
   ]
+
+
 
   sources = [
     "./unittest/audio_policy_service_unit_test/src/audio_policy_service_ext_unit_test.cpp",
@@ -403,6 +402,7 @@ ohos_unittest("device_init_callback_unit_test") {
     "samgr:samgr_proxy",
     "accessibility:accessibility_common",
     "accessibility:accessibilityconfig",
+    "ffrt:libffrt",
   ]
 
   cflags += [ "--coverage" ]
@@ -578,6 +578,7 @@ ohos_unittest("audio_policy_dump_unit_test") {
     "samgr:samgr_proxy",
     "accessibility:accessibility_common",
     "accessibility:accessibilityconfig",
+    "ffrt:libffrt",
   ]
 
   sources = [

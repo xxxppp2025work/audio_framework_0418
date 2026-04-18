@@ -35,8 +35,6 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 static constexpr int32_t AUDIO_EFFECT_COUNT_FIRST_NODE_UPPER_LIMIT = 1;
-static constexpr int32_t AUDIO_EFFECT_COUNT_POST_SECOND_NODE_UPPER_LIMIT = 1;
-static constexpr int32_t AUDIO_EFFECT_COUNT_PRE_SECOND_NODE_UPPER_LIMIT = 1;
 
 void AudioEffectConfigParserUnitTest::SetUpTestCase(void) {}
 void AudioEffectConfigParserUnitTest::TearDownTestCase(void) {}

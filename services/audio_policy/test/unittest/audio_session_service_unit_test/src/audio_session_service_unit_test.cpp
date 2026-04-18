@@ -23,7 +23,6 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
-static const uint32_t START_FAKE_STREAM_ID = 888;
 
 class MockSessionTimeOutCallback : public SessionTimeOutCallback {
 public:
@@ -81,7 +80,6 @@ HWTEST_F(AudioSessionServiceUnitTest, AudioSessionServiceUnitTest_002, TestSize.
 */
 HWTEST_F(AudioSessionServiceUnitTest, AudioSessionServiceUnitTest_003, TestSize.Level1)
 {
-    int32_t callerPid = 0;
     std::shared_ptr<SessionTimeOutCallback> timeOutCallback = nullptr;
     auto ret = audioSessionService_.SetSessionTimeOutCallback(timeOutCallback);
     EXPECT_EQ(ret, -1);
@@ -459,14 +457,14 @@ HWTEST_F(AudioSessionServiceUnitTest, AudioSessionServiceUnitTest_021, TestSize.
     std::shared_ptr<AudioSession> audioSession1 =
         std::make_shared<AudioSession>(callerPid, strategy, audioSessionStateMonitor_);
     audioSession1->streamsInSession_.push_back(audioInterrupt);
-    audioSession1->state_ == AudioSessionState::SESSION_ACTIVE;
+    audioSession1->state_ = AudioSessionState::SESSION_ACTIVE;
     audioSessionService_.sessionMap_.insert(
         std::pair<int32_t, std::shared_ptr<AudioSession>>(callerPid, audioSession1));
     callerPid = 2;
     std::shared_ptr<AudioSession> audioSession2 =
         std::make_shared<AudioSession>(callerPid, strategy, audioSessionStateMonitor_);
     audioSession2->streamsInSession_.push_back(audioInterrupt);
-    audioSession2->state_ == AudioSessionState::SESSION_NEW;
+    audioSession2->state_ = AudioSessionState::SESSION_NEW;
     audioSessionService_.sessionMap_.insert(
         std::pair<int32_t, std::shared_ptr<AudioSession>>(callerPid, audioSession2));
     callerPid = 3;

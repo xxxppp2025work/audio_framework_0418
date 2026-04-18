@@ -27,7 +27,6 @@ using namespace testing::ext;
 namespace OHOS {
 namespace AudioStandard {
 
-const int32_t ANCO_SERVICE_BROKER_UID = 5557;
 
 void AudioStateManagerUnitTest::SetUpTestCase(void) {}
 void AudioStateManagerUnitTest::TearDownTestCase(void) {}
