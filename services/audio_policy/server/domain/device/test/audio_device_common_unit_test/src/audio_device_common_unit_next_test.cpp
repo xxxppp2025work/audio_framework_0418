@@ -39,9 +39,7 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, GetPreferredInputDeviceDescInner_001, Te
     AudioCapturerInfo captureInfo;
     captureInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     std::string networkId = LOCAL_NETWORK_ID;
-    RouterType routerType = ROUTER_TYPE_NONE;
-    audioDeviceCommon.audioRouterCenter_.FetchInputDevice(
-        captureInfo.sourceType, -1, routerType)->deviceType_ = DEVICE_TYPE_NONE;
+    audioDeviceCommon.audioRouterCenter_.FetchInputDevice(captureInfo.sourceType, -1)->deviceType_ = DEVICE_TYPE_NONE;
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList =
         audioDeviceCommon.GetPreferredInputDeviceDescInner(captureInfo, networkId);
@@ -78,9 +76,7 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, GetPreferredInputDeviceDescInner_003, Te
     AudioCapturerInfo captureInfo;
     captureInfo.sourceType = SOURCE_TYPE_REMOTE_CAST;
     std::string networkId = LOCAL_NETWORK_ID;
-    RouterType routerType = ROUTER_TYPE_NONE;
-    audioDeviceCommon.audioRouterCenter_.FetchInputDevice(
-        captureInfo.sourceType, -1, routerType)->deviceType_ = DEVICE_TYPE_NONE;
+    audioDeviceCommon.audioRouterCenter_.FetchInputDevice(captureInfo.sourceType, -1)->deviceType_ = DEVICE_TYPE_NONE;
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList =
         audioDeviceCommon.GetPreferredInputDeviceDescInner(captureInfo, networkId);
@@ -148,7 +144,7 @@ HWTEST_F(AudioDeviceCommonUnitNextTest, UpdateConnectedDevicesWhenDisconnecting_
     preferredMediaRenderDevice->deviceRole_ = desc->deviceRole_;
     preferredMediaRenderDevice->networkId_ = desc->networkId_;
     AudioRouterSelectStrategy::GetInstance().SetMediaOutputDevice(
-        SYSTEM_UID, INVALID_STREAM_ID, preferredMediaRenderDevice);
+        INVALID_UID, INVALID_STREAM_ID, preferredMediaRenderDevice);
 
     audioDeviceCommon.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, descForCb);
     EXPECT_EQ(desc->deviceType_, DEVICE_TYPE_DP);

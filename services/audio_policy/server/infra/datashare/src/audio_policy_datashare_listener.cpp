@@ -111,9 +111,7 @@ void AudioPolicyDataShareListener::RegisterVehiclePriority()
         ErrCode ret = settingProvider.GetBoolValue(CONFIG_VEHICLE_PRIORITY_KEY, value, "system");
         CHECK_AND_RETURN_LOG(ret == SUCCESS, "get hicar.audio.preferred_car_device value failed");
         AUDIO_INFO_LOG("hicar.audio.preferred_car_device = %{public}s", value ? "true" : "false");
-        std::thread([value]() {
-            AudioPolicyService::GetAudioPolicyService().OnVehiclePriorityChanged(value);
-        }).detach();
+        AudioPolicyService::GetAudioPolicyService().OnVehiclePriorityChanged(value);
     };
     sptr observer = settingProvider.CreateObserver(CONFIG_VEHICLE_PRIORITY_KEY, updateFuncPriority);
     ErrCode ret = settingProvider.RegisterObserver(observer, "system");

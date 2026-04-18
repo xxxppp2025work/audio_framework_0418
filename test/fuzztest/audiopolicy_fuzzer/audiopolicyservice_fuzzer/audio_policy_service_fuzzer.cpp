@@ -315,7 +315,7 @@ void AudioPolicyServiceSubscribeSafeVolumeEventFuzztest(const uint8_t *rawData, 
         return;
     }
 
-    OHOS::Singleton<SafeVolumeEventSubscriber>::GetInstance().SubscribeSafeVolumeEvent();
+    SafeVolumeEventSubscriber::SubscribeSafeVolumeEvent();
 }
 
 void AudioPolicyServiceSetAppVolumeLevelFuzztest(const uint8_t *rawData, size_t size)
@@ -408,7 +408,7 @@ void AudioPolicyServiceGetPreferredInputDeviceDescriptorsFuzztest(const uint8_t 
     }
     AudioCapturerInfo captureInfo;
     std::string networkId = "";
-    GetServerPtr()->audioPolicyService_.GetPreferredInputDeviceDescriptors(captureInfo, networkId, -1);
+    GetServerPtr()->audioPolicyService_.GetPreferredInputDeviceDescriptors(captureInfo, networkId);
 }
 
 void AudioPolicyServiceGetPreferredOutputDeviceDescInnerFuzztest(const uint8_t *rawData, size_t size)
@@ -418,7 +418,7 @@ void AudioPolicyServiceGetPreferredOutputDeviceDescInnerFuzztest(const uint8_t *
     }
     AudioRendererInfo rendererInfo;
     std::string networkId = "";
-    GetServerPtr()->audioPolicyService_.GetPreferredOutputDeviceDescInner(rendererInfo, networkId, -1);
+    GetServerPtr()->audioPolicyService_.GetPreferredOutputDeviceDescInner(rendererInfo, networkId);
 }
 
 void AudioPolicyServiceGetOutputDeviceFuzztest(const uint8_t *rawData, size_t size)
@@ -900,7 +900,7 @@ void GetPreferredInputDeviceDescInnerFuzzTest(const uint8_t *rawData, size_t siz
     }
     AudioCapturerInfo captureInfo;
     std::string networkId = "";
-    GetServerPtr()->audioPolicyService_.GetPreferredInputDeviceDescInner(captureInfo, networkId, -1);
+    GetServerPtr()->audioPolicyService_.GetPreferredInputDeviceDescInner(captureInfo, networkId);
 }
 
 void AudioPolicyServiceOnPrivacyDeviceSelectedFuzztest(const uint8_t *rawData, size_t size)

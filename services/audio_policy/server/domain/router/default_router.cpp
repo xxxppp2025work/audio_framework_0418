@@ -26,7 +26,7 @@ namespace AudioStandard {
 shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
     const uint32_t sessionID)
 {
-    auto desc = AudioRouterSelectStrategy::GetInstance().GetMediaDefaultOutputDevice(clientUID, sessionID);
+    shared_ptr<AudioDeviceDescriptor> desc = AudioDeviceManager::GetAudioDeviceManager().GetSelectedMediaRenderDevice();
     if (desc == nullptr) {
         desc = AudioDeviceManager::GetAudioDeviceManager().GetRenderDefaultDevice();
     }
@@ -38,7 +38,7 @@ shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetMediaRenderDevice(StreamUsag
 shared_ptr<AudioDeviceDescriptor> DefaultRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
     const uint32_t sessionID)
 {
-    auto desc = AudioRouterSelectStrategy::GetInstance().GetCallDefaultOutputDevice(clientUID, sessionID);
+    shared_ptr<AudioDeviceDescriptor> desc = AudioDeviceManager::GetAudioDeviceManager().GetSelectedCallRenderDevice();
     if (desc == nullptr) {
         desc = AudioDeviceManager::GetAudioDeviceManager().GetCommRenderDefaultDevice(streamUsage);
     }

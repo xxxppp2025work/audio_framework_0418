@@ -30,9 +30,8 @@ typedef void (*TestFuncs)();
 std::shared_ptr<AudioSession> CreateAudioSession()
 {
     AudioSessionStrategy strategy;
-    int32_t callerPid = 1;
     auto &audioSessionService = OHOS::Singleton<AudioSessionService>::GetInstance();
-    return std::make_shared<AudioSession>(callerPid, strategy, audioSessionService);
+    return std::make_shared<AudioSession>(g_fuzzUtils.GetData<int32_t>(), strategy, audioSessionService);
 }
 
 void SetAudioSessionSceneFuzzTest(FuzzedDataProvider& fdp)

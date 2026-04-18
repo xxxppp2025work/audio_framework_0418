@@ -23,7 +23,6 @@
 #include "audio_routing_manager.h"
 
 #include "audio_workgroup_client_manager.h"
-#include "audio_capturer_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -1588,15 +1587,6 @@ public:
      */
     int32_t ReportPlaybackCaptureUserChoice(uint32_t sessionId, bool choice);
 
-    /**
-     * @brief Report wakeup stage, result and errCode.
-     *
-     * @param stage Wakeup stage.
-     * @param wakeupResult Wakeup result.
-     * @param wakeupErrCode Wakeup error code.
-     * @since 26
-     */
-    int32_t ReportWakeupEvent(const AudioWakeupTrackInfo &audioWakeupTrackInfo);
 private:
     AudioSystemManager();
     virtual ~AudioSystemManager();

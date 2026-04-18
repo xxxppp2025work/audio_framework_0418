@@ -313,7 +313,7 @@ void AudioCoreServiceEventEntryGetPreferredOutputDeviceDescriptorsFuzzTest(Fuzze
     rendererInfo.contentType = CONTENT_TYPE_UNKNOWN;
     rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
     std::string networkId = "networkId";
-    eventEntry->GetPreferredOutputDeviceDescriptors(rendererInfo, -1, networkId);
+    eventEntry->GetPreferredOutputDeviceDescriptors(rendererInfo, networkId);
 }
 
 void AudioCoreServiceEventEntrySetDeviceActiveFuzzTest(FuzzedDataProvider& fdp)

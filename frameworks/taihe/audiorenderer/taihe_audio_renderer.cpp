@@ -83,12 +83,6 @@ AudioRendererImpl::AudioRendererImpl(std::shared_ptr<AudioRendererImpl> obj)
     }
 }
 
-int64_t AudioRendererImpl::GetImplPtr()
-{
-    return reinterpret_cast<uintptr_t>(this);
-}
-
-
 void AudioRendererImpl::CreateRendererFailed()
 {
     AudioRendererImpl::isConstructSuccess_ = TAIHE_ERR_SYSTEM;
@@ -112,8 +106,7 @@ std::shared_ptr<AudioRendererImpl> AudioRendererImpl::CreateAudioRendererNativeO
         rendererOptions.rendererInfo.rendererFlags = 0;
     }
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
-    audioRendererImpl->audioRenderer_ = OHOS::AudioStandard::AudioRenderer::CreateRenderer(rendererOptions,
-        rendererOptions.appInfo);
+    audioRendererImpl->audioRenderer_ = OHOS::AudioStandard::AudioRenderer::CreateRenderer(rendererOptions);
 #else
     std::string cacheDir = "";
     audioRendererImpl->audioRenderer_ = OHOS::AudioStandard::AudioRenderer::Create(cacheDir, rendererOptions);

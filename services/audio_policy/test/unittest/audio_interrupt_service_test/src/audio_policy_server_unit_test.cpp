@@ -231,8 +231,7 @@ HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelWithDeviceInternal_001, TestSize
     int32_t result = ptrAudioPolicyServer->SetSystemVolumeLevelWithDeviceInternal(
         streamType, volumeLevel, isUpdateUi, deviceType);
 
-    auto &audioVolumeManager = ptrAudioPolicyServer->audioVolumeManager_;
-    EXPECT_EQ(result, audioVolumeManager.SetSingleStreamVolumeWithDevice(
+    EXPECT_EQ(result, ptrAudioPolicyServer->SetSingleStreamVolumeWithDevice(
         streamType, volumeLevel, isUpdateUi, deviceType));
 }
 
@@ -1070,10 +1069,10 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_042, TestSize.Level1)
     EXPECT_NE(ptrAudioPolicyServer, nullptr);
 
     AudioStreamType streamType = STREAM_ALL;
-    int res = ptrAudioPolicyServer->audioVolumeManager_.GetSystemVolumeLevelNoMuteStateInterface(streamType);
+    int res = ptrAudioPolicyServer->GetSystemVolumeLevelNoMuteState(streamType);
     EXPECT_EQ(res, 5);
     streamType = STREAM_MUSIC;
-    res = ptrAudioPolicyServer->audioVolumeManager_.GetSystemVolumeLevelNoMuteStateInterface(streamType);
+    res = ptrAudioPolicyServer->GetSystemVolumeLevelNoMuteState(streamType);
     EXPECT_EQ(res, 5);
 }
 
@@ -2619,8 +2618,7 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_127, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    server->audioVolumeManager_.UpdateSystemMuteStateAccordingMusicState(
-        AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, false, true);
+    server->UpdateSystemMuteStateAccordingMusicState(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, false, true);
 }
 
 /**
@@ -2635,12 +2633,10 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_128, TestSize.Level1)
 
     bool isUpdateUi = true;
     server->audioPolicyServerHandler_ = nullptr;
-    server->audioVolumeManager_.SendMuteKeyEventCbWithUpdateUiOrNot(
-        AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
+    server->SendMuteKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
 
     server->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    server->audioVolumeManager_.SendMuteKeyEventCbWithUpdateUiOrNot(
-        AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
+    server->SendMuteKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
 }
 
 /**
@@ -2671,12 +2667,12 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_130, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     server->coreService_ = std::make_shared<AudioCoreService>();
-    server->audioVolumeManager_.ProcUpdateRingerModeForMute(false, true);
-    server->audioVolumeManager_.ringerModeManager_.supportVibrator_ = false;
-    server->audioVolumeManager_.ProcUpdateRingerModeForMute(true, true);
+    server->ProcUpdateRingerModeForMute(false, true);
+    server->supportVibrator_ = false;
+    server->ProcUpdateRingerModeForMute(true, true);
 
-    server->audioVolumeManager_.ringerModeManager_.supportVibrator_ = true;
-    server->audioVolumeManager_.ProcUpdateRingerModeForMute(true, true);
+    server->supportVibrator_ = true;
+    server->ProcUpdateRingerModeForMute(true, true);
 }
 
 /**
@@ -2726,12 +2722,10 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_133, TestSize.Level1)
 
     bool isUpdateUi = true;
     server->audioPolicyServerHandler_ = nullptr;
-    server->audioVolumeManager_.SendVolumeKeyEventCbWithUpdateUiOrNot(
-        AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
+    server->SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
 
     server->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    server->audioVolumeManager_.SendVolumeKeyEventCbWithUpdateUiOrNot(
-        AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
+    server->SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
 }
 
 /**
@@ -2745,10 +2739,10 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_134, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     server->coreService_ = std::make_shared<AudioCoreService>();
-    server->audioVolumeManager_.ringerModeManager_.supportVibrator_ = true;
+    server->supportVibrator_ = true;
     server->audioVolumeManager_.ProcUpdateRingerMode();
 
-    server->audioVolumeManager_.ringerModeManager_.supportVibrator_ = false;
+    server->supportVibrator_ = false;
     server->audioVolumeManager_.ProcUpdateRingerMode();
 }
 
@@ -3080,8 +3074,8 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_155, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    server->audioVolumeManager_.GetSystemVolumeLevelInterface(AudioStreamType::STREAM_ALL);
-    server->audioVolumeManager_.GetSystemVolumeLevelInterface(AudioStreamType::STREAM_VOICE_RING);
+    server->GetSystemVolumeLevelInternal(AudioStreamType::STREAM_ALL);
+    server->GetSystemVolumeLevelInternal(AudioStreamType::STREAM_VOICE_RING);
 }
 
 /**
@@ -3111,21 +3105,19 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_157, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     int32_t volumeLevel = 1;
-    server->audioVolumeManager_.volumeStep_ = 1;
-    auto ret =
-        server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_ASSISTANT, volumeLevel);
+    server->volumeStep_ = 1;
+    auto ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_ASSISTANT, volumeLevel);
     EXPECT_EQ(ret, false);
 
-    server->audioVolumeManager_.volumeStep_ = 0;
-    ret =
-        server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_ASSISTANT, volumeLevel);
+    server->volumeStep_ = 0;
+    ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_ASSISTANT, volumeLevel);
     EXPECT_EQ(ret, true);
 
-    ret = server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_MUSIC, volumeLevel);
+    ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_MUSIC, volumeLevel);
     EXPECT_EQ(ret, true);
 
-    server->audioVolumeManager_.volumeStep_ = 1;
-    ret = server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_MUSIC, volumeLevel);
+    server->volumeStep_ = 1;
+    ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_MUSIC, volumeLevel);
     EXPECT_EQ(ret, true);
 }
 
@@ -3140,16 +3132,14 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_158, TestSize.Level1)
     ASSERT_TRUE(server != nullptr);
 
     int32_t volumeLevel = 1;
-    server->audioVolumeManager_.volumeStep_ = 1;
-    auto ret =
-        server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_CALL, volumeLevel);
+    server->volumeStep_ = 1;
+    auto ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_CALL, volumeLevel);
     EXPECT_EQ(ret, false);
 
-    ret = server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_ALARM, volumeLevel);
+    ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_ALARM, volumeLevel);
     EXPECT_EQ(ret, false);
 
-    ret = server->audioVolumeManager_.CheckCanMuteVolumeTypeByStep(
-        AudioVolumeType::STREAM_VOICE_COMMUNICATION, volumeLevel);
+    ret = server->CheckCanMuteVolumeTypeByStep(AudioVolumeType::STREAM_VOICE_COMMUNICATION, volumeLevel);
     EXPECT_EQ(ret, false);
 }
 
@@ -5989,25 +5979,6 @@ HWTEST(AudioPolicyUnitTest, IsAudioLoopbackSupported_003, TestSize.Level1)
     bool ret = false;
     int32_t result = ptrAudioPolicyServer->IsAudioLoopbackSupported(modeIn, deviceType, ret);
     EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test VerifyUidAndPid.
-* @tc.number: VerifyUidAndPid_001
-* @tc.desc  : Test AudioPolicyServer::VerifyUidAndPid
-*/
-HWTEST(AudioPolicyUnitTest, VerifyUidAndPid_001, TestSize.Level1)
-{
-    auto policyServerTest = GetPolicyServerUnitTest();
-    int32_t systemAbilityId = 3009;
-    bool runOnCreate = false;
-    sptr<AudioPolicyServer> server = sptr<AudioPolicyServer>::MakeSptr(systemAbilityId, runOnCreate);
-    EXPECT_NE(server, nullptr);
-    
-    int32_t pid = 3009;
-    int32_t uid = 3009;
-    int ret = server->VerifyUidAndPid(uid, pid);
-    EXPECT_EQ(ret, SUCCESS);
 }
 } // AudioStandard
 } // OHOS

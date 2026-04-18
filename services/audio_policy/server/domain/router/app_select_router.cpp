@@ -32,19 +32,23 @@ namespace AudioStandard {
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetMediaRenderDevice(StreamUsage streamUsage, int32_t clientUID,
     const uint32_t sessionID)
 {
-    return make_shared<AudioDeviceDescriptor>();
+    return AudioRouterSelectStrategy::GetInstance().GetMediaOutputDevice(clientUID, sessionID);
 }
 
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallRenderDevice(StreamUsage streamUsage, int32_t clientUID,
     const uint32_t sessionID)
 {
-    return make_shared<AudioDeviceDescriptor>();
+    return AudioRouterSelectStrategy::GetInstance().GetCallOutputDevice(clientUID, sessionID);
 }
 
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallCaptureDevice(SourceType sourceType, int32_t clientUID,
     const uint32_t sessionID)
 {
-    return make_shared<AudioDeviceDescriptor>();
+    vector<shared_ptr<AudioDeviceDescriptor>> allDevices =
+        AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
+    shared_ptr<AudioDeviceDescriptor> device =
+        AudioAffinityManager::GetAudioAffinityManager().GetCapturerDevice(clientUID);
+    return RouterBase::GetPairDevice(device, allDevices, CALL_INPUT_DEVICES);
 }
 
 vector<std::shared_ptr<AudioDeviceDescriptor>> AppSelectRouter::GetRingRenderDevices(StreamUsage streamUsage,
@@ -67,12 +71,15 @@ shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetRecordCaptureDevice(Source
     }
     CHECK_AND_RETURN_RET(device == nullptr || device->deviceType_ == DEVICE_TYPE_NONE,
         RouterBase::GetPairDevice(device, allDevices, MEDIA_INPUT_DEVICES));
+    device = AudioAffinityManager::GetAudioAffinityManager().GetCapturerDevice(clientUID);
     return RouterBase::GetPairDevice(device, allDevices, MEDIA_INPUT_DEVICES);
 }
 
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetToneRenderDevice(StreamUsage streamUsage, int32_t clientUID)
 {
-    return make_shared<AudioDeviceDescriptor>();
+    shared_ptr<AudioDeviceDescriptor> device =
+        AudioAffinityManager::GetAudioAffinityManager().GetRendererDevice(clientUID);
+    return device;
 }
 
 bool AppSelectRouter::IsInSpecialScenario(SourceType sourceType)

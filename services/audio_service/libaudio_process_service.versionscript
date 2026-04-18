@@ -88,7 +88,6 @@
     *RequestUserPrivacyAuthority*;
     *ReportPlaybackCaptureUserChoice*;
     *CheckInnerCapVoIP*;
-    *ReportWakeupEvent*;
   local:
     *;
 };

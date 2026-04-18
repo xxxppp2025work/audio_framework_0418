@@ -43,19 +43,16 @@ std::shared_ptr<AudioDeviceDescriptor> AudioRouterIndependentStrategy::GetMediaI
         auto selectResult = GetSelectDeviceByPriority(uid, streamId, SelectDeviceType::MEDIA_INPUT);
         simpleDesc = selectResult.device_;
         category = routerInfra.GetPreferredInputCategory(uid);
-        auto appRunningSourceTypes = routerInfra.GetAppRunningSourceTypes(uid);
 
         if (selectResult.source_ == SelectDeviceSource::STREAM) {
             effectiveSourceType = routerInfra.GetStreamSourceType(uid, streamId);
         } else if (selectResult.source_ == SelectDeviceSource::APP) {
-            effectiveSourceType = appRunningSourceTypes.empty() ? SourceType::SOURCE_TYPE_INVALID :
-                appRunningSourceTypes[0];
+            effectiveSourceType = routerInfra.GetFirstAppRunningSourceType(uid);
         }
 
         if (simpleDesc == nullptr) {
             simpleDesc = ConvertDeviceToSimple(GetPreferDevice(category));
-            effectiveSourceType = appRunningSourceTypes.empty() ? SourceType::SOURCE_TYPE_INVALID :
-                appRunningSourceTypes[0];
+            effectiveSourceType = routerInfra.GetFirstAppRunningSourceType(uid);
         }
     }
 
@@ -75,7 +72,7 @@ void AudioRouterIndependentStrategy::SetMediaInputDevice(int32_t uid, uint32_t s
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
     auto simpleDesc = ConvertDeviceToSimple(device);
-    if (uid != SYSTEM_UID && ValidStreamId(streamId)) {
+    if (uid != SYSTEM_UID && streamId != 0) {
         AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
     } else {
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::MEDIA_INPUT, uid, simpleDesc);
@@ -99,7 +96,7 @@ void AudioRouterIndependentStrategy::SetMediaOutputDevice(int32_t uid, uint32_t 
     const std::shared_ptr<AudioDeviceDescriptor> &device)
 {
     auto simpleDesc = ConvertDeviceToSimple(device);
-    if (uid != SYSTEM_UID && ValidStreamId(streamId)) {
+    if (uid != SYSTEM_UID && streamId != 0) {
         AudioRouterInfra::GetInstance().UpdateStreamSelectDevice(uid, streamId, simpleDesc);
     } else {
         AudioRouterInfra::GetInstance().RefreshSelectDevice(SelectDeviceType::MEDIA_OUTPUT, uid, simpleDesc);
@@ -151,7 +148,7 @@ AudioRouterIndependentStrategy::SelectDeviceResult AudioRouterIndependentStrateg
     result.device_ = nullptr;
     result.source_ = SelectDeviceSource::NONE;
 
-    if (ValidStreamId(streamId)) {
+    if (streamId != 0) {
         auto streamSelectDevice = routerInfra.GetStreamSelectDevice(uid, streamId);
         if (streamSelectDevice != nullptr) {
             result.device_ = streamSelectDevice;

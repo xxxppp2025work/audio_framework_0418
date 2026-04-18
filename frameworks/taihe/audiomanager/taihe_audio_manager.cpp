@@ -27,7 +27,6 @@
 #include "taihe_audio_volume_manager.h"
 #include "taihe_audio_spatialization_manager.h"
 #include "taihe_audio_collaborative_manager.h"
-#include "taihe_audio_device_enhance_manager.h"
 #include "taihe_audio_scene_callbacks.h"
 #include "taihe_param_utils.h"
 
@@ -186,11 +185,6 @@ AudioSpatializationManager AudioManagerImpl::GetSpatializationManager()
 AudioCollaborativeManager AudioManagerImpl::GetCollaborativeManager()
 {
     return AudioCollaborativeManagerImpl::CreateCollaborativeManagerWrapper();
-}
-
-AudioDeviceEnhanceManager AudioManagerImpl::GetDeviceEnhanceManager()
-{
-    return AudioDeviceEnhanceManagerImpl::CreateDeviceEnhanceManagerWrapper();
 }
 
 AudioScene AudioManagerImpl::GetAudioSceneSync()

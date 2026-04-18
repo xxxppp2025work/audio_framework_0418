@@ -49,8 +49,13 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceLock::GetPreferre
     AudioRendererInfo &rendererInfo, std::string networkId)
 {
     std::shared_lock deviceLock(deviceStatusUpdateSharedMutex_);
+    const int32_t ownerUid = audioSceneManager_.GetAudioSceneOwnerUid();
     const int32_t callingUid = IPCSkeleton::GetCallingUid();
-    return audioDeviceCommon_.GetPreferredOutputDeviceDescInner(rendererInfo, networkId, callingUid);
+    if (ownerUid == 0) {
+        return audioDeviceCommon_.GetPreferredOutputDeviceDescInner(rendererInfo, networkId, callingUid);
+    } else {
+        return audioDeviceCommon_.GetPreferredOutputDeviceDescInner(rendererInfo, networkId);
+    }
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceLock::GetPreferredInputDeviceDescriptors(
