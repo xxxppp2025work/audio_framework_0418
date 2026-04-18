@@ -263,10 +263,8 @@ std::string TransProcessorTypeToSceneType(HpaeProcessorType processorType)
 
 bool CheckHpaeNodeInfoIsSame(HpaeNodeInfo &preNodeInfo, HpaeNodeInfo &curNodeInfo)
 {
-    uint32_t preEffectiveRate = preNodeInfo.customSampleRate != 0 ?
-        preNodeInfo.customSampleRate : static_cast<uint32_t>(preNodeInfo.samplingRate);
-    uint32_t curEffectiveRate = curNodeInfo.customSampleRate != 0 ?
-        curNodeInfo.customSampleRate : static_cast<uint32_t>(curNodeInfo.samplingRate);
+    uint32_t preEffectiveRate = preNodeInfo.GetEffectiveSampleRate();
+    uint32_t curEffectiveRate = curNodeInfo.GetEffectiveSampleRate();
     return preNodeInfo.channels == curNodeInfo.channels &&  //&& preNodeInfo.format == curNodeInfo.format todo
            preEffectiveRate == curEffectiveRate &&
            preNodeInfo.channelLayout == curNodeInfo.channelLayout;
@@ -274,8 +272,7 @@ bool CheckHpaeNodeInfoIsSame(HpaeNodeInfo &preNodeInfo, HpaeNodeInfo &curNodeInf
 
 std::string TransNodeInfoToStringKey(HpaeNodeInfo& nodeInfo)
 {
-    uint32_t effectiveRate = nodeInfo.customSampleRate != 0 ?
-        nodeInfo.customSampleRate : static_cast<uint32_t>(nodeInfo.samplingRate);
+    uint32_t effectiveRate = nodeInfo.GetEffectiveSampleRate();
     std::string nodeKey = std::to_string(nodeInfo.sourceBufferType) + "_" +
                           std::to_string(effectiveRate) + "_" +
                           std::to_string(nodeInfo.channels) + "_" +
@@ -295,15 +292,13 @@ AudioEnhanceScene TransProcessType2EnhanceScene(const HpaeProcessorType &process
 
 size_t ConvertUsToFrameCount(uint64_t usTime, const HpaeNodeInfo &nodeInfo)
 {
-    uint32_t effectiveRate = nodeInfo.customSampleRate != 0 ?
-        nodeInfo.customSampleRate : static_cast<uint32_t>(nodeInfo.samplingRate);
+    uint32_t effectiveRate = nodeInfo.GetEffectiveSampleRate();
     return usTime * effectiveRate / TIME_US_PER_S / nodeInfo.frameLen;
 }
 
 uint64_t ConvertDatalenToUs(size_t bufferSize, const HpaeNodeInfo &nodeInfo)
 {
-    uint32_t effectiveRate = nodeInfo.customSampleRate != 0 ?
-        nodeInfo.customSampleRate : static_cast<uint32_t>(nodeInfo.samplingRate);
+    uint32_t effectiveRate = nodeInfo.GetEffectiveSampleRate();
     if (nodeInfo.channels == 0 || GetSizeFromFormat(nodeInfo.format) == 0 || effectiveRate == 0) {
         AUDIO_ERR_LOG("invalid nodeInfo");
         return 0;
