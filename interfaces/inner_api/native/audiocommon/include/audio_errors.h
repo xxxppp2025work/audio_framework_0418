@@ -258,7 +258,7 @@ const int32_t ERR_PRIVACY_AUTH_FAILED = BASE_AUDIO_ERR_OFFSET - 220;
 const int32_t ERR_SESSION_UNAVAILABLE = BASE_AUDIO_ERR_OFFSET - 221;
 
 /** success but not continue */
-const int32_t SUCCESS_BUT_NOT_CONTINUE = BASE_AUDIO_ERR_OFFSET - 300;
+const int32_t SUCCESS_BUT_NOT_CONTINUE = BASE_AUDIO_ERR_OFFSET - 255;
 
 const std::unordered_map<int32_t, std::string> ErrCode2ErrMessage = {
     {SUCCESS, "success"},
