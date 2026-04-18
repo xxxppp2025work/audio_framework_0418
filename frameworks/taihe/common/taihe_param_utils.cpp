@@ -23,6 +23,8 @@
 
 namespace ANI::Audio {
 
+static constexpr int32_t CUSTOM_SAMPLE_RATE_STEP = 10;
+
 const std::vector<OHOS::AudioStandard::DeviceRole> DEVICE_ROLE_SET = {
     OHOS::AudioStandard::DEVICE_ROLE_NONE,
     OHOS::AudioStandard::INPUT_DEVICE,
@@ -160,7 +162,8 @@ int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &aud
     }
     if (!isStandardEnum) {
         if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
-            intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000) {
+            intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000 &&
+            intValue % CUSTOM_SAMPLE_RATE_STEP == 0) {
             // Set to custom sample rate mode, underlying layer should use customSampleRate
             audioStreamInfo.samplingRate = OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000;
             audioStreamInfo.customSampleRate = static_cast<uint32_t>(intValue);
