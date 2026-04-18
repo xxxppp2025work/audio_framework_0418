@@ -671,7 +671,9 @@ int32_t CapturerInServer::StartInner()
         return ERR_ILLEGAL_STATE;
     }
 
-    if (!needCheckBackground_ && PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid,
+    // Loopback capturer should bypass background recording permission check (hardware passthrough)
+    if (!needCheckBackground_ && !processConfig_.capturerInfo.isLoopback &&
+        PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid,
         processConfig_.capturerInfo.sourceType)) {
         AUDIO_INFO_LOG("set needCheckBackground_: true");
         needCheckBackground_ = true;

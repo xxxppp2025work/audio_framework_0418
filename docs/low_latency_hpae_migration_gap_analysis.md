@@ -8,7 +8,7 @@
 | 参考文档 | `low_latency_full_analysis.md`（全量特性规格）、`low_latency_to_hpae_design.md`（HPAE 设计）、`low_latency_to_hpae_validation.md`（验证状态）、`loopback_to_hpae_migration_status.md`（loopback 迁移） |
 | 分析方法 | 交叉比对全量特性清单与当前 HPAE 代码实现，逐项确认迁移状态 |
 
-## 2. Loopback 相关 GAP（部分已解决，部分仍缺失）
+## 2. Loopback 相关 GAP（全部已解决）
 
 根据 `loopback_to_hpae_migration_status.md` 中识别的 7 个 GAP：
 
@@ -16,11 +16,11 @@
 | --- | --- | --- | --- |
 | GAP-01 | `isLoopback` 透传到 `IAudioSinkAttr` | **已解决** | `hpae_fast_renderer_manager.cpp` 中 `attr.isLoopback = sinkInfo_.isLoopback` |
 | GAP-02 | 零音量检测绕过 loopback | **已解决** | `hpae_fast_sink_output_node.cpp` 中 `ZeroVolumeCheck()` 有 `CHECK_AND_RETURN(!isExistLoopback_)` |
-| GAP-03 | **Loopback capturer 数据写入跳过** | **未实现** | 原路径 `AudioProcessInServer::WriteToSpecialProcBuf` 会跳过 loopback capturer 写入（硬件直通），HPAE 服务端链路无此判断 |
-| GAP-04 | **Loopback capturer 后台录音权限绕过** | **未实现** | 原路径 `AudioProcessInServer::StartInner` / `Resume` 会跳过后台录音权限检查，`RendererInServer` 无此逻辑 |
+| GAP-03 | Loopback capturer 数据写入跳过 | **已解决** | `CapturerInServer::ReadData`(L397) 和 `OnReadData`(L466) 已有 `isLoopback` 跳过逻辑，等效于原路径 `WriteToSpecialProcBuf` 的 loopback 绕过 |
+| GAP-04 | Loopback capturer 后台录音权限绕过 | **已解决** | `CapturerInServer::StartInner` 中添加 `!processConfig_.capturerInfo.isLoopback` 检查，跳过后台录音权限（硬件直通场景） |
 | GAP-05 | `isExistLoopback_` 检测 | **已解决** | `HpaeFastRendererManager` 有 `loopbackSessionIds_` + 原子 `isExistLoopback_` + `UpdateLoopbackState()` |
 | GAP-06 | `AudioEndpointConfig.isLoopback` 传递 | **已解决** | 通过 `HpaeStreamInfo` 替代 `AudioEndpointConfig` 传递 |
-| GAP-07 | `RendererInClient` 是否透传 `isLoopback` | **待确认** | 需验证 `AudioProcessConfig` IPC 序列化是否保留该字段 |
+| GAP-07 | `RendererInClient` 是否透传 `isLoopback` | **已确认** | `RendererInClient::ConstructConfig` 拷贝完整 `rendererInfo_` 结构体，`audio_info.h` 中 `Marshalling/Unmarshalling` 已包含 `isLoopback` 和 `loopbackMode` 字段序列化 |
 
 ## 3. 录制通路（框架已实现，关键特性缺失）
 
@@ -71,10 +71,10 @@ HPAE 录制侧已有 `HpaeFastCapturerManager` + `HpaeFastSourceInputNode`，基
 
 | 编号 | 缺失项 | 风险 |
 | --- | --- | --- |
-| P0-01 | GAP-03：Loopback capturer 数据写入跳过 | 可能导致 loopback capturer 数据冲突或无效操作 |
-| P0-02 | GAP-04：Loopback capturer 后台录音权限绕过 | 可能导致 loopback capturer 在 Start/Resume 时被后台录音权限拦截 |
+| P0-01 | GAP-03：Loopback capturer 数据写入跳过 | **已解决** — `CapturerInServer::ReadData`/`OnReadData` 已有 loopback 跳过 |
+| P0-02 | GAP-04：Loopback capturer 后台录音权限绕过 | **已解决** — `CapturerInServer::StartInner` 已添加 `!isLoopback` 检查 |
 | P0-03 | Fast Capture Injector 空实现 | VoIP 录制注入在 HPAE fast path 下完全无效 |
-| P0-04 | GAP-07：需确认 `isLoopback` 是否通过 IPC 序列化完整传递 | 如果序列化丢失该字段，则 loopback 相关逻辑全部失效 |
+| P0-04 | GAP-07：需确认 `isLoopback` 是否通过 IPC 序列化完整传递 | **已确认** — IPC 序列化已包含 `isLoopback` 和 `loopbackMode` 字段 |
 
 ### 7.2 P1 — 功能缺失但不一定阻塞主通路
 
