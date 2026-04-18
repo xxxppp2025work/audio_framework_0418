@@ -120,7 +120,7 @@ int32_t TaiheParamUtils::GetRendererInfo(OHOS::AudioStandard::AudioRendererInfo 
 int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &audioStreamInfo,
     AudioCapturerOptions const &options)
 {
-    int32_t intValue = options.streamInfo.samplingRate.get_value();
+    int32_t intValue = options.streamInfo.samplingRate;
     if (intValue >= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_8000 &&
         intValue <= OHOS::AudioStandard::AudioSamplingRate::SAMPLE_RATE_384000) {
         audioStreamInfo.samplingRate = static_cast<OHOS::AudioStandard::AudioSamplingRate>(intValue);
@@ -144,7 +144,7 @@ int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &aud
 int32_t TaiheParamUtils::GetStreamInfo(OHOS::AudioStandard::AudioStreamInfo &audioStreamInfo,
     AudioRendererOptions const &options)
 {
-    int32_t intValue = options.streamInfo.samplingRate.get_value();
+    int32_t intValue = options.streamInfo.samplingRate;
     bool isStandardEnum = false;
     for (const auto &rate : OHOS::AudioStandard::AUDIO_SUPPORTED_SAMPLING_RATES) {
         if (static_cast<int32_t>(rate) == intValue) {
